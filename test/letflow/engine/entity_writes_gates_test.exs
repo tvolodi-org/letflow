@@ -562,6 +562,16 @@ defmodule Letflow.Engine.EntityWritesGatesTest do
       assert_nothing_written(ctx, baseline)
     end
 
+    test "REQ-929: declarative lines inside a caller's transaction still fail at prepare" do
+      ctx = distinct!()
+      baseline = written(ctx)
+
+      assert {:ok, {:error, {:entity_write_failed, 0, :prepare}}} =
+               Repo.transaction(fn -> Fx.complete(ctx, out()) end)
+
+      assert_nothing_written(ctx, baseline)
+    end
+
     test "prepare/2 internal failures are {:entity_write_failed, 0, :prepare}" do
       ctx = distinct!()
       use_gate_port()

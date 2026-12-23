@@ -148,11 +148,11 @@
     "id": "BP-MES-04",
     "area": "mes",
     "title": "Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet",
-    "description": "Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. Today mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps, so each of these is PLANNED: it becomes a real process when plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md) add the thing it tests. Until then there is nothing to refuse, and none of them is automated. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12.",
+    "description": "Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. mes_core has no screens, roles, uploads, webhooks or approval steps yet, so those negatives are PLANNED: each becomes a real process when its plan task (docs/design/mes/13-phase1-plan.md) adds the thing it tests. The negatives of the routes that exist are automated as router tests, listed next. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12. REQ-929 (MES M4b): the consume, produce and batch movement routes now exist; their negatives (crafted cause, sign, batch reference, org unit, mark, quality status; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/batch_movements_routes_test.exs, see BP-MES-14.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "none yet (mes_core declares no permission)"
+        "permission": "MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN)"
       }
     ],
     "preconditions": [
@@ -163,15 +163,15 @@
     "outputs": [],
     "refusals": [
       "crafted completion/start of a MES step: planned, 422 output_refused expected (needs M-tasks with write handlers)",
-      "cross-company read and write: planned, uniform 404 expected (needs M-tasks with routes)",
+      "cross-company read and write of the recipe, work order and batch movement routes: uniform 404 (router tests)",
       "permission matrix per MES role (operator, shift lead, QC analyst, QA releaser): planned (plan task M10)",
       "token and host lookup, upload types and limits, old-address access, voice/webhook inputs, approval and separation of duties: planned, no such function exists in mes_core"
     ],
     "scenario": null,
     "status": "planned",
     "requirement": "none yet: MES plan tasks M2..M11 in docs/design/mes/13-phase1-plan.md have no REQ entry in docs/requirements.yaml",
-    "gap": "WHY PLANNED (no runner scenario, T-2969): mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps on main, so there is nothing to refuse and a scenario would only assert a 404. Owner: whoever delivers MES plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md); each of them adds its negative walkthrough with the thing it tests. The one MES path that exists today, module management per role, is walked in SEC-MES-03. No REQ entry exists for M2..M11 yet (PM to queue the requirement). Re-checked 3 Dec 2026 against origin/main (T-3734): still planned, only M1 is merged (commit 553a44261, #4364); lib/letflow/modules/mes_core holds the single file mes_core.ex with no routes, handlers or permissions, and docs/requirements.yaml has no MES entry (WAITING FOR M2..M11).",
-    "note": "CORE / TENANT CUSTOMIZATION: nothing exists on main to customize (no routes, handlers, permissions, settings: lib/letflow/modules/mes_core/mes_core.ex). Planned CORE (ISA-95 / ISA-88 shape, UNVERIFIED editions): production order, lot genealogy, hold and release by lot status, posting to the stock ledger. Planned TENANT side: recipes, steps, hold rules and units per item (docs/design/mes/12-core-decisions-for-owner.md rows 6 and 7 are open owner decisions). The three options apply to each open row of that file; they are flagged for the owner, not decided here."
+    "gap": "WHY PLANNED (no runner scenario): the recipe, work order and batch movement routes exist and their negatives are router tests (BP-MES-11, BP-MES-12, BP-MES-14), but no screen, MES role, upload, webhook or approval step exists, and installing mes_core cannot be undone on a shared QA company (BP-MES-01). Owner: whoever delivers the remaining MES plan tasks (docs/design/mes/13-phase1-plan.md); each adds its negative walkthrough with the thing it tests. Module management per role is walked in SEC-MES-03.",
+    "note": "CORE / TENANT CUSTOMIZATION: CORE (ISA-95 / ISA-88 shape, UNVERIFIED editions): production order, lot genealogy, hold and release by lot status, posting to the stock ledger. TENANT side: recipes, hold rules (lot_hold_enabled) and units per item (docs/design/mes/12-core-decisions-for-owner.md rows 6 and 7 are open owner decisions). The three options apply to each open row of that file; they are flagged for the owner, not decided here."
   },
   {
     "id": "BP-MES-05",
@@ -229,7 +229,7 @@
     "id": "BP-MES-06",
     "area": "mes",
     "title": "Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1)",
-    "description": "Engine process, no human actor (decision 0087). The stock module registers two write handlers, stock.post_batch_consume and stock.post_batch_produce, and two ledger causes: batch_consume (-q at the from side) and batch_produce (+q at the to side), each carrying the batch reference (a uuid) as related_document_id. The handlers are thin: they run the same bookkeeping mark and master checks as the other posting handlers. No process definition names them yet; they are called by the mes_core batch processes in M4 (the per-cause cross-tenant test of decision 0087 D7 is due there). Follows the stock-ledger practice of double-entry style movement with a traceable batch reference (ISA-95 material consumed/produced, ISO 9001 8.5.2 traceability); customization points: the tenant negative-balance setting and the count-freeze guard apply unchanged.",
+    "description": "Engine process, no human actor (decision 0087). The stock module registers two write handlers, stock.post_batch_consume and stock.post_batch_produce, and two ledger causes: batch_consume (-q at the from side) and batch_produce (+q at the to side), each carrying the batch reference (a uuid) as related_document_id. The handlers are thin: they run the same bookkeeping mark and master checks as the other posting handlers. They are called by the mes_core process mes_batch_movement (BP-MES-14); the per-cause cross-tenant test of decision 0087 D7 is in batch_posting_test.exs. Follows the stock-ledger practice of double-entry style movement with a traceable batch reference (ISA-95 material consumed/produced, ISO 9001 8.5.2 traceability); customization points: the tenant negative-balance setting and the count-freeze guard apply unchanged.",
     "actors": [
       {
         "role": "engine",
@@ -238,7 +238,7 @@
     ],
     "preconditions": [
       "the stock module 0.28.0 is installed",
-      "a module-owned process definition (M4) names the handler"
+      "the mes_core process mes_batch_movement names the handler (BP-MES-14)"
     ],
     "tasks": [
       {
@@ -271,9 +271,8 @@
       "insufficient balance: refused, nothing written"
     ],
     "scenario": null,
-    "status": "partial",
-    "partial_reason": "Not scripted: no process definition or route reaches the two handlers until M4; covered by test/letflow/modules/stock/batch_ledger_test.exs and batch_handlers_test.exs.",
-    "gap": "Unreachable until the mes_core batch processes (M4) call the handlers; covered meanwhile by batch_ledger_test.exs, batch_handlers_test.exs and ledger_policy_test.exs. One document id carries one posted mark, so a batch that both consumes and produces must give the two postings different document ids.",
+    "status": "implemented",
+    "gap": "No screen. One document id carries one posted mark, so each consume and each produce has its own document id.",
     "note": ""
   },
   {
@@ -803,7 +802,7 @@
     "scenario": null,
     "status": "implemented",
     "requirement": "REQ-927",
-    "gap": "UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-12.json after this build reaches QA. No screen yet; no stock posting (BP-MES-13, BP-MES-14).",
+    "gap": "UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-12.json after this build reaches QA. No screen yet; the stock posting of a batch is BP-MES-14.",
     "note": "COMMON PRACTICE AND SOURCES: ISA-95 / IEC 62264 production order; ISA-88 batch record; ISO 9001:2015 clause 7.5.3 controlled records (a batch record is kept once and never changed). CORE / TENANT CUSTOMIZATION: CORE = the flow table, the numbering, the unit rule, the immutable batch record; TENANT = the products, recipes and quantities. The test is test/letflow/modules/mes_core/work_orders_routes_test.exs.",
     "code_refs": [
       "lib/letflow/modules/mes_core/router.ex",
@@ -814,7 +813,7 @@
     "id": "BP-MES-13",
     "area": "mes",
     "title": "Batch event register and the cross-module posting line: a mes_core definition posts one batch event next to the stock batch line (MES M4a)",
-    "description": "Engine process, no route yet (decision 0087 D1a, decision 0082). mes_core registers a small ledger, mes_batch (ledger id mes_core:batch): a register that counts batch events (one leg of 1 event per consume or produce, keyed by batch record and event) and holds NO stock quantity, so it is not a third copy of the posting code (0087 D2). Its handler mes_core.post_batch_event is the own posting line a mes_core definition needs to call stock.post_batch_consume or stock.post_batch_produce on the same node. The completing principal needs MesBatchPost and the stock post permission; the handler binds the batch record, the event and the document to what the instance was started with and reads the batch record in the tenant only. Extends BP-MES-06 (the stock causes; the per-cause cross-tenant test of 0087 D7 is here). Status: IMPLEMENTED (REQ-928, mes_core 0.8.0).",
+    "description": "Engine process, reached through the BP-MES-14 routes (decision 0087 D1a, decision 0082). mes_core registers a small ledger, mes_batch (ledger id mes_core:batch): a register that counts batch events (one leg of 1 event per consume or produce, keyed by batch record and event) and holds NO stock quantity, so it is not a third copy of the posting code (0087 D2). Its handler mes_core.post_batch_event is the own posting line a mes_core definition needs to call stock.post_batch_consume or stock.post_batch_produce on the same node. The completing principal needs MesBatchPost and the stock post permission; the handler binds the batch record, the event and the document to what the instance was started with and reads the batch record in the tenant only. Extends BP-MES-06 (the stock causes; the per-cause cross-tenant test of 0087 D7 is here). Status: IMPLEMENTED (REQ-928, mes_core 0.8.0).",
     "actors": [
       {
         "role": "engine",
@@ -822,8 +821,8 @@
       }
     ],
     "preconditions": [
-      "the mes_core module 0.8.0 (with catalog_items, codes, locations, org and stock) is installed",
-      "a mes_core-owned process definition (M4b) names the handler",
+      "the mes_core module 0.9.0 (with catalog_items, codes, locations, org and stock) is installed",
+      "the mes_core process mes_batch_movement names the handler",
       "a batch record (BP-MES-12)"
     ],
     "tasks": [
@@ -856,14 +855,100 @@
       "a line of the stock handler without the mes_core line, or a module outside depends_on: module_write_stamp_mismatch; stock not installed: module_write_module_not_installed; another hash: module_write_hash_mismatch"
     ],
     "scenario": null,
-    "status": "partial",
-    "partial_reason": "Not scripted: no process definition or route reaches the handler until M4b; covered by test/letflow/modules/mes_core/batch_posting_test.exs.",
+    "status": "implemented",
     "requirement": "REQ-928",
-    "gap": "Unreachable until the mes_core batch definitions (M4b, BP-MES-14) call it; no screen.",
+    "gap": "No screen; reached only through the BP-MES-14 routes.",
     "note": "COMMON PRACTICE AND SOURCES: ISA-95 / IEC 62264 material consumed and produced; ISO 9001:2015 clause 8.5.2 traceability (editions not verified here). CORE / TENANT CUSTOMIZATION: CORE = the event register and the two permissions; TENANT = who is granted the roles (M10).",
     "code_refs": [
       "lib/letflow/modules/mes_core/handlers.ex",
       "lib/letflow/modules/mes_core/mes_core.ex"
+    ]
+  },
+  {
+    "id": "BP-MES-14",
+    "area": "mes",
+    "title": "Consume and produce of a batch: ingredients leave stock and the output lot enters it in quarantine (MES M4b)",
+    "description": "On a work order in_progress with an APPROVED recipe version, consume posts recipe ingredients out of stock (cause batch_consume) and produce creates the output lot of the product in quality status quarantine and posts it into stock (cause batch_produce). Both carry the order's latest batch record as related_document_id and the order id as correlation id. The posting is the one task of the pack process mes_batch_movement (mes_core event line and stock batch line on one node, decision 0082), completed as the calling user, so the permissions, the count freeze, the lot hold and the balance check apply. One call is one transaction: all lines or nothing. Extends BP-MES-04 (negatives) and BP-MES-06 (the stock causes). Deviation from REQ-929 criterion 7: the movement read admits MesWorkOrderRead only (not also MesRecipeRead), because a route carries one policy key. Status: IMPLEMENTED (REQ-929, mes_core 0.9.0).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "MesBatchPost and StockPost (write routes); MesWorkOrderRead and StockRead (read route)"
+      }
+    ],
+    "preconditions": [
+      "the mes_core module 0.9.0 (with catalog_items, codes, locations, org and stock) is installed",
+      "a work order in_progress with an approved recipe version and at least one batch record (BP-MES-12)",
+      "the location is linked to an active org unit"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.MesCore.BatchMovements.consume/4"
+        ],
+        "route": "POST /api/v1/modules/mes_core/work-orders/:id/consume",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex::POST /api/v1/modules/mes_core/work-orders/:id/consume",
+          "test/letflow/modules/mes_core/batch_movements_routes_test.exs",
+          "priv/modules/mes_core/pack.json::mes_batch_movement/gw_event",
+          "priv/modules/mes_core/pack.json::mes_batch_movement/consume"
+        ],
+        "result": "one negative stock leg per line (batch_consume) and one batch event; audit entry mes_batch_record.consumed"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.MesCore.BatchMovements.produce/4"
+        ],
+        "route": "POST /api/v1/modules/mes_core/work-orders/:id/produce",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex::POST /api/v1/modules/mes_core/work-orders/:id/produce",
+          "test/letflow/modules/mes_core/batch_movements_routes_test.exs",
+          "priv/modules/mes_core/pack.json::mes_batch_movement/produce"
+        ],
+        "result": "the output lot is created in quarantine and one positive stock leg (batch_produce) is posted; audit entry mes_batch_record.produced"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.MesCore.BatchMovements.movements/3"
+        ],
+        "route": "GET /api/v1/modules/mes_core/work-orders/:id/batch-movements",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex::GET /api/v1/modules/mes_core/work-orders/:id/batch-movements",
+          "test/letflow/modules/mes_core/batch_movements_routes_test.exs"
+        ],
+        "result": "the consume and produce legs of the order with lot and quantity"
+      }
+    ],
+    "inputs": [
+      "lines of lot_id, location_id, quantity, optional uom_id and responsible_id (consume)",
+      "lot_code, location_id, quantity, optional responsible_id (produce)",
+      "Idempotency-Key header"
+    ],
+    "outputs": [
+      "200 work_order_id, batch_record_id, document_id (and lot_id for produce)",
+      "409 order_not_in_progress, version_not_approved, no_batches, insufficient_balance, posting_held, lot_code_taken, idempotency_key_reuse",
+      "uniform 404 for an unknown, foreign or wrong-type order, lot, location or responsible"
+    ],
+    "refusals": [
+      "a body key outside the allow-list (cause, sign, related_document_id, org_unit, mark, quality_status) is 422 field_not_allowed",
+      "a unit other than the lot item's base unit is 422 unit_mismatch; an item outside the recipe version is 422 item_not_in_recipe",
+      "missing Idempotency-Key is 400",
+      "a caller without MesBatchPost (STOREKEEPER, TENANT_AUDITOR, TASK_WORKER, an API token of such a role) is 403",
+      "a quarantined lot is 409 posting_held; a frozen lot or place is 409 location_frozen; nothing written"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "requirement": "REQ-929",
+    "gap": "UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-14.json after this build reaches QA. No screen yet. Stock held by a responsible employee moves only when the call names responsible_id. A location linked to several org units uses the first one.",
+    "note": "COMMON PRACTICE AND SOURCES: ISA-95 / IEC 62264 material consumed and produced; ISO 9001:2015 clause 8.5.2 traceability (editions not verified here). CORE / TENANT CUSTOMIZATION: CORE = the in_progress and approved-version rules, the quarantine birth of the output lot, the server-fixed posting fields; TENANT = recipe lines, lots, locations and lot_hold_enabled. The test is test/letflow/modules/mes_core/batch_movements_routes_test.exs.",
+    "code_refs": [
+      "lib/letflow/modules/mes_core/router.ex",
+      "lib/letflow/modules/mes_core/batch_movements.ex"
     ]
   }
 ]
