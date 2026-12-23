@@ -64,6 +64,8 @@ export const MENU_BASELINE: Record<string, BaselineItem[]> = {
     { to: '/admin/maintenance/orders', label: 'Maintenance orders', permission: 'MaintenanceRead' },
     { to: '/admin/maintenance/calendar', label: 'Maintenance calendar', permission: 'MaintenanceRead' },
     { to: '/maintenance/my-orders', label: 'My maintenance orders', permission: 'TasksRead' },
+    { to: '/admin/maintenance/classes', label: 'Equipment classes', permission: 'MaintenanceRead' },
+    { to: '/admin/maintenance/settings', label: 'Maintenance settings', permission: 'MaintenanceRead' },
   ],
   procurement: [{ to: '/admin/procurement/requests', label: 'Purchase requests', permission: 'ProcurementRequestRead' }],
   hr: [
