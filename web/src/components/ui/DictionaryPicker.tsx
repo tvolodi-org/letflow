@@ -8,11 +8,9 @@
  *  Keyboard: the input is a combobox; ArrowDown/ArrowUp move in the list, Enter picks, Escape closes.
  *
  *  The markup is the system's own reference picker (web/src/components/ui/lines/ItemPicker.tsx): the popup is
- *  `lf-ref-pop` with ONE listbox in a portal (no panel or divider clips it), the rows are `lf-ref-opt`. The rows
- *  read `Name – CODE` (the design system, rule 17: the NAME of a reference first and its code small and mono
- *  after it; a dictionary code is not a code people type, so the code-first form is not the one here). The
- *  field shows the same `Name – CODE`; it is a search field, so focusing it clears the shown value and the typed
- *  term replaces it. The search takes the name and the code, whichever is shown first. */
+ *  `lf-ref-pop` with ONE listbox in a portal (no panel or divider clips it), the rows are `lf-ref-opt` and read
+ *  `CODE – Name` as the `RefField` of the design system does. The field shows the same `CODE – Name`; it is a
+ *  search field, so focusing it clears the shown value and the typed term replaces it. */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
@@ -79,9 +77,9 @@ export function DictionaryPicker(props: DictionaryPickerProps): React.ReactEleme
 
   const options = useMemo(() => (list.data?.items ?? []).filter((v) => matches(v, term)), [list.data, term])
 
-  /** The value as the system shows a reference: the NAME first and the code after it (rule 17). */
+  /** The value as the system shows a reference: `CODE – Name`. */
   const refLabel = (v: DictionaryValue): string =>
-    `${dictionaryValueName(v, locale)} – ${v.code}${v.active ? '' : ` (${msg('hidden')})`}`
+    `${v.code} – ${dictionaryValueName(v, locale)}${v.active ? '' : ` (${msg('hidden')})`}`
 
   const shown = (): string => {
     if (editing) return term
@@ -178,9 +176,9 @@ export function DictionaryPicker(props: DictionaryPickerProps): React.ReactEleme
               onClick={() => pick(v)}
             >
               <span className="lf-ref">
-                <span className="lf-ref__title">{dictionaryValueName(v, locale)}</span>
-                <span className="lf-ref__sep" aria-hidden="true">–</span>
                 <span className="lf-ref__code">{v.code}</span>
+                <span className="lf-ref__sep" aria-hidden="true">–</span>
+                <span className="lf-ref__title">{dictionaryValueName(v, locale)}</span>
               </span>
             </div>
           ))}

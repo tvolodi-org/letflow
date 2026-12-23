@@ -5,9 +5,6 @@
  * DP-6 keyboard, DP-7 allowUnmatched, DP-8 the name follows the UI language, DP-9 the popup is the system's
  * reference popup (one listbox, the rows of the system), DP-10 the field is a search field, DP-11 the clear
  * action is the shared icon button. Fake window.fetch; real react-query.
- *
- * T-5085: DP-12 the display of a reference is the NAME first and the code after it (the design system,
- * rule 17: the name of a reference before its code; a dictionary code is not a code people type).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
@@ -100,7 +97,7 @@ describe('DP-2 pick', () => {
     fireEvent.click(await screen.findByTestId('dictionary-picker-option-KZ'))
     expect(seen).toEqual(['KZ'])
     expect(screen.getByTestId('stored')).toHaveTextContent('KZ')
-    await waitFor(() => expect(input().value).toBe('Kazakhstan – KZ'))
+    await waitFor(() => expect(input().value).toBe('KZ – Kazakhstan'))
   })
 })
 
@@ -108,7 +105,7 @@ describe('DP-3 clear', () => {
   it('clears the value to null', async () => {
     const seen: Array<string | null> = []
     render(<Harness initial="KZ" onChange={(c) => seen.push(c)} />)
-    await waitFor(() => expect(input().value).toBe('Kazakhstan – KZ'))
+    await waitFor(() => expect(input().value).toBe('KZ – Kazakhstan'))
     fireEvent.click(screen.getByTestId('dictionary-picker-clear'))
     expect(seen).toEqual([null])
     expect(input().value).toBe('')
@@ -119,7 +116,7 @@ describe('DP-3 clear', () => {
 describe('DP-4 a hidden value stays visible', () => {
   it('reads the value by code and shows it with the hidden mark', async () => {
     render(<Harness initial="XX" />)
-    await waitFor(() => expect(input().value).toBe('Hidden land – XX (hidden)'))
+    await waitFor(() => expect(input().value).toBe('XX – Hidden land (hidden)'))
     expect(urls.some((u) => u.endsWith('/countries/XX'))).toBe(true)
   })
 })
@@ -169,11 +166,11 @@ describe('DP-8 the UI language', () => {
   it('shows the name in Russian and in Kazakh', async () => {
     useUiLocaleStore.getState().setLocale('ru')
     const { unmount } = render(<Harness initial="KZ" />)
-    await waitFor(() => expect(input().value).toBe('Казахстан – KZ'))
+    await waitFor(() => expect(input().value).toBe('KZ – Казахстан'))
     unmount()
     useUiLocaleStore.getState().setLocale('kk')
     render(<Harness initial="KZ" />)
-    await waitFor(() => expect(input().value).toBe('Қазақстан – KZ'))
+    await waitFor(() => expect(input().value).toBe('KZ – Қазақстан'))
   })
 })
 
@@ -209,7 +206,7 @@ describe('DP-9 the popup is the system\'s reference popup', () => {
 describe('DP-10 the field is a search field', () => {
   it('clears the shown value on focus and takes the typed term', async () => {
     render(<Harness initial="KZ" />)
-    await waitFor(() => expect(input().value).toBe('Kazakhstan – KZ'))
+    await waitFor(() => expect(input().value).toBe('KZ – Kazakhstan'))
     fireEvent.focus(input())
     expect(input().value).toBe('')
     fireEvent.change(input(), { target: { value: 'kaz' } })
@@ -220,31 +217,9 @@ describe('DP-10 the field is a search field', () => {
 describe('DP-11 the clear action', () => {
   it('is the shared small icon button', async () => {
     render(<Harness initial="KZ" />)
-    await waitFor(() => expect(input().value).toBe('Kazakhstan – KZ'))
+    await waitFor(() => expect(input().value).toBe('KZ – Kazakhstan'))
     const clear = screen.getByTestId('dictionary-picker-clear')
     expect(clear).toHaveClass('lf-btn', 'lf-btn--ghost', 'lf-btn--s', 'lf-btn--icon')
     expect(clear).toHaveAttribute('aria-label', 'Clear the value')
-  })
-})
-
-describe('DP-12 the display of a reference', () => {
-  it('shows the NAME of the value first and its code after it (the design system, rule 17)', async () => {
-    render(<Harness initial="KZ" />)
-    await waitFor(() => expect(input().value).toBe('Kazakhstan – KZ'))
-    // The name comes before the code: the officer reads the name, the code is the secondary part.
-    expect(input().value.indexOf('Kazakhstan')).toBeLessThan(input().value.indexOf(' – '))
-  })
-
-  it('shows the name before the code in the row of the list, and the code in the mono style of the system', async () => {
-    render(<Harness />)
-    fireEvent.focus(input())
-    const row = await screen.findByTestId('dictionary-picker-option-KZ')
-    const title = row.querySelector('.lf-ref__title')
-    const code = row.querySelector('.lf-ref__code')
-    expect(title?.textContent).toBe('Kazakhstan')
-    expect(code?.textContent).toBe('KZ')
-    // The name comes before the code in the row of the list.
-    const follows = title && code ? title.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING : 0
-    expect(follows).toBeTruthy()
   })
 })
