@@ -1,0 +1,81 @@
+# UI glossary
+
+The shared words of the Letflow interface in English, Russian and Kazakh. A screen that shows one
+of these terms takes the word from the glossary — `web/src/i18n/glossary.ts` — and never writes a
+translation of its own. That is the rule of the platform design system (rule 17 of
+`letflow-design/platform/NOTES.md`): one glossary, one word per term.
+
+The terms below are the ones several screens share: the pager, the common buttons, the status
+words of the process definitions, the instances and the tasks, and the words of the Groups,
+Webhooks and Print templates screens. The contested terms of the UI audit (place, item, instance,
+import, export, company) are **not** here: the owner and a native Kazakh speaker decide them in a
+later task.
+
+## Who may change a term
+
+The owner of the platform decides the wording of a term; nobody else changes a word in this table
+on their own. A change of a term is one change: the row of this page and the row of
+`web/src/i18n/glossary.ts` move together, because the test
+`web/src/__tests__/glossary-ui.test.ts` fails when the page and the code disagree. A screen that
+needs a word that is not in the table asks for a row here first — it does not invent its own
+translation of a word that other screens already carry.
+
+## The Kazakh column
+
+Every `kk` text of this table is a **machine draft** until the owner's native speaker signs it off.
+The drafts are tracked in `docs/assets/i18n-gaps.md` (the section "Kazakh texts for the native
+check"). A `kk` cell that is a copy of the `ru` cell is refused by the test unless the row is on
+the short allowlist of that test with a reason — a loanword that is written the same in Kazakh.
+
+## The terms
+
+| key | en | ru | kk |
+| --- | --- | --- | --- |
+| pager.showing | Showing | Показано | Көрсетілген |
+| pager.of | of | из | ішінен |
+| pager.previous | Previous | Назад | Артқа |
+| pager.next | Next | Вперёд | Алға |
+| pager.page | page | страница | бет |
+| pager.itemsPerPage | Items per page | Записей на странице | Беттегі жазбалар |
+| pager.pages | Pages | Страницы | Беттер |
+| action.save | Save | Сохранить | Сақтау |
+| action.cancel | Cancel | Отмена | Болдырмау |
+| action.close | Close | Закрыть | Жабу |
+| action.delete | Delete | Удалить | Жою |
+| action.create | Create | Создать | Жасау |
+| action.add | Add | Добавить | Қосу |
+| action.retry | Retry | Повторить | Қайталау |
+| status.draft | Draft | Черновик | Жоба |
+| status.active | Active | Активно | Белсенді |
+| status.deprecated | Deprecated | Устарело | Ескірген |
+| status.archived | Archived | В архиве | Мұрағатталған |
+| status.completed | Completed | Завершено | Аяқталды |
+| status.cancelled | Cancelled | Отменено | Болдырмалды |
+| status.error | Error | Ошибка | Қате |
+| status.pending | Pending | Ожидает | Күтілуде |
+| admin.group | Group | Группа | Топ |
+| admin.member | Member | Участник | Мүше |
+| admin.members | Members | Участники | Мүшелер |
+| admin.role | Role | Роль | Рөл |
+| admin.user | User | Пользователь | Пайдаланушы |
+| admin.subscription | Subscription | Подписка | Жазылым |
+| admin.eventType | Event type | Тип события | Оқиға түрі |
+| admin.targetAddress | Target address | Адрес назначения | Тағу адресі |
+| admin.template | Template | Шаблон | Үлгі |
+| admin.layout | Layout | Макет | Беттесу |
+| admin.version | Version | Версия | Нұсқа |
+| admin.locale | Locale | Язык | Тіл |
+| admin.typeKey | Type key | Ключ типа | Тип түіні |
+
+## How a screen uses a word
+
+The screen asks the glossary for the word of the current UI language and reads it from there:
+
+    const words = useGlossary()
+    ...
+    <PaginationControls page={page} pageSize={pageSize} totalItems={total} onPageChange={setPage} />
+
+The pager of `web/src/components/ui/PaginationControls.tsx` takes its words from the glossary when
+the caller passes no `labels` of its own; a caller that passes `labels` keeps its own words, and
+the two callers that already translate the pager (the stock conclusions screen and the catalog
+items screen) are unchanged.

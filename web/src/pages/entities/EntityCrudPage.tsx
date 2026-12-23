@@ -377,6 +377,7 @@ function EntityCrudPageInner({ entityType, writes = DEFAULT_ENTITY_WRITES }: Ent
               page={page}
               pageSize={PAGE_SIZE}
               totalItems={null}
+              itemCount={rows.length}
               hasNextPage={hasNextPage}
               onPageChange={(nextPage) => (nextPage > page ? goNext() : goPrev())}
             />

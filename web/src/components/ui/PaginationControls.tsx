@@ -6,10 +6,17 @@
  *  (neither AuditLogPage nor InstanceBoardPage can provide a total row count).
  *  Markup is the table footer + pager of the design system (`.lf-table-foot`,
  *  `.lf-pager`); Previous/Next stay real labelled buttons.
+ *
+ *  The words come from the shared UI glossary (T-5105, docs/glossary-ui.md): the pager speaks
+ *  the language of the screen. A caller that passes `labels` keeps its own words.
+ *
+ *  An empty list has no pager: "Showing 1-25" of nothing is a lie. A known total says so
+ *  itself; a cursor list says it with `itemCount` (the rows of this page).
  */
 
 import React from 'react'
 import { Button } from './Button'
+import { useGlossary } from '@/i18n/glossary'
 
 export interface PaginationControlsProps {
   page: number // 1-indexed current page
@@ -18,24 +25,30 @@ export interface PaginationControlsProps {
   onPageChange: (page: number) => void
   onPageSizeChange?: (pageSize: number) => void // omit to hide the size selector
   hasNextPage?: boolean // consulted only when totalItems is null
+  /** The rows of this page — the cursor case, where the caller knows the rows and not the total. */
+  itemCount?: number
   labels?: { showing: string; of: string; previous: string; next: string; page: string; itemsPerPage: string; pages: string }
 }
 
 export const PAGE_SIZE_OPTIONS = [25, 50, 100] as const
 
-const DEFAULT_LABELS = {
-  showing: 'Showing',
-  of: 'of',
-  previous: 'Previous',
-  next: 'Next',
-  page: 'page',
-  itemsPerPage: 'Items per page',
-  pages: 'Pages',
-}
+export function PaginationControls(props: PaginationControlsProps): React.ReactElement | null {
+  const { page, pageSize, totalItems, onPageChange, onPageSizeChange, hasNextPage, itemCount } = props
+  const glossary = useGlossary()
+  const labels = props.labels ?? {
+    showing: glossary['pager.showing'],
+    of: glossary['pager.of'],
+    previous: glossary['pager.previous'],
+    next: glossary['pager.next'],
+    page: glossary['pager.page'],
+    itemsPerPage: glossary['pager.itemsPerPage'],
+    pages: glossary['pager.pages'],
+  }
 
-export function PaginationControls(props: PaginationControlsProps): React.ReactElement {
-  const { page, pageSize, totalItems, onPageChange, onPageSizeChange, hasNextPage } = props
-  const labels = props.labels ?? DEFAULT_LABELS
+  // An empty list has no pager. A known total says it itself; a cursor list says it with the
+  // row count of the page (without it the old behaviour stands: the caller may not know).
+  const isEmpty = totalItems === 0 || (totalItems === null && page === 1 && itemCount === 0)
+  if (isEmpty) return null
 
   const start = (page - 1) * pageSize + 1
   const end = totalItems === null ? page * pageSize : Math.min(page * pageSize, totalItems)
