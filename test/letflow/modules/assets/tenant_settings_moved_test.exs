@@ -69,7 +69,14 @@ defmodule Letflow.Modules.Assets.TenantSettingsMovedTest do
 
   test "M-4: the HR unlinked kinds read the tenant key, then the legacy row, then the default",
        ctx do
-    assert HrSettings.unlinked_kinds(ctx.schema) == ["bonus"]
+    assert HrSettings.unlinked_kinds(ctx.schema) == [
+             "bonus",
+             "weekend_work",
+             "overtime",
+             "business_trip",
+             "transfer"
+           ]
+
     put_tenant_settings!(ctx.tenant_id, %{"hr.unlinked_kinds" => []})
     assert HrSettings.unlinked_kinds(ctx.schema) == []
   end
