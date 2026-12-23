@@ -61,7 +61,14 @@
     {
       "id": "c1",
       "actor": "admin",
-      "says": "The purge runs again in the cleanup: the cleanup always runs, so a red step of this file still leaves nothing behind. The purge of a company that is already purged answers the same 200.",
+      "says": "The company is deactivated again in the cleanup. The cleanup always runs, and a red step before T3 (a setup that failed half way leaves an administrator who cannot sign in, so T2 is red) would otherwise leave the company active, which the purge refuses. The call answers 200 for a company that is already deactivated or purged.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${tenant_slug}/deactivate", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "The purge runs again in the cleanup, so a red step of this file still leaves nothing behind. The purge of a company that is already purged answers the same 200.",
       "do": { "api": "POST", "path": "/api/v1/tenants/${tenant_slug}/purge", "body": {} },
       "expect": { "status": 200 }
     }

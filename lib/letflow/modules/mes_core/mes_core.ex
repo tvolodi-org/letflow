@@ -29,6 +29,14 @@ defmodule Letflow.Modules.MesCore do
   (`Letflow.Modules.MesCore.WorkOrders`) under `/work-orders` with `MesWorkOrderRead` and `MesWorkOrderManage`
   (no `role_grants`; roles are plan task M10).
 
+  M4a (REQ-928, version 0.8.0, decision 0087 D1a): a ledger registration `mes_batch` (ledger id
+  `mes_core:batch`, a batch EVENT register that counts events and holds no stock quantity), its
+  posting handler `post_batch_event` (`Letflow.Modules.MesCore.Handlers`) and the permission
+  `MesBatchPost`, so that a `mes_core` definition may call the `stock` batch handlers (decision 0082).
+  No route yet: the two `route_policies` entries of `MesBatchPost` are the M4b routes. `reverse`
+  of the registration names `MesWorkOrderManage` (a posting of this register is never reversed: the
+  policy accepts no `reversal`), `read` and `reconcile` name `MesWorkOrderRead`.
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -55,14 +63,21 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.7.0",
+    version: "0.8.0",
+    # 0.8.0 (REQ-928, MES M4a) adds the batch event ledger registration, its posting handler and MesBatchPost (step-less: no type change).
     # 0.7.0 (REQ-927, MES M3) adds the permissions MesWorkOrderRead and MesWorkOrderManage and the work order and batch record routes (class A: no type change).
     # 0.6.0 (REQ-926, MES M2) adds the permissions MesRecipeRead and MesRecipeManage and the recipe routes (class A: no type change).
     # 0.5.0 added the QC sample and result types, 0.4.0 added the deviation and signature types, 0.2.0 added the three recipe entity types, 0.3.0 the work order and batch record (class A: new types only).
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "locations", "org", "stock"],
     pack: "modules/mes_core/pack.json",
-    permissions: [:MesRecipeRead, :MesRecipeManage, :MesWorkOrderRead, :MesWorkOrderManage],
+    permissions: [
+      :MesRecipeRead,
+      :MesRecipeManage,
+      :MesWorkOrderRead,
+      :MesWorkOrderManage,
+      :MesBatchPost
+    ],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
@@ -78,7 +93,10 @@ defmodule Letflow.Modules.MesCore do
       {"GET", "/work-orders", :MesWorkOrderRead},
       {"GET", "/work-orders/:id", :MesWorkOrderRead},
       {"POST", "/work-orders/:id/transition", :MesWorkOrderManage},
-      {"POST", "/work-orders/:id/batches", :MesWorkOrderManage}
+      {"POST", "/work-orders/:id/batches", :MesWorkOrderManage},
+      # M4b adds these two routes (REQ-929); MesBatchPost is declared with them here (REQ-928).
+      {"POST", "/work-orders/:id/consume", :MesBatchPost},
+      {"POST", "/work-orders/:id/produce", :MesBatchPost}
     ],
     manages_entity_types: [
       "mes_recipe",
@@ -101,6 +119,42 @@ defmodule Letflow.Modules.MesCore do
       "mes_signature" => :tenant_wide,
       "mes_qc_sample" => :tenant_wide,
       "mes_qc_result" => :tenant_wide
+    },
+    write_handlers: [
+      %Letflow.Modules.WriteHandlerSpec{
+        name: "post_batch_event",
+        function: {Letflow.Modules.MesCore.Handlers, :post_batch_event},
+        targets: ["mes_batch_record"],
+        args: %{
+          "batch_record_id" => %{required: true},
+          "event" => %{required: true},
+          "document_type" => %{required: true},
+          "document_id" => %{required: true}
+        },
+        posts_ledger: "mes_batch",
+        reads: ["mes_batch_record"]
+      }
+    ],
+    ledger: %{
+      "mes_batch" => %{
+        ledger_ids: {:fixed, ["mes_core:batch"]},
+        slots: [
+          %{name: "batch", format: :uuid, required: true},
+          %{name: "event", format: :token, required: true}
+        ],
+        causes: %{
+          "consumed" => %{sign_rule: :positive, reason_required: false},
+          "produced" => %{sign_rule: :positive, reason_required: false}
+        },
+        units: ["event"],
+        permissions: %{
+          post: :MesBatchPost,
+          reverse: :MesWorkOrderManage,
+          read: :MesWorkOrderRead,
+          reconcile: :MesWorkOrderRead
+        },
+        policy: {Letflow.Modules.MesCore.LedgerPolicy, :declare}
+      }
     }
   )
 

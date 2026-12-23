@@ -1,7 +1,7 @@
 defmodule Letflow.Modules.MesCore.RegistrationTest do
   @moduledoc """
   T-1841 (MES M1) R-01..R-06: the empty `mes_core` shell is a valid, registered manifest with the
-  four dependencies and nothing else. Pure: no database.
+  four dependencies. R-07, R-08 (REQ-928): the batch ledger and MesBatchPost. Pure: no database.
   """
 
   use ExUnit.Case, async: true
@@ -19,10 +19,11 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
   test "R-02: id, version, the four dependencies, and nothing else declared" do
     m = MesCore.manifest()
     assert m.id == "mes_core"
-    assert m.version == "0.7.0"
+    assert m.version == "0.8.0"
     assert Enum.sort(m.depends_on) == @deps
 
     assert Enum.sort(m.permissions) == [
+             :MesBatchPost,
              :MesRecipeManage,
              :MesRecipeRead,
              :MesWorkOrderManage,
@@ -30,7 +31,7 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
            ]
 
     assert m.role_grants == %{}
-    assert length(m.route_policies) == 12
+    assert length(m.route_policies) == 14
 
     assert m.manages_entity_types ==
              [
@@ -46,11 +47,33 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
              ]
 
     assert m.pack == "modules/mes_core/pack.json"
-    refute Map.get(m, :ledger)
-    assert Map.get(m, :write_handlers, []) in [[], nil]
     assert function_exported?(MesCore, :on_install, 3)
     refute function_exported?(MesCore, :on_install, 2)
     assert function_exported?(MesCore, :router, 0)
+  end
+
+  test "R-07 (REQ-928 AC1): the batch event ledger registration and its one posting handler" do
+    m = MesCore.manifest()
+    assert Map.keys(m.ledger) == ["mes_batch"]
+    refute Map.has_key?(m.ledger, "stock")
+    reg = m.ledger["mes_batch"]
+    assert reg.ledger_ids == {:fixed, ["mes_core:batch"]}
+    assert Enum.sort(Map.keys(reg.causes)) == ["consumed", "produced"]
+    assert reg.permissions.post == :MesBatchPost
+    refute reg.policy == Letflow.Modules.Stock.manifest().ledger["stock"].policy
+
+    assert [%{name: "post_batch_event", posts_ledger: "mes_batch"}] = m.write_handlers
+    assert Catalog.validate(m) == :ok
+    assert {:ok, _} = Catalog.fetch_ledger("mes_core", "mes_batch")
+  end
+
+  test "R-08 (REQ-928 AC3): MesBatchPost is declared with route policies and no role grant" do
+    m = MesCore.manifest()
+    assert :MesBatchPost in m.permissions
+    assert m.role_grants == %{}
+
+    assert Enum.count(m.route_policies, &match?({"POST", _, :MesBatchPost}, &1)) == 2
+    assert File.read!("docs/roles.md") =~ "`MesBatchPost`"
   end
 
   test "R-03: entry_modules/0 has MesCore right after Assets; fetch/1 resolves it" do
