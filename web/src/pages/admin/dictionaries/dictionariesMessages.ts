@@ -27,9 +27,9 @@ const UI: Record<string, Triple> = {
   'dictionaries.loadError': ['The values could not be loaded.', 'Не удалось загрузить значения.', 'Мәндерді жүктеу мүмкін болмады.'],
   'dictionaries.values.empty': ['This dictionary has no values yet.', 'В этом справочнике пока нет значений.', 'Бұл анықтамалықта әзірге мән жоқ.'],
   'dictionaries.values.emptyText': [
-    'Add the first value below.',
-    'Добавьте первое значение ниже.',
-    'Төмендегі жолда бірінші мәнді қосыңыз.',
+    'Add the first value with the button above.',
+    'Добавьте первое значение кнопкой выше.',
+    'Бірінші мәнді жоғарғы батырмамен қосыңыз.',
   ],
   'dictionaries.col.code': ['Code', 'Код', 'Код'],
   'dictionaries.col.name': ['Name', 'Название', 'Атауы'],
@@ -41,6 +41,10 @@ const UI: Record<string, Triple> = {
   'dictionaries.status.hidden': ['Hidden', 'Скрыто', 'Жасырылған'],
   'dictionaries.add.title': ['Add a value', 'Добавить значение', 'Мән қосу'],
   'dictionaries.add.submit': ['Add', 'Добавить', 'Қосу'],
+  'dictionaries.search.label': ['Search values', 'Поиск по значениям', 'Мәндерді іздеу'],
+  'dictionaries.search.placeholder': ['Code or name', 'Код или название', 'Код немесе атауы'],
+  'dictionaries.search.count': ['{shown} of {total}', 'Показано {shown} из {total}', '{total} мәндерден {shown} көрсетілген'],
+  'dictionaries.search.clear': ['Clear search', 'Очистить поиск', 'Іздеуді тазарту'],
   'dictionaries.field.code': ['Code', 'Код', 'Код'],
   'dictionaries.field.code.hint': [
     'A letter or a digit first, then letters, digits, - or _',
