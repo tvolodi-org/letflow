@@ -54,7 +54,11 @@ defmodule Letflow.Identity.TenantSettings do
 
   @assets_default_signer_role "accountant"
   @assets_default_freeze_limit 120
-  @hr_default_unlinked_kinds ["bonus"]
+
+  # REQ-940 (SR-17): the kinds the employee card offers under "New document" when the company
+  # stored no list of its own -- the kinds the module writes by hand, the ones whose start is
+  # draft in the registry (`Letflow.Modules.Hr.OrderKinds`).
+  @hr_default_unlinked_kinds ["bonus", "weekend_work", "overtime", "business_trip", "transfer"]
 
   @doc "The default role that signs an asset count sheet (T-4820)."
   @spec assets_default_signer_role() :: String.t()
@@ -64,7 +68,7 @@ defmodule Letflow.Identity.TenantSettings do
   @spec assets_default_freeze_limit() :: pos_integer()
   def assets_default_freeze_limit, do: @assets_default_freeze_limit
 
-  @doc "The default unlinked order kinds of the employee card (T-4820)."
+  @doc "The default unlinked order kinds of the employee card: the kinds written by hand (T-4820, REQ-940)."
   @spec hr_default_unlinked_kinds() :: [String.t()]
   def hr_default_unlinked_kinds, do: @hr_default_unlinked_kinds
 
