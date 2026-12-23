@@ -1070,7 +1070,6 @@ defmodule Letflow.Modules.Hr.Router do
               :approval_route_not_approver,
               :approval_route_starter,
               :approval_already_decided,
-              :approval_route_multi_stage,
               :approval_route_changed
             ],
        do: Response.unprocessable(conn, Atom.to_string(reason))
