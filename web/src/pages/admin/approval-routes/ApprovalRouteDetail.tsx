@@ -1,6 +1,7 @@
-/** ApprovalRouteDetail — BP-PLATFORM-39 part C. The detail panel of one module's approval route: facts and the form
- *  (route switch, who, how many, one-action switch, required reason, Save / Cancel). No modal (design-system rule 2a).
- *  The page keys this component by module + stored value, so a refetch resets the draft. */
+/** ApprovalRouteDetail — BP-PLATFORM-39 part C, BP-PLATFORM-40 part 2D. The detail panel of one module's approval
+ *  route: facts and the form (route switch, the stages in order, the required reason, Save / Cancel).
+ *  No modal (design-system rule 2a). The page keys this component by module + stored value, so a refetch resets
+ *  the draft. */
 import { Fragment, useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { X } from 'lucide-react'
@@ -14,14 +15,21 @@ import { Select } from '@/components/ui/Select'
 import { formatDateTime } from '@/i18n/format'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 import {
+  MAX_STAGES,
+  addStage,
+  applyDraft,
   buildBody,
   draftFromRoute,
+  emptyStage,
   isDirty,
   missingKey,
   moduleName,
+  moveStage,
+  removeStage,
   routeSummary,
-  stageRole,
+  updateStage,
   type RouteDraft,
+  type RouteDraftPatch,
   type SaveError,
 } from './approvalRoutesModel'
 import { PersonPicker, RolePicker } from './WhoPicker'
@@ -36,7 +44,7 @@ interface Props {
   onClose: () => void
   onDirtyChange: (dirty: boolean) => void
   /** Harness only: start with this draft (the screenshot tool cannot click). */
-  initialDraft?: Partial<RouteDraft>
+  initialDraft?: RouteDraftPatch
   /** Harness only: submit the initial draft once, one frame after mount. */
   submitOnMount?: boolean
 }
@@ -44,10 +52,9 @@ interface Props {
 export function ApprovalRouteDetail({ route, locale, saving, error, onSave, onClose, onDirtyChange, initialDraft, submitOnMount }: Props) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const [draft, setDraft] = useState<RouteDraft>({ ...draftFromRoute(route), ...initialDraft })
+  const [draft, setDraft] = useState<RouteDraft>(() => applyDraft(draftFromRoute(route), initialDraft))
   const patch = (p: Partial<RouteDraft>) => setDraft((d) => ({ ...d, ...p }))
 
-  const multi = route.stages.length > 1
   const readOnly = !route.installed
   const dirty = isDirty(draft, route)
   const missing = missingKey(draft)
@@ -62,14 +69,14 @@ export function ApprovalRouteDetail({ route, locale, saving, error, onSave, onCl
 
   const submit = () => {
     if (!dirty || missing !== null || saving || readOnly) return
-    onSave(buildBody(draft, route))
+    onSave(buildBody(draft))
   }
 
   useEffect(() => {
     if (!submitOnMount) return
     const frame = requestAnimationFrame(() => {
-      const d = { ...draftFromRoute(route), ...initialDraft }
-      if (missingKey(d) === null) onSave(buildBody(d, route))
+      const d = applyDraft(draftFromRoute(route), initialDraft)
+      if (missingKey(d) === null) onSave(buildBody(d))
     })
     return () => cancelAnimationFrame(frame)
     // Once on mount: the harness draft is fixed.
@@ -85,8 +92,10 @@ export function ApprovalRouteDetail({ route, locale, saving, error, onSave, onCl
           when: formatDateTime(route.changed_at),
         })
   const frozen = readOnly || saving
-  // A route of several stages is edited elsewhere: here only the switch (to clear it) is live.
-  const lockedFields = frozen || multi || !draft.enabled
+  // Only the switch stays live while the route is off: it is what clears a stored route.
+  const lockedFields = frozen || !draft.enabled
+
+  const stageCount = draft.stages.length
 
   return (
     <>
@@ -121,24 +130,6 @@ export function ApprovalRouteDetail({ route, locale, saving, error, onSave, onCl
           )}
         </dl>
 
-        {multi && (
-          <>
-            <Banner tone="warning">
-              <span data-testid="approval-route-multi">{t('approvalRoutes.multi', { n: route.stages.length })}</span>
-            </Banner>
-            <ul className="caption" data-testid="approval-route-stages">
-              {route.stages.map((s, i) => (
-                <li key={i}>
-                  {t('approvalRoutes.stage', {
-                    k: i + 1,
-                    who: stageRole(s) !== null ? t('approvalRoutes.summary.role', { role: stageRole(s) as string, n: s.how_many }) : t('approvalRoutes.summary.user'),
-                  })}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
         <form
           className="lf-form"
           onSubmit={(e) => {
@@ -152,7 +143,14 @@ export function ApprovalRouteDetail({ route, locale, saving, error, onSave, onCl
             label={t('approvalRoutes.enabled.label')}
             checked={draft.enabled}
             disabled={frozen}
-            onChange={(v) => patch({ enabled: v })}
+            onChange={(v) =>
+              setDraft((d) => ({
+                ...d,
+                enabled: v,
+                // Turning the route on always leaves at least one stage to fill in.
+                stages: v && d.stages.length === 0 ? [emptyStage()] : d.stages,
+              }))
+            }
           />
           {!draft.enabled && route.stages.length === 0 && (
             <Banner tone="info">
@@ -160,49 +158,115 @@ export function ApprovalRouteDetail({ route, locale, saving, error, onSave, onCl
             </Banner>
           )}
           {draft.enabled && (
-            <>
-              <Select
-                label={t('approvalRoutes.kind.label')}
-                width="m"
-                value={draft.kind}
-                disabled={lockedFields}
-                onChange={(v) => patch({ kind: v === 'user' ? 'user' : 'role', howMany: v === 'user' ? '1' : draft.howMany })}
-                options={[
-                  { value: 'role', label: t('approvalRoutes.kind.role') },
-                  { value: 'user', label: t('approvalRoutes.kind.user') },
-                ]}
-              />
-              {draft.kind === 'role' ? (
-                <RolePicker value={draft.role} disabled={lockedFields} error={fieldErr('role')} onChange={(v) => patch({ role: v })} />
-              ) : (
-                <PersonPicker userId={draft.userId} disabled={lockedFields} error={fieldErr('user')} onChange={(v) => patch({ userId: v })} />
-              )}
-              <Field
-                label={t('approvalRoutes.howMany.label')}
-                hint={draft.kind === 'user' ? t('approvalRoutes.howMany.hintUser') : t('approvalRoutes.howMany.hintRole')}
-                error={fieldErr('howMany')}
-                width="s"
-                mono
-                disabled={lockedFields || draft.kind === 'user'}
+            <div className="lf-form" data-testid="approval-route-stages">
+              {draft.stages.map((s, i) => (
+                <section key={i} className="lf-form__section" data-testid={`approval-route-stage-${i}`}>
+                  <div className="lf-form__row">
+                    <span className="lf-form__title">{t('approvalRoutes.stage', { k: i + 1 })}</span>
+                    <div className="lf-btn-row">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        data-testid={`approval-route-move-up-${i}`}
+                        disabled={lockedFields || i === 0}
+                        onClick={() => setDraft((d) => moveStage(d, i, -1))}
+                      >
+                        {t('approvalRoutes.moveUp')}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        data-testid={`approval-route-move-down-${i}`}
+                        disabled={lockedFields || i === stageCount - 1}
+                        onClick={() => setDraft((d) => moveStage(d, i, 1))}
+                      >
+                        {t('approvalRoutes.moveDown')}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        data-testid={`approval-route-remove-stage-${i}`}
+                        disabled={lockedFields || stageCount === 1}
+                        onClick={() => setDraft((d) => removeStage(d, i))}
+                      >
+                        {t('approvalRoutes.removeStage')}
+                      </Button>
+                    </div>
+                  </div>
+                  <Select
+                    label={t('approvalRoutes.kind.label')}
+                    width="m"
+                    data-testid="approval-route-kind"
+                    value={s.kind}
+                    disabled={lockedFields}
+                    onChange={(v) =>
+                      setDraft((d) =>
+                        updateStage(d, i, { kind: v === 'user' ? 'user' : 'role', howMany: v === 'user' ? '1' : s.howMany }),
+                      )
+                    }
+                    options={[
+                      { value: 'role', label: t('approvalRoutes.kind.role') },
+                      { value: 'user', label: t('approvalRoutes.kind.user') },
+                    ]}
+                  />
+                  {s.kind === 'role' ? (
+                    <RolePicker value={s.role} disabled={lockedFields} error={fieldErr('role')} onChange={(v) => setDraft((d) => updateStage(d, i, { role: v }))} />
+                  ) : (
+                    <PersonPicker userId={s.userId} disabled={lockedFields} error={fieldErr('user')} onChange={(v) => setDraft((d) => updateStage(d, i, { userId: v }))} />
+                  )}
+                  <Field
+                    label={t('approvalRoutes.howMany.label')}
+                    hint={s.kind === 'user' ? t('approvalRoutes.howMany.hintUser') : t('approvalRoutes.howMany.hintRole')}
+                    error={fieldErr('howMany')}
+                    width="s"
+                    mono
+                    disabled={lockedFields || s.kind === 'user'}
+                  >
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      data-testid="approval-route-how-many"
+                      value={s.kind === 'user' ? '1' : s.howMany}
+                      onChange={(e) => setDraft((d) => updateStage(d, i, { howMany: e.target.value }))}
+                    />
+                  </Field>
+                  <Switch
+                    data-testid="approval-route-one-action"
+                    label={t('approvalRoutes.oneAction.label')}
+                    checked={s.oneAction}
+                    disabled={lockedFields}
+                    onChange={(v) => setDraft((d) => updateStage(d, i, { oneAction: v }))}
+                  />
+                  <p className="caption lf-faint">{t('approvalRoutes.oneAction.hint')}</p>
+                  <Switch
+                    data-testid="approval-route-distinct"
+                    label={t('approvalRoutes.distinct.label')}
+                    checked={s.distinctFromEarlier}
+                    disabled={lockedFields}
+                    onChange={(v) => setDraft((d) => updateStage(d, i, { distinctFromEarlier: v }))}
+                  />
+                  <p className="caption lf-faint">{t('approvalRoutes.distinct.hint')}</p>
+                </section>
+              ))}
+            </div>
+          )}
+          {draft.enabled && (
+            <div className="lf-btn-row">
+              <Button
+                variant="secondary"
+                size="sm"
+                type="button"
+                data-testid="approval-route-add-stage"
+                disabled={lockedFields || stageCount >= MAX_STAGES}
+                onClick={() => setDraft((d) => addStage(d))}
               >
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  data-testid="approval-route-how-many"
-                  value={draft.kind === 'user' ? '1' : draft.howMany}
-                  onChange={(e) => patch({ howMany: e.target.value })}
-                />
-              </Field>
-              <Switch
-                data-testid="approval-route-one-action"
-                label={t('approvalRoutes.oneAction.label')}
-                checked={draft.oneAction}
-                disabled={lockedFields}
-                onChange={(v) => patch({ oneAction: v })}
-              />
-              <p className="caption lf-faint">{t('approvalRoutes.oneAction.hint')}</p>
-            </>
+                {t('approvalRoutes.addStage')}
+              </Button>
+            </div>
           )}
           {dirty && (
             <Field label={t('approvalRoutes.reason.label')} hint={t('approvalRoutes.reason.hint')} error={fieldErr('reason')}>
