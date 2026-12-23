@@ -1,8 +1,8 @@
 defmodule Letflow.Modules.Stock.BatchHandlersTest do
   @moduledoc """
   MES-S1 (decision 0087 D1, D7): handler-level negative tests of the two batch handlers
-  `post_batch_consume` and `post_batch_produce`, and the reachability scan ("inert: nothing calls
-  the causes except the two handlers until M4"). No database: a context that is not a handler
+  `post_batch_consume` and `post_batch_produce`, and the reachability scan (the only caller of
+  the causes outside `stock` is `mes_core`, REQ-929). No database: a context that is not a handler
   context never reaches a write.
   """
 
@@ -62,7 +62,7 @@ defmodule Letflow.Modules.Stock.BatchHandlersTest do
              {:error, :not_permitted}
   end
 
-  test "T-MES-6: the batch causes are named only by the stock module, the web labels and tests" do
+  test "T-MES-6: the batch causes are named only by the stock module, the mes_core movements (REQ-929), the web labels and tests" do
     hits =
       "lib/**/*.ex"
       |> Path.wildcard()
@@ -73,14 +73,15 @@ defmodule Letflow.Modules.Stock.BatchHandlersTest do
       |> Enum.sort()
 
     assert hits == [
+             "lib/letflow/modules/mes_core/batch_movements.ex",
              "lib/letflow/modules/stock/handlers.ex",
              "lib/letflow/modules/stock/ledger_policy/declare.ex",
              "lib/letflow/modules/stock/posting_guard.ex",
              "lib/letflow/modules/stock/stock.ex"
            ]
 
-    # no pack of any module calls the new handlers (the module_writes lines live in the packs)
-    for pack <- Path.wildcard("priv/modules/*/pack.json") do
+    # only the mes_core pack (REQ-929) calls the handlers (the module_writes lines live in the packs)
+    for pack <- Path.wildcard("priv/modules/*/pack.json") -- ["priv/modules/mes_core/pack.json"] do
       text = File.read!(pack)
       refute text =~ "post_batch_consume", pack
       refute text =~ "post_batch_produce", pack
