@@ -23,8 +23,14 @@ describe('collapsed splitter handle stays visible', () => {
 
 describe('the reading column of a page', () => {
   it('T-5100 the reading page type has its own column width (the measure of the text)', () => {
-    expect(read('components.css')).toMatch(
-      /\.lf-content--reading\s*\{[^}]*max-width:\s*calc\(var\(--measure\)\s*\+\s*2\s*\*\s*var\(--space-8\)\)/,
+    // The compound class: `.lf-content` comes later in components.css and wins over a single class on equal
+    // specificity, exactly as it did for the fluid column (T-1442).
+    expect(read('base.css')).toMatch(
+      /\.lf-content\.lf-content--reading\s*\{[^}]*max-width:\s*calc\(var\(--measure\)\s*\+\s*2\s*\*\s*var\(--space-8\)\)/,
     )
+  })
+
+  it('T-5100 the tokens of the reading column exist', () => {
+    expect(read('tokens.css')).toMatch(/--measure:\s*64ch/)
   })
 })
