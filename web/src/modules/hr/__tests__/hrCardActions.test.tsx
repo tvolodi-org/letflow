@@ -9,6 +9,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { ACCESS_FIXTURES, type AccessFixtureName } from '@/auth/access/fixtures'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { hrMessages } from '../hrMessages'
 import { hrRouteObjects } from '../hrRoutes'
@@ -67,11 +68,17 @@ function Routes() {
   return useRoutes(hrRouteObjects)
 }
 
-function renderCard(permissions: string[] = ['HrAccess'], roles: string[] = []) {
+/** `permissions`, and optionally the fixture (picked by key, never by role name) whose roles the caller has. */
+function renderCard(permissions: readonly string[] = ['HrAccess'], fixture?: AccessFixtureName) {
+  const info = {
+    roles: fixture ? ACCESS_FIXTURES[fixture].roles : [],
+    platform_tenant: false,
+    permissions: [...permissions],
+  }
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <AccessStateProvider state={{ status: 'ready', info: { roles, platform_tenant: false, permissions } }}>
+      <AccessStateProvider state={{ status: 'ready', info }}>
         <MemoryRouter initialEntries={['/admin/hr/employees/card-1']}>
           <Routes />
         </MemoryRouter>
@@ -137,23 +144,26 @@ describe('REQ-939 the actions of the employee card', () => {
     expectLinks()
   })
 
-  it('AC6 role walk: a caller with HrAccess sees the card and the three links; a caller without it (STOREKEEPER and TENANT_AUDITOR without the grant) gets permission-denied and no link; the director with HrOrdersSignRead alone gets permission-denied on the card', async () => {
-    for (const role of ['TENANT_ADMIN', 'CHIEF_HR_OFFICER']) {
+  it('AC6 role walk: a caller with HrAccess sees the card and the three links; a storekeeper or an auditor without the grant gets permission-denied and no link; the director with HrOrdersSignRead alone gets permission-denied on the card', async () => {
+    const granted: AccessFixtureName[] = ['tenantAdmin', 'storekeeper']
+    for (const fixture of granted) {
       fakeServer()
-      renderCard(['HrAccess'], [role])
+      renderCard([...ACCESS_FIXTURES[fixture].permissions, 'HrAccess'], fixture)
       await cardLoaded()
       expectLinks()
       cleanup()
     }
-    const refused: [string, string[]][] = [
-      ['STOREKEEPER', []],
-      ['TENANT_AUDITOR', []],
-      ['DIRECTOR', ['HrOrdersSignRead']],
+    const refused: [AccessFixtureName, string[]][] = [
+      ['storekeeper', []],
+      ['auditor', []],
+      ['taskWorker', ['HrOrdersSignRead']],
     ]
-    for (const [role, permissions] of refused) {
+    for (const [fixture, extra] of refused) {
       clientMock.get.mockReset()
       fakeServer()
-      renderCard(permissions, [role])
+      const permissions = [...ACCESS_FIXTURES[fixture].permissions, ...extra]
+      expect(permissions).not.toContain('HrAccess')
+      renderCard(permissions, fixture)
       expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
       expectNoLinks()
       expect(screen.queryByTestId('hr-employee-card-status')).not.toBeInTheDocument()
