@@ -56,6 +56,8 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     {"lib/letflow/modules/installs.ex", "Letflow.Definitions.SolutionPack",
      :install_entity_definitions},
     {"lib/letflow/modules/maintenance/orders.ex", "Letflow.Definitions", :activate},
+    # REQ-929: the lazy activation of the module's own stamped `mes_batch_movement` draft.
+    {"lib/letflow/modules/mes_core/batch_movements.ex", "Letflow.Definitions", :activate},
     {"lib/letflow/modules/stock/documents/posting.ex", "Letflow.Definitions", :activate},
     {"lib/letflow/platform_functions/guard.ex", "Letflow.Definitions.Reactivation",
      :mark_definition},
@@ -176,6 +178,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     {"lib/letflow/modules/hr/hiring_process.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/modules/hr/order_approval.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/modules/maintenance/orders.ex", "Letflow.Engine", :create, :call},
+    {"lib/letflow/modules/mes_core/batch_movements.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/modules/stock/documents/posting.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
@@ -192,6 +195,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     "lib/letflow/modules/hr/hiring_process.ex",
     "lib/letflow/modules/hr/order_approval.ex",
     "lib/letflow/modules/maintenance/orders.ex",
+    "lib/letflow/modules/mes_core/batch_movements.ex",
     "lib/letflow/modules/stock/documents/posting.ex"
   ]
 
@@ -270,7 +274,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     assert G02.start_drift(scan, @expected_starts) == []
   end
 
-  test "S2: only the four module start files use module_start, always as literal true", %{
+  test "S2: only the listed module start files use module_start, always as literal true", %{
     scan: scan
   } do
     assert G02.module_start_violations(scan, @module_start_paths) == []

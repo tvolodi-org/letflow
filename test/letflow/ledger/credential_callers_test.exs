@@ -21,6 +21,8 @@ defmodule Letflow.Ledger.CredentialCallersTest do
   # route has passed StockPost; that node has no module write, so it carries no credential.
   @allowed %{
     "lib/letflow/routers/tasks.ex" => :request_credential,
+    # REQ-929: the batch movement completes its own posting task as the caller (T-SEC-3k)
+    "lib/letflow/modules/mes_core/batch_movements.ex" => :request_credential,
     "lib/letflow/modules/stock/old_app_writes.ex" => :shared_access_credential,
     # T-3580: the voice post forwards the credential of the confirming request (T-SEC-3i)
     "lib/letflow/modules/stock/voice_post.ex" => :request_credential,
@@ -243,6 +245,21 @@ defmodule Letflow.Ledger.CredentialCallersTest do
       refute Map.has_key?(attributes, "module_writes")
       refute Map.has_key?(attributes, "module_call")
     end
+  end
+
+  # REQ-929: batch_movements.ex completes the posting task with the credential of the consume or
+  # produce request: the router takes it from the auth context and no other value reaches it.
+  test "T-SEC-3k batch_movements.ex passes the request credential; the router takes it from the auth context" do
+    source = File.read!("lib/letflow/modules/mes_core/batch_movements.ex")
+    {:ok, ast} = Code.string_to_quoted(source)
+
+    assert [call] = complete_calls(ast)
+    assert {{:., _, _}, _, [_task, _attrs, opts]} = call
+    assert Macro.to_string(Keyword.get(opts, :credential)) == "Map.get(opts, :credential)"
+    refute source =~ ~r/credential: :(shared_access|system_self_approval|oidc)/
+
+    router = File.read!("lib/letflow/modules/mes_core/router.ex")
+    assert router =~ "Map.put(opts, :credential, Map.get(conn.assigns.auth_context, :credential))"
   end
 
   # `Keyword.put(opts, :credential, Map.get(conn.assigns.auth_context, :credential))`, in or out of a pipe
