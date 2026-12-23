@@ -29,6 +29,7 @@ import { classifyError } from '@/utils/classifyError'
 import MaintenanceClassForm from './MaintenanceClassForm'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, type MaintenanceClass, type WorkType } from './maintenance.api'
+import { planStatusLook, planStatusMessageId } from './maintenanceModel'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_PLAN_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
 
@@ -41,31 +42,11 @@ const FILTERS = [
   { value: 'false', label: 'maintenance.classes.filter.inactive' },
 ] as const
 
-/** The plan status the server sends; a value the screen does not know is shown as unknown, never as a code. */
-const PLAN_STATUSES = ['active', 'paused', 'ended'] as const
-
 /** The look of a status of this screen: a word and a glyph shape, never colour alone (rule 5). The maps of a
  *  domain live next to the module that owns the status (NOTES.md section 2). */
 const CLASS_LOOK: Record<'on' | 'off', { tone: StatusTone; glyph: StatusGlyph }> = {
   on: { tone: 'success', glyph: 'dot' },
   off: { tone: 'neutral', glyph: 'dash' },
-}
-
-const PLAN_LOOK: Record<string, { tone: StatusTone; glyph: StatusGlyph }> = {
-  active: { tone: 'success', glyph: 'dot' },
-  paused: { tone: 'warning', glyph: 'half' },
-  ended: { tone: 'neutral', glyph: 'dash' },
-}
-
-function planStatusId(status: string): string {
-  return (PLAN_STATUSES as readonly string[]).includes(status)
-    ? `maintenance.classes.planStatus.${status}`
-    : 'maintenance.classes.planStatus.unknown'
-}
-
-/** The look of the plan status; a status the screen does not know is neutral, never a colour of its own. */
-function planLook(status: string): { tone: StatusTone; glyph: StatusGlyph } {
-  return PLAN_LOOK[status] ?? { tone: 'neutral', glyph: 'ring' }
 }
 
 export default function MaintenanceClassesPage({ newClass = false }: { newClass?: boolean } = {}) {
@@ -177,11 +158,11 @@ function MaintenanceClassesScreen({ newClass }: { newClass: boolean }) {
       label: t('maintenance.classes.planStatus'),
       render: (r) => (
         <StatusPill
-          tone={planLook(r.plan_status).tone}
-          glyph={planLook(r.plan_status).glyph}
+          tone={planStatusLook(r.plan_status).tone}
+          glyph={planStatusLook(r.plan_status).glyph}
           data-testid={`class-row-plan-${r.id}`}
         >
-          {t(planStatusId(r.plan_status))}
+          {t(planStatusMessageId(r.plan_status))}
         </StatusPill>
       ),
     },
@@ -360,11 +341,11 @@ function ClassDetail({
           <dt>{t('maintenance.classes.planStatus')}</dt>
           <dd>
             <StatusPill
-              tone={planLook(klass.plan_status).tone}
-              glyph={planLook(klass.plan_status).glyph}
+              tone={planStatusLook(klass.plan_status).tone}
+              glyph={planStatusLook(klass.plan_status).glyph}
               data-testid="class-plan-status"
             >
-              {t(planStatusId(klass.plan_status))}
+              {t(planStatusMessageId(klass.plan_status))}
             </StatusPill>
           </dd>
         </dl>

@@ -1,6 +1,6 @@
 # Orphans of the area `maintenance`
 
-Every item of `python3 scripts/uat/bp_inventory.py maintenance` (23 items) is used by a process of `docs/bp/maintenance.json`, (T-2876, 2026-11-26: the request and order screens are tasks of BP-MAINTENANCE-09 and -10; the stale rows are deleted). No orphan remains. The T-2427 phone screens (REQ-900) will add routes later; they are held (D-207) and get a process entry when built.
+Every item of `python3 scripts/uat/bp_inventory.py maintenance` (52 items) is used by a process of `docs/bp/maintenance.json`, (T-2876, 2026-11-26: the request and order screens are tasks of BP-MAINTENANCE-09 and -10; the stale rows are deleted). The T-2427 phone screens (REQ-900) will add routes later; they are held (D-207) and get a process entry when built.
 
 | function | file:line | what it does | history | why it exists | proposed action |
 |---|---|---|---|---|---|
