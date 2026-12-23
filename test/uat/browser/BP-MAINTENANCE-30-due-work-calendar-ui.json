@@ -214,7 +214,7 @@
       "says": "The administrator opens the due date of the grid: it leads to the plan of the equipment, which holds the due date. The cell of the grid is addressed by its test id, because the grid is a grid and its cell has no text of its own.",
       "ui": [
         { "click": { "id": "calendar-due" } },
-        { "expect_visible": "Maintenance plan" },
+        { "expect_visible": "The plan and the meters of this equipment." },
         { "expect_visible": "Due date" },
         { "expect_row": "${due_date}" },
         { "screenshot": "the-plan-of-the-equipment-from-the-calendar" }

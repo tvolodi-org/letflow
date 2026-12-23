@@ -1684,7 +1684,7 @@
         ],
         "route": "PUT /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings",
           "lib/letflow/modules/maintenance/settings.ex",
           "lib/letflow/modules/maintenance/maintenance.ex",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
@@ -1702,7 +1702,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/settings",
           "lib/letflow/modules/maintenance/settings.ex",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
           "web/src/modules/maintenance/MaintenanceSettingsPage.tsx"
@@ -1723,13 +1723,14 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns) are part 2 (BP-MAINTENANCE-24 and the asset card); the combine-mode screen (admin/maintenance/settings) is built (the trunk's #5948, commit 69227f749)",
     "tests": [
       "test/letflow/modules/maintenance/classes_router_test.exs",
-      "test/letflow/modules/maintenance/combine_test.exs"
+      "test/letflow/modules/maintenance/combine_test.exs",
+      "web/src/modules/maintenance/__tests__/maintenanceSettings.test.tsx"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the screens are part 2, so the row is partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the combine-mode screen is built (the trunk's #5948, commit 69227f749: web/src/modules/maintenance/MaintenanceSettingsPage.tsx, the route admin/maintenance/settings, the web test web/src/modules/maintenance/__tests__/maintenanceSettings.test.tsx). The row stays partial: the owner's open point on the shape of ADD UP is not settled. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
   },
   {
     "id": "BP-MAINTENANCE-26",
@@ -1902,7 +1903,8 @@
         "forms": [
           "phone app: the equipment picker of the meters (apps/mobile/lib/features/maintenance/meter_equipment_screen.dart): the technician finds the asset card by its inventory number or its name and opens the card's meters",
           "phone app: the meters of one asset card (apps/mobile/lib/features/maintenance/meters_screen.dart): the card's meters with their last reading (value, date, who)",
-          "phone app: the 'Meter reading' entry sheet of one meter (apps/mobile/lib/features/maintenance/meter_reading_sheet.dart): the value, the time of the reading (now by default), an optional note and the flag that marks the entry as the correction of a wrong reading"
+          "phone app: the 'Meter reading' entry sheet of one meter (apps/mobile/lib/features/maintenance/meter_reading_sheet.dart): the value, the time of the reading (now by default), an optional note and the flag that marks the entry as the correction of a wrong reading",
+          "web / PWA: the tab 'Meters' of the equipment page (built: T-4998): the meters of the item with their last reading (value, date, who) and the entry of ONE reading (the value, the time of the reading - now by default, an optional note and the flag that marks the entry as the correction of a wrong reading)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Meters.enter_reading"
@@ -1918,7 +1920,9 @@
           "priv/modules/maintenance/access.json",
           "apps/mobile/lib/features/maintenance/meter_equipment_screen.dart",
           "apps/mobile/lib/features/maintenance/meters_screen.dart",
-          "apps/mobile/lib/features/maintenance/meter_reading_sheet.dart"
+          "apps/mobile/lib/features/maintenance/meter_reading_sheet.dart",
+          "web/src/modules/maintenance/MaintenanceMetersPanel.tsx",
+          "web/src/modules/maintenance/MaintenancePlanPage.tsx"
         ],
         "result": "one reading row (value, read_at, read_by); the meter's last value and date move; an audit row"
       },
@@ -1952,17 +1956,18 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0); the phone part (the readings data layer, the meters screen of one asset card, the reading entry sheet, the equipment picker) is built in slices g3-1, g3-2, g3-3. Remainder, to queue: the web/PWA meters tab (REQ-923 part 3), and the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles)",
+    "requirement": "REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0); the phone part (the readings data layer, the meters screen of one asset card, the reading entry sheet, the equipment picker) is built in slices g3-1, g3-2, g3-3; the web/PWA meters tab (part 3) is built (T-4998). Remainder, to queue: the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles)",
     "tests": [
       "test/letflow/modules/maintenance/meters_router_test.exs MT-1..MT-12",
       "test/letflow/modules/maintenance/registration_test.exs M-10",
       "test/letflow/modules/maintenance/requests_router_test.exs R-07",
       "apps/mobile/test/features/maintenance/meters_api_test.dart (the phone data layer - the meter routes, the refusal map, the idempotency key of one open entry)",
       "apps/mobile/test/features/maintenance/meters_screen_test.dart (the phone meters screen of one asset card and the reading entry sheet)",
-      "apps/mobile/test/features/maintenance/meter_equipment_test.dart (the phone equipment picker - the card search and the row that opens the card's meters)"
+      "apps/mobile/test/features/maintenance/meter_equipment_test.dart (the phone equipment picker - the card search and the row that opens the card's meters)",
+      "web/src/modules/maintenance/__tests__/maintenanceMeters.test.tsx (the web tab - the list of the meters, the entry of a reading, the refusal of the server)"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in T-4229 (REQ-923); the phone part is built too (slices g3-1, g3-2, g3-3: the readings data layer, the meters screen of one asset card with the reading entry sheet, the equipment picker with the entry from My maintenance orders). NOT built: the web/PWA meters tab (REQ-923 part 3) and the technician grant (owner decision D: signed grants widening, per-tenant overlay, or tenant-defined roles). The walkthrough stays a draft (test/uat/processes/BP-MAINTENANCE-28-meter-reading-technician.json.draft) and is blocked: the flag is off on QA and no technician login holds only the atom."
+    "automation_note": "Backend built in T-4229 (REQ-923); the phone part is built too (slices g3-1, g3-2, g3-3: the readings data layer, the meters screen of one asset card with the reading entry sheet, the equipment picker with the entry from My maintenance orders); the web/PWA meters tab is built (T-4998: the tab 'Meters' of the equipment page). NOT built: the technician grant (owner decision D: signed grants widening, per-tenant overlay, or tenant-defined roles). The walkthrough stays a draft (test/uat/processes/BP-MAINTENANCE-28-meter-reading-technician.json.draft) and is blocked: the flag is off on QA and no technician login holds only the atom."
   },
   {
     "id": "BP-MAINTENANCE-29",
