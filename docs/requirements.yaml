@@ -59491,7 +59491,7 @@ requirements:
     title: "Approval route, slice 2: several stages in order, a 'no' at any stage stops the route, assets moves first (BP-PLATFORM-40)"
     owner: ELIXIR-DEV
     status: in_progress
-    # synced 2026-12-23: merged: 30670a7c0, 6140a5f5f; not built: AC7 (part 2D) the settings screen does not add, order or remove stages - it edits one stage only and a route of several stages can only be cleared; AC8 (part 2E) the stock module is not moved to routes - it still uses the four-eyes switch and its pack carries no approval_route attribute; AC6 (part 2C) only partly - the assets route is read through its first stage by the count signer only, the assets document approvals do not run on the route and no assets process carries the approval_route attribute.
+    # synced 2026-12-23: merged: 30670a7c0, 6140a5f5f, 1c4497b31; not built: AC7 (part 2D) the settings screen does not add, order or remove stages - it edits one stage only and a route of several stages can only be cleared; AC8 (part 2E) the stock module is not moved to routes - it still uses the four-eyes switch and its pack carries no approval_route attribute. AC6 (part 2C) is built (1c4497b31): the eight packed assets approval tasks carry the attribute, a two-stage route on assets runs both stages, and the asset count stays on the route's first stage.
     stage: S7
     gh: 5911
     # Source: task T-4220 design (state/tasks/T-4220/design.md). Core change (D-253). Delivered in parts 2A..2E; part 2A is T-4220.
