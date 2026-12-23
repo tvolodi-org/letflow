@@ -259,6 +259,15 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 - `expect.status` says which status the answer must carry. `expect.json` says what the answer must HOLD: a map of a
   path of the answer to the value at it. A path names a list item by its KEY, never by its position
   (`$.installed_modules[?module_id=org].module_id`), so a list that grows cannot move a read.
+- **`expect.json` holds LITERAL values only (T-5089, 23 Dec 2026).** The driver reads it raw
+  (`const wants = step.expect?.json`) and never substitutes a variable in it, so a map that holds `${var}` compares the
+  answer with the TEXT `${var}` and can never hold. A step that wants a value of the run (the id of a person the
+  administrator made) SAVES it and asserts what the answer holds literally:
+  `{"do": {"api": "GET", "path": "/api/v1/me"}, "expect": {"status": 200}, "save": {"admin_user_id": "$.user_id"}}`
+  (the corpus reads the id of the caller this way: BP-STOCK-01-receive-goods-ui.json step S1). The same rule holds for
+  the PATH of the map: a path that holds a variable names nothing, because the reader of the path is the reader of the
+  raw map too. The check of the change lane refuses a variable in an `expect.json`
+  (`project/scripts/browser_walk_check.py` of the TEAM repository, not of the product; the rule of `engine/browser_walk.py`).
 - The `save` of an API step is a path of the same kind, and the reader of a `save` is the same reader
   (`readPath` over `jsonPath`): it names a list item by its KEY the same way
   (`$.items[?node_name=uat-sr13-node-a1].id`). A path that COUNTS a list item (`$.items.0.id`) names nothing: the
@@ -560,10 +569,36 @@ flow is three writes and one read:
 | 1 | `POST /api/v1/identity/users` | `username`, `display_name`, `email` (and `status`) | 201, `id` |
 | 2 | `GET /api/v1/identity/roles` | -- | 200; save `$.items[?name=TASK_WORKER].group_id` |
 | 3 | `POST /api/v1/identity/groups/{that group id}/members` | `user_id` | 201 |
-| 4 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` (the route refuses a body) | 201 `{"user": ..., "temporary_password": ...}` |
+| 4 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` (the route refuses a body) | 201 `{"user": ..., "temporary_password": ...}` while `LETFLOW_REALM_USERS_ENABLED` is on; 409 `sign_in_creation_off` while it is OFF (on QA it is off -- see the limit below) |
 
 Do NOT make a new group and bind the role to it with `POST /api/v1/identity/roles`: a role name is bound to
 ONE group, so that answers 409 `role_already_bound` (section 9.2).
+
+**THE LIMIT OF STEP 4 (named, not hidden, 23 Dec 2026).** The login of a user the administrator made is
+created by `POST /users/{id}/sign-in`, and that route answers 409 `sign_in_creation_off` while the setting
+`LETFLOW_REALM_USERS_ENABLED` is off. The setting is OFF on QA: the team's rule keeps it off for the pilot
+(`docs/runbooks/pilot-first-month.md`, section "The created-user sign-in flag (option b) stays OFF"; turning
+it on is the owner's decision, after infra publishes the provisioner call) and the recorded limit of the
+product says that on QA only the refusal can be observed
+(`test/fixtures/uat/scenario-env-limitations/tenant-administration-users-sign-in-1-creation-off-refusal-and-other-company.yaml`).
+The realm template of a company forbids self-registration (`priv/keycloak/provisioner/v3/tenant-realm.json`:
+`registrationAllowed` false), and the ONLY login a company has is the one of its first administrator. So a
+scenario of the QA corpus that builds a persona CANNOT sign that persona in.
+
+**WHAT A FILE THAT NEEDS THE LOGIN OF A PERSONA DOES.** The walk needs the login, so the file keeps the
+answer of the route WHILE THE SETTING IS ON: it expects `201` at step 4 and SAVES the one-time password
+(`save: {"persona_first_password": "$.temporary_password"}`), because the step after it signs the persona
+in with that password. On QA the route refuses, so the walk stops at step 4 with the product's own red --
+a red that NAMES the limit (`409 sign_in_creation_off`) instead of dying later with a missing value. A
+file that needs no password afterwards (a walk whose purpose IS the refusal) may expect `409` and save
+nothing.
+
+A file that does this says so in its `description` and in the `says` of the step, so a reader knows that
+the walk needs the setting before it runs. The five files of the corpus that build a persona this way:
+BP-HR-00-block-setup-ui.json (the HR officer and the director), BP-STOCK-09-10-count-order-ui.json (the
+chair of the commission), BP-TENANT-ADMIN-49-custom-role-hr-clerk-ui.json (the yardman and the
+colleague), seed-second-approver-ui.json (the second approver) and
+seed-technician-task-worker-ui.json (the technician).
 
 - A user holds a role through the members of the group the `:platform_role` row names
   (`Letflow.Identity.roles_by_user/2`); the role's permissions are the role's own
@@ -576,7 +611,11 @@ ONE group, so that answers 409 `role_already_bound` (section 9.2).
 - The login of the persona comes from the sign-in route: the one-time password is returned ONCE, is never
   stored and never logged (`cache-control: no-store`). The scenario saves it in a variable whose name says
   password (the run masks it in every line, every note and every picture) and the persona signs in on the
-  company's own address with it; the identity provider then asks for a new password.
+  company's own address with it; the identity provider then asks for a new password. The route answers
+  409 `sign_in_creation_off` while the setting `LETFLOW_REALM_USERS_ENABLED` is off (the limit of step 4
+  above), so a file that needs the login of a persona keeps the answer of the route while the setting is
+  ON (201, and the one-time password saved) and says in its `description` that it needs the setting: on
+  QA such a walk stops at the sign-in step with the product's own red.
 - The proof that the role works is a call the role may make and a user without it may not: a `TASK_WORKER`
   reads `GET /api/v1/tasks/inbox` (the inbox of the technician, the screen of BP-MAINTENANCE-11).
 
@@ -596,7 +635,7 @@ and the recipe is:
 | 1 | `POST /api/v1/identity/users` | as 9.1 | 201, `id` |
 | 2 | `GET /api/v1/identity/roles` | -- | 200 `{"items": [{"name": "TENANT_ADMIN", "group_id": ...}]}` |
 | 3 | `POST /api/v1/identity/groups/{the administrator's group id}/members` | `user_id` | 201 |
-| 4 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` | 201, the one-time password |
+| 4 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` | 201, the one-time password, while the setting is on; 409 `sign_in_creation_off` while it is off (on QA it is off -- the limit of 9.1) |
 
 - A role NAME is bound to ONE group in a company: `POST /roles` answers 409 `role_already_bound` for a
   second group, so the second administrator JOINS the group the administrator's role already names (the
