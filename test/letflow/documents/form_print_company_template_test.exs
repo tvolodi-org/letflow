@@ -1,7 +1,8 @@
 defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
   @moduledoc """
   T-1985 / decision 0089 D5 + D6, slice S3: `FormPrint.build/5` with `tenant:` prints the docx from the
-  company's active template, fails closed, leaves the PDF alone. IDs P1-P10 of the design.
+  company's active template, falls back to the standard layout on an outdated copy (REQ-943), keeps the
+  PDF the platform layout. IDs P1-P10 of the design, P11-P12 of REQ-943.
   """
 
   use Letflow.DataCase, async: false
@@ -117,14 +118,13 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
     assert FormPrint.build("z2", data(), "ru", :docx, tenant: ctx.schema) == standard()
   end
 
-  test "P5 S3-fail-closed: an outdated active template refuses, no fallback, no text in the log",
+  test "P5 an outdated active copy: the docx is the standard bytes, not an error; the log carries codes and ids only",
        ctx do
     {id, removed} = insert_outdated!(ctx, "ru", "active")
 
     log =
       capture_log([level: :warning], fn ->
-        assert {:error, :form_template_outdated} =
-                 FormPrint.build("z2", data(), "ru", :docx, tenant: ctx.schema)
+        assert FormPrint.build("z2", data(), "ru", :docx, tenant: ctx.schema) == standard()
       end)
 
     assert log =~ "codes=missing_data"
@@ -133,7 +133,7 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
     refute log =~ "SKIN"
   end
 
-  test "P6 the PDF never reads the table", ctx do
+  test "P6 the PDF never uses the bytes of a copy", ctx do
     active!(ctx.schema, "ru", "SKIN-T1985")
     assert FormPrint.build("z2", data(), "ru", :pdf, tenant: ctx.schema) == standard(:pdf)
 
@@ -142,19 +142,77 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
     assert FormPrint.build("z2", data(), "ru", :pdf, tenant: other) == standard(:pdf)
   end
 
-  test "P7 a scanner outage is unavailable, not outdated", ctx do
+  test "P7 a scanner outage is still {:error, :form_template_unavailable}: no bytes, no standard layout, no audit row",
+       ctx do
     active!(ctx.schema, "ru", "SKIN-T1985")
 
     log =
       capture_log([level: :warning], fn ->
         assert {:error, :form_template_unavailable} =
-                 FormPrint.build("z2", data(), "ru", :docx,
+                 FormPrint.build_marked("z2", data(), "ru", :docx,
                    tenant: ctx.schema,
-                   scanner: Unavailable
+                   scanner: Unavailable,
+                   actor_id: @alice
                  )
       end)
 
     assert log =~ "codes=scan_unavailable"
+    assert fallback_rows(ctx) == 0
+  end
+
+  defp fallback_rows(ctx) do
+    %{rows: [[n]]} =
+      exec!(
+        "SELECT count(*) FROM #{table(ctx.schema, "audit_entries")} WHERE action = 'document.official_form_template_fallback'"
+      )
+
+    n
+  end
+
+  defp marks(ctx, format, opts \\ []) do
+    assert {:ok, _bin, marks} =
+             FormPrint.build_marked(
+               "z2",
+               data(),
+               "ru",
+               format,
+               [tenant: ctx.schema, actor_id: @alice] ++ opts
+             )
+
+    marks
+  end
+
+  test "P11 the marks name the layout of the answer and the state of the own copy", ctx do
+    assert marks(ctx, :docx) == %{layout: "standard", own: "none"}
+    assert marks(ctx, :pdf) == %{layout: "standard", own: "none"}
+
+    assert {:ok, _, %{layout: "standard", own: "none"}} =
+             FormPrint.build_marked("z2", data(), "ru", :docx)
+
+    active!(ctx.schema, "ru", "SKIN-T1985")
+    assert marks(ctx, :docx) == %{layout: "own", own: "usable"}
+    assert marks(ctx, :pdf) == %{layout: "standard", own: "usable"}
+    assert marks(ctx, :pdf, scanner: Unavailable) == %{layout: "standard", own: "unknown"}
+
+    %{schema_name: other, tenant_id: tid} = provisioned_tenant!("t5153-marks")
+    insert_outdated!(%{schema: other, tenant_id: tid}, "ru", "active")
+    other_ctx = %{ctx | schema: other, tenant_id: tid}
+
+    capture_log([level: :warning], fn ->
+      assert marks(other_ctx, :docx) == %{layout: "standard-fallback", own: "outdated"}
+    end)
+
+    assert marks(other_ctx, :pdf) == %{layout: "standard", own: "outdated"}
+  end
+
+  test "P12 the PDF bytes of a tenant with an active copy equal those of a tenant with none",
+       ctx do
+    %{schema_name: without} = provisioned_tenant!("t5153-pdf")
+    active!(ctx.schema, "ru", "SKIN-T1985")
+
+    assert {:ok, with_copy} = FormPrint.build("z2", data(), "ru", :pdf, tenant: ctx.schema)
+    assert {:ok, no_copy} = FormPrint.build("z2", data(), "ru", :pdf, tenant: without)
+    assert with_copy == no_copy
   end
 
   test "P8 another tenant's template is not visible", ctx do
@@ -172,7 +230,7 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
 
     calls =
       Enum.flat_map(sources, fn src ->
-        Regex.scan(~r/FormPrint\.build\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/s, src)
+        Regex.scan(~r/FormPrint\.build(?:_marked)?\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/s, src)
         |> Enum.map(&hd/1)
       end)
 
