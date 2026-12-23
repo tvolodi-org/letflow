@@ -9,6 +9,10 @@
  *  pane holds the card that is open — the one the route names, the one the reader clicks, or the new employee
  *  the officer writes. The route of the card is the way back to it.
  *
+ *  The current item of the list (SR-20): the row of the card that is open is marked (`is-selected` and
+ *  `aria-current`, the mark the tables of the other modules use). The mark follows the route — the address
+ *  names the card the officer opened — so it moves with the card and survives a reload of the list.
+ *
  *  The permission of the list is `HrAccess`, which the Chief HR Officer list grants at the request edge
  *  (`Letflow.Api.HrOfficers`). A caller without it gets the same 404 as for an unknown card (INV-5): the screen
  *  says the card does not exist and shows nothing of the company.
@@ -305,6 +309,12 @@ function HrEmployeesInner({
                 <DataTable
                   data={items}
                   getRowId={row => row.record_id}
+                  // The current item of the list (SR-20): the row of the card that is open is marked
+                  // (`is-selected` and `aria-current`), the way the tables of the other modules mark it.
+                  // The mark follows the ROUTE: the address names the card the officer opened, so the mark
+                  // moves with it and survives a reload of the list (a save, a search). The bare list and
+                  // the route of a new employee name no card, so no row of them is marked.
+                  selectedId={employeeId ?? null}
                   onRowClick={row => open(row.record_id)}
                   // Every row of the list carries the test id of its employee (the personnel number is unique
                   // in the company), so a run that looks for one employee of a company with many employees can
