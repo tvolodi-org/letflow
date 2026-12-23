@@ -215,7 +215,7 @@ export const hrCardDocumentScreens: HarnessScreen[] = [
   },
   {
     // The registry of the kinds cannot be read (T-5096): the menu "New document" shows nothing and the
-    // section says so in one line.
+    // section carries the load error of the system (a danger banner with the one line and the retry).
     name: 'hr-employee-documents-kinds-error',
     initialPath: '/admin/hr/employees/card-1',
     routePattern: '/admin/hr/employees/:id',

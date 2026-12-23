@@ -865,11 +865,22 @@ function HrEmployeeCardInner({
                 </div>
                 <div className="lf-card__body">
                   {/* The registry of the kinds cannot be read: the menu shows nothing (a menu of
-                      unknown kinds is a menu of guesses) and the section says so in one line. */}
+                      unknown kinds is a menu of guesses) and the section says so in one line. The
+                      state is the load error of the system (rule 3 of the design system): a danger
+                      banner with the retry that reads the registry again. */}
                   {kinds.isError && (
-                    <p className="lf-hint" data-testid="hr-employee-documents-kinds-error">
-                      {t('hr.employees.documents.kindsError')}
-                    </p>
+                    <div data-testid="hr-employee-documents-kinds-error">
+                      <Banner
+                        tone="danger"
+                        action={
+                          <Button variant="secondary" size="sm" onClick={() => void kinds.refetch()}>
+                            {t('hr.employees.retry')}
+                          </Button>
+                        }
+                      >
+                        {t('hr.employees.documents.kindsError')}
+                      </Banner>
+                    </div>
                   )}
                   <QueryStateBoundary
                     state={documents.isLoading ? 'loading' : 'success'}

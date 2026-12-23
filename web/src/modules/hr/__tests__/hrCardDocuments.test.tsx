@@ -317,11 +317,25 @@ describe('T-5096 the menu "New document" of the card is built from the registry 
     expect(screen.queryByTestId('hr-employee-documents-new')).not.toBeInTheDocument()
     cleanup()
 
-    // The registry cannot be read: no menu and one line in the section that says so.
+    // The registry cannot be read: no menu, and the load error of the system in the section -- a
+    // danger banner with the one line and the retry that reads the registry again (rule 3 of the
+    // design system: a load error is a banner with a retry).
     fakeServer({ failKinds: true })
     await openDocumentsTab()
-    expect(await screen.findByTestId('hr-employee-documents-kinds-error')).toBeInTheDocument()
+    const error = await screen.findByTestId('hr-employee-documents-kinds-error')
+    expect(within(error).getByRole('alert')).toHaveAttribute('data-tone', 'danger')
+    expect(
+      within(error).getByText(
+        'The list of the document kinds could not be loaded, so no document can be started from here.',
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByTestId('hr-employee-documents-new')).not.toBeInTheDocument()
+
+    // The retry of the banner reads the registry again: the registry answers, and the menu is there.
+    fakeServer()
+    fireEvent.click(within(error).getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByTestId('hr-employee-documents-new')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employee-documents-kinds-error')).not.toBeInTheDocument()
   })
 
   it('AC5 a caller without HrAccess gets permission-denied, no menu', async () => {
