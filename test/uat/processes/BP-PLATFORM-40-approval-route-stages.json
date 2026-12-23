@@ -2,13 +2,16 @@
   "id": "BP-PLATFORM-40-approval-route-stages",
   "bp_entry": "BP-PLATFORM-40",
   "title": "Approval route slice 2: several stages in order",
-  "description": "Walkthrough of the approval route, part 2A (several ordered stages stored, per-stage separation rule): set a three-stage route on the module assets, read it back, a stage that repeats a person with distinct_from_earlier is refused, six stages are refused, a role without the permission is refused. Steps s2, s3, s4 need the run-time stages (parts 2B and 2C) and stay blocked until they land. Invented example values only; every id is read at run time.",
+  "description": "Walkthrough of the approval route, part 2A (several ordered stages stored, per-stage separation rule): set a three-stage route on the module assets, read it back, a stage that repeats a person with distinct_from_earlier is refused, six stages are refused, a role without the permission is refused. Steps s2, s3, s4 walk the run-time stages on an assets commission document (parts 2B and 2C): the storekeeper issues it, stage 1 approves, stage 2 rejects, nothing is posted. Invented example values only; every id is read at run time.",
   "tenant": "${tenant}",
   "inputs": [],
   "preconditions": [
     "a tenant with the module assets installed",
     "the admin is an active user of the tenant (read from GET /api/v1/me)",
-    "no absolute document number or balance is asserted"
+    "no absolute document number or balance is asserted",
+    "the process definition assets_commission is ACTIVE at module version 0.34.0 or later (its approval task carries approval_route)",
+    "the storekeeper grant of the assets module is on (the storekeeper may draft and issue an asset document)",
+    "one active place linked to an active org unit and two active employees"
   ],
   "dry_run": {
     "tenant": "qoimeks-qa2",
@@ -178,53 +181,207 @@
       }
     },
     {
-      "id": "s2",
-      "actor": "storekeeper",
-      "description": "Submit a document; only stage 1 has a task",
+      "id": "g1",
+      "actor": "admin",
       "do": {
         "api": "POST",
-        "path": "/api/v1/modules/assets/documents"
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "location_org_unit_link",
+          "filters": [
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "org_unit_id": "$.items[0].field_values.org_unit_id",
+        "location_id": "$.items[0].field_values.location_id"
+      },
+      "positional_ok": "any active link will do: the walk needs a pair the issue check accepts, not a particular one",
+      "description": "Read at the start: one active org-unit and place link of the tenant (nothing is written)."
+    },
+    {
+      "id": "g2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_employee",
+          "filters": [
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "employee_id": "$.items[0].record_id",
+        "employee2_id": "$.items[1].record_id"
+      },
+      "positional_ok": "any two active employees will do: the walk needs two different ids",
+      "description": "Read at the start: the first active employee."
+    },
+    {
+      "id": "g3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "kind": "fixed",
+          "inventory_number": "UAT-P40-${run_id}",
+          "name": "UAT ${run_id} P40 card",
+          "idempotency_key": "uat-P40-card-${run_id}"
+        }
       },
       "expect": {
         "status": 201
       },
-      "blocked_by": "parts 2B/2C of BP-PLATFORM-40 (run-time stages, the assets port) are not built; lift the marker in that task",
       "save": {
-        "task1": "$.task_id",
-        "task2": "$.task_id_2"
-      }
+        "card": "$.record_id"
+      },
+      "description": "The administrator registers a throwaway fixed-asset card."
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "description": "Submit a document: the storekeeper drafts a commission of the card",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "commission",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id} P40",
+          "lines": [
+            {
+              "asset_id": "${card}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "state": "draft"
+        }
+      },
+      "save": {
+        "doc": "$.id"
+      },
+      "requires": [
+        "card"
+      ]
+    },
+    {
+      "id": "s2b",
+      "actor": "storekeeper",
+      "description": "Issue it: the approval task is created, only stage 1 has a task",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc}/issue",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc"
+      ]
     },
     {
       "id": "s3",
       "actor": "admin",
-      "description": "Stage 1 approves; a task for stage 2 appears for THIS document",
+      "description": "Stage 1 approves; the task goes to stage 2 for THIS document",
       "do": {
-        "api": "POST",
-        "path": "/api/v1/tasks/${task1}/complete",
-        "body": {
-          "decision": "approve"
+        "wait_task": {
+          "for_document": "${doc}",
+          "step": "post",
+          "within_s": 60
+        },
+        "complete": {
+          "body": {
+            "output_variables": {
+              "decision": "approve"
+            }
+          }
         }
       },
       "expect": {
-        "status": 200
+        "status": 200,
+        "json": {
+          "$.approval.state": "open",
+          "$.approval.stage": 0
+        }
       },
-      "blocked_by": "parts 2B/2C of BP-PLATFORM-40 (run-time stages, the assets port) are not built; lift the marker in that task"
+      "requires": [
+        "doc"
+      ]
     },
     {
       "id": "s4",
       "actor": "admin",
-      "description": "Stage 2 rejects; the route stops, the document is not posted",
+      "description": "Stage 2 rejects; the route stops",
       "do": {
-        "api": "POST",
-        "path": "/api/v1/tasks/${task2}/complete",
-        "body": {
-          "decision": "reject"
+        "wait_task": {
+          "for_document": "${doc}",
+          "step": "post",
+          "within_s": 60
+        },
+        "complete": {
+          "body": {
+            "output_variables": {
+              "decision": "reject"
+            }
+          }
         }
       },
       "expect": {
-        "status": 200
+        "status": 200,
+        "json": {
+          "$.approval.state": "rejected",
+          "$.approval.stage": 1
+        }
       },
-      "blocked_by": "parts 2B/2C of BP-PLATFORM-40 (run-time stages, the assets port) are not built; lift the marker in that task"
+      "requires": [
+        "doc"
+      ]
+    },
+    {
+      "id": "s4b",
+      "actor": "admin",
+      "description": "The document is not posted",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "issued"
+        }
+      },
+      "requires": [
+        "doc"
+      ]
     },
     {
       "id": "s5",
@@ -243,7 +400,7 @@
       }
     }
   ],
-  "cleanup_note": "clear the route of the module (a PUT with no stages deletes it)",
+  "cleanup_note": "clear the route of the module (a PUT with no stages deletes it), then retire the card; the rejected document stays issued and unposted",
   "cleanup": [
     {
       "id": "c1",
@@ -260,7 +417,32 @@
       "expect": {
         "status": 200
       }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card}/retire",
+        "body": {
+          "idempotency_key": "uat-P40-ret-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card"
+      ],
+      "description": "Cleanup: the card is retired."
     }
   ],
-  "outputs": []
+  "outputs": [],
+  "residue_allow": [
+    {
+      "type": "assets/documents",
+      "owner": "BA",
+      "reason": "a rejected commission stays issued and unposted (there is no cancel route for it); one retired card stays as history"
+    }
+  ]
 }

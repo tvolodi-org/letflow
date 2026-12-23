@@ -14,7 +14,7 @@
     "admin_password": "Uat-${run_id}-Admin1!",
     "technician_password": "Uat-${run_id}-Tech1!"
   },
-  "description": "The SEED of the rows that need a technician (BP-MAINTENANCE-11, BP-MAINTENANCE-28): a person of the throw-away company of the run who holds the TASK_WORKER role, created through the product's OWN admin flows (the recipe 9.1 of docs/bp/uat-browser-scenario-format.md) and NOT taken from a seeded persona list. The company is registered by the run itself (the platform's own form, a made-up uat-tmp-<run> address and a made-up administrator address on gmail.com, never a real mailbox) and is purged at the end. The user is written through the identity router (POST /api/v1/identity/users), and the ROLE through membership of the group a new company already binds TASK_WORKER to (GET /api/v1/identity/roles, then POST /api/v1/identity/groups/{id}/members). The one-time password of the persona comes from the product's own sign-in route (POST /api/v1/identity/users/{id}/sign-in); it is never written in this file and never printed: the variable's name says password, so the run masks it in every line, every note and every picture. The persona then signs in on the company's own address and reads the task inbox (GET /api/v1/tasks/inbox), which is the permission of the role and the screen of BP-MAINTENANCE-11. The passwords of the run are generated from the run id, so a second run never collides with the first. LIMIT (named): the maintenance module's release flag is off on QA, so this file proves the PERSONA (a person who holds TASK_WORKER and may complete a task), not the maintenance screens of BP-MAINTENANCE-11 and -28.",
+  "description": "The SEED of the rows that need a technician (BP-MAINTENANCE-11, BP-MAINTENANCE-28): a person of the throw-away company of the run who holds the TASK_WORKER role, created through the product's OWN admin flows (the recipe 9.1 of docs/bp/uat-browser-scenario-format.md) and NOT taken from a seeded persona list. The company is registered by the run itself (the platform's own form, a made-up uat-tmp-<run> address and a made-up administrator address on gmail.com, never a real mailbox) and is purged at the end. The user is written through the identity router (POST /api/v1/identity/users), and the ROLE through membership of the group a new company already binds TASK_WORKER to (GET /api/v1/identity/roles, then POST /api/v1/identity/groups/{id}/members). The one-time password of the persona comes from the product's own sign-in route (POST /api/v1/identity/users/{id}/sign-in); it is never written in this file and never printed: the variable's name says password, so the run masks it in every line, every note and every picture. LIMIT (named, not hidden): that route needs the setting LETFLOW_REALM_USERS_ENABLED, which is OFF on QA, so it refuses (409 sign_in_creation_off) and the walk stops at U12 with the product's own red, which names the limit. The file expects the answer of the route while the setting is ON (201) and saves the one-time password, because the walk needs the login of the persona. The persona then signs in on the company's own address and reads the task inbox (GET /api/v1/tasks/inbox), which is the permission of the role and the screen of BP-MAINTENANCE-11. The passwords of the run are generated from the run id, so a second run never collides with the first. LIMIT (named): the maintenance module's release flag is off on QA, so this file proves the PERSONA (a person who holds TASK_WORKER and may complete a task), not the maintenance screens of BP-MAINTENANCE-11 and -28.",
   "actors": {
     "tenant_admin": {
       "login": "blank",
@@ -158,7 +158,7 @@
     {
       "id": "U12",
       "actor": "tenant_admin",
-      "says": "The administrator asks for a sign-in of the technician: the product's own route answers with the one-time password ONCE (it is never stored, never logged, never in a file). The run keeps it in a variable whose name says password, so it is masked in every line, every note and every picture.",
+      "says": "The administrator asks for a sign-in of the technician: the product's own route creates the login of the person in the company's realm and answers with the one-time password ONCE (it is never stored, never logged, never in a file). The run keeps it in a variable whose name says password, so it is masked in every line, every note and every picture; the file expects the answer of the route while the setting LETFLOW_REALM_USERS_ENABLED is ON (201) and saves it, because the walk needs the login of the persona. ON QA THE SETTING LETFLOW_REALM_USERS_ENABLED IS OFF and the route answers 409 sign_in_creation_off (the team's rule, docs/runbooks/pilot-first-month.md, section 'The created-user sign-in flag (option b) stays OFF'; the recorded limit test/fixtures/uat/scenario-env-limitations/tenant-administration-users-sign-in-1-creation-off-refusal-and-other-company.yaml: 'on QA only the refusal (409 sign_in_creation_off) can be observed'), so on QA the walk stops HERE with the product's own red, which names the limit. The setting is the owner's decision (after infra publishes the provisioner call), so a walk that needs the login of a persona cannot pass on QA.",
       "do": {
         "api": "POST",
         "path": "/api/v1/identity/users/${technician_id}/sign-in",
@@ -196,9 +196,17 @@
     {
       "id": "U15",
       "actor": "technician",
-      "says": "The technician reads its own access: the answer carries the roles the persona holds and the id of the person. The role of the run is TASK_WORKER.",
+      "says": "The technician reads its own access: the answer carries the roles the persona holds and the id of the person. The role of the run is TASK_WORKER. The id of the person is KEPT in a variable of the run and not compared in the expect.json: the driver reads the expect.json raw and never substitutes a variable in it (the house style of the corpus: BP-STOCK-01-receive-goods-ui.json reads the id of the caller this way). The step after this one USES the id in the path of a call, so the identity of the persona is proven and not only carried.",
       "do": { "api": "GET", "path": "/api/v1/me" },
-      "expect": { "status": 200, "json": { "$.user_id": "${technician_id}" } }
+      "expect": { "status": 200 },
+      "save": { "technician_own_user_id": "$.user_id" }
+    },
+    {
+      "id": "U15b",
+      "actor": "tenant_admin",
+      "says": "The administrator reads the row of the persona by the id the persona's own session named (U15): the call needs the administrator's authority, and a row of another company would answer as an unknown one, so the id of the session and the row of the person are one.",
+      "do": { "api": "GET", "path": "/api/v1/identity/users/${technician_own_user_id}" },
+      "expect": { "status": 200 }
     },
     {
       "id": "U16",
