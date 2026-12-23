@@ -228,6 +228,12 @@ samp {
    specificity, so the cap stayed. Doubling the class restores the intended order; report to the design repo, then drop. */
 .lf-content.lf-content--fluid { max-width: none; }
 
+/* T-5100: the reading page type (design rule 16 of the platform design system, owner 23 Dec 2026): the column of
+   long text and help is the measure of the text plus the page padding. The same cascade as the fluid column above
+   (the class of the released components.css loses to `.lf-content` on equal specificity), so the class is doubled
+   here. The rule lives in base.css and not in the released components.css, which the design repo owns. */
+.lf-content.lf-content--reading { max-width: calc(var(--measure) + 2 * var(--space-8)); }
+
 /* T-1334: keep the close button beside the title in the register details panel (as the stock history panel). */
 .lf-reg__details .lf-detail-head { flex-wrap: nowrap; }
 
@@ -625,6 +631,13 @@ samp {
 /* T-4774: the detail of the Dictionaries screen: the sections keep a gap, the add form is one row of fields.
    The form spaces its own rows (the grid of .lf-form and of .lf-form__section), so no margin is added here. */
 .lf-dictvalues form, .lf-dictvalues .lf-dictpicker { margin-top: var(--space-6); }
+
+/* T-5085: a stored value that matches no code of the dictionary (an old free-text value) stays readable, and
+   the field says that it is not one of the list: the border of the control takes the warning colour of the
+   tokens. The design system has no rule of its own for the mark, so the word of the message catalogue ("not in
+   the dictionary") and the border are the mark; nothing of the value is rewritten. */
+.lf-dictpicker .lf-control:has(input[data-unmatched='true']) { border-color: var(--warning); }
+.lf-dictpicker input[data-unmatched='true'] { font-style: italic; }
 
 /* T-4812: the header of a column whose label is longer than the column wraps instead of being cut
    ('Ед. изм.', 'Бірлік' of the Items list). The design-system rule 4 asks for no fixed width on a label,

@@ -58,6 +58,26 @@ const CARD: HrCard = {
 const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
 
+/** The values of the platform dictionaries (T-5085): the card stores the CODE of a value and the screen shows
+ *  its NAME. The codes and the names are those of the seed of the platform. */
+const DICTIONARY_VALUES: Record<string, { code: string; names: { kk: string; ru: string; en: string } }[]> = {
+  countries: [{ code: 'KZ', names: { kk: 'Қазақстан', ru: 'Казахстан', en: 'Kazakhstan' } }],
+  legal_document_types: [
+    { code: 'passport', names: { kk: 'Азаматтың төлқұжаты', ru: 'Паспорт гражданина', en: 'Passport of a citizen' } },
+  ],
+  state_organizations: [
+    { code: 'mia', names: { kk: 'Ішкі істер министрлігі', ru: 'Министерство внутренних дел', en: 'Ministry of Internal Affairs' } },
+  ],
+  education_levels: [{ code: 'higher', names: { kk: 'Жоғары білім', ru: 'Высшее', en: 'Higher' } }],
+}
+
+/** A value the tenant deactivated later (T-5085): the ACTIVE list does not hold it, but the server keeps it
+ *  readable by its code, so the screen shows its name too. */
+const HIDDEN_VALUE: { code: string; names: { kk: string; ru: string; en: string } } = {
+  code: 'OLD',
+  names: { kk: 'Ескі ел', ru: 'Старая страна', en: 'Old Country' },
+}
+
 /** A second invented card of the company (D-261): the officer opens it after the first one. */
 const CARD2 = {
   ...CARD,
@@ -82,6 +102,21 @@ function fakeServer(
   const cards = options.cards ?? [CARD]
   clientMock.get.mockImplementation(async (path: string, params?: Record<string, string>) => {
     const p = String(path)
+    // T-5085: the dictionaries the card reads the names of its four fields from.
+    if (p.startsWith('/api/v1/dictionaries/')) {
+      const rest = p.replace('/api/v1/dictionaries/', '').split('?')[0]
+      const [name, code] = rest.split('/')
+      const items = DICTIONARY_VALUES[name] ?? []
+      if (code) {
+        const wanted = decodeURIComponent(code)
+        const found = items.find(i => i.code === wanted)
+        if (found) return found
+        // a value the tenant deactivated later: the active list does not hold it, the server still reads it
+        if (name === 'countries' && wanted === HIDDEN_VALUE.code) return HIDDEN_VALUE
+        throw Object.assign(new Error('not found'), { status: 404 })
+      }
+      return { items }
+    }
     if (p.startsWith(`${EMPLOYEES_PATH}/card-1/history`)) {
       return { items: options.history ?? [], truncated: false }
     }
@@ -417,6 +452,31 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     // no code of the server reaches the screen
     expect(screen.queryByText('male')).not.toBeInTheDocument()
     expect(screen.queryByText('working')).not.toBeInTheDocument()
+  })
+
+  it('T-5085: shows the NAME of the dictionary code the card stores, never the code', async () => {
+    fakeServer({
+      card: { ...CARD, citizenship: 'KZ', id_doc_kind: 'passport', id_doc_issuer: 'mia', education: 'higher' },
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    expect(screen.getByText('Kazakhstan')).toBeInTheDocument()
+    expect(screen.getByText('Passport of a citizen')).toBeInTheDocument()
+    expect(screen.getByText('Ministry of Internal Affairs')).toBeInTheDocument()
+    expect(screen.getByText('Higher')).toBeInTheDocument()
+    // the code itself is not what the screen shows
+    expect(screen.queryByText('passport')).not.toBeInTheDocument()
+  })
+
+  it('T-5085: shows the name of a value the active list does not hold (the server keeps it readable)', async () => {
+    fakeServer({ card: { ...CARD, citizenship: 'OLD' } })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    // the value was deactivated, so it is not in the active list; the server still reads it by its code
+    expect(await screen.findByText('Old Country')).toBeInTheDocument()
+    expect(screen.queryByText('OLD')).not.toBeInTheDocument()
   })
 
   it('shows the values of the card in Russian, never the codes of the server', async () => {
