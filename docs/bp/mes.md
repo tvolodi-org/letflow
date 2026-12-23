@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 14 process(es): 10 implemented, 3 partial, 1 planned. Executed by: 14 direct, 0 definition.
+The area `mes` has 15 process(es): 11 implemented, 3 partial, 1 planned. Executed by: 15 direct, 0 definition.
 
 ## The processes of the area
 
@@ -25,6 +25,7 @@ The area `mes` has 14 process(es): 10 implemented, 3 partial, 1 planned. Execute
 | BP-MES-12 | Work order: make a work order from an approved recipe version, release it, run it, record batches, complete or cancel it (MES M3) | A work order plans one run of an APPROVED recipe version: product from the recipe, quantity above 0 in the product's base unit, number WO... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-13 | Batch event register and the cross-module posting line: a mes_core definition posts one batch event next to the stock batch line (MES M4a) | Engine process, reached through the BP-MES-14 routes (decision 0087 D1a, decision 0082). | engine | implemented | direct | no | no | see report |
 | BP-MES-14 | Consume and produce of a batch: ingredients leave stock and the output lot enters it in quarantine (MES M4b) | On a work order in_progress with an APPROVED recipe version, consume posts recipe ingredients out of stock (cause batch_consume) and prod... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MES-15 | Installing mes_core switches the lot hold on (MES M5) | When a tenant administrator installs mes_core, the install writes the stock setting lot_hold_enabled = true for that company, so a lot th... | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -346,7 +347,7 @@ A quality user sets the quality status of a lot (quarantine, released, rejected)
 
 ## BP-MES-10 -- Refuse to move a lot that quality has not released: the composed posting guard, freeze first and then the lot rule, behind the stock setting lot_hold_enabled (MES-S2)
 
-A stock posting is checked by ONE guard inside the posting transaction. The guard asks the count freeze first (a frozen place refuses the posting, as today) and only then the lot rule. The lot rule is off for every company until the company administrator switches the stock setting lot_hold_enabled on (default false); with it off the guard behaves exactly as the freeze guard of today. With it on, a lot whose quality status is not released cannot go out of stock: it is refused when it would be issued, handed over, consumed by a batch, taken out by a change of kind, or transferred to a place marked as a customer location. Moving a held lot between the company's own places, receiving it, counting it and reversing an earlier posting stay allowed. The refusal is a real HTTP 409 when the posting task is completed, nothing is written, and an audit entry ledger.posting_held is written. Quality releases the lot (BP-MES-09) and the same posting then goes through. Status: IMPLEMENTED (T-4250, REQ-920): PostingGuard composes the freeze and the lot rule.
+A stock posting is checked by ONE guard inside the posting transaction. The guard asks the count freeze first (a frozen place refuses the posting, as today) and only then the lot rule. The lot rule is off while the stock setting lot_hold_enabled is absent or false (default false); installing mes_core switches it on for that company (BP-MES-15) and the company administrator can set it back with PUT /api/v1/tenant/modules/stock/settings. With it off the guard behaves exactly as the freeze guard of today. With it on, a lot whose quality status is not released cannot go out of stock: it is refused when it would be issued, handed over, consumed by a batch, taken out by a change of kind, or transferred to a place marked as a customer location. Moving a held lot between the company's own places, receiving it, counting it and reversing an earlier posting stay allowed. The refusal is a real HTTP 409 when the posting task is completed, nothing is written, and an audit entry ledger.posting_held is written. Quality releases the lot (BP-MES-09) and the same posting then goes through. Status: IMPLEMENTED (T-4250, REQ-920): PostingGuard composes the freeze and the lot rule.
 
 **Actors and their permissions.**
 
@@ -570,11 +571,48 @@ On a work order in_progress with an APPROVED recipe version, consume posts recip
 - UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-14.json after this build reaches QA. No screen yet. Stock held by a responsible employee moves only when the call names responsible_id. A location linked to several org units uses the first one.
 - COMMON PRACTICE AND SOURCES: ISA-95 / IEC 62264 material consumed and produced; ISO 9001:2015 clause 8.5.2 traceability (editions not verified here). CORE / TENANT CUSTOMIZATION: CORE = the in_progress and approved-version rules, the quarantine birth of the output lot, the server-fixed posting fields; TENANT = recipe lines, lots, locations and lot_hold_enabled. The test is test/letflow/modules/mes_core/batch_movements_routes_test.exs.
 
+## BP-MES-15 -- Installing mes_core switches the lot hold on (MES M5)
+
+When a tenant administrator installs mes_core, the install writes the stock setting lot_hold_enabled = true for that company, so a lot that quality has not released cannot leave stock (BP-MES-10). The key is written only when it was never written: a stored true or false is kept. The write is inside the install transaction with one audit entry mes_core.install.lot_hold_enabled; a refused write rolls the whole install back. No lot is changed: a lot with no stored quality status already reads as released. The administrator sets it back with PUT /api/v1/tenant/modules/stock/settings; neither ensure-seeds nor an upgrade turns it on again. Practice: ISO 9001 clause 8.7 and EU GMP Part I chapter 5 (quarantine status). Status: IMPLEMENTED (REQ-930).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ModulesManage (install the module; set the stock setting back)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `none (install)`, function `Letflow.Modules.MesCore.on_install/3`, `Letflow.Modules.MesCore.LotHold.switch_on/2`, `Letflow.Modules.Installs.put_settings/3`
+   Result: lot_hold_enabled is true in the stock settings, the other stored keys keep their values, one audit entry is written
+
+**Refusals.**
+
+- a tenant without the stock module is 422 missing dependency: stock, nothing written
+- a stored stock settings map that the stock schema refuses: 422 module installation failed, nothing written
+
+**Tests.**
+
+- `test/letflow/modules/mes_core/lot_hold_install_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-930)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- UAT walkthrough planned; the MES roles are plan task M10. No screen.
+- COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.7 (control of nonconforming output) and EU GMP Part I chapter 5 (quarantine status); clause numbers as quoted by REQ-930, not verified here. CORE / TENANT CUSTOMIZATION: CORE = switched on once at install, never overwritten afterwards; TENANT = the administrator may set the setting back.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 12 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14
+- 13 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15
 - 4 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-07, BP-MES-08
