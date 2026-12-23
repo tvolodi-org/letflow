@@ -228,6 +228,12 @@ samp {
    specificity, so the cap stayed. Doubling the class restores the intended order; report to the design repo, then drop. */
 .lf-content.lf-content--fluid { max-width: none; }
 
+/* T-5100: the reading page type (design rule 16 of the platform design system, owner 23 Dec 2026): the column of
+   long text and help is the measure of the text plus the page padding. The same cascade as the fluid column above
+   (the class of the released components.css loses to `.lf-content` on equal specificity), so the class is doubled
+   here. The rule lives in base.css and not in the released components.css, which the design repo owns. */
+.lf-content.lf-content--reading { max-width: calc(var(--measure) + 2 * var(--space-8)); }
+
 /* T-1334: keep the close button beside the title in the register details panel (as the stock history panel). */
 .lf-reg__details .lf-detail-head { flex-wrap: nowrap; }
 
