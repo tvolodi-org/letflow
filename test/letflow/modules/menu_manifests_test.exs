@@ -45,9 +45,10 @@ defmodule Letflow.Modules.MenuManifestsTest do
       {"/admin/maintenance/orders", :MaintenanceRead},
       {"/admin/maintenance/calendar", :MaintenanceRead},
       {"/maintenance/my-orders", :TasksRead},
-      # T-4953: the equipment classes and the settings of the module reach the side menu; order 60
-      # is left free for the plans entry of group G2.
+      # T-4953: the equipment classes and the settings of the module reach the side menu.
       {"/admin/maintenance/classes", :MaintenanceRead},
+      # T-4957: the plans of the classes reach the side menu too (order 60).
+      {"/admin/maintenance/plans", :MaintenanceRead},
       {"/admin/maintenance/settings", :MaintenanceRead}
     ],
     "exam" => [
