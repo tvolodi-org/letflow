@@ -175,6 +175,18 @@ export interface ClassPage {
   next_cursor: string | null
 }
 
+/** The answer of the plan write: the class with its new plan status. The server sends these six fields only
+ *  (its class view of a plan), so the type refuses the fields the server does not send — `work_types` and
+ *  `created_at` belong to the read of a class, not to this answer. */
+export interface PlanClassView {
+  id: string
+  code: string
+  name: string
+  active: boolean
+  plan_status: PlanStatus
+  plan_resumed_on: string | null
+}
+
 /** The filters of the due-work calendar (BP-MAINTENANCE-30). `type` is the server's own filter
  *  (`corrective` / `preventive`); `planId` is the id of the class the plan of the order came from. */
 export interface CalendarFilter {
@@ -375,7 +387,12 @@ export const maintenanceApi = {
   /** M-6: changes a class; the body is exactly `name`, `work_types` and `active`. */
   updateClass: (id: string, body: UpdateClassBody) =>
     client.put<MaintenanceClass>(`${BASE}/classes/${seg(id)}`, body),
-
+  /** M-7 B (REQ-916): the status of the plan of a class; the body carries exactly the key `status`.
+   *  The answer is the class with its new plan status; the server sends no work types and no creation date
+   *  here (its class view of a plan), so the answer is typed `PlanClassView` and a caller must not read
+   *  them from it. */
+  setPlanStatus: (classId: string, status: PlanStatus) =>
+    client.put<PlanClassView>(`${BASE}/classes/${seg(classId)}/plan`, { status }),
   /** M-6: links the card to a class (a null `class_id` unlinks it); the body carries exactly the keys of the
    *  route and no idempotency key (the route takes none). */
   linkCard: (cardId: string, body: LinkCardBody) =>
