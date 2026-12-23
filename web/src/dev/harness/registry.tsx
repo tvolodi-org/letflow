@@ -58,6 +58,7 @@ import { officialFormsScreens } from './fixtures/officialForms'
 import { hrScreens } from './fixtures/hr'
 import { stockSheetZ7Screens } from './fixtures/stockSheetZ7'
 import { printMenuT2020Screens } from './fixtures/printMenuT2020'
+import { printPreviewScreens } from './fixtures/printPreview'
 import { docsShellT2020Screens } from './fixtures/docsShellT2020'
 import { assetsScreens } from './fixtures/assets'
 import { moduleNotInstalledScreens } from './fixtures/moduleNotInstalled'
@@ -572,6 +573,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...hrOpenProcessesScreens,
     ...maintenanceSettingsScreens,
     ...maintenanceMetersScreens,
+    ...printPreviewScreens,
     ...pageTypeColumnScreens,
   ].map(s => [s.name, s]),
 )
