@@ -1,8 +1,9 @@
 /** Harness fixtures of the plans screen (BP-MAINTENANCE-26, M-7 B): the plan of every equipment class with its
  *  status actions, the same table for a reader without MaintenancePlanManage, the End confirmation dialog (open,
  *  with its danger action), the same dialog after the server refused the end (409 plan_ended), the load error of
- *  the list and the result of a run of the plans (with failed entries and without). Invented data only. Own file
- *  (one registry line). */
+ *  the list, the result of a run of the plans (with failed entries and without) and the caps of the plan (the
+ *  limits section below the table, for a holder of ModulesManage). Invented data only. Own file (one registry
+ *  line). */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -122,6 +123,8 @@ const AUTH = { session: { token: 'harness', tenant_id: 'harness-tenant' } as unk
 const access = (permissions: string[]) => ({ status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions } })
 const PLANNER = access(['MaintenanceRead', 'MaintenancePlanManage'])
 const READER = access(['MaintenanceRead'])
+/** The administrator of the modules: the section of the limits is his alone (ModulesManage). */
+const MODULES_ADMIN = access(['MaintenanceRead', 'MaintenancePlanManage', 'ModulesManage'])
 /** The run of the plans needs BOTH atoms: MaintenancePlanManage and MaintenanceOrderManage. */
 const RUNNER = access(['MaintenanceRead', 'MaintenancePlanManage', 'MaintenanceOrderManage'])
 
@@ -218,9 +221,42 @@ function RunDriver() {
 
 const base = { initialPath: '/plans', routePattern: '/plans' }
 
+/** The route of the tenant modules that carries the settings map of the module: the caps of the plan and the
+ *  combine mode the module writes itself. */
+const SETTINGS_PATH = '/api/v1/tenant/modules/maintenance/settings'
+
+/** The stored map of a tenant that set the horizon of the plan. The empty state of the section is the map of a
+ *  tenant that set nothing: the screen shows the defaults. */
+const settingsRoute: FixtureRoute = {
+  match: (path, method) => path === SETTINGS_PATH && method === 'GET',
+  reply: (state) => ({
+    status: 200,
+    body: {
+      module_id: 'maintenance',
+      settings:
+        state === 'empty'
+          ? {}
+          : { combine_mode: 'absorb', plan_horizon_days: 45, plan_cap_per_class: 20, plan_cap_per_run: 100 },
+    },
+  }),
+}
+
+/** The write of the map: the server replaces the whole map and answers the stored one. */
+const settingsPutRoute: FixtureRoute = {
+  match: (path, method) => path === SETTINGS_PATH && method === 'PUT',
+  reply: (_state, _path, body) => ({ status: 200, body: { settings: body ?? {} } }),
+}
+
 export const maintenancePlansScreens: HarnessScreen[] = [
   { name: 'maintenance-plans', ...base, routes: [classesRoute, planRoute], render: () => withAuth(PLANNER) },
   { name: 'maintenance-plans-readonly', ...base, routes: [classesRoute, planRoute], render: () => withAuth(READER) },
+  // The caps of the plan (the limits section below the table), for a holder of ModulesManage.
+  {
+    name: 'maintenance-plans-limits',
+    ...base,
+    routes: [classesRoute, planRoute, settingsRoute, settingsPutRoute],
+    render: () => withAuth(MODULES_ADMIN),
+  },
   // The End confirmation dialog, open (the danger action and the copy of the screen).
   {
     name: 'maintenance-plans-end-dialog',

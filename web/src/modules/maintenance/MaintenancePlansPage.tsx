@@ -10,8 +10,8 @@
  *  offers the next page instead of hiding the classes beyond the first one (owner checklist item 15).
  *
  *  The run button and the summary of the run (slice g2-2) are the panel above the table
- *  (`MaintenancePlanRunPanel`); the caps of the plan (g2-3) come later: the space below the table is where they
- *  belong. */
+ *  (`MaintenancePlanRunPanel`). The caps of the plan (g2-3) are the limits section below the table
+ *  (`MaintenancePlanLimitsSection`). */
 import { useState } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -26,6 +26,7 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { classifyError } from '@/utils/classifyError'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
+import MaintenancePlanLimitsSection from './MaintenancePlanLimitsSection'
 import MaintenancePlanRunPanel from './MaintenancePlanRunPanel'
 import { maintenanceApi, type MaintenanceClass, type PlanStatus } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
@@ -239,6 +240,9 @@ function MaintenancePlansScreen() {
           </div>
         ) : null}
       </QueryStateBoundary>
+      {/* The caps of the plan (M-7 B): a section of its own below the table, for a holder of ModulesManage
+          only. The screen shows nothing to anybody else. */}
+      <MaintenancePlanLimitsSection />
       <ConfirmDialog
         open={ending != null}
         title={t('maintenance.plans.endTitle')}

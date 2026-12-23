@@ -75,10 +75,12 @@ function fakeServer(
     card?: typeof CARD
     history?: unknown[]
     nextCursor?: string | null
+    /** The list answers the search by the surname with an exact match (the server does). */
+    exactSurname?: boolean
   } = {},
 ) {
   const cards = options.cards ?? [CARD]
-  clientMock.get.mockImplementation(async (path: string) => {
+  clientMock.get.mockImplementation(async (path: string, params?: Record<string, string>) => {
     const p = String(path)
     if (p.startsWith(`${EMPLOYEES_PATH}/card-1/history`)) {
       return { items: options.history ?? [], truncated: false }
@@ -86,7 +88,11 @@ function fakeServer(
     if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) return options.card ?? CARD
     if (p.startsWith(`${EMPLOYEES_PATH}/card-2`)) return CARD2
     // The list is a page: the query carries the page size and the cursor of the next page.
-    if (p.startsWith(EMPLOYEES_PATH)) return { items: cards, next_cursor: options.nextCursor ?? null }
+    if (p.startsWith(EMPLOYEES_PATH)) {
+      const wanted = options.exactSurname ? params?.surname : undefined
+      const items = wanted ? cards.filter(c => c.surname === wanted) : cards
+      return { items, next_cursor: options.nextCursor ?? null }
+    }
     return {}
   })
   entitiesMock.queryRecords.mockImplementation(async (type: string) => ({
@@ -1203,5 +1209,60 @@ describe('B9 the tax-deduction statement of the card', () => {
     fireEvent.click(await screen.findByTestId('hr-hiring-deductions-submit'))
     expect(await screen.findByText('Write the date of the statement.')).toBeInTheDocument()
     expect(clientMock.put).not.toHaveBeenCalled()
+  })
+})
+
+/** SR-20: the list marks the row of the card that is open (the owner: "current item is not highlighted in the
+ *  item list"). The mark follows the route: the address names the card the officer opened. */
+describe('SR-20 the list marks the current item', () => {
+  it('marks the row of the card that the route opens', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees/card-1')
+    const row = await screen.findByTestId('hr-employee-row-000001')
+    // the row of the open card is the current item: it is marked for the eye and for the screen reader
+    expect(row).toHaveAttribute('aria-current', 'true')
+    expect(row).toHaveClass('is-selected')
+    // the row of another card is not marked
+    expect(screen.getByTestId('hr-employee-row-000002')).not.toHaveAttribute('aria-current')
+    expect(screen.getByTestId('hr-employee-row-000002')).not.toHaveClass('is-selected')
+  })
+
+  it('moves the mark to the card the officer opens', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees')
+    fireEvent.click(await screen.findByTestId('hr-employee-row-000002'))
+    await waitFor(() => expect(screen.getByTestId('hr-employee-row-000002')).toHaveAttribute('aria-current', 'true'))
+    expect(screen.getByTestId('hr-employee-row-000002')).toHaveClass('is-selected')
+    expect(screen.getByTestId('hr-employee-row-000001')).not.toHaveAttribute('aria-current')
+    expect(screen.getByTestId('hr-employee-row-000001')).not.toHaveClass('is-selected')
+  })
+
+  it('marks no row on the bare list', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees')
+    expect(await screen.findByTestId('hr-employee-row-000001')).not.toHaveAttribute('aria-current')
+    expect(screen.getByTestId('hr-employee-row-000002')).not.toHaveAttribute('aria-current')
+  })
+
+  it('marks no row on the route of a new employee', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees/new')
+    expect(await screen.findByTestId('hr-employee-row-000001')).not.toHaveAttribute('aria-current')
+  })
+
+  it('keeps the mark after a search that still shows the card', async () => {
+    fakeServer({ cards: [CARD, CARD2], exactSurname: true })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-row-000001')).toHaveAttribute('aria-current', 'true')
+
+    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Invented' } })
+    fireEvent.click(screen.getByTestId('hr-employees-search'))
+
+    // the search kept the card of the officer in its result: the mark stands on its row
+    expect(await screen.findByTestId('hr-employee-row-000001')).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByTestId('hr-employee-row-000001')).toHaveClass('is-selected')
+    // the card that is not in the result is not on the screen at all
+    expect(screen.queryByTestId('hr-employee-row-000002')).not.toBeInTheDocument()
   })
 })
