@@ -18,6 +18,9 @@
  * TC-REQ287-07/07b: onPageChange/onPageSizeChange wiring
  * TC-REQ287-08: keyboard operability + accessible names (FNFR-03/WCAG 2.1 AA)
  * TC-REQ287-09: disabled state is the native `disabled` attribute, not styling-only
+ *
+ * T-5105: the pager speaks the language of the screen (the words come from the shared UI
+ * glossary, docs/glossary-ui.md) and an empty list has no pager at all.
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
@@ -27,10 +30,12 @@ import userEvent from '@testing-library/user-event'
 expect.extend(jestDomMatchers)
 
 import { PaginationControls, PAGE_SIZE_OPTIONS } from '../PaginationControls'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  useUiLocaleStore.getState().setLocaleTransient('en')
 })
 
 describe('REQ-287 — PaginationControls', () => {
@@ -220,5 +225,110 @@ describe('REQ-287 — PaginationControls', () => {
     const prev = screen.getByRole('button', { name: 'Previous' })
     expect(prev).toHaveAttribute('disabled')
     expect(prev).toBeDisabled()
+  })
+})
+
+describe('T-5105 — the pager speaks the language of the screen and hides on an empty list', () => {
+  it('ru default labels', () => {
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    render(
+      <PaginationControls
+        page={1}
+        pageSize={25}
+        totalItems={120}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('pagination-summary')).toHaveTextContent('Показано 1-25 из 120')
+    expect(screen.getByRole('button', { name: 'Назад' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Вперёд' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Записей на странице')).toBeInTheDocument()
+    expect(screen.getByTestId('pagination-size-select').querySelectorAll('option')[0]).toHaveTextContent(
+      '25 / страница',
+    )
+    expect(screen.getByLabelText('Страницы')).toBeInTheDocument()
+    expect(screen.queryByText('Showing')).toBeNull()
+  })
+
+  it('kk default labels', () => {
+    useUiLocaleStore.getState().setLocaleTransient('kk')
+    render(
+      <PaginationControls
+        page={1}
+        pageSize={25}
+        totalItems={120}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('pagination-summary')).toHaveTextContent('Көрсетілген 1-25 ішінен 120')
+    expect(screen.getByRole('button', { name: 'Артқа' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Алға' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Беттегі жазбалар')).toBeInTheDocument()
+    expect(screen.getByTestId('pagination-size-select').querySelectorAll('option')[0]).toHaveTextContent(
+      '25 / бет',
+    )
+    expect(screen.getByLabelText('Беттер')).toBeInTheDocument()
+    expect(screen.queryByText('Showing')).toBeNull()
+  })
+
+  it('empty total hides the pager', () => {
+    render(<PaginationControls page={1} pageSize={25} totalItems={0} onPageChange={vi.fn()} />)
+    expect(screen.queryByTestId('pagination-controls')).toBeNull()
+    expect(screen.queryByTestId('pagination-summary')).toBeNull()
+  })
+
+  it('cursor with itemCount 0 hides', () => {
+    render(
+      <PaginationControls
+        page={1}
+        pageSize={25}
+        totalItems={null}
+        itemCount={0}
+        onPageChange={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('pagination-controls')).toBeNull()
+  })
+
+  it('a cursor list with rows keeps the pager', () => {
+    render(
+      <PaginationControls
+        page={1}
+        pageSize={25}
+        totalItems={null}
+        itemCount={5}
+        hasNextPage={false}
+        onPageChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('pagination-controls')).toBeInTheDocument()
+    expect(screen.getByTestId('pagination-summary')).toHaveTextContent('Showing 1-25')
+  })
+
+  it('passed labels win', () => {
+    render(
+      <PaginationControls
+        page={1}
+        pageSize={25}
+        totalItems={120}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+        labels={{
+          showing: 'Показано',
+          of: 'из',
+          previous: 'Назад',
+          next: 'Вперёд',
+          page: 'страница',
+          itemsPerPage: 'Записей на странице',
+          pages: 'Страницы',
+        }}
+      />,
+    )
+    expect(screen.getByTestId('pagination-summary')).toHaveTextContent('Показано 1-25 из 120')
+    expect(screen.getByRole('button', { name: 'Назад' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Вперёд' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Страницы')).toBeInTheDocument()
   })
 })
