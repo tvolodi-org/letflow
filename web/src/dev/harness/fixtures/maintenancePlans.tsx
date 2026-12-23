@@ -1,8 +1,9 @@
 /** Harness fixtures of the plans screen (BP-MAINTENANCE-26, M-7 B): the plan of every equipment class with its
  *  status actions, the same table for a reader without MaintenancePlanManage, the End confirmation dialog (open,
- *  with its danger action), the same dialog after the server refused the end (409 plan_ended), the load error
- *  of the list and the caps of the plan (the limits section below the table, for a holder of ModulesManage).
- *  Invented data only. Own file (one registry line). */
+ *  with its danger action), the same dialog after the server refused the end (409 plan_ended), the load error of
+ *  the list, the result of a run of the plans (with failed entries and without) and the caps of the plan (the
+ *  limits section below the table, for a holder of ModulesManage). Invented data only. Own file (one registry
+ *  line). */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -86,12 +87,46 @@ const planRefusedRoute: FixtureRoute = {
   reply: () => ({ status: 409, body: { reason: 'plan_ended' } }),
 }
 
+/** The summary of a run of the plans (M-7 B): the orders made, the ones that existed already, the ones that
+ *  wait for the next run, the periods skipped, the retired cards and the entries that could not be made. */
+const RUN_SUMMARY = {
+  run_on: '2026-08-24',
+  until: '2026-09-23',
+  combine_mode: 'absorb',
+  made: 4,
+  existing: 2,
+  waiting: 3,
+  skipped_periods: 1,
+  cards_inactive: 1,
+  failed: [
+    { asset_card_id: 'c-11', work_key: 'oil', date: '2026-08-24', reason: 'asset_card_inactive' },
+    { asset_card_id: 'c-12', work_key: 'inspection', date: '2026-08-25', reason: 'definition_not_active' },
+  ],
+  failed_count: 2,
+  trigger: 'manual',
+}
+
+/** The same run without a failed entry: every order was made (or existed already). */
+const RUN_SUMMARY_CLEAN = { ...RUN_SUMMARY, waiting: 0, skipped_periods: 0, cards_inactive: 0, failed: [], failed_count: 0 }
+
+const runRoute: FixtureRoute = {
+  match: (path, method) => path.endsWith('/plans/run') && method === 'POST',
+  reply: () => ({ status: 200, body: RUN_SUMMARY }),
+}
+
+const runCleanRoute: FixtureRoute = {
+  match: (path, method) => path.endsWith('/plans/run') && method === 'POST',
+  reply: () => ({ status: 200, body: RUN_SUMMARY_CLEAN }),
+}
+
 const AUTH = { session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession, isAuthenticated: true } as unknown as AuthContextValue
 const access = (permissions: string[]) => ({ status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions } })
 const PLANNER = access(['MaintenanceRead', 'MaintenancePlanManage'])
 const READER = access(['MaintenanceRead'])
 /** The administrator of the modules: the section of the limits is his alone (ModulesManage). */
 const MODULES_ADMIN = access(['MaintenanceRead', 'MaintenancePlanManage', 'ModulesManage'])
+/** The run of the plans needs BOTH atoms: MaintenancePlanManage and MaintenanceOrderManage. */
+const RUNNER = access(['MaintenanceRead', 'MaintenancePlanManage', 'MaintenanceOrderManage'])
 
 const withAuth = (state: typeof PLANNER, driver: ReactElement | null = null): ReactElement => (
   <AuthContext.Provider value={AUTH}>
@@ -145,6 +180,42 @@ function EndDialogDriver({ confirm }: { confirm: boolean }) {
       release()
     }
   }, [confirm])
+  return null
+}
+
+/** Harness only: presses the Run button of the panel and then the confirm button of the dialog, so the capture
+ *  shows the result of the run (a shot cannot click). The ready signal is held until the screen has done it. */
+function RunDriver() {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let timer = 0
+    let stop = false
+    const press = (selector: string): boolean => {
+      const el = document.querySelector<HTMLElement>(selector)
+      if (!el) return false
+      el.click()
+      return true
+    }
+    const open = (): void => {
+      if (stop) return
+      if (!press('[data-testid="plans-run"]')) {
+        timer = window.setTimeout(open, 50)
+        return
+      }
+      timer = window.setTimeout(() => {
+        if (stop) return
+        press('[data-testid="confirm-dialog-confirm"]')
+        // The answer of the server arrives with the write; the result block is drawn.
+        timer = window.setTimeout(release, 800)
+      }, 200)
+    }
+    open()
+    return () => {
+      stop = true
+      window.clearTimeout(timer)
+      release()
+    }
+  }, [])
   return null
 }
 
@@ -206,5 +277,19 @@ export const maintenancePlansScreens: HarnessScreen[] = [
     ...base,
     routes: [classesErrorRoute, planRoute],
     render: () => withAuth(PLANNER),
+  },
+  // The result of a run of the plans: the counts of the run and the entries that could not be made.
+  {
+    name: 'maintenance-plans-run-result',
+    ...base,
+    routes: [classesRoute, planRoute, runRoute],
+    render: () => withAuth(RUNNER, <RunDriver />),
+  },
+  // The same run without a failed entry: every order was made (or existed already).
+  {
+    name: 'maintenance-plans-run-clean',
+    ...base,
+    routes: [classesRoute, planRoute, runCleanRoute],
+    render: () => withAuth(RUNNER, <RunDriver />),
   },
 ]
