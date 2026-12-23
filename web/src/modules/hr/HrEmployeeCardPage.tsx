@@ -30,6 +30,7 @@ import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { Tabs } from '@/components/ui/Tabs'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { useDictionaryNameFinder } from '@/hooks/useDictionaries'
 import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDate, formatDateTime } from '@/i18n/format'
@@ -107,24 +108,23 @@ const DOCUMENTS_LIST_CAP = 500
  *  (`HR_CARD_FIELDS`), but the change log of the card carries them (the log compares every field the card
  *  document holds), so the log names them the way the screen names the other fields and reads their values the
  *  same way: a tick reads "yes" or "no", the date reads as a date. */
-const DEDUCTION_KINDS: Record<string, HrFieldSpec['kind']> = {
-  tax_deduction_1: 'bool',
-  tax_deduction_2: 'bool',
-  tax_deduction_3: 'bool',
-  tax_deduction_4: 'bool',
-  tax_deduction_5: 'bool',
-  tax_deduction_6: 'bool',
-  tax_deduction_7: 'bool',
-  tax_deduction_8: 'bool',
-  tax_deduction_9: 'bool',
-  tax_deduction_statement_date: 'date',
+const DEDUCTION_FIELDS: Record<string, HrFieldSpec> = {
+  tax_deduction_1: { key: 'tax_deduction_1', kind: 'bool' },
+  tax_deduction_2: { key: 'tax_deduction_2', kind: 'bool' },
+  tax_deduction_3: { key: 'tax_deduction_3', kind: 'bool' },
+  tax_deduction_4: { key: 'tax_deduction_4', kind: 'bool' },
+  tax_deduction_5: { key: 'tax_deduction_5', kind: 'bool' },
+  tax_deduction_6: { key: 'tax_deduction_6', kind: 'bool' },
+  tax_deduction_7: { key: 'tax_deduction_7', kind: 'bool' },
+  tax_deduction_8: { key: 'tax_deduction_8', kind: 'bool' },
+  tax_deduction_9: { key: 'tax_deduction_9', kind: 'bool' },
+  tax_deduction_statement_date: { key: 'tax_deduction_statement_date', kind: 'date' },
 }
 
-/** The kind of a field of the card: the personal sheet of H1, or the statement of the tax deductions of H3. */
-function fieldKind(field: string): HrFieldSpec['kind'] | undefined {
-  const spec = HR_CARD_FIELDS.find(f => f.key === field)
-  if (spec) return spec.kind
-  return DEDUCTION_KINDS[field]
+/** The field of the card a value belongs to: the personal sheet of H1, or the statement of the tax deductions
+ *  of H3. */
+function fieldSpec(field: string): HrFieldSpec | undefined {
+  return HR_CARD_FIELDS.find(f => f.key === field) ?? DEDUCTION_FIELDS[field]
 }
 
 /** The probation of the card (HR slice H3, build row B9; BP-HR-33; design `docs/bp/hr/h3-hiring.md` 5): the
@@ -251,6 +251,15 @@ function HrEmployeeCardInner({
     refetchOnMount: 'always',
   })
   const fresh = useFreshCardRead(card)
+  /** The names of the platform dictionaries (T-5085): the four fields of the card that store the code of a
+   *  value show the name of that code. The codes of the card are the ones the screen asks about, so a value
+   *  the tenant deactivated later is read by its code (the server keeps a hidden value readable). */
+  const dictionaryName = useDictionaryNameFinder(
+    HR_CARD_FIELDS.filter(f => f.kind === 'dictionary' && f.dictionary !== undefined).map(f => ({
+      dictionary: f.dictionary as string,
+      code: String(rawValue(card.data ?? ({} as HrCard), f.key)),
+    })),
+  )
   const afterArchiveChange = (): void => {
     void queryClient.invalidateQueries({ queryKey: keys.employee(id) })
     void queryClient.invalidateQueries({ queryKey: keys.employeeHistory(id) })
@@ -424,9 +433,10 @@ function HrEmployeeCardInner({
   /** The value of a card field as the screen shows it: the flags and the enum codes are the texts of the
    *  catalogue in the language of the screen, never the code of the server. The change log reads the same
    *  values (a change of the status reads "working", not the code of the server). */
-  const displayValue = (kind: HrFieldSpec['kind'] | undefined, raw: unknown): string => {
+  const displayValue = (spec: HrFieldSpec | undefined, raw: unknown): string => {
     if (raw === undefined || raw === null || raw === '') return ''
     const value = typeof raw === 'boolean' ? raw : String(raw)
+    const kind = spec?.kind
     // A flag is a flag wherever it stands: a tick of the statement of the tax deductions reads "yes" or "no",
     // never "true" or "false".
     if (kind === 'bool' || typeof raw === 'boolean') {
@@ -435,6 +445,13 @@ function HrEmployeeCardInner({
     if (kind === 'gender') return text(`hr.card.gender.${value}`, String(value))
     if (kind === 'status') return text(`hr.card.status.${value}`, String(value))
     if (kind === 'date') return formatDate(String(value), undefined, locale)
+    // T-5085 (SR-19): four fields of the card store the CODE of a value of a platform dictionary; the screen
+    // shows the NAME of that code in the language of the screen. A code no dictionary holds (an old free-text
+    // value) is shown as it is: nothing is invented.
+    if (kind === 'dictionary' && spec?.dictionary) {
+      const code = String(value)
+      return dictionaryName(spec.dictionary, code) ?? code
+    }
     return String(value)
   }
 
@@ -444,7 +461,7 @@ function HrEmployeeCardInner({
     if (raw === null || raw === undefined) return '—'
     if (typeof raw === 'string' || typeof raw === 'boolean') {
       // A value of a field of the card: the flags and the enum codes are the texts of the catalogue.
-      return displayValue(fieldKind(field), raw) || '—'
+      return displayValue(fieldSpec(field), raw) || '—'
     }
     // A value with a shape: its JSON, never the text of `String/1` on an object.
     if (typeof raw === 'number') return String(raw)
@@ -462,7 +479,7 @@ function HrEmployeeCardInner({
         [t('hr.card.field.position_id'), org.positions.find(p => p.id === current.position_id)?.label ?? '', false],
         ...HR_CARD_FIELDS.map(field => [
           t(`hr.card.field.${field.key}`),
-          displayValue(field.kind, (current as unknown as Record<string, unknown>)[field.key]),
+          displayValue(field, (current as unknown as Record<string, unknown>)[field.key]),
           field.mono === true,
         ] as [string, string, boolean]),
       ]

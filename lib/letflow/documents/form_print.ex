@@ -64,8 +64,9 @@ defmodule Letflow.Documents.FormPrint do
 
   Company templates (0089 S3, T-1985): `build/5` with `tenant: prefix` prints a `.docx` from the
   company's active template (language row before `default`), filled by `FormTemplate.fill/5`; a
-  template that fails the check is refused (`:form_template_outdated`), never replaced by the
-  standard form. The PDF is always the platform layout.
+  template that fails the check falls back to the standard layout (REQ-943), and `build_marked/5`
+  says so in its marks. A template that cannot be checked (scan unavailable) is an error. The PDF
+  is always the platform layout.
   """
 
   alias Letflow.Documents.FormPrint.{Docx, Pdf}
@@ -833,6 +834,19 @@ defmodule Letflow.Documents.FormPrint do
   defp xml_char?(c),
     do: c in [0x9, 0xA, 0xD] or c in 0x20..0xD7FF or c in 0xE000..0xFFFD or c in 0x10000..0x10FFFF
 
+  @typedoc """
+  What a print answer carries (`layout`: `"own"`, `"standard"`, `"standard-fallback"`) and the state
+  of the company's own copy (`own`: `"none"`, `"usable"`, `"outdated"`, `"unknown"`). Words only.
+  """
+  @type marks :: %{layout: String.t(), own: String.t()}
+
+  @type build_error ::
+          :unknown_form
+          | :lang_not_supported
+          | :unsupported_glyph
+          | :form_template_unavailable
+          | {:render_failed, [atom()]}
+
   @doc """
   Builds the output of `form` for `data`. `format` is `:pdf` or `:docx`, `lang` is a language the
   form supports (`languages/3`: the languages its own catalog texts exist in). Options (test seam):
@@ -842,32 +856,49 @@ defmodule Letflow.Documents.FormPrint do
   bytes: a form is never printed half in a language.
 
   `:tenant` (the tenant schema name, T-1985, 0089 S3): a `:docx` print then uses the company's active
-  template for `form` and `lang` (`OfficialFormTemplates.print_docx/5`), and answers
-  `{:error, :form_template_outdated}` when it no longer passes the check (never a fallback to the
-  standard form). Such a print ignores a custom `:layout`. The PDF never reads the table.
+  template for `form` and `lang` (`OfficialFormTemplates.print_docx/5`), and the standard layout
+  when that copy no longer passes the check (REQ-943; `:actor_id` in `opts` is the actor of the
+  audit row). Such a print ignores a custom `:layout`. The PDF never uses the bytes of a copy.
+  `build_marked/5` also says which of these happened.
   """
   @spec build(String.t(), map(), String.t(), format(), keyword()) ::
-          {:ok, binary()}
-          | {:error,
-             :unknown_form
-             | :lang_not_supported
-             | :unsupported_glyph
-             | :form_template_outdated
-             | :form_template_unavailable
-             | {:render_failed, [atom()]}}
+          {:ok, binary()} | {:error, build_error()}
   def build(form, data, lang, format, opts \\ []) when format in [:pdf, :docx] do
+    case build_marked(form, data, lang, format, opts) do
+      {:ok, bytes, _marks} -> {:ok, bytes}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc "As `build/5`, plus the `t:marks/0` of the answer (REQ-943)."
+  @spec build_marked(String.t(), map(), String.t(), format(), keyword()) ::
+          {:ok, binary(), marks()} | {:error, build_error()}
+  def build_marked(form, data, lang, format, opts \\ []) when format in [:pdf, :docx] do
     catalog = Keyword.get(opts, :catalog, @catalog)
 
     with {:lang, true} <- {:lang, lang in @langs},
          {:ok, layout} <- fetch_layout(form, opts),
          {:lang, true} <- {:lang, lang in languages(layout, catalog, data)} do
       case format do
-        :pdf -> render(Pdf, layout, data, lang, catalog)
+        :pdf -> build_pdf(form, layout, data, lang, catalog, opts)
         :docx -> build_docx(form, layout, data, lang, catalog, opts)
       end
     else
       {:lang, false} -> {:error, :lang_not_supported}
       :error -> {:error, :unknown_form}
+    end
+  end
+
+  # The PDF is the platform layout (0089 D6); with `tenant:` it also reports the copy's state.
+  defp build_pdf(form, layout, data, lang, catalog, opts) do
+    with {:ok, bytes} <- render(Pdf, layout, data, lang, catalog) do
+      own =
+        case Keyword.fetch(opts, :tenant) do
+          {:ok, prefix} -> OfficialFormTemplates.own_state(prefix, form, lang, opts)
+          :error -> :none
+        end
+
+      marked(bytes, "standard", own)
     end
   end
 
@@ -879,14 +910,30 @@ defmodule Letflow.Documents.FormPrint do
     case Keyword.fetch(opts, :tenant) do
       {:ok, prefix} ->
         case OfficialFormTemplates.print_docx(prefix, form, data, lang, opts) do
-          :standard -> render(Docx, layout, data, lang, catalog)
-          result -> result
+          :standard ->
+            standard_docx(layout, data, lang, catalog, "standard", :none)
+
+          {:ok, bytes} ->
+            marked(bytes, "own", :usable)
+
+          {:fallback, _} ->
+            standard_docx(layout, data, lang, catalog, "standard-fallback", :outdated)
+
+          {:error, _} = error ->
+            error
         end
 
       :error ->
-        render(Docx, layout, data, lang, catalog)
+        standard_docx(layout, data, lang, catalog, "standard", :none)
     end
   end
+
+  defp standard_docx(layout, data, lang, catalog, mark, own) do
+    with {:ok, bytes} <- render(Docx, layout, data, lang, catalog), do: marked(bytes, mark, own)
+  end
+
+  defp marked(bytes, layout, own),
+    do: {:ok, bytes, %{layout: layout, own: Atom.to_string(own)}}
 
   # "Page N of M" words from the catalog; a catalog without them prints no footer.
   defp footer(catalog, lang) do

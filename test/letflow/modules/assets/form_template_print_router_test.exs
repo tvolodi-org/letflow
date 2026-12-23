@@ -4,7 +4,7 @@ Code.require_file("../stock/count_print_probe.exs", __DIR__)
 defmodule Letflow.Modules.Assets.FormTemplatePrintRouterTest do
   @moduledoc """
   T-1985 (0089 S3), design tests A1-A2: `GET /cards/:id/print?form=da2` prints from the company's
-  active template, and refuses an outdated one, through the full `Letflow.Router`. `async: false`.
+  active template, and falls back to the standard layout on an outdated one, through the full `Letflow.Router`. `async: false`.
   """
 
   use Letflow.DataCase, async: false
@@ -45,13 +45,15 @@ defmodule Letflow.Modules.Assets.FormTemplatePrintRouterTest do
     assert xml =~ C.marker()
   end
 
-  test "A2 an outdated da2 template answers 422; the PDF still prints", ctx do
-    C.outdated!(ctx.schema, ctx.a.tenant_id, "da2", "default")
+  test "A2 an outdated da2 template prints the standard layout; the PDF still prints", ctx do
     card = card!(ctx)
+    standard = print(ctx, card, "form=da2&format=docx&lang=kk")
+    assert standard.status == 200, standard.resp_body
+
+    C.outdated!(ctx.schema, ctx.a.tenant_id, "da2", "default")
     conn = print(ctx, card, "form=da2&format=docx&lang=kk")
-    assert conn.status == 422, conn.resp_body
-    assert Jason.decode!(conn.resp_body)["reason"] == "form_template_outdated"
-    refute conn.resp_body =~ "SKIN"
+    assert conn.status == 200, conn.resp_body
+    assert conn.resp_body == standard.resp_body
     assert print(ctx, card, "form=da2&format=pdf&lang=kk").status == 200
   end
 end

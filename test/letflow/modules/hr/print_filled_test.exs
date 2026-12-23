@@ -781,6 +781,53 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     assert data["unit"] == org.unit["name"]
   end
 
+  test "F-11: the personal sheet prints the NAME of the dictionary code the card stores (T-5085)",
+       ctx do
+    %{a: a} = ctx
+    org = org!(a.schema_name)
+
+    card =
+      card!(a.schema_name, org, "female", %{
+        "citizenship" => "KZ",
+        "id_doc_kind" => "passport",
+        "id_doc_issuer" => "mia",
+        "education" => "higher"
+      })
+
+    # the card stores the CODE of the value of the dictionary; the print shows the NAME of it in the language
+    # of the print
+    {:ok, _form, data} = CardPrint.data("hr_pers_sheet", a.schema_name, card, "ru")
+    assert data["citizenship"] == "Казахстан"
+    assert data["id_doc_kind"] == "Паспорт гражданина"
+    assert data["id_doc_issuer"] == "Министерство внутренних дел"
+    assert data["education"] == "Высшее"
+
+    {:ok, _form, data_kk} = CardPrint.data("hr_pers_sheet", a.schema_name, card, "kk")
+    assert data_kk["citizenship"] == "Қазақстан"
+    assert data_kk["id_doc_kind"] == "Азаматтың төлқұжаты"
+    assert data_kk["id_doc_issuer"] == "Ішкі істер министрлігі"
+    assert data_kk["education"] == "Жоғары білім"
+  end
+
+  test "F-12: an old free-text value of a dictionary field prints as it is (T-5085)", ctx do
+    %{a: a} = ctx
+    org = org!(a.schema_name)
+
+    card =
+      card!(a.schema_name, org, "female", %{
+        "citizenship" => "Kazakhstan, old text",
+        "id_doc_kind" => "passport",
+        "education" => "Invented Education"
+      })
+
+    # a value no dictionary holds is not rewritten: the print shows it as it is
+    {:ok, _form, data} = CardPrint.data("hr_pers_sheet", a.schema_name, card, "ru")
+    assert data["citizenship"] == "Kazakhstan, old text"
+    assert data["education"] == "Invented Education"
+    # the value of the dictionary next to it is still named
+    assert data["id_doc_kind"] == "Паспорт гражданина"
+  end
+
   test "F-10: the empty print of the two forms of the card carries no employee data", ctx do
     %{a: a, o: o} = ctx
     org = org!(a.schema_name)
