@@ -89,6 +89,16 @@ describe('F10 search over the loaded rows', () => {
     expect(screen.getByText('Unit A1')).toBeInTheDocument()
     expect(screen.getByText('Unit A1a')).toBeInTheDocument()
   })
+
+  it('a tree that cannot be drawn (a cycle in the loaded units) is the empty list, not a search that matched nothing', async () => {
+    // Two units that are each other's parent: the tree has no root to draw (`buildUnitTree` returns
+    // nothing), so the list shows no row. That is the empty state of a list with no rows — the no-match
+    // state would carry a "Clear search" button over a search that is already empty.
+    fakeServer(clientMock, { ...DATA, org_unit: [unit('u-x', 'X', 'u-y'), unit('u-y', 'Y', 'u-x')] })
+    renderOrg('/admin/org/units')
+    expect(await screen.findByTestId('org-empty')).toBeInTheDocument()
+    expect(screen.queryByTestId('org-no-match')).not.toBeInTheDocument()
+  })
 })
 
 describe('W3 writes', () => {

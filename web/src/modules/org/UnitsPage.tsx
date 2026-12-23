@@ -238,7 +238,10 @@ function UnitsInner() {
       search={search}
       onSearch={setSearch}
       master={
-        unitRows.length === 0 ? (
+        nodes.length === 0 ? (
+          // The tree has no row to show (no unit at all, or a cycle in the loaded units, which the tree
+          // cannot draw): the empty state of a list with no rows, not the state of a search that matched
+          // nothing — that one would carry a "Clear search" button over an empty search.
           <OrgEmpty canWrite={canWrite} createLabel={createLabel} onCreate={() => openPanel({ kind: 'new', parent: '' })} />
         ) : shown.length === 0 ? (
           <OrgNoMatch query={search} onClear={() => setSearch('')} />
