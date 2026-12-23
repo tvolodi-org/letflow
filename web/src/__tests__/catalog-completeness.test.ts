@@ -38,6 +38,7 @@ import { approvalRoutesMessages } from '@/pages/admin/approval-routes/approvalRo
 import { numberSequencesMessages } from '@/pages/admin/number-sequences/numberSequencesMessages'
 import { dictionariesMessages } from '@/pages/admin/dictionaries/dictionariesMessages'
 import { dictionaryPickerMessages } from '@/components/ui/dictionaryPickerMessages'
+import { printPreviewMessages } from '@/components/ui/printPreviewMessages'
 import { timeCodesMessages } from '@/pages/admin/time-codes/timeCodesMessages'
 import { tenantsMessages } from '@/pages/admin/tenants/tenantsMessages'
 import { ledgerSettingsMessages } from '@/pages/admin/ledger-settings/ledgerSettingsMessages'
@@ -502,6 +503,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
   it('dictionariesMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('dictionaries', dictionariesMessages)
     checkFlatCatalog('dictionaryPicker', dictionaryPickerMessages)
+    checkFlatCatalog('printPreview', printPreviewMessages)
   })
 
   it('timeCodesMessages: all en keys in ru/kk, no empty values', () => {
@@ -752,6 +754,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['currencies', currenciesMessages],
       ['dictionaries', dictionariesMessages],
       ['dictionaryPicker', dictionaryPickerMessages],
+      ['printPreview', printPreviewMessages],
       ['integrationMappings', integrationMappingsMessages],
       ['approvalRules', approvalRulesMessages],
       ['approvalRoutes', approvalRoutesMessages],
