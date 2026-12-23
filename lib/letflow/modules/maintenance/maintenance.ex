@@ -236,8 +236,7 @@ defmodule Letflow.Modules.Maintenance do
           "kk" => "Менің қызмет көрсету тапсырмаларым"
         }
       },
-      # T-4953: the equipment classes (M-6, REQ-914) reach the module menu; order 60 is left free for
-      # the plans entry of group G2.
+      # T-4953: the equipment classes (M-6, REQ-914) reach the module menu.
       %{
         key: "maintenance.classes",
         parent: "maintenance.maintenance",
@@ -248,6 +247,20 @@ defmodule Letflow.Modules.Maintenance do
           "en" => "Equipment classes",
           "ru" => "Классы оборудования",
           "kk" => "Жабдық сыныптары"
+        }
+      },
+      # T-4957: the plans of the classes (M-7 B, REQ-916) reach the module menu; the screen is built
+      # (MaintenancePlansPage.tsx) and was reachable by its address only.
+      %{
+        key: "maintenance.plans",
+        parent: "maintenance.maintenance",
+        order: 60,
+        route: "/admin/maintenance/plans",
+        permission: :MaintenanceRead,
+        label: %{
+          "en" => "Maintenance plans",
+          "ru" => "Планы обслуживания",
+          "kk" => "Қызмет көрсету жоспарлары"
         }
       },
       %{
