@@ -1037,7 +1037,8 @@
         "result": "an order not yet posted can be cancelled and releases its freeze"
       }
     ],
-    "scenario": "test/uat/processes/BP-10-formal-count-order.json"
+    "scenario": "test/uat/processes/BP-10-formal-count-order.json",
+    "browser_scenario": "yes: test/uat/browser/BP-STOCK-09-10-count-order-ui.json (the order of the walk company is made in the panel of the count orders screen and issued, read back as Ordered by the administrator and by the chair of the commission; the book quantity of the count comes from a receipt made in the receipt form of the run; the counting half (open, count on the sheet, close) is not in the file, see its LIMIT)"
   },
   {
     "id": "BP-STOCK-10",
@@ -1150,7 +1151,8 @@
         "result": "the count order reads posted"
       }
     ],
-    "scenario": "test/uat/processes/BP-10-formal-count-order.json"
+    "scenario": "test/uat/processes/BP-10-formal-count-order.json",
+    "browser_scenario": "partial: test/uat/browser/BP-STOCK-09-10-count-order-ui.json (the file is shared with BP-STOCK-09 and builds the commission of the run (the chair is the employee of the second persona), but it stops at the issued order: the sheet, the signing by the chair, the differences and the posting are not reached by the run, see its LIMIT)"
   },
   {
     "id": "BP-STOCK-11",
