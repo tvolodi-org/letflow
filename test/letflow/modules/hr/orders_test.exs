@@ -27,8 +27,10 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   alias Letflow.Entities.EventTypes
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Records
+  alias Letflow.Identity.TenantSettings
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Org
   alias Letflow.TenantFixture
@@ -42,6 +44,11 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   # (the HR permission is not part of any catch-all).
   @officer_roles ["TASK_WORKER"]
   @other_roles ["TENANT_ADMIN"]
+
+  # REQ-940 (SR-17): the kinds the module writes by hand, the ones whose start is draft in the
+  # registry (`Letflow.Modules.Hr.OrderKinds.starts/0`), in the order of that registry: the bonus,
+  # the work on a day off, the overtime, the business trip and the transfer.
+  @hand_written_kinds ["bonus", "weekend_work", "overtime", "business_trip", "transfer"]
 
   setup do
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4425-a")
@@ -491,13 +498,13 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert real.resp_body == unknown.resp_body
   end
 
-  test "H7-1f: the unlinked kinds start as bonus and follow the module setting", ctx do
+  test "H7-1f: the unlinked kinds start as the kinds written by hand and follow the module setting",
+       ctx do
     %{a: a, o: o, c1: c1} = ctx
-    assert Hr.Settings.default_unlinked_kinds() == ["bonus"]
+    assert Hr.Settings.default_unlinked_kinds() == @hand_written_kinds
 
-    assert body_of(hr_call(a, :get, "/employees/#{c1}/documents", o))["unlinked_kinds"] == [
-             "bonus"
-           ]
+    assert body_of(hr_call(a, :get, "/employees/#{c1}/documents", o))["unlinked_kinds"] ==
+             @hand_written_kinds
 
     assert {:error, :invalid_kinds} = Hr.Settings.put_unlinked_kinds(a.schema_name, ["nope"])
 
@@ -512,6 +519,25 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert {conn.status, body_of(conn)["unlinked_kinds"]} == {200, []}
     # the other keys of the settings row survive (the role grants live there)
     assert TenantGrants.load(a.schema_name) == %{TASK_WORKER: [:HrAccess]}
+  end
+
+  test "T1: the two defaults agree and name the kinds the registry starts as a draft" do
+    default = Hr.Settings.default_unlinked_kinds()
+
+    # the module and the tenant settings carry the same list (one default, two places)
+    assert default == TenantSettings.hr_default_unlinked_kinds()
+    assert default == @hand_written_kinds
+
+    # every kind of the default is a kind the registry starts as a draft
+    starts = OrderKinds.starts()
+
+    for kind <- default do
+      assert %{start: :draft} = Map.get(starts, kind)
+    end
+
+    # and the default holds exactly those kinds, so a new draft kind cannot drift away from it
+    draft_kinds = for {kind, %{start: :draft}} <- starts, do: kind
+    assert Enum.sort(default) == Enum.sort(draft_kinds)
   end
 
   # --- T-4426 (B3): execute and approve, mode one person ---------------------------------------
