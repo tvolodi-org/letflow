@@ -203,8 +203,8 @@ Any refusal rolls back all of it: no number is used by a failed approval.
 The module's approval mode is the existing per-module approval route (`lib/letflow/approval/routes.ex` `put_route/4`; the
 `hr` row exists once the module is installed, h1-module-shell.md section 5). No stored route for `hr` = mode `one person`.
 A stored route = `by process roles`: "Execute" moves the order to `executed` and starts an approval instance whose stage
-follows the route; the approve outcome runs 5.2 from "create the register row" on. On main the run time walks ONE stage
-(`lib/letflow/approval/stage.ex` `route_for/3`; several stages are slice 2B, audit section 2 row 13) and honours the
+follows the route; the approve outcome runs 5.2 from "create the register row" on. On main the run time walks the stages
+in order (`lib/letflow/approval/stage.ex` `route_for/3`, several stages since slice 2B, T-5064) and honours the
 stage's `one_action` option: the starter may approve when `one_action` is on, and a second fact is logged
 (`lib/letflow/approval/stage.ex`, `one_action_fact!/5` at ). This corrects audit section 1.6 (written before that code merged): the
 one-action stage is on main. Until B7 merges, a stored route makes approval refuse with `approval_mode_not_supported`.

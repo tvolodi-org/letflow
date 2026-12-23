@@ -6,7 +6,7 @@ defmodule Letflow.Approval.Routes do
   people (1..20), the one-action option and `distinct_from_earlier` (people who approved an earlier stage do
   not count here; default false). A save is refused with `stage_conflict` when a stage with that option names
   the same person as an earlier stage. No row is no route: today's behaviour. The route is read at run time by
-  `Letflow.Approval.Stage` (T-4304, part B1), which refuses a route of several stages until part 2B.
+  `Letflow.Approval.Stage` (T-4304, part B1), which walks all stages in order (T-5064, part 2B).
 
   `put_route/4` validates in this order and writes nothing before the last step: body, reason, module,
   stage shape, who-resolution (a role must be bound and have at least `how_many` holders; a person must be
@@ -16,7 +16,7 @@ defmodule Letflow.Approval.Routes do
   are bound parameters (INV-7); only counts of role holders are read, never their names (INV-2).
 
   `stage_complete?/2` is the pure counting rule of one stage: N DIFFERENT people approve, one reject stops
-  the stage at once. `route_state/2` walks all stages in order over the decisions (pure; part 2B calls it).
+  the stage at once. `route_state/2` walks all stages in order over the decisions (pure; `Letflow.Approval.Stage` calls it).
   """
 
   import Ecto.Query
