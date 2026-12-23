@@ -30,7 +30,7 @@ entry; they do not each need their own menu item.
 | `/admin/maintenance/classes/new` | New class action on Equipment classes. |
 | `/admin/maintenance/orders/:id` | Selected work order from Maintenance orders. |
 | `/admin/maintenance/orders/new` | New work order action on Maintenance orders, and Make work order on a request. |
-| `/admin/maintenance/plan/:cardId` | Plan link on a work order: the next due dates of the equipment and the move of a date. |
+| `/admin/maintenance/plan/:cardId` | Plan link on a work order: the equipment page of the maintenance module, the tab `Plan` (the next due dates of the equipment and the move of a date) and the tab `Meters` (the meters of the equipment and the reading a technician enters). |
 | `/admin/maintenance/requests/:id` | Selected request from Maintenance requests. |
 | `/admin/maintenance/settings` | Combine-mode setting of the maintenance module (MAINTENANCE-25); the menu entry lands with the settings slice of the module, like the equipment classes (MAINTENANCE-24). |
 | `/admin/procurement/requests/:id` | Selected request from Purchase requests. |

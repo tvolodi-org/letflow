@@ -20,6 +20,8 @@ export const maintenanceQueryKeys = {
    *  reads the same rows with a paged shape, and one cache entry holds one shape. */
   calendarClasses: (tenantId: string) => ['maintenance', tenantId, 'calendar-classes'] as const,
   photos: (tenantId: string, id: string) => ['maintenance', tenantId, 'photos', id] as const,
+  /** M-8: the meters of one equipment card (the list and the last reading of each). */
+  meters: (tenantId: string, cardId: string) => ['maintenance', tenantId, 'meters', cardId] as const,
   /** M-6: the equipment classes; `active` is the filter of the list ('', 'true' or 'false'). */
   classes: (tenantId: string, active: string) => ['maintenance', tenantId, 'classes', active] as const,
   class: (tenantId: string, id: string) => ['maintenance', tenantId, 'class', id] as const,

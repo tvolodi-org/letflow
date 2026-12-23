@@ -934,6 +934,7 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 - `test/letflow/modules/maintenance/classes_router_test.exs`
 - `test/letflow/modules/maintenance/combine_test.exs`
+- `web/src/modules/maintenance/__tests__/maintenanceSettings.test.tsx`
 
 **Runner scenario.**
 
@@ -941,7 +942,7 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screen of part 2 is built: the combine-mode choice (PR 5948) and the menu entry of the settings (T-4953))
+- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns) are part 2 (BP-MAINTENANCE-24 and the asset card); the combine-mode screen (admin/maintenance/settings) is built (the trunk's #5948, commit 69227f749); the side menu entry of that screen is added by T-4953)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
@@ -1034,7 +1035,7 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 
 **Steps.**
 
-1. **technician**: screen `phone app: the equipment picker of the meters (apps/mobile/lib/features/maintenance/meter_equipment_screen.dart): the technician finds the asset card by its inventory number or its name and opens the card's meters`, `phone app: the meters of one asset card (apps/mobile/lib/features/maintenance/meters_screen.dart): the card's meters with their last reading (value, date, who)`, `phone app: the 'Meter reading' entry sheet of one meter (apps/mobile/lib/features/maintenance/meter_reading_sheet.dart): the value, the time of the reading (now by default), an optional note and the flag that marks the entry as the correction of a wrong reading`, call `POST /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/cards/:card_id/meters`, function `Letflow.Modules.Maintenance.Meters.enter_reading`
+1. **technician**: screen `phone app: the equipment picker of the meters (apps/mobile/lib/features/maintenance/meter_equipment_screen.dart): the technician finds the asset card by its inventory number or its name and opens the card's meters`, `phone app: the meters of one asset card (apps/mobile/lib/features/maintenance/meters_screen.dart): the card's meters with their last reading (value, date, who)`, `phone app: the 'Meter reading' entry sheet of one meter (apps/mobile/lib/features/maintenance/meter_reading_sheet.dart): the value, the time of the reading (now by default), an optional note and the flag that marks the entry as the correction of a wrong reading`, `web / PWA: the tab 'Meters' of the equipment page (built: T-4998): the meters of the item with their last reading (value, date, who) and the entry of ONE reading (the value, the time of the reading - now by default, an optional note and the flag that marks the entry as the correction of a wrong reading)`, call `POST /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/cards/:card_id/meters`, function `Letflow.Modules.Maintenance.Meters.enter_reading`
    Result: one reading row (value, read_at, read_by); the meter's last value and date move; an audit row
 2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/meters`, function `Letflow.Modules.Maintenance.Meters.create`
    Result: 201 with the meter view (code unique per card, at most 20 per card, unit); one audit row maintenance_meter.created
@@ -1054,6 +1055,7 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 - `test/letflow/modules/maintenance/meters_router_test.exs MT-1..MT-12`
 - `test/letflow/modules/maintenance/registration_test.exs M-10`
 - `test/letflow/modules/maintenance/requests_router_test.exs R-07`
+- `web/src/modules/maintenance/__tests__/maintenanceMeters.test.tsx (the web tab - the list of the meters, the entry of a reading, the refusal of the server)`
 
 **Runner scenario.**
 
@@ -1061,7 +1063,7 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0); the phone part (the readings data layer, the meters screen of one asset card, the reading entry sheet, the equipment picker) is built in slices g3-1, g3-2, g3-3. Remainder, to queue: the web/PWA meters tab (REQ-923 part 3), and the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles))
+- implementation: `partial` (requirement: REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0); the phone part (the readings data layer, the meters screen of one asset card, the reading entry sheet, the equipment picker) is built in slices g3-1, g3-2, g3-3; the web/PWA meters tab (part 3) is built (T-4998). Remainder, to queue: the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles))
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

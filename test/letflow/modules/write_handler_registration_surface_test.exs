@@ -54,6 +54,8 @@ defmodule Letflow.Modules.WriteHandlerRegistrationSurfaceTest do
     "lib/letflow/modules/assets/assets.ex",
     # CMMS (REQ-896/897): the maintenance module manifest declares its `write_handlers` the same way.
     "lib/letflow/modules/maintenance/maintenance.ex",
+    # REQ-928: the mes_core module manifest declares its `write_handlers` the same way.
+    "lib/letflow/modules/mes_core/mes_core.ex",
     # D-204: the module family DERIVATION reads the compiled manifests' `write_handlers` at compile
     # time to build the catalogue entries (data in the compiled manifest, read the way the Catalog
     # reads it); it never resolves or calls a handler, so the API-caller scan below stays green.

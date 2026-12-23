@@ -2,6 +2,7 @@
  *  message id each one gets, the limits the form counts, the status and urgency of a request. The server stays
  *  the authority: a reason the list does not know gets the generic text, never the raw code. */
 import type { StatusTone } from '@/components/ui/StatusPill'
+import { localIsoInZone } from '@/i18n/format'
 import type { ClassException, PlanWork, WorkType } from './maintenance.api'
 import { MAX_PHOTOS, MAX_DESCRIPTION } from './maintenanceLimits'
 
@@ -43,6 +44,14 @@ export const REASONS = [
   'work_types_invalid',
   'work_type_invalid',
   'work_type_key_duplicate',
+  // M-8 (REQ-923, BP-MAINTENANCE-28): the refusals of a meter reading.
+  'value_below_last',
+  'value_invalid',
+  'read_at_invalid',
+  'read_at_before_last',
+  'read_at_in_future',
+  'note_required',
+  'note_too_long',
 ] as const
 
 export type Reason = (typeof REASONS)[number]
@@ -93,6 +102,15 @@ export function errorMessageId(err: unknown): string {
   if (isReason(info.reason)) return `maintenance.error.${info.reason}`
   if (info.status === 422) return 'maintenance.error.unknown'
   return 'maintenance.error.generic'
+}
+
+/** The message id of a refused meter reading (M-8): the refusals of a reading have their own words (a meter, not
+ *  a request), and the reasons of the module carry their own. */
+export function meterErrorId(err: unknown): string {
+  const info = reasonOf(err)
+  if (info.status === 403) return 'maintenance.meters.error.forbidden'
+  if (info.status === 404) return 'maintenance.meters.error.notFound'
+  return errorMessageId(err)
 }
 
 /** The message id of a refused photo upload. */
@@ -262,6 +280,15 @@ export function formatWhen(iso: string): string {
   if (Number.isNaN(d.getTime())) return iso
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** The moment of a record as the screen shows it: the day and the time of the TENANT zone. The server stores an
+ *  instant, so the reader of the screen must see it in the zone of the tenant, not in the zone of the browser
+ *  (the same shape as `formatWhen`, one zone further out). The instant itself when the zone is unknown. */
+export function formatWhenInZone(iso: string, timeZone: string): string {
+  const local = localIsoInZone(iso, timeZone)
+  if (local === '') return formatWhen(iso)
+  return local.replace('T', ' ')
 }
 
 /** The pill of a work order status. A status the screen does not know is shown as unknown, never as a code. */

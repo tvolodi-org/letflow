@@ -809,5 +809,61 @@
       "lib/letflow/modules/mes_core/router.ex",
       "lib/letflow/modules/mes_core/work_orders.ex"
     ]
+  },
+  {
+    "id": "BP-MES-13",
+    "area": "mes",
+    "title": "Batch event register and the cross-module posting line: a mes_core definition posts one batch event next to the stock batch line (MES M4a)",
+    "description": "Engine process, no route yet (decision 0087 D1a, decision 0082). mes_core registers a small ledger, mes_batch (ledger id mes_core:batch): a register that counts batch events (one leg of 1 event per consume or produce, keyed by batch record and event) and holds NO stock quantity, so it is not a third copy of the posting code (0087 D2). Its handler mes_core.post_batch_event is the own posting line a mes_core definition needs to call stock.post_batch_consume or stock.post_batch_produce on the same node. The completing principal needs MesBatchPost and the stock post permission; the handler binds the batch record, the event and the document to what the instance was started with and reads the batch record in the tenant only. Extends BP-MES-06 (the stock causes; the per-cause cross-tenant test of 0087 D7 is here). Status: IMPLEMENTED (REQ-928, mes_core 0.8.0).",
+    "actors": [
+      {
+        "role": "engine",
+        "permission": "MesBatchPost and StockPost (TENANT_ADMIN and PLATFORM_ADMIN hold both)"
+      }
+    ],
+    "preconditions": [
+      "the mes_core module 0.8.0 (with catalog_items, codes, locations, org and stock) is installed",
+      "a mes_core-owned process definition (M4b) names the handler",
+      "a batch record (BP-MES-12)"
+    ],
+    "tasks": [
+      {
+        "actor": "engine",
+        "forms": [],
+        "functions": [
+          "mes_core.post_batch_event",
+          "stock.post_batch_consume",
+          "stock.post_batch_produce"
+        ],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/modules/mes_core/mes_core.ex::mes_core.post_batch_event",
+          "lib/letflow/modules/mes_core/ledger_policy/declare.ex::Letflow.Modules.MesCore.LedgerPolicy.declare",
+          "test/letflow/modules/mes_core/batch_posting_test.exs"
+        ],
+        "result": "one entry of the batch event register (cause consumed or produced) and, on the same node, the stock batch entry; a principal lacking a post permission gets 403 and neither ledger is written"
+      }
+    ],
+    "inputs": [
+      "batch_record_id, event (consume or produce), document_type, document_id (instance start variables)"
+    ],
+    "outputs": [
+      "one ledger entry of the batch event register"
+    ],
+    "refusals": [
+      "a principal without MesBatchPost (STOREKEEPER, TASK_WORKER) or without the stock post permission: 403, nothing written",
+      "an argument that is not what the instance was started with, or an unknown or foreign batch record: invalid_arguments (422)",
+      "a line of the stock handler without the mes_core line, or a module outside depends_on: module_write_stamp_mismatch; stock not installed: module_write_module_not_installed; another hash: module_write_hash_mismatch"
+    ],
+    "scenario": null,
+    "status": "partial",
+    "partial_reason": "Not scripted: no process definition or route reaches the handler until M4b; covered by test/letflow/modules/mes_core/batch_posting_test.exs.",
+    "requirement": "REQ-928",
+    "gap": "Unreachable until the mes_core batch definitions (M4b, BP-MES-14) call it; no screen.",
+    "note": "COMMON PRACTICE AND SOURCES: ISA-95 / IEC 62264 material consumed and produced; ISO 9001:2015 clause 8.5.2 traceability (editions not verified here). CORE / TENANT CUSTOMIZATION: CORE = the event register and the two permissions; TENANT = who is granted the roles (M10).",
+    "code_refs": [
+      "lib/letflow/modules/mes_core/handlers.ex",
+      "lib/letflow/modules/mes_core/mes_core.ex"
+    ]
   }
 ]

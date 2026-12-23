@@ -20,18 +20,21 @@ const TXT: Record<Lang, Record<string, string>> = {
     choose: 'Choose date', today: 'Today', clear: 'Clear', close: 'Close', prevMonth: 'Previous month', nextMonth: 'Next month',
     format: 'enter a date as YYYY-MM-DD', exists: 'the date does not exist', timeFormat: 'enter a time as HH:mm',
     timeRange: 'hours are 00 to 23, minutes are 00 to 59', required: 'required', date: 'date', time: 'time',
+    both: 'the date and the time are both needed',
     tz: 'Time in the tenant time zone (Asia/Almaty)', choosePrefix: '',
   },
   ru: {
     choose: 'Выбрать дату', today: 'Сегодня', clear: 'Очистить', close: 'Закрыть', prevMonth: 'Предыдущий месяц', nextMonth: 'Следующий месяц',
     format: 'введите дату в формате ДД-ММ-ГГГГ', exists: 'такой даты не существует', timeFormat: 'введите время в формате ЧЧ:мм',
     timeRange: 'часы 00–23, минуты 00–59', required: 'обязательно', date: 'дата', time: 'время',
+    both: 'нужны и дата, и время',
     tz: 'Время в часовом поясе тенанта (Asia/Almaty)', choosePrefix: '',
   },
   kk: {
     choose: 'Күнді таңдау', today: 'Бүгін', clear: 'Тазалау', close: 'Жабу', prevMonth: 'Алдыңғы ай', nextMonth: 'Келесі ай',
     format: 'күнді КК-АА-ЖЖЖЖ пішімінде енгізіңіз', exists: 'мұндай күн жоқ', timeFormat: 'уақытты СС:мм пішімінде енгізіңіз',
     timeRange: 'сағат 00–23, минут 00–59', required: 'міндетті', date: 'күні', time: 'уақыты',
+    both: 'күн де, уақыт та қажет',
     tz: 'Тенант уақыт белдеуіндегі уақыт (Asia/Almaty)', choosePrefix: '',
   },
 }
@@ -381,6 +384,10 @@ export interface DateTimeFieldProps extends Common {
   /** `YYYY-MM-DDTHH:mm` or `''`. */
   value: string
   onChange: (value: string) => void
+  /** Reports the problem of the field to the parent: the text does not form a moment (a date that does not exist,
+   *  a wrong time) or the pair is half-filled (a date without a time, a time without a date). The parent refuses to
+   *  send while the field is in that state; the field shows the reason itself. */
+  onProblem?: (problem: string | null) => void
 }
 
 /** Date + time under one label and one error line. A half-filled pair reports `''`. */
@@ -392,6 +399,9 @@ export function DateTimeField(props: DateTimeFieldProps): React.ReactElement {
   const [parts, setParts] = useState(splitDateTime(props.value))
   const [dateProblem, setDateProblem] = useState<string | null>(null)
   const [timeProblem, setTimeProblem] = useState<string | null>(null)
+  // The group has been left: the pair is half-filled and the user may not have typed the other half yet, so
+  // the message of the missing half waits for this moment (or for a submit) before it is shown.
+  const [left, setLeft] = useState(false)
   useEffect(() => {
     if (combineDateTime(parts.date, parts.time) !== props.value && (props.value !== '' || (parts.date !== '' && parts.time !== ''))) {
       setParts(splitDateTime(props.value))
@@ -402,9 +412,21 @@ export function DateTimeField(props: DateTimeFieldProps): React.ReactElement {
     setParts(next)
     props.onChange(combineDateTime(next.date, next.time))
   }
-  const problem = dateProblem ?? timeProblem
+  // A half-filled pair is a problem of its own: it is not a moment, and it is not an empty field either.
+  const half = (parts.date === '' && parts.time !== '') || (parts.date !== '' && parts.time === '')
+  const halfProblem = half ? t.both : null
+  // The parent always learns the state of the field: a half-filled pair is no moment, so the form refuses to
+  // send one behind the user's back.
+  const problem = dateProblem ?? timeProblem ?? halfProblem
+  // The MESSAGE of the half-filled pair waits for the blur of the group or for a submit: a date that is typed
+  // is not a refusal yet, the user may still be typing the time (T-4998, the finding of the review gate).
+  const shownProblem = dateProblem ?? timeProblem ?? (left || props.showErrors ? halfProblem : null)
+  useEffect(() => {
+    props.onProblem?.(problem)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [problem])
   const errId = `${baseId}-error`
-  const shown = props.error ?? (problem ? `${props.label}: ${problem}` : undefined)
+  const shown = props.error ?? (shownProblem ? `${props.label}: ${shownProblem}` : undefined)
   return (
     <div
       className={`lf-field lf-datetime${shown ? ' lf-field--error' : ''}`}
@@ -412,6 +434,12 @@ export function DateTimeField(props: DateTimeFieldProps): React.ReactElement {
       aria-labelledby={`${baseId}-label`}
       aria-describedby={shown ? errId : undefined}
       data-testid={props['data-testid']}
+      onBlur={(e) => {
+        // The focus left the group (it did not move from the date to the time): the pair is half-filled and
+        // the user has not typed the other half yet, so the field says what is missing.
+        const next = e.relatedTarget as Node | null
+        if (!next || !e.currentTarget.contains(next)) setLeft(true)
+      }}
     >
       <span id={`${baseId}-label`} className={props.hideLabel ? 'lf-label sr-only' : 'lf-label'}>{props.label}</span>
       <div className="lf-datetime__row">

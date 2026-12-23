@@ -14,7 +14,7 @@
     "admin_password": "Uat-${run_id}-Admin1!",
     "technician_password": "Uat-${run_id}-Tech1!"
   },
-  "description": "The SEED of the rows that need a technician (BP-MAINTENANCE-11, BP-MAINTENANCE-28): a person of the throw-away company of the run who holds the TASK_WORKER role, created through the product's OWN admin flows (the recipe 9.1 of docs/bp/uat-browser-scenario-format.md) and NOT taken from a seeded persona list. The company is registered by the run itself (the platform's own form, a made-up uat-tmp-<run> address and a made-up administrator address on gmail.com, never a real mailbox) and is purged at the end. The user is written through the identity router (POST /api/v1/identity/users), the group and its member through the same router (POST /api/v1/identity/groups, POST /api/v1/identity/groups/{id}/members), the ROLE through the role binding (POST /api/v1/identity/roles: a user holds a role through the group the role is bound to). The one-time password of the persona comes from the product's own sign-in route (POST /api/v1/identity/users/{id}/sign-in); it is never written in this file and never printed: the variable's name says password, so the run masks it in every line, every note and every picture. The persona then signs in on the company's own address and reads the task inbox (GET /api/v1/tasks/inbox), which is the permission of the role and the screen of BP-MAINTENANCE-11. The passwords of the run are generated from the run id, so a second run never collides with the first. LIMIT (named): the maintenance module's release flag is off on QA, so this file proves the PERSONA (a person who holds TASK_WORKER and may complete a task), not the maintenance screens of BP-MAINTENANCE-11 and -28.",
+  "description": "The SEED of the rows that need a technician (BP-MAINTENANCE-11, BP-MAINTENANCE-28): a person of the throw-away company of the run who holds the TASK_WORKER role, created through the product's OWN admin flows (the recipe 9.1 of docs/bp/uat-browser-scenario-format.md) and NOT taken from a seeded persona list. The company is registered by the run itself (the platform's own form, a made-up uat-tmp-<run> address and a made-up administrator address on gmail.com, never a real mailbox) and is purged at the end. The user is written through the identity router (POST /api/v1/identity/users), and the ROLE through membership of the group a new company already binds TASK_WORKER to (GET /api/v1/identity/roles, then POST /api/v1/identity/groups/{id}/members). The one-time password of the persona comes from the product's own sign-in route (POST /api/v1/identity/users/{id}/sign-in); it is never written in this file and never printed: the variable's name says password, so the run masks it in every line, every note and every picture. The persona then signs in on the company's own address and reads the task inbox (GET /api/v1/tasks/inbox), which is the permission of the role and the screen of BP-MAINTENANCE-11. The passwords of the run are generated from the run id, so a second run never collides with the first. LIMIT (named): the maintenance module's release flag is off on QA, so this file proves the PERSONA (a person who holds TASK_WORKER and may complete a task), not the maintenance screens of BP-MAINTENANCE-11 and -28.",
   "actors": {
     "tenant_admin": {
       "login": "blank",
@@ -128,43 +128,32 @@
     {
       "id": "U9",
       "actor": "tenant_admin",
-      "says": "The administrator makes the group of the technicians of the run (the screen behind it is Users and groups).",
+      "says": "The administrator reads the roles of the company (the screen behind it is Users and groups): a new company already has the TASK_WORKER role bound to a group of its own, so that group is read and not made.",
       "do": {
-        "api": "POST",
-        "path": "/api/v1/identity/groups",
-        "body": {
-          "name": "uat-tech-${run_id}",
-          "display_name": "UAT technicians ${run_id}"
-        }
+        "api": "GET",
+        "path": "/api/v1/identity/roles"
       },
-      "expect": { "status": 201 },
-      "save": { "group_id": "$.id" }
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "group_id": "$.items[?name=TASK_WORKER].group_id"
+      }
     },
     {
       "id": "U10",
       "actor": "tenant_admin",
-      "says": "The technician joins the group: a user holds a role through the members of the group the role is bound to.",
+      "says": "The technician joins the group of TASK_WORKER: a user holds a role through the members of the group the role is bound to.",
       "do": {
         "api": "POST",
         "path": "/api/v1/identity/groups/${group_id}/members",
-        "body": { "user_id": "${technician_id}" }
-      },
-      "expect": { "status": 201 }
-    },
-    {
-      "id": "U11",
-      "actor": "tenant_admin",
-      "says": "The administrator binds the TASK_WORKER role to that group. A built-in role name needs the UsersGroupsRolesManage permission, which the administrator of the company holds.",
-      "do": {
-        "api": "POST",
-        "path": "/api/v1/identity/roles",
         "body": {
-          "name": "TASK_WORKER",
-          "kind": "platform_role",
-          "group_id": "${group_id}"
+          "user_id": "${technician_id}"
         }
       },
-      "expect": { "status": 200 }
+      "expect": {
+        "status": 201
+      }
     },
     {
       "id": "U12",
