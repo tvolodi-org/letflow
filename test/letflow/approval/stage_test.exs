@@ -3,6 +3,7 @@ defmodule Letflow.Approval.StageTest do
   T-4304 (BP-PLATFORM-39 part B1): `Letflow.Approval.Stage` through the real `Letflow.Engine.complete_task/3`.
   IDs T-B1-01.. of the design (docs of the task): no route = today's behaviour, entry addressing, N approvers,
   the 409, reject cancels, the starter (D-11), the `:oidc` fence, the claim release, tenant isolation.
+  T-B2-01.. (T-5064, part 2B): several stages in order on one task row.
   """
 
   use Letflow.DataCase, async: false
@@ -250,11 +251,178 @@ defmodule Letflow.Approval.StageTest do
     assert decisions(ctx) == []
   end
 
-  test "T-B1-17 a route of several stages fails closed until slice 2B: no completion, no row" do
-    two = role_stage(1) ++ role_stage(1)
-    ctx = case!(@route, two)
-    assert {:error, :approval_route_multi_stage} = decide(ctx, ctx.a, "approve")
+  defp stage_of(who, extra \\ %{}),
+    do: Map.merge(%{"who" => who, "how_many" => 1, "one_action" => false}, extra)
+
+  # Three people, each holding the role of one stage, on top of the case!/2 fixtures.
+  defp staged!(stage_count, extra \\ %{}) do
+    ctx = case!(@route, nil)
+    approvers = for n <- 1..stage_count, do: S.insert_user!(ctx.schema_name, "s#{n}")
+
+    for {user, n} <- Enum.with_index(approvers, 1),
+        do: S.grant_role!(ctx.schema_name, "stage-#{n}", [user.id])
+
+    stages =
+      for n <- 1..stage_count,
+          do: stage_of(%{"role" => "stage-#{n}"}, Map.get(extra, n, %{}))
+
+    put_route!(ctx, stages)
+
+    # The task was created before the route was saved: start a second instance to get it addressed.
+    {:ok, created} =
+      Engine.create(
+        %{
+          definition_id: ctx.definition.id,
+          initial_variables: %{},
+          actor_id: ctx.starter.id,
+          idempotency_key: S.unique("t5064-start")
+        },
+        prefix: ctx.schema_name
+      )
+
+    Map.merge(ctx, %{instance_id: created.instance_id, approvers: approvers, stages: stages})
+  end
+
+  defp put_route!(ctx, stages) do
+    {:ok, _} =
+      Routes.put_route(
+        ctx.schema_name,
+        "stock",
+        %{"stages" => stages, "reason" => "UAT #{System.unique_integer([:positive])}"},
+        %{user_id: Ecto.UUID.generate(), trace_id: nil}
+      )
+  end
+
+  defp assignee(ctx) do
+    task = S.pending_task!(ctx, @node)
+    {task.assignee_type, task.assignee_ref}
+  end
+
+  test "T-B2-01 two stages: stage 2 is not decidable until stage 1 is complete" do
+    %{approvers: [first, second]} = ctx = staged!(2)
+    assert assignee(ctx) == {"ROLE", "stage-1"}
+
+    for user <- [second, ctx.outsider] do
+      assert {:error, :approval_route_not_approver} = decide(ctx, user, "approve")
+    end
+
     assert decisions(ctx) == []
-    assert %{status: :pending} = S.pending_task!(ctx, @node)
+    assert audit(ctx, "approval.decided") == []
+    assert assignee(ctx) == {"ROLE", "stage-1"}
+    assert {:ok, _} = decide(ctx, first, "approve")
+  end
+
+  test "T-B2-02 stage 1 complete re-addresses the task to stage 2 and takes no number" do
+    %{approvers: [first, second]} = ctx = staged!(2)
+    task = S.pending_task!(ctx, @node)
+
+    assert {:ok, %{approval: approval, task_status: :pending}} = decide(ctx, first, "approve")
+
+    assert %{"state" => "open", "stage" => 0, "stages" => 2, "approvals" => 1, "needed" => 1} =
+             approval
+
+    assert assignee(ctx) == {"ROLE", "stage-2"}
+    assert S.pending_task!(ctx, @node).id == task.id
+    assert [%{after_state: %{"stage" => 0, "state" => "open"}}] = audit(ctx, "approval.decided")
+    # The completion (which allocates the number) has not run.
+    assert node_tasks(ctx, "after-node") == []
+    proj = Repo.get!(InstanceProjection, ctx.instance_id, prefix: ctx.schema_name)
+    refute Map.has_key?(proj.variables, "approval_outcome")
+
+    assert {:error, :approval_route_not_approver} = decide(ctx, first, "approve")
+    assert {:ok, _} = decide(ctx, second, "approve")
+    assert [%{status: :pending}] = node_tasks(ctx, "after-node")
+  end
+
+  test "T-B2-03 a reject at stage 2 cancels the instance, stage 3 never gets a task" do
+    %{approvers: [first, second, third]} = ctx = staged!(3)
+    assert {:ok, _} = decide(ctx, first, "approve")
+
+    assert {:ok, %{instance_status: :cancelled, approval: %{"state" => "rejected", "stage" => 1}}} =
+             decide(ctx, second, "reject")
+
+    assert instance_status(ctx) == :cancelled
+    assert [%{status: :cancelled, assignee_ref: "stage-2"}] = node_tasks(ctx, @node)
+    assert node_tasks(ctx, "after-node") == []
+    assert Enum.sort(Enum.map(decisions(ctx), & &1.stage)) == [0, 1]
+    refute Enum.any?(decisions(ctx), &(&1.user_id == third.id))
+  end
+
+  test "T-B2-04 distinct_from_earlier: the stage 1 approver does not count at stage 2" do
+    %{approvers: [first, second]} = ctx = staged!(2, %{2 => %{"distinct_from_earlier" => true}})
+    S.grant_role!(ctx.schema_name, "both", [first.id, second.id])
+
+    put_route!(ctx, [
+      stage_of(%{"role" => "both"}),
+      stage_of(%{"role" => "both"}, %{"distinct_from_earlier" => true})
+    ])
+
+    assert {:ok, %{approval: %{"state" => "open"}}} = decide(ctx, first, "approve")
+
+    for decision <- ["approve", "reject"] do
+      assert {:error, :approval_route_not_approver} = decide(ctx, first, decision)
+    end
+
+    assert length(decisions(ctx)) == 1
+    assert {:ok, _} = decide(ctx, second, "approve")
+    assert [%{status: :pending}] = node_tasks(ctx, "after-node")
+  end
+
+  test "T-B2-04b without distinct_from_earlier one person decides at two stages" do
+    ctx = case!(@route, role_stage(1) ++ role_stage(1))
+    assert {:ok, %{approval: %{"state" => "open"}}} = decide(ctx, ctx.a, "approve")
+    assert {:ok, _} = decide(ctx, ctx.a, "approve")
+    assert Enum.sort(Enum.map(decisions(ctx), & &1.stage)) == [0, 1]
+    assert [%{status: :pending}] = node_tasks(ctx, "after-node")
+  end
+
+  test "T-B2-05 three stages, the instance completes only after the last, one number" do
+    %{approvers: [first, second, third]} = ctx = staged!(3)
+
+    for user <- [first, second] do
+      assert {:ok, %{approval: %{"state" => "open"}}} = decide(ctx, user, "approve")
+      assert node_tasks(ctx, "after-node") == []
+    end
+
+    assert {:ok, result} = decide(ctx, third, "approve")
+    refute Map.has_key?(result, :approval)
+    assert [%{status: :completed}] = node_tasks(ctx, @node)
+    assert [%{status: :pending}] = node_tasks(ctx, "after-node")
+    assert length(decisions(ctx)) == 3
+  end
+
+  test "T-B2-06 a route edited while an instance runs: the running task keeps counting by the stored decisions" do
+    %{approvers: [first, second]} = ctx = staged!(2)
+    assert {:ok, _} = decide(ctx, first, "approve")
+
+    # The rule built: the route is read live; stored decisions count by their stage index. Raising
+    # how_many of stage 1 sends the running task back to stage 1 (its one approval still counts).
+    S.grant_role!(ctx.schema_name, "widened", [first.id, ctx.a.id])
+
+    put_route!(ctx, [
+      Map.put(stage_of(%{"role" => "widened"}), "how_many", 2),
+      stage_of(%{"role" => "stage-2"})
+    ])
+
+    assert {:error, :approval_already_decided} = decide(ctx, first, "approve")
+    assert {:error, :approval_route_not_approver} = decide(ctx, second, "approve")
+    assert {:ok, %{approval: %{"stage" => 0, "approvals" => 2}}} = decide(ctx, ctx.a, "approve")
+    assert assignee(ctx) == {"ROLE", "stage-2"}
+
+    # A route cut to one stage that the stored decisions already satisfy: one more approval of it completes.
+    put_route!(ctx, [stage_of(%{"role" => "stage-2"})])
+    assert {:ok, _} = decide(ctx, second, "approve")
+    assert [%{status: :pending}] = node_tasks(ctx, "after-node")
+  end
+
+  test "T-B2-07 a person stage addresses the task to that person" do
+    ctx = case!(@route, nil)
+    put_route!(ctx, role_stage(1) ++ [stage_of(%{"user_id" => ctx.b.id})])
+
+    # The running task was created without a route: the first decision re-addresses it to stage 2.
+    assert {:ok, _} = decide(ctx, ctx.a, "approve")
+    assert assignee(ctx) == {"USER", ctx.b.id}
+    assert {:ok, _} = decide(ctx, ctx.b, "approve")
+    assert [%{status: :pending}] = node_tasks(ctx, "after-node")
   end
 end
