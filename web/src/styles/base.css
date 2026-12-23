@@ -626,6 +626,13 @@ samp {
    The form spaces its own rows (the grid of .lf-form and of .lf-form__section), so no margin is added here. */
 .lf-dictvalues form, .lf-dictvalues .lf-dictpicker { margin-top: var(--space-6); }
 
+/* T-5085: a stored value that matches no code of the dictionary (an old free-text value) stays readable, and
+   the field says that it is not one of the list: the border of the control takes the warning colour of the
+   tokens. The design system has no rule of its own for the mark, so the word of the message catalogue ("not in
+   the dictionary") and the border are the mark; nothing of the value is rewritten. */
+.lf-dictpicker .lf-control:has(input[data-unmatched='true']) { border-color: var(--warning); }
+.lf-dictpicker input[data-unmatched='true'] { font-style: italic; }
+
 /* T-4812: the header of a column whose label is longer than the column wraps instead of being cut
    ('Ед. изм.', 'Бірлік' of the Items list). The design-system rule 4 asks for no fixed width on a label,
    so a table opts in with the class `lf-table--wraphead`; a sortable header keeps its own button. */

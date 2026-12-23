@@ -28,7 +28,7 @@ const CARD = {
   gender: 'male',
   status: 'working',
   birth_date: '1990-01-15',
-  citizenship: 'Inventedland',
+  citizenship: 'KZ',
   iin: '000000000001',
   registration_address: 'Invented Street 1',
   residence_address: 'Invented Street 1',
@@ -149,6 +149,77 @@ const candidateCardRoute: FixtureRoute = {
 const archivedCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-archived' && method === 'GET',
   reply: () => ({ status: 200, body: ARCHIVED_CARD }),
+}
+
+/**
+ * T-5085: the values of the four platform dictionaries the card of the employee uses (the picker shows the
+ * name of the code; the card stores the code). Invented values (D-261): the country and the kinds are
+ * invented names of real shapes, not real data.
+ */
+const DICTIONARY_VALUES: Record<string, unknown[]> = {
+  countries: [
+    {
+      dictionary: 'countries',
+      code: 'KZ',
+      names: { kk: 'Қазақстан', ru: 'Казахстан', en: 'Kazakhstan' },
+      origin: 'system',
+      active: true,
+      sort: 10,
+      version: 1,
+    },
+  ],
+  legal_document_types: [
+    {
+      dictionary: 'legal_document_types',
+      code: 'passport',
+      names: { kk: 'Азаматтан беру құжаты', ru: 'Удостоверение личности', en: 'Passport of a citizen' },
+      origin: 'system',
+      active: true,
+      sort: 10,
+      version: 1,
+    },
+  ],
+  state_organizations: [
+    {
+      dictionary: 'state_organizations',
+      code: 'mia',
+      names: { kk: 'Ішкі мәселелер министрлігі', ru: 'Министерство внутренних дел', en: 'Ministry of Internal Affairs' },
+      origin: 'system',
+      active: true,
+      sort: 10,
+      version: 1,
+    },
+  ],
+  education_levels: [
+    {
+      dictionary: 'education_levels',
+      code: 'higher',
+      names: { kk: 'Жоғары', ru: 'Высшее', en: 'Higher' },
+      origin: 'system',
+      active: true,
+      sort: 10,
+      version: 1,
+    },
+  ],
+}
+
+/** The read of the dictionaries: the list of one dictionary, and one value by its code (a value the tenant
+ *  deactivated later stays readable). */
+const dictionaryRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/dictionaries/') && method === 'GET',
+  reply: (_state, path) => {
+    const parts = path.split('/')
+    const dictionary = parts[4] ?? ''
+    const code = parts[5]
+    const items = DICTIONARY_VALUES[dictionary] ?? []
+    if (code) {
+      const hit = items.find((i) => (i as { code: string }).code === code)
+      return hit
+        ? { status: 200, body: hit }
+        : { status: 404, body: { type: 'about:blank', title: 'Not Found', status: 404 } }
+    }
+    return { status: 200, body: { items } }
+  },
 }
 /** T-4742: the archive write refused. The body is the problem of the server (the reason code sits next to
  *  the detail of the problem, as `Letflow.Api.Error.serialise/1` sends it): the card was archived by another
@@ -463,7 +534,7 @@ export const hrEmployeeScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-employees-create',
-    routes: [employeesRoute(CARDS), cardRoute, secondCardRoute, orgUnitRoute],
+    routes: [employeesRoute(CARDS), cardRoute, secondCardRoute, orgUnitRoute, dictionaryRoute],
     render: () => page(<HrEmployeesPage newEmployee />),
   },
   {
@@ -490,8 +561,24 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     name: 'hr-employee-card',
     initialPath: '/admin/hr/employees/card-1',
     routePattern: '/admin/hr/employees/:id',
-    routes: [employeesRoute(ALL_CARDS), cardRoute, historyRoute, orgUnitRoute],
+    routes: [employeesRoute(ALL_CARDS), cardRoute, historyRoute, orgUnitRoute, dictionaryRoute],
     render: () => page(<HrEmployeesPage employeeId="card-1" />),
+  },
+  {
+    // T-5085: the card in the change mode: the four fields of the sheet that the platform dictionaries serve
+    // hold the CODE of the value (the picker shows the name of the code in the language of the screen) and the
+    // old free-text value of the education (a code no dictionary holds: the field keeps it as it is and marks
+    // it, so the officer replaces it).
+    name: 'hr-employee-card-edit',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), cardRoute, historyRoute, orgUnitRoute, dictionaryRoute],
+    render: () =>
+      page(
+        <PressTestId testId="hr-employee-card-edit">
+          <HrEmployeesPage employeeId="card-1" />
+        </PressTestId>,
+      ),
   },
   {
     name: 'hr-employee-card-history',

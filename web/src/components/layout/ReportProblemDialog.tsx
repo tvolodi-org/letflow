@@ -196,7 +196,7 @@ export function ReportProblemDialog({
             <Banner tone="danger">{error}</Banner>
           </div>
         )}
-      <Field label={m.textLabel} hint={`${text.length} / ${MAX_TEXT}`}>
+      <Field label={m.textLabel} hint={`${text.length} / ${MAX_TEXT} — ${m.textHint}`} data-testid="report-text-field">
         <textarea
           className="lf-control"
           data-testid="report-text"

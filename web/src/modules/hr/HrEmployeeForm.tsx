@@ -9,10 +9,15 @@
  *  12 digits, the dates, the enum values): the form refuses nothing of its own, it shows the refusal of the server
  *  under the field that caused it.
  *
+ *  T-5085 (SR-19): four fields of the sheet are picked from the platform dictionaries (the citizenship, the kind
+ *  of the identity document, its issuer and the education). The card stores the CODE of the value in the same text
+ *  column as before; the picker shows the name of the code in the language of the screen.
+ *
  *  Invented people only: the screen never carries a name of a real person (D-261). */
 import { useIntl } from 'react-intl'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DateField } from '@/components/ui/DateField'
+import { DictionaryPicker } from '@/components/ui/DictionaryPicker'
 import { Field } from '@/components/ui/Field'
 import { Select } from '@/components/ui/Select'
 import type { HrOrgOption } from '@/hooks/useHrOrgOptions'
@@ -20,7 +25,7 @@ import type { HrOrgOption } from '@/hooks/useHrOrgOptions'
 /** The values of the form: the card fields, a text or a flag. */
 export type HrEmployeeValues = Record<string, string | boolean>
 
-type Kind = 'text' | 'date' | 'bool' | 'gender' | 'status'
+type Kind = 'text' | 'date' | 'bool' | 'gender' | 'status' | 'dictionary'
 
 export interface HrFieldSpec {
   key: string
@@ -29,6 +34,8 @@ export interface HrFieldSpec {
   required?: boolean
   /** The IIN and the identity document number are numbers: they are shown in the mono style. */
   mono?: boolean
+  /** The dictionary of a field of the kind `dictionary` (the platform's reference dictionaries, T-5085). */
+  dictionary?: string
 }
 
 /** The fields of the card, in the order of the personal sheet. */
@@ -40,16 +47,18 @@ export const HR_CARD_FIELDS: HrFieldSpec[] = [
   { key: 'status', kind: 'status', required: true },
   { key: 'birth_date', kind: 'date' },
   { key: 'birth_place', kind: 'text' },
-  { key: 'citizenship', kind: 'text' },
-  { key: 'id_doc_kind', kind: 'text' },
+  // The four fields the platform dictionaries serve (T-5085, SR-19): the card stores the CODE of the value
+  // and the picker shows its name in the language of the screen.
+  { key: 'citizenship', kind: 'dictionary', dictionary: 'countries' },
+  { key: 'id_doc_kind', kind: 'dictionary', dictionary: 'legal_document_types' },
   { key: 'id_doc_number', kind: 'text', mono: true },
-  { key: 'id_doc_issuer', kind: 'text' },
+  { key: 'id_doc_issuer', kind: 'dictionary', dictionary: 'state_organizations' },
   { key: 'id_doc_issue_date', kind: 'date' },
   { key: 'iin', kind: 'text', mono: true },
   { key: 'registration_address', kind: 'text' },
   { key: 'residence_address', kind: 'text' },
   { key: 'family_data', kind: 'text' },
-  { key: 'education', kind: 'text' },
+  { key: 'education', kind: 'dictionary', dictionary: 'education_levels' },
   { key: 'pensioner', kind: 'bool' },
   { key: 'disability', kind: 'bool' },
 ]
@@ -212,6 +221,27 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
               onChange={v => onChange(field.key, v)}
               error={error}
               disabled={disabled}
+            />
+          )
+        }
+
+        if (field.kind === 'dictionary' && field.dictionary) {
+          // The card stores the CODE of the value of the dictionary (the server writes the same text column
+          // as before: no migration, no new route); the picker shows the name of the code in the language of
+          // the screen. An old free-text value that matches no code stays as it is and is marked as
+          // unmatched: nothing is rewritten silently (the officer replaces it with a value of the list).
+          return (
+            <DictionaryPicker
+              key={field.key}
+              dictionary={field.dictionary}
+              label={label}
+              value={typeof value === 'string' ? value : ''}
+              onChange={code => onChange(field.key, code ?? '')}
+              error={error}
+              width="m"
+              disabled={disabled}
+              allowUnmatched
+              data-testid={`hr-dict-${field.key}`}
             />
           )
         }
