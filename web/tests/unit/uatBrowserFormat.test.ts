@@ -90,6 +90,21 @@ describe('guard: a scenario finds a row of the Tenants list through the Search f
   })
 })
 
+describe('guard: a scenario does not bind a built-in role a new company already has (T-5049)', () => {
+  // The seed of a company binds every built-in role name to a group of the same name
+  // (RoleRegistry.seed_default_platform_role_groups/1), so POST /identity/roles for such a name with another
+  // group answers 409 role_already_bound (GH 2524). A persona JOINS the seeded group (recipe 9.1).
+  const builtin = ['TENANT_ADMIN', 'TASK_WORKER', 'TENANT_AUDITOR', 'PROCESS_DESIGNER', 'PROCESS_OPERATOR', 'AGENT_RUNNER', 'CANDIDATE', 'STOREKEEPER']
+  const files = readdirSync(DIR).filter((f) => f.endsWith('.json'))
+  it.each(files)('%s', (f) => {
+    const s = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as Scenario
+    const bound = [...s.steps, ...(s.cleanup ?? [])].filter(
+      (x) => x.do?.api === 'POST' && x.do.path === '/api/v1/identity/roles' && builtin.includes((x.do.body as { name?: string })?.name ?? ''),
+    )
+    expect(bound.map((x) => x.id)).toEqual([])
+  })
+})
+
 describe('validateScenario', () => {
   it('accepts the example of the format page', () => expect(validateScenario(good())).toEqual([]))
   it('refuses an unknown verb', () => expect(mutate((s) => (s.steps[0].ui = [{ hover: 'x' }])).join()).toMatch(/unknown verb "hover"/))
