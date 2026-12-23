@@ -4051,7 +4051,7 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx; a route of several stages is saved, the screen part for ordering stages is part 2D)"
+          "admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx; the stages of a route are added, ordered and removed on the screen, and a route of several stages is saved in the order shown)"
         ],
         "functions": [
           "Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)",
@@ -4131,7 +4131,7 @@
       "a caller without ApprovalRoutesManage: 403"
     ],
     "status": "partial",
-    "requirement": "REQ-918 (part 2A delivered by T-4220; run-time 2B built by T-5064; assets port 2C built by T-5065; screen 2D and stock port 2E not built)",
+    "requirement": "REQ-918 (part 2A delivered by T-4220; run-time 2B built by T-5064; assets port 2C built by T-5065; screen 2D built by T-5066; stock port 2E not built)",
     "executed_by": "direct",
     "scenario": "test/uat/processes/BP-PLATFORM-40-approval-route-stages.json",
     "browser_scenario": "no"

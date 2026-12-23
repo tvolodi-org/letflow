@@ -18,14 +18,14 @@ import type { UiLocale } from '@/i18n/uiLocaleStore'
 import { ApprovalRoutesIntlProvider } from './ApprovalRoutesIntlProvider'
 import { ApprovalRouteDetail } from './ApprovalRouteDetail'
 import { RoutePill } from './RoutePill'
-import { moduleName, routeSummary, saveError, type RouteDraft } from './approvalRoutesModel'
+import { moduleName, routeSummary, saveError, type RouteDraftPatch } from './approvalRoutesModel'
 
 export interface ApprovalRoutesPageProps {
   locale?: UiLocale
   /** Harness only. */
   initialSelectedKey?: string
   /** Harness only. */
-  initialDraft?: Partial<RouteDraft>
+  initialDraft?: RouteDraftPatch
   /** Harness only. */
   submitOnMount?: boolean
 }
