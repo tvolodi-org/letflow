@@ -1,7 +1,7 @@
 defmodule Letflow.Modules.MesCore.LotHold do
   @moduledoc """
   MES M5 (REQ-930, BP-MES-15): installing `mes_core` switches the stock setting `lot_hold_enabled`
-  on, once. With it on, the stock posting guard (`Letflow.Modules.Stock.PostingGuard`) keeps a lot
+  on, once. With it on, the posting guard of the stock module keeps a lot
   in quality status `quarantine` or `rejected` from leaving stock.
 
   The key is written only when it was never written: a stored `true` or `false` stays, so an
