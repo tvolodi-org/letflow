@@ -33,7 +33,9 @@ defmodule Letflow.Modules.MesCore do
   `mes_core:batch`, a batch EVENT register that counts events and holds no stock quantity), its
   posting handler `post_batch_event` (`Letflow.Modules.MesCore.Handlers`) and the permission
   `MesBatchPost`, so that a `mes_core` definition may call the `stock` batch handlers (decision 0082).
-  No route yet: the two `route_policies` entries of `MesBatchPost` are the M4b routes. `reverse`
+  M4b (REQ-929, version 0.9.0): the routes `consume`, `produce` and `batch-movements` of a work order
+  (`Letflow.Modules.MesCore.BatchMovements`) and the pack process `mes_batch_movement`, the posting's
+  only caller. `reverse`
   of the registration names `MesWorkOrderManage` (a posting of this register is never reversed: the
   policy accepts no `reversal`), `read` and `reconcile` name `MesWorkOrderRead`.
 
@@ -63,7 +65,8 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.8.0",
+    version: "0.9.0",
+    # 0.9.0 (REQ-929, MES M4b) adds the consume, produce and movement routes and the movement process (step-less: no type change).
     # 0.8.0 (REQ-928, MES M4a) adds the batch event ledger registration, its posting handler and MesBatchPost (step-less: no type change).
     # 0.7.0 (REQ-927, MES M3) adds the permissions MesWorkOrderRead and MesWorkOrderManage and the work order and batch record routes (class A: no type change).
     # 0.6.0 (REQ-926, MES M2) adds the permissions MesRecipeRead and MesRecipeManage and the recipe routes (class A: no type change).
@@ -94,9 +97,9 @@ defmodule Letflow.Modules.MesCore do
       {"GET", "/work-orders/:id", :MesWorkOrderRead},
       {"POST", "/work-orders/:id/transition", :MesWorkOrderManage},
       {"POST", "/work-orders/:id/batches", :MesWorkOrderManage},
-      # M4b adds these two routes (REQ-929); MesBatchPost is declared with them here (REQ-928).
       {"POST", "/work-orders/:id/consume", :MesBatchPost},
-      {"POST", "/work-orders/:id/produce", :MesBatchPost}
+      {"POST", "/work-orders/:id/produce", :MesBatchPost},
+      {"GET", "/work-orders/:id/batch-movements", :MesWorkOrderRead}
     ],
     manages_entity_types: [
       "mes_recipe",

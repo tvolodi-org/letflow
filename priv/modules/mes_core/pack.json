@@ -1,6 +1,163 @@
 {
   "bpm_export_schema_version": "bpm/definition/v1",
-  "definitions": [],
+  "definitions": [
+    {
+      "definition_id": "00501000-0000-0040-0090-000000000929",
+      "graph": {
+        "edges": [
+          {
+            "id": "e1",
+            "source": "start",
+            "target": "gw_event"
+          },
+          {
+            "condition": "batch_event == \"consume\"",
+            "id": "e2",
+            "source": "gw_event",
+            "target": "consume"
+          },
+          {
+            "id": "e3",
+            "is_default": true,
+            "source": "gw_event",
+            "target": "produce"
+          },
+          {
+            "id": "e4",
+            "source": "consume",
+            "target": "end"
+          },
+          {
+            "id": "e5",
+            "source": "produce",
+            "target": "end"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "node_type": "START"
+          },
+          {
+            "id": "gw_event",
+            "node_type": "EXCLUSIVE_GATEWAY"
+          },
+          {
+            "attributes": {
+              "module_task": true,
+              "module_writes": [
+                {
+                  "args": {
+                    "batch_record_id": {
+                      "var": "batch_record_id"
+                    },
+                    "document_id": {
+                      "var": "document_id"
+                    },
+                    "document_type": {
+                      "var": "document_type"
+                    },
+                    "event": {
+                      "var": "batch_event"
+                    }
+                  },
+                  "handler": "post_batch_event",
+                  "module": "mes_core"
+                },
+                {
+                  "args": {
+                    "document_id": {
+                      "var": "document_id"
+                    },
+                    "document_type": {
+                      "var": "document_type"
+                    },
+                    "mark": {
+                      "var": "mark"
+                    },
+                    "org_unit_id": {
+                      "var": "org_unit_id"
+                    },
+                    "posting": {
+                      "var": "posting"
+                    },
+                    "version_no": {
+                      "var": "version_no"
+                    }
+                  },
+                  "handler": "post_batch_consume",
+                  "module": "stock"
+                }
+              ],
+              "required_permission": "MesBatchPost",
+              "role": "TENANT_ADMIN"
+            },
+            "id": "consume",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "module_task": true,
+              "module_writes": [
+                {
+                  "args": {
+                    "batch_record_id": {
+                      "var": "batch_record_id"
+                    },
+                    "document_id": {
+                      "var": "document_id"
+                    },
+                    "document_type": {
+                      "var": "document_type"
+                    },
+                    "event": {
+                      "var": "batch_event"
+                    }
+                  },
+                  "handler": "post_batch_event",
+                  "module": "mes_core"
+                },
+                {
+                  "args": {
+                    "document_id": {
+                      "var": "document_id"
+                    },
+                    "document_type": {
+                      "var": "document_type"
+                    },
+                    "mark": {
+                      "var": "mark"
+                    },
+                    "org_unit_id": {
+                      "var": "org_unit_id"
+                    },
+                    "posting": {
+                      "var": "posting"
+                    },
+                    "version_no": {
+                      "var": "version_no"
+                    }
+                  },
+                  "handler": "post_batch_produce",
+                  "module": "stock"
+                }
+              ],
+              "required_permission": "MesBatchPost",
+              "role": "TENANT_ADMIN"
+            },
+            "id": "produce",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "id": "end",
+            "node_type": "END"
+          }
+        ]
+      },
+      "process_key": "mes_batch_movement",
+      "version": "1.0.0"
+    }
+  ],
   "entity_definitions": [
     {
       "definition_json": {
@@ -622,5 +779,5 @@
   "pack_id": "letflow-mes-core",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.8.0"
+  "version": "0.9.0"
 }

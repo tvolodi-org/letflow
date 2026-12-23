@@ -7,7 +7,7 @@ defmodule Letflow.Engine.ModuleStartTest do
   a SUB_PROCESS child of a tenant parent (S2) and a scheduled job (S3).
   Tests: ES-1 `create/2` by name and by id, ES-2 a module definition without write lines is unchanged,
   ES-3 a sub-process child of a tenant parent is refused, ES-4 a scheduled job is refused and the job
-  fails closed with `definition_not_found`, ES-5 only the three start sites in `lib/` set the option, ES-6 (T-3101, G-SUB-1) a parent with no
+  fails closed with `definition_not_found`, ES-5 only the listed module start sites in `lib/` set the option, ES-6 (T-3101, G-SUB-1) a parent with no
   write lines whose transitive child has them is module-only too, ES-7 (T-3101, G-SUB-2) the refused
   completion keys include the children's.
   """
@@ -223,7 +223,7 @@ defmodule Letflow.Engine.ModuleStartTest do
     assert WriteTargets.refused_keys(graph, "ht", out, "no_such_schema") == []
   end
 
-  test "ES-5 only the stock, assets, maintenance and HR start sites set module_start in lib/" do
+  test "ES-5 only the stock, assets, maintenance, HR and MES start sites set module_start in lib/" do
     hits =
       "lib/**/*.ex"
       |> Path.wildcard()
@@ -237,6 +237,7 @@ defmodule Letflow.Engine.ModuleStartTest do
              "lib/letflow/modules/hr/hiring_process.ex",
              "lib/letflow/modules/hr/order_approval.ex",
              "lib/letflow/modules/maintenance/orders.ex",
+             "lib/letflow/modules/mes_core/batch_movements.ex",
              "lib/letflow/modules/stock/documents/posting.ex"
            ]
   end
