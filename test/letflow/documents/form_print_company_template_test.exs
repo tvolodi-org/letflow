@@ -215,6 +215,15 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
     assert with_copy == no_copy
   end
 
+  test "P13 a PDF print of a character with no glyph is a typed refusal, not a crash", ctx do
+    bad = Map.put(data(), "org_name", <<0x3400::utf8>>)
+
+    assert {:error, :unsupported_glyph} = FormPrint.build("z2", bad, "ru", :pdf)
+
+    assert {:error, :unsupported_glyph} =
+             FormPrint.build_marked("z2", bad, "ru", :pdf, tenant: ctx.schema)
+  end
+
   test "P8 another tenant's template is not visible", ctx do
     %{schema_name: other} = provisioned_tenant!("t1985-other")
     active!(other, "ru", "SKIN-OTHER")
