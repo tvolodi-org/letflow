@@ -4,7 +4,7 @@
  *  (getBlob) answers the read of a document, exactly as the module's own call does. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { IntlProvider } from 'react-intl'
 import { PrintAction, type PrintDocument } from '../PrintPreviewDialog'
@@ -75,6 +75,15 @@ function renderAction(props: Partial<React.ComponentProps<typeof PrintAction>> =
 async function openMenu(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByTestId('print-action'))
   return screen.getByRole('menu')
+}
+
+/** The browser loads the blob into the frame of the preview and fires its load event; jsdom does not
+ *  load a blob: URL into a frame, so the event is fired here (the frame can print only after it). */
+async function loadPreview(): Promise<HTMLIFrameElement> {
+  const frame = (await screen.findByTestId('print-action-preview')) as HTMLIFrameElement
+  fireEvent.load(frame)
+  await waitFor(() => expect(screen.getByTestId('print-action-print')).not.toBeDisabled())
+  return frame
 }
 
 describe('PrintAction — the menu of the document names', () => {
@@ -153,17 +162,54 @@ describe('PrintAction — the preview of the chosen document', () => {
     expect(clientMock.getBlob).toHaveBeenCalledTimes(2)
   })
 
-  it('AC7: Print prints the preview: no second request and no download', async () => {
+  it('the object URL of the preview is revoked when the preview changes and when the dialog closes', async () => {
+    const user = userEvent.setup()
+    const revoke = vi.mocked(URL.revokeObjectURL)
+    renderAction({ documents: [doc({ id: 'contract', locales: ['ru', 'kk'] })], defaultLocale: 'ru' })
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    await screen.findByTestId('print-action-preview')
+    expect(revoke).not.toHaveBeenCalled()
+
+    await user.selectOptions(screen.getByLabelText('Language'), 'kk')
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:preview-1'))
+
+    await user.click(screen.getByTestId('print-action-dialog-close'))
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:preview-2'))
+  })
+
+  it('AC7: Print prints the frame of the preview: no second request and no download', async () => {
+    const user = userEvent.setup()
+    renderAction()
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    const frame = await loadPreview()
+    const view = frame.contentWindow as Window
+    const printed = vi.spyOn(view, 'print').mockImplementation(() => undefined)
+    // jsdom does not implement the focus of a window: the component focuses the frame before it prints it.
+    vi.spyOn(view, 'focus').mockImplementation(() => undefined)
+    const callsBefore = clientMock.getBlob.mock.calls.length
+
+    await user.click(screen.getByTestId('print-action-print'))
+    expect(printed).toHaveBeenCalledTimes(1)
+    // The page of the application behind the scrim is not printed.
+    expect(window.print).not.toHaveBeenCalled()
+    expect(clientMock.getBlob).toHaveBeenCalledTimes(callsBefore)
+    expect(downloads).toEqual([])
+  })
+
+  it('the print action waits for the frame of the preview to have loaded', async () => {
     const user = userEvent.setup()
     renderAction()
     await openMenu(user)
     await user.click(screen.getByTestId('print-action-contract'))
     await screen.findByTestId('print-action-preview')
-    const callsBefore = clientMock.getBlob.mock.calls.length
-    await user.click(screen.getByTestId('print-action-print'))
-    expect(window.print).toHaveBeenCalledTimes(1)
-    expect(clientMock.getBlob).toHaveBeenCalledTimes(callsBefore)
-    expect(downloads).toEqual([])
+    expect(screen.getByTestId('print-action-print')).toBeDisabled()
+    expect(screen.getByTestId('print-action-loading')).toBeInTheDocument()
+
+    await loadPreview()
+    expect(screen.getByTestId('print-action-print')).not.toBeDisabled()
+    expect(screen.queryByTestId('print-action-loading')).toBeNull()
   })
 
   it('AC8: a document that prints as Word only has no preview, no print action and says so in one line', async () => {
@@ -229,16 +275,113 @@ describe('PrintAction — the actions of the dialog', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(onError).toHaveBeenCalledTimes(1)
   })
+
+  it('a refused Word save shows the error and a successful retry clears it', async () => {
+    const user = userEvent.setup()
+    let wordCalls = 0
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { format: string }) => {
+      if (params.format === 'docx') {
+        wordCalls += 1
+        if (wordCalls === 1) throw new Error('boom')
+        return { blob: new Blob(['docx']), contentDisposition: HEADERS.docx }
+      }
+      return { blob: new Blob(['pdf']), contentDisposition: HEADERS.pdf }
+    })
+    renderAction({ errorId: 'x.error' })
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    await screen.findByTestId('print-action-preview')
+
+    await user.click(screen.getByTestId('print-action-save-word'))
+    expect(await screen.findByTestId('print-action-dialog-error')).toHaveTextContent('The print failed.')
+
+    await user.click(screen.getByTestId('print-action-save-word'))
+    await waitFor(() => expect(screen.queryByTestId('print-action-dialog-error')).toBeNull())
+    expect(downloads).toEqual(['hiring-application.docx'])
+  })
+
+  it('the refusal of a Word-only document is cleared when the language changes', async () => {
+    const user = userEvent.setup()
+    clientMock.getBlob.mockRejectedValue(new Error('boom'))
+    renderAction({ documents: [doc({ id: 'contract', formats: ['docx'], locales: ['ru', 'kk'] })], errorId: 'x.error' })
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    await user.click(screen.getByTestId('print-action-save-word'))
+    expect(await screen.findByTestId('print-action-dialog-error')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Language'), 'kk')
+    await waitFor(() => expect(screen.queryByTestId('print-action-dialog-error')).toBeNull())
+  })
+
+  it('the dialog cannot be closed while a Word save runs', async () => {
+    const user = userEvent.setup()
+    let release: (file: { blob: Blob; contentDisposition: string }) => void = () => undefined
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { format: string }) => {
+      if (params.format === 'docx') {
+        return await new Promise<{ blob: Blob; contentDisposition: string }>((resolve) => {
+          release = resolve
+        })
+      }
+      return { blob: new Blob(['pdf']), contentDisposition: HEADERS.pdf }
+    })
+    renderAction()
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    await screen.findByTestId('print-action-preview')
+
+    await user.click(screen.getByTestId('print-action-save-word'))
+    await waitFor(() => expect(screen.getByTestId('print-action-dialog-close')).toBeDisabled())
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    release({ blob: new Blob(['docx']), contentDisposition: HEADERS.docx })
+    await waitFor(() => expect(screen.getByTestId('print-action-dialog-close')).not.toBeDisabled())
+  })
 })
 
-describe('PrintAction — the keyboard', () => {
+describe('PrintAction — the trigger and the keyboard', () => {
+  it('a blocked action says why on the screen, and the reason belongs to the trigger', () => {
+    renderAction({ blockedReasonId: 'x.reason' })
+    const trigger = screen.getByTestId('print-action')
+    const reason = screen.getByTestId('print-action-reason')
+    expect(trigger).toBeDisabled()
+    expect(reason).toHaveTextContent('The document is not ready.')
+    expect(trigger.getAttribute('aria-describedby')).toBe(reason.getAttribute('id'))
+    expect(trigger).toHaveAccessibleDescription('The document is not ready.')
+  })
+
+  it('a busy action is disabled and says that it is busy', () => {
+    renderAction({ busy: true })
+    const trigger = screen.getByTestId('print-action')
+    expect(trigger).toBeDisabled()
+    expect(trigger).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('the arrows move from the search field to the first and to the last entry', async () => {
+    const user = userEvent.setup()
+    const nine = Array.from({ length: 9 }, (_, i) => doc({ id: `d${i}`, name: `Document ${i}` }))
+    renderAction({ documents: nine })
+    await openMenu(user)
+    const search = screen.getByTestId('print-action-search')
+    expect(search).toHaveFocus()
+
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getAllByRole('menuitem')[0]).toHaveFocus()
+
+    await user.keyboard('{ArrowUp}')
+    expect(screen.getAllByRole('menuitem')[8]).toHaveFocus()
+
+    search.focus()
+    await user.keyboard('{ArrowUp}')
+    expect(screen.getAllByRole('menuitem')[8]).toHaveFocus()
+  })
+
   it('AC10: Tab and Shift+Tab stay inside, Escape closes and the focus comes back to the opener', async () => {
     const user = userEvent.setup()
     renderAction()
     const trigger = screen.getByTestId('print-action')
     await user.click(trigger)
     await user.click(screen.getByTestId('print-action-contract'))
-    await screen.findByTestId('print-action-preview')
+    await loadPreview()
 
     const close = screen.getByTestId('print-action-dialog-close')
     const select = screen.getByLabelText('Language')

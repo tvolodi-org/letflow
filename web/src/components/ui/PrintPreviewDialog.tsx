@@ -1,19 +1,21 @@
-/** PrintPreviewDialog — the shared print action of a screen (REQ-938, T-5097; the design system's rule 18,
- *  ONE print and export pattern).
+/** PrintPreviewDialog — the shared print action of a screen (REQ-938, T-5097).
  *
- *  The menu of a screen lists the NAMES of the printable documents only: no format and no language in an
- *  entry (the menu of today crosses a document with four choices). A long list is searchable. Choosing a
- *  name opens the dialog: the PREVIEW of that document in the chosen language and three actions -- save the
- *  previewed PDF, save the Word file (the SAME print route called again with format=docx) and the browser's
- *  print of the preview (no second request to the route and no download).
+ *  ONE print action per screen, so that a document can be printed from the screen that owns it (the owner's
+ *  checklist, `docs/design-system/owner-review-checklist.md`, item 12). The menu of a screen lists the NAMES
+ *  of the printable documents only: no format and no language in an entry (the menu of today crosses a
+ *  document with four choices). A long list is searchable. Choosing a name opens the dialog: the PREVIEW of
+ *  that document in the chosen language and three actions -- save the previewed PDF, save the Word file (the
+ *  SAME print route called again with format=docx) and the browser's print of the preview FRAME (no second
+ *  request to the route and no download: the frame holds the bytes already read).
  *
  *  The preview is the PDF the print route answers (those routes answer a binary, never HTML), read through
  *  the module's own call (`web/src/api/client.ts::getBlob` behind the `fetch` of the document) and shown over
  *  an object URL that is revoked when the preview changes and when the dialog closes. The language select
  *  offers exactly the locales the document declares; a change re-reads the preview while the dialog stays
- *  open. A document whose formats are the Word format alone has no preview (a browser cannot show a .docx):
- *  the dialog offers the save of the Word file, says in one line that the form prints as Word only, and has
- *  no print action.
+ *  open. The print action prints the FRAME of the preview (`contentWindow.print()`), not the page of the
+ *  application behind the scrim, and it waits for the frame to have loaded. A document whose formats are the
+ *  Word format alone has no preview (a browser cannot show a .docx): the dialog offers the save of the Word
+ *  file, says in one line that the form prints as Word only, and has no print action.
  *
  *  The component holds NO permission and offers nothing outside `documents`: the caller decides which
  *  documents the screen has and what the refusals of the server say (`errorId`, `onError`). Its own words
@@ -102,12 +104,16 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const [preview, setPreview] = useState<{ blob: Blob; contentDisposition: string | null } | null>(null)
   const [refused, setRefused] = useState(false)
   const [saving, setSaving] = useState(false)
+  // True once the frame of the preview has loaded: only then can it print what it shows.
+  const [frameReady, setFrameReady] = useState(false)
   const root = useRef<HTMLDivElement | null>(null)
   const menu = useRef<HTMLDivElement | null>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const search = useRef<HTMLInputElement | null>(null)
   const dialog = useRef<HTMLDivElement | null>(null)
+  const frame = useRef<HTMLIFrameElement | null>(null)
   const titleId = useId()
+  const reasonDomId = useId()
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
 
@@ -115,6 +121,11 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const hasPdf = selected?.formats.includes('pdf') ?? false
   const hasDocx = selected?.formats.includes('docx') ?? false
   const previewUrl = useObjectUrl(preview?.blob ?? null)
+
+  // A new preview is a new frame: the frame that can print is the one that has loaded.
+  useEffect(() => {
+    setFrameReady(false)
+  }, [previewUrl])
 
   // The menu closes on a mousedown outside it (the trigger included).
   useEffect(() => {
@@ -140,6 +151,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
     if (!selected) return
     if (!selected.formats.includes('pdf')) {
       setPreview(null)
+      setRefused(false)
       return
     }
     let cancelled = false
@@ -178,6 +190,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const pick = (doc: PrintDocument): void => {
     setOpen(false)
     setTerm('')
+    setRefused(false)
     // The opener of the dialog is the trigger: the focus comes back to it when the dialog closes.
     trigger.current?.focus()
     setSelected(doc)
@@ -191,9 +204,18 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
       trigger.current?.focus()
       return
     }
-    // The search field keeps its own keys (the caret moves, not the menu).
-    if (e.target instanceof HTMLInputElement) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      // From the search field the arrows leave the field and reach the entries: down to the first, up to
+      // the last. The field keeps its own keys otherwise (the caret moves, not the menu).
+      if (e.target === search.current) {
+        e.preventDefault()
+        const list = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+        if (list.length === 0) return
+        list[e.key === 'ArrowDown' ? 0 : list.length - 1].focus()
+        return
+      }
+      // The search field keeps its own keys (the caret moves, not the menu).
+      if (e.target instanceof HTMLInputElement) return
       e.preventDefault()
       if (!open) {
         setOpen(!blocked)
@@ -214,6 +236,9 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const saveWord = async (): Promise<void> => {
     if (!selected) return
     setSaving(true)
+    // A new attempt starts without the refusal of the previous one: a banner that outlives its cause
+    // hides the outcome of the save that follows it.
+    setRefused(false)
     try {
       const readFile = selected.fetch
       const { blob, contentDisposition } = await readFile('docx', locale)
@@ -224,6 +249,15 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
     } finally {
       setSaving(false)
     }
+  }
+
+  // The print of the PREVIEW: the frame of the preview prints what it shows. The page of the application
+  // behind the scrim is not printed, no request is made again and nothing is downloaded.
+  const printPreview = (): void => {
+    const view = frame.current?.contentWindow
+    if (!view) return
+    view.focus()
+    view.print()
   }
 
   const errorText = refused ? (errorId ? intl.formatMessage({ id: errorId }) : msg('loadError')) : null
@@ -237,6 +271,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-busy={busy || undefined}
+        aria-describedby={blocked ? reasonDomId : undefined}
         disabled={busy || blocked}
         data-testid={testId}
         onClick={() => setOpen((o) => !o)}
@@ -246,7 +281,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
         <ChevronDown className="lf-icon" aria-hidden="true" />
       </button>
       {blockedReasonId && (
-        <p className="lf-hint" data-testid={`${testId}-reason`}>
+        <p id={reasonDomId} className="lf-hint" data-testid={`${testId}-reason`}>
           {intl.formatMessage({ id: blockedReasonId })}
         </p>
       )}
@@ -317,6 +352,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
                 className="lf-btn lf-btn--ghost lf-btn--icon"
                 aria-label={msg('close')}
                 data-testid={`${testId}-dialog-close`}
+                disabled={saving}
                 onClick={close}
               >
                 <X className="lf-icon" aria-hidden="true" />
@@ -336,15 +372,17 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
                 onChange={setLocale}
               />
               {!hasPdf && <p data-testid={`${testId}-word-only`}>{msg('wordOnly')}</p>}
-              {hasPdf && !preview && !refused && (
+              {hasPdf && !refused && (preview == null || !frameReady) && (
                 <p data-testid={`${testId}-loading`}>{msg('loading')}</p>
               )}
               {hasPdf && previewUrl != null && (
                 <iframe
+                  ref={frame}
                   className="lf-print-preview"
                   title={selected.name}
                   src={previewUrl}
                   data-testid={`${testId}-preview`}
+                  onLoad={() => setFrameReady(true)}
                 />
               )}
             </div>
@@ -372,8 +410,8 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
               {hasPdf && (
                 <Button
                   variant="secondary"
-                  onClick={() => window.print()}
-                  disabled={preview == null || saving}
+                  onClick={printPreview}
+                  disabled={preview == null || saving || !frameReady}
                   data-testid={`${testId}-print`}
                 >
                   {msg('print')}

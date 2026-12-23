@@ -45,6 +45,23 @@ function ChooseDocument({ testId, documentId }: { testId: string; documentId: st
   return null
 }
 
+/** The browser fires the load event of the frame of the preview when the document is in it, and the print
+ *  action waits for that event (the frame can print only what it shows). The screenshot tool does not wait
+ *  for it, so the harness fires it once per frame: the capture shows the state a user sees. */
+function FrameLoaded(): null {
+  useEffect(() => {
+    const timer = setInterval(() => {
+      document.querySelectorAll<HTMLIFrameElement>('[data-testid="print-action-preview"]').forEach((frame) => {
+        if (frame.dataset.harnessLoaded === '1') return
+        frame.dataset.harnessLoaded = '1'
+        frame.dispatchEvent(new Event('load'))
+      })
+    }, 50)
+    return () => clearInterval(timer)
+  }, [])
+  return null
+}
+
 function screen(body: ReactElement): ReactElement {
   return (
     <IntlProvider locale="en" messages={{}}>
@@ -103,6 +120,7 @@ export const printPreviewScreens: HarnessScreen[] = [
             initialOpen
           />
           <ChooseDocument testId="print-action" documentId="hr_contract" />
+          <FrameLoaded />
         </div>,
       ),
   },
@@ -120,6 +138,7 @@ export const printPreviewScreens: HarnessScreen[] = [
             initialOpen
           />
           <ChooseDocument testId="print-action" documentId="hr_contract" />
+          <FrameLoaded />
         </div>,
       ),
   },
