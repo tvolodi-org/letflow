@@ -2,13 +2,19 @@
  *  per-module pill map (NOTES.md §2: StatusPill replaces StatusBadge).
  *
  *  Resolves a (domain, status) pair to a pill tone + glyph (the old §5 tables,
- *  re-made for the new look). The word shown is the status itself. `timer`/`dlq`
- *  domains and any unrecognised status fall back to a neutral ring pill.
+ *  re-made for the new look). The word shown is the shared word of the status
+ *  (T-5106): for the definition, instance and task domains it comes from the UI
+ *  glossary (`web/src/i18n/glossary.ts`, the reference page `docs/glossary-ui.md`),
+ *  so a ru or kk screen speaks the user's language; in English that word is the
+ *  status token itself, so the English screen is unchanged. `timer`/`dlq` domains
+ *  and any unrecognised status print the raw status as before and fall back to a
+ *  neutral ring pill.
  *  `size` is accepted for source compatibility; pills have one size.
  */
 
 import React from 'react'
 import { StatusPill, type StatusGlyph, type StatusTone } from './StatusPill'
+import { useGlossary, type GlossaryKey } from '@/i18n/glossary'
 
 export type StatusBadgeDomain = 'definition' | 'instance' | 'task' | 'timer' | 'dlq' | 'rollout' | 'rollout-outcome' | 'event-retirement' | 'event-retirement-outcome'
 
@@ -88,6 +94,31 @@ const STATUS_TABLES: Partial<Record<StatusBadgeDomain, Record<string, ResolvedSt
   'event-retirement-outcome': EVENT_RETIREMENT_OUTCOME_STATUSES,
 }
 
+// T-5106: the word of a status of the definition, instance and task domains is a shared term,
+// so it comes from the UI glossary (`docs/glossary-ui.md`). The same status means the same word
+// in every domain (an ACTIVE definition and an ACTIVE instance both read `status.active`).
+// The other domains carry lower-case wire words that the glossary does not hold: they print
+// the raw status, as they always did.
+const STATUS_WORDS: Partial<Record<StatusBadgeDomain, Record<string, GlossaryKey>>> = {
+  definition: {
+    DRAFT: 'status.draft',
+    ACTIVE: 'status.active',
+    DEPRECATED: 'status.deprecated',
+    ARCHIVED: 'status.archived',
+  },
+  instance: {
+    ACTIVE: 'status.active',
+    COMPLETED: 'status.completed',
+    CANCELLED: 'status.cancelled',
+    ERROR: 'status.error',
+  },
+  task: {
+    PENDING: 'status.pending',
+    COMPLETED: 'status.completed',
+    CANCELLED: 'status.cancelled',
+  },
+}
+
 function resolveStatus(domain: StatusBadgeDomain, status: string): ResolvedStatus {
   const resolved = STATUS_TABLES[domain]?.[status]
   if (resolved) return resolved
@@ -101,6 +132,8 @@ function resolveStatus(domain: StatusBadgeDomain, status: string): ResolvedStatu
 export function StatusBadge(props: StatusBadgeProps): React.ReactElement {
   const { status, domain } = props
   const { tone, glyph } = resolveStatus(domain, status)
+  const glossary = useGlossary()
+  const word = STATUS_WORDS[domain]?.[status]
   return (
     <StatusPill
       tone={tone}
@@ -108,7 +141,7 @@ export function StatusBadge(props: StatusBadgeProps): React.ReactElement {
       data-testid="status-badge"
       dataAttributes={{ 'data-status': status, 'data-domain': domain }}
     >
-      {status}
+      {word ? glossary[word] : status}
     </StatusPill>
   )
 }
