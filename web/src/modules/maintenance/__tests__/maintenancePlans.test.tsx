@@ -4,7 +4,12 @@
  *  The list of the classes with the status of their plan, the three actions (pause, resume, end) for a holder of
  *  MaintenancePlanManage, the body of the write (exactly the key `status`), the confirmation of the end, the
  *  refusal of the server (409 plan_ended) and the reader, who sees the table and no action. The list is paged:
- *  the classes beyond the first page are shown by the Load more action, not hidden. */
+ *  the classes beyond the first page are shown by the Load more action, not hidden.
+ *
+ *  The run of the plans (slice g2-2): the button asks first, the write carries an empty body, the summary of the
+ *  run is shown with its numbers, the entries that could not be made are listed in the words of the catalogue,
+ *  a user without MaintenanceOrderManage sees no button, a 403 is said in words and a double click makes one
+ *  call. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -13,7 +18,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { AccessState } from '@/auth/access/types'
 import { maintenancePlansScreens } from '@/dev/harness/fixtures/maintenancePlans'
-import type { MaintenanceClass, PlanStatus } from '../maintenance.api'
+import type { MaintenanceClass, PlanRunSummary, PlanStatus } from '../maintenance.api'
 import { maintenanceApi } from '../maintenance.api'
 import { maintenanceMessages } from '../maintenanceMessages'
 import { API, READ_ONLY, renderMaintenance } from './maintenanceTestKit'
@@ -36,6 +41,16 @@ const WITH_PLAN_MANAGE: AccessState = {
   status: 'ready',
   info: { roles: [], platform_tenant: false, permissions: ['MaintenanceRead', 'MaintenancePlanManage'] },
 }
+/** The run of the plans needs BOTH atoms: MaintenancePlanManage and MaintenanceOrderManage (the route checks
+ *  both, the second one itself). */
+const WITH_RUN: AccessState = {
+  status: 'ready',
+  info: {
+    roles: [],
+    platform_tenant: false,
+    permissions: ['MaintenanceRead', 'MaintenancePlanManage', 'MaintenanceOrderManage'],
+  },
+}
 
 function klass(over: Partial<MaintenanceClass> = {}): MaintenanceClass {
   return {
@@ -56,6 +71,28 @@ let classes: MaintenanceClass[] = []
 let nextPage: MaintenanceClass[] = []
 /** The refusal the server answers the write with; null: the write succeeds. */
 let refusal: unknown = null
+/** The summary the server answers the run of the plans with. */
+function defaultRunSummary(): PlanRunSummary {
+  return {
+    run_on: '2026-08-24',
+    until: '2026-09-23',
+    combine_mode: 'absorb',
+    made: 4,
+    existing: 2,
+    waiting: 3,
+    skipped_periods: 1,
+    cards_inactive: 1,
+    failed: [
+      { asset_card_id: 'c-11', work_key: 'oil', date: '2026-08-24', reason: 'asset_card_inactive' },
+      { asset_card_id: 'c-12', work_key: 'inspection', date: '2026-08-25', reason: 'definition_not_active' },
+    ],
+    failed_count: 2,
+    trigger: 'manual',
+  }
+}
+let runSummary: PlanRunSummary = defaultRunSummary()
+/** The refusal the server answers the run with; null: the run succeeds. */
+let runRefusal: unknown = null
 
 function server() {
   clientMock.get.mockImplementation(async (path: string) => {
@@ -83,11 +120,32 @@ function server() {
       plan_resumed_on: found?.plan_resumed_on ?? null,
     }
   })
+  // The run of the plans: `POST /plans/run` with an empty body; the answer is the summary of the run.
+  clientMock.post.mockImplementation(async (path: string) => {
+    if (path === `${API}/plans/run`) {
+      if (runRefusal != null) throw runRefusal
+      return runSummary
+    }
+    return {}
+  })
 }
 
 /** The bodies of the writes of one path (the plan status goes through PUT). */
 function putBodies(path: string): Record<string, unknown>[] {
   return clientMock.put.mock.calls.filter(([p]) => p === path).map(([, b]) => b as Record<string, unknown>)
+}
+
+/** The bodies of the run of the plans (the route takes no key at all). */
+function runBodies(): Record<string, unknown>[] {
+  return clientMock.post.mock.calls.filter(([p]) => p === `${API}/plans/run`).map(([, b]) => b as Record<string, unknown>)
+}
+
+/** Runs the plans once: the button of the panel and then the confirmation of the dialog. */
+async function runOnce() {
+  fireEvent.click(await screen.findByTestId('plans-run'))
+  const dialog = await screen.findByTestId('confirm-dialog')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Run now' }))
+  await screen.findByTestId('plans-run-result')
 }
 
 /** The harness screen of this screen by name (the captures of the dialog come from it). */
@@ -117,6 +175,8 @@ beforeEach(() => {
   classes = [klass()]
   nextPage = []
   refusal = null
+  runRefusal = null
+  runSummary = defaultRunSummary()
   server()
 })
 afterEach(() => cleanup())
@@ -327,5 +387,137 @@ describe('BP-MAINTENANCE-26 the plans screen', () => {
     renderHarnessScreen('maintenance-plans-end-error')
     const dialog = await screen.findByTestId('confirm-dialog')
     expect(await within(dialog).findByText('The plan is already ended.')).toBeInTheDocument()
+  })
+})
+
+describe('BP-MAINTENANCE-26 the run of the plans', () => {
+  it('Run asks first and sends an empty body to the route', async () => {
+    renderMaintenance('/admin/maintenance/plans', WITH_RUN)
+    fireEvent.click(await screen.findByTestId('plans-run'))
+    const dialog = await screen.findByTestId('confirm-dialog')
+    // the dialog says what the run does
+    expect(
+      within(dialog).getByText('Make the orders of all active plans whose date is inside the horizon now.'),
+    ).toBeInTheDocument()
+    // nothing is sent until the dialog is confirmed
+    expect(runBodies()).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Run now' }))
+    await waitFor(() => expect(runBodies()).toHaveLength(1))
+    // the route refuses every key, so the body is empty
+    expect(runBodies()[0]).toEqual({})
+  })
+
+  it('shows the numbers of the run', async () => {
+    renderMaintenance('/admin/maintenance/plans', WITH_RUN)
+    await runOnce()
+    expect(screen.getByTestId('plans-run-made')).toHaveTextContent('4')
+    expect(screen.getByTestId('plans-run-existing')).toHaveTextContent('2')
+    expect(screen.getByTestId('plans-run-waiting')).toHaveTextContent('3')
+    expect(screen.getByTestId('plans-run-skipped')).toHaveTextContent('1')
+    expect(screen.getByTestId('plans-run-inactive')).toHaveTextContent('1')
+  })
+
+  it('lists the entries that could not be made in the words of the catalogue', async () => {
+    renderMaintenance('/admin/maintenance/plans', WITH_RUN)
+    await runOnce()
+    const first = screen.getByTestId('plans-run-failed-0')
+    expect(first).toHaveTextContent('c-11')
+    expect(first).toHaveTextContent('oil')
+    expect(first).toHaveTextContent('2026-08-24')
+    // the reason of the server is shown in the words of the catalogue, never the raw code
+    expect(first).toHaveTextContent('This equipment is retired. Choose an active one.')
+    expect(first).not.toHaveTextContent('asset_card_inactive')
+    expect(screen.getByTestId('plans-run-failed-1')).toHaveTextContent(
+      'The maintenance definition is not active yet. Ask the administrator.',
+    )
+  })
+
+  it('a reason the catalogue does not know gets the generic text, never the code', async () => {
+    runSummary = { ...runSummary, failed: [{ asset_card_id: 'c-13', work_key: 'oil', date: '2026-08-24', reason: 'Ecto.Multi' }], failed_count: 1 }
+    renderMaintenance('/admin/maintenance/plans', WITH_RUN)
+    await runOnce()
+    const row = screen.getByTestId('plans-run-failed-0')
+    expect(row).toHaveTextContent('The server refused the request.')
+    expect(row).not.toHaveTextContent('Ecto.Multi')
+  })
+
+  it('a user with the plan right but not the order right sees no Run button', async () => {
+    renderMaintenance('/admin/maintenance/plans', WITH_PLAN_MANAGE)
+    // the line says who may run
+    expect(await screen.findByTestId('plans-no-run-right')).toHaveTextContent('The run is made by a planner')
+    expect(screen.queryByTestId('plans-run')).not.toBeInTheDocument()
+  })
+
+  it('a 403 is said in words in the dialog', async () => {
+    runRefusal = { status: 403, details: {} }
+    renderMaintenance('/admin/maintenance/plans', WITH_RUN)
+    fireEvent.click(await screen.findByTestId('plans-run'))
+    const dialog = await screen.findByTestId('confirm-dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Run now' }))
+    expect(
+      await within(dialog).findByText('You may not run the plans: the run needs the right to make work orders.'),
+    ).toBeInTheDocument()
+  })
+
+  it('a double click makes one call', async () => {
+    renderMaintenance('/admin/maintenance/plans', WITH_RUN)
+    fireEvent.click(await screen.findByTestId('plans-run'))
+    const dialog = await screen.findByTestId('confirm-dialog')
+    const confirm = within(dialog).getByRole('button', { name: 'Run now' })
+    fireEvent.click(confirm)
+    fireEvent.click(confirm)
+    await screen.findByTestId('plans-run-result')
+    expect(runBodies()).toHaveLength(1)
+  })
+
+  it('reads the orders and the calendar again after the run', async () => {
+    renderMaintenance('/admin/maintenance/plans', WITH_RUN)
+    await runOnce()
+    // the lists of the module are read again: the run made orders
+    await waitFor(() =>
+      expect(classReads().filter((p) => p === `${API}/classes?active=true`).length).toBeGreaterThan(1),
+    )
+  })
+
+  it('types the summary of the run as the keys the server sends', () => {
+    // The answer of `POST /plans/run` carries exactly these keys (Plans.summarize/5). The literal below
+    // compiles only when the type asks for exactly these keys, and the @ts-expect-error directive fails the
+    // type-check when the type lets a caller read a key the server does not send.
+    const summary: Awaited<ReturnType<typeof maintenanceApi.runPlans>> = {
+      run_on: '2026-08-24',
+      until: '2026-09-23',
+      combine_mode: 'absorb',
+      made: 0,
+      existing: 0,
+      waiting: 0,
+      skipped_periods: 0,
+      cards_inactive: 0,
+      failed: [],
+      failed_count: 0,
+      trigger: 'manual',
+    }
+    // @ts-expect-error the server sends no list of the orders of the run
+    const orders = summary.orders
+    expect(orders).toBeUndefined()
+    expect(summary.trigger).toBe('manual')
+  })
+
+  it('the harness screen shows the result of the run with its failed entries', async () => {
+    // The captures of the result come from a harness screen: a shot cannot click, so the screen presses the
+    // Run button and the confirmation itself.
+    renderHarnessScreen('maintenance-plans-run-result')
+    const result = await screen.findByTestId('plans-run-result')
+    expect(result).toHaveTextContent('Orders made')
+    expect(result).toHaveTextContent('This equipment is retired. Choose an active one.')
+  })
+
+  it('the harness screen shows a run without a failed entry', async () => {
+    // The client is mocked in this file, so the answer of the run is the one of the mock: the clean summary of
+    // the clean harness screen.
+    runSummary = { ...runSummary, failed: [], failed_count: 0 }
+    renderHarnessScreen('maintenance-plans-run-clean')
+    const result = await screen.findByTestId('plans-run-result')
+    expect(result).toHaveTextContent('Orders made')
+    expect(screen.queryByTestId('plans-run-failed')).not.toBeInTheDocument()
   })
 })

@@ -9,8 +9,9 @@
  *  The list is paged like the sibling screens: the server answers at most 50 classes at a time, so the screen
  *  offers the next page instead of hiding the classes beyond the first one (owner checklist item 15).
  *
- *  The run button and the summary of the run (slice g2-2) and the caps of the plan (g2-3) come later: the header
- *  of this page and the space below the table are where they belong. */
+ *  The run button and the summary of the run (slice g2-2) are the panel above the table
+ *  (`MaintenancePlanRunPanel`); the caps of the plan (g2-3) come later: the space below the table is where they
+ *  belong. */
 import { useState } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -25,6 +26,7 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { classifyError } from '@/utils/classifyError'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
+import MaintenancePlanRunPanel from './MaintenancePlanRunPanel'
 import { maintenanceApi, type MaintenanceClass, type PlanStatus } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_PLAN_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
@@ -203,6 +205,9 @@ function MaintenancePlansScreen() {
             {t('maintenance.plans.noPlanManage')}
           </p>
         )}
+        {/* The run of the plans (M-7 B): a planner makes the orders of the due dates now. The panel is above the
+            table of the plans — it is the action of the whole screen, not of one row. */}
+        <MaintenancePlanRunPanel />
         <DataTable
           columns={columns}
           data={rows}
