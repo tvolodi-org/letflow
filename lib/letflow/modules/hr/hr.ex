@@ -122,7 +122,9 @@ defmodule Letflow.Modules.Hr do
 
   ## H7-1 (T-4442), no version change
 
-  Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)
+  Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus",
+  "weekend_work", "overtime", "business_trip", "transfer"]` -- the kinds written by hand, REQ-940;
+  stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)
   and the route `GET /employees/:id/documents` (the orders of one card).
 
   ## H7-2 (T-4443), no version change
