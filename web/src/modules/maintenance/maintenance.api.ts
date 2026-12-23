@@ -443,3 +443,32 @@ export const maintenanceApi = {
   putCombineMode: (mode: CombineMode) =>
     client.put<{ combine_mode: CombineMode }>(`${BASE}/settings`, { combine_mode: mode }),
 }
+
+/** M-7 B (REQ-916): the stored settings map of the module — the three caps of the plan engine and the combine
+ *  mode the module writes itself. The route is the generic one of the tenant modules (a different base than the
+ *  routes of the module), so the whole path is written here. */
+export interface MaintenanceSettingsMap {
+  /** The mode the module writes itself: the generic route refuses this key (422). */
+  combine_mode?: string
+  plan_horizon_days?: number
+  plan_cap_per_class?: number
+  plan_cap_per_run?: number
+  [key: string]: unknown
+}
+
+/** The answer of the read of the settings map: the module and the stored map. */
+export interface MaintenanceSettingsAnswer {
+  module_id: string
+  settings: MaintenanceSettingsMap
+}
+
+const TENANT_SETTINGS_PATH = '/api/v1/tenant/modules/maintenance/settings'
+
+/** The stored settings map of the module. Read only. */
+export const getModuleSettings = () => client.get<MaintenanceSettingsAnswer>(TENANT_SETTINGS_PATH)
+
+/** The stored settings map of the module. The PUT replaces the WHOLE map: the caller reads the map first and
+ *  sends every key back. The key `combine_mode` is written by the module itself and the route refuses it
+ *  (422 "the module writes this setting itself"), so the caller drops it before the write. */
+export const putModuleSettings = (map: MaintenanceSettingsMap) =>
+  client.put<{ settings: MaintenanceSettingsMap }>(TENANT_SETTINGS_PATH, map)
