@@ -679,7 +679,7 @@ defmodule Letflow.Engine do
 
   A definition any node of which carries `module_writes`, `module_task` or a `module_call`, in its own or
   a SUB_PROCESS child's (`Letflow.Engine.WriteTargets.module_only?/2`, T-3101, T-3046),
-  is started only with `module_start: true` in `opts`, which the stock, assets, maintenance and HR start code
+  is started only with `module_start: true` in `opts`, which the stock, assets, maintenance, HR and MES start code
   sets and no route does (the router builds `opts` from the pipeline, never from the body). Any other
   start (`POST /instances`, a scheduled job) answers `{:error, :definition_not_found}`, the answer for
   an unknown definition (INV-5), before the status case. A SUB_PROCESS child of such a definition is
@@ -971,7 +971,7 @@ defmodule Letflow.Engine do
 
   # T-2444 (T-2443 review of T-2430): a definition whose nodes carry `module_writes` reads its write
   # targets from the start variables, so only its module may start it (`module_start: true`, set by
-  # the stock, assets, maintenance and HR start code; `module_task` steps count too, T-4436).
+  # the stock, assets, maintenance, HR and MES start code; `module_task` steps count too, T-4436).
   # The public route, a scheduled job and any other caller answer as for an unknown definition
   # (INV-5), before the status case; the cause goes to the server log only. A child start of a
   # SUB_PROCESS node is refused alike in `SubProcess.resolve_child_definition/2`.
