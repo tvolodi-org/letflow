@@ -154,6 +154,7 @@ export default function PromotionReviewListPage(): React.ReactElement {
             page={cursorStack.length + 1}
             pageSize={pageSize}
             totalItems={null}
+            itemCount={data?.items.length ?? 0}
             hasNextPage={Boolean(nextCursor)}
             onPageChange={(newPage) => {
               if (newPage < cursorStack.length + 1) {
