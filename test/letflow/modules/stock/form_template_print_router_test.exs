@@ -59,15 +59,16 @@ defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
     refute Enum.join(PdfProbe.items(conn.resp_body), "\n") =~ C.marker()
   end
 
-  test "R3 an outdated active template answers 422 and no text; the PDF still prints", ctx do
-    C.outdated!(ctx.schema, ctx.a.tenant_id, "z2", "ru")
+  test "R3 an outdated active template prints the standard layout; the PDF still prints", ctx do
     id = issued(ctx)["id"]
+    standard = print(ctx, id, "form=z2&format=docx&lang=ru")
+    assert standard.status == 200, standard.resp_body
+
+    C.outdated!(ctx.schema, ctx.a.tenant_id, "z2", "ru")
     conn = print(ctx, id, "form=z2&format=docx&lang=ru")
-    assert conn.status == 422
-    body = Jason.decode!(conn.resp_body)
-    assert body["reason"] == "form_template_outdated"
-    assert body["detail"] =~ "out of date"
-    refute conn.resp_body =~ "SKIN"
+    assert conn.status == 200, conn.resp_body
+    assert conn.resp_body == standard.resp_body
+    refute docx_text(conn) =~ C.marker()
     assert print(ctx, id, "form=z2&format=pdf&lang=ru").status == 200
   end
 
