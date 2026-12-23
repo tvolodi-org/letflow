@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { fakeServer, problem, queryBodies, rec, renderOrg, withEmployeesAtom, writeCalls } from './orgTestKit'
+import { fakeServer, problem, queryBodies, rec, renderOrg, searchText, typeSearch, withEmployeesAtom, writeCalls } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
 
 expect.extend(jestDomMatchers)
@@ -43,7 +43,10 @@ beforeEach(() => {
   clientMock.get.mockReset()
   clientMock.get.mockResolvedValue({ items: USERS, next_cursor: null })
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('L1 L2 list and unit filter', () => {
   it('lists employees with unit and personnel number; the panel shows position and user link', async () => {
@@ -69,6 +72,57 @@ describe('L1 L2 list and unit filter', () => {
     expect(await screen.findByText('Emp E2')).toBeInTheDocument()
     const last = queryBodies(clientMock, 'org_employee').at(-1) as { filters: unknown[] }
     expect(last.filters).toContainEqual({ field: 'org_unit_id', op: 'eq', value: 'u-2' })
+  })
+})
+
+describe('F10 search over the loaded rows', () => {
+  it('typing filters the list and the count', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Emp E1')
+    expect(screen.getByTestId('org-count')).toHaveTextContent('2 records')
+    typeSearch('E2')
+    expect(screen.queryByText('Emp E1')).not.toBeInTheDocument()
+    expect(screen.getByText('Emp E2')).toBeInTheDocument()
+    expect(screen.getByTestId('org-count')).toHaveTextContent('1 record')
+    // the search never calls the server: the rows are already in the browser
+    expect(queryBodies(clientMock, 'org_employee').length).toBe(1)
+  })
+
+  it('shows the no-match state and its action restores the list', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Emp E1')
+    typeSearch('zzz')
+    const noMatch = await screen.findByTestId('org-no-match')
+    expect(noMatch).toHaveTextContent('No record matches "zzz".')
+    expect(screen.queryByText('Emp E1')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('org-empty')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('org-clear-search'))
+    expect(await screen.findByText('Emp E1')).toBeInTheDocument()
+    expect(screen.queryByTestId('org-no-match')).not.toBeInTheDocument()
+    expect(searchText()).toBe('')
+  })
+
+  it('Escape in the field clears the text and keeps the panel open', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Emp E1')
+    pick('Emp E1')
+    typeSearch('E2')
+    expect(within(screen.getByRole('tree')).queryByText('Emp E1')).not.toBeInTheDocument()
+    fireEvent.keyDown(screen.getByTestId('org-search'), { key: 'Escape' })
+    expect(searchText()).toBe('')
+    expect(screen.getByTestId('detail-header')).toHaveTextContent('Emp E1')
+    expect(within(screen.getByRole('tree')).getByText('Emp E1')).toBeInTheDocument()
+  })
+
+  it('shows the label in Russian', async () => {
+    vi.stubGlobal('navigator', { ...navigator, languages: ['ru'], language: 'ru' })
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Emp E1')
+    expect(screen.getByLabelText('Поиск')).toBeInTheDocument()
   })
 })
 

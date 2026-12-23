@@ -14,8 +14,8 @@ import type { EntityRecord } from '@/types/api'
 import { orgApi, type SiteCreate, type SiteUpdate } from './org.api'
 import { OrgIntlProvider } from './OrgIntlProvider'
 import { OrgErrorAlert, OrgSelectField, OrgTextField, fieldMarked, labelOf, useOrgRows } from './OrgListShell'
-import { OrgDetail, OrgEmpty, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
-import { LEGAL_ENTITY, SITE, isActive, textOf, reasonOf } from './orgModel'
+import { OrgDetail, OrgEmpty, OrgForm, OrgNoMatch, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
+import { LEGAL_ENTITY, SITE, filterNodes, isActive, textOf, reasonOf } from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
 
@@ -38,6 +38,7 @@ function SitesInner() {
   const toast = useToast()
   const canWrite = useAccess().can(ORG_STRUCTURE_WRITE)
   const [showRetired, setShowRetired] = useState(false)
+  const [search, setSearch] = useState('')
   const rows = useOrgRows(SITE, showRetired)
   const companies = useOrgRows(LEGAL_ENTITY, true)
   const write = useOrgWrite<Cmd>(run)
@@ -62,6 +63,8 @@ function SitesInner() {
     code: textOf(r, 'code'),
     retired: !isActive(r),
   }))
+  // The search filters the rows that are already in the browser (no server call).
+  const shown = filterNodes(nodes, search)
 
   function openPanel(next: Panel) {
     write.clearError()
@@ -142,19 +145,23 @@ function SitesInner() {
       queries={[rows, companies]}
       showRetired={showRetired}
       onShowRetired={setShowRetired}
-      count={nodes.length}
+      count={shown.length}
       detail={detail}
       escapeCloses={retiring === null}
       onClosePanel={() => openPanel(null)}
-      defaultSelectId={nodes[0]?.id ?? null}
+      defaultSelectId={shown[0]?.id ?? null}
       onDefaultSelect={(id) => openPanel({ kind: 'record', id })}
+      search={search}
+      onSearch={setSearch}
       master={
-        nodes.length === 0 ? (
+        items.length === 0 ? (
           <OrgEmpty canWrite={canWrite} createLabel={createLabel} onCreate={() => openPanel({ kind: 'new' })} />
+        ) : shown.length === 0 ? (
+          <OrgNoMatch query={search} onClear={() => setSearch('')} />
         ) : (
           <OrgTree
             label={t('org.sites.title')}
-            nodes={nodes}
+            nodes={shown}
             selectedId={selected?.record_id ?? null}
             showRetired={showRetired}
             expandedIds={[]}

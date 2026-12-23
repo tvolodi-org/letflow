@@ -1,6 +1,6 @@
 /** Shared helpers of the org tests (GH 3609 / REQ-669): access state, a fake server over a mocked client, render. */
 import { ToastContainer } from '@/components/ui/Toast'
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { vi } from 'vitest'
@@ -104,4 +104,14 @@ export function renderOrg(path: string, access: AccessState = withAtom, queryCli
 
 export function problem(status: number, body: Record<string, unknown>) {
   return { status, message: 'x', code: String(status), details: body }
+}
+
+/** Types into the search field of the list (the field of the tools row). */
+export function typeSearch(text: string): void {
+  fireEvent.change(screen.getByTestId('org-search'), { target: { value: text } })
+}
+
+/** The text of the search field of the list. */
+export function searchText(): string {
+  return (screen.getByTestId('org-search') as HTMLInputElement).value
 }

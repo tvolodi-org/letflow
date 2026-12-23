@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { fakeServer, rec, renderOrg, writeCalls } from './orgTestKit'
+import { fakeServer, rec, renderOrg, typeSearch, writeCalls } from './orgTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -57,6 +57,22 @@ describe('L3 tree', () => {
     expect(screen.queryByText('Unit A1')).not.toBeInTheDocument()
     fireEvent.keyDown(row, { key: 'ArrowRight' })
     expect(screen.getByText('Unit A1')).toBeInTheDocument()
+  })
+})
+
+describe('F10 search over the loaded rows', () => {
+  it('keeps the ancestors of a match and opens the branch, so the match is visible', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/units')
+    await screen.findByText('Unit A')
+    expect(screen.getByTestId('org-count')).toHaveTextContent('4 records')
+    typeSearch('A1a')
+    expect(screen.getByText('Unit A')).toBeInTheDocument()
+    expect(screen.getByText('Unit A1')).toBeInTheDocument()
+    expect(screen.getByText('Unit A1a')).toBeInTheDocument()
+    expect(screen.queryByText('Unit B')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('treeitem').map((r) => r.getAttribute('aria-level'))).toEqual(['1', '2', '3'])
+    expect(screen.getByTestId('org-count')).toHaveTextContent('3 records')
   })
 })
 
