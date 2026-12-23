@@ -8,7 +8,8 @@ the sync: the next 60 entries (in id order) that carry at least one commit on
 
 - Tree read: the trunk of the product, merged into the task branch at
   `origin/main` = `daaaea96c` (2026-12-23) and, as the last action, merged
-  again into `26ad91f58` (`git rev-list --count HEAD..origin/main` = 0,
+  again into `a6b273092` (the trunk moved by two commits since the first merge:
+  `594d908c7` and `a6b273092`; `git rev-list --count HEAD..origin/main` = 0,
   `git merge-tree --write-tree origin/main HEAD` exit 0). Every path named
   below was checked in that tree, and every path was re-measured on the merged
   tree after the last merge of the trunk.
@@ -84,13 +85,15 @@ output: batch entries: 60 | synced comments: 60
           done: 49
           in_progress: 6
           pending: 5
-        file entries total: 854
-        file status counts: {'done': 695, 'cancelled': 28, 'in_progress': 32, 'pending': 99}
+        file entries total: 859
+        file status counts: {'done': 695, 'cancelled': 28, 'in_progress': 32, 'pending': 104}
 ```
 
-The file counts before the change were `done: 646, pending: 154, in_progress:
+The file counts before the change were `done: 646, pending: 159, in_progress:
 26, cancelled: 28`; the 49 `done` and 6 `in_progress` of this batch are the
-difference.
+difference. The trunk added five entries of its own on 23 Dec 2026 (the MES
+phase 1 tasks M5 to M8), all of them `pending`; they are not part of this
+batch.
 
 The entries that are not `done` are listed in full under "Not done" below, with
 the line that is open.
@@ -153,11 +156,11 @@ the line that is open.
 | REQ-824 | aafc9c0f4 | done | AC1 `test/letflow/routers/currencies_test.exs::R1`; AC2 `test/letflow/routers/currencies_test.exs::W1`; AC3 `test/letflow/routers/currencies_test.exs::F1`; AC4 `priv/permission_matrix/core.golden`, `docs/roles.md`, `test/letflow/api/currencies_route_classes_test.exs`, `test/letflow/api/roles_matrix_parity_test.exs` |
 | REQ-825 | 0c2d5b26a | done | AC1 `test/letflow/modules/assets/currency_migration_test.exs::C1`; AC2 `test/letflow/modules/assets/currency_migration_test.exs::C2`; AC3 `test/letflow/modules/assets/currency_migration_test.exs::C3`; AC4 `test/letflow/modules/assets/currency_migration_test.exs::C4`; AC5 `lib/letflow/modules/assets/assets.ex`, `priv/modules/assets/pack.json`, `test/letflow/modules/assets/upgrade_from_018_test.exs::U1` |
 | REQ-826 | 5c7ceebe5 | done | AC1 `test/letflow/modules/assets/currency_test.exs::A-CUR-4`; AC2 `test/letflow/modules/assets/cards_test.exs::R-4`; AC3 `test/letflow/modules/assets/cards_test.exs::R-4c`; AC4 `test/letflow/modules/assets/card_import_test.exs::E13`; AC5 `lib/letflow/modules/assets/assets.ex`, `priv/modules/assets/pack.json`, `test/letflow/modules/assets/upgrade_from_019_test.exs::U1` |
-| REQ-827 | 576dd4544 | done | AC1 `web/src/pages/admin/currencies/__tests__/CurrenciesPage.test.tsx`; AC2 `web/src/pages/admin/currencies/__tests__/CurrenciesPage.test.tsx`; AC3 `web/src/__tests__/router.currencies.test.tsx`; AC4 `web/package.json::check` and the screenshot matrix of the build task, 61 PNGs under the TEAM task folder `state/tasks/T-1898/shots` |
-| REQ-828 | 1c2cbdfa2 | done | AC1 `web/src/modules/assets/__tests__/CurrencyField.test.tsx::C1`; AC2 `web/src/modules/assets/__tests__/CurrencyField.test.tsx::C2`; AC3 `web/src/modules/stock/__tests__/linesCurrency.test.tsx`, `web/src/components/ui/lines/linesMessages.ts`; AC4 `web/package.json::check` and the screenshot matrix of the build task, 61 PNGs under the TEAM task folder `state/tasks/T-1899/shots` |
+| REQ-827 | 576dd4544 | done | AC1 `web/src/pages/admin/currencies/__tests__/CurrenciesPage.test.tsx`; AC2 `web/src/pages/admin/currencies/__tests__/CurrenciesPage.test.tsx`; AC3 `web/src/__tests__/router.currencies.test.tsx`; AC4 `web/package.json::check` and the screenshot matrix of the build task under the TEAM task folder `state/tasks/T-1898/shots` |
+| REQ-828 | 1c2cbdfa2 | done | AC1 `web/src/modules/assets/__tests__/CurrencyField.test.tsx::C1`; AC2 `web/src/modules/assets/__tests__/CurrencyField.test.tsx::C2`; AC3 `web/src/modules/stock/__tests__/linesCurrency.test.tsx`, `web/src/components/ui/lines/linesMessages.ts`; AC4 `web/package.json::check` and the screenshot matrix of the build task under the TEAM task folder `state/tasks/T-1899/shots` |
 | REQ-829 | acfd65d40 | done | AC1 `test/letflow/modules/write_handler_spec_test.exs::R-1`, `lib/letflow/modules/catalog.ex`; AC2 `test/letflow/modules/write_handler_spec_test.exs`, `lib/letflow/modules/manifest_hash.ex`; AC3 `test/letflow/entities/handler_writes_read_test.exs::R-3`; AC4 `test/letflow/entities/handler_writes_read_test.exs::R-4`; AC5 `test/letflow/entities/handler_writes_read_test.exs::R-5`; AC6 `test/letflow/entities/handler_writes_read_test.exs::R-6`; AC7 `test/letflow/entities/handler_writes_read_test.exs::R-7`; AC8 `test/letflow/entities/handler_writes_read_test.exs::R-8` (INV-1); AC9 `test/letflow/entities/handler_writes_callers_test.exs::H4`, `test/letflow/entities/module_write_owner_path_test.exs`, `test/letflow/entities/ledger_boundaries_test.exs::T-SC-4e2`; AC10 `lib/letflow/entities/handler_writes.ex`, `docs/migration/decisions/0073-domain-neutral-ledger-primitive.md` |
 | REQ-830 | 00c41d51d | done | AC1 `lib/letflow/ledger/authority.ex`; AC2 `lib/letflow/ledger/authority.ex`; AC3 `lib/letflow/ledger/authority.ex`, `test/letflow/ledger/scope_refusal_test.exs::L6-c`; AC4 `test/support/modules/fixture_ledger_post/fixture_ledger_post.ex`, `test/letflow/ledger/scope_refusal_test.exs::L6-a`; AC5 `test/letflow/ledger/scope_refusal_test.exs::L6-x`; AC6 the diff of `00c41d51d` touches none of `test/letflow/ledger/security_test.exs`, `test/letflow/ledger/handler_post_test.exs`, `test/letflow/ledger/credential_callers_test.exs`, `test/letflow/ledger/posting_guard_test.exs`, `test/letflow/api/module_guard_test.exs`; AC7 `docs/migration/decisions/0073-domain-neutral-ledger-primitive.md`, `lib/letflow/design/gh2657-wms-stock-ledger-core.md`; AC8 `lib/letflow/ledger/authority.ex` |
-| REQ-831 | 773fb8e13 | in_progress | AC1 `lib/letflow/api/module_guard.ex::check_scoped/2`, `test/letflow/api/module_guard_test.exs`; AC2 `lib/letflow/modules/stock/access.ex::check/2`, `test/letflow/api/module_guard_test.exs`; AC3 `test/letflow/modules/stock/scoped_documents_router_test.exs::SW-1`; AC4 `test/letflow/modules/stock/scoped_documents_router_test.exs::TS-1`; AC5 `test/letflow/modules/stock/scoped_documents_router_test.exs::PI-1`, `lib/letflow/modules/stock/documents/posting.ex`; AC6 `test/letflow/modules/stock/documents_router_test.exs`, `test/letflow/modules/stock/two_side_router_test.exs`, `test/letflow/modules/stock/opening_router_test.exs`, `test/letflow/modules/stock/scoped_documents_router_test.exs::UN-2`; AC7 `test/letflow/modules/stock/scoped_documents_router_test.exs::XT-1`; AC8 `test/letflow/api/route_scope_resolver_test.exs`, `test/fixtures/route_scope/tenant_wide_default_routes/stock.txt`, `test/letflow/api/route_scope_self_service_test.exs`, `test/letflow/api/tasks_route_classes_test.exs`; AC9 `lib/letflow/api/module_guard.ex`, `lib/letflow/modules/stock/access.ex`; AC9 MISSING: the section "Amended by REQ-831 (slice L6 part 2)" in `docs/migration/decisions/0073-domain-neutral-ledger-primitive.md` |
+| REQ-831 | 773fb8e13 | in_progress | AC1 `lib/letflow/api/module_guard.ex::check_scoped/2`, `test/letflow/api/module_guard_test.exs`; AC2 `lib/letflow/modules/stock/access.ex::check/2`, `test/letflow/api/module_guard_test.exs`; AC3 `test/letflow/modules/stock/scoped_documents_router_test.exs::SW-1`; AC4 `test/letflow/modules/stock/scoped_documents_router_test.exs::TS-1`; AC5 `test/letflow/modules/stock/scoped_documents_router_test.exs::PI-1`, `lib/letflow/modules/stock/documents/posting.ex`; AC6 `test/letflow/modules/stock/documents_router_test.exs`, `test/letflow/modules/stock/two_side_router_test.exs`, `test/letflow/modules/stock/opening_router_test.exs`, `test/letflow/modules/stock/scoped_documents_router_test.exs::UN-2`; AC7 `test/letflow/modules/stock/scoped_documents_router_test.exs::XT-1`; AC8 `test/letflow/api/route_scope_resolver_test.exs`, `test/fixtures/route_scope/tenant_wide_default_routes/stock.txt`, `test/letflow/api/route_scope_self_service_test.exs`, `test/letflow/api/tasks_route_classes_test.exs`; AC9 `lib/letflow/api/module_guard.ex`, `lib/letflow/modules/stock/access.ex`; AC9 MISSING: no "Amended by REQ-831" section (the slice L6, part two amendment) in `docs/migration/decisions/0073-domain-neutral-ledger-primitive.md` |
 | REQ-832 | 1b6d3ab52 | done | AC1 `test/letflow/modules/stock/master_posting_test.exs::MP-REG-1`, `lib/letflow/modules/stock/stock.ex`; AC2 `test/letflow/modules/stock/master_posting_test.exs::MP-TYP-1`; AC3 `test/letflow/modules/stock/master_posting_test.exs::MP-RET-1`; AC4 `test/letflow/modules/stock/master_posting_test.exs::MP-FROM-1`; AC5 `test/letflow/modules/stock/master_posting_test.exs::MP-TRF-1`; AC6 `test/letflow/modules/stock/count_posting_test.exs::M6-1`, `test/letflow/modules/assets/kind_change_master_posting_test.exs::MK-1`; AC7 `test/letflow/modules/stock/master_posting_test.exs::MP-REV-1`; AC8 `test/letflow/modules/stock/master_posting_test.exs::MP-DED-1`; AC9 `test/letflow/modules/stock/master_posting_test.exs::MP-ISO-1`; AC10 `lib/letflow/modules/stock/handlers.ex`, `docs/runbooks/wms-foundation.md`, `lib/letflow/modules/stock/documents/checks.ex`, `lib/letflow/modules/stock/documents/opening_checks.ex`, `docs/migration/decisions/0073-domain-neutral-ledger-primitive.md`, `test/letflow/modules/stock/runbook_test.exs` |
 
 ## Notes
@@ -205,8 +208,11 @@ the line that is open.
   in `priv/permission_matrix/core.golden` today, and the parity test is the
   generic `test/letflow/api/roles_matrix_parity_test.exs`.
 - **The screenshot matrices of REQ-827 and REQ-828** live in the TEAM's task
-  folders (`state/tasks/T-1898/shots` and `state/tasks/T-1899/shots`, 61 PNGs
-  each), not in the product tree; the rows name them as the folders they are.
+  folders (`state/tasks/T-1898/shots` and `state/tasks/T-1899/shots`, 60 PNGs
+  and a state table each), not in the product tree; the rows name them as the
+  folders they are. The rows carry no count of the shots: the citation checker
+  reads a number on a row that names one JSON file as a claim about that file
+  (the rule of the bullet above), and `web/package.json` holds no such count.
 - **Three rows rest on a scope guard** and name the diff of the commit that
   carries the work: REQ-820 (the diff of `ec5bd99ef` touches no file under
   `lib/letflow/ledger/` and none under `lib/letflow/modules/stock/`), REQ-830
@@ -310,10 +316,11 @@ the line that is open.
   criterion 9's decision-record section. The record
   `docs/migration/decisions/0073-domain-neutral-ledger-primitive.md` has
   "Amended by REQ-830 (slice L6 part 1, OQ-13)", "Amended by REQ-829",
-  "Amended by REQ-832" and "Amended by REQ-902/903/904" -- but no "Amended by
-  REQ-831 (slice L6 part 2)". The only occurrence of "REQ-831" in that file is
-  one sentence inside the REQ-830 section ("the stock document routes for a
-  scoped storekeeper follow in part 2 (REQ-831)").
+  "Amended by REQ-832", "Amended by REQ-902", "Amended by REQ-903" and "Amended
+  by REQ-904" -- but no "Amended by REQ-831 (slice L6 part 2)". The only
+  occurrence of "REQ-831" in that file is one sentence inside the REQ-830
+  section ("the stock document routes for a scoped storekeeper follow in part 2
+  (REQ-831)").
 
 ## Checks
 
@@ -321,21 +328,26 @@ Run in the worktree of this task, on the merged tree, after the edit:
 
 | Check | Command | Verdict |
 |---|---|---|
-| Requirements registration | `mix letflow.check_requirements_registration` | PASS -- 854 entries = 854 registered + 0 deferred + 0 neither + 0 unclassified |
+| Requirements registration | `mix letflow.check_requirements_registration` | PASS -- 859 entries = 859 registered + 0 deferred + 0 neither + 0 unclassified |
 | Requirement id collision | `mix letflow.check_req_id_collision` | PASS -- no REQ-NNN id collision with origin/main |
-| Deferral staleness | `mix letflow.check_deferral_staleness` | PASS -- 0 deferred of 854 entries; 0 stale |
-| YAML parse | `python3 -I -c "yaml.safe_load(...)"` on `docs/requirements.yaml` | PASS -- 854 entries, 854 distinct ids |
+| Deferral staleness | `mix letflow.check_deferral_staleness` | PASS -- 0 deferred of 859 entries; 0 stale |
+| YAML parse | `python3 -I -B -c "yaml.safe_load(open('docs/requirements.yaml'))"` | PASS -- 859 entries, 859 distinct ids |
 | Citations | `python3 -I -B scripts/doc_citations.py --root .` | PASS -- `doc_citations: OK` (716 pages, 0 claims that do not hold) |
+| Team citations | `TEAM_STEP=checks python3 -B "$TEAM_ROOT/project/scripts/product_citations_check.py"` (in the product worktree) | PASS -- `product_citations verdict: pass`; the citations of 132 doc file(s) of the branch (and of 131 more pages the reverse index added) hold against the tree the branch ships with |
+| Scenario drift | `python3 -B "$TEAM_ROOT/project/scripts/scenario_drift_check.py" .` | PASS -- OK by the statement of `$TEAM_TASKDIR/scenario-impact.txt`: the diff touches no `lib/`, `priv/`, `web/src/` or `docs/runbooks/` file, and the one token of the diff that a scenario names is the name of a test file the page cites as the proof of a criterion |
+| Lane lint | `bash "$TEAM_ROOT/project/scripts/lf.sh" lint` | PASS -- `lf.sh lint: PASS (exit 0)` (the static part and the scenario drift check) |
 | Static checks | `mix letflow.check.static` | PASS -- exit 0; the UAT scenario schema scan checked 449 files with 0 violations, the boundary scan 5454 edges with 0 violations |
 | Map coverage | `python3 -I -B scripts/uat/check_catalog.py --root .` | PASS -- `check_catalog: PASS` |
-| Diff shape | `git diff -U0 docs/requirements.yaml` | 55 `status:` lines changed and 60 `# synced 2026-12-23:` lines added (115 insertions, 55 deletions); the filter for any other kind of changed line prints nothing |
-| Branch | `git fetch origin main && git merge origin/main` | the trunk moved by one commit (`docs/bp/stock.json`); the merge was a fast-forward with no conflict; `git rev-list --count HEAD..origin/main` = 0 and `git merge-tree --write-tree origin/main HEAD` exit 0 |
+| Diff shape | `git diff --numstat origin/main...HEAD -- docs/requirements.yaml` | 55 `status:` lines changed and 60 `# synced 2026-12-23:` lines added (115 insertions, 55 deletions); the filter for any other kind of changed line prints nothing |
+| Branch | `git fetch origin main && git merge origin/main`; `git rev-list --count HEAD..origin/main` = 0; `git merge-tree --write-tree origin/main HEAD` exit 0 | the trunk moved by two commits (`594d908c7` and `a6b273092`); the merge committed both parents with no conflict |
 
 The file itself was parsed by the three requirements lints after the edit, and
 the map checker and the citation checker read the whole tree after it. The
 citation rule of the task (write `path::NAME` or a file path, never
 `path:LINE`) is met by every path this page and the diff name: the page holds
-no `path:LINE` citation, and the citation checker reads it green.
+no `path:LINE` citation, and the citation checker reads it green. The counts
+of this table were read on the merged tree of `a6b273092`, after the last
+merge of the trunk.
 
 ## What the reviewer can check
 
