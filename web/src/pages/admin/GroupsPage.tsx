@@ -294,7 +294,7 @@ export default function GroupsPage() {
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             {canManage && (
               <Button variant="primary" size="sm" data-testid={`manage-members-${groupId(g)}`} onClick={() => openManageMembers(g)}>
-                {gm.manageMembers}
+                {gm.manageMembersButton}
               </Button>
             )}
             {/* ISS-0811: is_system and member_count never sent by group_map/1;

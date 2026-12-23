@@ -192,6 +192,10 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     expect(screen.getByText(m.unnamedGroup)).toBeInTheDocument()
     // the shared words of the screen
     expect(screen.getAllByRole('button', { name: GLOSSARY['action.delete'].ru }).length).toBeGreaterThan(0)
+    // the row button has its own text: the title of the dialog does not fit the card of the row at 390 px
+    const ruRowButton = screen.getAllByTestId('manage-members-g-admin')[0]
+    expect(ruRowButton).toHaveTextContent(m.manageMembersButton)
+    expect(ruRowButton).not.toHaveTextContent(m.manageMembers)
 
     // the create form
     await openCreateForm(user, m.newGroup, m.createGroup)
@@ -232,6 +236,10 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     expect(screen.getByRole('columnheader', { name: m.actionsHeader })).toBeInTheDocument()
     expect(screen.getByText(m.unnamedGroup)).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: GLOSSARY['action.delete'].kk }).length).toBeGreaterThan(0)
+    // the row button has its own text: the title of the dialog does not fit the card of the row at 390 px
+    const kkRowButton = screen.getAllByTestId('manage-members-g-admin')[0]
+    expect(kkRowButton).toHaveTextContent(m.manageMembersButton)
+    expect(kkRowButton).not.toHaveTextContent(m.manageMembers)
 
     await openCreateForm(user, m.newGroup, m.createGroup)
     expect(screen.getByRole('button', { name: GLOSSARY['action.save'].kk })).toBeInTheDocument()

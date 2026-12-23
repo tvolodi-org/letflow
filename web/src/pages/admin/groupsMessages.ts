@@ -37,6 +37,9 @@ export interface GroupsMessages {
   fieldDisplayName: string
   fieldDescription: string
   manageMembers: string
+  /** The row button that opens the members dialog. Its own text: at 390 px the button of a row must fit
+   *  the card, and the title of the dialog is too long for it (GUI audit F31, T-5107). */
+  manageMembersButton: string
   /** The accessible name of the members dialog. */
   manageMembersLabel: string
   currentMembers: string
@@ -83,6 +86,7 @@ export const groupsMessages: Record<UiLocale, GroupsMessages> = {
     fieldDisplayName: 'Display name',
     fieldDescription: 'Description',
     manageMembers: 'Manage members',
+    manageMembersButton: 'Manage members',
     manageMembersLabel: 'Manage group members',
     currentMembers: 'Current members',
     noMembers: 'No members in this group.',
@@ -125,6 +129,7 @@ export const groupsMessages: Record<UiLocale, GroupsMessages> = {
     fieldDisplayName: 'Отображаемое имя',
     fieldDescription: 'Описание',
     manageMembers: 'Управление участниками',
+    manageMembersButton: 'Состав группы',
     manageMembersLabel: 'Управление участниками группы',
     currentMembers: 'Текущие участники',
     noMembers: 'В этой группе нет участников.',
@@ -133,7 +138,7 @@ export const groupsMessages: Record<UiLocale, GroupsMessages> = {
     removeMember: 'Удалить',
     deleteGroup: 'Удалить группу',
     deleteGroupTitle: 'Удалить группу?',
-    deleteGroupText: 'Удалить {name}, только если группа пуста. Это действие нельзя отменить.',
+    deleteGroupText: 'Группу {name} можно удалить, только если она пуста. Это действие нельзя отменить.',
     unnamedGroup: 'Безымянная группа',
     noGroups: 'Группы не найдены.',
   },
@@ -167,6 +172,7 @@ export const groupsMessages: Record<UiLocale, GroupsMessages> = {
     fieldDisplayName: 'Көрсетілетін аты',
     fieldDescription: 'Сипаттама',
     manageMembers: 'Мүшелерді басқару',
+    manageMembersButton: 'Топ құрамы',
     manageMembersLabel: 'Топ мүшелерін басқару',
     currentMembers: 'Ағымдағы мүшелер',
     noMembers: 'Бұл топта мүше жоқ.',

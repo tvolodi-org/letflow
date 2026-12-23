@@ -257,6 +257,8 @@ New `kk` texts for the native check: the `groupsMessages.kk` table of the Groups
 - the members dialog: `Мүшелерді басқару`, `Топ мүшелерін басқару`, `Ағымдағы мүшелер`,
   `Бұл топта мүше жоқ.`, `Алып тастау`, and the sentence of the cut member list
   (`Бұл топта 50-ден астам мүше бар. Төменде тек бірінші 50 көрсетілген — кейбір мүшелер көрінбеуі мүмкін.`);
+- the row button that opens the members dialog: `Топ құрамы` (its own text, not the title of the dialog:
+  at 390 px the button of a row must fit the card of the group — GUI audit F31);
 - the delete dialog: `Топты жою`, `Топты жою?` and the sentence of the group name
   (`{name} топын тек бос болғанда ғана жоюға болады. Бұл әрекетті кері қайтару мүмкін емес.`);
 - the two fallbacks of the screen: `Атаусыз топ` (the group without a name), `Топ табылмады.` (the empty list);
