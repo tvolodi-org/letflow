@@ -89,6 +89,21 @@ describe('F10 search over the loaded rows', () => {
     expect(queryBodies(clientMock, 'org_employee').length).toBe(1)
   })
 
+  it('the clear button of the field empties the text and restores the list', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Emp E1')
+    // no clear button while the field is empty
+    expect(screen.queryByTestId('org-search-clear')).not.toBeInTheDocument()
+    typeSearch('E2')
+    expect(screen.getByTestId('org-search-clear')).toBeInTheDocument()
+    expect(screen.queryByText('Emp E1')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('org-search-clear'))
+    expect(searchText()).toBe('')
+    expect(await screen.findByText('Emp E1')).toBeInTheDocument()
+    expect(screen.queryByTestId('org-search-clear')).not.toBeInTheDocument()
+  })
+
   it('shows the no-match state and its action restores the list', async () => {
     fakeServer(clientMock, DATA)
     renderOrg(PATH, withEmployeesAtom)
