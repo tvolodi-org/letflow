@@ -184,6 +184,7 @@ import { hrTimesheetScreens } from './fixtures/hrTimesheet'
 import { hrLeaveScreens } from './fixtures/hrLeave'
 import { hrCalendarScreens } from './fixtures/hrCalendar'
 import { maintenanceMetersScreens } from './fixtures/maintenanceMeters'
+import { pageTypeColumnScreens } from './fixtures/pageTypeColumns'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -571,5 +572,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...hrOpenProcessesScreens,
     ...maintenanceSettingsScreens,
     ...maintenanceMetersScreens,
+    ...pageTypeColumnScreens,
   ].map(s => [s.name, s]),
 )
