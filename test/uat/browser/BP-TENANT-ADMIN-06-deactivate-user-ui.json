@@ -4,70 +4,71 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "description": "Row BP-TENANT-ADMIN-06 of the tenant-admin map, in the browser: the administrator of a throw-away TEST-type tenant of the run deactivates a user of the company and then reactivates it. THE PERSON OF THE RUN: an invented user of the company, made through the product's own user route (POST /api/v1/identity/users; the screen behind it is Users and the button + New User), with no role at all, so the refusal the row names (409 last_tenant_wide_admin / last_interactive_tenant_wide_admin, which only the last tenant-wide administrator of the company meets) cannot hide the change of the state. THE SCREEN IS THE PROOF OF THE STATE: the user screen (admin/users/:userId) draws the Deactivate button only while the user is ACTIVE, it asks before it deactivates (the dialog Deactivate user), and it says 'User deactivated' after it did. The list of the users (admin/users) shows the status of every user in words (INACTIVE), and that list is read from the SERVER, so the walk proves the state that was STORED and not only the local state of the form. THE REACTIVATION IS THE OTHER HALF OF THE ROW: the Status field of the screen is set back to ACTIVE and the screen saves it (Save changes), and the list of the users shows the user active again. THE ROUTE OF THE ROW AND THE ROUTE OF THE SCREEN: the row names POST /api/v1/identity/users/:id/status, and the SCREEN deactivates through PATCH /api/v1/identity/users/:id (web/src/api/identity.ts::usersApi.update, the Deactivate button of web/src/pages/admin/UserDetailPage.tsx); the walk covers the SCREEN of the row (the form admin/users/:userId) and the row's API-level route is the walk of the API leg. THE COMPANY OF THE RUN: the file makes a company of its own (the default, own_company=1: the platform's own Register tenant form, the recipe 9.0 of docs/bp/uat-browser-scenario-format.md, and the purge at the end), and it can also run as a member of a block that made a company already (own_company=0: the setup of the block hands slug, hostname_suffix, tenant_admin_username and tenant_admin_password over through UAT_BROWSER_INPUT_* and its teardown purges the company; the file then signs in with the password of the block and neither registers nor purges a company). Nothing of a real person is in the run: the addresses are made up (uat-tmp-<run>@gmail.com for the administrator, uat-user-<run>@example.test for the user) and nothing of it stays: the user and the company go with the purge at the end. LIMIT (named, not hidden): the file needs the QA Mailpit for the invitation mail of the first administrator of the company of the run (recipe 9.0), and it needs NO login of a created user (the setting LETFLOW_REALM_USERS_ENABLED is off on QA): the user of the run is driven through the screen of the ADMINISTRATOR and never signs in. The file names no catalogue: the labels of the platform form (web/src/pages/tasks/taskMessages.ts), of the identity provider (its own) and of the user screen (web/src/pages/admin/usersMessages.ts) come from three different catalogues, and rule 4 of the format page checks one file.",
-  "inputs": ["slug", "hostname_suffix", "tenant_admin_username", "tenant_admin_password", "own_company"],
+  "description": "Row BP-TENANT-ADMIN-06 of the tenant-admin map, in the browser: the administrator of a throw-away TEST-type tenant of the run deactivates a user of the company and then reactivates it. THE PERSON OF THE RUN: an invented user of the company, made through the product's own user route (POST /api/v1/identity/users; the screen behind it is Users and the button + New User), with no role at all, so the refusal the row names (409 last_tenant_wide_admin / last_interactive_tenant_wide_admin, which only the last tenant-wide administrator of the company meets) cannot hide the change of the state. THE SCREEN IS THE PROOF OF THE STATE: the user screen (admin/users/:userId) draws the Deactivate button only while the user is ACTIVE, it asks before it deactivates (the dialog Deactivate user), and it says 'User deactivated' after it did. The list of the users (admin/users) shows the status of every user in words (ACTIVE / INACTIVE), and that list is read from the SERVER, so the walk proves the state that was STORED and not only the local state of the form. THE STATUS IS READ IN THE ROW OF THE USER OF THE RUN: a row of that list holds the e-mail of the user and then its status (the Roles cell of this user is empty, so the two texts stand next to each other), and the walk asks for that one row - so the state is bound to the user of the run and no other user of the company can answer for it. THE REACTIVATION IS THE OTHER HALF OF THE ROW: the Status field of the screen is set back to ACTIVE and the screen saves it (Save changes), and the list of the users shows the row of the user of the run active again. THE ROUTE OF THE ROW AND THE ROUTE OF THE SCREEN: the row names POST /api/v1/identity/users/:id/status, and the SCREEN deactivates through PATCH /api/v1/identity/users/:id (web/src/api/identity.ts::usersApi.update, the Deactivate button of web/src/pages/admin/UserDetailPage.tsx); the SUCCESS path of the status route is therefore NOT walked: the row carries no process scenario (\"scenario\": null) and the only scenario that calls the status route is SEC-ID-08 (bp_entry BP-TENANT-ADMIN-34), where it answers the 404 of a foreign or an unknown id (its steps s6 and s7). This file walks the SCREEN of the row (the form admin/users/:userId). THE COMPANY OF THE RUN: the file runs in TWO ways. (1) ON ITS OWN: it registers its own throw-away TEST-type company through the platform's own form (the recipe 9.0 of docs/bp/uat-browser-scenario-format.md), signs its first administrator in through the identity provider (the invitation mail of the QA Mailpit carries the one-time password) and purges the company at the end. (2) AS A MEMBER OF A BLOCK: it takes the company of the block - the setup file of the block hands over tenant_slug, hostname_suffix, tenant_admin_username and tenant_admin_password through UAT_BROWSER_INPUT_* - and registers no company of its own and purges none (the teardown file of the block does). THE SWITCH between the two is the block's own input director_username: a run of a block carries it (the setup file of the block hands its personas over), a run on its own carries nothing and the file's own default (an empty text) says so; the steps that only make sense in one of the two are skipped (skip_if), never failed. Nothing of a real person is in the run: the addresses are made up (uat-tmp-<run>@gmail.com for the administrator, uat-user-<run>@example.test for the user) and nothing of it stays: the user and the company go with the purge at the end. LIMIT (named, not hidden): the file needs the QA Mailpit for the invitation mail of the first administrator of the company of the run (recipe 9.0), and it needs NO login of a created user (the setting LETFLOW_REALM_USERS_ENABLED is off on QA): the user of the run is driven through the screen of the ADMINISTRATOR and never signs in. The file names no catalogue: the labels of the platform form (web/src/pages/tasks/taskMessages.ts), of the identity provider (its own) and of the user screen (web/src/pages/admin/usersMessages.ts) come from three different catalogues, and rule 4 of the format page checks one file.",
+  "inputs": ["slug", "tenant_slug", "hostname_suffix", "tenant_admin_username", "tenant_admin_password", "director_username"],
   "defaults": {
     "hostname_suffix": "letflow.qa.bizdala.com",
+    "tenant_slug": "${slug}",
     "tenant_admin_username": "${slug}@gmail.com",
     "tenant_admin_password": "Uat-${run_id}-Admin1!",
-    "own_company": "1"
+    "director_username": ""
   },
   "actors": {
-    "tenant_admin": { "login": "blank", "base": "https://${slug}.${hostname_suffix}" }
+    "tenant_admin": { "login": "blank", "base": "https://${tenant_slug}.${hostname_suffix}" }
   },
   "steps": [
     {
       "id": "U1", "actor": "admin",
-      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields. THE COMPANY OF THE RUN: the file makes a company of its own (own_company=1); when it runs as a member of a block, the setup of the block made the company already and this step is SKIPPED (the block hands its company over through UAT_BROWSER_INPUT_*).",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields. THE COMPANY OF THE RUN: the file makes a company of its own (director_username is empty, the default of the file); when it runs as a member of a block, the setup of the block made the company already (it hands director_username over) and this step is SKIPPED.",
       "ui": [{ "open": "menu:Register tenant" }, { "expect_visible": "Slug" }, { "expect_visible": "Administrator e-mail" }], "wait_s": 60,
-      "skip_if": { "var": "own_company", "equals": "0" }
+      "skip_if": { "var": "director_username", "not_equals": "" }
     },
     {
       "id": "U2", "actor": "admin",
       "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
       "ui": [{ "fill": { "Slug": "${slug}" } }, { "fill": { "Name": "UAT deactivate user ${slug}" } }, { "fill": { "Hostname": "${slug}.${hostname_suffix}" } }, { "fill": { "Administrator e-mail": "${tenant_admin_username}" } }, { "fill": { "Tenant type": "test" } }, { "fill": { "Invitation language": "en" } }, { "screenshot": "form-filled" }],
-      "skip_if": { "var": "own_company", "equals": "0" }
+      "skip_if": { "var": "director_username", "not_equals": "" }
     },
     {
       "id": "U3", "actor": "admin",
       "says": "The administrator completes the task: the user sees the success text and no generic failure.",
       "ui": [{ "click": "Complete" }, { "expect_text": "Task completed" }, { "expect_not_text": "The action failed" }], "wait_s": 90,
-      "skip_if": { "var": "own_company", "equals": "0" }
+      "skip_if": { "var": "director_username", "not_equals": "" }
     },
     {
       "id": "U4", "actor": "admin",
       "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
       "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" }, "expect": { "status": 200 }, "save": { "realm": "$.idp_realm_id" },
       "poll": { "every_s": 5, "for_s": 150 },
-      "skip_if": { "var": "own_company", "equals": "0" }
+      "skip_if": { "var": "director_username", "not_equals": "" }
     },
     {
       "id": "U5", "actor": "admin",
       "says": "The invitation mail of the first administrator of the company of the run arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
       "mail": { "to": "${tenant_admin_username}", "subject": "Your workspace account", "save": { "first_password": "^Temporary password: (.+)$" } },
       "poll": { "every_s": 5, "for_s": 150 },
-      "skip_if": { "var": "own_company", "equals": "0" }
+      "skip_if": { "var": "director_username", "not_equals": "" }
     },
     {
       "id": "U6", "actor": "tenant_admin",
       "says": "The administrator opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it. The one-time password of the mail is the password here: a company of the run signs in for the first time.",
       "wait_s": 60,
       "ui": [{ "open": "/" }, { "fill": { "Username or email": "${tenant_admin_username}" } }, { "fill": { "Password": "${first_password}" } }, { "record_text": "the sign-in page of the identity provider" }, { "click": "Sign In" }],
-      "skip_if": { "var": "own_company", "equals": "0" }
+      "skip_if": { "var": "director_username", "not_equals": "" }
     },
     {
       "id": "U7", "actor": "tenant_admin",
       "says": "The administrator is made to set a new password; sets one and submits. The password of the run is generated from the run id, so it is never the same twice. The words of that page are kept as text too (the value of a password field is never part of them).",
       "wait_s": 60,
       "ui": [{ "expect_visible": "Update password" }, { "fill": { "New Password": "${tenant_admin_password}" } }, { "fill": { "Confirm password": "${tenant_admin_password}" } }, { "record_text": "the password-change page of the identity provider" }, { "click": "Submit" }],
-      "skip_if": { "var": "own_company", "equals": "0" }
+      "skip_if": { "var": "director_username", "not_equals": "" }
     },
     {
       "id": "U8", "actor": "tenant_admin",
-      "says": "THE BLOCK: the administrator of the company of the block signs in with the credentials the setup of the block handed over (its password is already the final one, so the identity provider asks for no new password). This step runs only when the file is a member of a block (own_company=0); the file that makes a company of its own signs in at U6 and U7.",
+      "says": "THE BLOCK: the administrator of the company of the block signs in with the credentials the setup of the block handed over (its password is already the final one, so the identity provider asks for no new password). This step runs only when the file is a member of a block - that is, when the block hands director_username over; the file that makes a company of its own (director_username empty) signs in at U6 and U7 and skips this step.",
       "wait_s": 60,
-      "ui": [{ "open": "/" }, { "fill": { "Username or email": "${tenant_admin_username}" } }, { "fill": { "Password": "${tenant_admin_password}" } }, { "record_text": "the sign-in page of the identity provider" }, { "click": "Sign In" }],
-      "skip_if": { "var": "own_company", "not_equals": "1" }
+      "ui": [{ "open": "/" }, { "expect_visible": "Username or email" }, { "fill": { "Username or email": "${tenant_admin_username}" } }, { "fill": { "Password": "${tenant_admin_password}" } }, { "record_text": "the sign-in page of the identity provider" }, { "click": "Sign In" }],
+      "skip_if": { "var": "director_username", "equals": "" }
     },
     {
       "id": "U9", "actor": "tenant_admin",
@@ -98,9 +99,9 @@
     },
     {
       "id": "U13", "actor": "tenant_admin",
-      "says": "THE STATE THAT WAS STORED: the list of the users of the company shows the status of every user in words, and the row of the user of the run says INACTIVE. The list is read from the server, so this proves the stored state and not only the local state of the form.",
+      "says": "THE STATE THAT WAS STORED: the list of the users of the company shows the status of every user in words, and the ROW OF THE USER OF THE RUN says INACTIVE. The row is asked for by the e-mail of the user of the run and the status that stands next to it (the Roles cell of this user is empty, so the two texts are neighbours in the row), so the state is bound to the user of the run and no other user of the company answers for it. The list is read from the server, so this proves the stored state and not only the local state of the form.",
       "wait_s": 60,
-      "ui": [{ "open": "/admin/users" }, { "expect_row": "uat-user-${run_id}" }, { "expect_row": "INACTIVE" }, { "screenshot": "user-inactive-in-the-list" }]
+      "ui": [{ "open": "/admin/users" }, { "expect_row": "uat-user-${run_id}@example.testINACTIVE" }, { "screenshot": "user-inactive-in-the-list" }]
     },
     {
       "id": "U14", "actor": "tenant_admin",
@@ -110,23 +111,23 @@
     },
     {
       "id": "U15", "actor": "tenant_admin",
-      "says": "THE STATE THAT WAS STORED, ONCE MORE: the list of the users of the company shows the row of the user of the run, and no row of the list says INACTIVE any more: the user is active again.",
+      "says": "THE STATE THAT WAS STORED, ONCE MORE: the list of the users of the company shows the ROW OF THE USER OF THE RUN again, and that row says ACTIVE now (the e-mail of the user and the status that stands next to it). The step reads no word of the whole page: another user of the company may be inactive without turning this step red.",
       "wait_s": 60,
-      "ui": [{ "open": "/admin/users" }, { "expect_row": "uat-user-${run_id}" }, { "expect_not_text": "INACTIVE" }, { "screenshot": "user-active-in-the-list" }]
+      "ui": [{ "open": "/admin/users" }, { "expect_row": "uat-user-${run_id}@example.testACTIVE" }, { "screenshot": "user-active-in-the-list" }]
     }
   ],
   "cleanup": [
     {
       "id": "c1", "actor": "admin",
-      "says": "Deactivate the throw-away tenant. The file purges the company only when it made it itself (own_company=1): the company of a block is purged by the teardown of the block.",
+      "says": "Deactivate the throw-away tenant. The file purges the company only when it made it itself (director_username empty): the company of a block is purged by the teardown of the block.",
       "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {} }, "expect": { "status": 200 },
-      "skip_if": { "var": "own_company", "equals": "0" }
+      "skip_if": { "var": "director_username", "not_equals": "" }
     },
     {
       "id": "c2", "actor": "admin",
       "says": "Purge it: the user of the run and the account go with it. A TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
       "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {} }, "expect": { "status": 200 },
-      "skip_if": { "var": "own_company", "equals": "0" }
+      "skip_if": { "var": "director_username", "not_equals": "" }
     }
   ]
 }
