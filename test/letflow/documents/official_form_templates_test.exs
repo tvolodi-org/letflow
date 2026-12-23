@@ -25,6 +25,10 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
     def scan(_, _), do: {:ok, :infected, "x"}
   end
 
+  defmodule DownScanner do
+    def scan(_, _), do: raise("scanner down")
+  end
+
   setup do
     %{schema_name: schema, tenant_id: tenant_id} = provisioned_tenant!("t1982-oft")
     %{schema: schema, tenant_id: tenant_id}
@@ -394,6 +398,99 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
 
       assert count(ctx) == rows
       assert {:ok, %{status: "draft"}} = OFT.get(ctx.schema, draft.id)
+    end
+  end
+
+  describe "print fallback (REQ-943)" do
+    alias Letflow.CompanyTemplateFixture, as: C
+
+    @fallback "document.official_form_template_fallback"
+
+    defp fallback_rows(ctx) do
+      %{rows: rows} =
+        exec!(
+          "SELECT actor_id::text, resource_id, after_state::text FROM #{table(ctx.schema, "audit_entries")} WHERE action = $1 ORDER BY timestamp, id",
+          [@fallback]
+        )
+
+      Enum.map(rows, fn [actor, id, state] -> {actor, id, Jason.decode!(state)} end)
+    end
+
+    defp print(ctx, lang, opts \\ [actor_id: @bob]),
+      do: OFT.print_docx(ctx.schema, "z2", %{}, lang, opts)
+
+    test "F1 two fallback prints of one copy on one UTC day leave one row with the actor of the print",
+         ctx do
+      id = C.outdated!(ctx.schema, ctx.tenant_id, "z2", "kk")
+
+      assert {:fallback, [:missing_data]} = print(ctx, "kk")
+      assert {:fallback, [:missing_data]} = print(ctx, "kk", actor_id: @alice)
+
+      assert [{@bob, ^id, state}] = fallback_rows(ctx)
+      assert Enum.sort(Map.keys(state)) == Enum.sort(["codes" | @audit_keys])
+
+      assert %{
+               "template_id" => ^id,
+               "form" => "z2",
+               "locale" => "kk",
+               "version_no" => 50,
+               "actor_id" => @bob,
+               "codes" => ["missing_data"]
+             } = state
+
+      refute inspect(state) =~ "SKIN"
+    end
+
+    test "F2 another copy writes its own row; the same copy writes again the next UTC day", ctx do
+      kk = C.outdated!(ctx.schema, ctx.tenant_id, "z2", "kk")
+      ru = C.outdated!(ctx.schema, ctx.tenant_id, "z2", "ru")
+
+      assert {:fallback, _} = print(ctx, "kk")
+      assert {:fallback, _} = print(ctx, "ru")
+      assert Enum.map(fallback_rows(ctx), &elem(&1, 1)) == [kk, ru]
+
+      tomorrow = DateTime.add(DateTime.utc_now(), 1, :day)
+      assert {:fallback, _} = print(ctx, "kk", actor_id: @bob, now: tomorrow)
+      assert Enum.map(fallback_rows(ctx), &elem(&1, 1)) == [kk, ru, kk]
+    end
+
+    test "F3 a passing print, a print with no copy and a scanner-down print write no row", ctx do
+      assert :standard = print(ctx, "ru")
+
+      C.active!(ctx.schema, "z2", "ru")
+      assert {:ok, _bytes} = print(ctx, "ru")
+
+      assert {:error, :form_template_unavailable} =
+               print(ctx, "ru", actor_id: @bob, scanner: DownScanner)
+
+      assert fallback_rows(ctx) == []
+    end
+
+    test "F4 no valid actor: the print still falls back, no row, one warning", ctx do
+      C.outdated!(ctx.schema, ctx.tenant_id, "z2", "ru")
+
+      for opts <- [[], [actor_id: "nobody"]] do
+        log =
+          ExUnit.CaptureLog.capture_log([level: :warning], fn ->
+            assert {:fallback, _} = print(ctx, "ru", opts)
+          end)
+
+        assert length(Regex.scan(~r/fallback not audited/, log)) == 1
+      end
+
+      assert fallback_rows(ctx) == []
+    end
+
+    test "own_state/4 reports none, usable, outdated and unknown and writes nothing", ctx do
+      assert OFT.own_state(ctx.schema, "z2", "ru") == :none
+
+      C.active!(ctx.schema, "z2", "ru")
+      assert OFT.own_state(ctx.schema, "z2", "ru") == :usable
+      assert OFT.own_state(ctx.schema, "z2", "ru", scanner: DownScanner) == :unknown
+
+      C.outdated!(ctx.schema, ctx.tenant_id, "z2", "kk")
+      assert OFT.own_state(ctx.schema, "z2", "kk") == :outdated
+      assert fallback_rows(ctx) == []
     end
   end
 end
