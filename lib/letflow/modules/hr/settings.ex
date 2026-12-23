@@ -2,7 +2,10 @@ defmodule Letflow.Modules.Hr.Settings do
   @moduledoc """
   T-4442 (HR slice H7, build task H7-1; design `docs/bp/hr/h7-bonus-director-open-processes.md` D1):
   the module setting `unlinked_kinds`, the order kinds the employee card offers under "New
-  document" (documents with no process, created from the card). Start value `["bonus"]`. A kind
+  document" (documents with no process, created from the card). Start value `["bonus",
+  "weekend_work", "overtime", "business_trip", "transfer"]` (REQ-940, SR-17: the kinds the module
+  writes by hand, the ones whose start is draft in the registry
+  `Letflow.Modules.Hr.OrderKinds`). A kind
   moves from "unlinked" to a process later by configuration, so the list is a setting and not a
   constant of the screen.
 
@@ -17,9 +20,9 @@ defmodule Letflow.Modules.Hr.Settings do
   alias Letflow.Modules.TenantModule
   alias Letflow.Repo
 
-  @default ["bonus"]
+  @default ["bonus", "weekend_work", "overtime", "business_trip", "transfer"]
 
-  @doc "The default list."
+  @doc "The default list: the kinds the module writes by hand (the kinds whose start is draft in the registry)."
   @spec default_unlinked_kinds() :: [String.t()]
   def default_unlinked_kinds, do: @default
 
