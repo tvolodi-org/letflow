@@ -957,9 +957,9 @@ The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each
 
 **Steps.**
 
-1. **TENANT_ADMIN (planner)**: screen `admin/maintenance/plans (the list of the active equipment classes with the status of their plan and the actions pause, resume and end; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::plans -> MaintenancePlansPage; page web/src/modules/maintenance/MaintenancePlansPage.tsx)`, call `PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)`, function `Letflow.Modules.Maintenance.Plans.set_status`
+1. **TENANT_ADMIN (planner)**: screen `admin/maintenance/plans (the list of the active equipment classes with the status of their plan and the actions pause, resume and end, and the limits section of the plan engine; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::plans -> MaintenancePlansPage; page web/src/modules/maintenance/MaintenancePlansPage.tsx; the limits section is web/src/modules/maintenance/MaintenancePlanLimitsSection.tsx)`, call `PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)`, function `Letflow.Modules.Maintenance.Plans.set_status`
    Result: a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated
-2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/plans/run`, function `Letflow.Modules.Maintenance.Plans.run`, `Letflow.Modules.Maintenance.Combine.pending`, `Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)`
+2. **TENANT_ADMIN (planner)**: screen `admin/maintenance/plans (the run button of the planner and the result of a run; the panel is web/src/modules/maintenance/MaintenancePlanRunPanel.tsx)`, call `POST /api/v1/modules/maintenance/plans/run`, function `Letflow.Modules.Maintenance.Plans.run`, `Letflow.Modules.Maintenance.Combine.pending`, `Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)`
    Result: one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries
 
 **Refusals.**
@@ -979,7 +979,7 @@ The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-916 (docs/requirements.yaml): the engine, built by task T-4227; the plans screen, the run button and the caps settings screen are part 2; the daily sweep is BP-MAINTENANCE-27 (M-7 C))
+- implementation: `partial` (requirement: REQ-916 (docs/requirements.yaml): the engine, built by task T-4227; the screens of part 2 are built too: the plans screen with the run button and the result of a run (web/src/modules/maintenance/MaintenancePlansPage.tsx, MaintenancePlanRunPanel.tsx), the limits section of the plan engine (web/src/modules/maintenance/MaintenancePlanLimitsSection.tsx) and the entry of the plans screen in the side menu of the module (T-4957). Not built: the daily sweep (BP-MAINTENANCE-27, M-7 C) and the read route of the plan history, so the page shows no history rows)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

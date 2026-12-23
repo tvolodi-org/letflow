@@ -109,7 +109,11 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
   }
 }
 
-const DRAFT = { enabled: true, kind: 'role' as const, role: 'storekeeper', howMany: '3', oneAction: true, reason: 'Three people confirm' }
+const DRAFT = {
+  enabled: true,
+  stages: [{ kind: 'role' as const, role: 'storekeeper', howMany: '3', oneAction: true }],
+  reason: 'Three people confirm',
+}
 
 export const approvalRoutesScreens: HarnessScreen[] = [
   mkScreen('approval-routes-list', { props: { initialSelectedKey: 'stock' } }),
