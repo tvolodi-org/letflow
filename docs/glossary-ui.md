@@ -20,6 +20,15 @@ on their own. A change of a term is one change: the row of this page and the row
 needs a word that is not in the table asks for a row here first — it does not invent its own
 translation of a word that other screens already carry.
 
+## The English cell of a status row
+
+The English cell of a status row is the **token** the platform shows in English: `ACTIVE`,
+`DRAFT`, `DEPRECATED`, `ARCHIVED`, `COMPLETED`, `CANCELLED`, `ERROR`, `PENDING`. The status pill
+of the process definitions, the instances and the tasks has always printed that token, and the
+English screen keeps that word. The Russian and Kazakh cells are the translated words: the status
+pill prints them on a ru or kk screen (`web/src/components/ui/StatusBadge.tsx` takes the word from
+this table through `web/src/i18n/glossary.ts`).
+
 ## The Kazakh column
 
 Every `kk` text of this table is a **machine draft** until the owner's native speaker signs it off.
@@ -45,14 +54,14 @@ the short allowlist of that test with a reason — a loanword that is written th
 | action.create | Create | Создать | Жасау |
 | action.add | Add | Добавить | Қосу |
 | action.retry | Retry | Повторить | Қайталау |
-| status.draft | Draft | Черновик | Жоба |
-| status.active | Active | Активно | Белсенді |
-| status.deprecated | Deprecated | Устарело | Ескірген |
-| status.archived | Archived | В архиве | Мұрағатталған |
-| status.completed | Completed | Завершено | Аяқталды |
-| status.cancelled | Cancelled | Отменено | Болдырмалды |
-| status.error | Error | Ошибка | Қате |
-| status.pending | Pending | Ожидает | Күтілуде |
+| status.draft | DRAFT | Черновик | Жоба |
+| status.active | ACTIVE | Активно | Белсенді |
+| status.deprecated | DEPRECATED | Устарело | Ескірген |
+| status.archived | ARCHIVED | В архиве | Мұрағатталған |
+| status.completed | COMPLETED | Завершено | Аяқталды |
+| status.cancelled | CANCELLED | Отменено | Болдырылмады |
+| status.error | ERROR | Ошибка | Қате |
+| status.pending | PENDING | Ожидает | Күтілуде |
 | admin.group | Group | Группа | Топ |
 | admin.member | Member | Участник | Мүше |
 | admin.members | Members | Участники | Мүшелер |
