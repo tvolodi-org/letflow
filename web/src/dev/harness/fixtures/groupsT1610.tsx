@@ -1,6 +1,7 @@
 /** Harness fixtures of the Groups page (T-1610). `groups` = table with the Roles column; `groups-members` = the
  *  members dialog with search results; `groups-bulk` = three users ticked and added, one of them refused;
- *  `groups-lastadmin` = Remove on the only administrator. `empty` = no groups, `error` = 500. */
+ *  `groups-lastadmin` = Remove on the only administrator. `empty` = no groups, `error` = 500.
+ *  T-5107: `groups-create` = the create form open; `groups-delete` = the delete confirmation of a group. */
 import { useEffect, useRef, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { TENANT_ADMIN_ROLE } from '@/auth/access'
@@ -100,6 +101,21 @@ const openDialog = (row: number) => (root: HTMLElement) => {
   return Boolean(b)
 }
 const dialogReady = () => document.querySelector('[role=dialog] input[type=checkbox], [role=dialog] h4') != null
+// T-5107: opens the create form of the screen (the primary button of the page header, whatever
+// the language of the shot is).
+const openCreate = () => (root: HTMLElement) => {
+  const header = root.querySelector('h2')?.parentElement
+  const b = header?.querySelector<HTMLButtonElement>('span button')
+  b?.click()
+  return Boolean(b)
+}
+// T-5107: opens the delete confirmation of the group with that id (the danger button of its row).
+const openDelete = (id: string) => (root: HTMLElement) => {
+  const b = root.querySelector<HTMLButtonElement>(`[data-testid="delete-group-${id}"]`)
+  b?.click()
+  return Boolean(b)
+}
+const deleteDialogReady = () => document.querySelector('[role=dialog] h3') != null
 
 const members = base
 
@@ -142,6 +158,16 @@ export const groupsT1610Screens: HarnessScreen[] = [
         ]}
       />
     ),
+  },
+  {
+    name: 'groups-create',
+    routes: members([]),
+    render: () => <Driver steps={[openCreate(), () => Boolean(document.querySelector('input'))]} />,
+  },
+  {
+    name: 'groups-delete',
+    routes: members([]),
+    render: () => <Driver steps={[openDelete('g-admin'), () => deleteDialogReady()]} />,
   },
   {
     name: 'groups-lastadmin',
