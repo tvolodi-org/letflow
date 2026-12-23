@@ -6,6 +6,7 @@ import { groupsApi, rolesApi, usersApi } from '@/api/identity'
 import { roleLabel } from '@/auth/access'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { useGlossary } from '@/i18n/glossary'
 import { useFeedbackMessages } from '@/components/ui/feedbackMessages'
 import { saveErrorText } from '@/utils/saveError'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
@@ -30,8 +31,8 @@ function groupId(group: GroupRow): string {
   return group.group_id ?? group.id ?? ''
 }
 
-function groupTitle(group: GroupRow): string {
-  return group.display_name?.trim() || group.name || groupId(group) || 'Unnamed group'
+function groupTitle(group: GroupRow, unnamed: string): string {
+  return group.display_name?.trim() || group.name || groupId(group) || unnamed
 }
 
 function rolesOfGroup(roles: Role[], id: string): Role[] {
@@ -69,6 +70,8 @@ export default function GroupsPage() {
   useModalFocus(deleteRef, { open: pendingDelete != null, onClose: () => setPendingDelete(null) })
   const uiLocale = useUiLocale()
   const gm = groupsMessages[uiLocale]
+  // The words the platform shares (Save, Cancel, Close, Delete, the group terms) come from the glossary.
+  const words = useGlossary(uiLocale)
   const feedback = useFeedbackMessages()
   const [search, setSearch] = useState('')
   const searchApplied = useDebounce(search.trim(), 300)
@@ -259,10 +262,16 @@ export default function GroupsPage() {
   const allShownSelected = availableUsers.length > 0 && availableUsers.every((u) => selectedIds.includes(userId(u)))
   const userNames = (ids: string[]) =>
     ids.map((uid) => (users?.items ?? []).find((u) => userId(u) === uid)?.display_name ?? uid).join(', ')
+  // The label of every field of the create form, in the UI language (T-5107).
+  const fieldLabels: Record<'name' | 'display_name' | 'description', string> = {
+    name: gm.fieldName,
+    display_name: gm.fieldDisplayName,
+    description: gm.fieldDescription,
+  }
 
   const columns: DataTableColumn<GroupRow>[] = [
-    { id: 'name', header: 'Name', accessor: (g) => <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)' }}>{g.name}</span> },
-    { id: 'display_name', header: 'Display name', accessor: groupTitle },
+    { id: 'name', header: gm.nameHeader, accessor: (g) => <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)' }}>{g.name}</span> },
+    { id: 'display_name', header: gm.displayNameHeader, accessor: (g) => groupTitle(g, gm.unnamedGroup) },
     // ISS-0811: Members column removed — group_map/1 does not emit member_count
     {
       id: 'roles',
@@ -274,25 +283,25 @@ export default function GroupsPage() {
     },
     {
       id: 'description',
-      header: 'Description',
+      header: gm.descriptionHeader,
       accessor: (g) => <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>{g.description ?? '—'}</span>,
     },
     {
       id: 'actions',
-      header: 'Actions',
+      header: gm.actionsHeader,
       accessor: (g) => {
         return (
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             {canManage && (
               <Button variant="primary" size="sm" data-testid={`manage-members-${groupId(g)}`} onClick={() => openManageMembers(g)}>
-                Manage members
+                {gm.manageMembers}
               </Button>
             )}
             {/* ISS-0811: is_system and member_count never sent by group_map/1;
                 Delete shown for all groups — backend enforces deletion constraints */}
             {canManage && (
               <Button variant="danger" size="sm" data-testid={`delete-group-${g.id}`} onClick={() => openDeleteGroup(g)}>
-                Delete
+                {words['action.delete']}
               </Button>
             )}
           </div>
@@ -304,11 +313,11 @@ export default function GroupsPage() {
   return (
     <div style={{ padding: '1.5rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1.25rem' }}>
-        <h2 style={{ margin: 0 }}>Groups</h2>
+        <h2 style={{ margin: 0 }}>{words['admin.groups']}</h2>
         {canManage && (
           <span style={{ marginLeft: 'auto' }}>
             <Button variant="primary" size="sm" onClick={openCreateGroup}>
-              + New Group
+              {gm.newGroup}
             </Button>
           </span>
         )}
@@ -323,10 +332,10 @@ export default function GroupsPage() {
 
       {creating && (
         <div style={{ background: 'var(--surface-page)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', padding: '1.25rem', marginBottom: '1.25rem' }}>
-          <h3 style={{ margin: '0 0 1rem' }}>Create group</h3>
+          <h3 style={{ margin: '0 0 1rem' }}>{gm.createGroup}</h3>
           {(['name', 'display_name', 'description'] as const).map((f) => (
             <div key={f} style={{ marginBottom: '.75rem' }}>
-              <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>{f.replace('_', ' ')}</label>
+              <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>{fieldLabels[f]}</label>
               <input
                 value={form[f]}
                 onChange={(e) => setForm((p) => ({ ...p, [f]: e.target.value }))}
@@ -335,8 +344,8 @@ export default function GroupsPage() {
             </div>
           ))}
           <div style={{ display: 'flex', gap: '.5rem' }}>
-            <Button variant="primary" size="sm" onClick={submitCreateGroup}>Save</Button>
-            <Button variant="secondary" size="sm" onClick={cancelCreateGroup}>Cancel</Button>
+            <Button variant="primary" size="sm" onClick={submitCreateGroup}>{words['action.save']}</Button>
+            <Button variant="secondary" size="sm" onClick={cancelCreateGroup}>{words['action.cancel']}</Button>
           </div>
         </div>
       )}
@@ -352,16 +361,16 @@ export default function GroupsPage() {
       <DataTable
         columns={columns}
         data={groups}
-        emptyMessage="No groups found."
+        emptyMessage={gm.noGroups}
       />
 
       {activeGroup && (
-        <div ref={membersRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Manage group members" style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay-slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 60 }}>
+        <div ref={membersRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={gm.manageMembersLabel} style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay-slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 60 }}>
           <div style={{ background: 'var(--surface-card)', width: 'min(720px, 100%)', borderRadius: '12px', padding: '1.25rem', maxHeight: '85vh', overflow: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'start', marginBottom: '1rem' }}>
               <div>
-                <h3 style={{ margin: 0 }}>Manage members</h3>
-                <p style={{ margin: '.25rem 0 0', color: 'var(--text-secondary)' }}>{groupTitle(activeGroup)}</p>
+                <h3 style={{ margin: 0 }}>{gm.manageMembers}</h3>
+                <p style={{ margin: '.25rem 0 0', color: 'var(--text-secondary)' }}>{groupTitle(activeGroup, gm.unnamedGroup)}</p>
                 {rolesOfGroup(roles, activeGroupId).length > 0 && (
                   <p data-testid="group-gives-roles" style={{ margin: '.25rem 0 0', fontSize: 'var(--text-sm)' }}>
                     {fillGroups(gm.givesRole, {
@@ -370,7 +379,7 @@ export default function GroupsPage() {
                   </p>
                 )}
               </div>
-              <Button variant="ghost" size="sm" onClick={closeManageMembers}>Close</Button>
+              <Button variant="ghost" size="sm" onClick={closeManageMembers}>{words['action.close']}</Button>
             </div>
 
             {canManage && <GroupRoleBinding groupId={activeGroupId} roles={roles} />}
@@ -450,17 +459,17 @@ export default function GroupsPage() {
             </div>
 
             <div>
-              <h4 style={{ margin: '0 0 .75rem' }}>Current members</h4>
+              <h4 style={{ margin: '0 0 .75rem' }}>{gm.currentMembers}</h4>
               {membersListTruncated && (
                 <p role="note" data-testid="members-list-truncated-warning" style={{ margin: '0 0 .5rem', fontSize: 'var(--text-sm)', color: 'var(--color-warning-dark)' }}>
-                  This group has more than 50 members. The list below shows only the first 50 — some members may not appear.
+                  {gm.membersTruncated}
                 </p>
               )}
               {actionError && (
                 <p role="alert" data-testid="group-action-error-dialog" style={{ margin: '0 0 .5rem' }}>{actionError}</p>
               )}
               {members.length === 0 ? (
-                <p style={{ margin: 0, color: 'var(--text-secondary)' }}>No members in this group.</p>
+                <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{gm.noMembers}</p>
               ) : (
                 <div style={{ display: 'grid', gap: '.5rem' }}>
                   {members.map((user) => {
@@ -472,7 +481,7 @@ export default function GroupsPage() {
                           <div style={{ color: 'var(--text-secondary)', fontSize: '.875rem' }}>{user.email}</div>
                         </div>
                         <Button variant="danger" size="sm" onClick={() => submitRemoveMember(groupId(activeGroup), user)}>
-                          Remove
+                          {gm.removeMember}
                         </Button>
                       </div>
                     )
@@ -487,18 +496,18 @@ export default function GroupsPage() {
       </QueryStateBoundary>
 
       {pendingDelete && (
-        <div ref={deleteRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Delete group" style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay-slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 70 }}>
+        <div ref={deleteRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={gm.deleteGroup} style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay-slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 70 }}>
           <div style={{ background: 'var(--surface-card)', width: 'min(520px, 100%)', borderRadius: '12px', padding: '1.25rem' }}>
-            <h3 style={{ marginTop: 0 }}>Delete group?</h3>
-            <p style={{ color: 'var(--text-secondary)' }}>Delete {groupTitle(pendingDelete)} only if it is empty. This action cannot be undone.</p>
+            <h3 style={{ marginTop: 0 }}>{gm.deleteGroupTitle}</h3>
+            <p style={{ color: 'var(--text-secondary)' }}>{fillGroups(gm.deleteGroupText, { name: groupTitle(pendingDelete, gm.unnamedGroup) })}</p>
             <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
-              <Button variant="secondary" size="md" onClick={cancelDeleteGroup}>Cancel</Button>
+              <Button variant="secondary" size="md" onClick={cancelDeleteGroup}>{words['action.cancel']}</Button>
               <Button
                 variant="danger"
                 size="md"
                 onClick={() => confirmDeleteGroup(groupId(pendingDelete))}
               >
-                Delete group
+                {gm.deleteGroup}
               </Button>
             </div>
           </div>
@@ -511,7 +520,7 @@ export default function GroupsPage() {
             <h3 style={{ marginTop: 0 }}>{gm.lastAdminTitle}</h3>
             <p data-testid="last-admin-warning" style={{ color: 'var(--text-secondary)' }}>{gm.lastAdminText}</p>
             <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
-              <Button variant="secondary" size="md" onClick={cancelRemove}>{gm.cancel}</Button>
+              <Button variant="secondary" size="md" onClick={cancelRemove}>{words['action.cancel']}</Button>
               <Button
                 variant="danger"
                 size="md"
