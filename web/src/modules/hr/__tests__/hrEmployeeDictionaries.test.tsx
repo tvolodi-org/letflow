@@ -114,20 +114,20 @@ describe('T-5085 the four fields of the card that the platform dictionaries serv
 
   it('shows the name of the stored code in the language of the screen', async () => {
     mount({ citizenship: 'KZ', id_doc_kind: 'passport', id_doc_issuer: 'mia', education: 'higher' })
-    await waitFor(() => expect(input('citizenship').value).toBe('KZ – Kazakhstan'))
-    expect(input('id_doc_kind').value).toBe('passport – Passport of a citizen')
-    expect(input('id_doc_issuer').value).toBe('mia – Ministry of Internal Affairs')
-    expect(input('education').value).toBe('higher – Higher')
+    await waitFor(() => expect(input('citizenship').value).toBe('Kazakhstan – KZ'))
+    expect(input('id_doc_kind').value).toBe('Passport of a citizen – passport')
+    expect(input('id_doc_issuer').value).toBe('Ministry of Internal Affairs – mia')
+    expect(input('education').value).toBe('Higher – higher')
   })
 
   it('shows the name in Russian and in Kazakh', async () => {
     useUiLocaleStore.getState().setLocaleTransient('ru')
     mount({ citizenship: 'KZ' })
-    await waitFor(() => expect(input('citizenship').value).toBe('KZ – Казахстан'))
+    await waitFor(() => expect(input('citizenship').value).toBe('Казахстан – KZ'))
     cleanup()
     useUiLocaleStore.getState().setLocaleTransient('kk')
     mount({ citizenship: 'KZ' })
-    await waitFor(() => expect(input('citizenship').value).toBe('KZ – Қазақстан'))
+    await waitFor(() => expect(input('citizenship').value).toBe('Қазақстан – KZ'))
   })
 
   it('stores the code of the picked value, never the name', async () => {
@@ -135,7 +135,7 @@ describe('T-5085 the four fields of the card that the platform dictionaries serv
     fireEvent.focus(input('citizenship'))
     fireEvent.click(await screen.findByTestId('hr-dict-citizenship-option-KZ'))
     expect(onChange).toHaveBeenCalledWith('citizenship', 'KZ')
-    await waitFor(() => expect(input('citizenship').value).toBe('KZ – Kazakhstan'))
+    await waitFor(() => expect(input('citizenship').value).toBe('Kazakhstan – KZ'))
   })
 
   it('shows an old free-text value that matches no code as it is, marked as unmatched', async () => {
