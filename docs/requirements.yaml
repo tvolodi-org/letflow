@@ -55806,7 +55806,8 @@ requirements:
   - id: REQ-841
     title: "Qoimeks parity G3 part 1: one optional default (usual) location per catalog item, a single reference on the item, written by the item import with the place given by external id, readable with the item"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: a38927e09
     stage: S7
     gh: 4555
     # Source: task T-2026 (operator; owner decision 2026-11-16 via the PM), REWRITTEN by task T-2119 (owner rule via the PM 2026-11-16: "keep a Qoimeks habit only if mainstream WMS/ERP do the same: SAP fixed bin, Odoo putaway rule, ERPNext default warehouse. Smallest version: ONE optional default location per item = a single reference to a location, no list"). The earlier text (a stock_item_place link with a usual and a second place) is withdrawn. Read on origin/main 351b51848: lib/letflow/modules/catalog_items/import.ex (reference resolution, one audit entry per created or updated row), priv/modules/catalog_items/entity_definitions/catalog_item.json, lib/letflow/modules/read_api.ex lookup_by_external_ref/5 (the locations import writes its external id into the type's own fields, not the record-level key), docs/status/qoimeks-migration-readiness.md section 1.2 row G3.
@@ -55837,7 +55838,8 @@ requirements:
   - id: REQ-842
     title: "Qoimeks parity G3 part 2: the Qoimeks converter carries each SKU's usual place into the items import file, counts the rows that had a second place, and the rehearsal loads and counts the places"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: a38927e09
     stage: S7
     gh: 4553
     # Source: task T-2026, REWRITTEN by task T-2119 (see REQ-841). Read on origin/main 351b51848: scripts/pilot/qoimeks_convert.py, scripts/pilot/qoimeks_compare.sh, scripts/demo/demo_counts.sh, test/scripts/qoimeks_rehearsal_test.exs, test/letflow/modules/stock/qoimeks_files_test.exs.
@@ -55904,7 +55906,8 @@ requirements:
   - id: REQ-833
     title: "Qoimeks parity G4 part 1: decision record for negative balances as a per-tenant setting of a ledger registration (what changes in the no-negative rule of decision 0073 and why, what every other ledger rule does with a negative balance)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-23: b65ebf994
     stage: S7
     gh: 4548
     # Source: task T-2027 (operator; Qoimeks Client 1 migration, owner decision 2026-11-16 relayed by the PM, "Do whatever needed to support old Qoimeks functionality, not less but possible more"), readiness note docs/status/qoimeks-migration-readiness.md section 1.2 row G4 and section 2.4 rows R-2 and R-3 (withdrawn). Qoimeks sources read only, outside this repository, copied with paths into the task folder state/tasks/T-2027/sources/ (client1-inventory.md sections 4 count 8 and 8.3 to 8.5; qoimeks-migration-plan.md section 2; qoimeks-negative-balance-extract.md quoting Qoimeks server/internal/api/api_test.go "Issuing more than is there is allowed; the balance simply goes negative", server/internal/store/store.go func reverse with no balance check, mobile/lib/operation_screen.dart goesNegative for issue and transfer, mobile/lib/l10n.dart ru «Остаток станет отрицательным» and kk «Қалдық теріс болады»). Letflow files read on origin/main 2b1fd9b57: lib/letflow/ledger.ex (moduledoc order of work step 4; refusal_for/5 and over_bound?/2 with @limit 1.0E+21), lib/letflow/ledger/codes.ex (insufficient_balance 409), lib/letflow/modules/ledger_registration.ex (@registration_keys, closed reason list), lib/letflow/modules/stock/stock.ex (ledger registration "stock": causes and sign rules, key_bounds [], error_aliases insufficient_balance to insufficient_stock, posting_guard FreezeGuard), priv/repo/migrations/20261104200001_create_ledger_partitioned_tables.exs (balance_sql/1: CHECK on_hand >= 0 and on_hand <= max_on_hand), lib/letflow/modules/stock/count_posting.ex (shortage_check/3, shortage_exceeds_balance), lib/letflow/modules/stock/documents/shape.ex (quantity_text/1 greater than zero), lib/letflow/modules/stock/documents/opening_shape.ex (quantity/2), lib/letflow/ledger/read.ex (nonzero filter on_hand != 0), scripts/pilot/qoimeks_convert.py (quantity_not_positive), docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D5: core enforces "non-negative balance and registered per-key bounds"), 0057-wms-customer-draft-reconciliation.md (D5), docs/design/four-eyes-switch.md and lib/letflow/api/authorization.ex (:ApprovalRulesManage, the per-tenant switch precedent, owner decision D-144). Written by the business analyst (T-2027) 2026-11-16. Not yet validated.
@@ -55970,7 +55973,8 @@ requirements:
   - id: REQ-834
     title: "Qoimeks parity G4 part 2: the ledger core honours a per-tenant negative balance setting for a registration that declares it, with the database check on_hand >= 0 dropped"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: ef424aa5c
     stage: S7
     gh: 4547
     # Source: task T-2027, as REQ-833. Files read on origin/main 2b1fd9b57: lib/letflow/ledger.ex (lock_postings/1, guard/5, refusal_for/5, over_bound?/2), lib/letflow/modules/ledger_registration.ex (@registration_keys, @required_keys, closed reason order), priv/repo/migrations/20261104200001_create_ledger_partitioned_tables.exs (balance_sql/1), priv/repo/migrations/20261115200001_create_approval_rule_settings.exs (tenant table precedent without tenant_id), test/letflow/migrations/ledger_tables_migration_test.exs (the on_hand -1 refusal asserting ledger_balance_on_hand_check), lib/letflow/ledger/reconcile.ex. Written by the business analyst (T-2027) 2026-11-16. Not yet validated.
@@ -56009,7 +56013,8 @@ requirements:
   - id: REQ-835
     title: "Qoimeks parity G4 part 3: the core route and permission that switch negative balances per tenant and registration, with reason and audit"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 9c581a133
     stage: S7
     gh: 4546
     # Source: task T-2027, as REQ-833. Files read on origin/main 2b1fd9b57: lib/letflow/routers/approval_rules.ex (GET / and PUT /:definition_name/:node_id, 422 invalid_body / invalid_reason / not_a_four_eyes_step, Scope.require_tenant_wide/2), lib/letflow/approval_rules.ex (put/5 validation order, audit approval_rule.changed in one transaction, a PUT equal to the current value writes nothing), lib/letflow/plugs/api_pipeline.ex (forward "/approval-rules"), lib/letflow/api/authorization.ex (:ApprovalRulesManage moduledoc paragraph, core_role_allows?(:PLATFORM_ADMIN, :ApprovalRulesManage) false, endpoint_policy_key). Written by the business analyst (T-2027) 2026-11-16. Not yet validated.
@@ -56041,7 +56046,8 @@ requirements:
   - id: REQ-836
     title: "Qoimeks parity G4 part 4: module stock opts its ledger into the per-tenant negative balance setting (posting, reversal, count and opening balance follow it) and answers the setting to stock users"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: eb56fb148
     stage: S7
     gh: 4545
     # Source: task T-2027, as REQ-833. Files read on origin/main 2b1fd9b57: lib/letflow/modules/stock/stock.ex (version "0.17.0", ledger registration "stock", causes receipt/opening positive, issue/write_off/kind_change_out negative, transfer/hand_over/return zero_sum_by_slot_1, count_difference any), lib/letflow/modules/stock/count_posting.ex (shortage_check/3), lib/letflow/modules/stock/documents/shape.ex (quantity_text/1), lib/letflow/modules/stock/documents/opening_shape.ex (quantity/2), lib/letflow/modules/stock/documents/opening_import.ex (quantity_invalid), lib/letflow/modules/stock/router.ex (route table moduledoc, mounted at /api/v1/modules/stock; no SQL in the router, Rule 8), web/src/pages/tasks/taskErrors.ts (insufficient_stock message). Written by the business analyst (T-2027) 2026-11-16. Not yet validated.
@@ -56077,7 +56083,8 @@ requirements:
   - id: REQ-837
     title: "Qoimeks parity G4 part 5: the Qoimeks converter moves negative balance rows as negative opening lines, skips zero rows without a drop, and the rehearsal runbook switches the tenant first"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: a33c8885d
     stage: S7
     gh: 4544
     # Source: task T-2027, as REQ-833. Files read on origin/main 2b1fd9b57: scripts/pilot/qoimeks_convert.py (cmd_convert: drop reasons quantity_comma_decimal, quantity_invalid, quantity_not_positive; MAX_LINES 100; 04-opening-lines-NN.xlsx; exit 0 ok, 3 rows dropped, 2 bad input), test/scripts/qoimeks_rehearsal_test.exs (CV-4 asserts "dropped balances row 6: quantity_not_positive"), test/fixtures/qoimeks_rehearsal/balances.csv (row 6 SKU-6 quantity 0), docs/runbooks/qoimeks-rehearsal.md, docs/uat/ba-decisions/T-1907.md (R-2, withdrawn by the owner decision of 2026-11-16). Written by the business analyst (T-2027) 2026-11-16. Not yet validated.
@@ -56105,7 +56112,8 @@ requirements:
   - id: REQ-838
     title: "Qoimeks parity G4 part 6: web stock document form warns «Остаток станет отрицательным» when a line would take a balance below zero on a tenant that allows it"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 19c71c5c7
     stage: S7
     gh: 4543
     # Source: task T-2027, as REQ-833. Files read on origin/main 2b1fd9b57: web/src/modules/stock/documents/DocumentForm.tsx (REQ-722 draft form of receipt, issue and write off; two-side kinds REQ-723), web/src/modules/stock/documents/LinesEditor.tsx, web/src/modules/stock/documents/documentsMessages.ts, web/src/modules/stock/register/stock.api.ts (balances(params) on ${BASE}/balances), web/src/modules/stock/stockPermissions.ts, web/src/pages/tasks/taskErrors.ts (errInsufficientStock). Qoimeks condition and texts from state/tasks/T-2027/sources/qoimeks-negative-balance-extract.md. Written by the business analyst (T-2027) 2026-11-16. Not yet validated.
@@ -56135,7 +56143,8 @@ requirements:
   - id: REQ-839
     title: "Qoimeks parity G4 part 7: web admin page to switch negative balances on or off per ledger registration, with the reason and the last change shown"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: fd58a1e9d
     stage: S7
     gh: 4542
     # Source: task T-2027, as REQ-833. Files read on origin/main 2b1fd9b57: web/src/pages/admin/approval-rules/ApprovalRulesPage.tsx, web/src/api/approvalRules.ts, web/src/api/queryKeys.ts, web/src/components/layout/AppShell.tsx and navMessages.ts (the four-eyes page entry), web/src/router.tsx, web/src/dev/harness/fixtures/approvalRules.tsx. Written by the business analyst (T-2027) 2026-11-16. Not yet validated.
@@ -56159,7 +56168,8 @@ requirements:
   - id: REQ-840
     title: "Qoimeks parity G4 part 8: mobile stock document form, including a form filled from a voice draft, warns «Остаток станет отрицательным» when a line would take a balance below zero on a tenant that allows it"
     owner: MOBILE-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: c85d65116
     stage: S7
     gh: 4541
     # Source: task T-2027, as REQ-833. Files read on origin/main 2b1fd9b57: apps/mobile/lib/features/stock/documents/document_form_screen.dart (_hasVoice: voice on receipt, issue, transfer, REQ-747), document_form_controller.dart (voice fill, voiceEpoch), document_kinds.dart (issue, write_off, transfer, hand_over, return), documents_api.dart, apps/mobile/lib/features/stock/voice/voice_api.dart; grep -rn "balances" apps/mobile/lib (no hit: the app does not read balances yet). Qoimeks texts from state/tasks/T-2027/sources/qoimeks-negative-balance-extract.md. Written by the business analyst (T-2027) 2026-11-16. Not yet validated.
@@ -56186,7 +56196,8 @@ requirements:
   - id: REQ-857
     title: "Qoimeks parity G13 part 1: decision record for a per-tenant stock-only token: one scoped API token per tenant, holding only the stock read, post and reverse permissions, revocable by a tenant administrator through the API, with no time limit and no Tokens screen (a credential, not a role; operator name; a per-tenant address the old Qoimeks app can use)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-23: 710a52dc5
     stage: S7
     gh: 4574
     # Source: task T-2034 (operator; Qoimeks Client 1 migration, owner decision 2026-11-16 relayed by the PM, "Do whatever needed to support old Qoimeks functionality (not less but possible more)"; enabling it for a real tenant stays with the owner; QA only, D-050), readiness note docs/status/qoimeks-migration-readiness.md section 1.2 rows G13 and G14 and section 2.4 row R-5 (withdrawn). Qoimeks sources read only, outside this repository, copied with paths into the task folder state/tasks/T-2034/sources/qoimeks-token-extract.md (client1-inventory.md section 8 items 8 and 11; qoimeks-migration-plan.md sections 1 and 2; Qoimeks server/internal/api/api.go routes, requireToken, storeError, writeError, balances and movements handlers; server/internal/store/store.go NewMovement and Movement with integer sku_id and location_id; server/internal/store/migrations/001_init.sql kinds and the operator <> '' check; mobile/lib/api.dart base address plus path, Authorization Bearer and X-Operator headers; the list of calls the old app makes; docs/self-host.md "openssl rand -hex 32"). Letflow files read on origin/main 3b071fe84: lib/letflow/modules/stock/access.ex, lib/letflow/api/module_guard.ex (check/2 accepts only kind :user), lib/letflow/api/scope.ex (principal_from_conn/1, principal_kind :api_token -> :token), lib/letflow/plugs/auth_pipeline.ex ("lf_tok_" dispatch, X-Tenant-Slug, the 401 "invalid or expired bearer token"), lib/letflow/plugs/auth_attempt_limit.ex (modes :failures and :requests, defaults/0, send_rate_limited/2), lib/letflow/identity.ex (create_token/3, mint_token/4, revoke_token/2, verify_api_token/2, hash_token_value/1 SHA-256, audit actions token.create and token.revoke), lib/letflow/router.ex (forwards outside /api/v1, /admin/v1), lib/letflow/modules/stock/router.ex (route list and guards), lib/letflow/modules/stock/actor_label.ex, docs/roles.md (STOREKEEPER; "The provisioner is a credential, not a role"), priv/permission_matrix/effective.golden (TokensManage held by TENANT_ADMIN and PLATFORM_ADMIN only), web/src/router.tsx (admin/tokens). Written by the business analyst (T-2034) 2026-11-16. Not yet validated.
@@ -56256,7 +56267,8 @@ requirements:
   - id: REQ-858
     title: "Qoimeks parity G13 part 2: the tenant administrator creates, revokes and reads the status of the tenant's stock-only token through the API (scoped to stock read, post and reverse; revocable by an administrator; no time limit; no Tokens screen; off unless the tenant is listed in the deployment setting; hash only; audited)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 00277e7ab
     stage: S7
     gh: 4573
     # Source: as REQ-857 (task T-2034). Letflow files read on origin/main 3b071fe84: lib/letflow/routers/identity.ex (POST and GET /tokens under :TokensManage), lib/letflow/identity.ex (hash_token_value/1, the audit actions token.create and token.revoke), lib/letflow/routers/approval_rules.ex (tenant-wide interactive admin route precedent), priv/permission_matrix/effective.golden (TokensManage true only for PLATFORM_ADMIN and TENANT_ADMIN), config/runtime.exs (LETFLOW_* settings read there). Written by the business analyst (T-2034) 2026-11-16. Not yet validated.
@@ -56283,7 +56295,8 @@ requirements:
   - id: REQ-859
     title: "Qoimeks parity G13 part 3: the per-tenant old-app address accepts the stock-only token and answers the old app's reads (catalog, balances, movements list) in the Qoimeks shape, with the same 401 for every unproven request and a rate limit"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: c858f96ed
     stage: S7
     gh: 4572
     # Source: as REQ-857 (task T-2034). Letflow files read on origin/main 3b071fe84: lib/letflow/router.ex (forwards outside /api/v1), lib/letflow/plugs/auth_attempt_limit.ex (mode :failures, record_failure/1, send_rate_limited/2, Bucket, defaults/0 request_capacity 60 and request_refill_per_sec 1), lib/letflow/modules/stock/router.ex (GET /balances and GET /movements under :StockRead), lib/letflow/modules/stock/access.ex. Qoimeks call list and field names in state/tasks/T-2034/sources/qoimeks-token-extract.md. Written by the business analyst (T-2034) 2026-11-16. Not yet validated.
@@ -56310,7 +56323,8 @@ requirements:
   - id: REQ-860
     title: "Qoimeks parity G13 part 4: the old-app address posts and reverses movements with the stock-only token, records the typed operator name on each stock document and shows it in the stock reads"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 0588e1ccf
     stage: S7
     gh: 4571
     # Source: as REQ-857 (task T-2034). Letflow files read on origin/main 3b071fe84: lib/letflow/modules/stock/router.ex (POST /documents, /documents/:id/issue, /documents/:id/post, /documents/:id/reverse), lib/letflow/modules/stock/actor_label.ex, lib/letflow/modules/stock/documents/posting.ex (the posting fields posted_by_label and reversed_by_label of a document view; the refusal document_reversed). Qoimeks NewMovement, kinds and checks in state/tasks/T-2034/sources/qoimeks-token-extract.md. Written by the business analyst (T-2034) 2026-11-16. Not yet validated.
@@ -56360,7 +56374,8 @@ requirements:
   - id: REQ-862
     title: "Qoimeks parity G15 part 1: the voice draft prompt gets the Qoimeks letter-name table (а A, бэ B ... зэт Z), the zone words слева/сол жақ, справа/оң жақ, прямо/тура and the Qoimeks kind words, for every tenant"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: ac29bac1e (6f712cf7a later extended the same table)
     stage: S7
     gh: 4577
     # Source: task T-2035 (operator; Qoimeks Client 1 migration, owner decision 2026-11-16 relayed by the PM, "Do whatever needed to support old Qoimeks functionality, not less but possible more"), readiness note docs/status/qoimeks-migration-readiness.md section 1.2 row G15. Qoimeks sources read only, outside this repository, copied with paths into state/tasks/T-2035/sources/qoimeks-voice-extract.md (Qoimeks server/internal/parse/parse.go const instructions; Qoimeks-team/project/client1-inventory.md section 8.2). Letflow files read on origin/main 6e7c4bbaa: lib/letflow/modules/stock/voice_prompt.ex (moduledoc "Out of scope (open owner questions 4 and 5) ... the letter-name table and the zone words of Qoimeks"; rules/0; kinds/0), lib/letflow/modules/stock/voice_draft.ex (check/3, said?/2), lib/letflow/modules/stock/voice_service.ex (moduledoc "Read only: nothing is stored"), test/letflow/modules/stock/voice_prompt_test.exs (VP-1..VP-5), test/letflow/modules/stock/voice_regression_test.exs (R-1..R-9), test/fixtures/voice/phrases.yaml, docs/assets/voice-port-design.md (section 3, section 10 question 5), docs/runbooks/stock-voice.md. Written by the business analyst (T-2035) 2026-11-16. Not yet validated.
@@ -56403,7 +56418,8 @@ requirements:
   - id: REQ-863
     title: "Qoimeks parity G15 part 2: an ElevenLabs speech-to-text provider kind for the voice draft, so the Qoimeks ElevenLabs key works with the existing LETFLOW_VOICE_STT_* settings"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-23: merged: df10c01d2; not built: AC5 - the case named in test/letflow/voice/voice_runtime_config_test.exs that reads LETFLOW_VOICE_STT_PROVIDER=elevenlabs through config/runtime.exs and asserts config :letflow, :voice carries stt_provider "elevenlabs" is not built (that file still asserts only the openai_transcriptions value; the second half of AC5, the nine unchanged LETFLOW_VOICE_* variables, holds).
     stage: S7
     gh: 4576
     # Source: task T-2035 (operator note 2026-11-16: the owner reuses the Qoimeks provider keys as they are, D-152; Letflow knows only openai_transcriptions and openai_chat; ElevenLabs speech is a different API, so the requirement must add an ElevenLabs speech client kind; keys never printed; env variables stay LETFLOW_VOICE_*). Qoimeks sources read only, copied with paths into state/tasks/T-2035/sources/qoimeks-voice-extract.md (Qoimeks server/internal/stt/stt.go type ElevenLabs and Transcribe; server/internal/providers/providers_test.go default model scribe_v2; server/internal/parse/provider.go xAI preset base URL https://api.x.ai/v1, JSON mode schema; Qoimeks-team/project/client1-inventory.md section 5). Letflow files read on origin/main 6e7c4bbaa: lib/letflow/voice/settings.ex (speech/0 accepts only "openai_transcriptions"; Speech struct; inspect hides :api_key), lib/letflow/voice/speech_client.ex (transcribe/4, POST <base>/audio/transcriptions, bearer header, multipart model/language/file, parse of "text"), lib/letflow/voice/http.ex (post/5, INV-9 URL check, no redirect, bare error atoms), lib/letflow/voice/model_client.ex (POST <base>/chat/completions; json_mode schema), lib/letflow/modules/stock/voice_service.ex (speech_settings/0, transcribe/4 through speech_client/0), config/runtime.exs (nine LETFLOW_VOICE_* variables), test/letflow/voice/settings_test.exs (S6 uses "elevenlabs" as the unknown provider), test/letflow/voice/speech_client_test.exs (SP1..SP13), test/letflow/voice/voice_runtime_config_test.exs, docs/runbooks/stock-voice.md (Settings, Rules, Failures). Written by the business analyst (T-2035) 2026-11-16. Not yet validated.
@@ -56440,7 +56456,8 @@ requirements:
   - id: REQ-850
     title: "Qoimeks parity G12 part 1: xlsx or CSV import of code_tag (barcode and QR codes received as not assigned) through the core import route, by code value"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 351b51848
     stage: S7
     gh: 4569
     # Source: task T-2033 (operator; owner decision 2026-11-16 via the PM, quoted in the task text: "Do whatever needed to support old Qoimeks functionality (not less but possible more)"). Read on origin/main 3b071fe84: docs/status/qoimeks-migration-readiness.md section 1.2 row G12 ("code_tag and code_assignment have no file import (pilot-rollout.md rows 11-12). The converter does not carry codes"; "Required for parity, regardless of counts") and section 5 check 5 ("Barcodes: the count per type is equal"); docs/runbooks/pilot-rollout.md "Data load" table rows 11 to 13 (File import no for code_tag, code_assignment, code_value_change) and its sentence that the column is checked against Letflow.Modules.Catalog.import_function/2 by test/letflow/pilot_rollout_runbook_test.exs; lib/letflow/modules/codes/codes.ex (manifest version 0.4.0, depends_on [], manages_entity_types, no import_functions, model rules R1 to R8, permission CodesWrite held by TENANT_ADMIN and PLATFORM_ADMIN only); lib/letflow/modules/codes/writes.ex (receive_codes/3: kinds barcode qr epc tid, valid_value?/1, refusals :value_invalid, :kind_invalid, :duplicate_in_batch, :value_taken, audit code.received, tenant advisory lock keyed by the text codes); priv/modules/codes/entity_definitions/code_tag.json (fields value, kind, status; no external_ref fields; unique constraint uq_code_tag_value); lib/letflow/modules/catalog.ex (import_function/2, call_import_function/5, validate_import_functions rule 14: an import type must be in manages_entity_types and the function exported); lib/letflow/entities/managed_import.ex (rows in file order, f(prefix, entry, ctx), dry run in one rolled-back transaction, atomic mode); lib/letflow/routers/entities/record_import.ex (base_reason_json/1: module refusals are rendered only when the atom is listed there, otherwise internal_error); lib/letflow/modules/catalog_items/import.ex (form of an import function); docs/roles.md (EntitiesRecordsImportAnyType TENANT_ADMIN only; STOREKEEPER imports only stock_opening_line; codes section). Qoimeks, read only, outside this repository (extract copied to the task folder state/tasks/T-2033/sources/qoimeks-codes-extract.md): server/internal/store/migrations/001_init.sql (skus.barcode text) and 011_codes.sql (table codes: object_type sku or location, code_type ean13 ean8 code128 qr manual, code trimmed and non-empty, one active owner per code); server/internal/importer/importer.go (optional column "Штрихкод" of the item workbook, a code already given to another article is skipped with a warning); server/internal/store/import.go importCodes (a code the SKU already has is a no-op, a code held by another object is skipped with a warning). Written by the business analyst (T-2033) 2026-11-16. Not yet validated.
@@ -56486,7 +56503,8 @@ requirements:
   - id: REQ-851
     title: "Qoimeks parity G12 part 2: xlsx or CSV import of code_assignment (a code value assigned to an item, a lot or a place named by external id) through the core import route"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: f83e6ccaf
     stage: S7
     gh: 4568
     # Source: task T-2033 (see REQ-850). Read on origin/main 3b071fe84: lib/letflow/modules/codes/writes.ex (assign_code/5: targets location_node, catalog_item, catalog_lot; refusals in order :code_not_found, :code_assigned, :code_retired, :target_type_not_allowed, :target_not_found, :target_inactive, :assignment_conflict; audit code.assigned; rule R4 kept by the advisory lock); priv/modules/codes/entity_definitions/code_assignment.json (fields code_id, target_type, target_id, assigned_at, assigned_by required, released_at, released_by); lib/letflow/modules/read_api.ex (lookup_by_external_ref/5 reads external_ref_system and external_ref_id of field_values for a list of types; codes already reads targets through ReadApi.lookup/3, so no depends_on entry is needed, Rule 4 of lib/mix/tasks/letflow.check_boundaries.ex); priv/modules/catalog_items/entity_definitions/catalog_item.json, catalog_lot.json and priv/modules/locations/entity_definitions/location_node.json (each has external_ref_system and external_ref_id); lib/letflow/routers/entities/record_import.ex (base_reason_json/1 renders {:reference_not_found, field} and {:reference_inactive, field} with the header). Qoimeks, read only (extract in state/tasks/T-2033/sources/qoimeks-codes-extract.md): a code points at one SKU or one location; a code the object already has is a no-op; a code held by another object is skipped with a warning (server/internal/store/import.go importCodes). Written by the business analyst (T-2033) 2026-11-16. Not yet validated.
@@ -56527,7 +56545,8 @@ requirements:
   - id: REQ-852
     title: "Qoimeks parity G12 part 3: the Qoimeks converter carries each SKU's barcode (the Штрихкод column) and the Qoimeks codes of SKUs and places into a codes file and a code-assignments file, and the rehearsal loads and counts them"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: c03340ec6
     stage: S7
     gh: 4567
     # Source: task T-2033 (see REQ-850). Read on origin/main 3b071fe84: scripts/pilot/qoimeks_convert.py (NEEDED columns, read_csv with --mapping, MAX_ROWS = 200, constant drop reasons, emit and manifest upload_order, expected_counts.txt keys records.<type>, report.txt without cell text, exit 3 on drops unless --allow-drops); scripts/pilot/qoimeks_compare.sh (an absent key of the snapshot counts as 0); docs/runbooks/qoimeks-rehearsal.md (table "Does the stock module accept the same files?", steps 1 to 6, "Repeating"); test/scripts/qoimeks_rehearsal_test.exs (CV-1 to CV-9); test/letflow/modules/stock/qoimeks_files_test.exs (pushes converted files through the real import routes; installs org, catalog_items, locations and codes). Qoimeks, read only (extract in state/tasks/T-2033/sources/qoimeks-codes-extract.md): skus.barcode from the optional "Штрихкод" column, a code given to a second article is skipped and the first keeps it (server/internal/importer/importer.go); table codes with object_type sku or location, code_type ean13, ean8, code128, qr, manual, code trimmed, active rows are those with removed_at empty (server/internal/store/migrations/011_codes.sql). docs/status/qoimeks-migration-readiness.md section 5 check 5 ("Barcodes: the count per type is equal"). Written by the business analyst (T-2033) 2026-11-16. Not yet validated.
@@ -56574,7 +56593,8 @@ requirements:
   - id: REQ-853
     title: "Qoimeks parity G5 part 1: the ledger core accepts an optional expected on-hand quantity on a posting leg and refuses the posting with balance_changed when the locked balance differs"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 6c899ed73
     stage: S7
     gh: 4565
     # Source: task T-2028 (Qoimeks parity row G5, owner decision 2026-11-16 relayed by the PM: "Do whatever needed to support old Qoimeks functionality (not less but possible more)"). Files read on origin/main 2b1fd9b57: docs/status/qoimeks-migration-readiness.md (section 1.2 row G5), docs/runbooks/stock-counts.md, docs/migration/decisions/0073-domain-neutral-ledger-primitive.md ("Amended by REQ-764", "Amended by REQ-774"), lib/letflow/ledger.ex (moduledoc "Order of work" step 4, refusal_for/5), lib/letflow/ledger/codes.ex (@core, @aliasable), lib/letflow/ledger/validate.ex (check_quantity, :quantity_zero), lib/letflow/ledger/handler_post.ex. Qoimeks source copied to the task folder state/tasks/T-2028/sources/qoimeks-adjustment-extract.md (client1-inventory.md section 8 item 4; server/internal/store/store.go appendBalance and Post).
@@ -56617,7 +56637,8 @@ requirements:
   - id: REQ-854
     title: "Qoimeks parity G5 part 2: module stock quick count, one line that sets the balance of one item at one place to the counted quantity (zero allowed), posted as the difference with a reason, own permission, four-eyes step and the formal count rule"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: bbd6266d3, b1d241ea8
     stage: S7
     gh: 4564
     # Source: task T-2028 (row G5). Files read on origin/main 2b1fd9b57: docs/runbooks/stock-counts.md (whole file), docs/migration/decisions/0079-counts-inventory-taking.md (sections 4 and 8), lib/letflow/modules/stock/stock.ex (moduledoc Causes and Permissions, route_policies, role_grants STOREKEEPER, posting_guard, error_aliases posting_held to location_frozen), lib/letflow/modules/stock/freeze_guard.ex (check/2, pair rule), lib/letflow/modules/stock/documents/kinds.ex (the closed kind table, withdrawable?/1), lib/letflow/modules/stock/documents/posting.ex (stock_opening submit completed at issue, approve posts), priv/modules/stock/generate_pack.exs (two_step_definition, process_definition), lib/letflow/modules/stock/ledger_policy/declare.ex (count_difference :either), lib/letflow/ledger/read.ex (balances/4), lib/letflow/approval_rules.ex (list/1 answers every active step that names distinct_from), docs/design/four-eyes-switch.md (section 2 rows 3 and 14).
@@ -56705,7 +56726,8 @@ requirements:
   - id: REQ-855
     title: "Qoimeks parity G5 part 3: web stock quick count screen, one form that shows the current balance of an item at a place, takes the counted quantity and a reason and submits it, in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: b890bae04
     stage: S7
     gh: 4563
     # Source: task T-2028 (row G5). Files read on origin/main 2b1fd9b57: web/src/modules/stock/stockRoutes.tsx, web/src/modules/stock/stockPermissions.ts, web/src/modules/stock/documents/DocumentActions.tsx, web/src/modules/stock/documents/documentsModel.ts, web/src/modules/stock/counts/ScanField.tsx, web/src/lib/references/referenceMessages.ts (docType names).
@@ -56762,7 +56784,8 @@ requirements:
   - id: REQ-846
     title: "Qoimeks parity G7 part 1: creating a stock document is retry-safe by a client key (same key and body give the same document, a changed body is refused 409)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: bf8a73c2b
     stage: S7
     gh: 4560
     # Source: task T-2029 (Qoimeks parity row G7). Owner decision 2026-11-16 (via PM, quoted in docs/status/qoimeks-migration-readiness.md header): parity with Qoimeks is required. Qoimeks rule, Qoimeks-team/project/client1-inventory.md section 8 item 6 (read only, outside this repository; quoted): "Idempotent posting by the client UUID: same id + same data = same result, different data = 409." Files read on origin/main 2b1fd9b57: docs/status/qoimeks-migration-readiness.md (section 1.2 row G7); lib/letflow/modules/stock/documents.ex (save/3, write_header!/7 and create_line!/6 pass idempotency_key Ecto.UUID.generate(); moduledoc "a fresh idempotency key per write"; the opening external-reference advisory lock pg_advisory_xact_lock(hashtext($1))); lib/letflow/modules/stock/router.ex (authz_post "/documents", render_document/3, refuse_document/2 and @conflicts: a conflict is 409 Error.conflict("request refused") with a "reason"); lib/letflow/idempotency.ex (from_header/4, client_key/4, raw_max/1, too_long_error(:header), invalid_error(:header); "Routers must not read the caller's key themselves"); lib/letflow/routers/instances.ex (the instance routes use from_header/4 and answer 422 with too_long_error/invalid_error); lib/letflow/plugs/cors.ex (@allow_headers already has idempotency-key); lib/letflow/design/gh2543-idempotency-key-binding.md D6 (generic record routes answer reuse with 422); web/src/modules/stock/documents/documentsModel.ts (documentErrorMessageId reads "reason" on 409 and 422); apps/mobile/lib/offline/offline_sync.dart (a queued draft is resent when the answer was lost). Written by the business analyst (T-2029) 2026-11-16. Not yet validated.
@@ -56808,7 +56831,8 @@ requirements:
   - id: REQ-847
     title: "Qoimeks parity G7 part 2: issuing and posting a stock document are retry-safe by a client key (a retried issue or post returns the document instead of a conflict)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: f799c8adb
     stage: S7
     gh: 4559
     # Source: task T-2029 (Qoimeks parity row G7), the same sources as REQ-846 (planned, not yet on main). Also read on origin/main 2b1fd9b57: lib/letflow/modules/stock/documents.ex (issue/4: draft?/1 refuses a second issue as document_not_draft; issue_once/3; start_posting/3); lib/letflow/modules/stock/documents/posting.ex (post/4 and postable/2: document_posted, posting_pending, document_not_issued, document_cancelled); lib/letflow/modules/stock/router.ex (authz_post "/documents/:id/issue" and "/documents/:id/post"). Written by the business analyst (T-2029) 2026-11-16. Not yet validated.
@@ -56839,7 +56863,8 @@ requirements:
   - id: REQ-848
     title: "Qoimeks parity G7 part 3: the web stock document screens send a client key on create, issue and post, and show the key-reuse refusal in en, ru and kk"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: d314cf331
     stage: S7
     gh: 4558
     # Source: task T-2029 (Qoimeks parity row G7). Files read on origin/main 2b1fd9b57: web/src/modules/stock/documents/documents.api.ts (documentsApi.create, issue, post), web/src/modules/stock/documents/DocumentForm.tsx (the create/replace mutation), web/src/modules/stock/documents/DocumentActions.tsx (issue and post), web/src/modules/stock/documents/documentsModel.ts (documentErrorMessageId, ALL_REASONS), web/src/api/client.ts (postWithHeaders), web/src/hooks/useRecordCodes.ts (the existing pattern: the key is kept while the request fingerprint is unchanged, otherwise crypto.randomUUID()). Written by the business analyst (T-2029) 2026-11-16. Not yet validated.
@@ -56862,7 +56887,8 @@ requirements:
   - id: REQ-849
     title: "Qoimeks parity G7 part 4: the mobile app and its PWA send a client key on create and issue, and the offline queue resends a draft with the key it was queued with"
     owner: MOBILE-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 83de03054
     stage: S7
     gh: 4557
     # Source: task T-2029 (Qoimeks parity row G7). Files read on origin/main 2b1fd9b57: apps/mobile/lib/features/stock/documents/documents_api.dart (save, createFromBody, issue), apps/mobile/lib/offline/offline_queue.dart (QueuedDraft, local_id is "<milliseconds>-<sequence>", not unique across devices), apps/mobile/lib/offline/offline_sync.dart (drain: a draft stays queued and is resent when the answer is lost), apps/mobile/lib/api/api_client.dart (post(path, {data}) has no header argument), apps/mobile/test/offline/offline_queue_test.dart and offline_sync_test.dart. Written by the business analyst (T-2029) 2026-11-16. Not yet validated.
@@ -56886,7 +56912,8 @@ requirements:
   - id: REQ-872
     title: "Qoimeks parity G19 part 1: a My reports screen where every signed-in user, a storekeeper without admin rights included, sees the status of each problem report it sent"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 571eb07f9
     stage: S7
     gh: 4586
     # Source: task T-2038 (operator; Qoimeks Client 1 migration, owner decision 2026-11-16 relayed by the PM, "Do whatever needed to support old Qoimeks functionality, not less but possible more"), readiness note docs/status/qoimeks-migration-readiness.md row G19, design docs/design/platform-maintenance.md sections 1.2, 8 and 10 (slice 4 "the reporter's own report screen remains part B").
@@ -56989,7 +57016,8 @@ requirements:
   - id: REQ-867
     title: "Qoimeks parity G16 part 1: the PWA entry file names its scripts with ?v=<build sha> next to the no-cache rule, and the hosting runbook gives the install and update steps on iPhone and Android"
     owner: MOBILE-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 50548fe36
     stage: S9
     gh: 4583
     # Source: task T-2036 (owner decision via PM 2026-11-16, "support old Qoimeks functionality, not less but possibly more"); docs/status/qoimeks-migration-readiness.md section 1.2 rows G16 and G17; Qoimeks-team/project/client1-inventory.md section 8 items 9 and 11 and the Android and APK lines of sections 0-1, and Qoimeks/README.md "Release build" and "Update check in the app" (outside the worktree; the passages are copied into state/tasks/T-2036/sources.md). Files read on origin/main 6e7c4bbaa: docs/runbooks/mobile-web-pwa-hosting.md ("Headers and why": Cache-Control no-cache on every file, no service worker, names not content-hashed), scripts/pwa_web_package.sh (build-info.json, SHA256SUMS, .gz/.br, tar), scripts/pwa_web_build.sh, scripts/pwa_web_verify.sh, apps/mobile/web/index.html (script src flutter_bootstrap.js, zxing/zxing-reader.iife.js, zxing/zxing-config.js; link manifest.json, favicon.png, icons/apple-touch-icon.png), apps/mobile/web/flutter_bootstrap.js, deploy/nginx/letflow-pwa-web.conf.example, test/letflow/pwa_web_hosting_test.exs (P1-P6, N1, N2, N3), docs/runbooks/pwa-client-test/script.en.md step 1 (Safari, Share, "Add to Home Screen"), docs/mobile/pwa-parity.md. Written by the business analyst (T-2036) 2026-11-16. Not yet validated.
@@ -57024,7 +57052,8 @@ requirements:
   - id: REQ-868
     title: "Qoimeks parity G16 part 2: signed Android release build (APK and AAB) from a script that never signs with the debug key, release manifest latest.json, and an Android release and distribution runbook"
     owner: MOBILE-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: b8a8285de
     stage: S9
     gh: 4582
     # Source: task T-2036, as REQ-867. Qoimeks behaviour copied from Qoimeks/README.md "Release build" (scripts/release-android.sh, key.properties, version guard, latest.json fields) and client1-inventory.md (published APK 0.1.2, "APK self-update banner yes (APK 0.1.2, manifest minVersionCode 2)", APK download page), both in state/tasks/T-2036/sources.md. Files read on origin/main 6e7c4bbaa: apps/mobile/android/app/build.gradle.kts (release buildType signs with signingConfigs.getByName("debug"); versionCode/versionName from flutter; manifestPlaceholders platformHost from -Pplatform-host), apps/mobile/android/.gitignore (key.properties, **/*.keystore, **/*.jks), apps/mobile/pubspec.yaml (version 1.0.0+1), apps/mobile/lib/api/api_client.dart (String.fromEnvironment LETFLOW_API_BASE_URL), apps/mobile/lib/bootstrap/navigation_bootstrap.dart (kPlatformHost from LETFLOW_PLATFORM_HOST), .github/workflows/ci.yml mobile job (flutter build apk --debug only), test/letflow/pwa_web_hosting_test.exs (pattern for script tests with a tmp_dir), scripts/ci_changed_paths.sh (scripts/.*\.sh$ and docs/runbooks/ are backend paths). grep -rn "apksigner\|appbundle\|assembleRelease" .github/workflows scripts: no hit. ls docs/runbooks | grep -i android: no hit. Written by the business analyst (T-2036) 2026-11-16. Not yet validated.
@@ -57111,7 +57140,8 @@ requirements:
   - id: REQ-865
     title: "Qoimeks parity G11 part 1: module stock answers the whole current stock as one xlsx workbook in the Qoimeks import layout, one row per item and place with the usual place first, that reads back by the Qoimeks import rules"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-23: merged: 30a219db0; not built: AC3 and AC4 - the second place of an item is not in the workbook at all: column G is always empty (the AC's row expects G=RK2 for Z-1), so the round trip yields Z-1 second place LA1 instead of RK2. Reason on the trunk: the G3 change merged before this build (#4621) gives the catalog item one default location and no second-place field, so there is no second place to write (the PR body of #4640 says so: "column G (second place) stays empty, because main has no second-place field"). Every other line of REQ-865 is built and proved.
     stage: S7
     gh: 4579
     # Source: task T-2032 (operator; owner decision 2026-11-16 via the PM, quoted in the task text: "Do whatever needed to support old Qoimeks functionality (not less but possible more)"; "The export must round-trip into the import. Depends on G3 for the second place."). Read on origin/main 6e7c4bbaa: docs/status/qoimeks-migration-readiness.md section 1.2 rows G3, G10, G11 (G11: ".xlsx in the import layout: Артикул, Номенклатура, Конечный остаток, Зона, Стеллаж, Полка, Второе место, Место, Ед. изм., «Коды / Codes»"; "The balances xlsx export has its own columns"); REQ-841 (pending, gh 4555: stock_item_place with catalog_item_id, usual_location_id, second_location_id); lib/letflow/modules/stock/router.ex (authz_get "/balances", StockRead, format=xlsx one page per file, params/2 refuses unknown keys with invalid_filter, send_xlsx/3, "Opening needs a tenant-wide reader: any other principal is 404"); lib/letflow/modules/stock/xlsx_export.ex (quantity cell rule: a number cell only with at most 15 significant digits, text cells never formulas); lib/letflow/modules/stock/count_sheet.ex (read_book/4: the first balance page is read at :latest and fixes the cutoff N, later pages at N; @balance_page 200; full_reader/2 accepts only scope :all; the :stock_count_max_lines seam that can only lower a cap); lib/letflow/documents/xlsx_style.ex (bold, frozen header row); lib/letflow/data_export.ex (moduledoc: "Each dataset is capped at 10,000 rows"); lib/letflow/modules/catalog_items/catalog_items.ex (list_active/1, lookup/2); lib/letflow/modules/locations/locations.ex (lookup/2); lib/letflow/modules/codes/codes.ex (codes_for/3: codes with an open assignment to a target, ordered by value); lib/letflow/modules/codes/writes.ex (@targets location_node catalog_item catalog_lot); priv/modules/catalog_items/entity_definitions/catalog_item.json (code, name, base_uom_id, kind material or service, active) and catalog_uom.json (code, name); lib/letflow/identity/tenant_timezone.ex (of/1, today/1); docs/roles.md (StockRead held by TENANT_ADMIN, PLATFORM_ADMIN and STOREKEEPER; TASK_WORKER holds no stock atom); test/letflow/modules/stock/router_test.exs (T-R-SC scoped reader tests). Qoimeks, read only, outside this repository (extract copied to the task folder state/tasks/T-2032/sources/qoimeks-export-extract.md): Qoimeks-team/product/server/internal/importer/export.go (Write), export_test.go (TestWriteThenParse), importer.go (column layout, altShape, parse), internal/store/stock.go (Stock: every active SKU), internal/api/web.go (GET /api/stock/export, sheet "Остатки <day>", file "stock-<day>.xlsx"). Written by the business analyst (T-2032) 2026-11-16. Not yet validated.
@@ -57193,7 +57223,8 @@ requirements:
   - id: REQ-866
     title: "Qoimeks parity G11 part 2: the web stock Balances screen downloads the whole-stock workbook in the Qoimeks import layout, with its refusals shown in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: e2d4c6c30
     stage: S7
     gh: 4578
     # Source: task T-2032 (see REQ-865). Read on origin/main 6e7c4bbaa: web/src/modules/stock/register/BalancesPage.tsx (REQ-724; onExport with stockApi.balancesXlsx and saveBlob(blob, 'stock-balances.xlsx'), the exportFailed banner, the exportHint caption when more pages exist); web/src/modules/stock/register/stock.api.ts (balancesXlsx through client.getBlob); web/src/api/client.ts (getBlob returns blob, contentType, contentDisposition, headers); web/src/modules/stock/stockMessages.ts (stock.balances.export, stock.balances.exportFailed). Qoimeks, read only: the web page downloads the stock workbook from GET /api/stock/export (server/internal/api/web.go; extract in state/tasks/T-2032/sources/qoimeks-export-extract.md). Written by the business analyst (T-2032) 2026-11-16. Not yet validated.
@@ -57220,7 +57251,8 @@ requirements:
   - id: REQ-880
     title: "Qoimeks parity §8.10 part 1: the rehearsal runbook carries the Qoimeks move rules as a check list (copy, one transaction per file, check-only first, write freeze, ANALYZE, counts and hashes, rollback) and the minimum master data calls of a fresh company"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 0d239df9d
     stage: S7
     gh: 4594
     # Source: task T-2039 (operator; Qoimeks Client 1 migration, owner decision 2026-11-16 relayed by the PM, "Do whatever needed to support old Qoimeks functionality, not less but possible more"). Read: Qoimeks-team/project/client1-inventory.md section 8 items 9 and 10 (read only; copy in state/tasks/T-2039/sources/client1-inventory-s8.md), ai-dala-portfolio/proposals/qoimeks-migration-plan.md phase P7 (copy in state/tasks/T-2039/sources/), Qoimeks features-to-port.md line on MAINTENANCE_MODE (copy in state/tasks/T-2039/sources/features-to-port-s9.md), the C17 rehearsal record state/rehearsals/c17-four-eyes.md (copy in state/tasks/T-2039/sources/c17-four-eyes.md). On origin/main 1520cf186: docs/status/qoimeks-migration-readiness.md sections 2.3 to 2.6, docs/runbooks/qoimeks-rehearsal.md, scripts/pilot/qoimeks_compare.sh, scripts/pilot/qoimeks_balances_compare.py, lib/letflow/routers/entities/record_import.ex (check_atomic, "the whole file in one transaction"), lib/letflow/modules/router_kit.ex (with_request, required idempotency_key), lib/letflow/modules/org/masters.ex (@company_create_keys, @site_create_keys), lib/letflow/modules/org/import.ex (org_employee full_name), lib/letflow/entities/managed_types.ex (check_tenant_write), lib/letflow/modules/stock/documents/shape.ex (quantity_text accepts only a text), lib/letflow/modules/stock/documents/opening_checks.ex (not_linked), test/letflow/pilot_rollout_runbook_test.exs (precedent of a runbook text test). Written by the business analyst (T-2039) 2026-11-16. Not yet validated.
@@ -57268,7 +57300,8 @@ requirements:
   - id: REQ-881
     title: "Qoimeks parity §8.10 part 2: a master data compare tool that prints one hash per table (places, units, items) for the Qoimeks extract and for the Letflow records export, with the differences by code"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 14e44103b
     stage: S7
     gh: 4593
     # Source: task T-2039, as REQ-880. Read on origin/main 1520cf186: scripts/pilot/qoimeks_balances_compare.py (offline, stdlib only, sha256 HASH per side over sorted lines, exit 0/1/2), test/scripts/qoimeks_balances_compare_test.exs (BC-1 to BC-7), scripts/pilot/qoimeks_convert.py (read_csv: utf-8-sig, comma or semicolon, --mapping, cells stripped; NEEDED columns; uom code and name are the unit text, emit of 02-uoms.xlsx), lib/letflow/routers/entities.ex (run_export and export_record_map: the JSON export body is records with record_id, field_values and deleted, plus next_cursor), lib/letflow/api/pagination.ex (@max_page_size 200), lib/letflow/modules/locations/import.ex (@required code name node_kind), scripts/ci_changed_paths.sh (BACKEND_PATHS_RE lists scripts/pilot/qoimeks_balances_compare.py by name), test/letflow/ci_backend_path_filter_test.exs. Written by the business analyst (T-2039) 2026-11-16. Not yet validated.
@@ -57557,7 +57590,8 @@ requirements:
   - id: REQ-884
     title: "Qoimeks parity G8 part 3: module stock checks a Qoimeks-layout balances workbook against the stock of one org unit, normalising look-alike letters and decimal commas, with Russian per-row warnings, and writes nothing"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 707a31e9c
     stage: S7
     gh: 4607
     # Source: task T-2030 (row G8). Read on origin/main b074d5c71: docs/status/qoimeks-migration-readiness.md (section 1.2 rows G8, G9, G11), REQ-865 (pending, gh 4579: the Qoimeks layout, columns A to J, the place pattern, H when D to F are empty, the 10,000-row cap, "For the G8 import (task T-2030)"), lib/letflow/plugs/xlsx_body_parser.ex (parse/5 clauses per path, 2 MiB pipeline length), lib/letflow/plugs/api_pipeline.ex (Plug.Parsers length 2_097_152), lib/letflow/entities/xlsx_import.ex (first worksheet only, 25 MiB inflate limit, no DOCTYPE, numbers as plain decimal text), lib/letflow/ledger.ex (defdelegate balances/4 to Letflow.Ledger.Read), lib/letflow/modules/stock/router.ex (authz_get "/balances", :StockRead), lib/letflow/modules/catalog_items/catalog_items.ex (catalog_item unique code, base_uom_id, tracking_policy none, lot, serial, expiry). Qoimeks source copied to state/tasks/T-2030/sources/qoimeks-import-extract.md (importer.go: lookalikes, letter, quantity, parse and its warn texts; store/import.go: PostBalances).
@@ -57665,7 +57699,8 @@ requirements:
   - id: REQ-885
     title: "Qoimeks parity G8 part 4: 'Записать остатки из файла', module stock loads a checked balances workbook and turns its differences into one quick count document whose posting sets each balance to the file"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-23: merged: 33ba4fc09 (3813d4b82 later moved the route to its own permission); not built: AC2 and AC9 - the STOREKEEPER named in AC2 cannot load the workbook and the permission is not the one AC9 names. The route is gated by the new permission StockWorkbookApply, which the role grants give to TENANT_ADMIN and PLATFORM_ADMIN but not to STOREKEEPER, so the storekeeper's load answers 403 instead of the 201 of AC2 (test/letflow/modules/stock/stock_workbook_apply_test.exs::QWA-1 asserts exactly that: "STOREKEEPER holds StockQuickCount (T-2239) but NOT StockWorkbookApply: the Excel load is an administrator function"). Cause: a later owner decision (PM decision T-2222 / T-2239, PR #4799, 2026-11-19) took the Excel load away from the storekeeper; the REQ-885 build commit 33ba4fc09 itself used StockQuickCount and satisfied AC2 and AC9 as written. Every other line of REQ-885 is built and proved.
     stage: S7
     gh: 4606
     # Source: task T-2030 (row G8: "optional 'Записать остатки из файла' turns differences into count adjustments (uses G5)"). Read on origin/main b074d5c71: REQ-853 (pending, gh 4565: expected_on_hand, balance_changed), REQ-854 (pending, gh 4564: kind quick_count, document type stock_quick_count, POST /quick-counts, StockQuickCount, process stock_quick_count, cause count_set, quick_count_stale, count_in_progress, "Not in this part ... several lines per quick count and the 'balances from the file as adjustments' import (row G8, sibling task T-2030)"), lib/letflow/modules/stock/documents/shape.ex (@max_lines 1000), lib/letflow/ledger/validate.ex (@max_legs 2000), lib/letflow/modules/stock/stock.ex (role_grants STOREKEEPER, version "0.17.0"). Qoimeks source copied to state/tasks/T-2030/sources/qoimeks-import-extract.md (api/import.go: apply; store/import.go: PostBalances, ImportRecord; migrations 003 and 004).
@@ -57722,7 +57757,8 @@ requirements:
   - id: REQ-886
     title: "Qoimeks parity G8 part 5: module stock lists the balances workbook loads newest first and cancels one with a reason, which cancels the document before approval or starts the reversal of its posting after it"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 4a75ca01e
     stage: S7
     gh: 4605
     # Source: task T-2030 (row G8: "an import can be cancelled and reverses its balance changes (by reversals)"). Read on origin/main b074d5c71: lib/letflow/modules/stock/router.ex (authz_post "/documents/:id/reverse" and "/documents/:id/cancel", both :StockReverse), lib/letflow/modules/stock/stock.ex (role_grants STOREKEEPER holds StockReverse), REQ-854 (pending: reversal of a posted quick count, guard location_frozen), REQ-833 (pending, gh 4554: negative balances). Qoimeks source copied to state/tasks/T-2030/sources/qoimeks-import-extract.md (api/import.go importHistory and cancelImport; store/import.go Imports(ctx, 50) and CancelImport: reverses every movement of the import not yet reversed, newest first, "this import has no balance changes left to cancel").
@@ -57781,7 +57817,8 @@ requirements:
   - id: REQ-887
     title: "Qoimeks parity G8 part 6: web screen 'Загрузка остатков из Excel' of the stock module, check a workbook, show the Russian remarks and the differences, write the balances from the file, list the loads and cancel one, in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: d74fc3da9, ce467189a, 37a51004f, 3813d4b82, b98d46862
     stage: S7
     gh: 4604
     # Source: task T-2030 (row G8). Read on origin/main b074d5c71: web/src/modules/stock/stockRoutes.tsx (admin/stock/balances and the other stock routes), web/src/modules/stock/register/BalancesPage.tsx, web/src/modules/stock/register/stockPickers.ts (usePickerOptions), web/src/modules/stock/stockPermissions.ts, web/src/modules/stock/stockMessages.ts, web/src/pages/admin/import/MasterDataImportPage.tsx (check then load phases, the pattern to follow).
@@ -58072,7 +58109,8 @@ requirements:
   - id: REQ-893
     title: "CMMS slice 1 part 1: module maintenance skeleton behind a release flag that is off by default, with the work request and work order record types linked to one asset card and the document types WR and WO, no permission and no role grant"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 0371769f3
     stage: S7
     gh: 4807
     # Source: task T-2280 (PM go 2026-11-19, D-162) and docs/cmms/scope-draft.md (sections 3, 4, 7 slice 1, 8, 9), read on origin/main 7c38eeabe. Code read there: lib/letflow/modules/mes_core/mes_core.ex (an empty module shell, the skeleton precedent), lib/letflow/modules/assets/assets.ex (depends_on, @document_types with numbering_scope :year and number_pad 6, scope_declarations {:column, "org_unit_id"} for assets_card, on_install calling Letflow.Documents.register_type/3), lib/letflow/modules/codes/codes.ex (on_install through Letflow.Modules.EntityActivation), lib/letflow/modules/installs.ex (install/3, {:error, :unknown_module}), lib/letflow/routers/tenant_modules.ex (unknown_module -> 404), lib/letflow/documents.ex (register_type/3, number_label/3), lib/letflow/modules/read_api.ex (lookup/3), config/config.exs (:modules list, flags such as :modules_uninstall_enabled false), docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D7 (a new module atom adds only the PLATFORM_ADMIN and TENANT_ADMIN rows; a role_grants widening is refused until per-tenant grant snapshots exist), docs/design/per-tenant-grant-snapshots.md, docs/roles.md, test/letflow/modules/mes_core/registration_test.exs.
@@ -58168,7 +58206,8 @@ requirements:
   - id: REQ-894
     title: "CMMS slice 1 part 2: module maintenance work requests: report a fault on one asset card with a text and an urgency, numbered WR, list, read and reject, held only by the two administrator catch-alls"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 1043431a6
     stage: S7
     gh: 4806
     # Source: task T-2280 and docs/cmms/scope-draft.md (sections 1, 2, 4, 7 slice 1), read on origin/main 7c38eeabe. Code read there: lib/letflow/modules/read_api.ex (lookup/3 answers {:error, :not_found} for an unknown, malformed or other tenant's id), lib/letflow/modules/assets/card_photos.ex (the tenant-wide guard, a scoped or API principal answered with the same 404), lib/letflow/modules/stock/count_differences.ex (Documents.create_draft then Documents.issue then Documents.issued_summary), lib/letflow/documents.ex (create_draft/3, issue/2), lib/letflow/api/error.ex (idempotency_key_reuse), lib/letflow/api/pagination.ex (max page size 200), REQ-750 (the idempotency rule of the asset card routes), docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D7.1, priv/permission_matrix/effective.golden.
@@ -58219,7 +58258,8 @@ requirements:
   - id: REQ-895
     title: "CMMS slice 1 part 3: photos on a work request, added while it is new and shown to readers, through the shared attachment service"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 8adfde541
     stage: S7
     gh: 4805
     # Source: task T-2280 (reuse photos and attachments) and docs/cmms/scope-draft.md (sections 3 and 6), read on origin/main 7c38eeabe. Code read there: lib/letflow/attachments/owners.ex (the owner-kind registry: purposes, max per owner, main rule; assets_card has photo max 10 main true), lib/letflow/attachments.ex (add/4, list/3, content/4), lib/letflow/modules/assets/card_photos.ex (multipart original, optional thumbnail and caption; the refusal classes 422, 409, 429, 503, 404 and the byte response headers nosniff, inline, cache-control private max-age=86400), docs/design/photos.md.
@@ -58252,7 +58292,8 @@ requirements:
   - id: REQ-896
     title: "CMMS slice 1 part 4: module maintenance work orders for one asset card, made from a work request or directly, numbered WO, assigned to a person through a process task with the task_assigned mail, with the status open, in work, done or closed read from that process"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 1e5df2ad9
     stage: S7
     gh: 4804
     # Source: task T-2280 (reuse the process engine for the life and the task_assigned mail) and docs/cmms/scope-draft.md (section 4 and slice 1), read on origin/main 7c38eeabe. Code read there: priv/modules/assets/generate_pack.exs (pack process definitions with HUMAN_TASK nodes and a role label), lib/letflow/modules/assets/documents/posting.ex (Letflow.Engine.create/2 from a module; lazy activation ensure_active/3, 409 definition_not_active), lib/letflow/engine/task_activation.ex (resolve_assignee/1: a task is routed to the node's role label), lib/letflow/tasks.ex (reassign_task/3 with actor_id, TasksReassignRouted; notify_assigned after the commit calls Letflow.Notifications.after_assignment/3 and the bell; authorize_completion/3: a task addressed to a USER is completed only by that user, else assigned_to_other_user), lib/letflow/routers/tasks.ex (403 'task is assigned to a different user'), lib/letflow/routers/instances.ex (GET /instances/:id answers variables), docs/roles.md (TASK_WORKER completes own tasks and reads the instances of its tasks), lib/letflow/routers/identity.ex (GET /users, policy key UsersManage).
@@ -58316,7 +58357,8 @@ requirements:
   - id: REQ-914
     title: "CMMS preventive plan M-6 part 1 (backend): equipment class with work types and periods, the card-to-class link with per-card exceptions, the order fields type, plan and planned date, and the company setting combine_mode absorb or add_up (BP-MAINTENANCE-24, BP-MAINTENANCE-25)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: a30d35b6f, 72bb2a4cb, 69227f749
     stage: S7
     gh: 5921
     # Source: task T-4226 design (state/tasks/T-4226/design.md), read on origin/main 305828443. The web half (classes screen, card section, order columns, combine-mode choice) is part 2 and is queued as its own task.
@@ -58344,7 +58386,8 @@ requirements:
   - id: REQ-916
     title: "CMMS preventive plan M-7 B (backend): the plan engine makes one order per due period of a class plan, with caps, the combine mode and the last-period rule after a long stop; pause, resume and end (BP-MAINTENANCE-26)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: bb53001c4
     stage: S7
     gh: 5920
     # Source: task T-4227 design (state/tasks/T-4227/design.md), read on origin/main a30d35b6f. The daily sweep is M-7 C (BP-MAINTENANCE-27); the screens are part 2.
@@ -58375,7 +58418,8 @@ requirements:
   - id: REQ-922
     title: "CMMS preventive plan M-7 C (backend): the daily sweep makes the due orders of the class plans as the system, behind a flag off by default (BP-MAINTENANCE-27)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 82e24305b
     stage: S7
     gh: 5919
     # Source: task T-4228 design (state/tasks/T-4228/design.md), read on origin/main bb53001c4.
@@ -58426,7 +58470,8 @@ requirements:
   - id: REQ-924
     title: "CMMS preventive plan M-9 (backend): the planner moves a due date, this date only by default, the series on request, one audit row (BP-MAINTENANCE-29)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 6de37d4c1
     stage: S7
     gh: 5917
     # Source: task T-4230 design (state/tasks/T-4230/design.md), read on origin/main 16e3c8d30. Part 1: the screen (date picker on the order page and the card plan section) is part 2 and is not in this entry.
@@ -58450,7 +58495,8 @@ requirements:
   - id: REQ-925
     title: "CMMS preventive plan M-10 (backend part): the read-only calendar of due work: GET /plans/due and the planned-date and plan filters of the order list (BP-MAINTENANCE-30)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 08af613f1
     stage: S7
     gh: 5915
     # Source: task T-4231 design (state/tasks/T-4231/design.md), read on origin/main 6de37d4c1. Part 1 is the backend; the shared calendar component and the page (design section 5) are part 2 and are not in this entry.
@@ -58473,7 +58519,8 @@ requirements:
   - id: REQ-897
     title: "CMMS slice 1 part 5: the work order keeps what was done: completing the work task stores the work done text and who and when, completing the close task stores who closed it and when, and a closed order is not changed"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 9e7aaeefd
     stage: S7
     gh: 4803
     # Source: task T-2280 (what a closed order keeps) and docs/cmms/scope-draft.md section 4 ("A closed order is not edited; a correction is a new order"), read on origin/main 7c38eeabe. Code read there: lib/letflow/modules/write_handler_spec.ex (the optional key updates: the fields of a target type a handler may change through Letflow.Entities.HandlerWrites.update/3), lib/letflow/entities/handler_writes.ex (update/3), lib/letflow/definitions/module_writes.ex (module_writes lines on a HUMAN_TASK; only posting lines carry a run-time permission), priv/modules/assets/generate_pack.exs (a HUMAN_TASK node with a module_writes line).
@@ -58508,7 +58555,8 @@ requirements:
   - id: REQ-898
     title: "CMMS slice 1 part 6: web screens of module maintenance for work requests: Report a problem from the asset card, the new request form with photos, the request list and the request page with Reject"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 6e6c35f7c
     stage: S7
     gh: 4802
     # Source: task T-2280 (report a fault on one asset card) and docs/cmms/scope-draft.md (sections 1, 6, 7 slice 1), read on origin/main 7c38eeabe. Code read there: web/src/modules/registry.ts (REGISTERED_MODULES; each module's routes wrapped in ModuleGuard, an uninstalled module renders NotFoundPage), web/src/modules/types.ts (ModuleNavItem.permission, an atom of /me/access), web/src/modules/assets/cardActions.ts (CARD_ACTIONS; an action of another module sets href instead of kind), web/src/modules/assets/assetsRoutes.tsx (admin/ paths guarded by a permission), web/src/modules/codes/ (a small module folder: api, IntlProvider, messages, permissions, query keys, routes, shell).
@@ -58547,7 +58595,8 @@ requirements:
   - id: REQ-899
     title: "CMMS slice 1 part 7: web screens of module maintenance for work orders: the order form from a request or direct, the order list and page with Assign, and My work orders for the assigned person built on the task inbox"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 83091bd6f
     stage: S7
     gh: 4801
     # Source: task T-2280 (a My work orders list on the web for the assigned person) and docs/cmms/scope-draft.md (sections 4 and 6), read on origin/main 7c38eeabe. Code read there: web/src/router.tsx (the tasks path, TaskInboxPage), web/src/api/tasks.ts (the task client), lib/letflow/routers/tasks.ex (task_list_item_map: id, instance_id, node_id, node_name, status, assignee_type, assignee_ref), lib/letflow/routers/instances.ex (GET /instances/:id answers variables), lib/letflow/api/pagination.ex (max page size 200), web/src/api/identity.ts (GET /identity/users), lib/letflow/routers/identity.ex (GET /users, policy key UsersManage), web/src/modules/registry.ts.
@@ -58586,7 +58635,8 @@ requirements:
   - id: REQ-900
     title: "CMMS slice 1 part 8: My work orders on the phone app and its PWA for the assigned person, built on the task inbox, opening the existing task screen to report the work done"
     owner: MOBILE-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: b7df4358d
     stage: S9
     gh: 4800
     # Source: task T-2280 (a My work orders list on the phone, PWA) and docs/cmms/scope-draft.md section 6, read on origin/main 7c38eeabe. Code read there: docs/mobile/pwa-parity.md (the PWA is the web build of the same Flutter code in apps/mobile), apps/mobile/lib/features/module_manifest.json (features codes and stock), apps/mobile/lib/features/features.dart, apps/mobile/lib/features/stock/stock_routes.dart (a feature's GoRoute list), apps/mobile/lib/renderers/task/task.dart (the generic task inbox on GET /api/v1/tasks/inbox and the task screen), lib/letflow/routers/tasks.ex (task_list_item_map), lib/letflow/routers/instances.ex (GET /instances/:id answers variables).
@@ -58617,7 +58667,8 @@ requirements:
   - id: REQ-901
     title: "Ledger slice L7 part 2a: a module write handler that posts to a ledger may refuse with a typed code from a closed platform list (record_version_conflict, master_inactive), released only to a completer who holds the posting authority (decision 0073 D6, ledger note 12.2)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 2e0325866
     stage: S7
     gh: 4821
     # Source: task T-2308 (PM 2026-11-19, pilot gate rule: L7 is done only when BOTH parts are done). Files read on origin/main 1faffef80: docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D6, D-P, Consequences rows PILOT GATE and L7, sections "Amended by REQ-829" and "Amended by REQ-832"); lib/letflow/design/gh2657-wms-stock-ledger-core.md sections 7.1 (via 12.2), 9.4, 9.5, 12.1, 12.2, 14.6, 17; requirement REQ-832 (gh 4535, its OUT OF SCOPE list); lib/letflow/entities/handler_context.ex (the handler contract); lib/letflow/entities/handler_writes.ex (call_handler/5); lib/letflow/entities/step_writes.ex (interpret_line of :handler_invalid_arguments and :handler_shape); lib/letflow/api/response.ex (entity_write_refused/3, entity_write_status/1); lib/letflow/routers/tasks.ex (handle_complete_result); lib/letflow/ledger/codes.ex (@other_reserved, reserved/0); lib/letflow/ledger/handler_post.ex and lib/letflow/ledger/authority.ex (check/1, check_with_read/1); test/letflow/engine/module_write_failure_codes_test.exs; test/letflow/ledger/codes_test.exs; test/support/modules/fixture_ledger_post.
@@ -58663,7 +58714,8 @@ requirements:
   - id: REQ-902
     title: "Ledger slice L7 part 2b: read facade for the versioned documents of the handler's own module: HandlerWrites.read_document_version/3 reads one version of one document by id and number, no lock, no write (decision 0073 D6, ledger note 14.6)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: d37289180
     stage: S7
     gh: 4820
     # Source: task T-2308. Files read on origin/main 1faffef80: requirement REQ-829 (gh 4527) and its build lib/letflow/entities/handler_writes.ex (read/3, active?/3, check_readable/2, the dry mode); lib/letflow/modules/write_handler_spec.ex (optional keys posts_ledger, updates, reads); lib/letflow/modules/catalog.ex (write_handler/2, rule 10); lib/letflow/modules/manifest_hash.ex; lib/letflow/documents.ex (moduledoc: tenant from prefix only, no permission check, the first caller owns permission; issued_summary/2; verify_binding/4); lib/letflow/documents/document.ex (table documents: type_key, issuing_org_unit_id, current_version); lib/letflow/documents/document_version.ex (table document_versions: version_no, status draft/issued/superseded/cancelled/discarded, content, content_hash); lib/letflow/documents/document_type.ex (owner_module); lib/letflow/modules/stock/stock.ex (document types registered with owner_module stock); lib/letflow/modules/stock/documents/posting.ex (issued/2, the read-side posting_check); docs/migration/decisions/0073-domain-neutral-ledger-primitive.md section "Amended by REQ-829"; lib/letflow/design/gh2657-wms-stock-ledger-core.md section 14.6; test/letflow/entities/handler_writes_read_test.exs; test/letflow/entities/handler_writes_callers_test.exs (H4); test/letflow/entities/module_write_owner_path_test.exs; test/letflow/entities/ledger_boundaries_test.exs (T-SC-4e); test/letflow/modules/org/runbook_test.exs and test/letflow/modules/catalog_items/runbook_test.exs (line pins on handler_writes.ex).
@@ -58712,7 +58764,8 @@ requirements:
   - id: REQ-903
     title: "Ledger slice L7 part 2c: expected_document_version at posting: the stock handler post_document refuses with record_version_conflict a posting that is not the issued current version of its document or whose content differs from it (binding gap prevented, not only detected; decision 0073 D6, 0078 D5)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 1b05e0a03
     stage: S7
     gh: 4819
     # Source: task T-2308. Files read on origin/main 1faffef80: docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D6, Consequences rows PILOT GATE and L7, "Amended by REQ-832"); docs/migration/decisions/0078-assets-operations-accounting-time-and-integrity.md D5 (binding by workflow order and by detection until L7); requirement REQ-713 (gh 3748: description "Binding gap, stated not hidden", criteria 5, 6 and 8, open questions 1 and 2); requirement REQ-832 (gh 4535); lib/letflow/design/gh2657-wms-stock-ledger-core.md sections 9.4 and 13 (row DEFERRED, T-VER-1); lib/letflow/modules/stock/handlers.ex (post_document, run/5, valid_args?/2, check_masters); lib/letflow/modules/stock/stock.ex (write_handlers, version 0.22.0 on origin/main); lib/letflow/modules/stock/documents/posting.ex (start_post/4: variables document_id, document_type, version_no, org_unit_id, mark, posting; post_command/3: client_op_id is the issued version id, client_event_time the header event_time, write_off reason_code; expected_legs/2 and expected_from/2; legs_match?/2; cancel/5 and withdraw_post/3); lib/letflow/modules/stock/documents/kinds.ex (eight kinds, causes/1, sides/2); lib/letflow/modules/stock/documents.ex (view org_unit_id is documents.issuing_org_unit_id); docs/runbooks/wms-foundation.md items 1 and 18; test/letflow/modules/stock/posting_test.exs; test/letflow/modules/stock/master_posting_test.exs.
@@ -58776,7 +58829,8 @@ requirements:
   - id: REQ-904
     title: "Ledger slice L7 part 2d: typed master_inactive at posting: a retired master on a stock-adding side is refused with 409 master_inactive instead of the untyped validation_failed; unknown ids stay validation_failed (decision 0073 note 9.5)"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-23: merged: ed1b5f4dc; not built: AC2's typo list (unknown uuid as sku, unit, lot and to location, a non-uuid sku, a location id given as sku, a lot of another item) has no proof of a 422 validation_failed with audit detail handler_invalid_arguments. The merged tree answers those with 409 record_version_conflict, because REQ-903 (commit 1b05e0a03, merged before REQ-904) binds the posting to the issued legs and refuses a changed master id before the master checks run. Only the soft-deleted-master cases (MI-TYP-1..4) and a count posting's unknown sku (test/letflow/modules/stock/count_posting_test.exs::M6-3) still answer 422 validation_failed.
     stage: S7
     gh: 4818
     # Source: task T-2308. Files read on origin/main 1faffef80: requirement REQ-832 (gh 4535, criteria 2, 3, 6 and 9, OUT OF SCOPE); lib/letflow/modules/stock/handlers.ex (moduledoc section "Master checks at posting", check_masters); lib/letflow/design/gh2657-wms-stock-ledger-core.md sections 9.5 and 12.2 (master_inactive, details keys from slot names); lib/letflow/design/gh2658-wms-stock-dimensions.md (master_inactive for a retired lot or owner on adding legs); docs/migration/decisions/0073-domain-neutral-ledger-primitive.md section "Amended by REQ-832"; lib/letflow/modules/locations/locations.ex (linked?/3 finds a link record by field values, not by id); lib/letflow/modules/stock/documents/checks.ex (not_linked at issue); test/letflow/modules/stock/master_posting_test.exs; docs/runbooks/wms-foundation.md item 1.
@@ -58810,7 +58864,8 @@ requirements:
   - id: REQ-905
     title: "Ledger slice L7 part 2e: tests of the stock posting binding: two concurrent posts of the same issued version give one ledger entry, and cross-tenant postings are refused without revealing the other tenant's document or master state"
     owner: TEST-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-23: 802f3c9fe
     stage: S7
     gh: 4817
     # Source: task T-2308 (PM: "then the cross-tenant and double-post tests"). Files read on origin/main 1faffef80: requirement REQ-713 (gh 3748, criterion 5: a second instance with the same variables gets the ledger's duplicate result and no second entry); lib/letflow/modules/stock/handlers.ex moduledoc (a second mark of the same kind for one document violates the unique constraint of the mark type, so the completion rolls back before any ledger write); requirement REQ-832 criterion 9 (a tenant B master in a tenant A posting); docs/agents/instructions/security-invariants.md (INV-1, INV-5, INV-10); test/letflow/modules/stock/posting_test.exs; test/support/platform_tenant_fixture.ex.
@@ -58837,7 +58892,8 @@ requirements:
   - id: REQ-906
     title: "Ledger slice L7 part 2f: the task screen shows a clear message for the two new posting refusals: the document changed or was cancelled after issue (record_version_conflict), a master was retired (master_inactive), in en, ru and kk"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: c5c90f91f
     stage: S7
     gh: 4816
     # Source: task T-2308. Files read on origin/main 1faffef80: web/src/pages/tasks/taskErrors.ts (taskErrorText: record_version_conflict is recognised only as a problem type of status 409; a plain entity write refusal body names the code in its error field, which today falls to the generic text; insufficient_stock and location_frozen are matched in the body text); web/src/pages/tasks/taskMessages.ts (errInsufficientStock, errConflict in en, ru and kk); web/src/pages/tasks/TaskDetail.tsx (uses taskErrorText); lib/letflow/api/response.ex (entity_write_refused/3: body error and line_index, no problem type).
@@ -58863,7 +58919,8 @@ requirements:
   - id: REQ-907
     title: "Old Qoimeks client compatibility part 1: the old address serves its calls also under the /api path segment the real old app uses (/qoimeks/<slug>/api/catalog and the four others)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 586e16af2
     stage: S7
     gh: 4897
     # Source: task T-2374 (PM 2026-11-20, go gate "real old client compatibility"). Real-client run of the Qoimeks team against qoimeks-qa2, 2026-11-20 (web build 0.1.2, the production APK version): the first call GET <base>/api/catalog answered 404 and the app stopped on the catalog screen. Qoimeks mobile/lib/api.dart at Qoimeks commit 01e8780: every call is base + "/api/..." (catalog, balances, movements, reverse, voice, codes, feedback). Copies of both in the task folder state/tasks/T-2374/sources/. Letflow files read on origin/main c771ff74e: lib/letflow/router.ex (forward "/qoimeks/:tenant_slug"), lib/letflow/routers/shared_stock_access.ex (the five routes without /api; plug order AuthAttemptLimit, authenticate, match, dispatch), docs/migration/decisions/0091-shared-stock-access.md sections 6, 7, 11a, 11b. Analysis: docs/status/qoimeks-old-client-compat.md (this task).
@@ -58900,7 +58957,8 @@ requirements:
   - id: REQ-908
     title: "Old Qoimeks client compatibility part 2: the catalog and balances calls of the old address answer in the old app's shape (catalog object of skus and locations, balance rows with location_code and qty)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 13d595ba2
     stage: S7
     gh: 4896
     # Source: task T-2374 (PM 2026-11-20: "if the real client breaks on the response SHAPE, the shapes must follow the old app's, overriding kept our shapes"). Real-client run of the Qoimeks team, 2026-11-20, rows 2 and 9 (catalog is a flat list with no code and no places; balances have quantity and no location_code), and their message to T-2374: no screen survives a different shape. Qoimeks mobile/lib/api.dart (Sku.fromJson, Location.fromJson, Catalog, BalanceRow.fromJson) and server/internal/store/store.go (SKU, Location, Catalog with json keys skus and locations, Balance; catalog and places sorted by code, balances non-zero and sorted by place code), Qoimeks commit 01e8780; copies in state/tasks/T-2374/sources/. Letflow files read on origin/main c771ff74e: lib/letflow/modules/stock/old_app_reads.ex (catalog/1, balances/2), lib/letflow/modules/catalog.ex (old_app_catalog/1, old_app_balances/2), lib/letflow/shared_stock_access/int_ids.ex, lib/letflow/modules/locations/locations.ex (list_active/1, lookup/2), priv/modules/catalog_items/entity_definitions/catalog_item.json (code, name, base_uom_id, default_location_id), priv/modules/locations/entity_definitions/location_node.json (code, name, active).
@@ -58944,7 +59002,8 @@ requirements:
   - id: REQ-909
     title: "Old Qoimeks client compatibility part 3: movement rows of the old address in the old app's shape for the history list and the post and reverse answers (text id, old kind names, codes, unit, qty, balances after the movement)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: fb9090287
     stage: S7
     gh: 4895
     # Source: task T-2374 (PM 2026-11-20, shape rule as REQ-908). Real-client run of the Qoimeks team, 2026-11-20, rows 5, 8 and 10: a post that succeeded still ends in an app error, because the movement answer has an integer id, kind stock_receipt, quantity, and no sku_code, unit, location code or balances, and reverses is not returned. Qoimeks mobile/lib/api.dart Movement.fromJson (id read as String; sku_code, sku_name, unit, location_code, qty, operator as non-null values; balances as a required list) and server/internal/store/store.go (Movement json keys; the list query leaves balances empty; post and reverse answer the balance rows of that movement; Reverse copies the kind of the original and sets reverses), and server/internal/store/import.go line 281 (imported balances are kind adjustment), and server/internal/store/store.go Post and reverse with server/internal/api/api.go writeError (400 {error} texts "quantity must be positive", "already reversed", "a reversal cannot be reversed; post a new operation instead"; real-client run row 10), Qoimeks commit 01e8780; copies in state/tasks/T-2374/sources/ (qoimeks-store-post-reverse-errors.go.txt for the refusal texts). Letflow files read on origin/main c771ff74e: lib/letflow/modules/stock/old_app_reads.ex (build_rows/2, kind/1, movement/2, movements_of_document/2), lib/letflow/modules/stock/old_app_writes.ex (post_movement/5, the reverse, the 201 and 200 replay), lib/letflow/ledger.ex (balances/4 with {:posting_seq, n}).
@@ -59008,7 +59067,8 @@ requirements:
   - id: REQ-911
     title: "Old Qoimeks client compatibility part 4: the old address serves POST /api/voice over the existing voice draft and answers the old app's Draft (transcript, kind, skus, location, to_location, qty) with the old texts and source speech or llm on a failure, no count by voice"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 07ce0c6a5
     stage: S7
     gh: 4904
     # Source: task T-2383 (K9 of docs/status/qoimeks-old-client-compat.md section 5.3; PM GO 2026-11-20: the old app works unchanged at the old address, a thin layer only; refusals follow the OLD server's texts; D-150 pruning: no voice count phrase). Qoimeks commit 01e8780, copies in state/tasks/T-2383/sources/: server/internal/api/api.go (maxAudioBytes = 10 << 20 on the whole body; parseVoice: 503 {"error": "speech recognition is not configured on the server", "source": "speech"}, 400 {"error": "audio file is required (max 10 MB)"}, 400 {"error": "could not read audio"}, 502 {"error": "speech recognition failed", "source": "speech"}, 200 {transcript, skus: []} when speech works and no parser is set; draft: 422 {"error": "nothing was said"} for an empty text, 502 {"error": "could not understand the phrase", "source": "llm"}; DraftResponse json keys transcript, kind omitempty, skus, location omitempty, to_location omitempty, qty omitempty; resolve keeps only catalog-confirmed codes, best match first), mobile/lib/api.dart (Draft.fromJson: transcript, kind, skus as Sku rows, location and to_location as Location rows or null, qty as a number; ApiException.source; voice() sends the multipart fields lang and audio), mobile/lib/l10n.dart error() (source speech or llm is read before the status; 422 is the silence text; 502, 503 and 504 without a source are the network text), mobile/lib/voice.dart (phones record AAC in .m4a, the web build Opus in .webm), mobile/lib/operation_screen.dart _applyDraft (an absent kind, place or qty leaves the form field as it was). Letflow files read on origin/main 1717b330e: lib/letflow/modules/stock/voice_service.ex (draft_audio/2: allowed keys audio and lang, the refusals and their source extras, model_off/1 with notice llm_off), lib/letflow/modules/stock/voice_draft.ex (check/3: kinds receipt, issue, transfer, count and unknown; items as id, code, name; quantity as decimal text), lib/letflow/modules/stock/router.ex (POST /voice/draft under StockPost), lib/letflow/routers/shared_stock_access.ex (authenticate, accept, with_authorized, read_json with @max_body 8192, match _ 404), lib/letflow/router.ex (forward "/qoimeks/:tenant_slug", no Plug.Parsers before it), lib/letflow/modules/catalog.ex (old_app_* delegates), test/support/voice_doubles.ex (install!/1), docs/migration/decisions/0091-shared-stock-access.md sections 2, 7, 11a, 11b.
@@ -59088,7 +59148,8 @@ requirements:
   - id: REQ-910
     title: "Old Qoimeks client compatibility part 4: the old address answers the scan lookup GET /api/codes/lookup?code= over Codes resolve, read only, and finds an item by its legacy barcode loaded through the code imports"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 57a05bdfb
     stage: S7
     gh: 4902
     # Source: task T-2381 (PM GO 2026-11-20 for the old-client compatibility batch, task K7: "the scan to find GET /api/codes/lookup?code= (404 code_not_found means nothing found) over Letflow's Codes resolve (CodesRead, read only) at the old address"; Qoimeks team fact 2026-11-20 and PM confirmation the same day, both quoted in the task text: production Client 1 has only the LEGACY plain barcode column per item, set by the old Excel import column «Штрихкод», the codes API of Qoimeks migration 011 was never released to production, so the lookup MUST resolve that legacy barcode, with a test on an item whose barcode came from the import). Qoimeks repository at commit 01e8780, read only: mobile/lib/api.dart lookupCode (GET /api/codes/lookup?code=<encoded>, a 404 whose reason is code_not_found is "nothing found", any other error is rethrown) and CodeInfo.fromJson (reads object_type 'sku' or 'location', object_id int, object_code, object_name, code; copy in state/tasks/T-2374/sources/qoimeks-mobile-api.dart); server/internal/api/codes.go lookupCode (code = strings.TrimSpace of the query value; empty is 400 {"error": "code is required", "reason": "invalid_request"}; not found is codeError -> 404 {"error": "not found", "reason": "code_not_found", "code": <code>}; found is 200 with the Code row) and server/internal/store/codes.go LookupCode ("finds the object an active code points at. The match is case-sensitive"); extract in state/tasks/T-2381/sources/qoimeks-codes-lookup.go.txt. Letflow files read on origin/main 1717b330e: lib/letflow/routers/shared_stock_access.ex (routes, plug order, "any other method or path" 404 {"error": ...}, 403 scope_enforcement_active), lib/letflow/modules/codes/codes.ex (resolve/2: exact case-sensitive match on the live code_tag value, {:error, :not_found | :code_retired | :assignment_conflict}, ok map keys code_id, value, kind, status, target_type, target_id, assignment_id; storable?/1 refuses invalid UTF-8 and NUL), lib/letflow/modules/codes/router.ex (POST /resolve under CodesRead; render_resolve/4 answers 404 for a target type whose ScopeDeclaration.for_type/2 is not :tenant_wide), lib/letflow/modules/stock/old_app_reads.ex (catalog/1, barcode/2 over Codes.codes_for/3), lib/letflow/modules/catalog.ex (old_app_catalog/1 and the other old_app_* delegates), lib/letflow/shared_stock_access/int_ids.ex (assign/3, kinds :sku and :location), lib/letflow/modules/catalog_items/catalog_items.ex (lookup/2; scope_declarations catalog_item and catalog_lot :tenant_wide), lib/letflow/modules/locations/locations.ex (lookup/2; location_node :tenant_wide), priv/modules/catalog_items/entity_definitions/catalog_item.json (no barcode field; code, name, active), priv/modules/locations/entity_definitions/location_node.json (code, name, active), lib/letflow/modules/codes/import.ex (REQ-850, POST /api/v1/entities/records/code_tag/import, code received not_assigned) and lib/letflow/modules/codes/import_assignment.ex (REQ-851, POST /api/v1/entities/records/code_assignment/import, code_id holds the code VALUE, target_id the external id, assigns through assign_code/5), scripts/pilot/qoimeks_convert.py collect_codes (REQ-852: the items barcode column becomes a code of kind barcode with target catalog_item), docs/runbooks/qoimeks-rehearsal.md step 1 (barcode from Qoimeks «Штрихкод»), REQ-890 description ("Not in this part ... codes from a «Штрихкод» column"), docs/migration/decisions/0091-shared-stock-access.md sections 2 (closed list of three permissions), 7 (codes not served), 9 and 11a/11b, docs/status/qoimeks-old-client-compat.md sections 2 (row C7), 3 (row C7) and 5.3 (K7, K8). Written by the business analyst (T-2381) 2026-11-20. Not yet validated.
@@ -59179,7 +59240,8 @@ requirements:
   - id: REQ-912
     title: "Old Qoimeks client compatibility part 5a: the count at the old address (kind adjustment, 0 allowed, qty = the counted quantity) posts at once when the tenant's four-eyes switch for counts is OFF, with the old app's answer shape and the Russian 400 texts"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 0fee90799, 6cef62592
     stage: S7
     gh: 4908
     # Source: task T-2379 (K5 of docs/status/qoimeks-old-client-compat.md section 5.3), PM DECISION 2026-11-20 on K4 (option 1, the count follows the tenant's four-eyes switch for counts; the switch state for Client 1 is the owner's, O-006; the build supports both states), docs/uat/ba-decisions/T-2378.md (facts F1 to F11, sections 3.1, 5 and 9). Qoimeks server/internal/store/store.go Post (adjustment sets the balance to the sent quantity; 0 allowed only for adjustment; a negative quantity is 400 "quantity must be positive") and mobile/lib/l10n.dart error() (409 shows "already posted", 422 shows "Ничего не слышно. Повторите", any other status shows "Ошибка" and the server text), Qoimeks commit 01e8780, copies in state/tasks/T-2378/sources/ and state/tasks/T-2374/sources/ as quoted in section 11 of the T-2378 note. Letflow files read on origin/main 90ca90ac3: lib/letflow/modules/stock/old_app_writes.ex (kind/1 and @kinds, quantity/1, movement_hash/1, complete/5, undo/4, completion_refusal/1, refusal/1, employee/1, org_unit/2), lib/letflow/modules/stock/documents.ex (quick_count/4, quick_count_tx/5, other_rows_refusal!/4, with_book!/2), lib/letflow/modules/stock/documents/quick_count_shape.ex (required keys, reason codes, counted_quantity 0 allowed), lib/letflow/modules/stock/documents/quick_count_posting.ex (count_set, expected_on_hand, a count equal to the book has no leg), lib/letflow/modules/stock/documents/posting.ex (complete_submit/3 with empty output variables), lib/letflow/engine/separation_of_duties.ex (check/6, the credential == :oidc condition), lib/letflow/engine.ex (self_approved_audit_multi/3, action task.self_approved, note "self-approved, four-eyes off"), lib/letflow/engine/approval_rule_setting.ex (read/5), lib/letflow/modules/stock/stock.ex (count_set with post permission StockPost; error alias balance_changed to quick_count_stale and posting_held to location_frozen), lib/letflow/shared_stock_access.ex (may_post?/4 for StockPost and StockReverse), priv/modules/stock/generate_pack.exs (stock_quick_count: submit, then approve with distinct_from submit). The Russian wording follows the stock.qc.error.* ru texts of web/src/modules/stock/quickCount/quickCountMessages.ts (пересчёт, ведомость пересчёта).
@@ -59285,7 +59347,8 @@ requirements:
   - id: REQ-913
     title: "Old Qoimeks client compatibility part 5b: the count at the old address with the tenant's four-eyes switch for counts ON waits for one administrator in My Tasks, answers the Russian waiting text as a 400, and binds the client id to the waiting count"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 05986129d, 6cef62592
     stage: S7
     gh: 4907
     # Source: task T-2379 (K5 of docs/status/qoimeks-old-client-compat.md section 5.3), PM DECISION 2026-11-20 on K4 (option 1; the switch state for Client 1 is the owner's, O-006), docs/uat/ba-decisions/T-2378.md sections 3.2, 5 and 9 (F2 a count equal to the book starts no process; F6 approve tasks need StockApprove, held by the tenant administrator, not the storekeeper; F7 the old app shows any status other than 401, 409, 422, 0 and 502-504 as «Ошибка: <text>», and its 0.1.3 offline queue retries 401, 404, 408, 429 and 5xx). Letflow files read on origin/main 90ca90ac3: lib/letflow/modules/stock/old_app_writes.ex (bound/5 over ActionIdempotency.run_bound/5, stored/3), lib/letflow/modules/stock/documents.ex (quick_count/4), lib/letflow/modules/stock/documents/posting.ex (cancel/5: a quick_count may be cancelled while its task is pending, Kinds.withdrawable?/1), lib/letflow/modules/stock/documents/kinds.ex (@withdrawable includes quick_count), lib/letflow/modules/stock/router.ex (POST /documents/:id/cancel with StockReverse), lib/letflow/modules/stock/stock.ex (error alias balance_changed to quick_count_stale), priv/modules/stock/generate_pack.exs (stock_quick_count approve: role TENANT_ADMIN, distinct_from submit), lib/letflow/modules/stock/access.ex (permission(:approve) is StockApprove), test/fixtures/uat/actors.yaml (actor-qoimeks-qa2-admin).
@@ -59349,7 +59412,8 @@ requirements:
   - id: REQ-915
     title: "Company country and the country data pack: the country setting, the pack loader, the legal leave minimum and the copy of a default print form, Kazakhstan pack first (BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 087814f6f
     stage: S7
     gh: 5914
     # Source: task T-4218 design (state/tasks/T-4218/design.md). Core change (D-253).
@@ -59375,7 +59439,8 @@ requirements:
   - id: REQ-919
     title: "Print-template editor slice 1: field picker, copy of the standard form from the screen, the edit steps and the docx-only print stated (BP-PLATFORM-41, BP-PLATFORM-42)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 26eea41ba
     stage: S7
     gh: 5913
     # Source: task T-4258 design (state/tasks/T-4258/design.md). Core-adjacent change (D-253).
@@ -59398,7 +59463,8 @@ requirements:
   - id: REQ-917
     title: "Approval route, slice 1: one stage, who and how many per module, a 'no' stops the route (BP-PLATFORM-39)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-23: 63d2c155c, c834f8c1f, 101f0462c, 08ffaddbb
     stage: S7
     gh: 5912
     # Source: task T-4219 design (state/tasks/T-4219/design.md). Core change (D-253). Delivered in three parts A, B, C; part A is T-4219.
@@ -59424,7 +59490,8 @@ requirements:
   - id: REQ-918
     title: "Approval route, slice 2: several stages in order, a 'no' at any stage stops the route, assets moves first (BP-PLATFORM-40)"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-23: merged: 30670a7c0, 6140a5f5f; not built: AC7 (part 2D) the settings screen does not add, order or remove stages - it edits one stage only and a route of several stages can only be cleared; AC8 (part 2E) the stock module is not moved to routes - it still uses the four-eyes switch and its pack carries no approval_route attribute; AC6 (part 2C) only partly - the assets route is read through its first stage by the count signer only, the assets document approvals do not run on the route and no assets process carries the approval_route attribute.
     stage: S7
     gh: 5911
     # Source: task T-4220 design (state/tasks/T-4220/design.md). Core change (D-253). Delivered in parts 2A..2E; part 2A is T-4220.
