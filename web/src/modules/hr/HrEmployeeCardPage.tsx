@@ -16,7 +16,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
@@ -629,6 +629,35 @@ function HrEmployeeCardInner({
               <p className="lf-hint" data-testid="hr-employee-card-org-limited">
                 {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
               </p>
+            )}
+
+            {/* REQ-939 (SR-17): the hirings screen and the two hiring registers are one click away. They are
+                reads behind the same permission as the card (HR_ACCESS), so they stand in every state of a
+                loaded card, and not over the load error. */}
+            {!card.isError && (
+              <nav
+                className="lf-btn-row"
+                aria-label={t('hr.employees.card.links.label')}
+                data-testid="hr-employee-card-links"
+              >
+                <Link className="lf-link" to="/admin/hr/hirings" data-testid="hr-employee-link-hirings">
+                  {t('hr.employees.card.links.hirings')}
+                </Link>
+                <Link
+                  className="lf-link"
+                  to="/admin/hr/registers/contracts"
+                  data-testid="hr-employee-link-registers-contracts"
+                >
+                  {t('hr.employees.card.links.contracts')}
+                </Link>
+                <Link
+                  className="lf-link"
+                  to="/admin/hr/registers/assignments"
+                  data-testid="hr-employee-link-registers-assignments"
+                >
+                  {t('hr.employees.card.links.assignments')}
+                </Link>
+              </nav>
             )}
 
             <Tabs
