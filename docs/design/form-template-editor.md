@@ -27,8 +27,10 @@ writer in `Package.write/1`, rather than also by `Docx.escape/1`; missing table 
 values print empty text, while fields and signature parts use `FormPrint.Pdf.blank/0`, matching
 the platform DOCX. The starter footer contains only the page field. The starter download route is S5 (T-1983). Logo filling
 is a follow-up. S3 (T-1985) is done: `FormPrint.build/5` with `tenant:` prints the
-.docx from the active company template (`OfficialFormTemplates.print_docx/5`), fails closed with
-`form_template_outdated`; PDF still uses the platform layout.
+.docx from the active company template (`OfficialFormTemplates.print_docx/5`). A copy that no
+longer passes the check falls back to the standard layout and the print answer says so
+(REQ-943, amendment of 23 Dec 2026 to decision 0089 D5); a copy that cannot be checked (the scan is
+unavailable) stays an error and nothing is printed in its place. PDF still uses the platform layout.
 
 QA templates uploaded before S2 lack the now-required `total.*` names. DA-2 templates also need
 the single merged heading `legal.col.6.3` instead of `legal.col.6.3` through `legal.col.6.6`.
@@ -317,7 +319,7 @@ Each is one change; SECURITY-REVIEWER on S0, S1, S3, S4 (untrusted file input, t
 | S0 | Decision record | official-form templates: skeleton and skin, locked placeholders, sanitizer rules, storage, PDF stays platform; amends nothing in 0068, states the difference to both rejected options (b) and (c) of 0068 D2 and addresses 0056 T10 (template injection) | S | none |
 | S1 | Sanitizer and legal-fields check (pure) | parse once, allow-list, caps, run joining, placeholder scan, rules 1.3, structure summary; tests on synthetic docx (macro part, external link, split placeholder, missing column, unknown name, zip bomb) | M | S0 |
 | S2 | Starter templates and filler (pure) | starter docx per form from the layout; fill = legal texts from the catalog, values, repeat rows, totals, kk draft notice appended | M | S1 |
-| S3 | Print integration | `FormPrint.build` uses the active company template for docx when present, fails closed when invalid; PDF unchanged | S | S2, S4 |
+| S3 | Print integration | `FormPrint.build` uses the active company template for docx when present, falls back to the standard layout when invalid (error when it cannot be checked); PDF unchanged | S | S2, S4 |
 | S4 | Storage, routes, permission, audit | table and migration, upload / list / download / preview / activate / retire / rollback routes, `OfficialFormTemplatesManage`, cross-tenant negative test (INV-10, INV-5), route pins | M to L | S1 |
 | S5 | Web section "Official forms" | list, starter download, upload with refusal list, preview, activate with reason, rollback, version history; ru/kk/en screen texts; screenshot matrix; audit D7 line (section 3) | M | S4 |
 | S6 | PDF from the company template | owner decision on a converter in the runtime image, sandboxing, fonts; or option B (skin block) instead | L | owner |
