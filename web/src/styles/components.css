@@ -271,6 +271,8 @@ th[aria-sort="ascending"] .lf-sort .lf-icon, th[aria-sort="descending"] .lf-sort
 .lf-sidenav__foot { margin-top: auto; padding: var(--space-3) var(--space-3) 0; border-top: 1px solid var(--night-hover); display: grid; gap: var(--space-2); color: var(--on-night-muted); font: var(--type-caption); }
 .lf-sidenav__foot .lf-wordmark { color: var(--on-night); font-size: 14px; }
 .lf-content--fluid { max-width: none; }
+/* T-5100: the reading column (long text, help): the measure of the text plus the page padding. */
+.lf-content--reading { max-width: calc(var(--measure) + 2 * var(--space-8)); }
 .lf-main { min-width: 0; display: flex; flex-direction: column; }
 .lf-topbar { position: sticky; top: 0; z-index: var(--z-nav); display: flex; align-items: center; gap: var(--space-4); min-height: var(--topbar-height); padding: 0 var(--space-8); background: var(--paper-glass); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .lf-topbar__menu { display: none; }

@@ -20,3 +20,11 @@ describe('collapsed splitter handle stays visible', () => {
     expect(read('base.css')).toMatch(/\.lf-splitter\.is-collapsed \.lf-splitter__btn\s*\{[^}]*position:\s*fixed/)
   })
 })
+
+describe('the reading column of a page', () => {
+  it('T-5100 the reading page type has its own column width (the measure of the text)', () => {
+    expect(read('components.css')).toMatch(
+      /\.lf-content--reading\s*\{[^}]*max-width:\s*calc\(var\(--measure\)\s*\+\s*2\s*\*\s*var\(--space-8\)\)/,
+    )
+  })
+})
