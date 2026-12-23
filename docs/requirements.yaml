@@ -61052,7 +61052,7 @@ requirements:
     owner: FRONTEND-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-951 -- the screen of the row can only draw what the answer of the sign-read route carries; the fields of the kind of the order are added to that answer by REQ-951, so this entry waits for it
+    gh: 6023
     # Source: task T-5183 (PM 23 Dec 2026, the orders of the HR module; task 2 of 4 of the chain; the rows BP-HR-22, BP-HR-25, BP-HR-72, BP-HR-82) and the owner decisions D-276 (10 Dec 2026, the HR permission is a role grant; there is no second list of people), D-277 (the masking, the encryption at rest, the reveal action and the read log are POSTPONED: not part of this entry) and D-275 (every HR screen gets a browser UAT scenario; an API scenario alone does not close a row).
     # Step 1 table (the code of origin/main, read on 23 Dec 2026 on the merged trunk 0b9f0b55a and re-read for the rework of 23 Dec 2026). One line per row of the task; every cell names a file that was opened.
     # BP-HR-22 | BUILT: lib/letflow/modules/hr/orders.ex::cancel/4 and ::apply_cancellation/2 (the cancelling draft, the cited order becomes cancelled, the kind's reversal), lib/letflow/modules/hr/order_kinds.ex::reverse/3, lib/letflow/number_sequences.ex::cancel_number/4 and ::finish_cancel/7 (the number comes back only when it is the last of its series, else a logged gap, the owner answer В2), lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel, web/src/modules/hr/HrOrderPage.tsx::HrOrderPage (the cancelling section with the labels of its own, T-4913), test/uat/browser/BP-HR-22-cancel-order-ui.json | MISSING: nothing of the code; the walk of the file is the nightly's -> (a) the row is implemented
@@ -61137,7 +61137,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- the row is one server change of the module: the answer of the sign-read route keeps the fields of the kind of the order, so no build task of the backend is waited for
+    gh: 6022
     # Source: task T-5183 (PM 23 Dec 2026, the orders of the HR module; task 2 of 4 of the chain; the rows BP-HR-22, BP-HR-25, BP-HR-72, BP-HR-82) and the owner decisions D-276 (10 Dec 2026, the HR permission is a role grant; there is no second list of people), D-277 (the masking, the encryption at rest, the reveal action and the read log are POSTPONED: not part of this entry) and D-275 (every HR screen gets a browser UAT scenario; an API scenario alone does not close a row).
     # Step 1 table (the code of origin/main, read on 23 Dec 2026 on the merged trunk 0b9f0b55a and re-read for the rework of 23 Dec 2026). One line per row of the task; every cell names a file that was opened.
     # BP-HR-22 | BUILT: lib/letflow/modules/hr/orders.ex::cancel/4 and ::apply_cancellation/2 (the cancelling draft, the cited order becomes cancelled, the kind's reversal), lib/letflow/modules/hr/order_kinds.ex::reverse/3, lib/letflow/number_sequences.ex::cancel_number/4 and ::finish_cancel/7 (the number comes back only when it is the last of its series, else a logged gap, the owner answer В2), lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel, web/src/modules/hr/HrOrderPage.tsx::HrOrderPage (the cancelling section with the labels of its own, T-4913), test/uat/browser/BP-HR-22-cancel-order-ui.json | MISSING: nothing of the code; the walk of the file is the nightly's -> (a) the row is implemented
