@@ -146,7 +146,7 @@ describe('BP-MAINTENANCE-26 the plans screen', () => {
     expect(Object.keys(body)).toEqual(['status'])
     expect(body['status']).toBe('paused')
     // the list is read again and the change is announced
-    expect(await screen.findByText('The plan of VAN is Paused.')).toBeInTheDocument()
+    expect(await screen.findByText('The plan of VAN: Paused.')).toBeInTheDocument()
   })
 
   it('Resume sends the active status of a paused plan', async () => {
@@ -180,6 +180,24 @@ describe('BP-MAINTENANCE-26 the plans screen', () => {
     expect(screen.queryByTestId('plans-end-k-1')).not.toBeInTheDocument()
   })
 
+  it('an ended plan says why it has no action', async () => {
+    // Owner checklist item 23: an action that is not there says why. The row of an ended plan carries the
+    // reason in words, not only the grey pill.
+    classes = [klass({ plan_status: 'ended' })]
+    renderMaintenance('/admin/maintenance/plans', WITH_PLAN_MANAGE)
+    expect(await screen.findByTestId('plans-row-ended-k-1')).toHaveTextContent(
+      'Ended for good: it never makes orders again.',
+    )
+  })
+
+  it('names the column of the row actions', async () => {
+    // The column of the actions carries a name of its own: a screen reader must not announce an unnamed
+    // column.
+    renderMaintenance('/admin/maintenance/plans', WITH_PLAN_MANAGE)
+    expect(await screen.findByTestId('plans-row-status-k-1')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument()
+  })
+
   it('a 409 plan_ended is shown as a sentence', async () => {
     refusal = { status: 409, details: { reason: 'plan_ended' } }
     renderMaintenance('/admin/maintenance/plans', WITH_PLAN_MANAGE)
@@ -188,6 +206,21 @@ describe('BP-MAINTENANCE-26 the plans screen', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'End the plan' }))
     expect(await within(dialog).findByText('The plan is already ended.')).toBeInTheDocument()
     expect(dialog).not.toHaveTextContent('plan_ended')
+  })
+
+  it('a refused Pause is said in a toast and the list is read again', async () => {
+    // The server refuses the pause (409 plan_ended: the plan was ended elsewhere). The screen says the reason
+    // in words and reads the list again, so the row does not keep the status it had.
+    refusal = { status: 409, details: { reason: 'plan_ended' } }
+    renderMaintenance('/admin/maintenance/plans', WITH_PLAN_MANAGE)
+    fireEvent.click(await screen.findByTestId('plans-pause-k-1'))
+    expect(await screen.findByText('The plan is already ended.')).toBeInTheDocument()
+    expect(screen.queryByText(/plan_ended/)).not.toBeInTheDocument()
+    // the list is read again after the refused write
+    await waitFor(() => expect(classReads().filter((p) => p === `${API}/classes?active=true`).length).toBeGreaterThan(1))
+    // the toast is dismissed: the store of the toasts lives outside the tree of the screen, so an error toast
+    // that stays would be announced by the next test as well
+    fireEvent.click(within(screen.getByRole('alert')).getByTestId('toast-close'))
   })
 
   it('a reader sees the table and no action', async () => {
@@ -230,8 +263,11 @@ describe('BP-MAINTENANCE-26 the plans screen', () => {
     })
     renderMaintenance('/admin/maintenance/plans', WITH_PLAN_MANAGE)
     // the load error of the screen is a banner with a retry
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    const banner = await screen.findByTestId('datatable-error')
+    // the banner carries the words of this screen, not the generic text of the design system
+    expect(banner).toHaveTextContent('The maintenance plans could not be loaded.')
+    expect(within(banner).getByRole('alert')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('datatable-retry'))
     await waitFor(() => expect(calls).toBeGreaterThan(1))
   })
 
@@ -246,9 +282,9 @@ describe('BP-MAINTENANCE-26 the plans screen', () => {
   })
 
   it('reads the load error of the plans at the table of the screen', () => {
-    // The id of the load error is read inside the QueryStateBoundary, which answers a failed read with the
-    // shared banner of the design system — so the id the page reads cannot be seen on the screen and only a
-    // source pin holds it (the same shape as `maintenance.classes.loadError` on the classes screen).
+    // The id of the load error is read at the `error` of the table of the screen: a plain read failure is
+    // shown by the table with the words of this screen (the banner and its retry), while the states the table
+    // cannot show (no permission, the server is busy) are answered by the shared boundary.
     const page = readFileSync(path.join(DIR, 'MaintenancePlansPage.tsx'), 'utf-8')
     expect(page).toContain("t('maintenance.plans.loadError')")
     expect(page).not.toContain("t('maintenance.common.loadError')")

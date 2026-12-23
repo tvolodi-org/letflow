@@ -956,7 +956,7 @@ The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each
 
 **Steps.**
 
-1. **TENANT_ADMIN (planner)**: call `PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)`, function `Letflow.Modules.Maintenance.Plans.set_status`
+1. **TENANT_ADMIN (planner)**: screen `admin/maintenance/plans (the list of the active equipment classes with the status of their plan and the actions pause, resume and end; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::plans -> MaintenancePlansPage; page web/src/modules/maintenance/MaintenancePlansPage.tsx)`, call `PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)`, function `Letflow.Modules.Maintenance.Plans.set_status`
    Result: a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated
 2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/plans/run`, function `Letflow.Modules.Maintenance.Plans.run`, `Letflow.Modules.Maintenance.Combine.pending`, `Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)`
    Result: one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries
@@ -1171,9 +1171,7 @@ One security row for BP-MAINTENANCE-24..30: a class, plan, meter or reading of t
 
 ## Orphans (docs/bp/orphans-maintenance.md)
 
-| function | file:line | what it does | history | why it exists | proposed action |
-|---|---|---|---|---|---|
-| plans -> MaintenancePlansPage | `web/src/modules/maintenance/maintenanceRoutes.tsx::MaintenancePlansPage` | the plans of the equipment classes with the status actions (pause, resume, end) | REQ-916 part 2, slice g2-1 (T-4954) | the screen of the partial BP-MAINTENANCE-26 (REQ-916): the row names the server side only and names this screen with the last slice of the feature (the run button, the caps screen), so the item stays an orphan until then | give a process |
+The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-maintenance.md`).
 
 ## Gaps of the area
 

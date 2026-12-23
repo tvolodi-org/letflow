@@ -1,10 +1,9 @@
 # Orphans of the area `maintenance`
 
-Every item of `python3 scripts/uat/bp_inventory.py maintenance` (51 items) is used by a process of `docs/bp/maintenance.json`, (T-2876, 2026-11-26: the request and order screens are tasks of BP-MAINTENANCE-09 and -10; the stale rows are deleted), except the one stop-gap row below: the plans screen of REQ-916 (BP-MAINTENANCE-26) is built before the process entry that names it, so it is listed here until that entry comes. The T-2427 phone screens (REQ-900) will add routes later; they are held (D-207) and get a process entry when built.
+Every item of `python3 scripts/uat/bp_inventory.py maintenance` (52 items) is used by a process of `docs/bp/maintenance.json`, (T-2876, 2026-11-26: the request and order screens are tasks of BP-MAINTENANCE-09 and -10; the stale rows are deleted). The T-2427 phone screens (REQ-900) will add routes later; they are held (D-207) and get a process entry when built.
 
 | function | file:line | what it does | history | why it exists | proposed action |
 |---|---|---|---|---|---|
-| plans -> MaintenancePlansPage | `web/src/modules/maintenance/maintenanceRoutes.tsx::MaintenancePlansPage` | the plans of the equipment classes with the status actions (pause, resume, end) | REQ-916 part 2, slice g2-1 (T-4954) | the screen of the partial BP-MAINTENANCE-26 (REQ-916): the row names the server side only and names this screen with the last slice of the feature (the run button, the caps screen), so the item stays an orphan until then | give a process |
 
 ## Orphan review (BA, D-169, T-2560, 2026-11-21): decision for every entry
 
@@ -29,4 +28,3 @@ Nothing is deleted.
 - BP-MAINTENANCE-10 (planned): no order screen and no My work orders list in web/src; the routes file has only the three request routes. Tracked by REQ-899 (pending).
 - BP-MAINTENANCE-11 (planned): apps/mobile/lib has no maintenance file. Tracked by REQ-900 (pending).
 - BP-MAINTENANCE-21 (partial): no test of the unmatched path, and the flag `:maintenance_enabled` is off on QA, so no runner scenario can pass. Needs a QA tenant with the module on, a technician login and an ExUnit test.
-- BP-MAINTENANCE-26 (partial): the plans screen with the status actions of a class plan (pause, resume, end) is built in slice g2-1 (REQ-916 part 2, T-4954); the run button and its summary (g2-2) and the caps screen (g2-3) are still to come, and the process entry that names the screens is slice g2-4. Until then the screen is the stop-gap row of the orphan table above.

@@ -28,7 +28,7 @@ import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, type MaintenanceClass, type PlanStatus } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_PLAN_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
-import { errorMessageId, planStatusMessageId, planStatusTone } from './maintenanceModel'
+import { errorMessageId, planStatusLook, planStatusMessageId } from './maintenanceModel'
 
 export default function MaintenancePlansPage() {
   return (
@@ -68,14 +68,27 @@ function MaintenancePlansScreen() {
       maintenanceApi.setPlanStatus(variables.classId, variables.status),
     onSuccess: async (after) => {
       setEnding(null)
-      await queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.classes(tenantId, 'true') })
       toast.success(
         t('maintenance.plans.changed', { code: after.code, status: t(planStatusMessageId(after.plan_status)) }),
       )
     },
+    // The list is read again after EVERY write, the refused one too: a plan that was ended elsewhere leaves
+    // the row stale, and the next try would be refused again (409 plan_ended). The whole family of the classes
+    // is read again (every filter of the classes screen shows the status of the plan), and the record of the
+    // class that changed.
+    onSettled: async (_data, _error, variables) => {
+      await queryClient.invalidateQueries({ queryKey: ['maintenance', tenantId, 'classes'] })
+      await queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.class(tenantId, variables.classId) })
+    },
   })
 
   const rows: MaintenanceClass[] = classes.data?.pages.flatMap((p) => p.rows) ?? []
+  // A failed read of the FIRST page: the table shows the message of this screen with its retry. The states
+  // the table cannot show (no permission, the server is busy) are the ones of the shared boundary. A failed
+  // read of a LATER page leaves the rows that are already there, and the failure is said next to the button.
+  const firstPageFailed = classes.isError && rows.length === 0
+  const readState = firstPageFailed ? classifyError(classes.error) : classes.isPending ? 'loading' : 'success'
+  const state = firstPageFailed && readState === 'fetch-failure' ? 'success' : readState
 
   const columns: DataTableColumn<MaintenanceClass>[] = [
     {
@@ -90,11 +103,24 @@ function MaintenancePlansScreen() {
     },
     {
       key: 'status',
-      label: t('maintenance.plans.status'),
+      label: t('maintenance.classes.planStatus'),
       render: (r) => (
-        <StatusPill tone={planStatusTone(r.plan_status)} data-testid={`plans-row-status-${r.id}`}>
-          {t(planStatusMessageId(r.plan_status))}
-        </StatusPill>
+        <span>
+          <StatusPill
+            tone={planStatusLook(r.plan_status).tone}
+            glyph={planStatusLook(r.plan_status).glyph}
+            data-testid={`plans-row-status-${r.id}`}
+          >
+            {t(planStatusMessageId(r.plan_status))}
+          </StatusPill>
+          {/* An ended plan has no action left, and the row says why (owner checklist item 23). */}
+          {r.plan_status === 'ended' ? (
+            <span className="lf-hint" data-testid={`plans-row-ended-${r.id}`}>
+              {' '}
+              {t('maintenance.plans.endedReason')}
+            </span>
+          ) : null}
+        </span>
       ),
     },
     {
@@ -106,7 +132,7 @@ function MaintenancePlansScreen() {
     { key: 'works', label: t('maintenance.plans.works'), render: (r) => String(r.work_types.length) },
     {
       key: 'actions',
-      label: '',
+      label: t('maintenance.plans.actions'),
       render: (r) => {
         // An ended plan stays ended: it has no action left.
         if (!canManage || r.plan_status === 'ended') return null
@@ -168,10 +194,7 @@ function MaintenancePlansScreen() {
         title={t('maintenance.plans.title')}
         lede={t('maintenance.plans.lede')}
       />
-      <QueryStateBoundary
-        state={classes.isError ? classifyError(classes.error) : classes.isPending ? 'loading' : 'success'}
-        onRetry={() => void classes.refetch()}
-      >
+      <QueryStateBoundary state={state} onRetry={() => void classes.refetch()}>
         <p className="lf-hint" data-testid="plans-note">
           {t('maintenance.plans.note')}
         </p>
@@ -186,7 +209,7 @@ function MaintenancePlansScreen() {
           isLoading={classes.isPending}
           emptyMessage={t('maintenance.plans.empty')}
           getRowId={(r) => r.id}
-          error={classes.isError ? t('maintenance.plans.loadError') : undefined}
+          error={firstPageFailed ? t('maintenance.plans.loadError') : undefined}
           onRetry={() => void classes.refetch()}
           labels={{ loading: t('maintenance.common.loading'), retry: t('maintenance.common.retry') }}
         />
@@ -202,6 +225,12 @@ function MaintenancePlansScreen() {
             >
               {t('maintenance.common.loadMore')}
             </Button>
+            {/* A page that could not be read is said next to the button that asks for it. */}
+            {classes.isFetchNextPageError ? (
+              <p className="lf-hint" data-testid="plans-next-page-error">
+                {t('maintenance.plans.nextPageError')}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </QueryStateBoundary>

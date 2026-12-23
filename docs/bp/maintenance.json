@@ -1751,7 +1751,9 @@
     "tasks": [
       {
         "actor": "TENANT_ADMIN (planner)",
-        "forms": [],
+        "forms": [
+          "admin/maintenance/plans (the list of the active equipment classes with the status of their plan and the actions pause, resume and end; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::plans -> MaintenancePlansPage; page web/src/modules/maintenance/MaintenancePlansPage.tsx)"
+        ],
         "functions": [
           "Letflow.Modules.Maintenance.Plans.set_status"
         ],
@@ -1760,7 +1762,9 @@
         ],
         "code_refs": [
           "lib/letflow/modules/maintenance/plans.ex",
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/classes/:id/plan"
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/classes/:id/plan",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::plans -> MaintenancePlansPage",
+          "web/src/modules/maintenance/MaintenancePlansPage.tsx"
         ],
         "result": "a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated"
       },

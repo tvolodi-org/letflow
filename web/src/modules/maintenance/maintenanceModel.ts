@@ -1,7 +1,7 @@
 /** maintenanceModel — GH 4802 / REQ-898. Pure helpers of the maintenance screens: the server's reasons and the
  *  message id each one gets, the limits the form counts, the status and urgency of a request. The server stays
  *  the authority: a reason the list does not know gets the generic text, never the raw code. */
-import type { StatusTone } from '@/components/ui/StatusPill'
+import type { StatusGlyph, StatusTone } from '@/components/ui/StatusPill'
 import type { ClassException, PlanWork, WorkType } from './maintenance.api'
 import { MAX_PHOTOS, MAX_DESCRIPTION } from './maintenanceLimits'
 
@@ -283,18 +283,22 @@ export function orderStatusMessageId(status: string): string {
     : 'maintenance.orders.status.unknown'
 }
 
-/** The pill of the status of a plan: a word and a glyph, never colour alone. */
-export function planStatusTone(status: string): StatusTone {
-  if (status === 'active') return 'success'
-  if (status === 'paused') return 'warning'
-  return 'neutral'
+/** The look of the status of a plan: a word and a glyph, never colour alone (rule 5). The look of a status
+ *  lives next to the module that owns the status (NOTES.md section 2), so the classes screen and the plans
+ *  screen show the same status of the same plan the same way. */
+export function planStatusLook(status: string): { tone: StatusTone; glyph: StatusGlyph } {
+  if (status === 'active') return { tone: 'success', glyph: 'dot' }
+  if (status === 'paused') return { tone: 'warning', glyph: 'half' }
+  if (status === 'ended') return { tone: 'neutral', glyph: 'dash' }
+  return { tone: 'neutral', glyph: 'ring' }
 }
 
-/** The message id of the status of a plan; an unknown value gets the unknown text. */
+/** The message id of the status of a plan; an unknown value gets the unknown text. The classes screen and
+ *  the plans screen name a status of a plan the same way (one set of ids for one status). */
 export function planStatusMessageId(status: string): string {
   return ['active', 'paused', 'ended'].includes(status)
-    ? `maintenance.plans.status.${status}`
-    : 'maintenance.plans.status.unknown'
+    ? `maintenance.classes.planStatus.${status}`
+    : 'maintenance.classes.planStatus.unknown'
 }
 
 /** The message id of the type of an order (M-6); null when the server sent no type the screen knows. */
