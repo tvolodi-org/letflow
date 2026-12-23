@@ -259,6 +259,15 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 - `expect.status` says which status the answer must carry. `expect.json` says what the answer must HOLD: a map of a
   path of the answer to the value at it. A path names a list item by its KEY, never by its position
   (`$.installed_modules[?module_id=org].module_id`), so a list that grows cannot move a read.
+- **`expect.json` holds LITERAL values only (T-5089, 23 Dec 2026).** The driver reads it raw
+  (`const wants = step.expect?.json`) and never substitutes a variable in it, so a map that holds `${var}` compares the
+  answer with the TEXT `${var}` and can never hold. A step that wants a value of the run (the id of a person the
+  administrator made) SAVES it and asserts what the answer holds literally:
+  `{"do": {"api": "GET", "path": "/api/v1/me"}, "expect": {"status": 200}, "save": {"admin_user_id": "$.user_id"}}`
+  (the corpus reads the id of the caller this way: BP-STOCK-01-receive-goods-ui.json step S1). The same rule holds for
+  the PATH of the map: a path that holds a variable names nothing, because the reader of the path is the reader of the
+  raw map too. The check of the change lane refuses a variable in an `expect.json`
+  (`project/scripts/browser_walk_check.py` of the TEAM repository, not of the product; the rule of `engine/browser_walk.py`).
 - The `save` of an API step is a path of the same kind, and the reader of a `save` is the same reader
   (`readPath` over `jsonPath`): it names a list item by its KEY the same way
   (`$.items[?node_name=uat-sr13-node-a1].id`). A path that COUNTS a list item (`$.items.0.id`) names nothing: the

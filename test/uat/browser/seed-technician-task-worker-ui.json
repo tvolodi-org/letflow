@@ -195,9 +195,10 @@
     {
       "id": "U15",
       "actor": "technician",
-      "says": "The technician reads its own access: the answer carries the roles the persona holds and the id of the person. The role of the run is TASK_WORKER.",
+      "says": "The technician reads its own access: the answer carries the roles the persona holds and the id of the person. The role of the run is TASK_WORKER. The id of the person is KEPT in a variable of the run and not compared in the expect.json: the driver reads the expect.json raw and never substitutes a variable in it (the house style of the corpus: BP-STOCK-01-receive-goods-ui.json reads the id of the caller this way).",
       "do": { "api": "GET", "path": "/api/v1/me" },
-      "expect": { "status": 200, "json": { "$.user_id": "${technician_id}" } }
+      "expect": { "status": 200 },
+      "save": { "technician_own_user_id": "$.user_id" }
     },
     {
       "id": "U16",
