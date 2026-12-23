@@ -1728,11 +1728,11 @@ The approval route, slice 2: SEVERAL stages in order (for example operator, spec
 1. **TENANT_ADMIN**: screen `admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx; a route of several stages is saved, the screen part for ordering stages is part 2D)`, call `PUT /api/v1/approval-routes/:module`, function `Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)`, `Letflow.Approval.Routes.route_state (lib/letflow/approval/routes.ex)`
    Result: the route is an ordered list of 1..5 stages, each with who, how many, one_action and distinct_from_earlier; the order is kept; a repeated person under distinct_from_earlier is refused (stage_conflict). Part 2A.
 2. **TENANT_USER**: screen `the document form of the module`, call `the module's own submit route (planned)`, function `Letflow.Approval.Stage.decide (lib/letflow/approval/stage.ex)`
-   Result: the task is addressed to stage 1 only; stage 2 gets nothing until stage 1 is complete (built in part 2B for a definition that carries approval_route; the module ports are parts 2C and 2E)
+   Result: the task is addressed to stage 1 only; stage 2 gets nothing until stage 1 is complete (built in part 2B for a definition that carries approval_route; the assets port is built (part 2C); the stock port is part 2E)
 3. **TENANT_ADMIN**: screen `My Tasks`, call `POST /api/v1/tasks/:id/complete (existing)`, function `Letflow.Approval.Stage.decide (lib/letflow/approval/stage.ex)`, `Letflow.Approval.Stage.record_completion (lib/letflow/approval/stage.ex)`
    Result: when stage 1 is complete the same task is re-addressed to the approvers of stage 2; a 'no' at any stage cancels the instance and later stages get nothing (part 2B)
 4. **TENANT_ADMIN**: screen `admin/approval-routes`, function `Letflow.Approval.Routes.migrate_module (planned)`
-   Result: stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with (planned: parts 2C/2E)
+   Result: assets moved to routes (part 2C): every packed assets approval task carries approval_route, so a saved route for the module decides; stock moves the same way (planned: part 2E); instances already running finish on the picture they started with
 
 **Refusals.**
 
@@ -1748,7 +1748,7 @@ The approval route, slice 2: SEVERAL stages in order (for example operator, spec
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-918 (part 2A delivered by T-4220; run-time 2B built by T-5064; assets port 2C, screen 2D, stock port 2E not built))
+- implementation: `partial` (requirement: REQ-918 (part 2A delivered by T-4220; run-time 2B built by T-5064; assets port 2C built by T-5065; screen 2D and stock port 2E not built))
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
