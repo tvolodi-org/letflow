@@ -613,8 +613,10 @@ defmodule Letflow.Modules.MesCore.BatchMovementsRoutesTest do
     test "AC9 a consume of a frozen lot's location is 409 posting_held, nothing written" do
       ctx = S.setup_oidc!([:a])
       x = Freeze.world!(ctx, :a)
-      [unit | _] = Letflow.Modules.Locations.org_unit_ids_for_location(x.s, x.ma.location)
-      x = company!(x, %{x.ma | unit: unit})
+      # a11 is under the frozen root and linked to the count unit only, so the server's choice of
+      # org unit for the place is the unit the freeze covers
+      assert Letflow.Modules.Locations.org_unit_ids_for_location(x.s, x.w.a11) == [x.w.unit]
+      x = company!(x, Freeze.at(x, x.w.a11))
       Freeze.frozen!(x)
       before = snapshot(x)
 
