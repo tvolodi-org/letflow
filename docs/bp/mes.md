@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 15 process(es): 11 implemented, 3 partial, 1 planned. Executed by: 15 direct, 0 definition.
+The area `mes` has 16 process(es): 11 implemented, 4 partial, 1 planned. Executed by: 16 direct, 0 definition.
 
 ## The processes of the area
 
@@ -26,6 +26,7 @@ The area `mes` has 15 process(es): 11 implemented, 3 partial, 1 planned. Execute
 | BP-MES-13 | Batch event register and the cross-module posting line: a mes_core definition posts one batch event next to the stock batch line (MES M4a) | Engine process, reached through the BP-MES-14 routes (decision 0087 D1a, decision 0082). | engine | implemented | direct | no | no | see report |
 | BP-MES-14 | Consume and produce of a batch: ingredients leave stock and the output lot enters it in quarantine (MES M4b) | On a work order in_progress with an APPROVED recipe version, consume posts recipe ingredients out of stock (cause batch_consume) and prod... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-15 | Installing mes_core switches the lot hold on (MES M5) | When a tenant administrator installs mes_core, the install writes the stock setting lot_hold_enabled = true for that company, so a lot th... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MES-16 | QC sample and result lines of a batch over routes (MES-M6 part 1) | A QC analyst draws a sample of a batch record, records result lines on it and reads the samples of the batch or one sample with its lines... | TENANT_ADMIN | partial | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -138,11 +139,11 @@ Negative process (D-170). The module-management routes (install, settings, unins
 
 ## BP-MES-04 -- Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet
 
-Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. mes_core has no screens, roles, uploads, webhooks or approval steps yet, so those negatives are PLANNED: each becomes a real process when its plan task (docs/design/mes/13-phase1-plan.md) adds the thing it tests. The negatives of the routes that exist are automated as router tests, listed next. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12. REQ-929 (MES M4b): the consume, produce and batch movement routes now exist; their negatives (crafted cause, sign, batch reference, org unit, mark, quality status; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/batch_movements_routes_test.exs, see BP-MES-14.
+Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. mes_core has no screens, roles, uploads, webhooks or approval steps yet, so those negatives are PLANNED: each becomes a real process when its plan task (docs/design/mes/13-phase1-plan.md) adds the thing it tests. The negatives of the routes that exist are automated as router tests, listed next. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12. REQ-929 (MES M4b): the consume, produce and batch movement routes now exist; their negatives (crafted cause, sign, batch reference, org unit, mark, quality status; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/batch_movements_routes_test.exs, see BP-MES-14. REQ-931 part 1 (MES M6): the QC sample and result routes now exist; their negatives (crafted status, sample number, drawer, in_limits; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/qc_routes_test.exs, see BP-MES-16.
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN)
+- `TENANT_ADMIN` -- MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesQcRead, MesQcManage (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN)
 
 **Refusals.**
 
@@ -237,18 +238,20 @@ Engine process, no human actor (decision 0087). The stock module registers two w
 
 ## BP-MES-07 -- QC sample, result lines with limits, and the release / hold / reject decision of a batch (MES-M6)
 
-A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is marked in or out of limits), and a QA releaser decides: release (needs at least one line and every line in limits), hold (a note is required; a held sample can later be released or rejected) or reject (a note is required, final). Practice: ISO 9001 clause 8.6 release of products and 8.7 nonconforming outputs, certificate-of-analysis style limits. Customization points: parameter names, units and limits are the caller's data (a tenant's specification list in a later screen); who may draw, record or decide is the permission of the route that later calls the writers. No screen, route or permission yet.
+A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is marked in or out of limits), and a QA releaser decides: release (needs at least one line and every line in limits), hold (a note is required; a held sample can later be released or rejected) or reject (a note is required, final). Practice: ISO 9001 clause 8.6 release of products and 8.7 nonconforming outputs, certificate-of-analysis style limits. Customization points: parameter names, units and limits are the caller's data (a tenant's specification list in a later screen); drawing and recording are the permission MesQcManage (BP-MES-16); who may decide is the permission of the route that later calls the decision writer. No screen and no decision route yet.
 
 **Actors and their permissions.**
 
-- `QC analyst` -- none yet (writer functions only)
+- `QC analyst` -- MesQcManage (draw, record), MesQcRead (read)
 - `QA releaser` -- none yet (writer functions only)
 
 **Steps.**
 
-1. **QC analyst**: function `MesCore.draw_sample/4`, `MesCore.add_result/4`
-   Result: an open sample numbered from 1 per batch record, and result lines numbered from 1 per sample with in_limits computed
-2. **QA releaser**: function `MesCore.decide/5`
+1. **QC analyst**: call `POST /api/v1/modules/mes_core/batches/:batch_id/samples`, function `MesCore.draw_sample/4`
+   Result: an open sample numbered from 1 per batch record
+2. **QC analyst**: call `POST /api/v1/modules/mes_core/samples/:sample_id/results`, function `MesCore.add_result/4`
+   Result: result lines numbered from 1 per sample with in_limits computed
+3. **QA releaser**: function `MesCore.decide/5`
    Result: the sample becomes released, held or rejected with the deciding user, time and note stored
 
 **Refusals.**
@@ -258,6 +261,10 @@ A QC analyst draws a sample of a batch record, records result lines (parameter, 
 - limit_min above limit_max or a bad number: limit_invalid / value_invalid
 - release without lines: no_results; with a line out of limits: results_out_of_limits
 - hold or reject without a note: note_invalid
+
+**Tests.**
+
+- `test/letflow/modules/mes_core/qc_routes_test.exs`
 
 **Runner scenario.**
 
@@ -271,7 +278,7 @@ A QC analyst draws a sample of a batch record, records result lines (parameter, 
 
 **Gaps.**
 
-- OPEN PARTS: (1) A release or hold moves NO lot: the lot quality status now exists (MES-L1, merged as T-4169 and T-4170: quarantine, released and rejected, one writer `Lots.set_lot_quality/4` behind `CatalogLotQuality`, its own route `POST /lots/:id/quality`), but the QC decision does not change it and nothing in stock reads it; the link from the sample decision to the lot status, and the posting guard that refuses a held lot, are later items (MES-S2). (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question. (3) No route, permission or screen yet: who may draw, record or decide is the permission of the future route.
+- OPEN PARTS: (1) A release or hold moves NO lot: the lot quality status exists (MES-L1, merged as T-4169 and T-4170: quarantine, released and rejected, one writer `Lots.set_lot_quality/4` behind `CatalogLotQuality`, its own route `POST /lots/:id/quality`), but the QC decision has no route yet and does not change it; the decision route and the lot write in one transaction are the next slice of REQ-931. The posting guard that refuses a held lot is BP-MES-10. (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question. (3) No decision route and no screen yet: drawing and recording have routes (BP-MES-16), who may decide is the permission of the future route.
 
 ## BP-MES-08 -- Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8)
 
@@ -608,11 +615,58 @@ When a tenant administrator installs mes_core, the install writes the stock sett
 - UAT walkthrough planned; the MES roles are plan task M10. No screen.
 - COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.7 (control of nonconforming output) and EU GMP Part I chapter 5 (quarantine status); clause numbers as quoted by REQ-930, not verified here. CORE / TENANT CUSTOMIZATION: CORE = switched on once at install, never overwritten afterwards; TENANT = the administrator may set the setting back.
 
+## BP-MES-16 -- QC sample and result lines of a batch over routes (MES-M6 part 1)
+
+A QC analyst draws a sample of a batch record, records result lines on it and reads the samples of the batch or one sample with its lines, over the HTTP routes of mes_core. The writers are those of BP-MES-07, unchanged: the sample number, the status, the drawer, the line number and in_limits are set by the server. No route of this process decides a sample or writes a lot. Practice: ISO 9001 clause 8.6 (planned checks recorded before release), limits per line as in a certificate of analysis. Customization points: parameter names, units and limits are the caller's data. Status: partial (REQ-931 part 1).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- MesQcManage, MesQcRead (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN; the QC analyst role is plan task M10)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/batches/:batch_id/samples`, function `MesCore.draw_sample/4`
+   Result: 201 with an open sample numbered from 1 per batch record
+2. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/samples/:sample_id/results`, function `MesCore.add_result/4`
+   Result: 201 with a result line numbered from 1 per sample, in_limits computed
+3. **TENANT_ADMIN**: call `GET /api/v1/modules/mes_core/batches/:batch_id/samples`
+   Result: 200 with the samples of the batch, each with its result lines in order
+4. **TENANT_ADMIN**: call `GET /api/v1/modules/mes_core/samples/:sample_id`
+   Result: 200 with one sample and its result lines in order
+
+**Refusals.**
+
+- order not in progress or completed: 409 order_not_sampleable
+- result on a decided sample: 409 sample_decided
+- bad parameter, value, unit or limit: 422 parameter_invalid / value_invalid / unit_invalid / limit_invalid
+- a body key outside the list: 422 field_not_allowed
+- an id of another type or company, malformed or unknown: uniform 404
+- no Idempotency-Key: 400; a replayed key: 409 idempotency_key_reuse, nothing written
+
+**Tests.**
+
+- `test/letflow/modules/mes_core/qc_routes_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial` (requirement: REQ-931)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- The decision route (release, hold, reject) and the lot quality write are the next slice. No screen; the MES roles are plan task M10.
+- COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.6 (release of products and services), as quoted by REQ-931, edition not verified here. CORE / TENANT CUSTOMIZATION: CORE = sample and result lines with server-set numbering and limit check; TENANT = parameters, units, limits, and later who holds the permissions.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 13 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15
-- 4 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-07, BP-MES-08
+- 14 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15, BP-MES-16
+- 5 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-07, BP-MES-08, BP-MES-16

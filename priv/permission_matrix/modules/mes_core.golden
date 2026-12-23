@@ -1,57 +1,77 @@
 # letflow effective permission matrix
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
-# modules: mes_core@0.9.0
+# modules: mes_core@0.10.0
 # roles: 9
-# permissions: 5
-# rows: 45
+# permissions: 7
+# rows: 63
 # columns: role permission allowed owner via
 AGENT_RUNNER MesBatchPost false module:mes_core -
+AGENT_RUNNER MesQcManage false module:mes_core -
+AGENT_RUNNER MesQcRead false module:mes_core -
 AGENT_RUNNER MesRecipeManage false module:mes_core -
 AGENT_RUNNER MesRecipeRead false module:mes_core -
 AGENT_RUNNER MesWorkOrderManage false module:mes_core -
 AGENT_RUNNER MesWorkOrderRead false module:mes_core -
 CANDIDATE MesBatchPost false module:mes_core -
+CANDIDATE MesQcManage false module:mes_core -
+CANDIDATE MesQcRead false module:mes_core -
 CANDIDATE MesRecipeManage false module:mes_core -
 CANDIDATE MesRecipeRead false module:mes_core -
 CANDIDATE MesWorkOrderManage false module:mes_core -
 CANDIDATE MesWorkOrderRead false module:mes_core -
 PLATFORM_ADMIN MesBatchPost true module:mes_core core
+PLATFORM_ADMIN MesQcManage true module:mes_core core
+PLATFORM_ADMIN MesQcRead true module:mes_core core
 PLATFORM_ADMIN MesRecipeManage true module:mes_core core
 PLATFORM_ADMIN MesRecipeRead true module:mes_core core
 PLATFORM_ADMIN MesWorkOrderManage true module:mes_core core
 PLATFORM_ADMIN MesWorkOrderRead true module:mes_core core
 PROCESS_DESIGNER MesBatchPost false module:mes_core -
+PROCESS_DESIGNER MesQcManage false module:mes_core -
+PROCESS_DESIGNER MesQcRead false module:mes_core -
 PROCESS_DESIGNER MesRecipeManage false module:mes_core -
 PROCESS_DESIGNER MesRecipeRead false module:mes_core -
 PROCESS_DESIGNER MesWorkOrderManage false module:mes_core -
 PROCESS_DESIGNER MesWorkOrderRead false module:mes_core -
 PROCESS_OPERATOR MesBatchPost false module:mes_core -
+PROCESS_OPERATOR MesQcManage false module:mes_core -
+PROCESS_OPERATOR MesQcRead false module:mes_core -
 PROCESS_OPERATOR MesRecipeManage false module:mes_core -
 PROCESS_OPERATOR MesRecipeRead false module:mes_core -
 PROCESS_OPERATOR MesWorkOrderManage false module:mes_core -
 PROCESS_OPERATOR MesWorkOrderRead false module:mes_core -
 STOREKEEPER MesBatchPost false module:mes_core -
+STOREKEEPER MesQcManage false module:mes_core -
+STOREKEEPER MesQcRead false module:mes_core -
 STOREKEEPER MesRecipeManage false module:mes_core -
 STOREKEEPER MesRecipeRead false module:mes_core -
 STOREKEEPER MesWorkOrderManage false module:mes_core -
 STOREKEEPER MesWorkOrderRead false module:mes_core -
 TASK_WORKER MesBatchPost false module:mes_core -
+TASK_WORKER MesQcManage false module:mes_core -
+TASK_WORKER MesQcRead false module:mes_core -
 TASK_WORKER MesRecipeManage false module:mes_core -
 TASK_WORKER MesRecipeRead false module:mes_core -
 TASK_WORKER MesWorkOrderManage false module:mes_core -
 TASK_WORKER MesWorkOrderRead false module:mes_core -
 TENANT_ADMIN MesBatchPost true module:mes_core core
+TENANT_ADMIN MesQcManage true module:mes_core core
+TENANT_ADMIN MesQcRead true module:mes_core core
 TENANT_ADMIN MesRecipeManage true module:mes_core core
 TENANT_ADMIN MesRecipeRead true module:mes_core core
 TENANT_ADMIN MesWorkOrderManage true module:mes_core core
 TENANT_ADMIN MesWorkOrderRead true module:mes_core core
 TENANT_AUDITOR MesBatchPost false module:mes_core -
+TENANT_AUDITOR MesQcManage false module:mes_core -
+TENANT_AUDITOR MesQcRead false module:mes_core -
 TENANT_AUDITOR MesRecipeManage false module:mes_core -
 TENANT_AUDITOR MesRecipeRead false module:mes_core -
 TENANT_AUDITOR MesWorkOrderManage false module:mes_core -
 TENANT_AUDITOR MesWorkOrderRead false module:mes_core -
 # kind MesBatchPost=ordinary
+# kind MesQcManage=ordinary
+# kind MesQcRead=ordinary
 # kind MesRecipeManage=ordinary
 # kind MesRecipeRead=ordinary
 # kind MesWorkOrderManage=ordinary
