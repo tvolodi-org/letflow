@@ -1725,7 +1725,7 @@ The approval route, slice 2: SEVERAL stages in order (for example operator, spec
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx; a route of several stages is saved, the screen part for ordering stages is part 2D)`, call `PUT /api/v1/approval-routes/:module`, function `Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)`, `Letflow.Approval.Routes.route_state (lib/letflow/approval/routes.ex)`
+1. **TENANT_ADMIN**: screen `admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx; the stages of a route are added, ordered and removed on the screen, and a route of several stages is saved in the order shown)`, call `PUT /api/v1/approval-routes/:module`, function `Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)`, `Letflow.Approval.Routes.route_state (lib/letflow/approval/routes.ex)`
    Result: the route is an ordered list of 1..5 stages, each with who, how many, one_action and distinct_from_earlier; the order is kept; a repeated person under distinct_from_earlier is refused (stage_conflict). Part 2A.
 2. **TENANT_USER**: screen `the document form of the module`, call `the module's own submit route (planned)`, function `Letflow.Approval.Stage.decide (lib/letflow/approval/stage.ex)`
    Result: the task is addressed to stage 1 only; stage 2 gets nothing until stage 1 is complete (built in part 2B for a definition that carries approval_route; the assets port is built (part 2C); the stock port is part 2E)
@@ -1748,7 +1748,7 @@ The approval route, slice 2: SEVERAL stages in order (for example operator, spec
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-918 (part 2A delivered by T-4220; run-time 2B built by T-5064; assets port 2C built by T-5065; screen 2D and stock port 2E not built))
+- implementation: `partial` (requirement: REQ-918 (part 2A delivered by T-4220; run-time 2B built by T-5064; assets port 2C built by T-5065; screen 2D built by T-5066; stock port 2E not built))
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
