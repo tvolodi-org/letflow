@@ -13,10 +13,11 @@
  *  shows nothing of it.
  *
  *  Invented people only (D-261). */
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAccess } from '@/auth/access'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
@@ -38,7 +39,7 @@ import { parseFilename } from '@/lib/parseFilename'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
-import { HR_ORDER_TONES, hrApi } from './hr.api'
+import { HR_ORDER_TONES, hrApi, type HrOrderKind } from './hr.api'
 import {
   hrEmployeesApi,
   hrFieldRefusalId,
@@ -223,6 +224,7 @@ function HrEmployeeCardInner({
   const keys = useHrQueryKeys()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const access = useAccess()
 
   const [tab, setTab] = useState<string>(initialTab)
   /** The leave tab stays mounted once opened: a tab switch must not drop a typed application. */
@@ -311,6 +313,16 @@ function HrEmployeeCardInner({
     enabled: tab === 'documents' && id !== '',
     retry: false,
   })
+  /** The registry of the kinds the caller may create (T-5096, REQ-940 part 2): the read the "New order"
+   *  menu of the register makes (`GET /api/v1/modules/hr/order-kinds`). The SAME query key, so the card
+   *  and the register share one cache and one request; the menu of the tab is built from this list and
+   *  never from a constant of the screen. */
+  const kinds = useQuery({
+    queryKey: keys.orderKinds(),
+    queryFn: () => hrApi.orderKinds(),
+    enabled: tab === 'documents' && id !== '',
+    retry: false,
+  })
 
   const save = useMutation({
     mutationFn: (attrs: Record<string, unknown>) => hrEmployeesApi.update(id, attrs),
@@ -362,7 +374,24 @@ function HrEmployeeCardInner({
   /** The kinds the company offers under "New document" (the module setting `unlinked_kinds` of the server,
    *  HR slice H7 build row H7-1). The menu of the tab is read from the server and not from a constant of
    *  the screen: a kind moves from "unlinked" to a process by configuration. */
-  const unlinkedKinds: string[] = documents.data?.unlinked_kinds ?? []
+  const unlinkedKinds = useMemo<string[]>(() => documents.data?.unlinked_kinds ?? [], [documents.data])
+
+  /** The entries of the menu "New document" (T-5096, REQ-940 part 2): the kinds of the company's list
+   *  whose start in the registry of the server is a DRAFT -- the kinds the officer writes by hand -- in
+   *  the order of the registry. A kind with another start is never offered here, even when a tenant
+   *  stored it in its list: the hiring starts a process, the leave and the dismissal are written from
+   *  the tab of the card, the cancellation is made from the order screen (REQ-940 criterion 4). A kind
+   *  the caller may not create is not offered either (the server filters the list, the web checks the
+   *  atom the entry names). */
+  const offeredKinds = useMemo<HrOrderKind[]>(() => {
+    const list = new Set(unlinkedKinds)
+    return (kinds.data?.items ?? []).filter(
+      entry =>
+        entry.start === 'draft' &&
+        list.has(entry.kind) &&
+        (entry.permission === undefined || access.can(entry.permission)),
+    )
+  }, [kinds.data, unlinkedKinds, access])
 
   /** The change the officer has not saved yet: the form of the card holds a value that differs from the value
    *  the server has. The pane of the list keeps the Escape key while it does (a close would drop the change). */
@@ -817,22 +846,31 @@ function HrEmployeeCardInner({
                   <h3 className="lf-card__title" id="hr-employee-documents-title">
                     {t('hr.employees.documents.title')}
                   </h3>
-                  {/* The menu of the kinds the company offers ("New document"). A company that offers no
-                      kind has no button: a button that opens nothing is a dead button (the owner
-                      checklist 13). A dismissed card is read-only, so it offers none. */}
-                  {!dismissed && unlinkedKinds.length > 0 && (
+                  {/* The menu of the kinds the company offers ("New document"), built from the registry
+                      of the server (T-5096): the kinds of the company's list whose start is a draft.
+                      A company that offers no such kind has no button: a button that opens nothing is
+                      a dead button (the owner checklist 13). A dismissed card is read-only, so it
+                      offers none. While the registry loads there is no button either. */}
+                  {!dismissed && offeredKinds.length > 0 && (
                     <NewMenu
                       label={t('hr.employees.documents.new')}
                       data-testid="hr-employee-documents-new"
-                      items={unlinkedKinds.map(kind => ({
-                        id: kind,
-                        label: text(`hr.orders.kind.${kind}`, kind),
-                        onSelect: () => startDocument(kind),
+                      items={offeredKinds.map(entry => ({
+                        id: entry.kind,
+                        label: text(`hr.orders.kind.${entry.kind}`, entry.kind),
+                        onSelect: () => startDocument(entry.kind),
                       }))}
                     />
                   )}
                 </div>
                 <div className="lf-card__body">
+                  {/* The registry of the kinds cannot be read: the menu shows nothing (a menu of
+                      unknown kinds is a menu of guesses) and the section says so in one line. */}
+                  {kinds.isError && (
+                    <p className="lf-hint" data-testid="hr-employee-documents-kinds-error">
+                      {t('hr.employees.documents.kindsError')}
+                    </p>
+                  )}
                   <QueryStateBoundary
                     state={documents.isLoading ? 'loading' : 'success'}
                     onRetry={() => void documents.refetch()}
