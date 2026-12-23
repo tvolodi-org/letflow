@@ -319,7 +319,8 @@
       }
     ],
     "scenario": "test/uat/processes/BP-ASSETS-03-commission.json",
-    "gap": "Review T-3905: not covered: storekeeper refused on drafting and issuing a commission (only the reversal is refused); four-eyes - completing the posting task by a second administrator needs a second administrator in the roster (none is named for qoimeks-qa2); reversal by the administrator and its restored balance is not walked. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. "
+    "gap": "Review T-3905: not covered: storekeeper refused on drafting and issuing a commission (only the reversal is refused); four-eyes - completing the posting task by a second administrator needs a second administrator in the roster (none is named for qoimeks-qa2); reversal by the administrator and its restored balance is not walked. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. ",
+    "automation_note": "Approval route (REQ-918 part 2C, T-5065): the `post` task carries approval_route, so a route saved for the module `assets` (PUT /api/v1/approval-routes/assets) decides who approves, stage by stage; with no route the task works as drawn."
   },
   {
     "id": "BP-ASSETS-04",
@@ -439,7 +440,8 @@
       }
     ],
     "scenario": "test/uat/processes/BP-ASSETS-04-change-responsible.json",
-    "gap": "Review T-3905: not covered: storekeeper refused on drafting or issuing the change; four-eyes with a second administrator (roster has one); reversal by the administrator. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. "
+    "gap": "Review T-3905: not covered: storekeeper refused on drafting or issuing the change; four-eyes with a second administrator (roster has one); reversal by the administrator. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. ",
+    "automation_note": "Approval route (REQ-918 part 2C, T-5065): the `post` task carries approval_route, so a route saved for the module `assets` (PUT /api/v1/approval-routes/assets) decides who approves, stage by stage; with no route the task works as drawn."
   },
   {
     "id": "BP-ASSETS-05",
@@ -560,7 +562,8 @@
       }
     ],
     "scenario": "test/uat/processes/BP-ASSETS-05-hand-over.json",
-    "gap": "Review T-3905: not covered: storekeeper refused on drafting or issuing the hand over; four-eyes with a second administrator (roster has one); reversal by the administrator. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. "
+    "gap": "Review T-3905: not covered: storekeeper refused on drafting or issuing the hand over; four-eyes with a second administrator (roster has one); reversal by the administrator. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. ",
+    "automation_note": "Approval route (REQ-918 part 2C, T-5065): the `post` task carries approval_route, so a route saved for the module `assets` (PUT /api/v1/approval-routes/assets) decides who approves, stage by stage; with no route the task works as drawn."
   },
   {
     "id": "BP-ASSETS-06",
@@ -678,7 +681,8 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": "test/uat/processes/BP-ASSETS-06-write-off.json"
+    "scenario": "test/uat/processes/BP-ASSETS-06-write-off.json",
+    "automation_note": "Approval route (REQ-918 part 2C, T-5065): the `post` task carries approval_route, so a route saved for the module `assets` (PUT /api/v1/approval-routes/assets) decides who approves, stage by stage; with no route the task works as drawn."
   },
   {
     "id": "BP-ASSETS-07",
@@ -775,7 +779,8 @@
         "result": "one transaction: new cards with entry kind_change_in and the stock leg (see BP-STOCK-18)"
       }
     ],
-    "scenario": null
+    "scenario": null,
+    "automation_note": "Approval route (REQ-918 part 2C, T-5065): the `post` task carries approval_route, so a route saved for the module `assets` (PUT /api/v1/approval-routes/assets) decides who approves, stage by stage; with no route the task works as drawn."
   },
   {
     "id": "BP-ASSETS-08",
@@ -900,7 +905,8 @@
         "result": "a second person completes approve; each card enters the register once, at its posting time"
       }
     ],
-    "scenario": "test/uat/processes/BP-ASSETS-08-opening-second-approver.json"
+    "scenario": "test/uat/processes/BP-ASSETS-08-opening-second-approver.json",
+    "automation_note": "Approval route (REQ-918 part 2C, T-5065): the `approve` task carries approval_route, so a route saved for the module `assets` (PUT /api/v1/approval-routes/assets) decides who approves, stage by stage; with no route the task works as drawn."
   },
   {
     "id": "BP-ASSETS-09",
@@ -960,7 +966,8 @@
         "result": "the document reads reversed; the placement is removed from the register"
       }
     ],
-    "scenario": "test/uat/processes/BP-ASSETS-09-reverse.json"
+    "scenario": "test/uat/processes/BP-ASSETS-09-reverse.json",
+    "automation_note": "Approval route (REQ-918 part 2C, T-5065): the `reverse` task carries approval_route, so a route saved for the module `assets` (PUT /api/v1/approval-routes/assets) decides who approves, stage by stage; with no route the task works as drawn."
   },
   {
     "id": "BP-ASSETS-10",
@@ -1568,7 +1575,8 @@
       }
     ],
     "scenario": "test/uat/processes/BP-SUB-02-fixed-asset-acquisition.json",
-    "requirement": "PILOT-SUB lane (T-2849, D-205, D-222 option B)"
+    "requirement": "PILOT-SUB lane (T-2849, D-205, D-222 option B)",
+    "automation_note": "Approval route (REQ-918 part 2C, T-5065): the `decide` and the child `post` task carries approval_route, so a route saved for the module `assets` (PUT /api/v1/approval-routes/assets) decides who approves, stage by stage; with no route the task works as drawn."
   },
   {
     "id": "BP-ASSETS-19",
