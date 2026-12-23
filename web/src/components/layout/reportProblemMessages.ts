@@ -1,5 +1,7 @@
 /** reportProblemMessages — texts of "Report a problem" (button, consent dialog, crash panel), en/ru/kk (T-1950).
- *  Flat catalog, same keys in each language. Placeholders {n} {e} {name} {number} are replaced with String.replace. */
+ *  Flat catalog, same keys in each language. Placeholders {n} {e} {name} {number} are replaced with String.replace.
+ *  T-5085 (SR-19): `textHint` is the sentence under the main text field: it says that a picture is pasted INTO
+ *  that field (the paste handler of the dialog catches it and attaches the picture to the report). */
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 
 type Locale = 'en' | 'ru' | 'kk'
@@ -10,6 +12,7 @@ export const reportProblemMessages: Record<Locale, Record<string, string>> = {
     title: 'Report a problem',
     subtitle: 'Describe what went wrong. We add the technical facts listed below.',
     textLabel: 'What happened?',
+    textHint: 'To add a picture, paste it into this field (Ctrl+V); it is attached to the report and appears under Screenshots.',
     placeholder: 'For example: I click Commission and nothing happens.',
     sendHeading: 'What we send',
     factScreen: 'Screen',
@@ -59,6 +62,7 @@ export const reportProblemMessages: Record<Locale, Record<string, string>> = {
     title: 'Сообщить о проблеме',
     subtitle: 'Опишите, что пошло не так. Технические сведения ниже мы добавим сами.',
     textLabel: 'Что случилось?',
+    textHint: 'Чтобы добавить картинку, вставьте её в это поле (Ctrl+V); картинка прикрепится к сообщению и появится в разделе «Снимки экрана».',
     placeholder: 'Например: нажимаю «Ввести в эксплуатацию», и ничего не происходит.',
     sendHeading: 'Что мы отправим',
     factScreen: 'Экран',
@@ -108,6 +112,7 @@ export const reportProblemMessages: Record<Locale, Record<string, string>> = {
     title: 'Мәселе туралы хабарлау',
     subtitle: 'Не дұрыс болмағанын сипаттаңыз. Төмендегі техникалық мәліметтерді біз өзіміз қосамыз.',
     textLabel: 'Не болды?',
+    textHint: 'Сурет қосу үшін оны осы өріске қойыңыз (Ctrl+V); сурет есепке тіркеледі және «Скриншоттар» бөлімінде көрінеді.',
     placeholder: 'Мысалы: «Пайдалануға беру» батырмасын басамын, бірақ ештеңе болмайды.',
     sendHeading: 'Не жібереміз',
     factScreen: 'Экран',
