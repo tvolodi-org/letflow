@@ -557,6 +557,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
             page={page}
             pageSize={committedPageSize}
             totalItems={null}
+            itemCount={rows.length}
             hasNextPage={hasNextPage}
             onPageChange={(p) => {
               if (p < page) goPrev();

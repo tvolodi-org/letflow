@@ -449,6 +449,7 @@ export default function InstanceBoardPage() {
               page={currentPage}
               pageSize={pageSize}
               totalItems={null}
+              itemCount={instancesQuery.data.items.length}
               hasNextPage={Boolean(nextCursor)}
               onPageChange={onPageChange}
             />
