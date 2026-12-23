@@ -74,7 +74,7 @@ so the Reset column names only extra per-screen buttons.
 | 10 | Codes | `/admin/codes` | full table; `MasterDetail` **only while a code is selected** [V] | **no** | no | n/a | no | same as 8 | Escape closes [V] |
 | 11 | Lots | `/admin/catalog/lots` | full table; `MasterDetail` only while a panel is open [V] | **no** | no | n/a | no | same as 8 | Escape [V] |
 | 12 | Locations (tree) | `/admin/locations` | `MasterDetail` + `TreeView` | **no** [V] | no | n/a | no | same as 8 | tree arrow keys; Escape closes [V] |
-| 13-17 | Org: legal entities, sites, units, positions, employees | `/admin/org/legal-entities`, `/sites`, `/units`, `/positions`, `/employees` | `OrgScreen` -> `MasterDetail` + `TreeView` | **no** [V] | no | n/a | no | same as 8 | tree keys; Escape closes [V] |
+| 13-17 | Org: legal entities, sites, units, positions, employees | `/admin/org/legal-entities`, `/sites`, `/units`, `/positions`, `/employees` | `OrgScreen` -> `MasterDetail` + `TreeView` | **no** [V] | no | n/a | no | same as 8 | tree keys; Escape closes the panel [V]; Escape in the search field clears the search and keeps the panel open [V] |
 | 18 | Task inbox | `/tasks` | `MasterDetail` | **no** [V] | no | n/a | no | same as 8 | no Escape handler found [V] |
 | 19 | Module rollouts (platform) | `/admin/module-rollouts` | `MasterDetail` wide | **no** [V] | no | n/a | no | same as 8 | Escape closes (document keydown listener in the page, `ModuleRolloutsPage.tsx`, active while a rollout is selected) [V] |
 
