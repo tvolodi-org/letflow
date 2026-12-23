@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { fakeServer, problem, queryBodies, rec, renderOrg, searchText, typeSearch, withEmployeesAtom, writeCalls } from './orgTestKit'
+import { fakeServer, problem, queryBodies, rec, renderOrg, searchText, typeSearch, withBothAtoms, withEmployeesAtom, writeCalls } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
 
 expect.extend(jestDomMatchers)
@@ -123,6 +123,21 @@ describe('F10 search over the loaded rows', () => {
     renderOrg(PATH, withEmployeesAtom)
     await screen.findByText('Emp E1')
     expect(screen.getByLabelText('Поиск')).toBeInTheDocument()
+  })
+
+  it('does not keep the search when the screen is left and comes back', async () => {
+    fakeServer(clientMock, DATA)
+    // both permissions: the units screen is left and entered again
+    const { navigate } = renderOrg(PATH, withBothAtoms)
+    await screen.findByText('Emp E1')
+    typeSearch('E2')
+    expect(searchText()).toBe('E2')
+    navigate('/admin/org/units')
+    await screen.findByText('Unit U1')
+    navigate(PATH)
+    await screen.findByText('Emp E1')
+    expect(searchText()).toBe('')
+    expect(screen.getByText('Emp E1')).toBeInTheDocument()
   })
 })
 
