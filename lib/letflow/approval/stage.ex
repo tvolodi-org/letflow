@@ -1,6 +1,7 @@
 defmodule Letflow.Approval.Stage do
   @moduledoc """
-  T-4304 (BP-PLATFORM-39 part B1, D-253): the RUN TIME of an approval route stage.
+  T-4304 (BP-PLATFORM-39 part B1) and T-5064 (BP-PLATFORM-40 part 2B), D-253: the RUN TIME of the stages
+  of an approval route.
 
   ## What marks a stage
 
@@ -8,24 +9,39 @@ defmodule Letflow.Approval.Stage do
   definition (`process_definitions.owner_module` of the instance's pinned definition); a non-empty
   string names a module (so a tenant-authored definition can use a module's route). Anything else is
   not a stage. The route is the row of `Letflow.Approval.Routes` for that module, read live at each
-  decision; no row or no stage = today's behaviour (the task as drawn, no decision row). B1 reads the
-  first stage only; slice 2 (several stages) extends `decide/5` and `record_completion/7`, not the table.
+  decision; no row or no stage = today's behaviour (the task as drawn, no decision row).
+
+  ## Several stages, one task row
+
+  The stages are walked in order on ONE task row. The current stage is never stored: it is derived from
+  the task's `approval_decisions` rows (column `stage`, 0-based) by `Letflow.Approval.Routes.route_state/2`,
+  the one place of the counting rule. When stage k is complete and k+1 exists, the same pending task is
+  re-addressed to the role or person of stage k+1 (under the task row lock), so later stages have no task
+  before the earlier one is complete. A person may decide at two different stages unless the later stage
+  says `distinct_from_earlier`: then an approver of an earlier stage is refused there.
+
+  A route edited while an instance runs is read live: the stored decisions are counted by their stage
+  index against the new list. The task keeps its address until the next decision. If the stored decisions
+  already satisfy the new list, the last stage of it is the current one, so one more decision of its
+  approver completes the task (a person who already decided at that index is refused).
 
   ## Entry
 
-  `address/3` (called by `Letflow.Engine.TaskActivation.insert_task_row/4`, the one place a task row is
-  inserted) addresses the task to the stage's role or person.
+  `address/2` (called by `Letflow.Engine.TaskActivation.insert_task_row/4`, the one place a task row is
+  inserted) addresses the task to the role or person of the first stage.
 
   ## Decision (`decide/5`, called by `Letflow.Engine.complete_task/3` before the completion)
 
-  Under the task row lock, then the instance row lock (the order of the completion), in this order:
-  the caller signed in as a person (only an `:oidc` credential: a service, token, script or timer
-  never decides), the caller is the stage's role holder or named person, the caller is not the
-  starter of the instance (defect class D-11), the caller has not decided yet (409), the decision is
-  `approve` or `reject`. Then one row in `approval_decisions` and `Letflow.Approval.Routes.stage_complete?/2`:
-  open (the task stays pending, the claim goes back to the role), rejected (the instance is cancelled
-  through `Letflow.Engine.cancel_instance/3` in the same transaction), complete (this transaction is rolled
-  back; the completion runs and `record_completion/7` writes the row inside it).
+  Under the task row lock, then the instance row lock (the order of the completion), for the current
+  stage, in this order: the caller signed in as a person (only an `:oidc` credential: a service, token,
+  script or timer never decides), the caller is the stage's role holder or named person (and, under
+  `distinct_from_earlier`, approved no earlier stage), the caller is not the starter of the instance
+  (defect class D-11), the caller has not decided at this stage yet (409), the decision is `approve` or
+  `reject`. Then one row in `approval_decisions` and `Letflow.Approval.Routes.route_state/2`: open (the
+  task stays pending; the next stage is addressed, or the claim goes back to the role), rejected (the
+  instance is cancelled through `Letflow.Engine.cancel_instance/3` in the same transaction; later stages
+  get nothing), complete, only after the LAST stage (this transaction is rolled back; the completion runs
+  and `record_completion/6` writes the row inside it).
 
   ## Precedence with the per-step four-eyes switch (Q7, FLAGGED to the owner)
 
@@ -36,7 +52,7 @@ defmodule Letflow.Approval.Stage do
   ## The number
 
   A number is allocated only inside an entity write of a completion. An open or rejected decision never
-  runs the completion, so no number is taken before the stage completes.
+  runs the completion, so no number is taken before the last stage completes.
   """
 
   import Ecto.Query
@@ -57,8 +73,6 @@ defmodule Letflow.Approval.Stage do
   alias Letflow.Tasks
   alias Letflow.TenantProvisioning
 
-  @stage 0
-
   @doc "True when the node is a HUMAN_TASK that carries a usable `approval_route` attribute."
   @spec stage_node?(Graph.t(), String.t()) :: boolean()
   def stage_node?(%Graph{nodes: nodes}, node_id) do
@@ -71,16 +85,14 @@ defmodule Letflow.Approval.Stage do
     end
   end
 
-  @doc "The stage a node is, or `:none` (no attribute, no module, no route row or no stage)."
+  @doc "The route a node runs by, or `:none` (no attribute, no module, no route row or no stage)."
   @spec route_for(term(), Ecto.UUID.t(), String.t()) ::
-          {:stage, String.t(), map()} | :multi_stage | :none
+          {:route, String.t(), [map(), ...]} | :none
   def route_for(attr, instance_id, prefix) do
     with module_id when is_binary(module_id) <- module_of(attr, instance_id, prefix),
-         %Route{stages: [stage | more]} <-
+         %Route{stages: [_ | _] = stages} <-
            Repo.get_by(Route, [module_id: module_id], prefix: prefix) do
-      # Part B1 walks ONE stage. A route of several stages (saved by T-4220) fails closed: it is
-      # never read as "no route" (that would drop the control); slice 2B replaces this clause.
-      if more == [], do: {:stage, module_id, stage}, else: :multi_stage
+      {:route, module_id, stages}
     else
       _none -> :none
     end
@@ -100,17 +112,14 @@ defmodule Letflow.Approval.Stage do
   defp module_of(name, _instance_id, _prefix) when is_binary(name) and name != "", do: name
   defp module_of(_other, _instance_id, _prefix), do: nil
 
-  @doc "Entry hook: addresses the task to the route's role or person; `attrs` unchanged when there is no stage."
+  @doc "Entry hook: addresses the task to the first stage's role or person; `attrs` unchanged when there is no route."
   @spec address(map(), String.t()) :: map()
   def address(%{approval_route: attr, instance_id: instance_id} = attrs, prefix) do
     case route_for(attr, instance_id, prefix) do
-      {:stage, _module, %{"who" => %{"role" => role}}} ->
-        Map.merge(attrs, %{assignee_type: "ROLE", assignee_ref: role})
+      {:route, _module, [first | _]} ->
+        Map.merge(attrs, assignment(first))
 
-      {:stage, _module, %{"who" => %{"user_id" => user_id}}} ->
-        Map.merge(attrs, %{assignee_type: "USER", assignee_ref: user_id})
-
-      _none_or_multi ->
+      :none ->
         attrs
     end
   end
@@ -119,7 +128,7 @@ defmodule Letflow.Approval.Stage do
 
   @doc """
   The decision phase. Returns `:passthrough` (not a stage here: complete as drawn), `:complete` (the
-  stage is complete with this decision: run the completion), `{:ok, result}` (open or rejected, the
+  last stage is complete with this decision: run the completion), `{:ok, result}` (open or rejected, the
   decision is stored) or `{:error, reason}`.
   """
   @spec decide(Task.t(), Graph.t(), map(), atom() | nil, String.t()) ::
@@ -129,14 +138,15 @@ defmodule Letflow.Approval.Stage do
       Repo.transaction(fn ->
         with {:ok, locked} <- lock_task(task.id, prefix),
              {:ok, projection} <- lock_projection(locked.instance_id, prefix),
-             {:stage, _module, stage} <-
+             {:route, _module, stages} <-
                route_for(attr(graph, locked.node_id), locked.instance_id, prefix),
-             {:ok, decision} <- verify(stage, locked, projection, attrs, credential, prefix),
-             {:ok, _row} <- insert_row(locked, attrs.actor_id, decision, prefix) do
-          settle(stage, locked, projection, attrs, decision, prefix)
+             rows = rows(locked, prefix),
+             k = current_stage(stages, rows),
+             {:ok, decision} <- verify(stages, k, rows, projection, attrs, credential, prefix),
+             {:ok, _row} <- insert_row(locked, k, attrs.actor_id, decision, prefix) do
+          settle(stages, k, locked, projection, attrs, decision, prefix)
         else
           :none -> Repo.rollback(:passthrough)
-          :multi_stage -> Repo.rollback(:approval_route_multi_stage)
           {:error, reason} -> Repo.rollback(reason)
         end
       end)
@@ -151,7 +161,7 @@ defmodule Letflow.Approval.Stage do
 
   @doc """
   The completion's own step (inside the completion transaction, after both locks): refuses unless the
-  stage is complete with this decision, and stores the decision row. `:ok` for a node that is no stage here.
+  last stage is complete with this decision, and stores the decision row. `:ok` for a node that is no stage here.
   """
   @spec record_completion(Graph.t(), Task.t(), map(), term(), atom() | nil, String.t()) ::
           :ok | {:error, term()}
@@ -168,21 +178,22 @@ defmodule Letflow.Approval.Stage do
         :none ->
           :ok
 
-        :multi_stage ->
-          {:error, :approval_route_multi_stage}
-
-        {:stage, _module, stage} ->
+        {:route, _module, stages} ->
           projection =
             Repo.get_by(InstanceProjection, [instance_id: task.instance_id], prefix: prefix)
 
           attrs = %{actor_id: actor_id, output_variables: output_variables}
+          rows = rows(task, prefix)
+          k = current_stage(stages, rows)
+          stage = Enum.at(stages, k)
 
-          with {:ok, decision} <- verify(stage, task, projection, attrs, credential, prefix),
-               {:ok, _row} <- insert_row(task, actor_id, decision, prefix) do
-            case state(stage, task, prefix) do
+          with {:ok, decision} <-
+                 verify(stages, k, rows, projection, attrs, credential, prefix),
+               {:ok, _row} <- insert_row(task, k, actor_id, decision, prefix) do
+            case state(stages, rows(task, prefix)) do
               :complete ->
                 if one_action?(stage) and starter?(projection, actor_id) do
-                  audit!(task, actor_id, "complete", decision, 1, stage, prefix)
+                  audit!(task, actor_id, "complete", decision, 1, {k, stages}, prefix)
                   one_action_fact!(stage, projection, task, actor_id, prefix)
                 end
 
@@ -202,7 +213,7 @@ defmodule Letflow.Approval.Stage do
   @spec outcome_variables(Graph.t(), Task.t(), String.t()) :: map()
   def outcome_variables(%Graph{} = graph, %Task{} = task, prefix) do
     with true <- stage_node?(graph, task.node_id),
-         {:stage, _m, _s} <- route_for(attr(graph, task.node_id), task.instance_id, prefix) do
+         {:route, _m, _s} <- route_for(attr(graph, task.node_id), task.instance_id, prefix) do
       %{"approval_outcome" => "approved"}
     else
       _no -> %{}
@@ -241,20 +252,21 @@ defmodule Letflow.Approval.Stage do
   end
 
   # The checks, first failure wins, nothing written.
-  defp verify(stage, task, projection, attrs, credential, prefix) do
+  defp verify(stages, k, rows, projection, attrs, credential, prefix) do
     actor = attrs.actor_id
+    stage = Enum.at(stages, k)
 
     cond do
       credential != :oidc ->
         {:error, :approval_route_interactive_only}
 
-      not allowed?(stage, actor, prefix) ->
+      not allowed?(stage, actor, prefix) or approved_earlier?(stage, k, rows, actor) ->
         {:error, :approval_route_not_approver}
 
       starter_refused?(stage, projection, actor) ->
         {:error, :approval_route_starter}
 
-      decided?(task, actor, prefix) ->
+      decided?(rows, k, actor) ->
         {:error, :approval_already_decided}
 
       true ->
@@ -330,16 +342,14 @@ defmodule Letflow.Approval.Stage do
     end
   end
 
-  defp decided?(task, actor, prefix) do
-    Repo.exists?(
-      from(d in Decision,
-        where: d.task_id == ^task.id and d.stage == @stage and d.user_id == ^actor
-      ),
-      prefix: prefix
-    )
-  end
+  defp decided?(rows, k, actor), do: Enum.any?(rows, &(&1.stage == k and &1.user_id == actor))
 
-  defp insert_row(task, actor, decision, prefix) do
+  defp approved_earlier?(%{"distinct_from_earlier" => true}, k, rows, actor),
+    do: Enum.any?(rows, &(&1.stage < k and &1.decision == "approve" and &1.user_id == actor))
+
+  defp approved_earlier?(_stage, _k, _rows, _actor), do: false
+
+  defp insert_row(task, k, actor, decision, prefix) do
     {:ok, tenant_id} = TenantProvisioning.tenant_id_for_schema_name(prefix)
 
     %Decision{
@@ -347,7 +357,7 @@ defmodule Letflow.Approval.Stage do
       instance_id: task.instance_id,
       node_id: task.node_id,
       task_id: task.id,
-      stage: @stage,
+      stage: k,
       user_id: actor,
       decision: decision
     }
@@ -363,36 +373,50 @@ defmodule Letflow.Approval.Stage do
     end
   end
 
+  # Every decision of the task, all stages.
   defp rows(task, prefix) do
     Repo.all(
-      from(d in Decision,
-        where: d.task_id == ^task.id and d.stage == @stage,
-        order_by: d.inserted_at
-      ),
+      from(d in Decision, where: d.task_id == ^task.id, order_by: d.inserted_at),
       prefix: prefix
     )
   end
 
-  defp state(stage, task, prefix) do
-    approvals =
-      for d <- rows(task, prefix),
+  defp state(stages, rows) do
+    decisions =
+      for d <- rows,
           do: %{
+            stage: d.stage,
             user_id: d.user_id,
             decision: if(d.decision == "approve", do: :approve, else: :reject)
           }
 
-    Routes.stage_complete?(stage, approvals)
+    Routes.route_state(stages, decisions)
   end
 
-  defp settle(stage, task, projection, attrs, decision, prefix) do
-    case state(stage, task, prefix) do
+  # The stage a decision goes to. `:complete` before the decision only after a route edit: the last stage.
+  defp current_stage(stages, rows) do
+    case state(stages, rows) do
+      {:at_stage, k} -> k
+      {:rejected, k} -> k
+      :complete -> length(stages) - 1
+    end
+  end
+
+  defp settle(stages, k, task, projection, attrs, decision, prefix) do
+    stage = Enum.at(stages, k)
+    rows = rows(task, prefix)
+
+    case state(stages, rows) do
       :complete ->
         Repo.rollback(:complete)
 
-      :open ->
-        release_claim(task, stage, prefix)
-        approvals = Enum.count(rows(task, prefix), &(&1.decision == "approve"))
-        audit!(task, attrs.actor_id, "open", decision, approvals, stage, prefix)
+      {:at_stage, next} ->
+        if next == k,
+          do: release_claim(task, stage, prefix),
+          else: address_task!(task, Enum.at(stages, next), prefix)
+
+        approvals = Enum.count(rows, &(&1.stage == k and &1.decision == "approve"))
+        audit!(task, attrs.actor_id, "open", decision, approvals, {k, stages}, prefix)
         one_action_fact!(stage, projection, task, attrs.actor_id, prefix)
 
         {:ok,
@@ -401,16 +425,11 @@ defmodule Letflow.Approval.Stage do
            instance_id: task.instance_id,
            instance_status: :active,
            task_status: :pending,
-           approval: %{
-             "state" => "open",
-             "decision" => decision,
-             "approvals" => approvals,
-             "needed" => stage["how_many"]
-           }
+           approval: approval("open", decision, approvals, {k, stages})
          }}
 
-      :rejected ->
-        audit!(task, attrs.actor_id, "rejected", decision, 0, stage, prefix)
+      {:rejected, _at} ->
+        audit!(task, attrs.actor_id, "rejected", decision, 0, {k, stages}, prefix)
         one_action_fact!(stage, projection, task, attrs.actor_id, prefix)
 
         case Engine.cancel_instance(
@@ -425,12 +444,7 @@ defmodule Letflow.Approval.Stage do
                instance_id: task.instance_id,
                instance_status: :cancelled,
                task_status: :cancelled,
-               approval: %{
-                 "state" => "rejected",
-                 "decision" => decision,
-                 "approvals" => 0,
-                 "needed" => stage["how_many"]
-               }
+               approval: approval("rejected", decision, 0, {k, stages})
              }}
 
           {:error, reason} ->
@@ -439,16 +453,39 @@ defmodule Letflow.Approval.Stage do
     end
   end
 
-  # A claimed role task goes back to the role, so the next approver can take it.
-  defp release_claim(%Task{assignee_type: "USER"} = task, %{"who" => %{"role" => role}}, prefix) do
+  defp approval(state, decision, approvals, {k, stages}) do
+    %{
+      "state" => state,
+      "decision" => decision,
+      "approvals" => approvals,
+      "needed" => Enum.at(stages, k)["how_many"],
+      "stage" => k,
+      "stages" => length(stages)
+    }
+  end
+
+  defp assignment(%{"who" => %{"role" => role}}), do: %{assignee_type: "ROLE", assignee_ref: role}
+
+  defp assignment(%{"who" => %{"user_id" => user_id}}),
+    do: %{assignee_type: "USER", assignee_ref: user_id}
+
+  defp address_task!(task, stage, prefix) do
     task
-    |> Task.assignment_changeset(%{assignee_type: "ROLE", assignee_ref: role})
+    |> Task.assignment_changeset(assignment(stage))
     |> Repo.update!(prefix: prefix)
   end
 
+  # A claimed role task goes back to the role, so the next approver can take it.
+  defp release_claim(
+         %Task{assignee_type: "USER"} = task,
+         %{"who" => %{"role" => _}} = stage,
+         prefix
+       ),
+       do: address_task!(task, stage, prefix)
+
   defp release_claim(_task, _stage, _prefix), do: :ok
 
-  defp audit!(task, actor, state, decision, approvals, stage, prefix) do
+  defp audit!(task, actor, state, decision, approvals, {k, stages}, prefix) do
     {:ok, _} =
       Multi.new()
       |> Audit.append_multi(
@@ -461,11 +498,11 @@ defmodule Letflow.Approval.Stage do
           before_state: nil,
           after_state: %{
             "node_id" => task.node_id,
-            "stage" => @stage,
+            "stage" => k,
             "decision" => decision,
             "state" => state,
             "approvals" => approvals,
-            "needed" => stage["how_many"]
+            "needed" => Enum.at(stages, k)["how_many"]
           },
           trace_id: nil
         },

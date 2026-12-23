@@ -3904,7 +3904,7 @@
     "id": "BP-PLATFORM-39",
     "area": "platform",
     "title": "Approval route, slice 1: one stage, one approver or N, a 'no' stops the route",
-    "description": "The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must approve (one or N). A 'no' stops the route. HR default: the Chief HR Officer, one approver; when the doer is that same person, doing and approving are one action with two logged facts. Side of the rule (D-223): a human decides, so it is a business process; the counting is an engine function. Common practice: workflow stage with N-of-M quorum and separation of duties (Workflow Patterns, van der Aalst et al.; ISO/IEC 27001 Annex A segregation of duties; clause numbers UNVERIFIED, see docs/bp/approval-route-analysis.md section 8). CORE: route, stage, counting, who-resolution at run time, one-action option. TENANT CUSTOMIZATION: which route a module uses, who, how many, the switch. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex::GET /api/v1/approval-rules and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex four_eyes_required, :92 self_approval, :128 evidence). EXISTS today (T-4219 and its parts, read at origin/main): a per-module route table (Letflow.Approval.Routes, lib/letflow/approval/routes.ex put_route; routes GET /api/v1/approval-routes and PUT /api/v1/approval-routes/:module, lib/letflow/routers/approval_routes.ex, permission ApprovalRoutesManage), a route of 0 to 5 stages (@max_stages, lib/letflow/approval/routes.ex; each stage has who, how_many, one_action, distinct_from_earlier), the admin screen admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx), and the run time of ONE stage (Letflow.Approval.Stage, lib/letflow/approval/stage.ex decide/5: N different approvers, one 'no' stops the route). A route of SEVERAL stages is saved but fails closed at run time (lib/letflow/approval/stage.ex, :multi_stage): it is never read as 'no route'. The one_action option is STORED (lib/letflow/approval/routes.ex, :222) and NOT yet honoured at run time (grep one_action lib finds it only in approval/route.ex and approval/routes.ex): the feature task for that is queued separately. There is still no 'how many' in the parallel join (all-of-all), and Letflow.RowApproval (lib/letflow/row_approval.ex) has two hard-coded names and no caller.",
+    "description": "The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must approve (one or N). A 'no' stops the route. HR default: the Chief HR Officer, one approver; when the doer is that same person, doing and approving are one action with two logged facts. Side of the rule (D-223): a human decides, so it is a business process; the counting is an engine function. Common practice: workflow stage with N-of-M quorum and separation of duties (Workflow Patterns, van der Aalst et al.; ISO/IEC 27001 Annex A segregation of duties; clause numbers UNVERIFIED, see docs/bp/approval-route-analysis.md section 8). CORE: route, stage, counting, who-resolution at run time, one-action option. TENANT CUSTOMIZATION: which route a module uses, who, how many, the switch. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex::GET /api/v1/approval-rules and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex four_eyes_required, :92 self_approval, :128 evidence). EXISTS today (T-4219 and its parts, read at origin/main): a per-module route table (Letflow.Approval.Routes, lib/letflow/approval/routes.ex put_route; routes GET /api/v1/approval-routes and PUT /api/v1/approval-routes/:module, lib/letflow/routers/approval_routes.ex, permission ApprovalRoutesManage), a route of 0 to 5 stages (@max_stages, lib/letflow/approval/routes.ex; each stage has who, how_many, one_action, distinct_from_earlier), the admin screen admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx), and the run time of the stages (Letflow.Approval.Stage, lib/letflow/approval/stage.ex decide/5: N different approvers, one 'no' stops the route). A route of SEVERAL stages runs in order on one task (part 2B, lib/letflow/approval/stage.ex decide/5): the task goes to the next stage only when the current one is complete, and a 'no' at any stage cancels the instance. The one_action option is honoured at run time (lib/letflow/approval/stage.ex one_action?). There is still no 'how many' in the parallel join (all-of-all), and Letflow.RowApproval (lib/letflow/row_approval.ex) has two hard-coded names and no caller.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -4032,7 +4032,7 @@
     "id": "BP-PLATFORM-40",
     "area": "platform",
     "title": "Approval route, slice 2: several stages in order, a 'no' stops the route",
-    "description": "The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no' at any stage stops the route. Adds the move of the hand-drawn approvals of stock, assets and procurement to routes, one module at a time. Builds on slice 1 (BP-PLATFORM-39). Return to an earlier stage is NOT in this slice (Q4 of the analysis is open). Practice and customization split as in BP-PLATFORM-39. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex::GET /api/v1/approval-rules and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex four_eyes_required, :92 self_approval, :128 evidence). EXISTS today (T-4219 and its parts, read at origin/main): a per-module route table (Letflow.Approval.Routes, lib/letflow/approval/routes.ex put_route; routes GET /api/v1/approval-routes and PUT /api/v1/approval-routes/:module, lib/letflow/routers/approval_routes.ex, permission ApprovalRoutesManage), a route of 0 to 5 stages (@max_stages, lib/letflow/approval/routes.ex; each stage has who, how_many, one_action, distinct_from_earlier), the admin screen admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx), and the run time of ONE stage (Letflow.Approval.Stage, lib/letflow/approval/stage.ex decide/5: N different approvers, one 'no' stops the route). A route of SEVERAL stages is saved but fails closed at run time (lib/letflow/approval/stage.ex, :multi_stage): it is never read as 'no route'. The one_action option is STORED (lib/letflow/approval/routes.ex, :222) and NOT yet honoured at run time (grep one_action lib finds it only in approval/route.ex and approval/routes.ex): the feature task for that is queued separately. There is still no 'how many' in the parallel join (all-of-all), and Letflow.RowApproval (lib/letflow/row_approval.ex) has two hard-coded names and no caller.",
+    "description": "The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no' at any stage stops the route. Adds the move of the hand-drawn approvals of stock, assets and procurement to routes, one module at a time. Builds on slice 1 (BP-PLATFORM-39). Return to an earlier stage is NOT in this slice (Q4 of the analysis is open). Practice and customization split as in BP-PLATFORM-39. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex::GET /api/v1/approval-rules and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex four_eyes_required, :92 self_approval, :128 evidence). EXISTS today (T-4219 and its parts, read at origin/main): a per-module route table (Letflow.Approval.Routes, lib/letflow/approval/routes.ex put_route; routes GET /api/v1/approval-routes and PUT /api/v1/approval-routes/:module, lib/letflow/routers/approval_routes.ex, permission ApprovalRoutesManage), a route of 0 to 5 stages (@max_stages, lib/letflow/approval/routes.ex; each stage has who, how_many, one_action, distinct_from_earlier), the admin screen admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx), and the run time of the stages (Letflow.Approval.Stage, lib/letflow/approval/stage.ex decide/5: N different approvers, one 'no' stops the route). A route of SEVERAL stages runs in order on one task (part 2B, lib/letflow/approval/stage.ex decide/5): the task goes to the next stage only when the current one is complete, and a 'no' at any stage cancels the instance. The one_action option is honoured at run time (lib/letflow/approval/stage.ex one_action?). There is still no 'how many' in the parallel join (all-of-all), and Letflow.RowApproval (lib/letflow/row_approval.ex) has two hard-coded names and no caller.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -4071,12 +4071,12 @@
           "the document form of the module"
         ],
         "functions": [
-          "Letflow.Approval.Routes.start_stage (planned)"
+          "Letflow.Approval.Stage.decide (lib/letflow/approval/stage.ex)"
         ],
         "route": [
           "the module's own submit route (planned)"
         ],
-        "result": "the document enters stage 1 only; stage 2 has no task for it yet (planned: parts 2B/2C)",
+        "result": "the task is addressed to stage 1 only; stage 2 gets nothing until stage 1 is complete (built in part 2B for a definition that carries approval_route; the module ports are parts 2C and 2E)",
         "code_refs": [
           "lib/letflow/approval/routes.ex"
         ]
@@ -4087,13 +4087,13 @@
           "My Tasks"
         ],
         "functions": [
-          "Letflow.Approval.Routes.decide (planned)",
-          "Letflow.Approval.Routes.advance (planned)"
+          "Letflow.Approval.Stage.decide (lib/letflow/approval/stage.ex)",
+          "Letflow.Approval.Stage.record_completion (lib/letflow/approval/stage.ex)"
         ],
         "route": [
           "POST /api/v1/tasks/:id/complete (existing)"
         ],
-        "result": "when stage 1 is complete the document moves to stage 2 (a task for its approvers); a 'no' at any stage stops the whole route and later stages never get a task (planned: parts 2B/2C)",
+        "result": "when stage 1 is complete the same task is re-addressed to the approvers of stage 2; a 'no' at any stage cancels the instance and later stages get nothing (part 2B)",
         "code_refs": [
           "lib/letflow/approval/routes.ex"
         ]
@@ -4107,7 +4107,7 @@
           "Letflow.Approval.Routes.migrate_module (planned)"
         ],
         "route": null,
-        "result": "stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with (planned: parts 2B/2C)",
+        "result": "stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with (planned: parts 2C/2E)",
         "code_refs": [
           "lib/letflow/approval/routes.ex"
         ]
@@ -4131,7 +4131,7 @@
       "a caller without ApprovalRoutesManage: 403"
     ],
     "status": "partial",
-    "requirement": "REQ-918 (part 2A delivered by T-4220; run-time 2B, assets port 2C, screen 2D, stock port 2E not built)",
+    "requirement": "REQ-918 (part 2A delivered by T-4220; run-time 2B built by T-5064; assets port 2C, screen 2D, stock port 2E not built)",
     "executed_by": "direct",
     "scenario": "test/uat/processes/BP-PLATFORM-40-approval-route-stages.json",
     "browser_scenario": "no"
