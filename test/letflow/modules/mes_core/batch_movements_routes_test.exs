@@ -52,14 +52,14 @@ defmodule Letflow.Modules.MesCore.BatchMovementsRoutesTest do
   end
 
   # mes_core installed, stock of the ingredient, and an in-progress order with one batch record.
-  defp company!(x, m) do
+  defp company!(x, m, stock? \\ true) do
     {:ok, _} =
       Installs.install("mes_core", Ecto.UUID.generate(),
         prefix: x.schema,
         rationale: "REQ-929"
       )
 
-    stock!(x, m)
+    if stock?, do: stock!(x, m)
 
     product =
       Cat.item!(x.schema, Fx.unique("P"), m.uom, %{"tracking_policy" => "lot"}).record_id
@@ -328,6 +328,18 @@ defmodule Letflow.Modules.MesCore.BatchMovementsRoutesTest do
     end
   end
 
+  describe "a company that has never posted stock" do
+    test "AC2 produce is the company's first stock posting: 200 and a quarantine lot" do
+      ctx = P.setup!([:a])
+      a = company!(ctx, ctx.ma, false)
+
+      body = ok!(produce(a))
+
+      assert %{"quality_status" => "quarantine"} = lot_record(a, body["lot_id"])
+      assert stock_posted(a) == 1
+    end
+  end
+
   describe "AC3 AC4 the order's state and recipe" do
     setup :world!
 
@@ -487,6 +499,55 @@ defmodule Letflow.Modules.MesCore.BatchMovementsRoutesTest do
       end
 
       assert call(:get, "/work-orders/#{a.order}/batch-movements", nil).status == 401
+    end
+
+    test "AC8d an unknown host is refused and writes nothing", %{ctx: ctx, a: a} do
+      # An API token is checked against the request's company, a sign-in token names its own.
+      user =
+        Letflow.ProcurementFixture.user!(%{schema: a.schema, slug: ctx.a.tenant.slug}, [
+          "TENANT_ADMIN"
+        ])
+
+      before = snapshot(a)
+
+      requests = [
+        {:post, "consume", consume_body(a)},
+        {:post, "produce", produce_body(a, Fx.unique("OUT"))},
+        {:get, "batch-movements", nil}
+      ]
+
+      for {method, path, body} <- requests do
+        conn =
+          conn(method, "#{@base}/work-orders/#{a.order}/#{path}", body && Jason.encode!(body))
+          |> put_req_header("content-type", "application/json")
+          |> put_req_header("authorization", "Bearer " <> user.plaintext)
+          |> put_req_header("x-tenant-slug", "no-such-company-5002")
+          |> put_req_header("idempotency-key", Ecto.UUID.generate())
+          |> then(&Letflow.Router.call(&1, Letflow.Router.init([])))
+
+        assert conn.status in [401, 404], "#{path}: #{conn.status} #{conn.resp_body}"
+      end
+
+      assert snapshot(a) == before
+    end
+
+    test "AC7 STOREKEEPER cannot read the movements, TENANT_ADMIN can", %{ctx: ctx, a: a} do
+      token = S.token(ctx, :a, ["STOREKEEPER"], sub: "r-read")
+      path = "/work-orders/#{a.order}/batch-movements"
+
+      assert call(:get, path, token).status == 403
+      assert call(:get, path, a.tok_a).status == 200
+    end
+
+    test "AC1 no line and more than 20 lines are 422 lines_invalid", %{a: a} do
+      before = snapshot(a)
+      [line] = consume_body(a)["lines"]
+
+      for lines <- [[], List.duplicate(line, 21)] do
+        assert %{"reason" => "lines_invalid"} = ok!(consume(a, %{"lines" => lines}), 422)
+      end
+
+      assert snapshot(a) == before
     end
   end
 

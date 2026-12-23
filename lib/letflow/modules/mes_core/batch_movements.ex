@@ -156,8 +156,18 @@ defmodule Letflow.Modules.MesCore.BatchMovements do
   # -- the transaction --------------------------------------------------------------------------
 
   defp run(prefix, opts, fname, fun) do
-    with :ok <- ensure_active(prefix) do
+    with :ok <- ensure_active(prefix),
+         :ok <- prepare_writes(prefix) do
       Recipes.run(prefix, opts, fname, fun)
+    end
+  end
+
+  # The start and the completion run inside `Recipes.run`'s transaction, where the engine cannot
+  # create the handler targets' type instances: without this a company's first posting is refused.
+  defp prepare_writes(prefix) do
+    case Engine.prepare_definition_writes(@definition, prefix) do
+      :ok -> :ok
+      {:error, reason} -> {:error, {:completion, reason}}
     end
   end
 

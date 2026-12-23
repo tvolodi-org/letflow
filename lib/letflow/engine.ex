@@ -4349,6 +4349,21 @@ defmodule Letflow.Engine do
   # The bound on the steps one command may run (a graph may loop through gateways).
   @max_module_calls 20
 
+  @doc """
+  REQ-929: creates, before a module's own transaction, the synthetic type instances the handler
+  targets of the active definition `name` need. Neither a start nor a completion inside that
+  transaction can create them, so without this call a first write to a target is refused.
+  """
+  @spec prepare_definition_writes(String.t(), String.t()) :: :ok | {:error, term()}
+  def prepare_definition_writes(name, prefix) when is_binary(name) and is_binary(prefix) do
+    with {:ok, definition} <- Definitions.get_active_by_name(name, prefix: prefix),
+         {:ok, graph} <- build_graph(definition.graph) do
+      graph.nodes
+      |> Enum.flat_map(&List.wrap(Map.get(&1.attributes || %{}, "module_writes")))
+      |> prepare_module_calls(prefix)
+    end
+  end
+
   # Before the transaction: the synthetic type instances the handlers' targets need. A start
   # inside a caller's own transaction cannot prepare; a missing instance then refuses the write.
   defp prepare_module_calls(lines, _prefix) when lines in [nil, []], do: :ok

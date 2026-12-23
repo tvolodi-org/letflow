@@ -528,7 +528,7 @@ Engine process, reached through the BP-MES-14 routes (decision 0087 D1a, decisio
 
 ## BP-MES-14 -- Consume and produce of a batch: ingredients leave stock and the output lot enters it in quarantine (MES M4b)
 
-On a work order in_progress with an APPROVED recipe version, consume posts recipe ingredients out of stock (cause batch_consume) and produce creates the output lot of the product in quality status quarantine and posts it into stock (cause batch_produce). Both carry the order's latest batch record as related_document_id and the order id as correlation id. The posting is the one task of the pack process mes_batch_movement (mes_core event line and stock batch line on one node, decision 0082), completed as the calling user, so the permissions, the count freeze, the lot hold and the balance check apply. One call is one transaction: all lines or nothing. Extends BP-MES-04 (negatives) and BP-MES-06 (the stock causes). Status: IMPLEMENTED (REQ-929, mes_core 0.9.0).
+On a work order in_progress with an APPROVED recipe version, consume posts recipe ingredients out of stock (cause batch_consume) and produce creates the output lot of the product in quality status quarantine and posts it into stock (cause batch_produce). Both carry the order's latest batch record as related_document_id and the order id as correlation id. The posting is the one task of the pack process mes_batch_movement (mes_core event line and stock batch line on one node, decision 0082), completed as the calling user, so the permissions, the count freeze, the lot hold and the balance check apply. One call is one transaction: all lines or nothing. Extends BP-MES-04 (negatives) and BP-MES-06 (the stock causes). Deviation from REQ-929 criterion 7: the movement read admits MesWorkOrderRead only (not also MesRecipeRead), because a route carries one policy key. Status: IMPLEMENTED (REQ-929, mes_core 0.9.0).
 
 **Actors and their permissions.**
 
@@ -549,7 +549,7 @@ On a work order in_progress with an APPROVED recipe version, consume posts recip
 - a unit other than the lot item's base unit is 422 unit_mismatch; an item outside the recipe version is 422 item_not_in_recipe
 - missing Idempotency-Key is 400
 - a caller without MesBatchPost (STOREKEEPER, TENANT_AUDITOR, TASK_WORKER, an API token of such a role) is 403
-- a quarantined or frozen lot or place is 409 posting_held, nothing written
+- a quarantined lot is 409 posting_held; a frozen lot or place is 409 location_frozen; nothing written
 
 **Tests.**
 

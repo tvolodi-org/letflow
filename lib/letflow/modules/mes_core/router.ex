@@ -208,7 +208,8 @@ defmodule Letflow.Modules.MesCore.Router do
       Response.ok(conn, %{"items" => items})
     else
       :error -> Response.send_problem(conn, Error.forbidden("not permitted"))
-      {:error, _} -> Response.not_found(conn)
+      {:error, :order_not_found} -> Response.not_found(conn)
+      {:error, _} -> Response.internal_error(conn)
     end
   end
 
