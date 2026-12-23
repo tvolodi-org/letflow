@@ -2,7 +2,7 @@
 /** T-4774: the harness screens of the Dictionaries settings screen and the DictionaryPicker render their states. */
 import { afterEach, describe, expect, it } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HarnessPage } from '../HarnessPage'
 import { HARNESS_SCREENS } from '../registry'
@@ -33,15 +33,46 @@ const TEST_TIMEOUT = 20_000
 describe('the harness screens of the dictionaries', () => {
   it('registers the screens', () => {
     expect(Object.keys(HARNESS_SCREENS)).toEqual(
-      expect.arrayContaining(['dictionaries', 'dictionaries-empty', 'dictionaries-list', 'dictionaries-nav', 'dictionaries-rename', 'dictionary-picker', 'dictionary-picker-open', 'dictionary-picker-chosen', 'dictionary-picker-hidden', 'dictionary-picker-unmatched', 'dictionary-picker-nothing']),
+      expect.arrayContaining(['dictionaries', 'dictionaries-empty', 'dictionaries-list', 'dictionaries-nav', 'dictionaries-rename', 'dictionaries-add', 'dictionaries-search', 'dictionaries-nomatch', 'dictionary-picker', 'dictionary-picker-open', 'dictionary-picker-chosen', 'dictionary-picker-hidden', 'dictionary-picker-unmatched', 'dictionary-picker-nothing']),
     )
   })
 
   it('the screen shows the system and the tenant values', async () => {
     renderHarness('dictionaries')
     expect(await screen.findByTestId('dict-name-ATL')).toHaveTextContent('Atlantis')
-    expect(screen.getByTestId('dict-system-note-KZ')).toBeInTheDocument()
+    // The rule of the system values is said ONCE, under the toolbar (T-5116): the caption of the row is gone.
+    expect(screen.queryByTestId('dict-system-note-KZ')).toBeNull()
+    expect(screen.getByTestId('dict-system-note')).toHaveTextContent('A system value cannot be changed')
     expect(screen.getByTestId('dict-status-OLD')).toHaveTextContent('Hidden')
+  })
+
+  it('the screen shows the toolbar with the search and the button that opens the form', async () => {
+    renderHarness('dictionaries')
+    const toolbar = await screen.findByTestId('dict-toolbar')
+    expect(within(toolbar).getByTestId('dict-search')).toBeInTheDocument()
+    expect(within(toolbar).getByTestId('dict-add-open')).toBeInTheDocument()
+    // The form is not on the screen until the button opens it.
+    expect(screen.queryByTestId('dict-add-form')).toBeNull()
+  })
+
+  it('the screen with the add form open shows the form above the table', async () => {
+    renderHarness('dictionaries-add')
+    expect(await screen.findByTestId('dict-add-form')).toBeInTheDocument()
+    expect(screen.getByTestId('dict-add-code')).toBeInTheDocument()
+  })
+
+  it('the screen with the search active counts the rows it shows', async () => {
+    renderHarness('dictionaries-search')
+    await waitFor(() => expect(screen.getByTestId('dict-search-count')).toHaveTextContent('1 of 5'))
+    // The rows the search does not match are gone from the table.
+    expect(screen.queryByTestId('dict-name-KZ')).toBeNull()
+    expect(screen.getByTestId('dict-name-ATL')).toBeInTheDocument()
+  })
+
+  it('the screen whose search finds nothing offers the action that clears it', async () => {
+    renderHarness('dictionaries-nomatch')
+    expect(await screen.findByTestId('dict-search-clear')).toBeInTheDocument()
+    expect(screen.queryByTestId('dict-name-ATL')).toBeNull()
   })
 
   it('the screen shows the "Used by" panel: the module fields, and "not used" when none', async () => {

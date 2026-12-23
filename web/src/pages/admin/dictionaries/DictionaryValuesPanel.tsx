@@ -277,7 +277,9 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode, initialA
             </div>
           </div>
 
-          {searchActive && (
+          {searchActive && list.data && (
+            // The count appears when the values have arrived: a line that says "0 of 0" while the list is
+            // still loading would tell the user a lie about a dictionary that holds values.
             <p className="lf-hint" data-testid="dict-search-count">
               {intl.formatMessage({ id: 'dictionaries.search.count' }, { shown: shown.length, total: items.length })}
             </p>
