@@ -214,14 +214,13 @@
     {
       "id": "P4",
       "actor": "tenant_admin",
-      "says": "The administrator signs the second persona in once: the route returns the one-time password ONCE, it is never stored and never logged. The scenario saves it in a variable whose name says password (the run masks it in every line, every note and every picture).",
+      "says": "The administrator signs the second persona in once: the route returns the one-time password ONCE, it is never stored and never logged. The scenario saves it in a variable whose name says password (the run masks it in every line, every note and every picture). ON QA THE ROUTE ANSWERS 409 sign_in_creation_off: the setting LETFLOW_REALM_USERS_ENABLED is off (the team's rule, docs/runbooks/pilot-first-month.md, section 'The created-user sign-in flag (option b) stays OFF', and the recorded limit test/fixtures/uat/scenario-env-limitations/tenant-administration-users-sign-in-1-creation-off-refusal-and-other-company.yaml), so NO login is made and NO one-time password comes: a persona of a throw-away company has no identity-provider login on QA (the recipe 9.1 of docs/bp/uat-browser-scenario-format.md names this limit).",
       "do": {
         "api": "POST",
         "path": "/api/v1/identity/users/${second_user_id}/sign-in",
         "body": {}
       },
-      "expect": { "status": 201 },
-      "save": { "second_password": "$.temporary_password" }
+      "expect": { "status": 409 }
     },
     {
       "id": "P5",

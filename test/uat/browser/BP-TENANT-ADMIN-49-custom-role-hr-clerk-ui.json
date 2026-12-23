@@ -389,33 +389,27 @@
     {
       "id": "U15",
       "actor": "tenant_admin",
-      "says": "The administrator gives the yardman a sign-in; the temporary password comes once in the answer.",
+      "says": "The administrator gives the yardman a sign-in; the temporary password comes once in the answer. ON QA THE ROUTE ANSWERS 409 sign_in_creation_off: the setting LETFLOW_REALM_USERS_ENABLED is off (the team's rule, docs/runbooks/pilot-first-month.md, section 'The created-user sign-in flag (option b) stays OFF', and the recorded limit test/fixtures/uat/scenario-env-limitations/tenant-administration-users-sign-in-1-creation-off-refusal-and-other-company.yaml), so NO login is made and NO one-time password comes: a persona of a throw-away company has no identity-provider login on QA (the recipe 9.1 of docs/bp/uat-browser-scenario-format.md names this limit).",
       "do": {
         "api": "POST",
         "path": "/api/v1/identity/users/${yard_id}/sign-in",
         "body": {}
       },
       "expect": {
-        "status": 201
-      },
-      "save": {
-        "yard_password": "$.temporary_password"
+        "status": 409
       }
     },
     {
       "id": "U16",
       "actor": "tenant_admin",
-      "says": "The same for the colleague.",
+      "says": "The same for the colleague. ON QA THE ROUTE ANSWERS 409 sign_in_creation_off: the setting LETFLOW_REALM_USERS_ENABLED is off (the team's rule, docs/runbooks/pilot-first-month.md, section 'The created-user sign-in flag (option b) stays OFF', and the recorded limit test/fixtures/uat/scenario-env-limitations/tenant-administration-users-sign-in-1-creation-off-refusal-and-other-company.yaml), so NO login is made and NO one-time password comes: a persona of a throw-away company has no identity-provider login on QA (the recipe 9.1 of docs/bp/uat-browser-scenario-format.md names this limit).",
       "do": {
         "api": "POST",
         "path": "/api/v1/identity/users/${other_id}/sign-in",
         "body": {}
       },
       "expect": {
-        "status": 201
-      },
-      "save": {
-        "other_password": "$.temporary_password"
+        "status": 409
       }
     },
     {
