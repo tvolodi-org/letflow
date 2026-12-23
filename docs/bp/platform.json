@@ -4076,7 +4076,7 @@
         "route": [
           "the module's own submit route (planned)"
         ],
-        "result": "the task is addressed to stage 1 only; stage 2 gets nothing until stage 1 is complete (built in part 2B for a definition that carries approval_route; the module ports are parts 2C and 2E)",
+        "result": "the task is addressed to stage 1 only; stage 2 gets nothing until stage 1 is complete (built in part 2B for a definition that carries approval_route; the assets port is built (part 2C); the stock port is part 2E)",
         "code_refs": [
           "lib/letflow/approval/routes.ex"
         ]
@@ -4107,7 +4107,7 @@
           "Letflow.Approval.Routes.migrate_module (planned)"
         ],
         "route": null,
-        "result": "stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with (planned: parts 2C/2E)",
+        "result": "assets moved to routes (part 2C): every packed assets approval task carries approval_route, so a saved route for the module decides; stock moves the same way (planned: part 2E); instances already running finish on the picture they started with",
         "code_refs": [
           "lib/letflow/approval/routes.ex"
         ]
@@ -4131,7 +4131,7 @@
       "a caller without ApprovalRoutesManage: 403"
     ],
     "status": "partial",
-    "requirement": "REQ-918 (part 2A delivered by T-4220; run-time 2B built by T-5064; assets port 2C, screen 2D, stock port 2E not built)",
+    "requirement": "REQ-918 (part 2A delivered by T-4220; run-time 2B built by T-5064; assets port 2C built by T-5065; screen 2D and stock port 2E not built)",
     "executed_by": "direct",
     "scenario": "test/uat/processes/BP-PLATFORM-40-approval-route-stages.json",
     "browser_scenario": "no"

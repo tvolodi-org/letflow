@@ -347,11 +347,14 @@ const ACCESS = {
   info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] },
 }
 
+/** The stand-in of the shell's content column. REQ-939 (SR-17): the real shell gives the employee screen the
+ *  fluid column (web/src/components/layout/AppShell.tsx::FLUID_PATHS), so this stand-in carries the same class:
+ *  a preview of the screen in the capped column would show a layout the product no longer has on that path. */
 const page = (element: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
       <div className="lf-main">
-        <main className="lf-content">{element}</main>
+        <main className="lf-content lf-content--fluid">{element}</main>
       </div>
     </AccessStateProvider>
   </AuthContext.Provider>

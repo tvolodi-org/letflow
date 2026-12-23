@@ -39,6 +39,9 @@ defmodule Letflow.Modules.MesCore do
   of the registration names `MesWorkOrderManage` (a posting of this register is never reversed: the
   policy accepts no `reversal`), `read` and `reconcile` name `MesWorkOrderRead`.
 
+  M5 (REQ-930, no version bump): installing the module switches the stock setting `lot_hold_enabled`
+  on once (`Letflow.Modules.MesCore.LotHold`), with one audit entry.
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -48,6 +51,7 @@ defmodule Letflow.Modules.MesCore do
   import Letflow.Modules.Module, only: [defmanifest: 1]
 
   alias Letflow.Modules.EntityActivation
+  alias Letflow.Modules.MesCore.LotHold
 
   # Must stay equal to `manages_entity_types` in the manifest (defmanifest takes literals).
   @types [
@@ -165,8 +169,10 @@ defmodule Letflow.Modules.MesCore do
   def router, do: Letflow.Modules.MesCore.Router
 
   @impl true
-  def on_install(prefix, _settings, ctx),
-    do: EntityActivation.activate_and_promote(prefix, ctx, @types)
+  def on_install(prefix, _settings, ctx) do
+    with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types),
+         do: LotHold.switch_on(prefix, ctx.actor_id)
+  end
 
   defdelegate create_recipe(prefix, attrs, opts), to: Letflow.Modules.MesCore.Recipes
   defdelegate create_version(prefix, recipe_id, opts), to: Letflow.Modules.MesCore.Recipes

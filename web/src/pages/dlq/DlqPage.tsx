@@ -398,6 +398,7 @@ export default function DlqPage() {
               page={page}
               pageSize={pageSize}
               totalItems={null}
+              itemCount={rows.length}
               hasNextPage={hasNextPage}
               onPageChange={(nextPage) => (nextPage > page ? goNext() : goPrev())}
             />

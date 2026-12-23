@@ -243,6 +243,8 @@ describe('DP-12 the display of a reference', () => {
     const code = row.querySelector('.lf-ref__code')
     expect(title?.textContent).toBe('Kazakhstan')
     expect(code?.textContent).toBe('KZ')
-    expect(title?.compareDocumentPosition(code as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The name comes before the code in the row of the list.
+    const follows = title && code ? title.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING : 0
+    expect(follows).toBeTruthy()
   })
 })
