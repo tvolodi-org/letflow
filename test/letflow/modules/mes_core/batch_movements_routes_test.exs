@@ -201,6 +201,16 @@ defmodule Letflow.Modules.MesCore.BatchMovementsRoutesTest do
     n
   end
 
+  # The platform's ledger audit entries of the stock ledger (the batch event register writes its own).
+  defp stock_posted(c) do
+    %{rows: [[n]]} =
+      Repo.query!(
+        ~s|SELECT count(*) FROM "#{c.schema}".audit_entries WHERE action = 'ledger.posted' AND after_state->>'ledger_id' = 'stock'|
+      )
+
+    n
+  end
+
   defp entry(c, cause) do
     %{rows: rows} =
       Repo.query!(
@@ -496,6 +506,7 @@ defmodule Letflow.Modules.MesCore.BatchMovementsRoutesTest do
 
       key = Ecto.UUID.generate()
       body = produce_body(a, "K-1")
+      posted = stock_posted(a)
       ok!(produce(a, body, nil, key))
       after_first = snapshot(a)
 
@@ -506,7 +517,11 @@ defmodule Letflow.Modules.MesCore.BatchMovementsRoutesTest do
 
       # One ledger audit entry and one mes_core audit entry for the posting.
       assert audits(a, "mes_batch_record.produced") == 1
-      assert audits(a, "ledger.posted") >= 1
+      assert stock_posted(a) == posted + 1
+
+      ok!(consume(a))
+      assert audits(a, "mes_batch_record.consumed") == 1
+      assert stock_posted(a) == posted + 2
     end
 
     test "AC6 a refused call leaves its key free for the retry", %{a: a} do
@@ -592,6 +607,102 @@ defmodule Letflow.Modules.MesCore.BatchMovementsRoutesTest do
     end
   end
 
+  describe "AC8a the movement process is module-only" do
+    setup :world!
+
+    test "AC8a a public POST /instances of mes_batch_movement is refused and writes nothing",
+         %{a: a} do
+      # the first movement activates the pack process
+      ok!(consume(a, consume_body(a, "1")))
+      before = snapshot(a)
+
+      conn =
+        conn(
+          :post,
+          "/api/v1/instances",
+          Jason.encode!(%{
+            "definition_name" => BatchMovements.definition(),
+            "initial_variables" => %{"batch_record_id" => a.batch, "batch_event" => "consume"}
+          })
+        )
+        |> put_req_header("content-type", "application/json")
+        |> put_req_header("authorization", "Bearer " <> a.tok_a)
+        |> put_req_header("idempotency-key", Ecto.UUID.generate())
+        |> then(&Letflow.Router.call(&1, Letflow.Router.init([])))
+
+      assert conn.status in [403, 404, 409, 422], "#{conn.status} #{conn.resp_body}"
+      assert snapshot(a) == before
+    end
+  end
+
+  describe "the lock order with other stock writers" do
+    setup :world!
+
+    test "AC1 a consume takes the stock ledger hold before the audit chain: no deadlock",
+         %{a: a} do
+      # the first movement activates the pack process
+      ok!(consume(a, consume_body(a, "1")))
+      test = self()
+
+      holder =
+        Task.async(fn ->
+          Repo.transaction(fn ->
+            :ok = Letflow.Ledger.hold_exclusive!(a.schema, "stock")
+            send(test, :held)
+
+            receive do
+              :write_audit -> :ok
+            after
+              60_000 -> raise "not released"
+            end
+
+            {:ok, _} =
+              Letflow.Audit.insert_entry(
+                Repo,
+                %{
+                  actor_id: Ecto.UUID.generate(),
+                  action: "test.lock_order",
+                  resource_type: "mes_batch_record",
+                  resource_id: a.batch,
+                  before_state: nil,
+                  after_state: %{}
+                },
+                a.schema
+              )
+          end)
+        end)
+
+      assert_receive :held, 30_000
+      mover = Task.async(fn -> consume(a, consume_body(a, "1")) end)
+      wait_for_advisory_waiter!(500)
+      send(holder.pid, :write_audit)
+
+      assert {:ok, _} = Task.await(holder, 60_000)
+      ok!(Task.await(mover, 60_000))
+      assert audits(a, "test.lock_order") == 1
+      assert audits(a, "mes_batch_record.consumed") == 2
+    end
+  end
+
+  # Until some backend of this database waits for an advisory lock (the consume, on the ledger hold).
+  defp wait_for_advisory_waiter!(0), do: flunk("the consume never waited for the ledger hold")
+
+  defp wait_for_advisory_waiter!(tries) do
+    %{rows: [[n]]} =
+      Repo.query!("""
+      SELECT count(*) FROM pg_locks
+      WHERE locktype = 'advisory' AND NOT granted
+        AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+      """)
+
+    if n == 0 do
+      receive do
+      after
+        20 -> wait_for_advisory_waiter!(tries - 1)
+      end
+    end
+  end
+
   describe "AC9 held lots" do
     setup :world!
 
@@ -622,7 +733,8 @@ defmodule Letflow.Modules.MesCore.BatchMovementsRoutesTest do
 
       conn = consume(x)
       body = ok!(conn, 409)
-      assert body["reason"] in ["posting_held", "location_frozen"], inspect(body)
+      # the stock freeze guard's own reason code; `held_by` names the count order
+      assert body["reason"] == "location_frozen", inspect(body)
       assert snapshot(x) == before
     end
   end

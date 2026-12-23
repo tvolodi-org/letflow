@@ -66,6 +66,7 @@ defmodule Letflow.Modules.MesCore.BatchMovements do
       with {:ok, order} <- running_order(prefix, order_id),
            :ok <- unused_key(prefix, key),
            {:ok, lines} <- consume_lines(prefix, order, attrs["lines"]),
+           :ok <- hold_stock(prefix),
            {:ok, moved} <- move(prefix, order, "consume", lines, actor, key, opts),
            :ok <- audit(prefix, actor, "mes_batch_record.consumed", order, lines) do
         {:ok, moved}
@@ -83,8 +84,6 @@ defmodule Letflow.Modules.MesCore.BatchMovements do
            {:ok, qty} <- Recipes.decimal(attrs["quantity"], :quantity_invalid, :gt),
            {:ok, place} <- place(prefix, attrs["location_id"]),
            {:ok, place} <- held_by(prefix, place, attrs["responsible_id"]),
-           # MES-S2 (decision 0087): the ledger lock before the lot lock, the order a lot quality
-           # change takes them in, so the two cannot deadlock.
            :ok <- hold_stock(prefix),
            {:ok, lot} <- output_lot(prefix, order, code, actor, key),
            line = %{
@@ -203,6 +202,9 @@ defmodule Letflow.Modules.MesCore.BatchMovements do
 
   defp start_key(key), do: "mes-movement:" <> key
 
+  # MES-S2 (decision 0087), the engine's lock order: the stock ledger hold comes before any lot lock
+  # and before the audit chain (the movement's instance writes audit rows), the order stock postings
+  # and lot quality changes take them in, so they cannot deadlock. Both writes take it first.
   defp hold_stock(prefix) do
     Letflow.Ledger.hold_exclusive!(prefix, "stock")
     :ok
