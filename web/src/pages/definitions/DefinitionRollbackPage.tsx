@@ -21,6 +21,7 @@ import { useDefinition, useDefinitionVersions, useRollbackDefinition } from '@/h
 import type { RollbackResult } from '@/api/definitionRollback'
 import type { ApiError, ProcessDefinition } from '@/types/api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { PageLayout } from '@/components/ui/PageLayout'
 import { Button } from '@/components/ui/Button'
@@ -89,10 +90,22 @@ export default function DefinitionRollbackPage(): React.ReactElement {
 
   const state: RendererState = isLoading ? 'loading' : isError ? classifyError(error) : 'success'
 
-  if (!access.isReady) return <AccessPending access={access} />
+  // T-5101: the type of the page is declared in EVERY state of the screen (this page has no PageHeader of its own).
+  if (!access.isReady)
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <AccessPending access={access} />
+      </>
+    )
 
   if (!isAllowed) {
-    return <Navigate to="/instances" replace />
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <Navigate to="/instances" replace />
+      </>
+    )
   }
 
   const handleContinue = () => {
@@ -139,6 +152,7 @@ export default function DefinitionRollbackPage(): React.ReactElement {
 
   return (
     <PageLayout title="Roll back process definition">
+      <PageTypeDeclaration type="form" />
       <QueryStateBoundary state={state} onRetry={() => { void refetch() }}>
         {def && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', maxWidth: '640px' }}>
