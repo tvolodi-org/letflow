@@ -37,6 +37,24 @@ const DOCUMENTS: PrintDocument[] = [
   doc('hr_calendar', 'Working calendar'),
 ]
 
+/** A document the server refuses: the dialog shows the banner and the retry (the design system's rule 3). */
+function refusingDoc(id: string, name: string): PrintDocument {
+  return doc(id, name, {
+    fetch: async () => {
+      throw new Error('the print route refused')
+    },
+  })
+}
+
+/** A document the server is still sending: the read never ends, so the line that says that the preview is
+ *  loading stays on the screen (in a browser the frame of a preview that arrived loads in a moment, so the
+ *  loading state cannot be caught with a document that arrives). */
+function pendingDoc(id: string, name: string): PrintDocument {
+  return doc(id, name, {
+    fetch: () => new Promise<{ blob: Blob; contentDisposition: string | null }>(() => undefined),
+  })
+}
+
 /** The dialog of the chosen document: the fixture opens it by choosing the name in the open menu. */
 function ChooseDocument({ testId, documentId }: { testId: string; documentId: string }): null {
   useEffect(() => {
@@ -139,6 +157,43 @@ export const printPreviewScreens: HarnessScreen[] = [
           />
           <ChooseDocument testId="print-action" documentId="hr_contract" />
           <FrameLoaded />
+        </div>,
+      ),
+  },
+  {
+    // The preview is being read: the line that says so is on the screen (the read of this document never
+    // ends, so the state stays).
+    name: 'print-action-loading',
+    routes: [],
+    render: () =>
+      screen(
+        <div className="lf-form__actions">
+          <PrintAction
+            label="Print"
+            testId="print-action"
+            documents={[pendingDoc('hr_contract', 'Labour contract')]}
+            defaultLocale="ru"
+            initialOpen
+          />
+          <ChooseDocument testId="print-action" documentId="hr_contract" />
+        </div>,
+      ),
+  },
+  {
+    // The server refused the read: the banner of the component and the retry are on the screen.
+    name: 'print-action-refused',
+    routes: [],
+    render: () =>
+      screen(
+        <div className="lf-form__actions">
+          <PrintAction
+            label="Print"
+            testId="print-action"
+            documents={[refusingDoc('hr_contract', 'Labour contract')]}
+            defaultLocale="ru"
+            initialOpen
+          />
+          <ChooseDocument testId="print-action" documentId="hr_contract" />
         </div>,
       ),
   },

@@ -20,6 +20,7 @@ const UI = {
   search: ['Search a document', 'Поиск документа', 'Құжат іздеу'],
   loading: ['Loading the preview…', 'Загрузка предпросмотра…', 'Алдын ала қарау жүктелуде…'],
   close: ['Close', 'Закрыть', 'Жабу'],
+  retry: ['Try again', 'Повторить', 'Қайта көріңіз'],
   loadError: ['The document could not be loaded.', 'Не удалось загрузить документ.', 'Құжатты жүктеу мүмкін болмады.'],
   noResults: ['No document matches this search.', 'Ни один документ не найден по этому запросу.', 'Бұл сұранысқа сәйкес құжат табылмады.'],
 } as const satisfies Record<string, Triple>

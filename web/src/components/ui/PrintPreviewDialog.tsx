@@ -22,6 +22,11 @@
  *  live in `printPreviewMessages.ts` (en/ru/kk); the name of a document comes from the catalogue of the
  *  module that owns it.
  *
+ *  A refused read shows the banner of the module and a RETRY (the design system's rule 3: a load error
+ *  carries a retry): the same document in the same language, read again. The refusal of the preview and
+ *  the refusal of the Word save are two refusals -- one does not clear the other, and the line that says
+ *  that the preview is loading belongs to the preview alone.
+ *
  *  The modal is NOT `Dialog.tsx`: that one has one confirm and one cancel in its footer, and this dialog has
  *  three actions. It uses the rules of `useModalFocus.ts` (the focus trap, Escape, the focus back to the
  *  opener) and the markup of the platform dialog (the classes of `components.css`).
@@ -102,8 +107,13 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const [selected, setSelected] = useState<PrintDocument | null>(null)
   const [locale, setLocale] = useState(defaultLocale)
   const [preview, setPreview] = useState<{ blob: Blob; contentDisposition: string | null } | null>(null)
-  const [refused, setRefused] = useState(false)
+  // The refusal of the PREVIEW (the read of the file) and the refusal of the SAVE of the Word file are
+  // two refusals: one does not clear the other, and the loading line belongs to the preview alone.
+  const [previewRefused, setPreviewRefused] = useState(false)
+  const [saveRefused, setSaveRefused] = useState(false)
   const [saving, setSaving] = useState(false)
+  // The number of the read of the preview: the retry of a refused preview asks for another one.
+  const [attempt, setAttempt] = useState(0)
   // True once the frame of the preview has loaded: only then can it print what it shows.
   const [frameReady, setFrameReady] = useState(false)
   const root = useRef<HTMLDivElement | null>(null)
@@ -151,12 +161,14 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
     if (!selected) return
     if (!selected.formats.includes('pdf')) {
       setPreview(null)
-      setRefused(false)
+      setPreviewRefused(false)
+      setSaveRefused(false)
       return
     }
     let cancelled = false
     setPreview(null)
-    setRefused(false)
+    setPreviewRefused(false)
+    setSaveRefused(false)
     const readFile = selected.fetch
     readFile('pdf', locale).then(
       (file) => {
@@ -164,19 +176,20 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
       },
       (err) => {
         if (cancelled) return
-        setRefused(true)
+        setPreviewRefused(true)
         onErrorRef.current?.(err)
       },
     )
     return () => {
       cancelled = true
     }
-  }, [selected, locale])
+  }, [selected, locale, attempt])
 
   const close = (): void => {
     setSelected(null)
     setPreview(null)
-    setRefused(false)
+    setPreviewRefused(false)
+    setSaveRefused(false)
   }
   useModalFocus(dialog, { open: selected !== null, onClose: close, busy: saving })
 
@@ -190,7 +203,8 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const pick = (doc: PrintDocument): void => {
     setOpen(false)
     setTerm('')
-    setRefused(false)
+    setPreviewRefused(false)
+    setSaveRefused(false)
     // The opener of the dialog is the trigger: the focus comes back to it when the dialog closes.
     trigger.current?.focus()
     setSelected(doc)
@@ -198,6 +212,9 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    // The dialog is a modal of its own: while it is open the keys belong to it (the arrows of the
+    // language select and of the actions), not to the menu behind it.
+    if (selected !== null) return
     if (e.key === 'Escape' && open) {
       e.stopPropagation()
       setOpen(false)
@@ -237,18 +254,24 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
     if (!selected) return
     setSaving(true)
     // A new attempt starts without the refusal of the previous one: a banner that outlives its cause
-    // hides the outcome of the save that follows it.
-    setRefused(false)
+    // hides the outcome of the save that follows it. The refusal of the PREVIEW is not touched: it
+    // belongs to another read, and it stays until the preview itself is read again.
+    setSaveRefused(false)
     try {
       const readFile = selected.fetch
       const { blob, contentDisposition } = await readFile('docx', locale)
       saveBlob(blob, parseFilename(contentDisposition, `${selected.id}.docx`))
     } catch (err) {
-      setRefused(true)
+      setSaveRefused(true)
       onErrorRef.current?.(err)
     } finally {
       setSaving(false)
     }
+  }
+
+  // The retry of a refused preview: the same document in the same language, read again.
+  const retryPreview = (): void => {
+    setAttempt((n) => n + 1)
   }
 
   // The print of the PREVIEW: the frame of the preview prints what it shows. The page of the application
@@ -256,11 +279,17 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const printPreview = (): void => {
     const view = frame.current?.contentWindow
     if (!view) return
+    // The focus goes into the frame to print it; the keys of the frame do not reach the window listener
+    // of the focus trap, so the focus comes back to the action that printed (or to the dialog itself).
+    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null
     view.focus()
     view.print()
+    const target = back != null && dialog.current?.contains(back) ? back : (dialog.current ?? null)
+    target?.focus()
   }
 
-  const errorText = refused ? (errorId ? intl.formatMessage({ id: errorId }) : msg('loadError')) : null
+  const errorText =
+    previewRefused || saveRefused ? (errorId ? intl.formatMessage({ id: errorId }) : msg('loadError')) : null
 
   return (
     <div className="lf-lang lf-formmenu" ref={root} onKeyDown={onKeyDown}>
@@ -361,7 +390,25 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
             <div className="lf-dialog__body">
               {errorText != null && (
                 <div data-testid={`${testId}-dialog-error`}>
-                  <Banner tone="danger">{errorText}</Banner>
+                  {/* A load error carries a retry (the design system's rule 3): the refused preview is
+                   *  read again on demand. The refusal of a save is retried by the save itself. */}
+                  <Banner
+                    tone="danger"
+                    action={
+                      previewRefused ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={retryPreview}
+                          data-testid={`${testId}-retry`}
+                        >
+                          {msg('retry')}
+                        </Button>
+                      ) : undefined
+                    }
+                  >
+                    {errorText}
+                  </Banner>
                 </div>
               )}
               <Select
@@ -372,7 +419,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
                 onChange={setLocale}
               />
               {!hasPdf && <p data-testid={`${testId}-word-only`}>{msg('wordOnly')}</p>}
-              {hasPdf && !refused && (preview == null || !frameReady) && (
+              {hasPdf && !previewRefused && (preview == null || !frameReady) && (
                 <p data-testid={`${testId}-loading`}>{msg('loading')}</p>
               )}
               {hasPdf && previewUrl != null && (

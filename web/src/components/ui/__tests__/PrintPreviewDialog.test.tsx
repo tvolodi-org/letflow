@@ -276,6 +276,47 @@ describe('PrintAction — the actions of the dialog', () => {
     expect(onError).toHaveBeenCalledTimes(1)
   })
 
+  it('a refused preview keeps its error after a Word save, and no loading line comes back', async () => {
+    const user = userEvent.setup()
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { format: string }) => {
+      if (params.format === 'pdf') throw new Error('boom')
+      return { blob: new Blob(['docx']), contentDisposition: HEADERS.docx }
+    })
+    renderAction({ errorId: 'x.error' })
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    expect(await screen.findByTestId('print-action-dialog-error')).toHaveTextContent('The print failed.')
+
+    await user.click(screen.getByTestId('print-action-save-word'))
+    await waitFor(() => expect(downloads).toEqual(['hiring-application.docx']))
+    // The refusal of the preview is not the refusal of the save: it stays on the screen, and the line
+    // that says that the preview is loading does not come back (nothing is loading).
+    expect(screen.getByTestId('print-action-dialog-error')).toHaveTextContent('The print failed.')
+    expect(screen.queryByTestId('print-action-loading')).toBeNull()
+  })
+
+  it('a refused preview offers a retry that reads the document again', async () => {
+    const user = userEvent.setup()
+    let pdfCalls = 0
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { format: string }) => {
+      if (params.format === 'pdf') {
+        pdfCalls += 1
+        if (pdfCalls === 1) throw new Error('boom')
+        return { blob: new Blob(['pdf']), contentDisposition: HEADERS.pdf }
+      }
+      return { blob: new Blob(['docx']), contentDisposition: HEADERS.docx }
+    })
+    renderAction({ errorId: 'x.error' })
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    expect(await screen.findByTestId('print-action-dialog-error')).toHaveTextContent('The print failed.')
+
+    await user.click(screen.getByTestId('print-action-retry'))
+    await screen.findByTestId('print-action-preview')
+    expect(clientMock.getBlob).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTestId('print-action-dialog-error')).toBeNull()
+  })
+
   it('a refused Word save shows the error and a successful retry clears it', async () => {
     const user = userEvent.setup()
     let wordCalls = 0
@@ -373,6 +414,52 @@ describe('PrintAction — the trigger and the keyboard', () => {
     search.focus()
     await user.keyboard('{ArrowUp}')
     expect(screen.getAllByRole('menuitem')[8]).toHaveFocus()
+  })
+
+  it('the arrows of the open dialog belong to the dialog: no menu opens and the default is not prevented', async () => {
+    const user = userEvent.setup()
+    renderAction()
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    await loadPreview()
+    const select = screen.getByLabelText('Language')
+    select.focus()
+
+    // The arrows of the language select and of the actions are the keys of the dialog.
+    expect(fireEvent.keyDown(select, { key: 'ArrowDown' })).toBe(true)
+    expect(fireEvent.keyDown(select, { key: 'ArrowUp' })).toBe(true)
+    expect(fireEvent.keyDown(screen.getByTestId('print-action-save-pdf'), { key: 'ArrowDown' })).toBe(true)
+    // The menu of the trigger stays closed and the focus stays inside the dialog.
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(select).toHaveFocus()
+  })
+
+  it('the focus comes back to the action that printed, so that the dialog stays operable', async () => {
+    const user = userEvent.setup()
+    renderAction()
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    const frame = await loadPreview()
+    const view = frame.contentWindow as Window
+    const order: string[] = []
+    vi.spyOn(view, 'print').mockImplementation(() => {
+      order.push('print')
+    })
+    // jsdom does not implement the focus of a window: the component focuses the frame before it prints it.
+    vi.spyOn(view, 'focus').mockImplementation(() => undefined)
+    const printButton = screen.getByTestId('print-action-print')
+    vi.spyOn(printButton, 'focus').mockImplementation(function (this: HTMLButtonElement) {
+      order.push('focus')
+      HTMLButtonElement.prototype.focus.call(this)
+    })
+
+    await user.click(printButton)
+    expect(order).toContain('print')
+    // The focus went into the frame of the preview and comes back to the action that printed it.
+    expect(order[order.length - 1]).toBe('focus')
+    expect(printButton).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('AC10: Tab and Shift+Tab stay inside, Escape closes and the focus comes back to the opener', async () => {
