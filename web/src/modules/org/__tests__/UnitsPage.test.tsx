@@ -74,6 +74,21 @@ describe('F10 search over the loaded rows', () => {
     expect(screen.getAllByRole('treeitem').map((r) => r.getAttribute('aria-level'))).toEqual(['1', '2', '3'])
     expect(screen.getByTestId('org-count')).toHaveTextContent('3 records')
   })
+
+  it('opens a branch the user had collapsed, so the match is visible', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/units')
+    await screen.findByText('Unit A')
+    // the user collapses the branch of the match before searching
+    const row = screen.getByText('Unit A').closest('.lf-tree__row') as HTMLElement
+    row.focus()
+    fireEvent.keyDown(row, { key: 'ArrowLeft' })
+    expect(screen.queryByText('Unit A1')).not.toBeInTheDocument()
+    typeSearch('A1a')
+    expect(screen.getByText('Unit A')).toBeInTheDocument()
+    expect(screen.getByText('Unit A1')).toBeInTheDocument()
+    expect(screen.getByText('Unit A1a')).toBeInTheDocument()
+  })
 })
 
 describe('W3 writes', () => {

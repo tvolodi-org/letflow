@@ -94,9 +94,11 @@ function UnitsInner() {
   )
   const nodes = unitTreeNodes(unitRows)
   // The search filters the rows that are already in the browser (no server call). The branch of a match
-  // is opened, so the match itself is visible.
+  // is opened, so the match itself is visible: while a search is on, the branches of the result are open
+  // even where the user had collapsed them (a collapsed branch would hide the match).
   const shown = filterNodes(nodes, search)
-  const expandedIds = branchIds(shown).filter((id) => !collapsed.includes(id))
+  const expandedIds =
+    search.trim() === '' ? branchIds(shown).filter((id) => !collapsed.includes(id)) : branchIds(shown)
 
   function openPanel(next: Panel) {
     write.clearError()
