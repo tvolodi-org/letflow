@@ -65,6 +65,11 @@ defmodule Letflow.Modules.Hr.CardPrint do
   The wording of the contract clauses is our own text (the officer approves our templates
   later, A-25), so the Kazakh copy of every key is a machine draft and the kk output carries
   the draft notice of the catalog.
+
+  T-5085 (SR-19): four fields of the card (the citizenship, the kind of the identity document, its
+  issuer and the education) are picked from the platform dictionaries, so the card stores the CODE of the
+  value. The print shows the NAME of that code in the language of the print; a code no dictionary holds
+  (an old free-text value) prints as it is.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -86,6 +91,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       word_of: 2
     ]
 
+  alias Letflow.Dictionaries
   alias Letflow.Entities.Record.Latest
   alias Letflow.Modules.Hr.Leave
   alias Letflow.Modules.Hr.Signers
@@ -381,9 +387,10 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "position" => position,
       "unit" => name_of(prefix, contract["unit_id"], @unit),
       "iin" => text(card["iin"]),
-      "id_doc_kind" => text(card["id_doc_kind"]),
+      "id_doc_kind" => dictionary_name(prefix, "legal_document_types", card["id_doc_kind"], lang),
       "id_doc_number" => text(card["id_doc_number"]),
-      "id_doc_issuer" => text(card["id_doc_issuer"]),
+      "id_doc_issuer" =>
+        dictionary_name(prefix, "state_organizations", card["id_doc_issuer"], lang),
       "id_doc_issue_date" => date_words(card["id_doc_issue_date"]),
       "start_date" => date_words(contract["start_date"]),
       "end_date" => date_words(contract["end_date"]),
@@ -442,22 +449,37 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "gender" => gender_word(card, lang),
       "birth_date" => date_words(card["birth_date"]),
       "birth_place" => text(card["birth_place"]),
-      "citizenship" => text(card["citizenship"]),
-      "id_doc_kind" => text(card["id_doc_kind"]),
+      "citizenship" => dictionary_name(prefix, "countries", card["citizenship"], lang),
+      "id_doc_kind" => dictionary_name(prefix, "legal_document_types", card["id_doc_kind"], lang),
       "id_doc_number" => text(card["id_doc_number"]),
-      "id_doc_issuer" => text(card["id_doc_issuer"]),
+      "id_doc_issuer" =>
+        dictionary_name(prefix, "state_organizations", card["id_doc_issuer"], lang),
       "id_doc_issue_date" => date_words(card["id_doc_issue_date"]),
       "iin" => text(card["iin"]),
       "registration_address" => text(card["registration_address"]),
       "residence_address" => text(card["residence_address"]),
       "family_data" => text(card["family_data"]),
-      "education" => text(card["education"]),
+      "education" => dictionary_name(prefix, "education_levels", card["education"], lang),
       "pensioner" => flag(card["pensioner"], lang),
       "disability" => flag(card["disability"], lang),
       "position" => name_of(prefix, employee["position_id"], @position),
       "unit" => name_of(prefix, employee["org_unit_id"], @unit),
       "status" => status_word(card, lang)
     }
+  end
+
+  # The name of a value of a platform dictionary in the language of the print (T-5085, SR-19): the card
+  # stores the CODE of the value (the citizenship, the kind of the identity document, its issuer and the
+  # education), the print shows the NAME of that code. A code no dictionary holds (an old free-text value)
+  # prints as it is: nothing is invented.
+  defp dictionary_name(prefix, dictionary, code, lang) do
+    with code when is_binary(code) and code != "" <- code,
+         {:ok, value} <- Dictionaries.get(prefix, dictionary, code) do
+      Map.get(value.names, lang) || Map.get(value.names, "ru") || Map.get(value.names, "en") ||
+        code
+    else
+      _ -> text(code)
+    end
   end
 
   # The gender of the card in the wording of the template (A-30).
