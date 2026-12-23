@@ -200,6 +200,10 @@ packed =
     }
   end)
 
+# T-5065 (REQ-918 part 2C, BP-PLATFORM-40): every approval task carries "approval_route" => true: when
+# the tenant saved a route for the module `assets`, the route decides who may approve; with no route
+# the task works as drawn. The `submit` and `request` tasks (the author's step) carry none.
+#
 # GH #3890 / REQ-752: one HUMAN_TASK with one module_writes line. The role label only routes the
 # task (graph check CHK-09 wants one): required_permission decides who may claim or complete it,
 # following the StockApprove guard of decision 0093 F1/F2.
@@ -221,6 +225,7 @@ process_definition = fn id, key, node, handler, names ->
           "attributes" => %{
             "role" => "TENANT_ADMIN",
             "required_permission" => "AssetsApprove",
+            "approval_route" => true,
             "module_writes" => [
               %{"module" => "assets", "handler" => handler, "args" => posting_args.(names)}
             ]
@@ -257,6 +262,7 @@ kind_change_definition = fn ->
           "attributes" => %{
             "role" => "TENANT_ADMIN",
             "required_permission" => "AssetsApprove",
+            "approval_route" => true,
             "module_writes" => [
               %{
                 "module" => "assets",
@@ -299,6 +305,7 @@ opening_definition = fn ->
           "attributes" => %{
             "role" => "TENANT_ADMIN",
             "required_permission" => "AssetsApprove",
+            "approval_route" => true,
             "distinct_from" => ["submit"],
             "module_writes" => [
               %{
@@ -347,6 +354,7 @@ acquire_definition = fn id, key ->
           "attributes" => %{
             "role" => "TENANT_ADMIN",
             "required_permission" => "AssetsApprove",
+            "approval_route" => true,
             "distinct_from" => ["request"]
           }
         },
