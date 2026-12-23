@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "description": "T-4821 (tenant-defined roles 3/3, owner decision 15 Dec 2026, standard RBAC): the yardman scenario. On a throw-away tenant of the run (registered through the platform's own form; made-up uat-tmp-<run> address and made-up persons on example.test / gmail.com-style addresses, never a real mailbox) the tenant administrator installs the HR module, opens the card 'Custom roles' of Users and groups, creates the role 'HR clerk <run>' with the HR permission, creates a group, binds the role to it with the picker of the members dialog, and adds ONE person (the yardman) to the group. The yardman signs in on the tenant's own address and sees the HR menu and the employees list; a second person who is not in the group signs in and does NOT see the HR menu, and the HR address answers the ordinary no-access state. Every name carries the run id so the nightly can repeat it; nothing is cleaned by hand except the throw-away tenant (the retention reaper owns the rest). Limits (named): the group, the two persons and their sign-ins are created through the identity API (the group form has no labelled fields and the sign-in is the administrator's own API action); the card, the role and the binding are driven in the browser. The temporary passwords come once in the API answer and are masked in the run text.",
+  "description": "T-4821 (tenant-defined roles 3/3, owner decision 15 Dec 2026, standard RBAC): the yardman scenario. On a throw-away tenant of the run (registered through the platform's own form; made-up uat-tmp-<run> address and made-up persons on example.test / gmail.com-style addresses, never a real mailbox) the tenant administrator installs the HR module, opens the card 'Custom roles' of Users and groups, creates the role 'HR clerk <run>' with the HR permission, creates a group, binds the role to it with the picker of the members dialog, and adds ONE person (the yardman) to the group. The yardman signs in on the tenant's own address and sees the HR menu and the employees list; a second person who is not in the group signs in and does NOT see the HR menu, and the HR address answers the ordinary no-access state. Every name carries the run id so the nightly can repeat it; nothing is cleaned by hand except the throw-away tenant (the retention reaper owns the rest). Limits (named): the group, the two persons and their sign-ins are created through the identity API (the group form has no labelled fields and the sign-in is the administrator's own API action); the card, the role and the binding are driven in the browser. The temporary passwords come once in the API answer and are masked in the run text. LIMIT (named, not hidden): the sign-in of a persona needs the setting LETFLOW_REALM_USERS_ENABLED, which is OFF on QA, so the route refuses (409 sign_in_creation_off) and the walk stops at U15 with the product's own red, which names the limit. LIMIT (named, not hidden): the sign-in of a persona needs the setting LETFLOW_REALM_USERS_ENABLED, which is OFF on QA, so the route refuses (409 sign_in_creation_off) and the walk stops at U15 with the product's own red, which names the limit.",
   "inputs": [
     "slug",
     "hostname_suffix",
@@ -389,27 +389,33 @@
     {
       "id": "U15",
       "actor": "tenant_admin",
-      "says": "The administrator gives the yardman a sign-in; the temporary password comes once in the answer. ON QA THE ROUTE ANSWERS 409 sign_in_creation_off: the setting LETFLOW_REALM_USERS_ENABLED is off (the team's rule, docs/runbooks/pilot-first-month.md, section 'The created-user sign-in flag (option b) stays OFF', and the recorded limit test/fixtures/uat/scenario-env-limitations/tenant-administration-users-sign-in-1-creation-off-refusal-and-other-company.yaml), so NO login is made and NO one-time password comes: a persona of a throw-away company has no identity-provider login on QA (the recipe 9.1 of docs/bp/uat-browser-scenario-format.md names this limit).",
+      "says": "The administrator gives the yardman a sign-in; the temporary password comes once in the answer and the file saves it, because the walk needs the login of the yardman. The file expects the answer of the route while the setting LETFLOW_REALM_USERS_ENABLED is ON (201). ON QA THE SETTING LETFLOW_REALM_USERS_ENABLED IS OFF and the route answers 409 sign_in_creation_off (the team's rule, docs/runbooks/pilot-first-month.md, section 'The created-user sign-in flag (option b) stays OFF'; the recorded limit test/fixtures/uat/scenario-env-limitations/tenant-administration-users-sign-in-1-creation-off-refusal-and-other-company.yaml: 'on QA only the refusal (409 sign_in_creation_off) can be observed'), so on QA the walk stops HERE with the product's own red, which names the limit. The setting is the owner's decision (after infra publishes the provisioner call), so a walk that needs the login of a persona cannot pass on QA.",
       "do": {
         "api": "POST",
         "path": "/api/v1/identity/users/${yard_id}/sign-in",
         "body": {}
       },
       "expect": {
-        "status": 409
+        "status": 201
+      },
+      "save": {
+        "yard_password": "$.temporary_password"
       }
     },
     {
       "id": "U16",
       "actor": "tenant_admin",
-      "says": "The same for the colleague. ON QA THE ROUTE ANSWERS 409 sign_in_creation_off: the setting LETFLOW_REALM_USERS_ENABLED is off (the team's rule, docs/runbooks/pilot-first-month.md, section 'The created-user sign-in flag (option b) stays OFF', and the recorded limit test/fixtures/uat/scenario-env-limitations/tenant-administration-users-sign-in-1-creation-off-refusal-and-other-company.yaml), so NO login is made and NO one-time password comes: a persona of a throw-away company has no identity-provider login on QA (the recipe 9.1 of docs/bp/uat-browser-scenario-format.md names this limit).",
+      "says": "The same for the colleague, and the file saves that one-time password too, because the walk needs the login of the colleague. The file expects the answer of the route while the setting LETFLOW_REALM_USERS_ENABLED is ON (201). ON QA THE SETTING LETFLOW_REALM_USERS_ENABLED IS OFF and the route answers 409 sign_in_creation_off (the team's rule, docs/runbooks/pilot-first-month.md, section 'The created-user sign-in flag (option b) stays OFF'; the recorded limit test/fixtures/uat/scenario-env-limitations/tenant-administration-users-sign-in-1-creation-off-refusal-and-other-company.yaml: 'on QA only the refusal (409 sign_in_creation_off) can be observed'), so on QA the walk stops HERE with the product's own red, which names the limit. The setting is the owner's decision (after infra publishes the provisioner call), so a walk that needs the login of a persona cannot pass on QA.",
       "do": {
         "api": "POST",
         "path": "/api/v1/identity/users/${other_id}/sign-in",
         "body": {}
       },
       "expect": {
-        "status": 409
+        "status": 201
+      },
+      "save": {
+        "other_password": "$.temporary_password"
       }
     },
     {

@@ -569,7 +569,7 @@ flow is three writes and one read:
 | 1 | `POST /api/v1/identity/users` | `username`, `display_name`, `email` (and `status`) | 201, `id` |
 | 2 | `GET /api/v1/identity/roles` | -- | 200; save `$.items[?name=TASK_WORKER].group_id` |
 | 3 | `POST /api/v1/identity/groups/{that group id}/members` | `user_id` | 201 |
-| 4 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` (the route refuses a body) | 409 `sign_in_creation_off` ON QA (see the limit below); 201 `{"user": ..., "temporary_password": ...}` only while `LETFLOW_REALM_USERS_ENABLED` is on |
+| 4 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` (the route refuses a body) | 201 `{"user": ..., "temporary_password": ...}` while `LETFLOW_REALM_USERS_ENABLED` is on; 409 `sign_in_creation_off` while it is OFF (on QA it is off -- see the limit below) |
 
 Do NOT make a new group and bind the role to it with `POST /api/v1/identity/roles`: a role name is bound to
 ONE group, so that answers 409 `role_already_bound` (section 9.2).
@@ -583,10 +583,22 @@ product says that on QA only the refusal can be observed
 (`test/fixtures/uat/scenario-env-limitations/tenant-administration-users-sign-in-1-creation-off-refusal-and-other-company.yaml`).
 The realm template of a company forbids self-registration (`priv/keycloak/provisioner/v3/tenant-realm.json`:
 `registrationAllowed` false), and the ONLY login a company has is the one of its first administrator. So a
-scenario of the QA corpus that builds a persona CANNOT sign that persona in: the step asserts the refusal
-QA really gives (409), the step after it (the sign-in of the persona) names the limit and is red, and the
-file says so in its `description` and in the `says` of the step. A scenario that needs a persona with a
-login on QA has to say that it needs the setting.
+scenario of the QA corpus that builds a persona CANNOT sign that persona in.
+
+**WHAT A FILE THAT NEEDS THE LOGIN OF A PERSONA DOES.** The walk needs the login, so the file keeps the
+answer of the route WHILE THE SETTING IS ON: it expects `201` at step 4 and SAVES the one-time password
+(`save: {"persona_first_password": "$.temporary_password"}`), because the step after it signs the persona
+in with that password. On QA the route refuses, so the walk stops at step 4 with the product's own red --
+a red that NAMES the limit (`409 sign_in_creation_off`) instead of dying later with a missing value. A
+file that needs no password afterwards (a walk whose purpose IS the refusal) may expect `409` and save
+nothing.
+
+A file that does this says so in its `description` and in the `says` of the step, so a reader knows that
+the walk needs the setting before it runs. The five files of the corpus that build a persona this way:
+BP-HR-00-block-setup-ui.json (the HR officer and the director), BP-STOCK-09-10-count-order-ui.json (the
+chair of the commission), BP-TENANT-ADMIN-49-custom-role-hr-clerk-ui.json (the yardman and the
+colleague), seed-second-approver-ui.json (the second approver) and
+seed-technician-task-worker-ui.json (the technician).
 
 - A user holds a role through the members of the group the `:platform_role` row names
   (`Letflow.Identity.roles_by_user/2`); the role's permissions are the role's own
@@ -599,9 +611,11 @@ login on QA has to say that it needs the setting.
 - The login of the persona comes from the sign-in route: the one-time password is returned ONCE, is never
   stored and never logged (`cache-control: no-store`). The scenario saves it in a variable whose name says
   password (the run masks it in every line, every note and every picture) and the persona signs in on the
-  company's own address with it; the identity provider then asks for a new password. ON QA THE ROUTE
-  REFUSES (409 `sign_in_creation_off`, the limit of step 4 above), so there is no one-time password to save
-  and no login to sign in with: the files of the corpus that build a persona name that limit.
+  company's own address with it; the identity provider then asks for a new password. The route answers
+  409 `sign_in_creation_off` while the setting `LETFLOW_REALM_USERS_ENABLED` is off (the limit of step 4
+  above), so a file that needs the login of a persona keeps the answer of the route while the setting is
+  ON (201, and the one-time password saved) and says in its `description` that it needs the setting: on
+  QA such a walk stops at the sign-in step with the product's own red.
 - The proof that the role works is a call the role may make and a user without it may not: a `TASK_WORKER`
   reads `GET /api/v1/tasks/inbox` (the inbox of the technician, the screen of BP-MAINTENANCE-11).
 
@@ -621,7 +635,7 @@ and the recipe is:
 | 1 | `POST /api/v1/identity/users` | as 9.1 | 201, `id` |
 | 2 | `GET /api/v1/identity/roles` | -- | 200 `{"items": [{"name": "TENANT_ADMIN", "group_id": ...}]}` |
 | 3 | `POST /api/v1/identity/groups/{the administrator's group id}/members` | `user_id` | 201 |
-| 4 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` | 409 `sign_in_creation_off` on QA (the limit of 9.1); 201, the one-time password, only while the setting is on |
+| 4 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` | 201, the one-time password, while the setting is on; 409 `sign_in_creation_off` while it is off (on QA it is off -- the limit of 9.1) |
 
 - A role NAME is bound to ONE group in a company: `POST /roles` answers 409 `role_already_bound` for a
   second group, so the second administrator JOINS the group the administrator's role already names (the
