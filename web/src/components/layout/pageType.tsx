@@ -5,7 +5,9 @@ import { createContext, useContext, useLayoutEffect, type ReactNode } from 'reac
  *  routes was wide).
  *  `data` fills the window (lists, tables, boards, registers, master-detail), `form` is the narrow
  *  column of one record (create, edit, settings), `reading` is the measure column (long text,
- *  help). The default is `data`; a form or a settings page opts OUT by declaring `form`. */
+ *  help). The default is `data`; a form or a settings page opts OUT by declaring `form`.
+ *  The shell falls back to the legacy list of the fluid paths until the last part of the work
+ *  makes `data` its own default and deletes that list. */
 export type PageType = 'data' | 'form' | 'reading'
 
 export interface PageTypeContextValue {
