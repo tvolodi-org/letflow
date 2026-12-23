@@ -5,9 +5,9 @@
  *  such a company must be GREEN (the calls that remove it answer 200 all the same). The state of the run
  *  says so through the field `skip_if`: the step runs only when the variable holds the text.
  */
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
 import { playScenario, type Session } from '../e2e/uat-browser/driver'
@@ -119,5 +119,50 @@ describe('the validator of skip_if', () => {
     expect(withBad({ var: 'company_status' }).join()).toMatch(/exactly one of "equals" and "not_equals"/)
     expect(withBad({ var: 'company_status', equals: 'a', not_equals: 'b' }).join()).toMatch(/exactly one of/)
     expect(withBad({ var: 'company_status', equals: 7 }).join()).toMatch(/"equals" must be a text/)
+  })
+})
+
+const CORPUS = resolve(__dirname, '../../../test/uat/browser')
+const readScenario = (f: string): Scenario => JSON.parse(readFileSync(join(CORPUS, f), 'utf8')) as Scenario
+
+describe('the teardown of a block removes the company also after a red sign-in (T-5051)', () => {
+  it('deactivates and purges in the cleanup when the administrator of a half-made company cannot sign in', async () => {
+    const calls: string[] = []
+    let status = 'active'
+    // The product: the purge of an ACTIVE company is refused (409), the deactivate makes it purgeable.
+    const request = {
+      fetch: async (url: string, o: { method: string }) => {
+        const path = new URL(url).pathname
+        calls.push(`${o.method} ${path}`)
+        if (path.endsWith('/deactivate')) status = 'inactive'
+        const code = path.endsWith('/purge') && status === 'active' ? 409 : 200
+        return { status: () => code, text: async () => JSON.stringify({ status }) }
+      },
+    } as never
+    const vars = {
+      tenant_slug: 'uat-tmp-x',
+      hostname_suffix: 'qa.example',
+      tenant_admin_username: 'a@example.test',
+      tenant_admin_password: 'never-set',
+    }
+    // The fake page has no browser behind it, so the sign-in (T2) is red.
+    await expect(
+      playScenario(readScenario('BP-HR-99-block-teardown-ui.json'), registry(vars), vars, {
+        outDir: scratch(),
+        base: 'https://qa.example',
+        request,
+      }),
+    ).rejects.toThrow(/T2/)
+    expect(calls.slice(-2)).toEqual([
+      'POST /api/v1/tenants/uat-tmp-x/deactivate',
+      'POST /api/v1/tenants/uat-tmp-x/purge',
+    ])
+  })
+
+  it.each(readdirSync(CORPUS).filter((f) => f.endsWith('.json')))('%s deactivates before it purges in the cleanup', (f) => {
+    const paths = (readScenario(f).cleanup ?? []).map((x) => x.do?.path ?? '')
+    paths.forEach((path, i) => {
+      if (path.endsWith('/purge')) expect(paths.slice(0, i)).toContain(path.replace(/purge$/, 'deactivate'))
+    })
   })
 })
