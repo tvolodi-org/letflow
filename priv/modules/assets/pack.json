@@ -23,6 +23,7 @@
           },
           {
             "attributes": {
+              "approval_route": true,
               "module_writes": [
                 {
                   "args": {
@@ -86,6 +87,7 @@
           },
           {
             "attributes": {
+              "approval_route": true,
               "module_writes": [
                 {
                   "args": {
@@ -152,6 +154,7 @@
           },
           {
             "attributes": {
+              "approval_route": true,
               "module_writes": [
                 {
                   "args": {
@@ -215,6 +218,7 @@
           },
           {
             "attributes": {
+              "approval_route": true,
               "module_writes": [
                 {
                   "args": {
@@ -278,6 +282,7 @@
           },
           {
             "attributes": {
+              "approval_route": true,
               "module_writes": [
                 {
                   "args": {
@@ -341,6 +346,7 @@
           },
           {
             "attributes": {
+              "approval_route": true,
               "module_writes": [
                 {
                   "args": {
@@ -440,6 +446,7 @@
           },
           {
             "attributes": {
+              "approval_route": true,
               "distinct_from": [
                 "submit"
               ],
@@ -528,6 +535,7 @@
           },
           {
             "attributes": {
+              "approval_route": true,
               "distinct_from": [
                 "request"
               ],

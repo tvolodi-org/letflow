@@ -1,0 +1,103 @@
+/** glossary.ts — the shared UI terms of the platform in en/ru/kk (T-5105).
+ *
+ *  One source for the words that several screens share: the pager, the common buttons, the
+ *  status words of the process definitions, the instances and the tasks, and the words of the
+ *  Groups, Webhooks and Print templates screens. A screen takes a word from here and never
+ *  writes a translation of its own — that is the rule of the platform design system (rule 17 of
+ *  `letflow-design/platform/NOTES.md`): one glossary, one word per term.
+ *
+ *  The reference page is `docs/glossary-ui.md`; the test `web/src/__tests__/glossary-ui.test.ts`
+ *  holds this code to that page, so the two cannot drift apart. The `kk` texts are machine
+ *  drafts until the owner's native check (see `docs/assets/i18n-gaps.md`).
+ */
+import { useMemo } from 'react'
+import { useUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
+
+export type GlossaryKey =
+  | 'pager.showing'
+  | 'pager.of'
+  | 'pager.previous'
+  | 'pager.next'
+  | 'pager.page'
+  | 'pager.itemsPerPage'
+  | 'pager.pages'
+  | 'action.save'
+  | 'action.cancel'
+  | 'action.close'
+  | 'action.delete'
+  | 'action.create'
+  | 'action.add'
+  | 'action.retry'
+  | 'status.draft'
+  | 'status.active'
+  | 'status.deprecated'
+  | 'status.archived'
+  | 'status.completed'
+  | 'status.cancelled'
+  | 'status.error'
+  | 'status.pending'
+  | 'admin.group'
+  | 'admin.member'
+  | 'admin.members'
+  | 'admin.role'
+  | 'admin.user'
+  | 'admin.subscription'
+  | 'admin.eventType'
+  | 'admin.targetAddress'
+  | 'admin.template'
+  | 'admin.layout'
+  | 'admin.version'
+  | 'admin.locale'
+  | 'admin.typeKey'
+
+/** The words of the glossary, one row per term and one language per cell. */
+export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
+  'pager.showing': { en: 'Showing', ru: 'Показано', kk: 'Көрсетілген' },
+  'pager.of': { en: 'of', ru: 'из', kk: 'ішінен' },
+  'pager.previous': { en: 'Previous', ru: 'Назад', kk: 'Артқа' },
+  'pager.next': { en: 'Next', ru: 'Вперёд', kk: 'Алға' },
+  'pager.page': { en: 'page', ru: 'страница', kk: 'бет' },
+  'pager.itemsPerPage': { en: 'Items per page', ru: 'Записей на странице', kk: 'Беттегі жазбалар' },
+  'pager.pages': { en: 'Pages', ru: 'Страницы', kk: 'Беттер' },
+  'action.save': { en: 'Save', ru: 'Сохранить', kk: 'Сақтау' },
+  'action.cancel': { en: 'Cancel', ru: 'Отмена', kk: 'Болдырмау' },
+  'action.close': { en: 'Close', ru: 'Закрыть', kk: 'Жабу' },
+  'action.delete': { en: 'Delete', ru: 'Удалить', kk: 'Жою' },
+  'action.create': { en: 'Create', ru: 'Создать', kk: 'Жасау' },
+  'action.add': { en: 'Add', ru: 'Добавить', kk: 'Қосу' },
+  'action.retry': { en: 'Retry', ru: 'Повторить', kk: 'Қайталау' },
+  'status.draft': { en: 'Draft', ru: 'Черновик', kk: 'Жоба' },
+  'status.active': { en: 'Active', ru: 'Активно', kk: 'Белсенді' },
+  'status.deprecated': { en: 'Deprecated', ru: 'Устарело', kk: 'Ескірген' },
+  'status.archived': { en: 'Archived', ru: 'В архиве', kk: 'Мұрағатталған' },
+  'status.completed': { en: 'Completed', ru: 'Завершено', kk: 'Аяқталды' },
+  'status.cancelled': { en: 'Cancelled', ru: 'Отменено', kk: 'Болдырмалды' },
+  'status.error': { en: 'Error', ru: 'Ошибка', kk: 'Қате' },
+  'status.pending': { en: 'Pending', ru: 'Ожидает', kk: 'Күтілуде' },
+  'admin.group': { en: 'Group', ru: 'Группа', kk: 'Топ' },
+  'admin.member': { en: 'Member', ru: 'Участник', kk: 'Мүше' },
+  'admin.members': { en: 'Members', ru: 'Участники', kk: 'Мүшелер' },
+  'admin.role': { en: 'Role', ru: 'Роль', kk: 'Рөл' },
+  'admin.user': { en: 'User', ru: 'Пользователь', kk: 'Пайдаланушы' },
+  'admin.subscription': { en: 'Subscription', ru: 'Подписка', kk: 'Жазылым' },
+  'admin.eventType': { en: 'Event type', ru: 'Тип события', kk: 'Оқиға түрі' },
+  'admin.targetAddress': { en: 'Target address', ru: 'Адрес назначения', kk: 'Тағу адресі' },
+  'admin.template': { en: 'Template', ru: 'Шаблон', kk: 'Үлгі' },
+  'admin.layout': { en: 'Layout', ru: 'Макет', kk: 'Беттесу' },
+  'admin.version': { en: 'Version', ru: 'Версия', kk: 'Нұсқа' },
+  'admin.locale': { en: 'Locale', ru: 'Язык', kk: 'Тіл' },
+  'admin.typeKey': { en: 'Type key', ru: 'Ключ типа', kk: 'Тип түіні' },
+}
+
+/** The words of the glossary in the current UI language (the pattern of `useUiMessages`). */
+export function useGlossary(locale?: UiLocale): Record<GlossaryKey, string> {
+  const current = useUiLocale()
+  const active = locale ?? current
+  return useMemo(() => {
+    const words = {} as Record<GlossaryKey, string>
+    for (const key of Object.keys(GLOSSARY) as GlossaryKey[]) {
+      words[key] = GLOSSARY[key][active]
+    }
+    return words
+  }, [active])
+}
