@@ -35,6 +35,8 @@ defmodule Letflow.Modules.MesCore.InstallTest do
     end
 
     assert installed?(ctx.s)
+    # REQ-928: the batch event register has its ledger storage once installed
+    assert Letflow.Ledger.Storage.missing(ctx.s, ["mes_core:batch"]) == []
   end
 
   test "I-02: without a dependency the install is refused and installs nothing", ctx do
