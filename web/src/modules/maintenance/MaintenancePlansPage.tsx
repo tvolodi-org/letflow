@@ -9,8 +9,8 @@
  *  The list is paged like the sibling screens: the server answers at most 50 classes at a time, so the screen
  *  offers the next page instead of hiding the classes beyond the first one (owner checklist item 15).
  *
- *  The run button and the summary of the run (slice g2-2) and the caps of the plan (g2-3) come later: the header
- *  of this page and the space below the table are where they belong. */
+ *  The run button and the summary of the run (slice g2-2) come later: the header of this page is where they
+ *  belong. The caps of the plan (the limits of the section below the table) are here already. */
 import { useState } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -25,6 +25,7 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { classifyError } from '@/utils/classifyError'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
+import MaintenancePlanLimitsSection from './MaintenancePlanLimitsSection'
 import { maintenanceApi, type MaintenanceClass, type PlanStatus } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_PLAN_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
@@ -234,6 +235,9 @@ function MaintenancePlansScreen() {
           </div>
         ) : null}
       </QueryStateBoundary>
+      {/* The caps of the plan (M-7 B): a section of its own below the table, for a holder of ModulesManage
+          only. The screen shows nothing to anybody else. */}
+      <MaintenancePlanLimitsSection />
       <ConfirmDialog
         open={ending != null}
         title={t('maintenance.plans.endTitle')}

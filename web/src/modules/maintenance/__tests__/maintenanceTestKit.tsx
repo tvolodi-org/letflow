@@ -37,6 +37,9 @@ export type ClientMock = {
   patch: ReturnType<typeof vi.fn>
   get: ReturnType<typeof vi.fn>
   getBlob: ReturnType<typeof vi.fn>
+  /** The write mock. Optional: a test that writes through PUT (the settings map of the module) brings its
+   *  own; the tests that only read do not need it. */
+  put?: ReturnType<typeof vi.fn>
 }
 
 export function rec(id: string, type: string, fields: Record<string, unknown>): EntityRecord {
@@ -80,9 +83,14 @@ export interface FakeServerOptions {
   uploadPhoto?: (index: number) => unknown
   /** The installed modules of the tenant. */
   installed?: string[]
+  /** The stored settings map of the module (the route of the tenant modules). */
+  settings?: Record<string, unknown>
 }
 
 export const API = '/api/v1/modules/maintenance'
+
+/** The route of the tenant modules that carries the settings map of the module (the caps of the plan). */
+export const TENANT_SETTINGS = '/api/v1/tenant/modules/maintenance/settings'
 
 /** A fake server over the mocked client: the routes of the module, the card query and the installed modules. */
 export function fakeServer(client: ClientMock, options: FakeServerOptions = {}) {
@@ -90,9 +98,15 @@ export function fakeServer(client: ClientMock, options: FakeServerOptions = {}) 
   const installed = options.installed ?? ['maintenance']
   const photos: { id: string; position: number; caption: string | null; has_thumbnail: boolean; inserted_at: string }[] = []
   let photoIndex = 0
+  // The stored settings map of the module: the PUT replaces the whole map, so the read answers what the last
+  // write stored.
+  let settings: Record<string, unknown> = { ...(options.settings ?? {}) }
   client.get.mockImplementation(async (path: string) => {
     if (path === '/api/v1/me/modules') {
       return { installed_modules: installed.map((m) => ({ module_id: m, version: '1.0.0' })) }
+    }
+    if (path === TENANT_SETTINGS) {
+      return { module_id: 'maintenance', settings }
     }
     if (path === `${API}/requests`) {
       return { rows, next_cursor: null }
@@ -151,11 +165,21 @@ export function fakeServer(client: ClientMock, options: FakeServerOptions = {}) 
     return {}
   })
   client.getBlob.mockResolvedValue({ blob: new Blob(['x'], { type: 'image/jpeg' }), contentType: 'image/jpeg' })
+  client.put?.mockImplementation(async (path: string, body: unknown) => {
+    if (path === TENANT_SETTINGS) {
+      settings = { ...(body as Record<string, unknown>) }
+      return { settings }
+    }
+    return {}
+  })
 }
 
-/** The bodies of the calls of one path. */
-export function bodiesOf(client: ClientMock, path: string): Record<string, unknown>[] {
-  return client.post.mock.calls.filter(([p]) => p === path).map(([, b]) => b as Record<string, unknown>)
+/** The bodies of the calls of one path. `method` names the verb of the mock the bodies are read from: the
+ *  writes of the module settings go through PUT, the writes of the module itself through POST. */
+export function bodiesOf(client: ClientMock, path: string, method: 'post' | 'put' = 'post'): Record<string, unknown>[] {
+  const mock = method === 'put' ? client.put : client.post
+  if (mock == null) return []
+  return mock.mock.calls.filter(([p]) => p === path).map(([, b]) => b as Record<string, unknown>)
 }
 
 /** The paths of the calls, in order. */
