@@ -443,7 +443,7 @@
     "id": "BP-MES-10",
     "area": "mes",
     "title": "Refuse to move a lot that quality has not released: the composed posting guard, freeze first and then the lot rule, behind the stock setting lot_hold_enabled (MES-S2)",
-    "description": "A stock posting is checked by ONE guard inside the posting transaction. The guard asks the count freeze first (a frozen place refuses the posting, as today) and only then the lot rule. The lot rule is off for every company until the company administrator switches the stock setting lot_hold_enabled on (default false); with it off the guard behaves exactly as the freeze guard of today. With it on, a lot whose quality status is not released cannot go out of stock: it is refused when it would be issued, handed over, consumed by a batch, taken out by a change of kind, or transferred to a place marked as a customer location. Moving a held lot between the company's own places, receiving it, counting it and reversing an earlier posting stay allowed. The refusal is a real HTTP 409 when the posting task is completed, nothing is written, and an audit entry ledger.posting_held is written. Quality releases the lot (BP-MES-09) and the same posting then goes through. Status: IMPLEMENTED (T-4250, REQ-920): PostingGuard composes the freeze and the lot rule.",
+    "description": "A stock posting is checked by ONE guard inside the posting transaction. The guard asks the count freeze first (a frozen place refuses the posting, as today) and only then the lot rule. The lot rule is off while the stock setting lot_hold_enabled is absent or false (default false); installing mes_core switches it on for that company (BP-MES-15) and the company administrator can set it back with PUT /api/v1/tenant/modules/stock/settings. With it off the guard behaves exactly as the freeze guard of today. With it on, a lot whose quality status is not released cannot go out of stock: it is refused when it would be issued, handed over, consumed by a batch, taken out by a change of kind, or transferred to a place marked as a customer location. Moving a held lot between the company's own places, receiving it, counting it and reversing an earlier posting stay allowed. The refusal is a real HTTP 409 when the posting task is completed, nothing is written, and an audit entry ledger.posting_held is written. Quality releases the lot (BP-MES-09) and the same posting then goes through. Status: IMPLEMENTED (T-4250, REQ-920): PostingGuard composes the freeze and the lot rule.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -949,6 +949,58 @@
     "code_refs": [
       "lib/letflow/modules/mes_core/router.ex",
       "lib/letflow/modules/mes_core/batch_movements.ex"
+    ]
+  },
+  {
+    "id": "BP-MES-15",
+    "area": "mes",
+    "title": "Installing mes_core switches the lot hold on (MES M5)",
+    "description": "When a tenant administrator installs mes_core, the install writes the stock setting lot_hold_enabled = true for that company, so a lot that quality has not released cannot leave stock (BP-MES-10). The key is written only when it was never written: a stored true or false is kept. The write is inside the install transaction with one audit entry mes_core.install.lot_hold_enabled; a refused write rolls the whole install back. No lot is changed: a lot with no stored quality status already reads as released. The administrator sets it back with PUT /api/v1/tenant/modules/stock/settings; neither ensure-seeds nor an upgrade turns it on again. Practice: ISO 9001 clause 8.7 and EU GMP Part I chapter 5 (quarantine status). Status: IMPLEMENTED (REQ-930).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "ModulesManage (install the module; set the stock setting back)"
+      }
+    ],
+    "preconditions": [
+      "the stock module and the other dependencies of mes_core (catalog_items, locations, org) are installed"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.MesCore.on_install/3",
+          "Letflow.Modules.MesCore.LotHold.switch_on/2",
+          "Letflow.Modules.Installs.put_settings/3"
+        ],
+        "route": "none (install)",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/mes_core.ex",
+          "lib/letflow/modules/mes_core/lot_hold.ex",
+          "test/letflow/modules/mes_core/lot_hold_install_test.exs"
+        ],
+        "result": "lot_hold_enabled is true in the stock settings, the other stored keys keep their values, one audit entry is written"
+      }
+    ],
+    "inputs": [
+      "the install request of mes_core (module_id, rationale)"
+    ],
+    "outputs": [
+      "stock setting lot_hold_enabled; audit entry mes_core.install.lot_hold_enabled"
+    ],
+    "refusals": [
+      "a tenant without the stock module is 422 missing dependency: stock, nothing written",
+      "a stored stock settings map that the stock schema refuses: 422 module installation failed, nothing written"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "requirement": "REQ-930",
+    "gap": "UAT walkthrough planned; the MES roles are plan task M10. No screen.",
+    "note": "COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.7 (control of nonconforming output) and EU GMP Part I chapter 5 (quarantine status); clause numbers as quoted by REQ-930, not verified here. CORE / TENANT CUSTOMIZATION: CORE = switched on once at install, never overwritten afterwards; TENANT = the administrator may set the setting back.",
+    "code_refs": [
+      "lib/letflow/modules/mes_core/mes_core.ex",
+      "lib/letflow/modules/mes_core/lot_hold.ex"
     ]
   }
 ]
