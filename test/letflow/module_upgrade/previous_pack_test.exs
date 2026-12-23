@@ -1,5 +1,6 @@
 Code.require_file("../modules/assets/assets_fixture.exs", __DIR__)
 Code.require_file("../modules/catalog_items/catalog_items_fixture.exs", __DIR__)
+Code.require_file("../modules/mes_core/batch_fixture.exs", __DIR__)
 
 defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   @moduledoc """
@@ -51,7 +52,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     {"stock", "0.14.0", "stock_0_14_0.json", "0.30.0"},
     {"codes", "0.3.0", "codes_0_3_0.json", "0.7.0"},
     {"org", "0.2.0", "org_0_2_0.json", "0.3.0"},
-    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.7.0"}
+    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.8.0"}
   ]
 
   # The current version each module's upgrade test was last run for (G1). A first release has no
@@ -64,7 +65,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     "org" => "0.3.0",
     "stock" => "0.30.0",
     "exam" => "0.1.0",
-    "mes_core" => "0.7.0",
+    "mes_core" => "0.8.0",
     "procurement" => "0.1.0",
     "maintenance" => "0.10.0",
     "hr" => "0.12.0"
@@ -217,7 +218,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   end
 
   @tag timeout: 180_000
-  test "P9 mes_core 0.1.0 (empty shell) -> 0.2.0: the recipe writers work after the upgrade",
+  test "P9 mes_core 0.1.0 (empty shell) -> 0.8.0: the recipe writers work after the upgrade",
        ctx do
     ensure_installed!(ctx.schema, "mes_core")
     _ = downgrade!(ctx.schema, "mes_core", "0.1.0", "mes_core_0_1_0.json")
@@ -225,7 +226,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     assert {:error, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
 
     report = upgrade!(ctx, "mes_core")
-    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.7.0"
+    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.8.0"
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_work_order", ctx.schema)
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_batch_record", ctx.schema)
@@ -258,6 +259,81 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
     assert {:ok, %{"status" => "approved"}} =
              MesCore.approve_version(ctx.schema, v["record_id"], opts.())
+  end
+
+  @tag timeout: 180_000
+  test "REQ-928 AC6 mes_core 0.7.0 -> 0.8.0 keeps real records, adds the batch ledger storage and rolls back",
+       ctx do
+    {:ok, _} =
+      Letflow.Modules.Installs.install("mes_core", Ecto.UUID.generate(),
+        prefix: ctx.schema,
+        rationale: "REQ-928 previous pack"
+      )
+
+    uom = uom!(ctx.schema, "KG-AC6").record_id
+
+    m = %{
+      uom: uom,
+      item: item!(ctx.schema, "BREAD-AC6", uom).record_id,
+      lot_item: item!(ctx.schema, "FLOUR-AC6", uom).record_id
+    }
+
+    batch = Letflow.MesBatchFixture.batch!(ctx.schema, m)
+    records = mes_records(ctx.schema)
+
+    assert records |> Enum.map(&hd/1) |> Enum.uniq() ==
+             ~w(mes_batch_record mes_recipe mes_recipe_line mes_recipe_version mes_work_order)
+
+    # a 0.7.0 tenant has no batch ledger partitions
+    for table <- Map.values(Letflow.Ledger.Storage.partition_names("mes_core:batch")) do
+      Repo.query!(~s(DROP TABLE "#{ctx.schema}"."#{table}" CASCADE))
+    end
+
+    assert [] == downgrade!(ctx.schema, "mes_core", "0.7.0", "mes_core_0_7_0.json")
+
+    plan = post_json(ctx, "/api/v1/tenant/modules/mes_core/upgrade/plan", %{})
+    report = Jason.decode!(plan.resp_body)
+    assert report["from_version"] == "0.7.0" and report["to_version"] == "0.8.0"
+    assert report["steps"] == [] and report["data_steps"] == []
+    assert report["missing_ledger_storage"] == ["mes_core:batch"]
+
+    upgrade!(ctx, "mes_core")
+    assert Letflow.Ledger.Storage.missing(ctx.schema, ["mes_core:batch"]) == []
+
+    assert Repo.get_by!(TenantModule, [module_id: "mes_core"], prefix: ctx.schema).version ==
+             "0.8.0"
+
+    assert mes_records(ctx.schema) == records
+
+    # a batch event posts for the pre-upgrade batch on the new ledger storage
+    alias Letflow.MesBatchFixture, as: B
+    definition = B.activate!(ctx.schema, [B.mes_line()])
+    task = B.start!(ctx.schema, definition, B.mes_vars(batch, "produce"))
+    holder = Letflow.Support.TokenMintFixture.role_holder!(ctx.schema, ["TENANT_ADMIN"])
+    assert {:ok, _} = B.complete(ctx.schema, task, holder)
+    assert Letflow.LedgerPostFixture.ledger_counts(ctx.schema) != {0, 0, 0, 0}
+
+    back =
+      post_json(ctx, "/api/v1/tenant/modules/mes_core/rollback", %{
+        "target_version" => "0.7.0",
+        "rationale" => "REQ-928 rollback"
+      })
+
+    assert back.status == 200, back.resp_body
+
+    assert Repo.get_by!(TenantModule, [module_id: "mes_core"], prefix: ctx.schema).version ==
+             "0.7.0"
+
+    assert mes_records(ctx.schema) == records
+  end
+
+  defp mes_records(schema) do
+    %{rows: rows} =
+      Repo.query!(
+        ~s|SELECT entity_type, record_id::text, field_values FROM "#{schema}".entity_record_latest WHERE entity_type LIKE 'mes\\_%' AND NOT deleted ORDER BY 1, 2|
+      )
+
+    rows
   end
 
   @tag timeout: 180_000
