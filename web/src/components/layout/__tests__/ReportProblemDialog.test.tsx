@@ -270,3 +270,22 @@ describe('side panel (T-2020)', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('the description of the text field (T-5085, SR-19)', () => {
+  it('says in every language that a picture is pasted into this field', () => {
+    for (const [locale, phrase] of [
+      ['en', 'paste it into this field'],
+      ['ru', 'вставьте её в это поле'],
+      ['kk', 'осы өріске қойыңыз'],
+    ] as const) {
+      useUiLocaleStore.getState().setLocaleTransient(locale)
+      mount()
+      expect(screen.getByTestId('report-text-field')).toHaveTextContent(phrase)
+      cleanup()
+    }
+    // the catalogue carries the sentence in the three languages
+    expect(M.en.textHint).toContain('paste it into this field')
+    expect(M.ru.textHint).toContain('вставьте её в это поле')
+    expect(M.kk.textHint).toContain('осы өріске қойыңыз')
+  })
+})

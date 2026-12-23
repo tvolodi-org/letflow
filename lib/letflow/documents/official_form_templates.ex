@@ -15,8 +15,11 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   never change at all and no row is deleted (database trigger).
 
   Activation and rollback run the S1 check again on the stored bytes, so a template that a later
-  release made outdated cannot be activated; a refusal leaves everything as it was. The print-time
-  fail-closed rule is `print_docx/5` (S3): the same check runs on every docx print.
+  release made outdated cannot be activated; a refusal leaves everything as it was. The same check
+  runs on every docx print (`print_docx/5`, S3): a copy that no longer passes falls back to the
+  standard layout (REQ-943, `{:fallback, codes}`), which the answer names and the audit keeps once
+  per template per UTC day. A copy that cannot be checked at all (the scan is unavailable) is an
+  error and the standard layout is not printed in its place. `own_state/4` asks the same question for the PDF path without filling.
 
   One administrator is enough (owner checklist item 10): activation does not need a second person.
   The audit row records `self_activated` (the actor created the template) instead (item 9).
@@ -26,14 +29,18 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   in `attrs` is ignored by construction), and answers an absent id, a malformed id and (by prefix)
   another tenant's row identically: `{:error, :not_found}` (INV-5).
 
-  Each successful call writes exactly one audit row in the same transaction
+  Each successful write call writes exactly one audit row in the same transaction
   (`document.official_form_template_uploaded`, `_activated`, `_retired`, `_rolled_back`). The
   `after_state` keys are exactly `template_id`, `form`, `locale`, `version_no`, `sha256`,
   `actor_id`, `reason_code`, `rollback_of`, `superseded_id`, `self_activated`: never the bytes, the
   structure summary or any text of the template (0089 D5, decision 0056 D9). The implicit
-  retirement of the superseded row writes no audit row of its own. A refusal writes none.
+  retirement of the superseded row writes no audit row of its own. A refused write call writes none.
+  A print writes a row only when it falls back (`document.official_form_template_fallback`): the
+  same keys plus `codes` (the refusal codes), with the caller of the print as the actor, at most
+  one per template per UTC day (none, and a warning, when no actor was passed).
   Lock order: the template row (`FOR UPDATE`), the per-pair advisory lock, then the audit chain
-  row inside `Letflow.Audit.insert_entry/3`. `retire/4` takes no pair lock: the supersede update of
+  row inside `Letflow.Audit.insert_entry/3` (the fallback row takes the pair lock and the chain
+  row only, so two prints of one day cannot both write). `retire/4` takes no pair lock: the supersede update of
   `activate/5` and `rollback/5` is conditional on `status = 'active'`, so the two never act on a
   row the other already retired, and no lock cycle exists. `Audit.insert_entry/3` raises on a
   database failure; the transaction rolls back and the raise propagates.
@@ -224,15 +231,19 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   end
 
   @doc """
-  The docx of `form` from the company template (0089 D5, S3, T-1985). `:standard` when no template
-  is active (the caller prints the platform form). Otherwise the stored bytes go through
-  `FormTemplate.fill/5`, which runs the whole upload check again, so a template that a later
-  release made outdated (or that a newer signature flags) is refused: `{:error,
-  :form_template_outdated}`. A scanner outage answers `{:error, :form_template_unavailable}`; so
-  does a failure to write the package (a raise of the XML writer is not caught). There is never a
-  fallback to the standard form. Each refusal writes one warning line with codes, ids and numbers
-  only, never a template name, text or byte. A print is a read: no audit row. `opts`: `:scanner`,
-  `:catalog` (test seams).
+  The docx of `form` from the company template (0089 D5, S3, T-1985; fallback REQ-943).
+  `:standard` when no template is active (the caller prints the platform form). Otherwise the
+  stored bytes go through `FormTemplate.fill/5`, which runs the whole upload check again. A copy
+  that passes gives `{:ok, bytes}`. A copy the check refuses (a later release made it outdated, or
+  a newer signature flags it) gives `{:fallback, codes}`, the unique refusal codes: the caller
+  prints the standard layout and says so. A scanner outage (every code `:scan_unavailable`) answers
+  `{:error, :form_template_unavailable}` and nothing is printed, because the platform does not know
+  whether the file is safe; so does a failure to write the package (a raise of the XML writer is
+  not caught). Each refusal writes one warning line with codes, ids and numbers only, never a
+  template name, text or byte. A print that does not fall back writes no audit row; a fallback
+  writes one per template per UTC day (see the moduledoc). `opts`: `:actor_id` (the user id of the
+  caller, the actor of that row), `:scanner`, `:catalog` (test seams), `:now` (test seam: the
+  clock that decides the UTC day).
 
   A language the form has no catalog text for is refused with `{:error, :lang_not_supported}`
   (the company template of a form serves every language of that form, but it is never filled
@@ -241,7 +252,8 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   @spec print_docx(String.t(), String.t(), map(), String.t(), keyword()) ::
           :standard
           | {:ok, binary()}
-          | {:error, :form_template_outdated | :form_template_unavailable | :lang_not_supported}
+          | {:fallback, [atom()]}
+          | {:error, :form_template_unavailable | :lang_not_supported}
   def print_docx(prefix, form, data, lang, opts \\ []) do
     case active_for_print(prefix, form, lang) do
       :none ->
@@ -265,14 +277,77 @@ defmodule Letflow.Documents.OfficialFormTemplates do
             codes = refusals |> Enum.map(& &1.code) |> Enum.uniq()
             log_refused(form, row, Enum.map_join(codes, ",", &Atom.to_string/1))
 
-            if Enum.all?(codes, &(&1 == :scan_unavailable)),
-              do: {:error, :form_template_unavailable},
-              else: {:error, :form_template_outdated}
+            if scan_unavailable?(codes) do
+              {:error, :form_template_unavailable}
+            else
+              audit_fallback(prefix, row, codes, opts)
+              {:fallback, codes}
+            end
 
           {:error, _other} ->
             log_refused(form, row, "write_failed")
             {:error, :form_template_unavailable}
         end
+    end
+  end
+
+  @doc """
+  The state of the company's own copy that a print of `form` in `lang` would use (REQ-943), for the
+  PDF path, which never uses its bytes (0089 D6): `:none` (no active copy), `:usable`, `:outdated`
+  or `:unknown` (the scan is unavailable). The check runs only when an active copy exists. Writes
+  nothing. `opts`: `:scanner`, `:catalog` (test seams).
+  """
+  @spec own_state(String.t(), String.t(), String.t(), keyword()) ::
+          :none | :usable | :outdated | :unknown
+  def own_state(prefix, form, lang, opts \\ []) do
+    case active_for_print(prefix, form, lang) do
+      :none ->
+        :none
+
+      {:ok, row} ->
+        case FormTemplate.check(form, row.content, Keyword.take(opts, [:scanner, :catalog])) do
+          {:ok, _result} ->
+            :usable
+
+          {:error, refusals} ->
+            if scan_unavailable?(Enum.map(refusals, & &1.code)), do: :unknown, else: :outdated
+        end
+    end
+  end
+
+  defp scan_unavailable?(codes), do: Enum.all?(codes, &(&1 == :scan_unavailable))
+
+  # At most one row per template per UTC day. The pair lock serialises the look and the write; an
+  # audit failure raises (or fails the match), so the print is a 500.
+  defp audit_fallback(prefix, %{id: id}, codes, opts) do
+    case validate_actor(Keyword.get(opts, :actor_id)) do
+      {:ok, actor_id} ->
+        now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+
+        {:ok, _} =
+          Repo.transaction(fn ->
+            row = Repo.get!(OfficialFormTemplate, id, prefix: prefix)
+            lock_pair(prefix, row.form_id, row.locale)
+
+            unless fallback_audited_on?(prefix, id, DateTime.to_date(now)) do
+              write_event(:fallback, prefix, row, actor_id, %{
+                codes: Enum.map(codes, &Atom.to_string/1)
+              })
+            end
+          end)
+
+        :ok
+
+      {:error, _} ->
+        Logger.warning("official form template fallback not audited: no actor template_id=#{id}")
+    end
+  end
+
+  # One row, the latest fallback of this template (audit index on resource type, id and time).
+  defp fallback_audited_on?(prefix, id, day) do
+    case Audit.latest_matching(prefix, "official_form_template", id, [action(:fallback)]) do
+      nil -> false
+      entry -> Date.compare(DateTime.to_date(entry.timestamp), day) != :lt
     end
   end
 
@@ -500,18 +575,22 @@ defmodule Letflow.Documents.OfficialFormTemplates do
       resource_type: "official_form_template",
       resource_id: row.id,
       before_state: nil,
-      after_state: %{
-        "template_id" => row.id,
-        "form" => row.form_id,
-        "locale" => row.locale,
-        "version_no" => row.version_no,
-        "sha256" => row.sha256,
-        "actor_id" => actor_id,
-        "reason_code" => row.reason_code,
-        "rollback_of" => row.rollback_of,
-        "superseded_id" => Map.get(extra, :superseded_id),
-        "self_activated" => Map.get(extra, :self_activated)
-      }
+      after_state:
+        with_codes(
+          %{
+            "template_id" => row.id,
+            "form" => row.form_id,
+            "locale" => row.locale,
+            "version_no" => row.version_no,
+            "sha256" => row.sha256,
+            "actor_id" => actor_id,
+            "reason_code" => row.reason_code,
+            "rollback_of" => row.rollback_of,
+            "superseded_id" => Map.get(extra, :superseded_id),
+            "self_activated" => Map.get(extra, :self_activated)
+          },
+          extra
+        )
     }
 
     case Audit.insert_entry(Repo, entry, prefix) do
@@ -520,10 +599,15 @@ defmodule Letflow.Documents.OfficialFormTemplates do
     end
   end
 
+  # Only the fallback carries the refusal codes; the other actions keep their key set.
+  defp with_codes(state, %{codes: codes}), do: Map.put(state, "codes", codes)
+  defp with_codes(state, _extra), do: state
+
   defp action(:uploaded), do: "document.official_form_template_uploaded"
   defp action(:activated), do: "document.official_form_template_activated"
   defp action(:retired), do: "document.official_form_template_retired"
   defp action(:rolled_back), do: "document.official_form_template_rolled_back"
+  defp action(:fallback), do: "document.official_form_template_fallback"
 
   # -- input --------------------------------------------------------------------------------
 

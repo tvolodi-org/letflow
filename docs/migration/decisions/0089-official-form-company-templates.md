@@ -172,6 +172,15 @@ as typed, in every language. The stored locales of a template stay `default`, `r
 Sources: REQ-736 (gh 3861), REQ-737 (gh 3860) and REQ-738 (gh 3859) of `docs/requirements.yaml`;
 `docs/status/official-forms-audit.md` (T-1906, 13 Nov 2026); the D1 amendment above.
 
+**Amendment (REQ-943, 23 Dec 2026).** A company template that no longer passes D3 at print no longer fails closed: the
+print falls back to the standard layout of the form and says so, in the answer headers (the layout of the file and the
+state of the company's copy), on the screen and in the audit (`document.official_form_template_fallback`, with the
+refusal codes, at most one row per template per UTC day, the caller of the print as the actor). The fallback is never
+silent. A copy that cannot be checked because the virus scan is unavailable stays an error: the platform does not know
+whether the file is safe, so it prints nothing in its place. This replaces the "fails closed" bullet above. Why: the
+owner's proposal of 23 Dec 2026 (one outdated copy stopped every Word print of the company).
+Sources: REQ-943 of `docs/requirements.yaml`.
+
 ### D6. PDF stays the platform layout
 
 **Decision.** The docx print follows the active company template; the PDF print keeps the platform layout
@@ -263,7 +272,8 @@ runs on S1, S3 and S4.
 - **S1-split**: a placeholder split over three runs is found and stored joined.
 - **S1-unknown-name**, **S1-missing-legal**, **S1-missing-data**, **S1-column-order**, **S1-duplicate-legal**: D3 rules.
 - **S2-escape**: a data value `</w:t><w:fldSimple w:instr="INCLUDETEXT x"/>` prints as literal text and adds no element.
-- **S3-fail-closed**: an active template missing a newly required name refuses the docx print; no fallback.
+- **S3-fallback** (REQ-943): an active template missing a newly required name prints the standard docx layout, the answer
+  names the fallback and the audit keeps one row per template per day; a scanner outage still refuses the print.
 - **S4-cross-tenant**: tenant A's credential on tenant B's template id gets a response indistinguishable from an unknown id
   (INV-5, INV-10); the routes take no tenant parameter.
 - **S4-audit**: audit payloads carry no template bytes or text.
