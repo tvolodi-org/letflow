@@ -36,6 +36,7 @@ import { useIntl } from 'react-intl'
 import { ChevronDown, FileText, X } from 'lucide-react'
 import { Banner } from './Banner'
 import { Button } from './Button'
+import { Field } from './Field'
 import { PortalMenu } from './PortalMenu'
 import { Select } from './Select'
 import { usePrintPreviewMessage } from './printPreviewMessages'
@@ -318,17 +319,21 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
         <PortalMenu anchor={trigger} menuRef={menu} label={label}>
           {searchable && (
             // The search field sits inside the popup (a panel must not clip it) and keeps its own keys.
+            // It is the SHARED field of the system (`Field`): the box, the padding and the typeface of
+            // the control come from `components.css`, not from a bare input (the system's own search
+            // field, `SearchSelect`, is built the same way).
             <div role="none">
-              <input
-                ref={search}
-                type="search"
-                className="lf-control"
-                aria-label={msg('search')}
-                placeholder={msg('search')}
-                data-testid={`${testId}-search`}
-                value={term}
-                onChange={(e) => setTerm(e.target.value)}
-              />
+              <Field label={msg('search')} hideLabel>
+                <input
+                  ref={search}
+                  type="search"
+                  aria-label={msg('search')}
+                  placeholder={msg('search')}
+                  data-testid={`${testId}-search`}
+                  value={term}
+                  onChange={(e) => setTerm(e.target.value)}
+                />
+              </Field>
             </div>
           )}
           {filtered.length === 0 && (

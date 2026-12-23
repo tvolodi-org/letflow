@@ -123,6 +123,20 @@ describe('PrintAction — the menu of the document names', () => {
     expect(items).toHaveLength(1)
     expect(items[0]).toHaveTextContent('Document 4')
   })
+
+  it('the search field is the shared field of the system: the control box wraps the input', async () => {
+    const user = userEvent.setup()
+    const nine = Array.from({ length: 9 }, (_, i) => doc({ id: `d${i}`, name: `Document ${i}` }))
+    renderAction({ documents: nine })
+    await openMenu(user)
+    const search = screen.getByTestId('print-action-search')
+    // The rules of the system reach the input through the box: `.lf-control input` sets the typeface,
+    // the padding and the border reset (components.css). A bare input shows the browser's own box.
+    const box = search.closest('.lf-control')
+    expect(box).not.toBeNull()
+    expect(box?.querySelector('input')).toBe(search)
+    expect(search).not.toHaveClass('lf-control')
+  })
 })
 
 describe('PrintAction — the preview of the chosen document', () => {
