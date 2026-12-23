@@ -107,6 +107,12 @@ defmodule Letflow.Modules.Assets do
   `storekeeper_grants` (that overlay stays `AssetsRead` and `AssetsPost`). The permission opens the route only:
   the route refuses everybody who did not start the request, an administrator included.
 
+  **Approval route** (T-5065, version 0.34.0, REQ-918 part 2C, BP-PLATFORM-40): every packed approval
+  HUMAN_TASK (`post`, `reverse`, `approve`, `decide`) carries `"approval_route" => true`, so a route the
+  tenant saved for the module `assets` decides who may approve (`Letflow.Approval.Stage`); with no route the
+  task works as drawn. `AssetsApprove` is still checked at the completion and can only add refusals. The
+  author's `submit` and `request` steps carry none. A running instance keeps its pinned drawing.
+
   **Approval permission** (T-2506, version 0.31.0, following decision 0093 F1/F2): `AssetsApprove`
   means "may approve, post or reverse an asset document that another person prepared". TENANT_ADMIN
   and PLATFORM_ADMIN hold it through their catch-alls; it is not in `role_grants` or the storekeeper
@@ -314,7 +320,7 @@ defmodule Letflow.Modules.Assets do
   @impl true
   defmanifest(
     id: "assets",
-    version: "0.33.0",
+    version: "0.34.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "codes", "locations", "org", "stock"],
