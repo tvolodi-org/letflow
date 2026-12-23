@@ -1761,7 +1761,7 @@
       {
         "actor": "TENANT_ADMIN (planner)",
         "forms": [
-          "admin/maintenance/plans (the list of the active equipment classes with the status of their plan and the actions pause, resume and end; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::plans -> MaintenancePlansPage; page web/src/modules/maintenance/MaintenancePlansPage.tsx)"
+          "admin/maintenance/plans (the list of the active equipment classes with the status of their plan and the actions pause, resume and end, and the limits section of the plan engine; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::plans -> MaintenancePlansPage; page web/src/modules/maintenance/MaintenancePlansPage.tsx; the limits section is web/src/modules/maintenance/MaintenancePlanLimitsSection.tsx)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Plans.set_status"
@@ -1773,13 +1773,16 @@
           "lib/letflow/modules/maintenance/plans.ex",
           "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/classes/:id/plan",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::plans -> MaintenancePlansPage",
-          "web/src/modules/maintenance/MaintenancePlansPage.tsx"
+          "web/src/modules/maintenance/MaintenancePlansPage.tsx",
+          "web/src/modules/maintenance/MaintenancePlanLimitsSection.tsx"
         ],
         "result": "a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated"
       },
       {
         "actor": "TENANT_ADMIN (planner)",
-        "forms": [],
+        "forms": [
+          "admin/maintenance/plans (the run button of the planner and the result of a run; the panel is web/src/modules/maintenance/MaintenancePlanRunPanel.tsx)"
+        ],
         "functions": [
           "Letflow.Modules.Maintenance.Plans.run",
           "Letflow.Modules.Maintenance.Combine.pending",
@@ -1813,13 +1816,13 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-916 (docs/requirements.yaml): the engine, built by task T-4227; the plans screen, the run button and the caps settings screen are part 2; the daily sweep is BP-MAINTENANCE-27 (M-7 C)",
+    "requirement": "REQ-916 (docs/requirements.yaml): the engine, built by task T-4227; the screens of part 2 are built too: the plans screen with the run button and the result of a run (web/src/modules/maintenance/MaintenancePlansPage.tsx, MaintenancePlanRunPanel.tsx), the limits section of the plan engine (web/src/modules/maintenance/MaintenancePlanLimitsSection.tsx) and the entry of the plans screen in the side menu of the module (T-4957). Not built: the daily sweep (BP-MAINTENANCE-27, M-7 C) and the read route of the plan history, so the page shows no history rows",
     "tests": [
       "test/letflow/modules/maintenance/plans_test.exs",
       "test/letflow/modules/maintenance/combine_test.exs"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in module version 0.8.0 (lib/letflow/modules/maintenance/plans.ex, combine.ex pending/3, router.ex). The planner starts the run by hand; nothing runs by itself until the sweep (BP-MAINTENANCE-27). The walkthrough test/uat/processes/BP-MAINTENANCE-26-period-plan-run.json.draft is a draft and not played: every run leaves orders on QA that no route deletes (orders are never deleted, REQ-897) and the long-stop case needs a past link date a runner cannot set. First-day burst risk: spread the plan anchors; measure the sweep on a test tenant with 1000 seeded items (T-3653 section 6)."
+    "automation_note": "Backend built in module version 0.8.0 (lib/letflow/modules/maintenance/plans.ex, combine.ex pending/3, router.ex). The screens of REQ-916 part 2 are built: the plans screen with the run button and the result of a run (web/src/modules/maintenance/MaintenancePlansPage.tsx, MaintenancePlanRunPanel.tsx) and the limits section of the plan engine (web/src/modules/maintenance/MaintenancePlanLimitsSection.tsx); the side menu of the module carries the plans entry (lib/letflow/modules/maintenance/maintenance.ex, T-4957). Still not built: the daily sweep (BP-MAINTENANCE-27) - the planner starts the run by hand; no read route of the plan history, so the page shows no history rows. The walkthrough test/uat/processes/BP-MAINTENANCE-26-period-plan-run.json.draft stays a draft and is not played: every run leaves orders on QA that no route deletes (orders are never deleted, REQ-897) and the long-stop case needs a past link date a runner cannot set. First-day burst risk: spread the plan anchors; measure the sweep on a test tenant with 1000 seeded items (T-3653 section 6)."
   },
   {
     "id": "BP-MAINTENANCE-27",
