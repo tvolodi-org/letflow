@@ -67,8 +67,13 @@ const cardRoute: FixtureRoute = {
   reply: () => ({ status: 200, body: CARD }),
 }
 /** The documents of the card: the orders that name the employee or carry it in a line, and the kinds the
- *  company offers under "New document" (the module setting `unlinked_kinds`). */
-const documentsRoute = (orders: unknown[], kinds: string[] = ['bonus']): FixtureRoute => ({
+ *  company offers under "New document" (the module setting `unlinked_kinds`). The default is the list the
+ *  server stores today (the five kinds written by hand: the bonus, the work on a day off, the overtime, the
+ *  business trip and the transfer). */
+const documentsRoute = (
+  orders: unknown[],
+  kinds: string[] = ['bonus', 'weekend_work', 'overtime', 'business_trip', 'transfer'],
+): FixtureRoute => ({
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/documents' && method === 'GET',
   reply: () => ({ status: 200, body: { items: orders, truncated: false, unlinked_kinds: kinds } }),
 })
@@ -79,6 +84,35 @@ const orgUnitRoute: FixtureRoute = {
     body: {
       items: (body as { entity_type?: string })?.entity_type === 'org_position' ? [POSITION] : [UNIT],
       next_cursor: null,
+    },
+  }),
+}
+/** The registry of the kinds the caller may create (T-5096): the answer of the server, in the order the
+ *  server lists them (the kinds sorted by their name). The menu "New document" of the card is built
+ *  from this list: the kinds of the company's list whose start is a draft. */
+const orderKindsRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',
+  reply: () => ({
+    status: 200,
+    body: {
+      items: [
+        { kind: 'business_trip', available: true, start: 'draft', permission: 'HrAccess' },
+        { kind: 'bonus', available: true, start: 'draft', permission: 'HrAccess' },
+        { kind: 'cancellation', available: true, start: 'cancel_order', permission: 'HrAccess' },
+        {
+          kind: 'dismissal',
+          available: true,
+          start: 'employee_tab',
+          tab: 'dismissal',
+          types: ['agreement', 'probation_failed'],
+          permission: 'HrAccess',
+        },
+        { kind: 'hiring', available: true, start: 'hiring', permission: 'HrAccess' },
+        { kind: 'leave', available: true, start: 'employee_tab', tab: 'leave', permission: 'HrAccess' },
+        { kind: 'overtime', available: true, start: 'draft', permission: 'HrAccess' },
+        { kind: 'transfer', available: true, start: 'draft', permission: 'HrAccess' },
+        { kind: 'weekend_work', available: true, start: 'draft', permission: 'HrAccess' },
+      ],
     },
   }),
 }
@@ -138,7 +172,7 @@ export const hrCardDocumentScreens: HarnessScreen[] = [
     name: 'hr-employee-documents',
     initialPath: '/admin/hr/employees/card-1',
     routePattern: '/admin/hr/employees/:id',
-    routes: [employeesRoute, cardRoute, documentsRoute([APPROVED_ORDER, DRAFT_ORDER]), orgUnitRoute],
+    routes: [employeesRoute, cardRoute, documentsRoute([APPROVED_ORDER, DRAFT_ORDER]), orderKindsRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-1" initialTab="documents" />),
   },
   {
@@ -146,15 +180,15 @@ export const hrCardDocumentScreens: HarnessScreen[] = [
     name: 'hr-employee-documents-empty',
     initialPath: '/admin/hr/employees/card-1',
     routePattern: '/admin/hr/employees/:id',
-    routes: [employeesRoute, cardRoute, documentsRoute([]), orgUnitRoute],
+    routes: [employeesRoute, cardRoute, documentsRoute([]), orderKindsRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-1" initialTab="documents" />),
   },
   {
-    // The menu of the kinds the company offers: the trigger of "New document" and its one item.
+    // The menu of the kinds the company offers: the trigger of "New document" and its five items.
     name: 'hr-employee-documents-menu',
     initialPath: '/admin/hr/employees/card-1',
     routePattern: '/admin/hr/employees/:id',
-    routes: [employeesRoute, cardRoute, documentsRoute([APPROVED_ORDER, DRAFT_ORDER]), orgUnitRoute],
+    routes: [employeesRoute, cardRoute, documentsRoute([APPROVED_ORDER, DRAFT_ORDER]), orderKindsRoute, orgUnitRoute],
     render: () => (
       <>
         {page(<HrEmployeesPage employeeId="card-1" initialTab="documents" />)}
@@ -173,6 +207,25 @@ export const hrCardDocumentScreens: HarnessScreen[] = [
       {
         match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/documents' && method === 'GET',
         reply: () => ({ status: 500, body: { detail: 'the documents cannot be read' } }),
+      },
+      orderKindsRoute,
+      orgUnitRoute,
+    ],
+    render: () => page(<HrEmployeesPage employeeId="card-1" initialTab="documents" />),
+  },
+  {
+    // The registry of the kinds cannot be read (T-5096): the menu "New document" shows nothing and the
+    // section says so in one line.
+    name: 'hr-employee-documents-kinds-error',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [
+      employeesRoute,
+      cardRoute,
+      documentsRoute([APPROVED_ORDER, DRAFT_ORDER]),
+      {
+        match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',
+        reply: () => ({ status: 500, body: { detail: 'the kinds cannot be read' } }),
       },
       orgUnitRoute,
     ],
