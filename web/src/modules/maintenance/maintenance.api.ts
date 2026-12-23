@@ -301,7 +301,47 @@ export interface EnterReadingBody {
   correction?: boolean
 }
 
+/** M-7 B (REQ-916, BP-MAINTENANCE-26): the summary of one run of the plans (`POST /plans/run`). The server
+ *  sends exactly these keys (`Letflow.Modules.Maintenance.Plans.summarize/5`): the day of the run, the horizon
+ *  of the company, the combine mode and the counts of the run. */
+export interface PlanRunSummary {
+  /** The day of the run (the server stamps it). */
+  run_on: string
+  /** The last day of the horizon of the run. */
+  until: string
+  /** The combine mode of the company (how the works of one date combine into one order). */
+  combine_mode: CombineMode
+  /** The orders the run made. */
+  made: number
+  /** The orders that existed already: the same plan item and the same due date make no second order. */
+  existing: number
+  /** The plan items that wait for the next run: they are over the caps of the class or of the run. */
+  waiting: number
+  /** The periods the run skipped (the last-period rule after a long stop). */
+  skipped_periods: number
+  /** The cards that were retired: no order was made for them. */
+  cards_inactive: number
+  /** The entries that could not be made (the server sends a few of them only). */
+  failed: PlanRunFailure[]
+  /** The number of the entries that could not be made (it can be more than the list above). */
+  failed_count: number
+  /** What made the run: `manual` for the button of the screen, `sweep` for the daily sweep. */
+  trigger: string
+}
+
+/** One entry of the `failed` list of a run: the card, the work, the date and the reason of the server (a word of
+ *  its own vocabulary — the screen shows it in the words of the catalogue, never the raw code). */
+export interface PlanRunFailure {
+  asset_card_id: string
+  work_key: string
+  date: string
+  reason: string
+}
+
 export const maintenanceApi = {
+  /** M-7 B (REQ-916): makes the orders of every due date inside the horizon now. The body is EMPTY — the route
+   *  refuses every key — and the answer is the summary of the run. */
+  runPlans: () => client.post<PlanRunSummary>(`${BASE}/plans/run`, {}),
   /** M-10: the orders planned in `from..until` (inclusive, at most 62 days). Read only. The filters of the
    *  calendar are the server's own: `type` and `plan_id` (the class the plan of the order came from). */
   plannedOrders: (from: string, until: string, filter?: CalendarFilter) => {
