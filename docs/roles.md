@@ -3,7 +3,7 @@
 Decision record: `docs/migration/decisions/0046-admin-scopes-and-role-charter.md` (cite as "0046 D<n>").
 This is the current state after REQ-446..448. Nine built-in roles, in the order of
 `Letflow.Api.Authorization.roles/0` (the six existing roles, then TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER).
-The platform role set is closed: a module cannot create a role (0046 D10). A tenant may define named permission bundles from a closed list of grantable permissions (see Custom roles). STOREKEEPER (D-093) was added by a human decision, see `docs/migration/decisions/0081-storekeeper-role.md`.
+The platform role set is closed: a module cannot create a role (0046 D10). A tenant may define named permission bundles from a closed list of grantable permissions (see Custom roles). STOREKEEPER (D-093) was added by a human decision, see `docs/migration/decisions/0081-storekeeper-role.md`. The four roles of the plant (MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST, MES_QA_RELEASER, shown as "operator", "shift lead", "QC analyst", "QA releaser") were opened to the closed set by the owner GO for MES phase 1 (plan row M10; PM portfolio DECISIONS D-290), see `docs/migration/decisions/0095-mes-roles.md`; they are built by REQ-936 (plan task M10) and are not in the role list yet.
 
 Two scopes. Platform scope = the organisation operating Letflow. Tenant scope = one customer
 organisation, inside its own tenant only. The platform tenant is the one tenant named by server

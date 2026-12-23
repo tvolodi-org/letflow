@@ -100,4 +100,14 @@ describe('J3-8 AppShell fluid content for the data screens that opt in', { timeo
     await renderAt(path)
     expect(screen.getByRole('main')).toHaveClass('lf-content--fluid')
   })
+
+  it('AC1 /admin/hr/employees takes lf-content--fluid', async () => {
+    await renderAt('/admin/hr/employees')
+    expect(screen.getByRole('main')).toHaveClass('lf-content--fluid')
+  })
+
+  it('AC1 /admin/hr/employees/<id> takes lf-content--fluid', async () => {
+    await renderAt('/admin/hr/employees/2b7c1d34-5e6f-4a8b-9c0d-1e2f3a4b5c6d')
+    expect(screen.getByRole('main')).toHaveClass('lf-content--fluid')
+  })
 })
