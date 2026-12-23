@@ -6,7 +6,7 @@ defmodule Letflow.Modules.MesCore.PackTest do
 
   alias Letflow.Modules.MesCore
 
-  test "P-01: pack decodes, id and version match, nine types, no process content" do
+  test "P-01: pack decodes, id and version match, nine types, the one movement process" do
     pack =
       Path.join(["priv", MesCore.manifest().pack])
       |> File.read!()
@@ -14,7 +14,7 @@ defmodule Letflow.Modules.MesCore.PackTest do
 
     assert pack["pack_id"] == "letflow-mes-core"
     assert pack["version"] == MesCore.manifest().version
-    assert pack["definitions"] == []
+    assert Enum.map(pack["definitions"], & &1["process_key"]) == ["mes_batch_movement"]
 
     assert Enum.map(pack["entity_definitions"], & &1["name"]) ==
              [

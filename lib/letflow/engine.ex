@@ -4936,6 +4936,12 @@ defmodule Letflow.Engine do
         {:error, :entity_write_contention} ->
           {:error, {:entity_write_refused, :contention, :entity_write_contention}}
 
+        # REQ-929: a completion inside a module's own transaction cannot prepare, like a start
+        # there (`prepare_module_calls/2`); only handler lines may run so, and a target instance
+        # that is missing then refuses the write.
+        {:error, :prepare_inside_transaction} when lines == [] ->
+          {:ok, plan}
+
         {:error, _prepare_failure} ->
           {:error, {:entity_write_failed, 0, :prepare}}
       end

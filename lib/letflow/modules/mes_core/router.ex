@@ -1,7 +1,7 @@
 defmodule Letflow.Modules.MesCore.Router do
   @moduledoc """
-  MES M2 (REQ-926, version 0.6.0) and M3 (REQ-927, version 0.7.0): the recipe, work order and batch
-  record routes of module `mes_core`, mounted by `Letflow.Routers.Modules` at
+  MES M2 (REQ-926, version 0.6.0), M3 (REQ-927, version 0.7.0) and M4b (REQ-929, version 0.9.0): the
+  recipe, work order, batch record and batch movement routes of module `mes_core`, mounted by `Letflow.Routers.Modules` at
   `/api/v1/modules/mes_core`. A thin layer over the writers of `Letflow.Modules.MesCore.Recipes` and
   `Letflow.Modules.MesCore.WorkOrders`, which are called unchanged.
 
@@ -19,6 +19,19 @@ defmodule Letflow.Modules.MesCore.Router do
   | `POST /work-orders/:id/batches` (`lot_code`, `quantity`) | `MesWorkOrderManage` | `record_batch/4` | 201 |
   | `GET /work-orders` | `MesWorkOrderRead` | `Recipes.all/2` | 200 `items` |
   | `GET /work-orders/:id` | `MesWorkOrderRead` | order and its batch records | 200 |
+  | `POST /work-orders/:id/consume` (`lines`: `lot_id`, `location_id`, `quantity`, optional `uom_id`, `responsible_id`) | `MesBatchPost` | `BatchMovements.consume/4` | 200 |
+  | `POST /work-orders/:id/produce` (`lot_code`, `location_id`, `quantity`, optional `responsible_id`) | `MesBatchPost` | `BatchMovements.produce/4` | 200 |
+  | `GET /work-orders/:id/batch-movements` | `MesWorkOrderRead` | `BatchMovements.movements/3` | 200 `items` |
+
+  Movements (M4b): the server fixes the cause, the sign, the related document, the org unit, the mark
+  and the lot status; a body key outside the route's list (those included) is 422 `field_not_allowed`.
+  The posting runs as the caller, who needs `MesBatchPost` and the stock post permission (403
+  `write_not_permitted` otherwise). A refusal of the stock ledger or of its guard keeps the engine's
+  own answer (409 `insufficient_balance`, 409 `posting_held`, ...) and writes nothing. 409:
+  `order_not_in_progress`, `no_batches`, `version_not_approved`, `lot_code_taken`, `item_inactive`,
+  `definition_not_active`, `idempotency_key_reuse`. 422: `lines_invalid`, `item_not_in_recipe`,
+  `unit_mismatch`, `location_not_linked`, `quantity_invalid`, `lot_invalid`. An unknown or foreign
+  lot or location is the uniform 404. The read needs `StockRead` too (the legs are stock ledger rows).
 
   Work order (M3): `number`, `status`, `batch_no`, `recorded_by` and `recorded_at` are set by the writers
   only; a body key outside the allow-list is 422 `field_not_allowed`. 409: `version_not_approved`,
@@ -46,6 +59,7 @@ defmodule Letflow.Modules.MesCore.Router do
 
   alias Letflow.Api.Error
   alias Letflow.Api.Response
+  alias Letflow.Modules.MesCore.BatchMovements
   alias Letflow.Modules.MesCore.Recipes
   alias Letflow.Modules.MesCore.WorkOrders
   alias Letflow.Modules.ReadApi
@@ -58,7 +72,15 @@ defmodule Letflow.Modules.MesCore.Router do
   @batch "mes_batch_record"
   @max_key 200
 
-  @not_found [:recipe_not_found, :version_not_found, :order_not_found, :not_found]
+  @not_found [
+    :recipe_not_found,
+    :version_not_found,
+    :order_not_found,
+    :lot_not_found,
+    :location_not_found,
+    :responsible_not_found,
+    :not_found
+  ]
   @conflict [
     :recipe_exists,
     :code_taken,
@@ -67,7 +89,11 @@ defmodule Letflow.Modules.MesCore.Router do
     :version_not_approved,
     :transition_refused,
     :no_batches,
-    :order_not_in_progress
+    :order_not_in_progress,
+    :lot_code_taken,
+    :item_inactive,
+    :definition_not_active,
+    :idempotency_key_reuse
   ]
   @fields %{
     code_invalid: "code",
@@ -78,7 +104,11 @@ defmodule Letflow.Modules.MesCore.Router do
     quantity_invalid: "quantity",
     tolerance_invalid: "tolerance_pct",
     status_invalid: "to",
-    lot_invalid: "lot_code"
+    lot_invalid: "lot_code",
+    lines_invalid: "lines",
+    item_not_in_recipe: "lines",
+    unit_mismatch: "uom_id",
+    location_not_linked: "location_id"
   }
 
   authz_post "/recipes", :MesRecipeManage do
@@ -158,6 +188,30 @@ defmodule Letflow.Modules.MesCore.Router do
     end)
   end
 
+  authz_post "/work-orders/:id/consume", :MesBatchPost do
+    write(conn, &check_consume/1, 200, fn prefix, body, opts ->
+      BatchMovements.consume(prefix, conn.params["id"], body, with_credential(conn, opts))
+    end)
+  end
+
+  authz_post "/work-orders/:id/produce", :MesBatchPost do
+    write(conn, ["lot_code", "location_id", "quantity", "responsible_id"], 200, fn prefix,
+                                                                                   body,
+                                                                                   opts ->
+      BatchMovements.produce(prefix, conn.params["id"], body, with_credential(conn, opts))
+    end)
+  end
+
+  authz_get "/work-orders/:id/batch-movements", :MesWorkOrderRead do
+    with {:ok, authorized} <- Letflow.Ledger.authorize(conn, "stock", :read),
+         {:ok, items} <- BatchMovements.movements(prefix!(conn), conn.params["id"], authorized) do
+      Response.ok(conn, %{"items" => items})
+    else
+      :error -> Response.send_problem(conn, Error.forbidden("not permitted"))
+      {:error, _} -> Response.not_found(conn)
+    end
+  end
+
   authz_get "/work-orders", :MesWorkOrderRead do
     items = prefix!(conn) |> Recipes.all(@order) |> as_records("number")
     Response.ok(conn, %{"items" => items})
@@ -181,10 +235,52 @@ defmodule Letflow.Modules.MesCore.Router do
 
   defp prefix!(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
 
+  # The posting runs as the caller: the task completion needs the caller's own sign-in credential.
+  defp with_credential(conn, opts),
+    do: Map.put(opts, :credential, Map.get(conn.assigns.auth_context, :credential))
+
+  # `lines` is a list of maps of text values, each with the listed keys only.
+  defp check_consume(body) when is_map(body) do
+    with :ok <- check_keys(body, ["lines"]) do
+      case Map.get(body, "lines") do
+        lines when is_list(lines) ->
+          Enum.reduce_while(lines, :ok, fn
+            line, :ok when is_map(line) ->
+              case check_body(line, [
+                     "lot_id",
+                     "location_id",
+                     "quantity",
+                     "uom_id",
+                     "responsible_id"
+                   ]) do
+                :ok -> {:cont, :ok}
+                error -> {:halt, error}
+              end
+
+            _line, :ok ->
+              {:halt, {:error, {:field_invalid, "lines"}}}
+          end)
+
+        _ ->
+          {:error, {:field_invalid, "lines"}}
+      end
+    end
+  end
+
+  defp check_consume(_body), do: {:error, {:field_invalid, "body"}}
+
+  defp check_keys(body, allowed) do
+    case Enum.find(Map.keys(body), &(&1 not in allowed)) do
+      nil -> :ok
+      extra -> {:error, {:field_not_allowed, extra}}
+    end
+  end
+
+  # `allowed` is the list of text keys of the body, or a function that checks a body of another shape.
   defp write(conn, allowed, status, fun) do
     with {:ok, actor} <- Ecto.UUID.cast(conn.assigns.auth_context.user_id),
          {:ok, key} <- idempotency_key(conn),
-         :ok <- check_body(conn.body_params, allowed) do
+         :ok <- check_shape(conn.body_params, allowed) do
       opts = %{actor_id: actor, idempotency_key: key}
       render(conn, fun.(prefix!(conn), conn.body_params, opts), status)
     else
@@ -205,6 +301,10 @@ defmodule Letflow.Modules.MesCore.Router do
         {:error, :idempotency_key_required}
     end
   end
+
+  defp check_shape(%{"_json" => _}, _allowed), do: {:error, {:field_invalid, "body"}}
+  defp check_shape(body, check) when is_function(check, 1), do: check.(body)
+  defp check_shape(body, allowed), do: check_body(body, allowed)
 
   # Only the keys of the route, and only text values: a crafted `status` or `approved_by` is refused.
   defp check_body(%{"_json" => _}, _allowed), do: {:error, {:field_invalid, "body"}}
@@ -244,6 +344,9 @@ defmodule Letflow.Modules.MesCore.Router do
 
   # -- answers -------------------------------------------------------------------------------------
 
+  # The engine's own refusals of the posting keep the answer My Tasks gives.
+  defp render(conn, {:error, {:completion, refusal}}, _status), do: refused(conn, refusal)
+
   defp render(conn, {:error, reason}, _status) when reason in @not_found,
     do: Response.not_found(conn)
 
@@ -255,6 +358,26 @@ defmodule Letflow.Modules.MesCore.Router do
 
   defp render(conn, result, status),
     do: RouterKit.render(conn, result, status, "mes_core", @not_found)
+
+  defp refused(conn, {:entity_write_refused_detailed, index, code, wire, details}),
+    do: Response.entity_write_refused_detailed(conn, code, wire, index, details)
+
+  defp refused(conn, {:entity_write_refused, :contention, code}),
+    do: Response.entity_write_refused(conn, code, nil)
+
+  defp refused(conn, {:entity_write_refused, index, code}),
+    do: Response.entity_write_refused(conn, code, index)
+
+  defp refused(conn, :module_upgrade_required), do: Response.module_upgrade_required(conn)
+
+  defp refused(conn, :entity_write_needs_reactivation),
+    do: Response.entity_write_needs_reactivation(conn)
+
+  defp refused(conn, {:instance_execution_error, _type, _affected}),
+    do:
+      Response.send_problem(conn, with_reason(Error.conflict("request refused"), :posting_failed))
+
+  defp refused(conn, _other), do: Response.internal_error(conn)
 
   defp with_reason(problem, reason),
     do: %{problem | extensions: %{"reason" => Atom.to_string(reason)}}

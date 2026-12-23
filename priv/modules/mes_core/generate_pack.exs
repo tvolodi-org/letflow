@@ -74,12 +74,77 @@ packed =
     }
   end)
 
+# REQ-929 (MES M4b): the one movement process. The gateway picks the task by the start variable
+# `batch_event`; each task carries the mes_core event line and the stock batch line (decision 0082).
+# The task is a `module_task`: only the mes_core routes move it.
+event_line = %{
+  "module" => "mes_core",
+  "handler" => "post_batch_event",
+  "args" => %{
+    "batch_record_id" => %{"var" => "batch_record_id"},
+    "event" => %{"var" => "batch_event"},
+    "document_type" => %{"var" => "document_type"},
+    "document_id" => %{"var" => "document_id"}
+  }
+}
+
+stock_line = fn handler ->
+  %{
+    "module" => "stock",
+    "handler" => handler,
+    "args" =>
+      Map.new(~w(document_id document_type version_no org_unit_id mark posting), fn name ->
+        {name, %{"var" => name}}
+      end)
+  }
+end
+
+movement_task = fn id, handler ->
+  %{
+    "id" => id,
+    "node_type" => "HUMAN_TASK",
+    "attributes" => %{
+      "role" => "TENANT_ADMIN",
+      "required_permission" => "MesBatchPost",
+      "module_task" => true,
+      "module_writes" => [event_line, stock_line.(handler)]
+    }
+  }
+end
+
+batch_movement_definition = %{
+  "definition_id" => "00501000-0000-0040-0090-000000000929",
+  "process_key" => "mes_batch_movement",
+  "version" => "1.0.0",
+  "graph" => %{
+    "nodes" => [
+      %{"id" => "start", "node_type" => "START"},
+      %{"id" => "gw_event", "node_type" => "EXCLUSIVE_GATEWAY"},
+      movement_task.("consume", "post_batch_consume"),
+      movement_task.("produce", "post_batch_produce"),
+      %{"id" => "end", "node_type" => "END"}
+    ],
+    "edges" => [
+      %{"id" => "e1", "source" => "start", "target" => "gw_event"},
+      %{
+        "id" => "e2",
+        "source" => "gw_event",
+        "target" => "consume",
+        "condition" => "batch_event == \"consume\""
+      },
+      %{"id" => "e3", "source" => "gw_event", "target" => "produce", "is_default" => true},
+      %{"id" => "e4", "source" => "consume", "target" => "end"},
+      %{"id" => "e5", "source" => "produce", "target" => "end"}
+    ]
+  }
+}
+
 document = %{
   "pack_id" => "letflow-mes-core",
-  "version" => "0.8.0",
+  "version" => "0.9.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   "exported_at" => "2026-12-03T00:00:00Z",
-  "definitions" => [],
+  "definitions" => [batch_movement_definition],
   "variable_schemas" => [],
   # MUST stay [] (decision 0027).
   "service_catalog_entries" => [],
