@@ -874,7 +874,7 @@
     },
     {
       "definition_json": {
-        "description": "T-4433 / HR slice H3 (design h3-hiring.md section 4, build task B1). One register line per approved labour contract (D-225: a register, not a ledger). Bound to the number definition hr.contract at install; written only inside the approve transaction.",
+        "description": "T-4433 / HR slice H3 (design h3-hiring.md section 4, build task B1). One register line per approved labour contract (D-225: a register, not a ledger). Bound to the number definition hr.contract at install; written inside the approve transaction and by the card form (REQ-941 part 2); it carries the terms of the contract and the source (hiring or card).",
         "display_name": "HR Contract Register",
         "fields": [
           {
@@ -914,6 +914,48 @@
             "queried": true,
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "position_id",
+            "type": "string"
+          },
+          {
+            "name": "unit_id",
+            "type": "string"
+          },
+          {
+            "decimal_precision": 14,
+            "decimal_scale": 2,
+            "name": "salary",
+            "type": "decimal"
+          },
+          {
+            "name": "probation_months",
+            "type": "integer"
+          },
+          {
+            "name": "probation_from",
+            "type": "date"
+          },
+          {
+            "name": "probation_to",
+            "type": "date"
+          },
+          {
+            "name": "probation_reason",
+            "type": "string"
+          },
+          {
+            "name": "work_place",
+            "type": "string"
+          },
+          {
+            "enum_values": [
+              "hiring",
+              "card"
+            ],
+            "name": "source",
+            "type": "enum"
           }
         ],
         "foreign_keys": [
@@ -927,12 +969,12 @@
       },
       "display_name": "HR Contract Register",
       "entity_definition_id": "c4529878-d08d-1ffe-e85b-40e1e97d8284",
-      "logical_shape_version": "380cd0506287e16be8e156161321a2ff591a283657a4df2ecc3413baad734826",
+      "logical_shape_version": "11f1da1ffe2f5cfbb91a7dfd29138782c254609ad7f2aa20c51764fbc4fedf64",
       "name": "hr_contract_register"
     },
     {
       "definition_json": {
-        "description": "T-4435 / HR slice H3 (design h3-hiring.md section 4, build task B2). One register line per assignment of an employee to a position in a unit (D-225: a register, not a ledger). Opened by the approval of a hiring order, deleted when that order is cancelled; `to_date` stays empty while the employee works (closed by H4). Written only inside the approve or cancel transaction.",
+        "description": "T-4435 / HR slice H3 (design h3-hiring.md section 4, build task B2). One register line per assignment of an employee to a position in a unit (D-225: a register, not a ledger). Opened by the approval of a hiring order, deleted when that order is cancelled; `to_date` stays empty while the employee works (closed by H4). Written only inside the approve or cancel transaction. `opening_order_id` is empty on a row the card form opens without a hiring order (REQ-941).",
         "display_name": "HR Assignment Register",
         "fields": [
           {
@@ -965,7 +1007,6 @@
           {
             "name": "opening_order_id",
             "queried": true,
-            "required": true,
             "type": "string"
           },
           {
@@ -977,7 +1018,7 @@
       },
       "display_name": "HR Assignment Register",
       "entity_definition_id": "b5b7dcee-2d12-ff36-bfd7-4d45bb409e54",
-      "logical_shape_version": "27b3a765fb671a7ea49387057c0b77959cd7d5cd294b3e19c36caacc8de59cb2",
+      "logical_shape_version": "1a9189ceb47f4a19ad9aca1bff636fef10ace6a7e22eaa80c91b65615e0b9736",
       "name": "hr_assignment"
     },
     {
@@ -1249,5 +1290,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.12.0"
+  "version": "0.13.0"
 }
