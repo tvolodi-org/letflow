@@ -277,6 +277,21 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
       assert uploaded!(fx, tmp)["version_no"] == 2
     end
 
+    test "S5 the upload route ignores a form field named standard_version", %{fx: fx, tmp: tmp} do
+      conn = upload(fx, tmp, %{"standard_version" => String.duplicate("f", 64)})
+      assert conn.status == 201
+      id = json(conn)["id"]
+
+      [[stored]] =
+        exec!(
+          "SELECT standard_version FROM #{table(fx.schema_name, "official_form_templates")} WHERE id = $1::uuid",
+          [id]
+        ).rows
+
+      assert stored =~ ~r/\A[0-9a-f]{64}\z/
+      refute stored == String.duplicate("f", 64)
+    end
+
     test "U2 refusals write nothing and leak no template text", %{fx: fx, tmp: tmp} do
       conn = call(fx, :post, "", %{"form" => "z2", "locale" => "ru"})
       assert conn.status == 422
