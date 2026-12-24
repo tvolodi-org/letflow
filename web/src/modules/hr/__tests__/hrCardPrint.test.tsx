@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
-/** HR slice H3, row B10 (BP-HR-35): the print of the documents of the card.
+/** HR slice H3, row B10 (BP-HR-35): the print of the documents of the card through the SHARED print
+ *  dialog (REQ-938, T-5098).
  *
- *  The FILLED print of a card document hangs on the card itself (the hiring application, the labour
- *  contract, the tax-deduction statement and the personal sheet); the EMPTY print hangs on the list
- *  of the cards, because it needs no card. The menu offers the format and the language, and the
- *  file of the server is saved under the name of the server.
+ *  The menu of a screen lists the NAMES of the six card documents only -- no format and no language in
+ *  an entry (the menu of today crossed a document with four choices). Choosing a name opens the shared
+ *  dialog (`web/src/components/ui/PrintPreviewDialog.tsx::PrintAction`): it previews the document in the
+ *  chosen language and offers save PDF, save Word and print.
+ *
+ *  The FILLED print hangs on the card itself (the hiring application, the labour contract, the
+ *  tax-deduction statement, the personal sheet and the two dismissal documents); the EMPTY print hangs
+ *  on the list of the cards, because it needs no card.
  *
  *  Invented people only (D-261). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,6 +18,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { hrRouteObjects } from '../hrRoutes'
 
 expect.extend(jestDomMatchers)
@@ -36,6 +42,17 @@ vi.mock('@/api/entities', () => ({ entitiesApi: { queryRecords: entitiesMock.que
 
 const EMPLOYEES_PATH = '/api/v1/modules/hr/employees'
 
+/** The six card documents of the menu, in the order of the menu (BP-HR-35). The names come from the
+ *  catalogue of the module (`hrMessages.ts`), so the menu shows them in the language of the screen. */
+const NAMES = [
+  'Hiring application',
+  'Labour contract',
+  'Tax-deduction statement',
+  'Personal sheet',
+  'Dismissal application',
+  'Notice of a negative probation result',
+]
+
 /** An invented card of the company (D-261: no real person). */
 const CARD = {
   record_id: 'card-1',
@@ -47,12 +64,6 @@ const CARD = {
   patronymic: 'Testovich',
   gender: 'male',
   status: 'working',
-}
-
-const PDF = {
-  blob: new Blob(['%PDF']),
-  contentType: 'application/pdf',
-  contentDisposition: 'attachment; filename="hr_contract.pdf"',
 }
 
 function fakeServer() {
@@ -69,6 +80,15 @@ function fakeServer() {
         : [{ record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }],
     next_cursor: null,
   }))
+}
+
+/** The answer of the print route: the file under the name of its own Content-Disposition header. */
+function printAnswer(form: string, format: string) {
+  return {
+    blob: new Blob([`${form}.${format}`]),
+    contentType: format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    contentDisposition: `attachment; filename="${form}.${format}"`,
+  }
 }
 
 function renderPage(at: string) {
@@ -98,69 +118,152 @@ beforeEach(() => {
   clientMock.postFile.mockReset()
   clientMock.getBlob.mockReset()
   saveBlobMock.mockReset()
+  // The interface is in English: the print of a document is in the language of the DOCUMENT (Russian
+  // and Kazakh only -- the HR print routes know no other), not in the language of the interface.
+  useUiLocaleStore.getState().setLocaleTransient('en')
+  // jsdom does not make an object URL of a blob; the preview of the dialog needs one.
+  URL.createObjectURL = vi.fn(() => 'blob:hr-print-preview')
+  URL.revokeObjectURL = vi.fn()
 })
 afterEach(() => cleanup())
 
 describe('B10 the print of the documents of the card', () => {
-  it('prints the filled form of a document of the card in the chosen format and language', async () => {
+  it.each([
+    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty'],
+    ['the card of the employee', '/admin/hr/employees/card-1', 'hr-employee-card-print'],
+  ])('AC1: the menu of %s lists the six names, no format and no language', async (_what, at, testId) => {
     fakeServer()
-    clientMock.getBlob.mockResolvedValue(PDF)
+    renderPage(at)
+    await screen.findByText('Invented Employee Testovich')
+
+    fireEvent.click(screen.getByTestId(testId))
+    const items = screen.getAllByRole('menuitem')
+    expect(items.map(item => item.textContent)).toEqual(NAMES)
+    for (const item of items) {
+      const text = (item.textContent ?? '').toLowerCase()
+      expect(text).not.toContain('pdf')
+      expect(text).not.toContain('docx')
+      expect(text).not.toContain('word')
+      expect(text).not.toContain('russian')
+      expect(text).not.toContain('kazakh')
+    }
+  })
+
+  it('AC3: choosing a name reads the preview with format=pdf in the language of the document', async () => {
+    fakeServer()
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
+      printAnswer(params.form, params.format),
+    )
     renderPage('/admin/hr/employees/card-1')
     await screen.findByText('Invented Employee Testovich')
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
-    fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract-pdf-ru'))
+    fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
 
-    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(PDF.blob, 'hr_contract.pdf'))
-    expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/card-1/print`, {
-      form: 'hr_contract',
-      format: 'pdf',
-      lang: 'ru',
-    })
+    // The interface is in English, the document has no English: the preview is read in Russian.
+    await waitFor(() =>
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/card-1/print`, {
+        form: 'hr_contract',
+        format: 'pdf',
+        lang: 'ru',
+      }),
+    )
+    expect(await screen.findByTestId('hr-employee-card-print-preview')).toBeInTheDocument()
   })
 
-  it('prints the empty form of a document from the list of the cards', async () => {
+  it('AC3: the empty print of the list is read in the language of the document too', async () => {
     fakeServer()
-    clientMock.getBlob.mockResolvedValue(PDF)
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
+      printAnswer(params.form, params.format),
+    )
     renderPage('/admin/hr/employees')
     await screen.findByText('Invented Employee Testovich')
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
-    fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_app_hire-docx-kk'))
+    fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_app_hire'))
 
-    await waitFor(() => expect(saveBlobMock).toHaveBeenCalled())
-    expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/print-empty`, {
-      form: 'hr_app_hire',
-      format: 'docx',
-      lang: 'kk',
-    })
+    await waitFor(() =>
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/print-empty`, {
+        form: 'hr_app_hire',
+        format: 'pdf',
+        lang: 'ru',
+      }),
+    )
   })
 
-  it.each(['hr_app_dismissal', 'hr_notice_dismissal'])('prints the dismissal form %s filled from the card', async (form) => {
+  it('AC6: Save Word calls the route with format=docx and saves the file under the name of its own header', async () => {
     fakeServer()
-    clientMock.getBlob.mockResolvedValue(PDF)
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
+      printAnswer(params.form, params.format),
+    )
+    renderPage('/admin/hr/employees')
+    await screen.findByText('Invented Employee Testovich')
+
+    fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
+    fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_app_hire'))
+    fireEvent.click(await screen.findByTestId('hr-employees-print-empty-save-word'))
+
+    await waitFor(() =>
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/print-empty`, {
+        form: 'hr_app_hire',
+        format: 'docx',
+        lang: 'ru',
+      }),
+    )
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(expect.anything(), 'hr_app_hire.docx'))
+  })
+
+  it('AC6: Save Word of the filled print of the card calls the route of the card', async () => {
+    fakeServer()
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
+      printAnswer(params.form, params.format),
+    )
     renderPage('/admin/hr/employees/card-1')
     await screen.findByText('Invented Employee Testovich')
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
-    fireEvent.click(screen.getByTestId(`hr-employee-card-print-${form}-pdf-kk`))
+    fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
+    fireEvent.click(await screen.findByTestId('hr-employee-card-print-save-word'))
 
     await waitFor(() =>
-      expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/card-1/print`, { form, format: 'pdf', lang: 'kk' }),
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/card-1/print`, {
+        form: 'hr_contract',
+        format: 'docx',
+        lang: 'ru',
+      }),
+    )
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(expect.anything(), 'hr_contract.docx'))
+  })
+
+  it.each(['hr_app_dismissal', 'hr_notice_dismissal'])('prints the dismissal form %s filled from the card', async (form) => {
+    fakeServer()
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
+      printAnswer(params.form, params.format),
+    )
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Employee Testovich')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-print'))
+    fireEvent.click(screen.getByTestId(`hr-employee-card-print-${form}`))
+
+    await waitFor(() =>
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/card-1/print`, { form, format: 'pdf', lang: 'ru' }),
     )
   })
 
   it.each(['hr_app_dismissal', 'hr_notice_dismissal'])('prints the dismissal form %s empty from the list', async (form) => {
     fakeServer()
-    clientMock.getBlob.mockResolvedValue(PDF)
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
+      printAnswer(params.form, params.format),
+    )
     renderPage('/admin/hr/employees')
     await screen.findByText('Invented Employee Testovich')
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
-    fireEvent.click(screen.getByTestId(`hr-employees-print-empty-${form}-docx-ru`))
+    fireEvent.click(screen.getByTestId(`hr-employees-print-empty-${form}`))
 
     await waitFor(() =>
-      expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/print-empty`, { form, format: 'docx', lang: 'ru' }),
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/print-empty`, { form, format: 'pdf', lang: 'ru' }),
     )
   })
 
@@ -175,7 +278,7 @@ describe('B10 the print of the documents of the card', () => {
     expect(screen.queryByText(REFUSED_TEXT)).toBeNull()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
-    fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract-pdf-ru'))
+    fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
 
     expect(await screen.findByText(REFUSED_TEXT)).toBeInTheDocument()
     expect(saveBlobMock).not.toHaveBeenCalled()
@@ -189,7 +292,7 @@ describe('B10 the print of the documents of the card', () => {
     expect(screen.queryByText(REFUSED_TEXT)).toBeNull()
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
-    fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_app_hire-docx-kk'))
+    fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_app_hire'))
 
     expect(await screen.findByText(REFUSED_TEXT)).toBeInTheDocument()
     expect(saveBlobMock).not.toHaveBeenCalled()

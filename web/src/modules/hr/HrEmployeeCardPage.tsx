@@ -26,16 +26,15 @@ import { DataTable } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
 import { NewMenu } from '@/components/ui/NewMenu'
+import { PrintAction } from '@/components/ui/PrintPreviewDialog'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { Tabs } from '@/components/ui/Tabs'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
-import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useDictionaryNameFinder } from '@/hooks/useDictionaries'
 import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDate, formatDateTime } from '@/i18n/format'
-import { parseFilename } from '@/lib/parseFilename'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
@@ -52,8 +51,8 @@ import { HrDismissalTab } from './HrDismissal'
 import type { DismissalType } from './hrDismissal.api'
 import { HrLeaveTab } from './HrLeaveTab'
 import { HrIntlProvider } from './hrMessages'
-import { HrPrintMenu } from './HrPrintMenu'
-import { CARD_PRINT_FORMS, printErrorId } from './hrPrint'
+import { printErrorId } from './hrPrint'
+import { cardPrintDocuments } from './hrPrintDocuments'
 
 /** The raw value of a card field: what the change form fills its fields with. */
 function rawValue(card: HrCard, key: string): string | boolean {
@@ -242,8 +241,10 @@ function HrEmployeeCardInner({
   const [archiveReasonError, setArchiveReasonError] = useState<string | null>(null)
   const [values, setValues] = useState<HrEmployeeValues>({})
   /** The print of the documents of the card (BP-HR-35): the FILLED form of each of them (the empty
-   *  form is on the list of the cards, where it needs no card). */
-  const pdf = usePdfDownload(parseFilename)
+   *  form is on the list of the cards, where it needs no card). The menu lists the NAMES of the six
+   *  documents and the shared dialog prints the chosen one (REQ-938). A refused print keeps the message
+   *  id of the module: the dialog shows it in its own banner. */
+  const [printError, setPrintError] = useState<string | null>(null)
 
   const card = useQuery({
     queryKey: keys.employee(id),
@@ -539,19 +540,13 @@ function HrEmployeeCardInner({
         actions={
           current ? (
             <>
-              <HrPrintMenu
+              <PrintAction
                 label={t('hr.print.cardForms')}
                 testId="hr-employee-card-print"
-                groups={CARD_PRINT_FORMS.map((form) => ({ id: form.id, title: t(form.messageId) }))}
-                busy={pdf.busyKey !== null}
-                onPick={(form, format, lang) => {
-                  void pdf.run(
-                    `${form}-${format}-${lang}`,
-                    () => hrApi.printCardForm(current.record_id, form, format, lang),
-                    `${form}.${format}`,
-                    printErrorId,
-                  )
-                }}
+                documents={cardPrintDocuments(t, 'filled', current.record_id)}
+                defaultLocale={locale}
+                errorId={printError ?? undefined}
+                onError={err => setPrintError(printErrorId(err))}
               />
               {!dismissed && !archived && !editing && (
                 <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
@@ -658,7 +653,6 @@ function HrEmployeeCardInner({
                 />
               </Field>
             </Dialog>
-            {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
             {save.isError && !refusal.field && (
               <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>
             )}
