@@ -10,7 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -157,6 +157,25 @@ function wrap(node: React.ReactElement, locale?: 'en' | 'ru' | 'kk', client?: Qu
 
 const select = (label: string): HTMLSelectElement => screen.getByLabelText(label) as HTMLSelectElement
 const input = (testId: string): HTMLInputElement => screen.getByTestId(testId) as HTMLInputElement
+
+/** The answer of a read: the promise of the answer, not a poll of the clock.
+ *
+ *  `waitFor` polls the screen with real timers, and a loaded runner delays every poll: a test that
+ *  waits for a read that way can spend its whole budget on the polls (the red of 24 Dec 2026: the
+ *  test of the contract tab ran 5130 ms of a 5000 ms budget, while the tests around it took
+ *  97-177 ms). The cache of the query answers when the read is through, so the test awaits that
+ *  answer instead. */
+function answeredBy(client: QueryClient, queryKey: readonly unknown[]): Promise<void> {
+  return new Promise(resolve => {
+    const unsubscribe = client.getQueryCache().subscribe(event => {
+      if (event.query.state.status !== 'success') return
+      if (client.getQueryState(queryKey)?.status !== 'success') return
+      unsubscribe()
+      resolve()
+    })
+  })
+}
+
 /** The picker of a field: the field carries the testid, the picker is inside it (the labels of the form
  *  are translated, the testids are not). */
 const picker = (testId: string): HTMLSelectElement =>
@@ -292,15 +311,30 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
         probation_to: '2026-04-01',
       },
     })
-    wrap(<HrContractTab cardId="card-1" />)
+    // The read of the contract: the test waits for the ANSWER of the server, not for the clock.
+    // A `waitFor` polls the screen with real timers, and a loaded runner delays every poll: the
+    // two of them overshot the budget of the test (the red of 24 Dec 2026: 5130 ms of a 5000 ms
+    // budget, while the tests around it took 97-177 ms).
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const answered = answeredBy(client, hrQueryKeys.employeeContract('tid-hr', 'card-1'))
+    wrap(<HrContractTab cardId="card-1" />, undefined, client)
 
-    await waitFor(() => expect(input('hr-contract-salary').value).toBe('150000'))
+    // The server has answered and React has drawn the form: the terms of the contract are on the
+    // screen.
+    await act(async () => {
+      await answered
+    })
+    console.log('DBG form=' + !!document.querySelector('[data-testid="hr-contract-form"]') +
+      ' states=' + JSON.stringify(client.getQueryCache().getAll().map(q => [q.queryKey.join('|'), q.state.status])))
+    expect(input('hr-contract-salary').value).toBe('150000')
     expect(screen.getByLabelText('Probation from')).toHaveValue('2026-02-01')
     expect(screen.getByLabelText('Probation to')).toHaveValue('2026-04-01')
 
-    // The start date of the contract changes: the stored probation dates stay as they are.
+    // The start date of the contract changes: the stored probation dates stay as they are. The
+    // change is drawn before the next line (a `fireEvent` acts), so the test reads the screen
+    // without polling it.
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-02-15' } })
-    await waitFor(() => expect(screen.getByLabelText('Start date')).toHaveValue('2026-02-15'))
+    expect(screen.getByLabelText('Start date')).toHaveValue('2026-02-15')
     expect(screen.getByLabelText('Probation from')).toHaveValue('2026-02-01')
     expect(screen.getByLabelText('Probation to')).toHaveValue('2026-04-01')
   })
