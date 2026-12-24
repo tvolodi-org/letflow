@@ -304,7 +304,7 @@ A tenant administrator marks an identity-provider service account as a service p
 
 ## BP-TENANT-ADMIN-08 -- Manage groups and their members
 
-The administrator makes groups, adds and removes members, and deletes an unused group. Groups carry role bindings.
+The administrator makes groups, adds and removes members, and deletes an unused group. Groups carry role bindings. The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
@@ -330,6 +330,10 @@ The administrator makes groups, adds and removes members, and deletes an unused 
 - deleting a group bound to a role answers 409 (identity.ex moduledoc, ISS-1032)
 - a user or group id of another company answers the plain 404
 - a role without GroupsManage gets 403
+
+**Tests.**
+
+- `web/src/pages/admin/__tests__/GroupsPage.i18n.test.tsx`
 
 **Runner scenario.**
 

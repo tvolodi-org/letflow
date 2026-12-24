@@ -63,6 +63,7 @@ the short allowlist of that test with a reason — a loanword that is written th
 | status.error | ERROR | Ошибка | Қате |
 | status.pending | PENDING | Ожидает | Күтілуде |
 | admin.group | Group | Группа | Топ |
+| admin.groups | Groups | Группы | Топтар |
 | admin.member | Member | Участник | Мүше |
 | admin.members | Members | Участники | Мүшелер |
 | admin.role | Role | Роль | Рөл |
