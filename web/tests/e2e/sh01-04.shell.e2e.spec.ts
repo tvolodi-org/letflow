@@ -183,11 +183,11 @@ test.describe('SH-03 — Role-aware navigation', () => {
       await expect(page.getByRole('link', { name: label })).toBeVisible()
     }
 
-    // Each of the 11 named entries is one link of the sidebar. The total of every link is not fixed: the entries of
-    // Company administration sit in branches (REQ-945) and the company may have modules installed.
-    for (const label of ALL_NAV_LABELS) {
-      await expect(page.getByRole('link', { name: label })).toHaveCount(1)
-    }
+    // Exactly 11 nav links in the sidebar: the branches are open above, so every entry of the menu is drawn. The
+    // grouping of Company administration (REQ-945) changes where an entry stands, not how many entries there are:
+    // a branch is a button, and an entry is a link before and after the grouping.
+    const navLinks = page.locator('aside nav a')
+    await expect(navLinks).toHaveCount(11)
 
     await shot(page, 'SH03-02-platform-admin-nav')
     // VERDICT: Screen shows all 11 nav links for PLATFORM_ADMIN role
