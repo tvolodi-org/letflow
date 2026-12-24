@@ -625,7 +625,7 @@ An operator reads the failed deliveries and retries or discards each.
 
 ## BP-DESIGNER-18 -- Notify another system by webhook
 
-An operator subscribes a URL to events, reads the delivery log, changes and deletes the subscription. The URL is validated (no private or internal addresses) and the HMAC secret is shown once.
+An operator subscribes a URL to events, reads the delivery log, changes and deletes the subscription. The URL is validated (no private or internal addresses) and the HMAC secret is shown once. The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
