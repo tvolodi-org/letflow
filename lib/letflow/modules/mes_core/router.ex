@@ -274,7 +274,7 @@ defmodule Letflow.Modules.MesCore.Router do
   authz_post "/samples/:sample_id/results", :MesQcManage do
     keys = ["parameter", "value", "limit_min", "limit_max", "unit"]
 
-    write(conn, &check_keys(&1, keys), 201, fn prefix, body, opts ->
+    write(conn, &only_keys(&1, keys), 201, fn prefix, body, opts ->
       Qc.add_result(prefix, conn.params["sample_id"], body, opts)
     end)
   end
@@ -328,7 +328,7 @@ defmodule Letflow.Modules.MesCore.Router do
 
   # `lines` is a list of maps of text values, each with the listed keys only.
   defp check_consume(body) when is_map(body) do
-    with :ok <- check_keys(body, ["lines"]) do
+    with :ok <- RouterKit.check_keys(body, ["lines"]) do
       case Map.get(body, "lines") do
         lines when is_list(lines) ->
           Enum.reduce_while(lines, :ok, fn
@@ -363,7 +363,8 @@ defmodule Letflow.Modules.MesCore.Router do
     end
   end
 
-  defp check_keys(body, allowed) do
+  # Unlike `RouterKit.check_keys/2` the keys here are optional: only an unknown key is refused.
+  defp only_keys(body, allowed) do
     case Enum.find(Map.keys(body), &(&1 not in allowed)) do
       nil -> :ok
       extra -> {:error, {:field_not_allowed, extra}}
