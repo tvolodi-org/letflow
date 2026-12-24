@@ -8,11 +8,14 @@ import type { WebhookSubscription } from '@/types/api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { formatDateTime } from '@/i18n/format'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { useGlossary } from '@/i18n/glossary'
 import { PageLayout } from '@/components/ui/PageLayout'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { ListDetail } from '@/components/ui/listDetail'
+import { WEBHOOK_EVENT_TYPES, webhooksMessages } from './webhooksMessages'
 
 type CreateFormState = {
   targetUrl: string
@@ -20,12 +23,6 @@ type CreateFormState = {
   eventTypes: string[]
 }
 
-const EVENT_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: 'task.completed', label: 'Task completed' },
-  { value: 'instance.started', label: 'Instance started' },
-  { value: 'instance.completed', label: 'Instance completed' },
-  { value: 'instance.errored', label: 'Instance errored' },
-]
 
 function resolveSubscriptionId(item: WebhookSubscription): string {
   return item.subscription_id ?? item.id
@@ -52,6 +49,11 @@ function isValidHttpUrl(value: string): boolean {
 export default function WebhooksPage() {
   const qc = useQueryClient()
   const tenantKeys = useTenantScopedQueryKeys()
+  const uiLocale = useUiLocale()
+  // The words the platform shares (Save, Cancel, Delete, the target and the event-type terms) come from the
+  // glossary; the phrases and the sentences of the screen live in the page catalog (webhooksMessages.ts).
+  const words = useGlossary(uiLocale)
+  const m = webhooksMessages[uiLocale]
   const [searchParams, setSearchParams] = useSearchParams()
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState<CreateFormState>({ targetUrl: '', secret: '', eventTypes: [] })
@@ -122,12 +124,12 @@ export default function WebhooksPage() {
 
   const handleCreate = (): void => {
     if (!form.targetUrl.trim() || form.eventTypes.length === 0) {
-      setFormError('Target URL and at least one event type are required.')
+      setFormError(m.errorRequired)
       return
     }
 
     if (!isValidHttpUrl(form.targetUrl.trim())) {
-      setFormError('Target URL is invalid.')
+      setFormError(m.errorInvalidUrl)
       return
     }
 
@@ -161,7 +163,7 @@ export default function WebhooksPage() {
   const columns: DataTableColumn<WebhookSubscription>[] = [
     {
       id: 'target_url',
-      header: 'Target URL',
+      header: words['admin.targetUrl'],
       accessor: (w) => (
         <span style={{ fontFamily: 'monospace', fontSize: '.8rem', maxWidth: '320px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
           {resolveTargetUrl(w) || '—'}
@@ -170,24 +172,24 @@ export default function WebhooksPage() {
     },
     {
       id: 'event_types',
-      header: 'Event types',
+      header: words['admin.eventTypes'],
       accessor: (w) => w.event_types?.join(', ') ?? '—',
     },
     {
       id: 'status',
-      header: 'Status',
+      header: m.statusHeader,
       accessor: (w) => <StatusBadge status={resolveStatus(w)} domain="dlq" />,
     },
     {
       id: 'created_at',
-      header: 'Created',
+      header: m.createdHeader,
       sortable: true,
       sortValue: (w) => w.created_at,
       accessor: (w) => formatDateTime(w.created_at),
     },
     {
       id: 'actions',
-      header: 'Actions',
+      header: m.actionsHeader,
       accessor: (w) => {
         const id = resolveSubscriptionId(w)
         const status = resolveStatus(w)
@@ -196,13 +198,13 @@ export default function WebhooksPage() {
         return (
           <div style={{ display: 'flex', gap: '.4rem' }}>
             <Button variant="secondary" size="sm" data-testid={`webhook-view-${id}`} onClick={() => openDetails(id)}>
-              View details
+              {m.viewDetails}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => updateWebhook.mutate({ id, nextStatus })}>
-              {isPaused ? 'Resume' : 'Pause'}
+              {isPaused ? m.resume : m.pause}
             </Button>
             <Button variant="danger" size="sm" onClick={() => deleteWebhook.mutate(id)} loading={deleteWebhook.isPending}>
-              Delete
+              {words['action.delete']}
             </Button>
           </div>
         )
@@ -212,10 +214,10 @@ export default function WebhooksPage() {
 
   return (
     <PageLayout
-      title="Webhook Subscriptions"
+      title={m.title}
       actions={
         <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-          + New Subscription
+          {m.newSubscription}
         </Button>
       }
     >
@@ -230,19 +232,19 @@ export default function WebhooksPage() {
             marginBottom: '1.25rem',
           }}
         >
-          <h3 style={{ margin: '0 0 .5rem' }}>One-time HMAC secret</h3>
+          <h3 style={{ margin: '0 0 .5rem' }}>{m.oneTimeSecretTitle}</h3>
           <p style={{ margin: '0 0 .5rem', color: 'var(--color-info-text)', fontSize: '.85rem' }}>
-            Copy this value now. It is shown only once after subscription creation.
+            {m.oneTimeSecretText}
           </p>
           <code style={{ display: 'block', background: 'var(--color-info-tint)', padding: '.45rem .6rem', borderRadius: '4px', marginBottom: '.75rem' }}>
             {oneTimeSecret}
           </code>
           <div style={{ display: 'flex', gap: '.5rem' }}>
             <Button variant="primary" size="sm" onClick={() => { void handleCopyAndDismiss() }}>
-              Copy and dismiss
+              {m.copyAndDismiss}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setOneTimeSecret(null)}>
-              Dismiss
+              {m.dismiss}
             </Button>
           </div>
         </div>
@@ -250,39 +252,39 @@ export default function WebhooksPage() {
 
       {creating && (
         <div style={{ background: 'var(--surface-page)', border: '1px solid var(--border-default)', borderRadius: '6px', padding: '1.25rem', marginBottom: '1.25rem' }}>
-          <h3 style={{ margin: '0 0 1rem' }}>Create subscription</h3>
+          <h3 style={{ margin: '0 0 1rem' }}>{m.createSubscription}</h3>
 
           <div style={{ marginBottom: '.75rem' }}>
-            <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>Target URL</label>
+            <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>{words['admin.targetUrl']}</label>
             <input
               value={form.targetUrl}
               onChange={(e) => setForm((previous) => ({ ...previous, targetUrl: e.target.value }))}
-              placeholder="https://example.com/webhooks/bpm"
+              placeholder={m.targetUrlPlaceholder}
               style={{ width: '100%', padding: '.45rem .7rem', border: '1px solid var(--border-default)', borderRadius: '4px', fontSize: '.9rem', boxSizing: 'border-box' }}
             />
           </div>
 
           <div style={{ marginBottom: '.75rem' }}>
-            <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>HMAC secret (optional)</label>
+            <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>{m.secretLabel}</label>
             <input
               value={form.secret}
               onChange={(e) => setForm((previous) => ({ ...previous, secret: e.target.value }))}
-              placeholder="Leave empty to auto-generate"
+              placeholder={m.secretPlaceholder}
               style={{ width: '100%', padding: '.45rem .7rem', border: '1px solid var(--border-default)', borderRadius: '4px', fontSize: '.9rem', boxSizing: 'border-box' }}
             />
           </div>
 
           <fieldset style={{ margin: '0 0 .75rem', border: '1px solid var(--border-default)', borderRadius: '4px', padding: '.65rem .75rem' }}>
-            <legend style={{ fontSize: '.85rem', fontWeight: 600, padding: '0 .25rem' }}>Event types</legend>
+            <legend style={{ fontSize: '.85rem', fontWeight: 600, padding: '0 .25rem' }}>{words['admin.eventTypes']}</legend>
             <div style={{ display: 'grid', gap: '.4rem' }}>
-              {EVENT_OPTIONS.map((eventOption) => (
-                <label key={eventOption.value} style={{ display: 'flex', alignItems: 'center', gap: '.5rem', fontSize: '.85rem' }}>
+              {WEBHOOK_EVENT_TYPES.map((eventType) => (
+                <label key={eventType} style={{ display: 'flex', alignItems: 'center', gap: '.5rem', fontSize: '.85rem' }}>
                   <input
                     type="checkbox"
-                    checked={form.eventTypes.includes(eventOption.value)}
-                    onChange={() => handleToggleEventType(eventOption.value)}
+                    checked={form.eventTypes.includes(eventType)}
+                    onChange={() => handleToggleEventType(eventType)}
                   />
-                  {eventOption.label}
+                  {m[eventType]}
                 </label>
               ))}
             </div>
@@ -295,15 +297,15 @@ export default function WebhooksPage() {
           )}
 
           <div style={{ display: 'flex', gap: '.5rem' }}>
-            <Button variant="primary" size="sm" onClick={handleCreate} loading={createWebhook.isPending}>Save</Button>
-            <Button variant="secondary" size="sm" onClick={() => setCreating(false)}>Cancel</Button>
+            <Button variant="primary" size="sm" onClick={handleCreate} loading={createWebhook.isPending}>{words['action.save']}</Button>
+            <Button variant="secondary" size="sm" onClick={() => setCreating(false)}>{words['action.cancel']}</Button>
           </div>
         </div>
       )}
 
       <ListDetail
         screen="dlq.webhooks"
-        listLabel="Webhook subscriptions"
+        listLabel={m.listLabel}
         listDefault={60}
         listMin={320}
         list={
@@ -315,7 +317,7 @@ export default function WebhooksPage() {
             <DataTable<WebhookSubscription>
               columns={columns}
               data={subscriptions}
-              emptyMessage="No webhook subscriptions."
+              emptyMessage={m.emptyList}
             />
           </QueryStateBoundary>
         }
