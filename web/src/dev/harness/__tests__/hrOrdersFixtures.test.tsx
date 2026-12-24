@@ -183,6 +183,8 @@ describe('the harness screens of the transfer order', () => {
 
   it('the menu of the empty forms offers the form of the transfer', async () => {
     renderHarness('hr-orders-print-empty')
-    expect(await screen.findByTestId('hr-orders-print-empty-transfer-pdf-ru', undefined, WAIT)).toBeTruthy()
+    // the menu of the shared print action lists the NAMES of the forms (REQ-938): the entry of the
+    // transfer carries no format and no language
+    expect(await screen.findByTestId('hr-orders-print-empty-transfer', undefined, WAIT)).toBeTruthy()
   }, TEST_TIMEOUT)
 })

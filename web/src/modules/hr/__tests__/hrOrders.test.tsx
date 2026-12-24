@@ -35,6 +35,7 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ob
 
 const LIST = '/api/v1/modules/hr/orders'
 const KINDS_PATH = '/api/v1/modules/hr/order-kinds'
+const SIGN_LIST = '/api/v1/modules/hr/orders-for-signature'
 const SETTINGS = '/api/v1/tenant/settings'
 
 /** The writes of orders: the org lookups of the picker also use `post`, so the order calls are filtered. */
@@ -132,12 +133,12 @@ function fakeServer(
   clientMock.delete.mockResolvedValue(undefined)
 }
 
-function renderPage(at: string) {
+function renderPage(at: string, permissions: string[] = ['HrAccess']) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
       <AccessStateProvider
-        state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] } }}
+        state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions } }}
       >
         <MemoryRouter initialEntries={[at]}>
           <Routes />
@@ -540,38 +541,74 @@ describe('the print of the orders', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it.each(['agreement', 'probation_failed'])('prints the empty dismissal form of the type %s', async (type) => {
-    fakeServer()
-    clientMock.getBlob.mockResolvedValue({ ...PDF, contentDisposition: null })
-    renderPage('/admin/hr/orders')
-    await screen.findByText('HR-2026-03-К')
-    fireEvent.click(screen.getByTestId('hr-orders-print-empty'))
-    // the server has one template per type: an entry without a type would only be refused
-    expect(screen.queryByTestId('hr-orders-print-empty-dismissal-pdf-ru')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByTestId(`hr-orders-print-empty-dismissal-${type}-pdf-ru`))
-    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(PDF.blob, `dismissal_${type}_empty.pdf`))
-    expect(clientMock.getBlob).toHaveBeenCalledWith(`${LIST}/print-empty`, {
-      kind: 'dismissal',
-      type,
-      format: 'pdf',
-      lang: 'ru',
+  // The EMPTY forms of the kinds moved to the shared preview dialog (REQ-938 part 3, BP-HR-21): their
+  // own tests are in `hrCardPrint.test.tsx`, with the menu of the NAMES and the dialog that previews
+  // the chosen form. The FILLED print of an order keeps the menu of today (it moves the order to the
+  // printed state), and so does the print of the register of the series.
+})
+
+/** REQ-938 criterion 9: the role walk of the print of the register. A caller the server refuses sees
+ *  no print action and no document name; a caller with the HR permission sees the whole list of the
+ *  screen; the director (the sign-read without the HR permission) opens the same register read-only
+ *  and the print follows the rule that screen has today. */
+describe('AC9 the role walk of the print of the register', () => {
+  it('a caller the server refuses sees no print action and no document name', async () => {
+    // The rule 3 of the design system (a no-permission state hides the action) and the owner checklist
+    // 13 (no dead button): the officer without the HR permission cannot read the orders, so the print
+    // of the register, the empty forms and the new order are not offered next to the refusal of the
+    // server -- they would only fail on it.
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) throw problem(403, 'forbidden')
+      return {}
     })
+    renderPage('/admin/hr/orders')
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-orders-print-empty')).toBeNull()
+    expect(screen.queryByTestId('hr-orders-print-register')).toBeNull()
+    // no document name of the print is on the screen either
+    expect(screen.queryByText('Bonus')).toBeNull()
+    expect(screen.queryByText('Dismissal: By agreement of the parties')).toBeNull()
   })
 
-  it('prints the empty form of a kind from the register', async () => {
+  it('the director with the sign-read alone opens the register read-only', async () => {
+    // T-4699 (BP-HR-72): the director reads the orders waiting for signature on the same route, and
+    // the ONE action of that screen is the print of the order he reads (the menu of today).
+    const signOrder = {
+      id: 'o-1',
+      kind: 'bonus',
+      state: 'approved',
+      title: 'Quarterly bonus',
+      number: 'HR-2026-03-К',
+      order_date: '2026-12-01',
+      basis: 'Plan of the quarter',
+    }
+    clientMock.get.mockImplementation(async (path: string) => {
+      const p = String(path)
+      if (p === SIGN_LIST) return { items: [{ ...signOrder, employee: 'Aidar B. +1' }], truncated: false }
+      if (p === `${SIGN_LIST}/o-1`) return signOrder
+      return {}
+    })
+    renderPage('/admin/hr/orders/o-1', ['HrOrdersSignRead'])
+    expect(await screen.findByTestId('hr-sign-order-fields')).toHaveTextContent('Plan of the quarter')
+    // the register of the officer is not the register of the director: no print of the series and no
+    // empty form is offered to him
+    expect(screen.queryByTestId('hr-orders-print-empty')).toBeNull()
+    expect(screen.queryByTestId('hr-orders-print-register')).toBeNull()
+    // the print of the order he reads is the one action of his screen, and it keeps the menu of today
+    expect(screen.getByTestId('hr-sign-order-print')).toBeInTheDocument()
+  })
+
+  it('a caller with the HR permission sees the whole list of the screen', async () => {
     fakeServer()
-    clientMock.getBlob.mockResolvedValue({ ...PDF, contentDisposition: null })
     renderPage('/admin/hr/orders')
     await screen.findByText('HR-2026-03-К')
+
     fireEvent.click(screen.getByTestId('hr-orders-print-empty'))
-    expect(screen.getByTestId('hr-orders-print-empty-hiring-pdf-ru')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('hr-orders-print-empty-cancellation-pdf-kk'))
-    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(PDF.blob, 'cancellation_empty.pdf'))
-    expect(clientMock.getBlob).toHaveBeenCalledWith(`${LIST}/print-empty`, {
-      kind: 'cancellation',
-      format: 'pdf',
-      lang: 'kk',
-    })
-    expect(clientMock.postFile).not.toHaveBeenCalled()
+    // the ten names of the empty forms, and the search field of a list this long
+    expect(screen.getAllByRole('menuitem')).toHaveLength(10)
+    expect(screen.getByTestId('hr-orders-print-empty-search')).toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('hr-orders-print-empty-search'), { target: { value: 'leave' } })
+    await waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(1))
+    expect(screen.getByTestId('hr-orders-print-empty-leave')).toBeInTheDocument()
   })
 })
