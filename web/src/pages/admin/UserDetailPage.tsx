@@ -334,6 +334,7 @@ export default function UserDetailPage() {
         open={showDeactivate}
         displayName={displayName || pageUserId}
         isSubmitting={deactivateUser.isPending}
+        messages={um}
         onCancel={() => setShowDeactivate(false)}
         onConfirm={() => {
           deactivateUser.mutate(undefined, {
