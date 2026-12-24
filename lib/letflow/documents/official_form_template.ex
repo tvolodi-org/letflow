@@ -5,6 +5,10 @@ defmodule Letflow.Documents.OfficialFormTemplate do
   This module is a shape, not an API. The only writer is `Letflow.Documents.OfficialFormTemplates`;
   the database trigger `guard_official_form_templates` refuses every other change. Callers pass
   `prefix:` for the tenant schema.
+
+  `standard_version` (REQ-944, T-5158) says which standard the copy was made from: the 64-character
+  lower-case hex hash of the standard template, or `"unknown"` (the default, and the value of every copy
+  that existed before the column). The trigger keeps it immutable like every column outside a transition.
   """
 
   use Ecto.Schema
@@ -27,6 +31,7 @@ defmodule Letflow.Documents.OfficialFormTemplate do
     field(:activated_at, :utc_datetime_usec)
     field(:retired_at, :utc_datetime_usec)
     field(:reason_code, :string)
+    field(:standard_version, :string, default: "unknown")
     field(:inserted_at, :utc_datetime_usec)
     field(:updated_at, :utc_datetime_usec)
   end

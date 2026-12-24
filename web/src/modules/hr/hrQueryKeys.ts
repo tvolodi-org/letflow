@@ -18,6 +18,11 @@ export const hrQueryKeys = {
     [...hrQueryKeys.all(tenantId), 'employees', 'documents', id] as const,
   /** HR slice H5 (row H5-6): the leave balance register of one card. */
   leaveBalance: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'leave-balance', id] as const,
+  /** REQ-941 part 3 (SR-21, BP-HR-32): the labour contract of one card (its terms, the number of its
+   *  register row and the state of that row). A save of the contract invalidates this key and the key of
+   *  the card (the status of the card follows the contract). */
+  employeeContract: (tenantId: string, id: string) =>
+    [...hrQueryKeys.all(tenantId), 'employees', 'contract', id] as const,
   orgUnits: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'org-units'] as const,
   orgPositions: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'org-positions'] as const,
   /** HR slice H1 (row W3): the signer periods of one company (the panel of the legal-entity record). */
@@ -69,6 +74,7 @@ export function useHrQueryKeys() {
     employeeHistory: (id: string) => hrQueryKeys.employeeHistory(tenantId, id),
     employeeDocuments: (id: string) => hrQueryKeys.employeeDocuments(tenantId, id),
     leaveBalance: (id: string) => hrQueryKeys.leaveBalance(tenantId, id),
+    employeeContract: (id: string) => hrQueryKeys.employeeContract(tenantId, id),
     signOrders: () => hrQueryKeys.signOrders(tenantId),
     signOrder: (id: string, lang: string) => hrQueryKeys.signOrder(tenantId, id, lang),
     orgUnits: () => hrQueryKeys.orgUnits(tenantId),

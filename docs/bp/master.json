@@ -3,7 +3,7 @@
     "id": "BP-MASTER-01",
     "area": "master",
     "title": "Maintain legal entities and sites",
-    "description": "The tenant administrator keeps the list of the company's legal entities (a code, a name, a 12-digit BIN) and sites (a place the company works at, belonging to a legal entity): adds, renames or corrects, and retires them. A retired entity or site is hidden from new work but never deleted. Each of the two lists has a search field that filters the rows already loaded by name or code.",
+    "description": "The tenant administrator keeps the list of the company's legal entities (a code, a name, a 12-digit BIN) and sites (a place the company works at, belonging to a legal entity): adds, renames or corrects, and retires them. A retired entity or site is hidden from new work but never deleted. Each of the two lists has a search field that filters the rows already loaded by name or code. The empty list of the two screens says that there is no legal company or no site yet and offers the create action.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -131,7 +131,7 @@
     "id": "BP-MASTER-02",
     "area": "master",
     "title": "Maintain the org unit tree",
-    "description": "The tenant administrator builds the organisation as a tree of units (department, shop, team): adds a unit under a legal entity and a site, optionally under a parent unit, renames or re-assigns it, moves it under another parent, and retires it. The tree has a search field that filters the rows already loaded by name or code; the ancestors of a match stay and are open.",
+    "description": "The tenant administrator builds the organisation as a tree of units (department, shop, team): adds a unit under a legal entity and a site, optionally under a parent unit, renames or re-assigns it, moves it under another parent, and retires it. The tree has a search field that filters the rows already loaded by name or code; the ancestors of a match stay and are open. The empty list of the screen of the units says that there is no org unit yet, and the form of a unit keeps the pattern of the banner that links to the screen that creates the missing company or site.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -228,7 +228,7 @@
     "id": "BP-MASTER-03",
     "area": "master",
     "title": "Maintain positions and employees",
-    "description": "The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (optionally with a position and the login user), changes their data, transfers an employee to another unit and position, and retires them. Each of the two lists has a search field that filters the rows already loaded by name or code.",
+    "description": "The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (optionally with a position and the login user), changes their data, transfers an employee to another unit and position, and retires them. Each of the two lists has a search field that filters the rows already loaded by name or code. The empty lists of the two screens say that there is no position or no employee yet.",
     "actors": [
       {
         "role": "TENANT_ADMIN",

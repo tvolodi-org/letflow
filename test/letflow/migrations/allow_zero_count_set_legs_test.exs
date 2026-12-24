@@ -26,7 +26,7 @@ defmodule Letflow.AllowZeroCountSetLegsTest do
     schema = fx.schema_name
 
     assert {@version, AllowZeroCountSetLegs} =
-             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -23)
+             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -24)
 
     assert constraints(schema) == []
 

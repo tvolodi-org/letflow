@@ -26,7 +26,7 @@ import {
   fieldMarked,
   useOrgRows,
 } from './OrgListShell'
-import { OrgDetail, OrgEmpty, OrgForm, OrgNoMatch, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
+import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
 import {
   LEGAL_ENTITY,
   SITE,
@@ -238,13 +238,18 @@ function UnitsInner() {
       search={search}
       onSearch={setSearch}
       master={
-        nodes.length === 0 ? (
+        shown.length === 0 ? (
           // The tree has no row to show (no unit at all, or a cycle in the loaded units, which the tree
-          // cannot draw): the empty state of a list with no rows, not the state of a search that matched
-          // nothing — that one would carry a "Clear search" button over an empty search.
-          <OrgEmpty canWrite={canWrite} createLabel={createLabel} onCreate={() => openPanel({ kind: 'new', parent: '' })} />
-        ) : shown.length === 0 ? (
-          <OrgNoMatch query={search} onClear={() => setSearch('')} />
+          // cannot draw): the state of the empty list, decided by its cause (a search that matched
+          // nothing says so and offers to clear it; nothing filtered the list offers the create action).
+          <OrgEmptyList
+            title={t('org.units.empty')}
+            search={search}
+            canWrite={canWrite}
+            createLabel={createLabel}
+            onCreate={() => openPanel({ kind: 'new', parent: '' })}
+            onClearSearch={() => setSearch('')}
+          />
         ) : (
           <OrgTree
             label={t('org.units.title')}
