@@ -993,7 +993,7 @@ The person who prepared an opening or a quick count cannot approve it while the 
 
 ## BP-STOCK-27 -- New-company onboarding: fresh-tenant defaults, phone count without setup, explicit count rule
 
-A new company has the second-person approval of the quick count OFF by default (D-165). The storekeeper counts from the phone and the count posts at once, with no approval task (D-164, T-2410); the storekeeper cannot read or change the approval rules; an empty reason on a rule change is refused before anything is written. The explicit recording of the rule (ON, OFF, audit approval_rule.changed) is left to the browser scenario onboarding-rehearsal-2, because a rule row cannot be deleted and would spoil the fresh-tenant default. Cleanup reverses the count.
+A new company has the second-person approval of the quick count OFF by default (D-165). The storekeeper counts from the phone and the count posts at once, with no approval task (D-164, T-2410); the storekeeper cannot read or change the approval rules; an empty reason on a rule change is refused before anything is written. The explicit recording of the rule (ON, OFF, audit approval_rule.changed) is left to the browser scenario onboarding-rehearsal-2, because a rule row cannot be deleted and would spoil the fresh-tenant default. Cleanup reverses the count. The form of the stock document names the missing org unit, place and employee and links to the screens that create them.
 
 **Actors and their permissions.**
 
@@ -1010,6 +1010,8 @@ A new company has the second-person approval of the quick count OFF by default (
    Result: (read in the browser scenario, not by the script) the newest approval_rule entry shows action approval_rule.changed with four_eyes false and the reason
 4. **STOREKEEPER**: call `POST /api/v1/modules/stock/documents/:id/reverse`, function `stock_reversal`
    Result: cleanup: the count is reversed; the administrator completes the Reverse task; the balance returns to its start
+5. **TENANT_ADMIN**: screen `admin/stock/documents/new -> DocumentNewPage`
+   Result: the empty picker of the org unit, of the place and of the responsible of the form of a stock document says what is missing and why the document needs it, and links to the screen that creates the missing record (the link only for a person who may create it); the Save is blocked while a required reference is missing (REQ-959)
 
 **Refusals.**
 

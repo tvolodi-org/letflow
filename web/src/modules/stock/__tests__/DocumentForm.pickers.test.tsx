@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
-/** T-1804 P6/P7 — the stock document form says so when a picker list was cut at the cap, and stays quiet otherwise. */
+/** T-1804 P6/P7 — the stock document form says so when a picker list was cut at the cap, and stays quiet otherwise.
+ *  REQ-959 — the three empty pickers of the stock document form (the org unit, the place, the responsible) say
+ *  what is missing, why the document needs it and link to the screen that creates it; the link is drawn only for
+ *  a person who may create the record, and the text never changes with the role. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, screen } from '@testing-library/react'
-import { LIST, fakeMasters, renderStock, withPost } from './stockTestKit'
+import { act, cleanup, screen, within } from '@testing-library/react'
+import type { AccessState } from '@/auth/access/types'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
+import { stockMessages } from '../stockMessages'
+import { LIST, MASTERS, fakeMasters, renderStock, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -14,13 +20,29 @@ const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const NEW = `${LIST}/new`
+/** The three lists of the header of a document are empty: nothing to choose. */
+const NO_RECORDS = { ...MASTERS, org_unit: [], location_node: [], org_employee: [] }
+/** A person who may create every record the three pickers ask for. */
+const withWriters: AccessState = {
+  status: 'ready',
+  info: {
+    roles: [],
+    platform_tenant: false,
+    permissions: ['StockRead', 'StockPost', 'OrgStructureWrite', 'LocationsWrite', 'OrgEmployeesWrite'],
+  },
+}
 
 beforeEach(() => {
   for (const m of Object.values(clientMock)) m.mockReset()
   clientMock.get.mockResolvedValue({ rows: [], next_cursor: null })
   fakeMasters(clientMock)
+  localStorage.clear()
+  useUiLocaleStore.getState().setLocaleTransient('en')
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  useUiLocaleStore.getState().reloadFromEnvironment()
+})
 
 describe('picker truncated notice', () => {
   it('shows the notice when a picker list reaches the cap', async () => {
@@ -39,5 +61,96 @@ describe('picker truncated notice', () => {
     await screen.findByTestId('document-form')
     await screen.findAllByRole('option', { name: 'Main store' })
     expect(screen.queryByTestId('list-truncated')).not.toBeInTheDocument()
+  })
+})
+
+describe('REQ-959 the empty pickers of the stock document form', () => {
+  beforeEach(() => {
+    fakeMasters(clientMock, NO_RECORDS)
+  })
+
+  it('each of the three pickers says what is missing, why it is needed and links to the screen that creates it', async () => {
+    renderStock(NEW, withWriters)
+    const states = await screen.findAllByTestId('select-empty-state')
+    expect(states).toHaveLength(3)
+    expect(states[0]).toHaveTextContent('There is no active org unit to choose.')
+    expect(states[0]).toHaveTextContent('A stock document names the org unit it moves in.')
+    expect(within(states[0]).getByRole('link', { name: 'Create an org unit' })).toHaveAttribute('href', '/admin/org/units')
+    expect(states[1]).toHaveTextContent('There is no active place to choose.')
+    expect(states[1]).toHaveTextContent('A stock document names the place the goods move in.')
+    expect(within(states[1]).getByRole('link', { name: 'Create a place' })).toHaveAttribute('href', '/admin/locations')
+    expect(states[2]).toHaveTextContent('There is no active employee to choose.')
+    expect(states[2]).toHaveTextContent('A stock document names the employee responsible for it.')
+    expect(within(states[2]).getByRole('link', { name: 'Create an employee' })).toHaveAttribute('href', '/admin/org/employees')
+  })
+
+  it('the link is drawn only for a person who may create the record, and the text never changes with the role', async () => {
+    // The words of the empty state: what is missing and why it is needed (the link is not a word of the state).
+    const wordsOf = (states: HTMLElement[]) =>
+      states.map((s) => ({
+        title: s.querySelector('.lf-empty__title')?.textContent ?? '',
+        text: s.querySelector('.lf-empty__text')?.textContent ?? '',
+      }))
+    renderStock(NEW, withWriters)
+    const withLink = await screen.findAllByTestId('select-empty-state')
+    expect(within(withLink[0]).getByRole('link')).toBeInTheDocument()
+    cleanup()
+    renderStock(NEW, withPost)
+    const withoutLink = await screen.findAllByTestId('select-empty-state')
+    for (const state of withoutLink) {
+      expect(within(state).queryByRole('link')).not.toBeInTheDocument()
+    }
+    expect(wordsOf(withoutLink)).toEqual(wordsOf(withLink))
+  })
+
+  it('the picker of the two-side form says the same', async () => {
+    renderStock(`${NEW}?kind=transfer`, withWriters)
+    const states = await screen.findAllByTestId('select-empty-state')
+    expect(states.length).toBeGreaterThan(0)
+    expect(states[0]).toHaveTextContent('There is no active org unit to choose.')
+    expect(within(states[0]).getByRole('link', { name: 'Create an org unit' })).toHaveAttribute('href', '/admin/org/units')
+  })
+
+  it('the words of the three pickers are the ones of the requirement in en, ru and kk', () => {
+    expect(stockMessages.en['stock.doc.default.noOrgUnit']).toBe('There is no active org unit to choose.')
+    expect(stockMessages.en['stock.doc.picker.orgUnitReason']).toBe('A stock document names the org unit it moves in.')
+    expect(stockMessages.en['stock.doc.picker.createOrgUnit']).toBe('Create an org unit')
+    expect(stockMessages.en['stock.doc.picker.noPlace']).toBe('There is no active place to choose.')
+    expect(stockMessages.en['stock.doc.picker.noPlaceReason']).toBe('A stock document names the place the goods move in.')
+    expect(stockMessages.en['stock.doc.picker.createPlace']).toBe('Create a place')
+    expect(stockMessages.en['stock.doc.picker.noEmployee']).toBe('There is no active employee to choose.')
+    expect(stockMessages.en['stock.doc.picker.noEmployeeReason']).toBe('A stock document names the employee responsible for it.')
+    expect(stockMessages.en['stock.doc.picker.createEmployee']).toBe('Create an employee')
+    expect(stockMessages.ru['stock.doc.default.noOrgUnit']).toBe('Нет действующего подразделения.')
+    expect(stockMessages.ru['stock.doc.picker.orgUnitReason']).toBe('Складской документ указывает подразделение, в котором он движется.')
+    expect(stockMessages.ru['stock.doc.picker.createOrgUnit']).toBe('Создать подразделение')
+    expect(stockMessages.ru['stock.doc.picker.noPlace']).toBe('Нет действующего места хранения.')
+    expect(stockMessages.ru['stock.doc.picker.noPlaceReason']).toBe('Складской документ указывает место, куда движется товар.')
+    expect(stockMessages.ru['stock.doc.picker.createPlace']).toBe('Создать место хранения')
+    expect(stockMessages.ru['stock.doc.picker.noEmployee']).toBe('Нет действующего сотрудника.')
+    expect(stockMessages.ru['stock.doc.picker.noEmployeeReason']).toBe('Складской документ указывает ответственного.')
+    expect(stockMessages.ru['stock.doc.picker.createEmployee']).toBe('Создать сотрудника')
+    expect(stockMessages.kk['stock.doc.default.noOrgUnit']).toBe('Таңдайтын белсенді бөлімше жоқ.')
+    expect(stockMessages.kk['stock.doc.picker.orgUnitReason']).toBe('Қойма құжаты өзгерген бөлімшені көрсетеді.')
+    expect(stockMessages.kk['stock.doc.picker.createOrgUnit']).toBe('Бөлімше құру')
+    expect(stockMessages.kk['stock.doc.picker.noPlace']).toBe('Таңдайтын белсенді орын жоқ.')
+    expect(stockMessages.kk['stock.doc.picker.noPlaceReason']).toBe('Қойма құжаты тауар жылжитын орынды көрсетеді.')
+    expect(stockMessages.kk['stock.doc.picker.createPlace']).toBe('Орын құру')
+    expect(stockMessages.kk['stock.doc.picker.noEmployee']).toBe('Таңдайтын белсенді қызметкер жоқ.')
+    expect(stockMessages.kk['stock.doc.picker.noEmployeeReason']).toBe('Қойма құжаты жауапты қызметкерді көрсетеді.')
+    expect(stockMessages.kk['stock.doc.picker.createEmployee']).toBe('Қызметкер құру')
+  })
+
+  it('the screen says it in Russian and in Kazakh too', async () => {
+    renderStock(NEW, withWriters)
+    await screen.findAllByTestId('select-empty-state')
+    await act(async () => useUiLocaleStore.getState().setLocaleTransient('ru'))
+    expect(await screen.findByText('Нет действующего подразделения.')).toBeInTheDocument()
+    expect(await screen.findByText('Нет действующего места хранения.')).toBeInTheDocument()
+    expect(await screen.findByText('Нет действующего сотрудника.')).toBeInTheDocument()
+    await act(async () => useUiLocaleStore.getState().setLocaleTransient('kk'))
+    expect(await screen.findByText('Таңдайтын белсенді бөлімше жоқ.')).toBeInTheDocument()
+    expect(await screen.findByText('Таңдайтын белсенді орын жоқ.')).toBeInTheDocument()
+    expect(await screen.findByText('Таңдайтын белсенді қызметкер жоқ.')).toBeInTheDocument()
   })
 })
