@@ -34,6 +34,7 @@ defmodule Letflow.Modules.Hr.Hiring do
   @contract "hr_contract"
   @assignment "hr_assignment"
   @contract_register "hr_contract_register"
+  @contract_terms ~w(position_id unit_id salary probation_months probation_from probation_to probation_reason work_place)
   @copied ~w(position_id unit_id start_date salary probation_from probation_to)
   @contract_fields ~w(kind contract_date start_date end_date position_id unit_id work_place salary
                      probation_months probation_from probation_to probation_reason)
@@ -286,8 +287,14 @@ defmodule Letflow.Modules.Hr.Hiring do
     values =
       contract
       |> Map.take(["employee_id", "contract_date", "kind", "start_date", "end_date"])
+      |> Map.merge(
+        contract
+        |> Map.take(@contract_terms)
+        |> Map.reject(fn {_, v} -> is_nil(v) end)
+      )
       |> Map.put("contract_id", contract["record_id"])
       |> Map.put("state", "valid")
+      |> Map.put("source", "hiring")
 
     entry = %{
       entity_type: @contract_register,

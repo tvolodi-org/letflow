@@ -84,6 +84,55 @@ defmodule Letflow.Modules.Hr.ContractApprovalTest do
     assert [%{"number" => "01", "state" => "valid", "kind" => "open_ended"}] = rows
   end
 
+  test "T1 the approval posts the terms and the source hiring", %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+    cid = contract!(a.schema_name, card, org, "draft")
+
+    assert hr_call(a, :post, "/contracts/#{cid}/approve", o).status == 200
+
+    q =
+      from(r in Letflow.Entities.Record.Latest,
+        where: r.entity_type == "hr_contract_register" and not r.deleted,
+        select: r.field_values
+      )
+
+    assert [row] = Repo.all(q, prefix: a.schema_name)
+    assert row["position_id"] == org["position"]["record_id"]
+    assert row["unit_id"] == org["unit"]["record_id"]
+    assert row["work_place"] == "Almaty"
+    assert Decimal.equal?(Decimal.new("#{row["salary"]}"), Decimal.new(150_000))
+    assert row["source"] == "hiring"
+    refute Map.has_key?(row, "probation_months")
+  end
+
+  test "T1b the approval posts the four probation terms of the contract", %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+
+    cid =
+      contract!(a.schema_name, card, org, "draft", %{
+        "probation_months" => 3,
+        "probation_from" => "2026-03-15",
+        "probation_to" => "2026-06-15",
+        "probation_reason" => "new hire"
+      })
+
+    assert hr_call(a, :post, "/contracts/#{cid}/approve", o).status == 200
+
+    q =
+      from(r in Letflow.Entities.Record.Latest,
+        where: r.entity_type == "hr_contract_register" and not r.deleted,
+        select: r.field_values
+      )
+
+    assert [row] = Repo.all(q, prefix: a.schema_name)
+    assert row["probation_months"] == 3
+    assert row["probation_from"] == "2026-03-15"
+    assert row["probation_to"] == "2026-06-15"
+    assert row["probation_reason"] == "new hire"
+  end
+
   test "a second approval is refused and takes no second number", %{a: a, o: o} do
     org = org!(a.schema_name)
     card = card!(a.schema_name, org)
@@ -247,19 +296,26 @@ defmodule Letflow.Modules.Hr.ContractApprovalTest do
   end
 
   # The contract of the card and its register row (the platform allocates the number of the row).
-  defp contract!(schema, card, org, state) do
+  defp contract!(schema, card, org, state, extra \\ %{}) do
     contract =
-      put!(schema, "hr_contract", %{
-        "employee_id" => card,
-        "contract_date" => "2026-03-01",
-        "kind" => "open_ended",
-        "start_date" => "2026-03-15",
-        "position_id" => org["position"]["record_id"],
-        "unit_id" => org["unit"]["record_id"],
-        "work_place" => "Almaty",
-        "salary" => 150_000,
-        "state" => state
-      })
+      put!(
+        schema,
+        "hr_contract",
+        Map.merge(
+          %{
+            "employee_id" => card,
+            "contract_date" => "2026-03-01",
+            "kind" => "open_ended",
+            "start_date" => "2026-03-15",
+            "position_id" => org["position"]["record_id"],
+            "unit_id" => org["unit"]["record_id"],
+            "work_place" => "Almaty",
+            "salary" => 150_000,
+            "state" => state
+          },
+          extra
+        )
+      )
 
     contract
   end

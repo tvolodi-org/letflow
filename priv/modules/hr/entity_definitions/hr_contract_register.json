@@ -1,7 +1,7 @@
 {
   "name": "hr_contract_register",
   "display_name": "HR Contract Register",
-  "description": "T-4433 / HR slice H3 (design h3-hiring.md section 4, build task B1). One register line per approved labour contract (D-225: a register, not a ledger). Bound to the number definition hr.contract at install; written only inside the approve transaction.",
+  "description": "T-4433 / HR slice H3 (design h3-hiring.md section 4, build task B1). One register line per approved labour contract (D-225: a register, not a ledger). Bound to the number definition hr.contract at install; written inside the approve transaction and by the card form (REQ-941 part 2); it carries the terms of the contract and the source (hiring or card).",
   "fields": [
     {
       "name": "contract_id",
@@ -40,6 +40,48 @@
       "type": "string",
       "required": true,
       "queried": true
+    },
+    {
+      "name": "position_id",
+      "type": "string"
+    },
+    {
+      "name": "unit_id",
+      "type": "string"
+    },
+    {
+      "name": "salary",
+      "type": "decimal",
+      "decimal_precision": 14,
+      "decimal_scale": 2
+    },
+    {
+      "name": "probation_months",
+      "type": "integer"
+    },
+    {
+      "name": "probation_from",
+      "type": "date"
+    },
+    {
+      "name": "probation_to",
+      "type": "date"
+    },
+    {
+      "name": "probation_reason",
+      "type": "string"
+    },
+    {
+      "name": "work_place",
+      "type": "string"
+    },
+    {
+      "name": "source",
+      "type": "enum",
+      "enum_values": [
+        "hiring",
+        "card"
+      ]
     }
   ],
   "foreign_keys": [

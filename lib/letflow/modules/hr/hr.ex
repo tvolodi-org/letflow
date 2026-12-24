@@ -110,6 +110,17 @@ defmodule Letflow.Modules.Hr do
   that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
   a module whose version moves when no narrowing row matches it.
 
+  ## REQ-941 part 1 (T-5145), version 0.13.0
+
+  The labour contract register row (`hr_contract_register`) gains the optional terms of the contract
+  (`position_id`, `unit_id`, `salary`, `probation_*`, `work_place`) and `source` (`hiring` or `card`);
+  `hr_assignment.opening_order_id` is no longer required (a row opened from the card has no order).
+  The approval of a contract posts the terms and `source` = "hiring". The manifest declares
+  `min_data_version` = this version: a write is validated against the tenant's ACTIVE definition, so
+  a tenant that has not upgraded would refuse the new columns; until it upgrades every HR route
+  answers 503 `module_upgrade_required` (decision 0055 D5). No data step: the rows posted before carry
+  none of the new fields and stay valid.
+
   ## B7 (T-4431), version 0.12.0
 
   The pack ships the process `hr_order_approval` (one approval-stage task, `approval_route`), started by
@@ -192,8 +203,9 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.12.0",
+    version: "0.13.0",
     min_upgradable_from: "0.1.0",
+    min_data_version: "0.13.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
     permissions: [],
