@@ -122,6 +122,12 @@ const calendarRoute: FixtureRoute = {
     body: { items: [], year: 2026, source: 'company', schedule: { hours_per_day: 8 }, today: '2026-12-24' },
   }),
 }
+/** The platform dictionaries the card reads (T-5085): the card shows the NAME of the code, so the
+ *  fixture answers the lists of them (an empty list: the card shows the code as it is). */
+const dictionariesRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/dictionaries/') && method === 'GET',
+  reply: () => ({ status: 200, body: { items: [] } }),
+}
 
 /** The routes of the contract of the card.
  *
@@ -140,7 +146,7 @@ function contractRoutes(options: { saved?: boolean; refuse?: boolean } = {}): Fi
         ? { status: 422, body: { code: 'field_invalid', field: 'salary', detail: 'the salary is refused' } }
         : { status: 201, body: { ...SAVED_CONTRACT, assignment_row_id: 'as-1' } },
   }
-  return [employeesRoute, cardRoute, read, write, orgRoute, calendarRoute]
+  return [employeesRoute, cardRoute, read, write, orgRoute, calendarRoute, dictionariesRoute]
 }
 
 const card = (routes: FixtureRoute[]): HarnessScreen => ({
