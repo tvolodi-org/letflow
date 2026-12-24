@@ -187,13 +187,17 @@
     {
       "id": "U7",
       "actor": "hr_officer",
-      "says": "Open the register again: the order of the run is there with its state.",
+      "says": "Open the register again: the order of the run is there with its state. The empty form of the kind is printed through the shared preview dialog: the name of the form is chosen in the menu and the PDF is saved in the dialog.",
       "ui": [
         { "open": "menu:Приказы" },
         { "expect_row": "Премирование" },
         { "click": { "id": "hr-orders-print-empty" } },
-        { "click": { "id": "hr-orders-print-empty-bonus-pdf-ru" } },
-        { "expect_not_text": "Не удалось подготовить форму." }
+        { "expect_visible": "Премирование" },
+        { "click": { "id": "hr-orders-print-empty-bonus" } },
+        { "click": { "id": "hr-orders-print-empty-save-pdf" } },
+        { "expect_not_text": "Не удалось подготовить форму." },
+        { "screenshot": "print-empty-bonus" },
+        { "click": { "id": "hr-orders-print-empty-dialog-close" } }
       ],
       "wait_s": 60
     },
