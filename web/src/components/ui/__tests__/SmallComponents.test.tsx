@@ -14,6 +14,7 @@ import { Skeleton } from '../Skeleton'
 import { EmptyState } from '../EmptyState'
 import { FilterBar } from '../FilterBar'
 import { PaginationControls } from '../PaginationControls'
+import { Select } from '../Select'
 
 afterEach(cleanup)
 
@@ -143,6 +144,76 @@ describe('T-1166 — EmptyState', () => {
   it('TC-T1166-101: text and action are optional', () => {
     render(<EmptyState title="Nothing" />)
     expect(document.querySelector('.lf-empty__text')).toBeNull()
+  })
+})
+
+describe('REQ-959 — EmptyState kinds (design rule 25)', () => {
+  it('TC-REQ959-01: kind none draws the shared words of the kind', () => {
+    render(<EmptyState kind="none" />)
+    expect(screen.getByTestId('empty-state')).toHaveAttribute('data-kind', 'none')
+    expect(screen.getByText('No records yet')).toHaveClass('lf-empty__title')
+    expect(screen.getByText('Create the first record and it will show here.')).toHaveClass('lf-empty__text')
+  })
+
+  it('TC-REQ959-02: kind noMatch draws the shared words of the kind', () => {
+    render(<EmptyState kind="noMatch" />)
+    expect(screen.getByTestId('empty-state')).toHaveAttribute('data-kind', 'noMatch')
+    expect(screen.getByText('Nothing found')).toHaveClass('lf-empty__title')
+    expect(screen.getByText('No record matches the search.')).toHaveClass('lf-empty__text')
+  })
+
+  it('TC-REQ959-03: kind nothingSelected draws the shared words of the kind', () => {
+    render(<EmptyState kind="nothingSelected" />)
+    expect(screen.getByTestId('empty-state')).toHaveAttribute('data-kind', 'nothingSelected')
+    expect(screen.getByText('Nothing selected')).toHaveClass('lf-empty__title')
+    expect(screen.getByText('Choose a record in the list, or create a new one.')).toHaveClass('lf-empty__text')
+  })
+
+  it('TC-REQ959-04: kind prerequisite draws the shared title; the reason is the caller own', () => {
+    render(<EmptyState kind="prerequisite" text="A stock document names the org unit it moves in." />)
+    expect(screen.getByTestId('empty-state')).toHaveAttribute('data-kind', 'prerequisite')
+    expect(screen.getByText('A required record is missing')).toHaveClass('lf-empty__title')
+    expect(screen.getByText('A stock document names the org unit it moves in.')).toHaveClass('lf-empty__text')
+  })
+
+  it('TC-REQ959-05: title, text and action override the words of the kind', () => {
+    render(<EmptyState kind="none" title="No links yet" text="Link one." action={<button type="button">Link</button>} />)
+    expect(screen.getByText('No links yet')).toHaveClass('lf-empty__title')
+    expect(screen.getByText('Link one.')).toHaveClass('lf-empty__text')
+    expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument()
+    expect(screen.queryByText('No records yet')).toBeNull()
+    expect(screen.queryByText('Create the first record and it will show here.')).toBeNull()
+  })
+
+  it('TC-REQ959-06: a call site that names no kind draws exactly as before', () => {
+    render(<EmptyState title="No links yet" />)
+    expect(screen.getByText('No links yet')).toHaveClass('lf-empty__title')
+    expect(document.querySelector('.lf-empty__text')).toBeNull()
+  })
+})
+
+describe('REQ-959 — the empty state of a picker', () => {
+  const EMPTY = { text: 'There is no active org unit to choose.', reason: 'A stock document names the org unit it moves in.', link: <button type="button">Create an org unit</button> }
+
+  it('TC-REQ959-10: a picker with an empty option list draws the shared EmptyState of the kind prerequisite', () => {
+    render(<Select label="Org unit" options={[]} value="" onChange={() => {}} emptyState={EMPTY} />)
+    const state = screen.getByTestId('select-empty-state')
+    expect(state).toHaveAttribute('data-kind', 'prerequisite')
+    expect(state).toHaveTextContent('There is no active org unit to choose.')
+    expect(state).toHaveTextContent('A stock document names the org unit it moves in.')
+    expect(screen.getByRole('button', { name: 'Create an org unit' })).toBeInTheDocument()
+  })
+
+  it('TC-REQ959-11: a picker without the prop draws exactly as before', () => {
+    render(<Select label="Org unit" options={[]} value="" onChange={() => {}} />)
+    expect(screen.queryByTestId('select-empty-state')).toBeNull()
+    expect(document.querySelector('.lf-empty')).toBeNull()
+    expect(screen.getByLabelText('Org unit')).toBeInTheDocument()
+  })
+
+  it('TC-REQ959-12: a picker with options draws no empty state', () => {
+    render(<Select label="Org unit" options={[{ value: 'u1', label: 'Warehouse' }]} value="u1" onChange={() => {}} emptyState={EMPTY} />)
+    expect(screen.queryByTestId('select-empty-state')).toBeNull()
   })
 })
 
