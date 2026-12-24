@@ -213,6 +213,15 @@ function refusalLine(err: unknown): string {
   return 'hr.contract.card.refusal.failed'
 }
 
+/** The line of a READ that failed: the permission and the missing card keep their own line, every other
+ *  failure is the load error of the form (the contract of the card could not be read). */
+function loadLine(err: unknown): string {
+  const { status } = refusalOf(err)
+  if (status === 403) return 'hr.contract.card.refusal.forbidden'
+  if (status === 404) return 'hr.contract.card.refusal.notFound'
+  return 'hr.contract.card.loadError'
+}
+
 export function HrContractTab({ cardId, readOnly = false }: { cardId: string; readOnly?: boolean }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -388,7 +397,7 @@ export function HrContractTab({ cardId, readOnly = false }: { cardId: string; re
             </Button>
           }
         >
-          {t(refusalLine(contract.error))}
+          {t(loadLine(contract.error))}
         </Banner>
       </div>
     )

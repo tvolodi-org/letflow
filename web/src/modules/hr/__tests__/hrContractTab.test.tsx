@@ -399,6 +399,34 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     controls.forEach(control => expect(control).toBeDisabled())
   })
 
+  it('C5b a read that fails shows the load error with a retry, and every refusal of the read its own line', async () => {
+    const reads: Array<[unknown, string]> = [
+      [{ status: 500, details: {} }, 'The contract of this employee cannot be read.'],
+      [{ status: 403, details: { detail: 'forbidden' } }, 'You have no access to the HR module.'],
+      [
+        { status: 404, details: { detail: 'not found' } },
+        'The card of this employee is not found in this company.',
+      ],
+    ]
+
+    for (const [refusal, line] of reads) {
+      clientMock.get.mockImplementation(async (path: string) => {
+        if (path === CONTRACTS) throw refusal
+        if (path === CALENDAR) {
+          return { items: [], year: 2026, source: 'company', schedule: { hours_per_day: 8 }, today: '2026-12-24' }
+        }
+        return {}
+      })
+      clientMock.post.mockImplementation(async () => ({ items: [], next_cursor: null }))
+      wrap(<HrContractTab cardId="card-1" />)
+
+      // The load error names the read that failed and offers the read again.
+      expect(await screen.findByText(line)).toBeInTheDocument()
+      expect(screen.getByTestId('hr-contract-retry')).toBeInTheDocument()
+      cleanup()
+    }
+  })
+
   it('C7 the texts of the form are in English, Russian and Kazakh', async () => {
     const keys = [
       'hr.contract.card.title',
