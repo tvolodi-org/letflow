@@ -46,6 +46,8 @@ vi.mock('@tanstack/react-query', () => ({ useQuery: vi.fn(() => ({ data: undefin
 
 import { buildSessionFromToken } from '@/auth/AuthProvider'
 import { AppShell } from '@/components/layout/AppShell'
+// The static import: the store instance the shell above reads (a dynamic import after vi.resetModules() is a new one).
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { AccessProvider } from '../AccessProvider'
 
 /** A token whose payload claims the platform-admin role. */
@@ -117,9 +119,55 @@ describe('token claims are not authority', () => {
     )
 
     await waitFor(() => expect(screen.getByRole('link', { name: 'Users' })).toBeInTheDocument())
-    expect(screen.getByTestId('user-roles')).toHaveTextContent('TENANT_ADMIN')
+    expect(screen.getByTestId('user-roles')).toHaveTextContent('Organisation administrator')
     for (const platformOnly of ['Tenants', 'Register Tenant', 'Services', 'Health', 'Platform Migrations', 'Event Retention']) {
       expect(screen.queryByRole('link', { name: platformOnly })).not.toBeInTheDocument()
     }
+  })
+})
+
+/** T-5104 (F6, first half): the footer names the role in the language of the reader, not as the server's id. */
+describe('the role in the footer of the shell', () => {
+  const session = {
+    token: 't',
+    display_name: 'Test User',
+    loginSource: 'oidc',
+    tenant_slug: 'fixture-co',
+    tenant_display_name: 'Fixture',
+    tenant_id: 'tid',
+    tenant_type: 'production',
+  }
+
+  const renderShell = async () => {
+    auth.session = session
+    render(
+      <MemoryRouter initialEntries={['/instances']}>
+        <AccessProvider>
+          <AppShell />
+        </AccessProvider>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+  }
+
+  afterEach(async () => {
+    useUiLocaleStore.getState().setLocaleTransient(null)
+  })
+
+  it.each([
+    ['en', 'Organisation administrator'],
+    ['ru', 'Администратор организации'],
+    ['kk', 'Ұйым әкімшісі'],
+  ] as const)('the built-in role is named in %s', async (locale, name) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+    mockGetAccess.mockResolvedValue(ACCESS_FIXTURES.tenantAdmin)
+    await renderShell()
+    expect(screen.getByTestId('user-roles')).toHaveTextContent(name)
+  })
+
+  it('a role the server invents (a routing role) is shown as it is', async () => {
+    mockGetAccess.mockResolvedValue({ ...ACCESS_FIXTURES.tenantAdmin, roles: ['CUSTOM_ROLE'] })
+    await renderShell()
+    expect(screen.getByTestId('user-roles')).toHaveTextContent('CUSTOM_ROLE')
   })
 })
