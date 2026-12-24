@@ -5,7 +5,7 @@
  *  tenant setting exists); pickers list active records, first 200; the unit is the item's base unit. */
 import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { VoicePanel } from '../voice/VoicePanel'
 import { FieldMic, NoteMic } from '../voice/FieldMic'
@@ -20,14 +20,17 @@ import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import { DateField, DateTimeField } from '@/components/ui/DateField'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
-import { Select } from '@/components/ui/Select'
+import { Select, type PickerEmptyState } from '@/components/ui/Select'
+
+/** The empty state of a picker of this form: the text (what is missing) is always given. */
+type PickerEmpty = PickerEmptyState & { text: string }
 import { SearchSelect } from './SearchSelect'
 import { linkedEmployeeId } from '@/lib/references'
 import { usePickerOptions, usePickerState, anyPickerTruncated, listed, loadLast, saveLast } from '../register/stockPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { stockQueryKeys } from '../register/stockQueryKeys'
-import { STOCK_POST, STOCK_READ } from '../stockPermissions'
+import { LOCATIONS_WRITE, ORG_EMPLOYEES_WRITE, ORG_STRUCTURE_WRITE, STOCK_POST, STOCK_READ } from '../stockPermissions'
 import { documentsApi, type StockDocument } from './documents.api'
 import { useStockNegativeBalance } from './useStockNegativeBalance'
 import { LinesEditor } from './LinesEditor'
@@ -247,11 +250,47 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
       ? intl.formatMessage({ id: 'stock.doc.default.listError' }, { error: list.error })
       : edit || list.loading || value !== '' ? undefined : t(`stock.doc.default.${reason}`)
   const fromValues = two ? form.from : form
+  // REQ-959: a picker whose list is empty says what is missing, why the document needs it and links to the screen
+  // that creates it. The link is drawn only for a person who may create the record; the text never changes with
+  // the role. A list that still loads, or that failed to load, is not an empty list: it says so in its own hint.
+  const pickerEmpty = (list: typeof orgList, empty: PickerEmpty): PickerEmpty | undefined =>
+    list.loading || list.error !== null || list.options.length > 0 ? undefined : empty
+  const orgUnitEmpty = pickerEmpty(orgList, {
+    text: t('stock.doc.default.noOrgUnit'),
+    reason: t('stock.doc.picker.orgUnitReason'),
+    link: can(ORG_STRUCTURE_WRITE) ? <Link to="/admin/org/units">{t('stock.doc.picker.createOrgUnit')}</Link> : undefined,
+  })
+  const locationEmpty = pickerEmpty(locationList, {
+    text: t('stock.doc.picker.noPlace'),
+    reason: t('stock.doc.picker.noPlaceReason'),
+    link: can(LOCATIONS_WRITE) ? <Link to="/admin/locations">{t('stock.doc.picker.createPlace')}</Link> : undefined,
+  })
+  const responsibleEmpty = pickerEmpty(employeeList, {
+    text: t('stock.doc.picker.noEmployee'),
+    reason: t('stock.doc.picker.noEmployeeReason'),
+    link: can(ORG_EMPLOYEES_WRITE) ? <Link to="/admin/org/employees">{t('stock.doc.picker.createEmployee')}</Link> : undefined,
+  })
   const hints = {
-    orgUnitId: hintOf(orgList, fromValues.orgUnitId, orgUnits.length === 0 ? 'noOrgUnit' : 'orgUnit'),
-    locationId: hintOf(locationList, fromValues.locationId, 'location'),
-    responsibleId: hintOf(employeeList, fromValues.responsibleId, linked === null && !anyPickerTruncated(employees) ? 'notLinked' : 'responsible'),
+    // The empty state of a picker carries the same words as its hint; it draws alone.
+    orgUnitId: orgUnitEmpty !== undefined ? undefined : hintOf(orgList, fromValues.orgUnitId, orgUnits.length === 0 ? 'noOrgUnit' : 'orgUnit'),
+    locationId: locationEmpty !== undefined ? undefined : hintOf(locationList, fromValues.locationId, 'location'),
+    responsibleId: responsibleEmpty !== undefined ? undefined : hintOf(employeeList, fromValues.responsibleId, linked === null && !anyPickerTruncated(employees) ? 'notLinked' : 'responsible'),
   }
+  // REQ-959, criterion 9: the Save is never silently inert. Where a required reference of the form is missing,
+  // the Save is blocked and the block says why: the empty state of that picker stands next to the field.
+  const missingTextsOf = (orgUnitId: string, locationId: string, responsibleId: string): string[] => {
+    const texts: string[] = []
+    if (orgUnitId === '' && orgUnitEmpty !== undefined) texts.push(orgUnitEmpty.text)
+    if (locationId === '' && locationEmpty !== undefined) texts.push(locationEmpty.text)
+    if (responsibleId === '' && responsibleEmpty !== undefined) texts.push(responsibleEmpty.text)
+    return texts
+  }
+  const missingTexts = [...new Set(two
+    ? [...missingTextsOf(form.from.orgUnitId, form.from.locationId, form.from.responsibleId), ...missingTextsOf(form.to.orgUnitId, form.to.locationId, form.to.responsibleId)]
+    : opening
+      ? missingTextsOf(form.orgUnitId, '', '')
+      : missingTextsOf(form.orgUnitId, form.locationId, form.responsibleId))]
+  const saveBlocked = missingTexts.length > 0
   const voiceCatalog = { hasPlace: (id: string) => locations.some((o) => o.value === id), baseUomId: (id: string) => { const u = items.find((o) => o.value === id)?.fields?.['base_uom_id']; return typeof u === 'string' ? u : undefined } }
   const E = DocEdit
   return (
@@ -263,7 +302,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
         backLabel={t('stock.doc.back')}
         actions={
           <>
-            <Button variant="primary" loading={save.isPending} onClick={submit}>
+            <Button variant="primary" loading={save.isPending} onClick={submit} disabled={saveBlocked} title={saveBlocked ? missingTexts.join(' ') : undefined}>
               {t('stock.doc.save')}
             </Button>
             <Button variant="ghost" onClick={onCancel}>
@@ -320,6 +359,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               employees={employees}
               orgUnitFixed={edit && side === orgFixedSide}
               hints={side === 'from' ? hints : undefined}
+              emptyStates={{ orgUnit: orgUnitEmpty, location: locationEmpty, responsible: responsibleEmpty }}
             />
           ))}
           {!two && (<>
@@ -333,6 +373,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               error={err('orgUnitId')}
               disabled={edit}
               hint={hints.orgUnitId ?? (edit ? t('stock.doc.orgUnitFixed') : undefined)}
+              emptyState={form.orgUnitId === '' ? orgUnitEmpty : undefined}
             />
             {!edit && <FieldMic target="org_unit" options={orgUnits} onPick={(orgUnitId) => patch({ orgUnitId })} />}
           </E>
@@ -346,6 +387,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               placeholder={t('stock.doc.pick')}
               error={err('locationId')}
               hint={hints.locationId}
+              emptyState={form.locationId === '' ? locationEmpty : undefined}
             />
             <FieldMic target="location" options={locations} onPick={(locationId) => patch({ locationId })} />
           </E>
@@ -358,6 +400,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               placeholder={t('stock.doc.pick')}
               error={err('responsibleId')}
               hint={hints.responsibleId}
+              emptyState={form.responsibleId === '' ? responsibleEmpty : undefined}
             />
             <FieldMic target="responsible" options={employees} onPick={(responsibleId) => patch({ responsibleId })} />
           </E>
