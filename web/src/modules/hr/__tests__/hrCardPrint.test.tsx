@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** HR slice H3, row B10 (BP-HR-35): the print of the documents of the card through the SHARED print
- *  dialog (REQ-938, T-5098).
+ *  dialog (REQ-938, T-5098), and the print of the EMPTY FORMS of the kinds of the register
+ *  (BP-HR-21, REQ-938 part 3).
  *
  *  The menu of a screen lists the NAMES of the six card documents only -- no format and no language in
  *  an entry (the menu of today crossed a document with four choices). Choosing a name opens the shared
@@ -9,7 +10,9 @@
  *
  *  The FILLED print hangs on the card itself (the hiring application, the labour contract, the
  *  tax-deduction statement, the personal sheet and the two dismissal documents); the EMPTY print hangs
- *  on the list of the cards, because it needs no card.
+ *  on the list of the cards, because it needs no card. The TEN empty forms of the kinds hang on the
+ *  register of the orders: the menu of the register lists the names of the ten forms, and the dialog
+ *  previews the chosen one.
  *
  *  Invented people only (D-261). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,6 +44,25 @@ const entitiesMock = vi.hoisted(() => ({ queryRecords: vi.fn() }))
 vi.mock('@/api/entities', () => ({ entitiesApi: { queryRecords: entitiesMock.queryRecords } }))
 
 const EMPLOYEES_PATH = '/api/v1/modules/hr/employees'
+const ORDERS_PATH = '/api/v1/modules/hr/orders'
+const ORDER_KINDS_PATH = '/api/v1/modules/hr/order-kinds'
+
+/** The ten names of the empty forms of the register, in the order of the menu
+ *  (`hrPrint.ts::EMPTY_PRINT_FORMS`: one entry per template, so a dismissal order has one per type).
+ *  The name of a dismissal form carries the type after the kind -- the wording the menu of today
+ *  grouped them with. */
+const EMPTY_FORM_NAMES = [
+  'Bonus',
+  'Cancellation',
+  'Dismissal: By agreement of the parties',
+  'Dismissal: Negative probation result',
+  'Hiring',
+  'Leave',
+  'Work on a day off',
+  'Overtime',
+  'Business trip',
+  'Transfer',
+]
 
 /** The six card documents of the menu, in the order of the menu (BP-HR-35). The names come from the
  *  catalogue of the module (`hrMessages.ts`), so the menu shows them in the language of the screen. */
@@ -89,6 +111,21 @@ function printAnswer(form: string, format: string) {
     contentType: format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     contentDisposition: `attachment; filename="${form}.${format}"`,
   }
+}
+
+/** The register of the orders (BP-HR-21): the list of the series and the registry of the kinds the
+ *  "New order" menu is built from. The register holds no order of the run: the print of an empty form
+ *  needs none. */
+function fakeRegister() {
+  clientMock.get.mockImplementation(async (path: string) => {
+    const p = String(path)
+    if (p === ORDER_KINDS_PATH) return { items: [] }
+    if (p === ORDERS_PATH) return { items: [], truncated: false }
+    if (p === '/api/v1/tenant/settings') {
+      return { tenant_id: 'tid-hr', app_name: 'Steppe Supply LLP', timezone: 'Asia/Almaty' }
+    }
+    return {}
+  })
 }
 
 function renderPage(at: string) {
@@ -388,5 +425,141 @@ describe('B10 the print of the documents of the card', () => {
 
     expect(await screen.findByText(REFUSED_TEXT)).toBeInTheDocument()
     expect(saveBlobMock).not.toHaveBeenCalled()
+  })
+})
+
+/** BP-HR-21 (REQ-938 part 3): the TEN empty forms of the kinds print through the shared preview
+ *  dialog. The menu of the register lists the NAMES of the forms only -- the menu of today crossed a
+ *  form with four choices (format and language), so the register offered forty entries. */
+describe('BP-HR-21 the empty forms of the kinds of the register', () => {
+  it('AC1: the menu of the register lists the ten names, no format and no language', async () => {
+    fakeRegister()
+    renderPage('/admin/hr/orders')
+    await screen.findByTestId('hr-orders-print-empty')
+
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty'))
+    const items = screen.getAllByRole('menuitem')
+    expect(items.map(item => item.textContent)).toEqual(EMPTY_FORM_NAMES)
+    for (const item of items) {
+      const text = (item.textContent ?? '').toLowerCase()
+      expect(text).not.toContain('pdf')
+      expect(text).not.toContain('docx')
+      expect(text).not.toContain('word')
+      expect(text).not.toContain('russian')
+      expect(text).not.toContain('kazakh')
+    }
+  })
+
+  it('AC2: the list of ten names is searchable: the search field shows and filters', async () => {
+    fakeRegister()
+    renderPage('/admin/hr/orders')
+    await screen.findByTestId('hr-orders-print-empty')
+
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty'))
+    // ten names are above the threshold of the shared component: the menu shows a search field
+    expect(screen.getByTestId('hr-orders-print-empty-search')).toBeInTheDocument()
+    expect(screen.getAllByRole('menuitem')).toHaveLength(10)
+
+    fireEvent.change(screen.getByTestId('hr-orders-print-empty-search'), { target: { value: 'dismissal' } })
+    await waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(2))
+    expect(screen.getByTestId('hr-orders-print-empty-dismissal-agreement')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-orders-print-empty-dismissal-probation_failed')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-orders-print-empty-bonus')).toBeNull()
+
+    fireEvent.change(screen.getByTestId('hr-orders-print-empty-search'), { target: { value: 'transfer' } })
+    await waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(1))
+    expect(screen.getByTestId('hr-orders-print-empty-transfer')).toBeInTheDocument()
+  })
+
+  it('AC3/AC4: choosing a name reads the preview with format=pdf and offers Russian and Kazakh only', async () => {
+    fakeRegister()
+    clientMock.getBlob.mockImplementation(
+      async (_path: string, params: { kind: string; format: string; lang: string }) => ({
+        blob: new Blob(['%PDF']),
+        contentType: 'application/pdf',
+        contentDisposition: `attachment; filename="hr_order_${params.kind}_empty.${params.format}"`,
+      }),
+    )
+    renderPage('/admin/hr/orders')
+    await screen.findByTestId('hr-orders-print-empty')
+
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty'))
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty-bonus'))
+
+    // The interface is in English and the form has no English: the preview opens in Russian, and it
+    // is read with format=pdf -- the only format a browser can show.
+    await waitFor(() =>
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${ORDERS_PATH}/print-empty`, {
+        kind: 'bonus',
+        format: 'pdf',
+        lang: 'ru',
+      }),
+    )
+    const dialog = await screen.findByTestId('hr-orders-print-empty-dialog')
+    const select = within(dialog).getByLabelText('Language') as HTMLSelectElement
+    expect(Array.from(select.options).map(o => o.value)).toEqual(['ru', 'kk'])
+    expect(await screen.findByTestId('hr-orders-print-empty-preview')).toBeInTheDocument()
+  })
+
+  it('the empty dismissal form sends its type with the preview and with the Word file', async () => {
+    // The server has one template per type of the dismissal and refuses the empty form of a dismissal
+    // without its type: the type travels with EVERY call of the route.
+    fakeRegister()
+    clientMock.getBlob.mockImplementation(
+      async (_path: string, params: { kind: string; type?: string; format: string; lang: string }) => ({
+        blob: new Blob([`${params.kind}.${params.format}`]),
+        contentType: 'application/pdf',
+        contentDisposition: `attachment; filename="hr_order_${params.kind}_empty.${params.format}"`,
+      }),
+    )
+    renderPage('/admin/hr/orders')
+    await screen.findByTestId('hr-orders-print-empty')
+
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty'))
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty-dismissal-agreement'))
+
+    await waitFor(() =>
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${ORDERS_PATH}/print-empty`, {
+        kind: 'dismissal',
+        type: 'agreement',
+        format: 'pdf',
+        lang: 'ru',
+      }),
+    )
+
+    fireEvent.click(await screen.findByTestId('hr-orders-print-empty-save-word'))
+    await waitFor(() =>
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${ORDERS_PATH}/print-empty`, {
+        kind: 'dismissal',
+        type: 'agreement',
+        format: 'docx',
+        lang: 'ru',
+      }),
+    )
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(expect.anything(), 'hr_order_dismissal_empty.docx'))
+  })
+
+  it('the form of a kind without a type is asked for without a type', async () => {
+    fakeRegister()
+    clientMock.getBlob.mockImplementation(
+      async (_path: string, params: { kind: string; format: string; lang: string }) => ({
+        blob: new Blob(['%PDF']),
+        contentType: 'application/pdf',
+        contentDisposition: `attachment; filename="hr_order_${params.kind}_empty.${params.format}"`,
+      }),
+    )
+    renderPage('/admin/hr/orders')
+    await screen.findByTestId('hr-orders-print-empty')
+
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty'))
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty-hiring'))
+
+    await waitFor(() =>
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${ORDERS_PATH}/print-empty`, {
+        kind: 'hiring',
+        format: 'pdf',
+        lang: 'ru',
+      }),
+    )
   })
 })

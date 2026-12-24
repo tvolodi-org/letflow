@@ -88,7 +88,9 @@ export function NavTree({
   search?: string
   /** The text a link shows, which is what the search matches. */
   labelOf?: (item: NavItem) => string
-  renderItem: (item: NavItem) => ReactNode
+  /** Draws one item. The second argument is the depth of the item in the menu: 0 at the top of a section,
+   *  1 and more under a group (T-5104, F3: a nested entry carries no letter glyph). */
+  renderItem: (item: NavItem, depth: number) => ReactNode
 }) {
   const idBase = useId()
   // What the person opened or closed by hand. Kept while the shell is mounted, never saved (R1.6).
@@ -106,10 +108,10 @@ export function NavTree({
     setByHand(Object.fromEntries(Object.entries(byHand).filter(([key, open]) => open || !onTheWay.includes(key))))
   }
 
-  if (flat) return <>{items.map(renderItem)}</>
+  if (flat) return <>{items.map((item) => renderItem(item, 0))}</>
 
-  const draw = (node: TreeNode): ReactNode => {
-    if (node.kind === 'item') return renderItem(node.item)
+  const draw = (node: TreeNode, depth: number): ReactNode => {
+    if (node.kind === 'item') return renderItem(node.item, depth)
     const { key, label } = node.group
     const open = searching ? !closedInResults.includes(key) : (byHand[key] ?? onTheWay.includes(key))
     const toggle = () =>
@@ -131,11 +133,11 @@ export function NavTree({
           <span>{label}</span>
         </button>
         <div id={id} className="lf-sidenav__children" hidden={!open}>
-          {open && node.children.map(draw)}
+          {open && node.children.map((child) => draw(child, depth + 1))}
         </div>
       </div>
     )
   }
 
-  return <>{(searching ? narrowNavTree(tree, search, labelOf) : tree).map(draw)}</>
+  return <>{(searching ? narrowNavTree(tree, search, labelOf) : tree).map((node) => draw(node, 0))}</>
 }

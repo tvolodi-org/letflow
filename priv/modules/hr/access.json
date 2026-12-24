@@ -56,6 +56,8 @@
     {"method": "POST", "path": "/hirings/:id/steps/:step/complete", "permission": "HrAccess"},
     {"method": "POST", "path": "/hirings/:id/steps/:step/not-needed", "permission": "HrAccess"},
     {"method": "POST", "path": "/hirings/:id/cancel", "permission": "HrAccess"},
+    {"method": "GET", "path": "/employees/:id/contracts", "permission": "HrAccess"},
+    {"method": "POST", "path": "/employees/:id/contracts", "permission": "HrAccess"},
     {"method": "POST", "path": "/contracts/:id/approve", "permission": "HrAccess"},
     {"method": "POST", "path": "/employees/:id/probation-passed", "permission": "HrAccess"},
     {"method": "POST", "path": "/employees/:id/archive", "permission": "HrAccess"},

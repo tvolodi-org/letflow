@@ -71,7 +71,9 @@ defmodule Letflow.Modules.Hr.Router do
   The print of the filled order and the empty form use the KZ default templates of the kinds
   (`hr_order_bonus`, `hr_order_cancel`, `hr_order_hire`); a `.docx` of a tenant that has an own
   active copy of the template is filled from that copy (0089 S3), and a template that no longer
-  passes the check is refused (422 `form_template_outdated`), never replaced by the standard form.
+  passes the check is printed in the standard layout instead (200; REQ-943): the answer carries
+  `x-letflow-template-layout: standard-fallback` and `x-letflow-own-template: outdated`, and one audit
+  row names the caller. A copy that cannot be checked (the scanner is down) is a 500 with no bytes.
   The two card documents of the hiring have their own templates (`hr_app_hire`, `hr_tax_ded`) and
   their own two print routes above.
 
@@ -149,6 +151,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Ok |
   |---|---|
+  | `GET /employees/:id/contracts` and `POST /employees/:id/contracts` (REQ-941 part 2: the contract form of the card) | 200 the contract, its register number and state and its assignment row (GET writes nothing); POST 201 when the register row is created, 200 otherwise; 404 for any id that is not a card of this tenant; 422 `field_invalid`, `field_not_allowed`, `card_read_only`, `contract_already_posted` (the 422 of a field names it in `field`) |
   | `POST /contracts/:id/approve` | 200 a summary of the contract with its `number`, one row posted to the contract register; 404 for any id that is not a contract of this tenant; 422 `contract_already_approved` |
 
   T-4441 (H3 B10) adds the two registers of the hiring, all `:HrAccess`; they are read-only
@@ -203,8 +206,10 @@ defmodule Letflow.Modules.Hr.Router do
 
   alias Letflow.Api.Response
   alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.PrintHeaders
   alias Letflow.Modules.Hr.CalendarPrint
   alias Letflow.Modules.Hr.Cards
+  alias Letflow.Modules.Hr.ContractForm
   alias Letflow.Modules.Hr.CardPrint
   alias Letflow.Modules.Hr.DismissalDocuments
   alias Letflow.Modules.Hr.Hiring
@@ -262,8 +267,12 @@ defmodule Letflow.Modules.Hr.Router do
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, form, data} <- CardPrint.empty_data(query["form"]),
-         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
-      send_form(conn, bin, format, form <> "_empty")
+         {:ok, bin, marks} <-
+           FormPrint.build_marked(form, data, lang, format,
+             tenant: prefix(conn),
+             actor_id: conn.assigns.auth_context.user_id
+           ) do
+      send_form(conn, bin, format, form <> "_empty", marks)
     else
       {:error, reason} -> print_error(conn, reason)
     end
@@ -286,8 +295,12 @@ defmodule Letflow.Modules.Hr.Router do
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, form, data} <- CardPrint.data(query["form"], prefix(conn), id, lang),
-         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
-      send_form(conn, bin, format, form)
+         {:ok, bin, marks} <-
+           FormPrint.build_marked(form, data, lang, format,
+             tenant: prefix(conn),
+             actor_id: conn.assigns.auth_context.user_id
+           ) do
+      send_form(conn, bin, format, form, marks)
     else
       {:error, reason} -> print_error(conn, reason)
     end
@@ -408,8 +421,12 @@ defmodule Letflow.Modules.Hr.Router do
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, form, data} <- OrderPrint.empty_data(query["kind"], query["type"]),
-         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
-      send_form(conn, bin, format, form <> "_empty")
+         {:ok, bin, marks} <-
+           FormPrint.build_marked(form, data, lang, format,
+             tenant: prefix(conn),
+             actor_id: conn.assigns.auth_context.user_id
+           ) do
+      send_form(conn, bin, format, form <> "_empty", marks)
     else
       {:error, reason} -> print_error(conn, reason)
     end
@@ -433,8 +450,12 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, %{items: orders, truncated: truncated}} <- Orders.list(prefix(conn), filters),
          {:ok, form, data} <-
            OrderPrint.register_data(prefix(conn), orders, filters, lang, truncated),
-         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
-      send_form(conn, bin, format, "register_" <> series)
+         {:ok, bin, marks} <-
+           FormPrint.build_marked(form, data, lang, format,
+             tenant: prefix(conn),
+             actor_id: conn.assigns.auth_context.user_id
+           ) do
+      send_form(conn, bin, format, "register_" <> series, marks)
     else
       {:error, reason} -> print_error(conn, reason)
     end
@@ -597,9 +618,13 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, order} <- Orders.get(prefix(conn), id),
          :ok <- Orders.printable(order),
          {:ok, form, data} <- OrderPrint.data(prefix(conn), order, lang),
-         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
+         {:ok, bin, marks} <-
+           FormPrint.build_marked(form, data, lang, format,
+             tenant: prefix(conn),
+             actor_id: conn.assigns.auth_context.user_id
+           ),
          {:ok, _printed} <- Orders.print(prefix(conn), id, opts(conn)) do
-      send_form(conn, bin, format, file_stem(data))
+      send_form(conn, bin, format, file_stem(data), marks)
     else
       {:error, reason} -> print_error(conn, reason)
     end
@@ -652,7 +677,11 @@ defmodule Letflow.Modules.Hr.Router do
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, form, data, order} <- SignatureOrders.print(prefix(conn), id, lang),
-         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
+         {:ok, bin, marks} <-
+           FormPrint.build_marked(form, data, lang, format,
+             tenant: prefix(conn),
+             actor_id: conn.assigns.auth_context.user_id
+           ),
          :ok <-
            SignatureOrders.log_print(
              prefix(conn),
@@ -660,7 +689,7 @@ defmodule Letflow.Modules.Hr.Router do
              conn.assigns.auth_context.user_id,
              conn.assigns[:trace_id]
            ) do
-      send_form(conn, bin, format, file_stem(data))
+      send_form(conn, bin, format, file_stem(data), marks)
     else
       {:error, :not_found} -> Response.not_found(conn)
       {:error, reason} -> print_error(conn, reason)
@@ -782,6 +811,39 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # REQ-941 part 2 (SR-21): the contract form of the card. The read writes nothing; the save writes the
+  # contract, its register row, the assignment row, the card and one audit line in one transaction.
+  authz_get "/employees/:id/contracts", :HrAccess, scope: :tenant_wide do
+    case ContractForm.get(prefix(conn), conn.params["id"]) do
+      {:ok, view} -> Response.ok(conn, view)
+      {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  authz_post "/employees/:id/contracts", :HrAccess, scope: :tenant_wide do
+    case ContractForm.save(
+           prefix(conn),
+           conn.params["id"],
+           conn.body_params,
+           conn.assigns.auth_context.user_id
+         ) do
+      {:ok, summary, :created} ->
+        Response.created(conn, summary)
+
+      {:ok, summary, :updated} ->
+        Response.ok(conn, summary)
+
+      {:error, {:field_invalid, key}} ->
+        RouterKit.unprocessable(conn, "field_invalid", %{"field" => key})
+
+      {:error, {:field_not_allowed, key}} ->
+        RouterKit.unprocessable(conn, "field_not_allowed", %{"field" => key})
+
+      {:error, reason} ->
+        order_error(conn, reason)
+    end
+  end
+
   authz_post "/contracts/:id/approve", :HrAccess, scope: :tenant_wide do
     case Hiring.approve_contract(prefix(conn), id, conn.assigns.auth_context.user_id) do
       {:ok, contract} -> Response.ok(conn, contract)
@@ -887,7 +949,11 @@ defmodule Letflow.Modules.Hr.Router do
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, form, data} <- CalendarPrint.data(prefix(conn), query["year"], lang),
-         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
+         {:ok, bin, marks} <-
+           FormPrint.build_marked(form, data, lang, format,
+             tenant: prefix(conn),
+             actor_id: conn.assigns.auth_context.user_id
+           ),
          :ok <-
            CalendarPrint.log_print(
              prefix(conn),
@@ -896,7 +962,7 @@ defmodule Letflow.Modules.Hr.Router do
              conn.assigns.auth_context.user_id,
              conn.assigns[:trace_id]
            ) do
-      send_form(conn, bin, format, "hr_working_calendar")
+      send_form(conn, bin, format, "hr_working_calendar", marks)
     else
       {:error, reason} -> calendar_print_error(conn, reason)
     end
@@ -908,8 +974,12 @@ defmodule Letflow.Modules.Hr.Router do
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, form, data} <- CalendarPrint.empty_data(prefix(conn), query["year"], lang),
-         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
-      send_form(conn, bin, format, "hr_working_calendar_empty")
+         {:ok, bin, marks} <-
+           FormPrint.build_marked(form, data, lang, format,
+             tenant: prefix(conn),
+             actor_id: conn.assigns.auth_context.user_id
+           ) do
+      send_form(conn, bin, format, "hr_working_calendar_empty", marks)
     else
       {:error, reason} -> calendar_print_error(conn, reason)
     end
@@ -1094,6 +1164,11 @@ defmodule Letflow.Modules.Hr.Router do
   defp order_error(conn, :contract_already_approved),
     do: Response.unprocessable(conn, "contract_already_approved")
 
+  defp order_error(conn, :contract_already_posted),
+    do: Response.unprocessable(conn, "contract_already_posted")
+
+  defp order_error(conn, :card_read_only), do: Response.unprocessable(conn, "card_read_only")
+
   defp order_error(conn, :already_working),
     do: Response.unprocessable(conn, "already_working")
 
@@ -1242,9 +1317,12 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp file_stem(_data), do: "order"
 
-  defp send_form(conn, bin, format, name) do
+  # `marks` (REQ-943) are the two answer headers of a tenant print; the two timesheet routes print
+  # the platform layout only and pass none.
+  defp send_form(conn, bin, format, name, marks \\ nil) do
     {type, ext} = print_type(format)
     safe = name |> to_string() |> String.replace(~r/[^A-Za-z0-9._-]/, "_")
+    conn = if is_map(marks), do: PrintHeaders.put(conn, marks), else: conn
 
     conn
     |> Plug.Conn.put_resp_content_type(type, nil)
@@ -1267,9 +1345,6 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp print_error(conn, :unsupported_glyph),
     do: Response.unprocessable(conn, "print_unsupported_character")
-
-  defp print_error(conn, :form_template_outdated),
-    do: Response.unprocessable(conn, "form_template_outdated")
 
   defp print_error(conn, {:render_failed, rules}) do
     Logger.error("hr order print render failed: " <> Enum.map_join(rules, ",", &inspect/1))

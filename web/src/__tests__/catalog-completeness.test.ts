@@ -438,7 +438,9 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
   })
 
   it('printTemplatesMessages: all en keys in ru/kk, no empty values', () => {
-    checkFlatCatalog('printTemplates', printTemplatesMessages)
+    // T-5109: the catalog of the Print templates screen grew a typed interface (the texts of the
+    // screen, the editor and the preview), so it is checked as a structured catalog.
+    checkStructuredCatalog('printTemplates', printTemplatesMessages)
   })
 
   it('companyConfigMessages: all en keys in ru/kk, no empty values', () => {

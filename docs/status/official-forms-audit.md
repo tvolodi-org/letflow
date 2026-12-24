@@ -108,7 +108,7 @@ table means verified in the code and file named in section 2; "G" means a propos
 | Labels en / ru / kk: "Print (PDF)" / "Печать (PDF)" / "Басып шығару (PDF)"; "Official form" / "Официальная форма" / "Ресми нысан"; kk "Ж-2 нысаны" | `web/src/modules/stock/documents/documentsMessages.ts`, `web/src/modules/stock/forms/officialFormMessages.ts`, `web/src/modules/stock/counts/countsMessages.ts` |
 | The printed Z-2 says "Қ-2 нысаны" in kk | `priv/print_forms/messages.json` (grep `Қ-2`) |
 | Print templates: overrides are pinned at issue and rendered only by `Letflow.Documents.attach_artefact/2` through `OverrideRender`; the stock and count prints build their layout in code or from `priv/print_forms` and never read an override; every stock and asset type registers `declared_fields: %{}`, so an override layout has no declared field to show | `lib/letflow/documents.ex` (`issue/2` doc), `lib/letflow/documents/override_render.ex`, `lib/letflow/documents/renderers.ex` (`@renderers []`), `lib/letflow/modules/stock/stock.ex` and `assets/assets.ex` (`declared_fields: %{}`); `grep -rln override lib/letflow/modules/stock lib/letflow/documents/form_print* lib/letflow/modules/assets` prints nothing |
-| Print templates screen title is English only: `<PageLayout title="Print templates">` (the left menu entry is translated: "Шаблоны печати" / "Басып шығару үлгілері") | `web/src/pages/admin/PrintTemplatesPage.tsx`, `web/src/components/layout/navMessages.ts` |
+| Print templates screen title and texts are translated (en/ru/kk) since T-5109: the title comes from `web/src/pages/admin/printTemplatesMessages.ts`; the left menu entry is translated: "Шаблоны печати" / "Басып шығару үлгілері" | `web/src/pages/admin/PrintTemplatesPage.tsx`, `web/src/pages/admin/printTemplatesMessages.ts`, `web/src/components/layout/navMessages.ts` |
 | Write-off commission, asset write-off commission and issue price/VAT not built | `lib/letflow/modules/stock/documents/shape.ex` (`@line_extra` only for receipt; no commission field), `git log origin/main --grep` finds no merge for #3997, #3996, #3995 (REQ-776, REQ-777, REQ-778) |
 | Asset count and its Inv-8 print are planned, not built | `docs/assets/asset-count.md` (status line, section 7, section 9) |
 
@@ -122,7 +122,7 @@ table means verified in the code and file named in section 2; "G" means a propos
 | D4 | Slice 4 (T-1915) added the plain act and the button for commissioning, change, hand over and write-off; still no print route or button for change of kind, opening or the asset card (ДА-2); the official forms ДА-1/ДА-4/ДА-3/ДА-2 are slices 5-8 | `lib/letflow/modules/assets/router.ex`, `web/src/modules/assets` | major |
 | D5 | Hand over and return print only the machine-draft act; no official form (Q19 open) | `form_act.ex`, router form map | minor until Q19 is answered |
 | D6 | The З-2 menu appears for issued and posted issues but not for reversed ones, while the З-5 menu and the act also appear for reversed documents | `formsForDocument` versus `documentPrintable` | minor (inconsistent) |
-| D7 | The Print templates screen cannot change any official form or act (overrides do not reach module prints), and its title is English only | `PrintTemplatesPage.tsx`; override path in `documents.ex` | minor (title); the capability gap is an owner question (section 5) |
+| D7 | The Print templates screen cannot change any official form or act (overrides do not reach module prints). Its title was English only until T-5109 translated the screen | `PrintTemplatesPage.tsx`; override path in `documents.ex` | the title half is fixed (T-5109); the capability gap is an owner question (section 5) |
 | D8 | Unused message ids `stock.balances.cardPdf`, `stock.balances.cardDocx` (en/ru/kk) left after the З-3 button moved into the menu | `web/src/modules/stock/stockMessages.ts` (no `.tsx` reads them) | minor (clean-up) |
 | D9 | З-3 header is a list of plain lines, not the official multi-cell header | mapping section 7 | minor |
 
@@ -145,7 +145,7 @@ section 2 default).
 | 7 | **ДА-3 / ҰМА-3** asset write-off act (annex 18) | `form=da3`; commission blank until REQ-777 | menu entry | router test; e2e | slice 4 |
 | 8 | **ДА-2 / ҰМА-2** asset card (annex 17) | card print route | button on the asset card screen | router test; e2e | none |
 | 9 | **З-7 / Қ-7** stock balances sheet (annex 31) | from the balances read | menu entry on the balances screen | router test; e2e | none. Built in T-1925 (mapping 7.7); **to be confirmed by accountant**. |
-| 10 | **Print templates screen**: translate the title (ru/kk/en) and say on the screen which documents it affects | none | `PrintTemplatesPage.tsx` | unit test | none; whether tenants may adjust official forms is an owner question (section 5) |
+| 10 | **Print templates screen**: translate the title (ru/kk/en) and say on the screen which documents it affects — **done (T-5109)** | none | `PrintTemplatesPage.tsx` | unit test | none; whether tenants may adjust official forms is an owner question (section 5) |
 | 11 | **Hand over and return on З-5** | add the kinds to the `z5` entry | menu entry | router test; e2e | owner answer to Q19 |
 | 12 | Бухгалтерская справка (annex 51) for openings, count posting and change of kind | one generic form | menu entry | router test; e2e | an accountant confirms the form is the right one |
 

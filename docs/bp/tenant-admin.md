@@ -1079,7 +1079,7 @@ The administrator lists the datasets and downloads one as a file; each dataset e
 
 ## BP-TENANT-ADMIN-31 -- Read help topics, prints, official forms and master-data import screens
 
-The administrator uses the help topic of a screen, the print-template overrides, the official-form company templates and the master-data import page. Their data routes belong to other areas (documents, entities); here they are screens of the administration menu.
+The administrator uses the help topic of a screen, the print-template overrides, the official-form company templates and the master-data import page. Their data routes belong to other areas (documents, entities); here they are screens of the administration menu. The Print templates screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
