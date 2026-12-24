@@ -6,9 +6,10 @@
  *  long text). No product screen declares a type yet - parts 2 and 3 of the work do that - so the
  *  declaration lives in the harness only.
  *
- *  NOTE: the harness URL is /__harness/<name>, so the path list of AppShell (FLUID_PATHS) can never match
- *  here - the same reason docsShellT2020.tsx passes the `fluid` prop. The declaration is how the shell
- *  gets its type in these screens; the legacy fallback is unit-tested (AppShell.fluid.test.tsx).
+ *  NOTE: the harness URL is /__harness/<name>, so the path list of AppShell that decided the width of an
+ *  undeclared page is gone (T-5103: `data` is the default of the shell) - the same reason
+ *  docsShellT2020.tsx passes the `fluid` prop. The declaration is how these screens pick the other two
+ *  columns; the default is unit-tested (AppShell.fluid.test.tsx).
  *  Invented data only. */
 import { lazy, Suspense, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'

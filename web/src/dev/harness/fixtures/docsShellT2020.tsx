@@ -1,5 +1,6 @@
-/** NOTE: the harness URL is /__harness/<name>, so the path list of AppShell (FLUID_PATHS, unit-tested in AppShell.fluid.test)
- *  cannot match here; `fluid` is passed, which sets the same class (lf-content--fluid).
+/** NOTE: the harness URL is /__harness/<name>, so the path list of AppShell that decided the width of
+ *  an undeclared page is gone (T-5103: `data` is the default of the shell); `fluid` is passed anyway,
+ *  which forces the same class (lf-content--fluid).
  *  Harness screens of the document screens inside the REAL AppShell (T-2020): the fluid width at 2560 px and the single
  *  Print menu on the count screen and the stock documents screen. Invented data only. */
 import { lazy, Suspense, type ReactElement } from 'react'
