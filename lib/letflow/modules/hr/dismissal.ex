@@ -70,7 +70,7 @@ defmodule Letflow.Modules.Hr.Dismissal do
          :ok <- check_no_open(prefix, emp, self_id),
          :ok <- check_basis(prefix, type, body, emp) do
       body = propose_days(prefix, emp, body, fv["order_date"])
-      {:ok, %{fv | "body" => Map.merge(body, copied(prefix, assignment))}}
+      {:ok, %{fv | "body" => Map.merge(body, copied(prefix, assignment, emp, last_day))}}
     end
   end
 
@@ -268,12 +268,20 @@ defmodule Letflow.Modules.Hr.Dismissal do
     end
   end
 
-  # Position and unit of the open assignment; the contract of the hiring order that opened it.
-  defp copied(_prefix, nil), do: %{}
+  # Position and unit of the open assignment; the contract of the hiring order that opened it. An
+  # assignment that names no order (the contract was written from the employee card) takes the
+  # contract from the employee's register row in force at the last working day.
+  defp copied(_prefix, nil, _emp, _day), do: %{}
 
-  defp copied(prefix, assignment) do
+  defp copied(prefix, assignment, emp, day) do
+    contract_fields(prefix, assignment["opening_order_id"], emp, day)
+    |> Map.merge(Map.take(assignment, ["position_id", "unit_id"]))
+    |> Map.reject(fn {_key, value} -> is_nil(value) end)
+  end
+
+  defp contract_fields(prefix, order_id, _emp, _day) when is_binary(order_id) do
     with {:ok, %{"body" => %{"contract_id" => cid}}} <-
-           ReadApi.lookup(prefix, assignment["opening_order_id"], ["hr_order"]),
+           ReadApi.lookup(prefix, order_id, ["hr_order"]),
          {:ok, contract} <- ReadApi.lookup(prefix, cid, ["hr_contract"]) do
       %{
         "contract_id" => cid,
@@ -283,8 +291,63 @@ defmodule Letflow.Modules.Hr.Dismissal do
     else
       _ -> %{}
     end
-    |> Map.merge(Map.take(assignment, ["position_id", "unit_id"]))
-    |> Map.reject(fn {_key, value} -> is_nil(value) end)
+  end
+
+  defp contract_fields(prefix, _no_order, emp, day) do
+    case register_in_force(prefix, emp, day) do
+      nil ->
+        %{}
+
+      row ->
+        %{
+          "contract_id" => row.field_values["contract_id"],
+          "contract_date" => row.field_values["contract_date"],
+          "contract_number" => register_number(prefix, row.record_id)
+        }
+    end
+  end
+
+  # The register row of the employee in force at `day`: state valid, start_date <= day, end_date
+  # empty or >= day. When several match, the one that started last wins, then the lower record id
+  # (a stable order, so the same input always gives the same contract).
+  defp register_in_force(prefix, emp, day) when is_binary(emp) do
+    from(r in Latest,
+      where:
+        r.entity_type == "hr_contract_register" and not r.deleted and
+          fragment("?->>'employee_id' = ?", r.field_values, ^emp)
+    )
+    |> Repo.all(prefix: prefix)
+    |> Enum.filter(&in_force?(&1.field_values, day))
+    |> Enum.sort_by(&{start_key(&1.field_values), &1.record_id}, fn {sa, ia}, {sb, ib} ->
+      if sa == sb, do: ia <= ib, else: sa > sb
+    end)
+    |> List.first()
+  end
+
+  defp register_in_force(_prefix, _emp, _day), do: nil
+
+  defp in_force?(fv, day) do
+    with "valid" <- fv["state"],
+         {:ok, start} <- stored_date(fv["start_date"]) do
+      Date.compare(start, day) != :gt and ended_after?(fv["end_date"], day)
+    else
+      _ -> false
+    end
+  end
+
+  defp ended_after?(value, _day) when value in [nil, ""], do: true
+
+  defp ended_after?(value, day) do
+    case stored_date(value) do
+      {:ok, last} -> Date.compare(last, day) != :lt
+      :error -> false
+    end
+  end
+
+  defp start_key(fv), do: fv["start_date"]
+
+  defp register_number(prefix, row_id) do
+    NumberSequences.number_for("hr_contract_register", row_id, prefix)
   end
 
   defp contract_number(prefix, contract_id) do
