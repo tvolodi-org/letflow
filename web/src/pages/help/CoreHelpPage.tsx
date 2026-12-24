@@ -3,6 +3,7 @@
 import { IntlProvider, useIntl } from 'react-intl'
 import { useParams } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { HelpTopicView } from '@/components/help/HelpTopicView'
 import { readTopic } from '@/components/help/helpTopicText'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
@@ -46,6 +47,9 @@ export default function CoreHelpPage() {
   const locale = useUiLocale()
   return (
     <IntlProvider locale={locale} defaultLocale="en" messages={coreHelpMessages[locale]}>
+      {/* T-5101: the type of the page is declared in EVERY state of the screen (the topic and the
+          not-found page both declare it). */}
+      <PageTypeDeclaration type="reading" />
       {isCoreHelpTopic(topic) ? <Topic topic={topic} withBack /> : <NotFoundPage />}
     </IntlProvider>
   )

@@ -58,7 +58,7 @@ export default function MySettingsPage() {
 
   return (
     <>
-      <PageHeader eyebrow={m.eyebrow} title={m.title} lede={m.lede} />
+      <PageHeader eyebrow={m.eyebrow} title={m.title} lede={m.lede} pageType="form" />
       <FormSection title={m.sectionTitle}>
         {prefs.isPending ? (
           <div data-testid="my-settings-loading" aria-busy="true" aria-label={m.loading}>
