@@ -1657,6 +1657,7 @@
       "an unknown registration is refused"
     ],
     "scenario": null,
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-22-ledger-negative-stock-ui.json (the negative balances screen of a throw-away tenant of the run: the administrator reads the stock register and its value, presses the action of the row, is refused with 'A reason is required.' while the reason is empty, writes the reason and switches the register to allowed - the row shows the new value, the reason and the administrator who wrote it - and switches it back to refused; the value that was stored and the audit entry the change wrote are read from the server as well)",
     "status": "implemented"
   },
   {
