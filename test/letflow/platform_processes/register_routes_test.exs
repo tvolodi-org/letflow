@@ -580,6 +580,20 @@ defmodule Letflow.PlatformProcesses.RegisterRoutesTest do
     assert tenant.tenant_type == "production"
   end
 
+  test "REQ-943 T6: POST /tenants then the persisted row carries the default country", ctx do
+    seed!(ctx)
+    slug = TenantSlugFixture.unique_slug("r943-country")
+
+    conn = post(ctx, "/api/v1/tenants", %{"slug" => slug, "display_name" => "Country"})
+    assert conn.status == 202, conn.resp_body
+
+    Enum.each(1..14, fn _ -> PlatformStepRunner.run_due(ctx.platform.schema_name) end)
+    tenant = Repo.get_by(Tenant, slug: slug)
+    assert tenant, "the create step must have stored the tenant"
+    drop_on_exit(tenant)
+    assert tenant.settings == %{"country" => "KZ"}
+  end
+
   test "T-2727 V8: a tenant_type outside the enum is a 422 before anything starts", ctx do
     seed!(ctx)
 

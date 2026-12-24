@@ -118,7 +118,11 @@ defmodule Letflow.Api.PlatformMarkerNotWritableTest do
       changeset = Tenant.create_changeset(%Tenant{}, @attrs, :disabled)
 
       assert Enum.sort(Map.keys(changeset.changes)) ==
-               Enum.sort([:slug, :display_name, :status, :idp_realm_id])
+               Enum.sort([:slug, :display_name, :status, :idp_realm_id, :settings])
+
+      # REQ-943 part 5: :settings is PUT by the changeset (the platform default country), never cast
+      # from the caller's attrs: the value does not follow @attrs.
+      assert changeset.changes.settings == %{"country" => Letflow.CountryPack.default_country()}
     end
 
     test "admin_patch_changeset casts exactly display_name and login_disclosure_mode" do

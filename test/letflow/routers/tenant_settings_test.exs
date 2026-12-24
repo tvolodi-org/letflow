@@ -849,4 +849,33 @@ defmodule Letflow.Routers.TenantSettingsTest do
       assert log =~ "Postgrex.Error"
     end
   end
+
+  describe "REQ-943 part 5 T7: the country of a created tenant" do
+    test "GET answers KZ from the stored row of a created tenant, and from the fallback of an old nil row" do
+      slug = "t5157-" <> Ecto.UUID.generate()
+
+      assert {:ok, row} =
+               Letflow.Identity.create_tenant(%{"slug" => slug, "display_name" => "T7"})
+
+      assert Repo.get!(Tenant, row.id).settings == %{"country" => "KZ"}
+
+      fixture = %{tenant_id: row.id}
+
+      resp =
+        build_conn(:get, "/", fixture, []) |> Letflow.Routers.TenantSettings.call(@settings_opts)
+
+      assert resp.status == 200
+      assert Jason.decode!(resp.resp_body)["country"] == "KZ"
+
+      # An old row (settings nil) still reads KZ through the fallback.
+      Repo.update_all(from(t in Tenant, where: t.id == ^row.id), set: [settings: nil])
+      assert Letflow.CountryPack.country_of(Repo.get!(Tenant, row.id).settings) == "KZ"
+
+      resp =
+        build_conn(:get, "/", fixture, []) |> Letflow.Routers.TenantSettings.call(@settings_opts)
+
+      assert resp.status == 200
+      assert Jason.decode!(resp.resp_body)["country"] == "KZ"
+    end
+  end
 end

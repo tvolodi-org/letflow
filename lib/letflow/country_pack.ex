@@ -52,7 +52,9 @@ defmodule Letflow.CountryPack do
 
   The tenant holds only what it chose: `settings["country"]` and `settings["leave.days_per_year"]`.
   The one reading rule: an absent or nil country reads `"KZ"`, so a tenant that does nothing new reads
-  what it read before. The working calendar of BP-PLATFORM-34 is the first table of the pack; it is not
+  what it read before. The country of a tenant created after REQ-943 part 5 is stored in its
+  settings (both create changesets of `Letflow.Identity.Tenant`); the fallback to KZ stays for a row
+  that predates it. The working calendar of BP-PLATFORM-34 is the first table of the pack; it is not
   copied into the tenant.
 
   Legal rules are rows and checks of core code, never scripts a tenant writes. No named shipped rule is
