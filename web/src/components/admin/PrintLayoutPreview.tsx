@@ -1,9 +1,13 @@
 /** PrintLayoutPreview — REQ-614: on-screen preview drawn from the layout alone.
  *
- *  Pure: no hooks, no request, no stored data. Fields and table cells show a
+ *  No request, no stored data. Fields and table cells show a
  *  placeholder `[entity_type.field_name]`. Only React text nodes are emitted.
+ *  The notices of the preview are the texts of the screen
+ *  (web/src/pages/admin/printTemplatesMessages.ts), read in the UI language.
  */
 import React from 'react'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { fillPrintTemplates, printTemplatesMessages, type PrintTemplatesMessages } from '@/pages/admin/printTemplatesMessages'
 
 type Obj = Record<string, unknown>
 
@@ -33,14 +37,17 @@ function Notice({ children }: { children: React.ReactNode }): React.ReactElement
   )
 }
 
-function renderBlock(block: unknown, index: number): React.ReactElement {
-  if (!isObj(block)) return <Notice key={index}>Unsupported block (index {index})</Notice>
+function renderBlock(block: unknown, index: number, msg: PrintTemplatesMessages): React.ReactElement {
+  const unsupported = (
+    <Notice key={index}>{fillPrintTemplates(msg.previewUnsupportedBlock, { index })}</Notice>
+  )
+  if (!isObj(block)) return unsupported
   switch (block.type) {
     case 'page':
       return <React.Fragment key={index} />
     case 'text': {
       const text = str(block.text)
-      if (text === null) return <Notice key={index}>Unsupported block (index {index})</Notice>
+      if (text === null) return unsupported
       return (
         <p key={index} data-testid="preview-text" style={{ margin: '0 0 .5rem' }}>
           {text}
@@ -52,7 +59,7 @@ function renderBlock(block: unknown, index: number): React.ReactElement {
         <div key={index} data-testid="preview-field" style={{ marginBottom: '.5rem' }}>
           {str(block.label) ?? str(block.field_name) ?? '?'}: {placeholder(block.entity_type, block.field_name)}
           {block.show_if_nonempty === true && (
-            <small data-testid="preview-hidden-marker"> (hidden when empty)</small>
+            <small data-testid="preview-hidden-marker">{msg.previewHiddenWhenEmpty}</small>
           )}
         </div>
       )
@@ -91,15 +98,16 @@ function renderBlock(block: unknown, index: number): React.ReactElement {
     case 'spacer':
       return <div key={index} data-testid="preview-spacer" aria-hidden style={{ height: `${spacerHeight(block.height_mm)}mm` }} />
     default:
-      return <Notice key={index}>Unsupported block (index {index})</Notice>
+      return unsupported
   }
 }
 
 export function PrintLayoutPreview({ layout }: { layout: unknown }): React.ReactElement {
+  const msg = printTemplatesMessages[useUiLocale()]
   if (!isObj(layout) || !Array.isArray(layout.blocks)) {
     return (
       <div data-testid="print-preview">
-        <Notice>Layout cannot be previewed: expected an object with a blocks list</Notice>
+        <Notice>{msg.previewCannotPreview}</Notice>
       </div>
     )
   }
@@ -110,7 +118,7 @@ export function PrintLayoutPreview({ layout }: { layout: unknown }): React.React
   const width = size === 'Letter' ? '216mm' : '210mm'
   return (
     <div data-testid="print-preview">
-      <div style={{ fontSize: '.75rem', color: 'var(--text-secondary)' }}>Page: {size}</div>
+      <div style={{ fontSize: '.75rem', color: 'var(--text-secondary)' }}>{fillPrintTemplates(msg.previewPage, { size })}</div>
       <div
         style={{
           width,
@@ -121,7 +129,7 @@ export function PrintLayoutPreview({ layout }: { layout: unknown }): React.React
           border: '1px solid var(--border-default)',
         }}
       >
-        {blocks.map((b, i) => renderBlock(b, i))}
+        {blocks.map((b, i) => renderBlock(b, i, msg))}
       </div>
     </div>
   )

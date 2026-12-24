@@ -49,14 +49,23 @@ describe('reason code and error mapper', () => {
   })
 
   it('maps statuses to safe text', () => {
+    // The two texts the formatter owns are the words of the screen, so the caller passes them
+    // in the UI language (T-5109); here they are the English ones.
+    const texts = { generic: 'Something went wrong. Try again.', notFound: 'Not found' }
     expect(
-      describePrintOverrideError({ status: 422, message: 'layout failed validation', details: [{ rule: 'unknown_key', path: ['blocks', 1, 'x', '_key'] }, 5] }),
+      describePrintOverrideError({ status: 422, message: 'layout failed validation', details: [{ rule: 'unknown_key', path: ['blocks', 1, 'x', '_key'] }, 5] }, texts),
     ).toEqual(['unknown_key at blocks[1].x._key'])
-    expect(describePrintOverrideError({ status: 409, details: { detail: 'second administrator' } })).toEqual(['second administrator'])
-    expect(describePrintOverrideError({ status: 404 })).toEqual(['Not found'])
-    expect(describePrintOverrideError({ status: 500, message: 'SECRET', details: { detail: 'SECRET' } })).toEqual([
+    expect(describePrintOverrideError({ status: 409, details: { detail: 'second administrator' } }, texts)).toEqual(['second administrator'])
+    expect(describePrintOverrideError({ status: 404 }, texts)).toEqual(['Not found'])
+    expect(describePrintOverrideError({ status: 500, message: 'SECRET', details: { detail: 'SECRET' } }, texts)).toEqual([
       'Something went wrong. Try again.',
     ])
-    expect(describePrintOverrideError(new Error('SECRET'))).toEqual(['Something went wrong. Try again.'])
+    expect(describePrintOverrideError(new Error('SECRET'), texts)).toEqual(['Something went wrong. Try again.'])
+  })
+
+  it('the texts of the formatter are the ones of the caller', () => {
+    const ru = { generic: 'Что-то пошло не так. Попробуйте ещё раз.', notFound: 'Не найдено' }
+    expect(describePrintOverrideError({ status: 404 }, ru)).toEqual(['Не найдено'])
+    expect(describePrintOverrideError({ status: 500 }, ru)).toEqual(['Что-то пошло не так. Попробуйте ещё раз.'])
   })
 })
