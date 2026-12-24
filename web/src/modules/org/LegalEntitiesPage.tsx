@@ -26,7 +26,7 @@ import type { EntityRecord } from '@/types/api'
 import { orgApi, type LegalEntityCreate, type LegalEntityUpdate } from './org.api'
 import { OrgIntlProvider } from './OrgIntlProvider'
 import { OrgErrorAlert, OrgTextField, fieldMarked, useOrgRows } from './OrgListShell'
-import { OrgDetail, OrgEmpty, OrgForm, OrgNoMatch, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
+import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
 import { LEGAL_ENTITY, binValid, filterNodes, isActive, textOf, reasonOf } from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
@@ -198,10 +198,15 @@ function LegalEntitiesInner() {
       search={search}
       onSearch={setSearch}
       master={
-        items.length === 0 ? (
-          <OrgEmpty canWrite={canWrite} createLabel={createLabel} onCreate={() => openPanel({ kind: 'new' })} />
-        ) : shown.length === 0 ? (
-          <OrgNoMatch query={search} onClear={() => setSearch('')} />
+        shown.length === 0 ? (
+          <OrgEmptyList
+            title={t('org.legal.empty')}
+            search={search}
+            canWrite={canWrite}
+            createLabel={createLabel}
+            onCreate={() => openPanel({ kind: 'new' })}
+            onClearSearch={() => setSearch('')}
+          />
         ) : (
           <OrgTree
             label={t('org.legal.title')}

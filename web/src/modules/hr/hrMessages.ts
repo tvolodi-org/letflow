@@ -672,6 +672,36 @@ const en: Record<string, string> = {
   'hr.hiring.contract.salaryInvalid': 'The salary is written with digits only.',
   'hr.hiring.contract.probationMonthsInvalid': 'The probation is a whole number of months.',
 
+  // -- the labour contract form of the employee card (REQ-941 part 3, SR-21; BP-HR-32) --
+  // The labels of the fields are the ones of the hiring form above; these are the texts the card form
+  // adds: its own title, the term, the working time, the number, the state and the refusals.
+  'hr.contract.card.title': 'The labour contract',
+  'hr.contract.card.save': 'Save the contract',
+  'hr.contract.card.retry': 'Try again',
+  'hr.contract.card.workingTime': 'Working time: {hours} hours a day',
+  'hr.contract.card.workingTimeUnavailable': 'The working time of the company cannot be read.',
+  'hr.contract.card.term': 'Term: {term}',
+  'hr.contract.card.term.openEnded': 'For an indefinite period',
+  'hr.contract.card.term.years': '{count, plural, one {# year} other {# years}}',
+  'hr.contract.card.term.months': '{count, plural, one {# month} other {# months}}',
+  'hr.contract.card.term.days': '{count, plural, one {# day} other {# days}}',
+  'hr.contract.card.number': 'Contract number: {number}',
+  'hr.contract.card.number.empty': 'no number yet (it comes with the first save)',
+  'hr.contract.card.state': 'State of the register row:',
+  'hr.contract.card.state.empty': 'no register row yet',
+  'hr.contract.card.state.other': 'another state',
+  'hr.contract.card.readOnly': 'This card is read-only: the contract is shown here, it is not written here.',
+  'hr.contract.card.saved': 'The contract is saved. Its number is {number}.',
+  'hr.contract.card.loadError': 'The contract of this employee cannot be read.',
+  'hr.contract.card.refusal.field': 'The server refused the value of {field}.',
+  'hr.contract.card.refusal.cardReadOnly':
+    'The card of this employee is closed: the contract is not written here.',
+  'hr.contract.card.refusal.alreadyPosted':
+    'The contract of this employee came through the hiring and is not rewritten here; go through the hiring.',
+  'hr.contract.card.refusal.notFound': 'The card of this employee is not found in this company.',
+  'hr.contract.card.refusal.forbidden': 'You have no access to the HR module.',
+  'hr.contract.card.refusal.failed': 'The contract is not saved. Try again.',
+
   // -- the tax-deduction ticks (step 4, build row B9; BP-HR-33) --
   'hr.hiring.deductions.title': 'The tax-deduction statement',
   'hr.hiring.deductions.date': 'Date of the statement',
@@ -1461,6 +1491,35 @@ const ru: Record<string, string> = {
   'hr.hiring.contract.salaryInvalid': 'Оклад пишется цифрами.',
   'hr.hiring.contract.probationMonthsInvalid': 'Испытательный срок — целое число месяцев.',
 
+  // -- форма трудового договора в карточке сотрудника (REQ-941 часть 3, SR-21; BP-HR-32) --
+  // Названия полей — из формы найма выше; здесь только тексты, которых у формы карточки нет свои.
+  'hr.contract.card.title': 'Трудовой договор',
+  'hr.contract.card.save': 'Сохранить договор',
+  'hr.contract.card.retry': 'Повторить',
+  'hr.contract.card.workingTime': 'Рабочее время: {hours} часов в день',
+  'hr.contract.card.workingTimeUnavailable': 'Не удаётся прочитать рабочее время компании.',
+  'hr.contract.card.term': 'Срок: {term}',
+  'hr.contract.card.term.openEnded': 'Бессрочно',
+  'hr.contract.card.term.years': '{count, plural, one {# год} few {# года} many {# лет} other {# года}}',
+  'hr.contract.card.term.months': '{count, plural, one {# месяц} few {# месяца} many {# месяцев} other {# месяца}}',
+  'hr.contract.card.term.days': '{count, plural, one {# день} few {# дня} many {# дней} other {# дня}}',
+  'hr.contract.card.number': 'Номер договора: {number}',
+  'hr.contract.card.number.empty': 'номера ещё нет (он появляется при первом сохранении)',
+  'hr.contract.card.state': 'Состояние строки реестра:',
+  'hr.contract.card.state.empty': 'строки реестра ещё нет',
+  'hr.contract.card.state.other': 'другое состояние',
+  'hr.contract.card.readOnly': 'Карточка доступна только для чтения: договор здесь показан, но не записывается.',
+  'hr.contract.card.saved': 'Договор сохранён. Его номер — {number}.',
+  'hr.contract.card.loadError': 'Не удаётся прочитать договор этого сотрудника.',
+  'hr.contract.card.refusal.field': 'Сервер отклонил значение поля «{field}».',
+  'hr.contract.card.refusal.cardReadOnly':
+    'Карточка этого сотрудника закрыта: договор здесь не записывается.',
+  'hr.contract.card.refusal.alreadyPosted':
+    'Договор этого сотрудника оформлен через найм и здесь не переписывается; оформите его через найм.',
+  'hr.contract.card.refusal.notFound': 'Карточка этого сотрудника не найдена в этой компании.',
+  'hr.contract.card.refusal.forbidden': 'У вас нет доступа к модулю HR.',
+  'hr.contract.card.refusal.failed': 'Договор не сохранён. Попробуйте ещё раз.',
+
   // -- заявление о налоговых вычетах (шаг 4, задача B9; BP-HR-33) --
   'hr.hiring.deductions.title': 'Заявление о налоговых вычетах',
   'hr.hiring.deductions.date': 'Дата заявления',
@@ -2245,6 +2304,35 @@ const kk: Record<string, string> = {
   'hr.hiring.contract.endDateBeforeStart': 'Шартқа басталуынан бұрын аяқталады.',
   'hr.hiring.contract.salaryInvalid': 'Ақ санмен жазылады.',
   'hr.hiring.contract.probationMonthsInvalid': 'Сынақ мерзімі — бүтін ай саны.',
+
+  // -- еңбек шартқасының үлгісі (REQ-941 бөлімі 3, SR-21; BP-HR-32) --
+  // Өрістердің атаулары жоғарғыдағы жалдау үлгісінен; мұнда тек карточка үлгісіне өз ерекшеліктері бар мәтіндер.
+  'hr.contract.card.title': 'Еңбек шарты',
+  'hr.contract.card.save': 'Шартты сақтау',
+  'hr.contract.card.retry': 'Қайталау',
+  'hr.contract.card.workingTime': 'Жұмыс уақыты: күніне {hours} сағат',
+  'hr.contract.card.workingTimeUnavailable': 'Компанияның жұмыс уақытын оқу мүмкін болмады.',
+  'hr.contract.card.term': 'Мерзім: {term}',
+  'hr.contract.card.term.openEnded': 'Мерзімсіз',
+  'hr.contract.card.term.years': '{count, plural, one {# жыл} other {# жыл}}',
+  'hr.contract.card.term.months': '{count, plural, one {# ай} other {# ай}}',
+  'hr.contract.card.term.days': '{count, plural, one {# күн} other {# күн}}',
+  'hr.contract.card.number': 'Шарт нөмірі: {number}',
+  'hr.contract.card.number.empty': 'нөмір әлі жоқ (бірінші сақтаудан кейін пайда болады)',
+  'hr.contract.card.state': 'Тізім жолының күйі:',
+  'hr.contract.card.state.empty': 'тізім жолы әлі жоқ',
+  'hr.contract.card.state.other': 'басқа күй',
+  'hr.contract.card.readOnly': 'Бұл карточка тек оқу үшін: шарт осында көрсетілген, бірақ жазылмайды.',
+  'hr.contract.card.saved': 'Шарт сақталды. Оның нөмірі — {number}.',
+  'hr.contract.card.loadError': 'Осы қызметкердің шартын оқу мүмкін болмады.',
+  'hr.contract.card.refusal.field': 'Сервер «{field}» өрісінің мәнін қабылдамады.',
+  'hr.contract.card.refusal.cardReadOnly':
+    'Осы қызметкердің карточкасы жабық: шарт мұнда жазылмайды.',
+  'hr.contract.card.refusal.alreadyPosted':
+    'Осы қызметкердің шарты жалдау арқылы жасалған және мұнда қайта жазылмайды; оны жалдау арқылы жасаңыз.',
+  'hr.contract.card.refusal.notFound': 'Осы қызметкердің карточкасы бұл компанияда табылмады.',
+  'hr.contract.card.refusal.forbidden': 'Сізде HR модуліне қолжетімділік жоқ.',
+  'hr.contract.card.refusal.failed': 'Шарт сақталмады. Қайталап көріңіз.',
 
   // -- салық шегерімдеріне өтініш (4-қадам, B9 тапсырмасы; BP-HR-33) --
   'hr.hiring.deductions.title': 'Салық шегерімдеріне өтініш',

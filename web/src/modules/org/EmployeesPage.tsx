@@ -26,7 +26,7 @@ import {
   useOrgRows,
   useUserSearch,
 } from './OrgListShell'
-import { OrgDetail, OrgEmpty, OrgForm, OrgNoMatch, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
+import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
 import {
   EMPLOYEE,
   POSITION,
@@ -251,10 +251,17 @@ function EmployeesInner() {
       master={
         <>
           <OrgUnitFilter value={unitFilter} onChange={setUnitFilter} options={unitOptions(unitRows)} />
-          {items.length === 0 ? (
-            <OrgEmpty canWrite={canWrite} createLabel={createLabel} onCreate={() => openPanel({ kind: 'new' })} />
-          ) : shown.length === 0 ? (
-            <OrgNoMatch query={search} onClear={() => setSearch('')} />
+          {shown.length === 0 ? (
+            <OrgEmptyList
+              title={t('org.employees.empty')}
+              search={search}
+              unit={unitFilter === '' ? undefined : { id: unitFilter, name: labelOf(unitRows, unitFilter, '') }}
+              canWrite={canWrite}
+              createLabel={createLabel}
+              onCreate={() => openPanel({ kind: 'new' })}
+              onClearSearch={() => setSearch('')}
+              onClearUnit={() => setUnitFilter('')}
+            />
           ) : (
             <OrgTree
               label={t('org.employees.title')}
