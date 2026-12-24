@@ -246,6 +246,8 @@ const en: Record<string, string> = {
   'hr.employees.documents.empty.text':
     'No document names this employee yet. A Chief HR Officer starts one with “New document”.',
   'hr.employees.documents.loadError': 'The documents of this employee could not be loaded.',
+  'hr.employees.documents.kindsError':
+    'The list of the document kinds could not be loaded, so no document can be started from here.',
   'hr.employees.documents.truncated': 'Only the first {count} documents are shown.',
   'hr.employees.warning.sameFullName': 'Another card of this company has the same full name.',
   'hr.employees.options.truncated':
@@ -1040,6 +1042,8 @@ const ru: Record<string, string> = {
   'hr.employees.documents.empty.text':
     'Пока нет документа, в котором назван этот сотрудник. Ответственный за HR создаёт его через «Новый документ».',
   'hr.employees.documents.loadError': 'Документы этого сотрудника не загрузились.',
+  'hr.employees.documents.kindsError':
+    'Список видов документов не загрузился, поэтому отсюда нельзя начать новый документ.',
   'hr.employees.documents.truncated': 'Показаны только первые {count} документов.',
   'hr.employees.warning.sameFullName': 'В этой компании есть другая карточка с таким же полным именем.',
   'hr.employees.options.truncated':
@@ -1824,6 +1828,8 @@ const kk: Record<string, string> = {
   'hr.employees.documents.empty.text':
     'Осы қызметкерді есімдеу құжат әлі жоқ. HR жауапкері оны «Жаңа құжат» арқылы жасайды.',
   'hr.employees.documents.loadError': 'Осы қызметкердің құжаттары жүктелмеді.',
+  'hr.employees.documents.kindsError':
+    'Құжат түрлерінің тізімі жүктелмеді, сондықтан мұннан жаңа құжат бастау мүмкін емес.',
   'hr.employees.documents.truncated': 'Тек бірінші {count} құжат көрсетілген.',
   'hr.employees.warning.sameFullName': 'Осы компанияда бірдей толық аты бар басқа карточка бар.',
   'hr.employees.options.truncated':
