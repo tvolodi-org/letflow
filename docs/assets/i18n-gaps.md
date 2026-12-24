@@ -245,3 +245,21 @@ Still English, on the page but in components not changed since 2026-11-09 (follo
 - `AttachmentPanel`: "No attachments yet." (and its other texts).
 - `InstancePinsPanel`: "No dependencies recorded for this case."
 - `CancelInstanceDialog`, `RebindPinDialog`: whole dialogs, no catalogue.
+
+## Kazakh machine drafts added by T-5107 (the Groups screen, GUI audit F31)
+
+New `kk` texts for the native check: the `groupsMessages.kk` table of the Groups screen
+(`web/src/pages/admin/groupsMessages.ts`) and the new glossary row `admin.groups`.
+
+**kk machine draft for the owner's reading:**
+- the column headers and the labels of the create form: `Атауы`, `Көрсетілетін аты`, `Сипаттама`, `Әрекеттер`;
+- the create form: `+ Жаңа топ`, `Топ жасау`;
+- the members dialog: `Мүшелерді басқару`, `Топ мүшелерін басқару`, `Ағымдағы мүшелер`,
+  `Бұл топта мүше жоқ.`, `Алып тастау`, and the sentence of the cut member list
+  (`Бұл топта 50-ден астам мүше бар. Төменде тек бірінші 50 көрсетілген — кейбір мүшелер көрінбеуі мүмкін.`);
+- the row button that opens the members dialog: `Топ құрамы` (its own text, not the title of the dialog:
+  at 390 px the button of a row must fit the card of the group — GUI audit F31);
+- the delete dialog: `Топты жою`, `Топты жою?` and the sentence of the group name
+  (`{name} топын тек бос болғанда ғана жоюға болады. Бұл әрекетті кері қайтару мүмкін емес.`);
+- the two fallbacks of the screen: `Атаусыз топ` (the group without a name), `Топ табылмады.` (the empty list);
+- the glossary row `admin.groups`: `Топтар` (the plural of `admin.group`; the title of the screen).
