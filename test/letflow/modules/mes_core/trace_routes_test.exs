@@ -64,7 +64,7 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
     holder_b = TokenMintFixture.role_holder!(other.b.schema_name, ["TENANT_ADMIN"])
     ctx_b = Map.merge(ctx, %{schema: other.b.schema_name, tok_a: other.tok_b, holder: holder_b})
     b = company!(ctx_b, other.mb)
-    %{ctx: ctx, a: a, b: b}
+    %{ctx: ctx, a: a, b: Map.put(b, :tenant_id, other.b.tenant.id)}
   end
 
   defp call(method, path, token, extra \\ []) do
@@ -185,7 +185,6 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
       chain!(a)
       body = ok!(forward(a, a.m.lot))
       causes = Enum.map(body["movements"], & &1["cause"])
-      assert "receipt" in causes or "issue" in causes or "batch_consume" in causes
       assert "batch_consume" in causes
 
       consume = Enum.find(body["movements"], &(&1["cause"] == "batch_consume"))
@@ -194,7 +193,11 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
       assert consume["uom_id"] == a.m.uom and consume["location_id"] == a.m.location
 
       other = Enum.reject(body["movements"], &(&1["cause"] in ["batch_consume", "batch_produce"]))
-      assert other != [] and Enum.all?(other, &is_nil(&1["batch"]))
+      assert [issue] = other
+      assert issue["cause"] == "receipt"
+      assert Decimal.equal?(Decimal.new(issue["quantity"]), 10)
+      assert issue["uom_id"] == a.m.uom and issue["location_id"] == a.m.location
+      assert issue["batch"] == nil
 
       # a lot made by a batch: the produce leg names the batch
       %{mid: mid} = chain_ids(a)
@@ -281,8 +284,8 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
       refute text =~ a.m.lot
       refute text =~ a.batch
 
-      # StockRead is not held: an API token is not a sign-in principal, so the ledger authorization
-      # refuses it and the answer is the same 404 (MesTraceRead alone is not enough)
+      # the ledger authorization refuses an API token (it is not a sign-in principal, the stock read
+      # needs one) and the answer is the same uniform 404, although the token holds MesTraceRead
       tenant = ctx.a.tenant
 
       user =
@@ -290,8 +293,68 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
 
       token_headers = [{"x-tenant-slug", tenant.slug}]
       refused = call(:get, "/trace/backward/#{a.m.lot}", user.plaintext, token_headers)
-      assert refused.status in [403, 404], refused.resp_body
-      if refused.status == 404, do: assert(Map.delete(body_of(refused), "trace_id") == uniform)
+      assert refused.status == 404, refused.resp_body
+      assert Map.delete(body_of(refused), "trace_id") == uniform
+    end
+  end
+
+  # REQ-932 AC5: the scope of a narrowed reader reaches the legs. The value is the real shared-access
+  # authorization of the tenant with its scope replaced by a node list (the scope column is the stock
+  # registration's own).
+  describe "T8 scope" do
+    setup :world!
+
+    defp scoped(c, ids) do
+      {:ok, auth} = Letflow.Ledger.authorize_shared_access(c.schema, c.tenant_id, "stock")
+      %{auth | scope: {:nodes, ids}}
+    end
+
+    defp units(c, cause) do
+      %{rows: rows} =
+        Repo.query!(
+          ~s|SELECT DISTINCT l.k3 FROM "#{c.schema}".ledger_leg l JOIN "#{c.schema}".ledger_entry e ON e.posting_seq = l.posting_seq AND e.ledger_id = l.ledger_id WHERE e.cause = $1|,
+          [cause]
+        )
+
+      List.flatten(rows)
+    end
+
+    test "T8 only the legs of the reader's org units are in the answer; hidden legs are absent",
+         %{a: a, ctx: ctx} do
+      %{mid: mid, fin: fin} = chain!(a)
+      a = Map.put(a, :tenant_id, ctx.a.tenant.id)
+      [unit] = units(a, "batch_consume")
+      assert is_binary(unit) and unit != ""
+      assert units(a, "batch_produce") == [unit]
+
+      {:ok, in_fwd} = Letflow.Modules.MesCore.Trace.forward(a.schema, scoped(a, [unit]), mid)
+      assert Enum.map(in_fwd["movements"], & &1["cause"]) == ["batch_produce", "batch_consume"]
+
+      {:ok, in_bwd} = Letflow.Modules.MesCore.Trace.backward(a.schema, scoped(a, [unit]), fin)
+      assert [%{"consumed" => [%{"lot_id" => ^mid}]}] = in_bwd["chain"]
+
+      # the same lots for a reader of another unit: no leg, so no chain, no consumed line, no movement
+      other = scoped(a, [Ecto.UUID.generate()])
+
+      assert {:ok, %{"chain" => []}} =
+               Letflow.Modules.MesCore.Trace.backward(a.schema, other, fin)
+
+      assert {:ok, %{"movements" => []}} =
+               Letflow.Modules.MesCore.Trace.forward(a.schema, other, mid)
+
+      assert {:ok, %{"movements" => []}} =
+               Letflow.Modules.MesCore.Trace.forward(a.schema, other, a.m.lot)
+
+      # one unit sees the consume legs of the batch but the produce legs are of another unit
+      # (a chain whose produce leg is hidden is empty; the consumed list needs the batch from a visible produce)
+      assert {:ok, %{"chain" => []}} =
+               Letflow.Modules.MesCore.Trace.backward(a.schema, scoped(a, []), fin)
+
+      # a scoped value without a scope column sees nothing
+      nocol = %{scoped(a, [unit]) | scope_col: nil}
+
+      assert {:ok, %{"movements" => []}} =
+               Letflow.Modules.MesCore.Trace.forward(a.schema, nocol, mid)
     end
   end
 
@@ -319,7 +382,7 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
       crafted =
         conn(
           :get,
-          "#{@base}/trace/backward/#{fin}?tenant_id=#{b.m.lot}&lot_id=#{b.m.lot}&prefix=#{b.schema}"
+          "#{@base}/trace/backward/#{fin}?tenant_id=#{b.tenant_id}&lot_id=#{b.m.lot}&prefix=#{b.schema}"
         )
         |> put_req_header("authorization", "Bearer " <> a.tok_a)
         |> then(&Letflow.Router.call(&1, Letflow.Router.init([])))
@@ -352,7 +415,7 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
             {"x-tenant-slug", "no-such-company-5075"}
           ])
 
-        assert conn.status in [401, 404], conn.resp_body
+        assert conn.status == 401, conn.resp_body
       end
 
       # an API token without the permission is refused

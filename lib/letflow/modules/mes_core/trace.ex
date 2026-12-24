@@ -8,10 +8,16 @@ defmodule Letflow.Modules.MesCore.Trace do
   reversal in `reverses_entry_id`. The read is an Ecto query on the tenant prefix of the `Authorized` value
   (`Letflow.Ledger.authorize/3`, the stock registration, purpose `:read`) with typed binds only: the module
   names no tenant id and builds no schema name as text (INV-1, INV-6, INV-7). A scoped reader's scope
-  condition is applied to the legs, so a leg of another unit never leaves the database.
+  condition is applied to the legs, so a leg of another unit never leaves the database. The consume and
+  produce postings set the `org_unit` slot from the location of the line (`BatchMovements`), so a reader
+  narrowed to other units gets an empty chain, no consumed line and no movement of those batches; a reader
+  with a scope but no scope column sees nothing.
 
   An entry that has a later reversal, and a reversal entry itself, is left out of both answers. One level
   of production only: a consumed lot that a batch made carries that batch, the chain is not followed deeper.
+  Quantities: `forward/3` carries the signed leg quantity (a consume is negative); `backward/3` carries, per
+  consumed lot and unit, the summed magnitude (the sum of the absolute leg quantities), a deliberate reading
+  of "how much went into the batch".
   The answers carry no cursor and no limit (the cap is an open item, plan section 13 item 5).
 
   * `backward/3`: `%{"lot" => lot, "chain" => [%{"batch" => batch, "consumed" => [line]}]}`; a lot that was
