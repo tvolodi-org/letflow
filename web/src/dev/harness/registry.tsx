@@ -187,6 +187,7 @@ import { hrLeaveScreens } from './fixtures/hrLeave'
 import { hrCalendarScreens } from './fixtures/hrCalendar'
 import { maintenanceMetersScreens } from './fixtures/maintenanceMeters'
 import { pageTypeColumnScreens } from './fixtures/pageTypeColumns'
+import { corePageTypeScreens } from './fixtures/corePageTypes'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -576,6 +577,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...maintenanceMetersScreens,
     ...printPreviewScreens,
     ...pageTypeColumnScreens,
+    ...corePageTypeScreens,
     orgEmployeesSearch,
     orgEmployeesNoMatch,
     ...webhooksScreens,

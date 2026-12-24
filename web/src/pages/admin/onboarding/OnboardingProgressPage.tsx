@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useLocation } from 'react-router-dom'
 import { useAccess, AccessPending } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import {
   getOnboarding,
   type OnboardingFormValues,
@@ -106,9 +107,21 @@ export default function OnboardingProgressPage() {
   }, [onboardingId])
 
   // Role guard — after all hooks
-  if (!access.isReady) return <AccessPending access={access} />
+  // T-5101: the type of the page is declared in EVERY state of the screen (this page has no header of its own).
+  if (!access.isReady)
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <AccessPending access={access} />
+      </>
+    )
   if (!access.canManageTenants) {
-    return <Navigate to="/instances" replace />
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <Navigate to="/instances" replace />
+      </>
+    )
   }
 
   function handleRetry() {
@@ -117,6 +130,7 @@ export default function OnboardingProgressPage() {
 
   return (
     <div style={{ padding: '2rem', maxWidth: '520px' }}>
+      <PageTypeDeclaration type="form" />
       <h2 style={{ margin: '0 0 1.5rem 0' }}>Onboarding in Progress</h2>
 
       {!errorBanner && (

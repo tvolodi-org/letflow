@@ -1,9 +1,10 @@
 defmodule Letflow.Modules.MesCore.Router do
   @moduledoc """
-  MES M2 (REQ-926, version 0.6.0), M3 (REQ-927, version 0.7.0) and M4b (REQ-929, version 0.9.0): the
-  recipe, work order, batch record and batch movement routes of module `mes_core`, mounted by `Letflow.Routers.Modules` at
-  `/api/v1/modules/mes_core`. A thin layer over the writers of `Letflow.Modules.MesCore.Recipes` and
-  `Letflow.Modules.MesCore.WorkOrders`, which are called unchanged.
+  MES M2 (REQ-926, version 0.6.0), M3 (REQ-927, version 0.7.0), M4b (REQ-929, version 0.9.0) and M6 part 1
+  (REQ-931, version 0.10.0): the recipe, work order, batch record, batch movement and QC sample routes of
+  module `mes_core`, mounted by `Letflow.Routers.Modules` at `/api/v1/modules/mes_core`. A thin layer over
+  the writers of `Letflow.Modules.MesCore.Recipes`, `Letflow.Modules.MesCore.WorkOrders` and
+  `Letflow.Modules.MesCore.Qc`, which are called unchanged.
 
   | Route | Permission | Delegate | Ok |
   |---|---|---|---|
@@ -22,6 +23,16 @@ defmodule Letflow.Modules.MesCore.Router do
   | `POST /work-orders/:id/consume` (`lines`: `lot_id`, `location_id`, `quantity`, optional `uom_id`, `responsible_id`) | `MesBatchPost` | `BatchMovements.consume/4` | 200 |
   | `POST /work-orders/:id/produce` (`lot_code`, `location_id`, `quantity`, optional `responsible_id`) | `MesBatchPost` | `BatchMovements.produce/4` | 200 |
   | `GET /work-orders/:id/batch-movements` | `MesWorkOrderRead` | `BatchMovements.movements/3` | 200 `items` |
+  | `POST /batches/:batch_id/samples` (no body field) | `MesQcManage` | `Qc.draw_sample/4` | 201 |
+  | `POST /samples/:sample_id/results` (`parameter`, `value`, optional `limit_min`, `limit_max`, `unit`) | `MesQcManage` | `Qc.add_result/4` | 201 |
+  | `GET /batches/:batch_id/samples` | `MesQcRead` | the batch's samples, each with its `lines` | 200 `items` |
+  | `GET /samples/:sample_id` | `MesQcRead` | sample and its `lines` | 200 |
+
+  QC (M6 part 1): no route decides a sample or writes a lot. `sample_no`, `status`, `drawn_by`, `line_no`
+  and `in_limits` are set by the writer only. 409: `order_not_sampleable`, `sample_decided`. 422:
+  `parameter_invalid`, `value_invalid`, `unit_invalid`, `limit_invalid` (field `limit_min`, also when
+  `limit_max` is the bad one: the writer gives one reason for both). A batch or sample id of another
+  type or company, malformed or unknown, is the uniform 404.
 
   Movements (M4b): the server fixes the cause, the sign, the related document, the org unit, the mark
   and the lot status; a body key outside the route's list (those included) is 422 `field_not_allowed`.
@@ -60,6 +71,7 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Api.Error
   alias Letflow.Api.Response
   alias Letflow.Modules.MesCore.BatchMovements
+  alias Letflow.Modules.MesCore.Qc
   alias Letflow.Modules.MesCore.Recipes
   alias Letflow.Modules.MesCore.WorkOrders
   alias Letflow.Modules.ReadApi
@@ -70,6 +82,8 @@ defmodule Letflow.Modules.MesCore.Router do
   @line "mes_recipe_line"
   @order "mes_work_order"
   @batch "mes_batch_record"
+  @sample "mes_qc_sample"
+  @result "mes_qc_result"
   @max_key 200
 
   @not_found [
@@ -79,6 +93,8 @@ defmodule Letflow.Modules.MesCore.Router do
     :lot_not_found,
     :location_not_found,
     :responsible_not_found,
+    :batch_not_found,
+    :sample_not_found,
     :not_found
   ]
   @conflict [
@@ -92,6 +108,8 @@ defmodule Letflow.Modules.MesCore.Router do
     :order_not_in_progress,
     :lot_code_taken,
     :item_inactive,
+    :order_not_sampleable,
+    :sample_decided,
     :definition_not_active,
     :idempotency_key_reuse
   ]
@@ -108,7 +126,11 @@ defmodule Letflow.Modules.MesCore.Router do
     lines_invalid: "lines",
     item_not_in_recipe: "lines",
     unit_mismatch: "uom_id",
-    location_not_linked: "location_id"
+    location_not_linked: "location_id",
+    parameter_invalid: "parameter",
+    value_invalid: "value",
+    unit_invalid: "unit",
+    limit_invalid: "limit_min"
   }
 
   authz_post "/recipes", :MesRecipeManage do
@@ -230,6 +252,51 @@ defmodule Letflow.Modules.MesCore.Router do
     end
   end
 
+  authz_post "/batches/:batch_id/samples", :MesQcManage do
+    write(conn, [], 201, fn prefix, body, opts ->
+      Qc.draw_sample(prefix, conn.params["batch_id"], body, opts)
+    end)
+  end
+
+  # Only the keys are checked here: the writer refuses a value that is not text with its own reason.
+  authz_post "/samples/:sample_id/results", :MesQcManage do
+    keys = ["parameter", "value", "limit_min", "limit_max", "unit"]
+
+    write(conn, &check_keys(&1, keys), 201, fn prefix, body, opts ->
+      Qc.add_result(prefix, conn.params["sample_id"], body, opts)
+    end)
+  end
+
+  authz_get "/batches/:batch_id/samples", :MesQcRead do
+    prefix = prefix!(conn)
+
+    case Recipes.fetch(prefix, conn.params["batch_id"], @batch, :batch_not_found) do
+      {:ok, bid} ->
+        items =
+          prefix
+          |> Recipes.rows(@sample, "batch_record_id", bid)
+          |> as_records("sample_no")
+          |> Enum.map(&with_lines(prefix, &1))
+
+        Response.ok(conn, %{"items" => items})
+
+      {:error, _} ->
+        Response.not_found(conn)
+    end
+  end
+
+  authz_get "/samples/:sample_id", :MesQcRead do
+    prefix = prefix!(conn)
+
+    with {:ok, sid} <-
+           Recipes.fetch(prefix, conn.params["sample_id"], @sample, :sample_not_found),
+         {:ok, sample} <- ReadApi.lookup(prefix, sid, [@sample]) do
+      Response.ok(conn, with_lines(prefix, sample))
+    else
+      _ -> Response.not_found(conn)
+    end
+  end
+
   authz_unmatched(:ordinary)
 
   # -- request plumbing ----------------------------------------------------------------------------
@@ -335,6 +402,11 @@ defmodule Letflow.Modules.MesCore.Router do
       {:ok, _other_recipe} -> {:error, :version_not_found}
       {:error, _} = error -> error
     end
+  end
+
+  defp with_lines(prefix, %{"record_id" => sid} = sample) do
+    lines = prefix |> Recipes.rows(@result, "sample_id", sid) |> as_records("line_no")
+    Map.put(sample, "lines", lines)
   end
 
   defp as_records(rows, order_key) do

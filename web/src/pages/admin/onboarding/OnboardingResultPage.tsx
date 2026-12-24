@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams, useLocation, Link } from 'react-router-dom'
 import { useAccess, AccessPending } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import {
   bindRealm,
   fieldErrorConstraint,
@@ -102,9 +103,21 @@ export default function OnboardingResultPage() {
   }, [])
 
   // Role guard — after all hooks
-  if (!access.isReady) return <AccessPending access={access} />
+  // T-5101: the type of the page is declared in EVERY state of the screen (this page has no header of its own).
+  if (!access.isReady)
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <AccessPending access={access} />
+      </>
+    )
   if (!access.canManageTenants) {
-    return <Navigate to="/instances" replace />
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <Navigate to="/instances" replace />
+      </>
+    )
   }
 
   // ── Render ───────────────────────────────────────────────────────────────────
@@ -112,6 +125,7 @@ export default function OnboardingResultPage() {
   if (view.phase === 'loading') {
     return (
       <div style={{ padding: '2rem', color: 'var(--text-secondary)' }}>
+        <PageTypeDeclaration type="form" />
         Restoring onboarding state…
       </div>
     )
@@ -120,6 +134,7 @@ export default function OnboardingResultPage() {
   if (view.phase === 'restore-failed') {
     return (
       <div style={{ padding: '2rem', maxWidth: '520px' }}>
+        <PageTypeDeclaration type="form" />
         <h2 style={{ margin: '0 0 1rem 0' }}>Could not restore onboarding state</h2>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
           The onboarding record for this page could not be retrieved. The URL may be invalid.
@@ -148,12 +163,15 @@ export default function OnboardingResultPage() {
 
   // phase === 'completed'
   return (
-    <CompletedView
-      record={view.record}
-      fallbackId={onboardingId}
-      onBack={() => navigate('/admin/users')}
-      onRecordChange={(next) => setView({ phase: 'completed', record: next })}
-    />
+    <>
+      <PageTypeDeclaration type="form" />
+      <CompletedView
+        record={view.record}
+        fallbackId={onboardingId}
+        onBack={() => navigate('/admin/users')}
+        onRecordChange={(next) => setView({ phase: 'completed', record: next })}
+      />
+    </>
   )
 }
 
