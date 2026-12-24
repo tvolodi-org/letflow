@@ -206,19 +206,44 @@ defmodule Letflow.Modules.Hr.Hiring do
              do: {:ok, record.record_id}
 
       row ->
-        attrs = %{
-          entity_type: @contract,
-          record_id: row.record_id,
-          field_values: values,
-          actor_id: actor,
-          idempotency_key: "hr-contract:" <> Ecto.UUID.generate()
-        }
+        if same_contract?(row.field_values, values) do
+          {:ok, row.record_id}
+        else
+          attrs = %{
+            entity_type: @contract,
+            record_id: row.record_id,
+            field_values: values,
+            actor_id: actor,
+            idempotency_key: "hr-contract:" <> Ecto.UUID.generate()
+          }
 
-        # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
-        with {:ok, %{record: record}} <- Records.update_record(attrs, prefix, owner()),
-             do: {:ok, record.record_id}
+          # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+          with {:ok, %{record: record}} <- Records.update_record(attrs, prefix, owner()),
+               do: {:ok, record.record_id}
+        end
     end
   end
+
+  # A save of the same data writes nothing (no second event of the record): the stored document and the
+  # new values hold the same non-empty keys with the same values (an amount compares as a number).
+  defp same_contract?(stored, values) do
+    keys = Enum.uniq(Map.keys(stored) ++ Map.keys(values))
+
+    Enum.all?(keys, fn key ->
+      norm_value(Map.get(stored, key)) == norm_value(Map.get(values, key))
+    end)
+  end
+
+  defp norm_value(v) when is_number(v), do: Decimal.new("#{v}") |> Decimal.normalize()
+
+  defp norm_value(v) when is_binary(v) do
+    case Decimal.parse(v) do
+      {d, ""} -> Decimal.normalize(d)
+      _ -> v
+    end
+  end
+
+  defp norm_value(v), do: v
 
   @doc """
   Approves the labour contract `id` and posts it to the contract register (T-4836, the gap analysis
@@ -438,7 +463,12 @@ defmodule Letflow.Modules.Hr.Hiring do
 
   # The probation of the card follows the order: its end date is copied at approval, and both the
   # date and the "passed" mark go when the order is cancelled.
-  defp set_status(prefix, card, status, probation_end, actor) do
+  @doc false
+  # Public for `Letflow.Modules.Hr.ContractForm` (REQ-941 part 2): the card form moves the card the
+  # same way the approval of a hiring order does.
+  @spec set_status(String.t(), map(), String.t(), String.t() | nil, Ecto.UUID.t()) ::
+          {:ok, term()} | {:error, term()}
+  def set_status(prefix, card, status, probation_end, actor) do
     fv =
       card
       |> Map.drop(

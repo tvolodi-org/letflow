@@ -390,6 +390,8 @@ The Chief HR Officer fills the contract form, approves it and prints it (H3). PA
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `contract form (built: web/src/modules/hr/HrHiringPage.tsx, the panel of the hiring)`, call `POST /api/v1/modules/hr/hirings/:id/steps/contract/complete`, `POST /api/v1/modules/hr/contracts/:id/approve`, function `contract number (sequence, period none)`, `validation rules of h3-hiring.md section 3`, `contract register posting at approval`, `print hr_contract`
    Result: built (B9): the contract of the card is written and the step of the hiring is done with it; built (T-4836): the approval gives the contract number and posts the register row; built (T-4837): the approve button on the hiring panel (P-13)
+2. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the screen is part 4 of REQ-941, not built`, call `GET /api/v1/modules/hr/employees/:id/contracts`, `POST /api/v1/modules/hr/employees/:id/contracts`, function `contract of the card, its register row, the assignment row and one audit line in one transaction`
+   Result: the route is built, the screen is not
 
 **Refusals.**
 

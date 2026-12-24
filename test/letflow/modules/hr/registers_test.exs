@@ -93,6 +93,22 @@ defmodule Letflow.Modules.Hr.RegistersTest do
     assert row["state"] == "valid"
   end
 
+  # REQ-941 part 2: the answer carries the term columns of the row; a row with none keeps them nil.
+  test "T4 the contract register row carries the term columns, nil when it has none",
+       %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+    contract!(a.schema_name, card, org)
+
+    row = hr_call(a, :get, "/registers/contracts", o) |> body_of() |> Map.fetch!("items") |> hd()
+
+    for key <- ~w(position_id unit_id salary probation_months probation_from probation_to
+                  probation_reason work_place source) do
+      assert Map.has_key?(row, key), key
+      assert row[key] == nil
+    end
+  end
+
   # T3 (REQ-941 part 1): a row opened from the card has no opening order.
   test "T3 an assignment row with no opening order is accepted and read", %{a: a, o: o} do
     org = org!(a.schema_name)
