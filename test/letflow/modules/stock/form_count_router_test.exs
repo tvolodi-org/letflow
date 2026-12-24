@@ -13,9 +13,11 @@ defmodule Letflow.Modules.Stock.FormCountRouterTest do
   use Letflow.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
+  import Letflow.DocumentSqlFixture, only: [exec!: 2, table: 2]
   import Plug.Conn
 
   alias Letflow.CountsFixture, as: F
+  alias Letflow.Documents.PrintHeaders
   alias Letflow.Identity.User
   alias Letflow.Entities.Records
   alias Letflow.ModuleConnCase, as: M
@@ -26,6 +28,7 @@ defmodule Letflow.Modules.Stock.FormCountRouterTest do
   alias Letflow.Support.RoleScopeGrantsFixture, as: RSG
 
   @docx "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  @fallback "document.official_form_template_fallback"
 
   setup do
     ctx = S.setup_oidc!([:a, :b, :s])
@@ -152,6 +155,17 @@ defmodule Letflow.Modules.Stock.FormCountRouterTest do
 
   defp header(conn, name), do: conn |> get_resp_header(name) |> List.first()
 
+  # The fallback rows of the tenant: the actor of the print and the copy it fell back from.
+  defp fallback_rows(schema) do
+    %{rows: rows} =
+      exec!(
+        "SELECT actor_id::text, resource_id FROM #{table(schema, "audit_entries")} WHERE action = $1 ORDER BY timestamp, id",
+        [@fallback]
+      )
+
+    Enum.map(rows, fn [actor, id] -> {actor, id} end)
+  end
+
   describe "R1 Inv-18, R2 Inv-10: both formats, both languages" do
     test "the matrix", ctx do
       x = world!(ctx, :a)
@@ -214,6 +228,9 @@ defmodule Letflow.Modules.Stock.FormCountRouterTest do
       # Inv-18: no invented sums; the account columns stay empty
       inv18 = form(id, "differences", "inv18", x.chair_tok, "&format=docx")
       assert docx_text(inv18) =~ "Итого"
+      # the headers of an official form (REQ-943): the tenant has no own copy
+      assert header(inv18, PrintHeaders.layout_header()) == "standard"
+      assert header(inv18, PrintHeaders.own_header()) == "none"
     end
   end
 
@@ -375,19 +392,37 @@ defmodule Letflow.Modules.Stock.FormCountRouterTest do
   end
 
   describe "T-1985 R6 company template" do
-    test "an outdated active inv10 template prints the standard layout and the PDF still prints",
+    test "an outdated active inv10 template answers the standard bytes and the fallback headers; the audit keeps one row a day",
          ctx do
       x = world!(ctx, :a)
       id = ready!(x)
-      standard = form(id, "sheet", "inv10", x.chair_tok, "&format=docx&lang=ru")
-      assert standard.status == 200, standard.resp_body
+      no_copy = form(id, "sheet", "inv10", x.chair_tok, "&format=docx&lang=ru")
+      assert no_copy.status == 200, no_copy.resp_body
+      assert header(no_copy, PrintHeaders.layout_header()) == "standard"
+      assert header(no_copy, PrintHeaders.own_header()) == "none"
+      assert fallback_rows(x.s) == []
 
       Letflow.CompanyTemplateFixture.outdated!(x.s, x.t.tenant_id, "inv10", "ru")
 
       conn = form(id, "sheet", "inv10", x.chair_tok, "&format=docx&lang=ru")
       assert conn.status == 200, conn.resp_body
-      assert conn.resp_body == standard.resp_body
-      assert form(id, "sheet", "inv10", x.chair_tok, "&format=pdf&lang=ru").status == 200
+      assert conn.resp_body == no_copy.resp_body
+      assert header(conn, PrintHeaders.layout_header()) == "standard-fallback"
+      assert header(conn, PrintHeaders.own_header()) == "outdated"
+
+      assert [{actor, _template}] = fallback_rows(x.s)
+      assert actor == conn.assigns.auth_context.user_id
+
+      # a second print on the same day adds no row
+      again = form(id, "sheet", "inv10", x.chair_tok, "&format=docx&lang=ru")
+      assert again.status == 200, again.resp_body
+      assert [{_actor, _template}] = fallback_rows(x.s)
+
+      # the PDF still prints; the copy is outdated but its bytes are never used
+      pdf = form(id, "sheet", "inv10", x.chair_tok, "&format=pdf&lang=ru")
+      assert pdf.status == 200, pdf.resp_body
+      assert header(pdf, PrintHeaders.layout_header()) == "standard"
+      assert header(pdf, PrintHeaders.own_header()) == "outdated"
     end
   end
 end
