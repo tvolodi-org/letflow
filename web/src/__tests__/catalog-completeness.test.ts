@@ -142,6 +142,8 @@ import { feedbackMessages } from '@/components/ui/feedbackMessages'
 import { usersMessages } from '@/pages/admin/usersMessages'
 import { passwordResetMessages } from '@/pages/admin/passwordResetMessages'
 import { groupsMessages } from '@/pages/admin/groupsMessages'
+import { entityListBrowserMessages } from '@/pages/entities/entityListBrowserMessages'
+import { solutionPackUpdateMessages } from '@/pages/solution-packs/solutionPackUpdateMessages'
 import { appearanceSettingsMessages } from '@/pages/admin/appearanceSettingsMessages'
 import { webhooksMessages } from '@/pages/dlq/webhooksMessages'
 import { tokensMessages } from '@/pages/admin/tokensMessages'
@@ -695,6 +697,8 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     ['users', usersMessages],
     ['signIn', signInMessages],
     ['groups', groupsMessages],
+    ['entityListBrowser', entityListBrowserMessages],
+    ['solutionPackUpdate', solutionPackUpdateMessages],
     ['appearanceSettings', appearanceSettingsMessages],
     ['webhooks', webhooksMessages],
     ['tokens', tokensMessages],
@@ -799,6 +803,8 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['users', usersMessages],
       ['signIn', signInMessages],
       ['groups', groupsMessages],
+      ['entityListBrowser', entityListBrowserMessages],
+      ['solutionPackUpdate', solutionPackUpdateMessages],
       ['webhooks', webhooksMessages],
       ['tokens', tokensMessages],
       ['customRoles', customRoleMessages],

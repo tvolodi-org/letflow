@@ -12,6 +12,7 @@ import { Navigate, useLocation, useParams } from 'react-router-dom'
 import { P, useAccess, AccessPending } from '@/auth/access'
 import { useAuth } from '@/auth/AuthContext'
 import { EntitiesIntlProvider } from '@/i18n/EntitiesIntlProvider'
+import { useSolutionPackUpdateTexts } from './solutionPackUpdateMessages'
 import { PageLayout } from '@/components/ui/PageLayout'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { classifyError, type RendererState } from '@/utils/classifyError'
@@ -39,6 +40,9 @@ interface ResolutionDraft {
 
 function SolutionPackUpdateReviewPageInner(): React.ReactElement {
   const intl = useIntl()
+  // T-5193: the texts of the screen in the UI language (the words of the overrides report stay
+  // in the shared catalogue and keep coming through the intl provider).
+  const t = useSolutionPackUpdateTexts()
   const { packId } = useParams<{ packId: string }>()
   const location = useLocation()
   const { session } = useAuth()
@@ -102,9 +106,9 @@ function SolutionPackUpdateReviewPageInner(): React.ReactElement {
 
   if (!navState) {
     return (
-      <PageLayout title="Review pack update">
+      <PageLayout title={t.reviewTitle}>
         <div data-testid="solution-pack-review-empty-state" style={{ fontSize: '.9rem', color: 'var(--text-secondary)' }}>
-          Start a new review from the pack list.
+          {t.reviewEmpty}
         </div>
       </PageLayout>
     )
@@ -178,7 +182,7 @@ function SolutionPackUpdateReviewPageInner(): React.ReactElement {
   }
 
   return (
-    <PageLayout title="Review pack update">
+    <PageLayout title={t.reviewTitle}>
       <QueryStateBoundary state={state} onRetry={() => { void reviewQuery.refetch() }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <UpdateReviewGroupList
