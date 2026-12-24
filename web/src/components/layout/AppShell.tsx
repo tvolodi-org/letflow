@@ -17,8 +17,8 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { useUiMessages } from '@/components/ui/uiMessages'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
-import { UI_LOCALES, UI_LOCALE_LABELS, useUiLocale, useUiLocaleStore } from '@/i18n/uiLocaleStore'
-import { navLabel, navMessages } from './navMessages'
+import { UI_LOCALES, UI_LOCALE_LABELS, useUiLocale, useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
+import { navLabel, navMessages, type NavAdminGroupId } from './navMessages'
 import { mySettingsMessages } from '@/pages/me/mySettingsMessages'
 import { myProblemReportsMessages } from '@/pages/me/myProblemReportsMessages'
 import { TenantSwitcher } from '@/auth/TenantSwitcher'
@@ -28,7 +28,7 @@ import { useBranding } from '@/theming/BrandingContext'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
 import { getImportTypesFor } from '@/modules/registry'
 import { moduleMenuGroups, moduleMenuItems, useMenu } from '@/hooks/useMenu'
-import { buildNavTree, NavTree } from './NavTree'
+import { buildNavTree, NavTree, type NavGroupRecord } from './NavTree'
 import { NavSearch, moveBetweenLinks } from './NavSearch'
 import { countNavItems, narrowNavTree } from './navSearch'
 import { useLayoutPrefs } from '@/hooks/useLayoutPrefs'
@@ -79,31 +79,43 @@ export const NAV_ITEMS: NavItem[] = [
   // is Platform and the platform tenant is needed (no server change).
   { to: '/promotions', group: 'platform', label: 'Promotion Reviews', permission: P.PromotionsRead, platformOnly: true },
   { to: '/dlq', group: 'platform', label: 'DLQ', permission: P.DlqOperate, platformOnly: true },
-  { to: '/webhooks', group: 'tenantAdmin', label: 'Webhooks', permission: P.WebhooksManage },
-  { to: '/admin/users', group: 'tenantAdmin', label: 'Users', permission: P.UsersGroupsRolesManage },
-  { to: '/admin/groups', group: 'tenantAdmin', label: 'Groups', permission: P.UsersGroupsRolesManage },
-  { to: '/admin/tokens', group: 'tenantAdmin', label: 'Tokens', permission: P.TokensManage },
-  { to: '/admin/audit', group: 'tenantAdmin', label: 'Audit', permission: P.AuditRead },
-  { to: '/admin/process-metrics', group: 'tenantAdmin', label: 'Process metrics', permission: P.AuditRead },
-  { to: '/admin/print-templates', group: 'tenantAdmin', label: 'Print Templates', permission: P.DocumentPrintTemplatesManage },
-  { to: '/admin/notification-templates', group: 'tenantAdmin', label: 'Notification templates', permission: P.NotificationTemplatesManage },
-  { to: '/admin/official-forms', group: 'tenantAdmin', label: 'Official forms', permission: P.OfficialFormTemplatesManage },
-  { to: '/admin/currencies', group: 'tenantAdmin', label: 'Currencies', permission: P.CurrenciesManage },
-  { to: '/admin/integration-mappings', group: 'tenantAdmin', label: 'Integration mappings', permission: P.IntegrationMappingsManage },
-  { to: '/admin/approval-rules', group: 'tenantAdmin', label: 'Approval rules', permission: P.ApprovalRulesManage },
-  { to: '/admin/approval-routes', group: 'tenantAdmin', label: 'Approval routes', permission: P.ApprovalRoutesManage },
-  { to: '/admin/scheduled-jobs', group: 'tenantAdmin', label: 'Scheduled jobs', permission: P.ScheduledJobsManage },
-  { to: '/admin/ledger-settings', group: 'tenantAdmin', label: 'Negative balances', permission: P.LedgerSettingsManage },
-  { to: '/admin/number-sequences', group: 'tenantAdmin', label: 'Number sequences', permission: P.NumberSequencesManage },
+  // REQ-945: the 22 items of the section Company administration are grouped into five groups. The block stands
+  // where the first item of the section stood, because the tree draws a group where its first visible item
+  // stands (web/src/components/layout/NavTree.tsx::buildNavTree): the order of these lines places the groups,
+  // and the order of the lines inside a block is the order of today's lines. The route, the label and the
+  // permission of every item stay as they are; only the `parent` is new.
+  { to: '/admin/users', group: 'tenantAdmin', label: 'Users', permission: P.UsersGroupsRolesManage, parent: 'tenantAdmin.people' },
+  { to: '/admin/groups', group: 'tenantAdmin', label: 'Groups', permission: P.UsersGroupsRolesManage, parent: 'tenantAdmin.people' },
+  { to: '/admin/approval-rules', group: 'tenantAdmin', label: 'Approval rules', permission: P.ApprovalRulesManage, parent: 'tenantAdmin.people' },
+  { to: '/admin/approval-routes', group: 'tenantAdmin', label: 'Approval routes', permission: P.ApprovalRoutesManage, parent: 'tenantAdmin.people' },
+  { to: '/admin/print-templates', group: 'tenantAdmin', label: 'Print Templates', permission: P.DocumentPrintTemplatesManage, parent: 'tenantAdmin.documents' },
+  { to: '/admin/notification-templates', group: 'tenantAdmin', label: 'Notification templates', permission: P.NotificationTemplatesManage, parent: 'tenantAdmin.documents' },
+  { to: '/admin/official-forms', group: 'tenantAdmin', label: 'Official forms', permission: P.OfficialFormTemplatesManage, parent: 'tenantAdmin.documents' },
+  { to: '/admin/ledger-settings', group: 'tenantAdmin', label: 'Negative balances', permission: P.LedgerSettingsManage, parent: 'tenantAdmin.documents' },
+  { to: '/admin/number-sequences', group: 'tenantAdmin', label: 'Number sequences', permission: P.NumberSequencesManage, parent: 'tenantAdmin.documents' },
+  { to: '/admin/currencies', group: 'tenantAdmin', label: 'Currencies', permission: P.CurrenciesManage, parent: 'tenantAdmin.reference' },
   // HR slice 5 (T-4402): the tenant's table of the kinds of time. The table is configuration, so it is the
   // tenant administrator's screen (the Chief HR Officer sees the codes in the HR screens of the later rows).
   // T-4774 (reference dictionaries, slice 2): the lists the forms choose from; the tenant's own values are settings.
-  { to: '/admin/dictionaries', group: 'tenantAdmin', label: 'Dictionaries', permission: P.TenantSettingsManage },
-  { to: '/admin/time-codes', group: 'tenantAdmin', label: 'Time codes', permission: P.TimeCodesManage },
-  { to: '/admin/import', group: 'tenantAdmin', label: 'Import data', permission: P.EntitiesRecordsImport, needsImportTypes: true },
-  { to: '/admin/module-lifecycle', group: 'tenantAdmin', label: 'Module lifecycle', permission: P.ModulesManage },
+  { to: '/admin/dictionaries', group: 'tenantAdmin', label: 'Dictionaries', permission: P.TenantSettingsManage, parent: 'tenantAdmin.reference' },
+  { to: '/admin/time-codes', group: 'tenantAdmin', label: 'Time codes', permission: P.TimeCodesManage, parent: 'tenantAdmin.reference' },
+  { to: '/admin/import', group: 'tenantAdmin', label: 'Import data', permission: P.EntitiesRecordsImport, needsImportTypes: true, parent: 'tenantAdmin.reference' },
+  { to: '/webhooks', group: 'tenantAdmin', label: 'Webhooks', permission: P.WebhooksManage, parent: 'tenantAdmin.integrations' },
+  { to: '/admin/tokens', group: 'tenantAdmin', label: 'Tokens', permission: P.TokensManage, parent: 'tenantAdmin.integrations' },
+  { to: '/admin/integration-mappings', group: 'tenantAdmin', label: 'Integration mappings', permission: P.IntegrationMappingsManage, parent: 'tenantAdmin.integrations' },
+  { to: '/admin/audit', group: 'tenantAdmin', label: 'Audit', permission: P.AuditRead, parent: 'tenantAdmin.system' },
+  { to: '/admin/process-metrics', group: 'tenantAdmin', label: 'Process metrics', permission: P.AuditRead, parent: 'tenantAdmin.system' },
+  { to: '/admin/scheduled-jobs', group: 'tenantAdmin', label: 'Scheduled jobs', permission: P.ScheduledJobsManage, parent: 'tenantAdmin.system' },
+  { to: '/admin/module-lifecycle', group: 'tenantAdmin', label: 'Module lifecycle', permission: P.ModulesManage, parent: 'tenantAdmin.system' },
+  { to: '/admin/metrics', group: 'tenantAdmin', label: 'Metrics', permission: P.MetricsRead, parent: 'tenantAdmin.system' },
+  // REQ-381: solution-pack update review screen. `/solution-packs` needs a
+  // discoverable nav link (unlike PromotionReviewPage.tsx's deliberate
+  // no-nav-entry choice) -- REQ-381's own text requires the review screen
+  // be "reachable from the company's pack screen," and the launcher page
+  // serves that role (design §7). platform-admin role-only, same OQ-3 judgment
+  // call as the launcher/review pages' own role gate (design §4.1).
+  { to: '/solution-packs', group: 'tenantAdmin', label: 'Solution Packs', permission: P.ModulesManage, parent: 'tenantAdmin.system' },
   { to: '/admin/health', group: 'platform', label: 'Health', permission: P.TenantsManage, platformOnly: true },
-  { to: '/admin/metrics', group: 'tenantAdmin', label: 'Metrics', permission: P.MetricsRead },
   { to: '/admin/onboarding/new', group: 'platform', label: 'Register Tenant', permission: P.TenantsManage, platformOnly: true },
   { to: '/admin/tenants', group: 'platform', label: 'Tenants', permission: P.TenantsManage, platformOnly: true },
   { to: '/admin/services', group: 'platform', label: 'Services', permission: P.PlatformServicesManage, platformOnly: true },
@@ -113,18 +125,33 @@ export const NAV_ITEMS: NavItem[] = [
   // platform-wide tenant-migration fanout runner. Same :TenantsManage
   // (platform-admin role-only) risk class as admin/tenants, admin/onboarding.
   { to: '/admin/platform-migrations', group: 'platform', label: 'Platform Migrations', permission: P.TenantsManage, platformOnly: true },
-  // REQ-381: solution-pack update review screen. `/solution-packs` needs a
-  // discoverable nav link (unlike PromotionReviewPage.tsx's deliberate
-  // no-nav-entry choice) -- REQ-381's own text requires the review screen
-  // be "reachable from the company's pack screen," and the launcher page
-  // serves that role (design §7). platform-admin role-only, same OQ-3 judgment
-  // call as the launcher/review pages' own role gate (design §4.1).
-  { to: '/solution-packs', group: 'tenantAdmin', label: 'Solution Packs', permission: P.ModulesManage },
   // REQ-377: operator-facing history-retirement screen for REQ-376's
   // whole-partition retirement mechanism. Same :TenantsManage
   // (platform-admin role-only) risk class as admin/platform-migrations.
   { to: '/admin/event-retention', group: 'platform', label: 'Event Retention', permission: P.TenantsManage, platformOnly: true },
 ]
+
+/** REQ-945: the five groups of the section Company administration. The key is namespaced under the section, so it
+ *  cannot collide with the key of a module group (a module's key is `<module>.<name>`). The order is the step of ten
+ *  of the menu register; the order of the groups on the screen is the order of the lines of ::NAV_ITEMS, because
+ *  the tree draws a group where its first visible item stands (web/src/components/layout/NavTree.tsx::buildNavTree). */
+export const TENANT_ADMIN_GROUPS: { key: string; id: NavGroup; order: number }[] = [
+  { key: 'tenantAdmin.people', id: 'tenantAdmin', order: 10 },
+  { key: 'tenantAdmin.documents', id: 'tenantAdmin', order: 20 },
+  { key: 'tenantAdmin.reference', id: 'tenantAdmin', order: 30 },
+  { key: 'tenantAdmin.integrations', id: 'tenantAdmin', order: 40 },
+  { key: 'tenantAdmin.system', id: 'tenantAdmin', order: 50 },
+]
+
+/** The group records of the section Company administration, with their names in the language of the person. */
+export function tenantAdminGroupRecords(locale: UiLocale): NavGroupRecord[] {
+  const words = navMessages[locale].adminGroups
+  return TENANT_ADMIN_GROUPS.map((g) => ({
+    key: g.key,
+    order: g.order,
+    label: words[g.key.slice('tenantAdmin.'.length) as NavAdminGroupId],
+  }))
+}
 
 /** `fluid` forces the wide column (`lf-content--fluid`: no `--content-max-width` cap, clamp-token panes).
  *  T-5103: `data` is the default of the shell, so a screen does not need this prop to fill the
@@ -231,6 +258,10 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   const { data: menu, isError: menuFailed, isPending: menuPending, refetch: refetchMenu } = useMenu()
   const moduleNavItems = moduleMenuItems(installedModules, menuFailed ? undefined : menu, uiLocale)
   const menuGroups = moduleMenuGroups(menuFailed ? undefined : menu, uiLocale)
+  // REQ-945: the five groups of the section Company administration are declared here, in the web code (the menu
+  // register answers the records of the installed modules only). They are handed to the tree together with the
+  // server's group records; a group without a visible item draws nothing.
+  const treeGroups = [...tenantAdminGroupRecords(uiLocale), ...menuGroups]
   const importTypeCount = getImportTypesFor(installedModules, (p) => access.can(p as Permission)).length
   // Nothing gated renders until /me/access is ready: can() is false while loading or failed.
   const visibleGroups = visibleNavGroups({
@@ -249,7 +280,7 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   const labelOf = (n: NavItem) => n.localizedLabel ?? navLabel(uiLocale, n.to, n.label)
   const searchedGroups = visibleGroups.map((g) => ({
     ...g,
-    matches: countNavItems(narrowNavTree(buildNavTree(g.items, menuGroups), activeSearch, labelOf)),
+    matches: countNavItems(narrowNavTree(buildNavTree(g.items, treeGroups), activeSearch, labelOf)),
   }))
   const matchCount = searchedGroups.reduce((n, g) => n + g.matches, 0)
   const searching = activeSearch.trim() !== ''
@@ -336,7 +367,7 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
               <div className="lf-sidenav__label">{navMessages[uiLocale].groups[g.id]}</div>
               <NavTree
                 items={g.items}
-                groups={menuGroups}
+                groups={treeGroups}
                 pathname={pathname}
                 flat={navState === 'collapsed'}
                 search={activeSearch}

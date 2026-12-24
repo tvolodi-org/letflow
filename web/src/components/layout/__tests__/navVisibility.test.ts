@@ -9,7 +9,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ACCESS_FIXTURES, type AccessFixtureName } from '@/auth/access/fixtures'
-import { NAV_GROUPS, NAV_ITEMS } from '../AppShell'
+import { NAV_GROUPS, NAV_ITEMS, TENANT_ADMIN_GROUPS, tenantAdminGroupRecords } from '../AppShell'
+import { buildNavTree, type NavTreeNode } from '../NavTree'
 import { visibleNavGroups } from '../navVisibility'
 import { NAV_ROLE_PERMISSIONS } from '@/dev/harness/navRoleAccess'
 import { REGISTERED_MODULES, getImportTypesFor } from '@/modules/registry'
@@ -47,7 +48,7 @@ function setFor(fixture: AccessFixtureName): Set<string> {
   return golden.byRole[ACCESS_FIXTURES[fixture].roles[0]]
 }
 
-function view(permissions: Set<string>, isPlatformTenant = false) {
+function view(permissions: Set<string>, isPlatformTenant = false, importTypeCount?: number) {
   const can = (p: string) => permissions.has(p)
   const importTypes = getImportTypesFor(ALL_INSTALLED, can)
   const groups = visibleNavGroups({
@@ -56,7 +57,7 @@ function view(permissions: Set<string>, isPlatformTenant = false) {
     moduleItems: ALL_BASELINE_ITEMS,
     can,
     isPlatformTenant,
-    importTypeCount: importTypes.length,
+    importTypeCount: importTypeCount ?? importTypes.length,
   })
   return {
     groups: groups.map((g) => g.id),
@@ -65,7 +66,21 @@ function view(permissions: Set<string>, isPlatformTenant = false) {
     importTypes: importTypes.map((t) => t.entityType),
     items: groups.flatMap((g) => g.items),
     byGroup: Object.fromEntries(groups.map((g) => [g.id, g.items.map((i) => i.label)])),
+    // REQ-945: the tree of the section Company administration, drawn from the same items.
+    tree: buildNavTree(groups.find((g) => g.id === 'tenantAdmin')?.items ?? [], tenantAdminGroupRecords('en')),
   }
+}
+
+/** The names of the groups the drawn tree shows. */
+function groupNames(tree: NavTreeNode[]): string[] {
+  return tree.filter((n) => n.kind === 'group').map((n) => (n.kind === 'group' ? n.group.label : ''))
+}
+
+/** The items under a group of the drawn tree, by the name of the group (empty when the group is not drawn). */
+function under(tree: NavTreeNode[], name: string): string[] {
+  const node = tree.find((n) => n.kind === 'group' && n.group.label === name)
+  if (node == null || node.kind !== 'group') return []
+  return node.children.map((c) => (c.kind === 'item' ? c.item.label : c.group.label))
 }
 
 describe('role-based sidebar (golden-backed)', () => {
@@ -83,8 +98,11 @@ describe('role-based sidebar (golden-backed)', () => {
       'Maintenance requests', 'Maintenance orders', 'Maintenance calendar', 'My maintenance orders',
       'Equipment classes', 'Maintenance plans', 'Maintenance settings',
       'Purchase requests',
-      'Webhooks', 'Users', 'Groups', 'Tokens', 'Audit', 'Process metrics', 'Print Templates', 'Notification templates',
-      'Official forms', 'Currencies', 'Integration mappings', 'Approval rules', 'Approval routes', 'Scheduled jobs', 'Negative balances', 'Number sequences', 'Dictionaries', 'Time codes', 'Import data', 'Module lifecycle', 'Metrics', 'Solution Packs',
+      'Users', 'Groups', 'Approval rules', 'Approval routes',
+      'Print Templates', 'Notification templates', 'Official forms', 'Negative balances', 'Number sequences',
+      'Currencies', 'Dictionaries', 'Time codes', 'Import data',
+      'Webhooks', 'Tokens', 'Integration mappings',
+      'Audit', 'Process metrics', 'Scheduled jobs', 'Module lifecycle', 'Metrics', 'Solution Packs',
     ])
     expect(v.importTypes).toEqual([
       'org_unit', 'org_position', 'org_employee', 'location_node',
@@ -195,5 +213,99 @@ describe('role-based sidebar (golden-backed)', () => {
       const perms = setFor(name)
       for (const atom of ACCESS_FIXTURES[name].permissions) expect(perms.has(atom), `${name}: ${atom}`).toBe(true)
     }
+  })
+})
+
+// REQ-945: the 22 items of the section Company administration are grouped into five named groups.
+describe('the groups of the section Company administration (REQ-945)', () => {
+  const admin = () => NAV_ITEMS.filter((n) => n.group === 'tenantAdmin')
+  const keyOf = (n: (typeof NAV_ITEMS)[number]) => n.parent
+
+  it('REQ-945 the 22 items of the section tenantAdmin are partitioned into the five groups (4, 5, 4, 3, 6), none left out and none twice', () => {
+    const items = admin()
+    expect(items).toHaveLength(22)
+    const counts = new Map<string, number>()
+    for (const n of items) {
+      const key = keyOf(n)
+      expect(key, `${n.to} has no group`).toBeTruthy()
+      expect(TENANT_ADMIN_GROUPS.map((g) => g.key), `${n.to} names an unknown group`).toContain(key)
+      counts.set(key!, (counts.get(key!) ?? 0) + 1)
+    }
+    // The counts of criteria 2 to 6, in the order of the groups.
+    expect(TENANT_ADMIN_GROUPS.map((g) => counts.get(g.key))).toEqual([4, 5, 4, 3, 6])
+    // No item is left out and none is in two groups: the sum is the whole section.
+    expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(22)
+  })
+
+  it('REQ-945 the five blocks are contiguous and in the order of the groups in NAV_ITEMS', () => {
+    const keys = admin().map(keyOf)
+    const blocks = TENANT_ADMIN_GROUPS.map((g) => keys.filter((k) => k === g.key).length)
+    // Every group is one contiguous block, and the blocks stand in the order of the group records.
+    expect(keys).toEqual(TENANT_ADMIN_GROUPS.flatMap((g) => keys.filter((k) => k === g.key)))
+    expect(blocks.every((n) => n > 0)).toBe(true)
+  })
+
+  it('REQ-945 the permission and the route of every tenantAdmin item are unchanged', () => {
+    const table: [string, string][] = [
+      ['/admin/users', 'UsersGroupsRolesManage'],
+      ['/admin/groups', 'UsersGroupsRolesManage'],
+      ['/admin/approval-rules', 'ApprovalRulesManage'],
+      ['/admin/approval-routes', 'ApprovalRoutesManage'],
+      ['/admin/print-templates', 'DocumentPrintTemplatesManage'],
+      ['/admin/notification-templates', 'NotificationTemplatesManage'],
+      ['/admin/official-forms', 'OfficialFormTemplatesManage'],
+      ['/admin/ledger-settings', 'LedgerSettingsManage'],
+      ['/admin/number-sequences', 'NumberSequencesManage'],
+      ['/admin/currencies', 'CurrenciesManage'],
+      ['/admin/dictionaries', 'TenantSettingsManage'],
+      ['/admin/time-codes', 'TimeCodesManage'],
+      ['/admin/import', 'EntitiesRecordsImport'],
+      ['/webhooks', 'WebhooksManage'],
+      ['/admin/tokens', 'TokensManage'],
+      ['/admin/integration-mappings', 'IntegrationMappingsManage'],
+      ['/admin/audit', 'AuditRead'],
+      ['/admin/process-metrics', 'AuditRead'],
+      ['/admin/scheduled-jobs', 'ScheduledJobsManage'],
+      ['/admin/module-lifecycle', 'ModulesManage'],
+      ['/admin/metrics', 'MetricsRead'],
+      ['/solution-packs', 'ModulesManage'],
+    ]
+    expect(table).toHaveLength(admin().length)
+    expect(admin().map((n) => [n.to, n.permission as string])).toEqual(table)
+    // The rule of the import entry stays: it needs an import type the person may import.
+    expect(admin().find((n) => n.to === '/admin/import')?.needsImportTypes).toBe(true)
+  })
+
+  it('REQ-945 the roles: the groups of the section follow the permissions of the caller', () => {
+    const admin = view(setFor('tenantAdmin'))
+    expect(groupNames(admin.tree)).toEqual(['People and access', 'Documents and print', 'Reference data', 'Integrations', 'System'])
+    expect(under(admin.tree, 'People and access')).toEqual(['Users', 'Groups', 'Approval rules', 'Approval routes'])
+    expect(under(admin.tree, 'Documents and print')).toEqual(['Print Templates', 'Notification templates', 'Official forms', 'Negative balances', 'Number sequences'])
+    expect(under(admin.tree, 'Reference data')).toEqual(['Currencies', 'Dictionaries', 'Time codes', 'Import data'])
+    expect(under(admin.tree, 'Integrations')).toEqual(['Webhooks', 'Tokens', 'Integration mappings'])
+    expect(under(admin.tree, 'System')).toEqual(['Audit', 'Process metrics', 'Scheduled jobs', 'Module lifecycle', 'Metrics', 'Solution Packs'])
+    // No import type the person may import: Reference data holds three items.
+    expect(under(view(setFor('tenantAdmin'), false, 0).tree, 'Reference data')).toEqual(['Currencies', 'Dictionaries', 'Time codes'])
+    // {AuditRead}: only the group System, with two items; the four other groups are not drawn.
+    const auditor = view(new Set(['AuditRead']))
+    expect(groupNames(auditor.tree)).toEqual(['System'])
+    expect(under(auditor.tree, 'System')).toEqual(['Audit', 'Process metrics'])
+    // {WebhooksManage, TokensManage}: only the group Integrations, with two items.
+    const integrator = view(new Set(['WebhooksManage', 'TokensManage']))
+    expect(groupNames(integrator.tree)).toEqual(['Integrations'])
+    expect(under(integrator.tree, 'Integrations')).toEqual(['Webhooks', 'Tokens'])
+    // {WebhooksManage}: one item, so it is drawn as the item, without the name of the group (R1.7).
+    const one = view(new Set(['WebhooksManage']))
+    expect(groupNames(one.tree)).toEqual([])
+    expect(one.tree.map((n) => (n.kind === 'item' ? n.item.label : ''))).toEqual(['Webhooks'])
+    // The administrator of the platform tenant: the tools of the company it may use.
+    const platform = view(setFor('platformAdmin'), true)
+    expect(under(platform.tree, 'People and access')).toEqual(['Users', 'Groups'])
+    expect(under(platform.tree, 'Documents and print')).toEqual(['Print Templates', 'Notification templates', 'Official forms', 'Number sequences'])
+    expect(under(platform.tree, 'Integrations')).toEqual(['Webhooks', 'Tokens', 'Integration mappings'])
+    expect(under(platform.tree, 'System')).toHaveLength(6)
+    const reference = under(platform.tree, 'Reference data')
+    expect(reference.filter((l) => l !== 'Import data').sort()).toEqual(['Currencies', 'Dictionaries'])
+    expect(reference.includes('Import data')).toBe(platform.importTypes.length > 0)
   })
 })

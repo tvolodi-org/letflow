@@ -180,6 +180,12 @@ describe('nav catalog', () => {
     for (const l of UI_LOCALES) {
       for (const n of NAV_ITEMS) expect(navMessages[l].items[n.to], `${l} ${n.to}`).toBeTruthy()
       expect(Object.values(navMessages[l].groups).every(Boolean)).toBe(true)
+      // REQ-945: the five groups of the section Company administration have a word in every locale.
+      for (const [key, word] of Object.entries(navMessages[l].adminGroups)) expect(word, `${l} ${key}`).toBeTruthy()
+    }
+    // The Kazakh word of a group is not the Russian word of the same group.
+    for (const key of Object.keys(navMessages.en.adminGroups) as (keyof typeof navMessages.en.adminGroups)[]) {
+      expect(navMessages.kk.adminGroups[key], `kk ${key}`).not.toBe(navMessages.ru.adminGroups[key])
     }
   })
 })

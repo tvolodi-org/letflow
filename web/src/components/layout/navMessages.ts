@@ -8,8 +8,13 @@ import { REGISTERED_MODULES, mergeModuleWords } from '@/modules/registry'
 
 export type NavGroupId = 'work' | 'tenantAdmin' | 'platform'
 
+/** REQ-945: the five groups of the section Company administration. */
+export type NavAdminGroupId = 'people' | 'documents' | 'reference' | 'integrations' | 'system'
+
 export interface NavCatalog {
   groups: Record<NavGroupId, string>
+  /** REQ-945: the names of the five groups the 22 items of Company administration are drawn under. */
+  adminGroups: Record<NavAdminGroupId, string>
   items: Record<string, string>
   signOut: string
   /** Accessible name of the main `nav` landmark. */
@@ -27,6 +32,13 @@ export interface NavCatalog {
 const coreNavMessages: Record<UiLocale, NavCatalog> = {
   en: {
     groups: { work: 'Work', tenantAdmin: 'Company administration', platform: 'Platform' },
+    adminGroups: {
+      people: 'People and access',
+      documents: 'Documents and print',
+      reference: 'Reference data',
+      integrations: 'Integrations',
+      system: 'System',
+    },
     signOut: 'Sign out',
     mainNav: 'Main',
     sidebar: 'Sidebar',
@@ -74,6 +86,13 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
   },
   ru: {
     groups: { work: 'Работа', tenantAdmin: 'Администрирование', platform: 'Платформа' },
+    adminGroups: {
+      people: 'Люди и доступ',
+      documents: 'Документы и печать',
+      reference: 'Справочные данные',
+      integrations: 'Интеграции',
+      system: 'Система',
+    },
     signOut: 'Выйти',
     mainNav: 'Основная навигация',
     sidebar: 'Боковая панель',
@@ -121,6 +140,13 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
   },
   kk: {
     groups: { work: 'Жұмыс', tenantAdmin: 'Әкімшілік', platform: 'Платформа' },
+    adminGroups: {
+      people: 'Адамдар және қолжетімділік',
+      documents: 'Құжаттар және баспа',
+      reference: 'Анықтамалық деректер',
+      integrations: 'Интеграциялар',
+      system: 'Жүйе',
+    },
     signOut: 'Шығу',
     mainNav: 'Негізгі навигация',
     sidebar: 'Бүйір панелі',
