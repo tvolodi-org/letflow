@@ -1,5 +1,5 @@
 import { ToastContainer } from '@/components/ui/Toast'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, NavLink, useLocation } from 'react-router-dom'
 import { ChevronsLeft, LogOut, ListChecks, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -40,6 +40,7 @@ import { installActionCapture, recordAction, resetCapture } from '@/lib/problemR
 import { visibleNavGroups, type NavGroup, type NavItem } from './navVisibility'
 import { navLinkState, startableNavItems, hasRegisterTenantEntry, REGISTER_TENANT_NAV_ITEM } from './startableNav'
 import { useStartableEntries } from '@/hooks/useStartableEntries'
+import { PageTypeProvider, type PageType } from './pageType'
 
 const NARROW_QUERY = '(max-width: 900px)'
 const isNarrow = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(NARROW_QUERY).matches
@@ -126,7 +127,9 @@ export const NAV_ITEMS: NavItem[] = [
 
 /** `fluid` lets the content fill wide windows (`lf-content--fluid`: no `--content-max-width` cap, clamp-token panes).
  *  Default off: prose and short forms keep the capped column; data screens opt in (I2..I5 decide how). */
-/** Data screens that fill wide windows (one path per line, so sibling screens add theirs without a conflict). */
+/** Data screens that fill wide windows (one path per line, so sibling screens add theirs without a conflict).
+ *  T-5100: this list is the FALLBACK for the pages that declare no type of their own; the page-type
+ *  work deletes it in its last part, where `data` becomes the default. */
 const FLUID_PATHS = [
   '/admin/catalog/items',
   '/admin/stock/movements',
@@ -193,7 +196,19 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   useEffect(() => {
     recordAction('nav', pathname)
   }, [pathname])
-  const fluid = fluidProp || FLUID_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  // T-5100: the width of the column comes from the type the page declares (design rule 16). Until
+  // every page declares one, the legacy list decides: a path of FLUID_PATHS is `data`, every other
+  // path is `form` — today's result, so no screen changes its width in this part.
+  const [declaredType, setDeclaredType] = useState<PageType | undefined>(undefined)
+  const pageTypeValue = useMemo(() => ({ type: declaredType, setType: setDeclaredType }), [declaredType])
+  const legacyType: PageType = FLUID_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? 'data' : 'form'
+  const pageType: PageType = fluidProp ? 'data' : (declaredType ?? legacyType)
+  const contentClass =
+    pageType === 'data'
+      ? 'lf-content lf-content--fluid'
+      : pageType === 'reading'
+        ? 'lf-content lf-content--reading'
+        : 'lf-content'
   // The drawer closes on navigation and on Escape.
   useEffect(() => setNavOpen(false), [pathname])
   useEffect(() => {
@@ -430,12 +445,14 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
             </>
           }
         />
-        <main id="main-content" className={fluid ? 'lf-content lf-content--fluid' : 'lf-content'} tabIndex={-1}>
-          <TestEnvironmentBanner />
-          <SessionNotice />
-          <ApiConnectivityBanner />
-          <Outlet />
-        </main>
+        <PageTypeProvider value={pageTypeValue}>
+          <main id="main-content" className={contentClass} tabIndex={-1}>
+            <TestEnvironmentBanner />
+            <SessionNotice />
+            <ApiConnectivityBanner />
+            <Outlet />
+          </main>
+        </PageTypeProvider>
       </div>
       <ToastContainer />
       <div className="lf-split-layer" ref={layerRef} />
