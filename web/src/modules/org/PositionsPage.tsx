@@ -23,7 +23,7 @@ import {
   labelOf,
   useOrgRows,
 } from './OrgListShell'
-import { OrgDetail, OrgEmpty, OrgForm, OrgNoMatch, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
+import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
 import { POSITION, UNIT, filterNodes, isActive, textOf, unitOptions, reasonOf } from './orgModel'
 import { ORG_EMPLOYEES_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
@@ -166,10 +166,17 @@ function PositionsInner() {
       master={
         <>
           <OrgUnitFilter value={unitFilter} onChange={setUnitFilter} options={unitOptions(unitRows)} />
-          {items.length === 0 ? (
-            <OrgEmpty canWrite={canWrite} createLabel={createLabel} onCreate={() => openPanel({ kind: 'new' })} />
-          ) : shown.length === 0 ? (
-            <OrgNoMatch query={search} onClear={() => setSearch('')} />
+          {shown.length === 0 ? (
+            <OrgEmptyList
+              title={t('org.positions.empty')}
+              search={search}
+              unit={unitFilter === '' ? undefined : { id: unitFilter, name: labelOf(unitRows, unitFilter, '') }}
+              canWrite={canWrite}
+              createLabel={createLabel}
+              onCreate={() => openPanel({ kind: 'new' })}
+              onClearSearch={() => setSearch('')}
+              onClearUnit={() => setUnitFilter('')}
+            />
           ) : (
             <OrgTree
               label={t('org.positions.title')}

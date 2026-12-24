@@ -11,7 +11,7 @@ import { clearAllToasts } from '@/hooks/useToast'
 import EmployeesPage from '../EmployeesPage'
 import PositionsPage from '../PositionsPage'
 import { render } from '@testing-library/react'
-import { fakeServer, problem, rec, renderOrg, withEmployeesAtom, withoutAtom } from './orgTestKit'
+import { fakeServer, problem, rec, renderOrg, typeSearch, withEmployeesAtom, withoutAtom } from './orgTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -22,15 +22,17 @@ const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const U1 = rec('u-1', 'org_unit', { code: 'U1', name: 'Unit U1', legal_entity_id: 'le-1', site_id: 's-1' })
+// A unit that holds no position and no employee: the unit filter that empties the list.
+const U2 = rec('u-2', 'org_unit', { code: 'U2', name: 'Unit U2', legal_entity_id: 'le-1', site_id: 's-1' })
 const P1 = rec('p-1', 'org_position', { code: 'P1', name: 'Pos P1', org_unit_id: 'u-1' })
 const P2 = rec('p-2', 'org_position', { code: 'P2', name: 'Pos P2', org_unit_id: 'u-1', active: false })
 const E1 = rec('e-1', 'org_employee', { code: 'E1', full_name: 'Emp E1', org_unit_id: 'u-1', position_id: 'p-1' })
 const E2 = rec('e-2', 'org_employee', { code: 'E2', full_name: 'Emp E2', org_unit_id: 'u-1', active: false })
-const DATA = { org_unit: [U1], org_position: [P1, P2], org_employee: [E1, E2] }
+const DATA = { org_unit: [U1, U2], org_position: [P1, P2], org_employee: [E1, E2] }
 const EMPTY = { org_unit: [], org_position: [], org_employee: [] }
 const SCREENS = [
-  { path: '/admin/org/positions', create: 'Create position', first: 'Pos P1', retired: 'Pos P2' },
-  { path: '/admin/org/employees', create: 'Create employee', first: 'Emp E1', retired: 'Emp E2' },
+  { path: '/admin/org/positions', create: 'Create position', empty: 'No positions yet', first: 'Pos P1', retired: 'Pos P2' },
+  { path: '/admin/org/employees', create: 'Create employee', empty: 'No employees yet', first: 'Emp E1', retired: 'Emp E2' },
 ]
 
 beforeEach(() => {
@@ -137,6 +139,63 @@ describe.each(SCREENS)('S2 states: $path', ({ path, create, first, retired }) =>
     fireEvent.keyDown(await screen.findByTestId('confirm-dialog-confirm'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('confirm-dialog-confirm')).not.toBeInTheDocument())
     expect(screen.getByRole('form')).toBeInTheDocument()
+  })
+})
+
+// REQ-959 (design rule 25, the GUI audit N4 and N5): the empty list of the positions and of the employees
+// is decided by its cause: a unit filter chosen (the server applies it) or a search typed gives the kind
+// noMatch and the action that clears it; nothing filtered the list gives the kind none and the create
+// action. The empty right pane is drawn only when the list holds a record.
+describe('REQ-959 the empty states', () => {
+  it.each(SCREENS)('draws the kind none with the title of the list: $path', async ({ path, create, empty }) => {
+    fakeServer(clientMock, EMPTY)
+    renderOrg(path, withEmployeesAtom)
+    const state = await screen.findByTestId('org-empty')
+    expect(state).toHaveAttribute('data-kind', 'none')
+    expect(state).toHaveTextContent(empty)
+    expect(within(state).getByRole('button', { name: create })).toBeInTheDocument()
+    expect(screen.queryByTestId('org-pick')).not.toBeInTheDocument()
+  })
+
+  it.each(SCREENS)('keeps the filter area drawn while the list is empty: $path', async ({ path }) => {
+    fakeServer(clientMock, EMPTY)
+    renderOrg(path, withEmployeesAtom)
+    await screen.findByTestId('org-empty')
+    expect(screen.getByLabelText('Filter by unit')).toBeInTheDocument()
+    expect(screen.getByTestId('org-search')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Show retired' })).toBeInTheDocument()
+    expect(screen.getByTestId('org-count')).toBeInTheDocument()
+  })
+
+  it.each(SCREENS)('draws the noMatch state that names the chosen unit when the unit filter emptied the list: $path', async ({ path, empty, first }) => {
+    fakeServer(clientMock, DATA)
+    renderOrg(path, withEmployeesAtom)
+    await screen.findByText(first)
+    // a unit that holds no row of this list: the server applies the filter, so the list is empty
+    fireEvent.change(screen.getByLabelText('Filter by unit'), { target: { value: 'u-2' } })
+    const noMatch = await screen.findByTestId('org-no-match')
+    expect(noMatch).toHaveAttribute('data-kind', 'noMatch')
+    expect(noMatch).toHaveTextContent('No record in "Unit U2".')
+    // the screen never says that there is no row yet: rows exist outside the chosen unit
+    expect(noMatch).not.toHaveTextContent(empty)
+    // the filter area stays drawn: the unit filter and the Show retired checkbox
+    expect(screen.getByLabelText('Filter by unit')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Show retired' })).toBeInTheDocument()
+    // the action clears the filter, and the rows are back
+    fireEvent.click(within(noMatch).getByRole('button', { name: 'Clear filter' }))
+    expect(await screen.findByText(first)).toBeInTheDocument()
+  })
+
+  it.each(SCREENS)('draws the kind noMatch with the action that clears the search when the search matched nothing: $path', async ({ path, first }) => {
+    fakeServer(clientMock, DATA)
+    renderOrg(path, withEmployeesAtom)
+    await screen.findByText(first)
+    typeSearch('zzz')
+    const noMatch = await screen.findByTestId('org-no-match')
+    expect(noMatch).toHaveAttribute('data-kind', 'noMatch')
+    expect(noMatch).toHaveTextContent('No record matches "zzz".')
+    fireEvent.click(within(noMatch).getByRole('button', { name: 'Clear search' }))
+    expect(await screen.findByText(first)).toBeInTheDocument()
   })
 })
 
