@@ -212,6 +212,57 @@ describe('B10 the print of the documents of the card', () => {
     },
   )
 
+  it.each([
+    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty', `${EMPLOYEES_PATH}/print-empty`],
+    [
+      'the card of the employee',
+      '/admin/hr/employees/card-1',
+      'hr-employee-card-print',
+      `${EMPLOYEES_PATH}/card-1/print`,
+    ],
+  ])(
+    'AC3: the interface in Kazakh opens the preview in Kazakh (%s)',
+    async (_what, at, testId, path) => {
+      // The interface in the language the document has: the preview opens in it, with no choice made.
+      useUiLocaleStore.getState().setLocaleTransient('kk')
+      fakeServer()
+      clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
+        printAnswer(params.form, params.format),
+      )
+      renderPage(at)
+      await screen.findByText('Invented Employee Testovich')
+
+      fireEvent.click(screen.getByTestId(testId))
+      fireEvent.click(screen.getByTestId(`${testId}-hr_contract`))
+
+      await waitFor(() =>
+        expect(clientMock.getBlob).toHaveBeenCalledWith(path, { form: 'hr_contract', format: 'pdf', lang: 'kk' }),
+      )
+    },
+  )
+
+  it('AC10: the Escape of the print dialog closes the dialog and keeps the card open', async () => {
+    fakeServer()
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
+      printAnswer(params.form, params.format),
+    )
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Employee Testovich')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-print'))
+    fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
+    const dialog = await screen.findByTestId('hr-employee-card-print-dialog')
+
+    // The Escape belongs to the dialog (REQ-938 criterion 10): the dialog closes and the focus comes back
+    // to the trigger. The card is the pane of the list of the cards, and the pane closes on an Escape of
+    // its own -- so the card must stay open under the dialog that runs inside it.
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByTestId('hr-employee-card-print-dialog')).toBeNull())
+    expect(screen.getByTestId('hr-employee-card-print')).toBeInTheDocument()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('hr-employee-card-print')))
+  })
+
   it('AC3: the empty print of the list is read in the language of the document too', async () => {
     fakeServer()
     clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>

@@ -103,6 +103,23 @@ function probationRefusalId(err: unknown): string {
  *  the notice says it when more rows exist than the server read. */
 const DOCUMENTS_LIST_CAP = 500
 
+/** The Escape of the print dialog belongs to the dialog (REQ-938 criterion 10: the Escape closes the
+ *  dialog and the focus comes back to the opener). The card is the detail pane of the list of the cards,
+ *  and the pane closes on an Escape of its own (`ListDetail`: an unsaved form owns the key, otherwise the
+ *  pane closes) -- so an Escape that starts inside a dialog is marked as handled here, and the pane keeps
+ *  the card open under it.
+ *
+ *  `preventDefault` and NOT `stopPropagation`: the focus trap of the shared dialog listens on the window,
+ *  which the event reaches only when it is not stopped, and the pane of the list skips an event that is
+ *  already handled (`e.defaultPrevented`). An Escape on the closed trigger is not inside a dialog and
+ *  still closes the pane. */
+function keepEscapeInDialog(e: React.KeyboardEvent): void {
+  if (e.key !== 'Escape') return
+  const target = e.target as HTMLElement | null
+  if (target?.closest('[role="dialog"]') == null) return
+  e.preventDefault()
+}
+
 /** The fields of the statement of the tax deductions (H3, build task B5; `Letflow.Modules.Hr.Cards`): the nine
  *  ticks of the Ministry form and the date of the statement. They are not part of the personal sheet of H1
  *  (`HR_CARD_FIELDS`), but the change log of the card carries them (the log compares every field the card
@@ -540,14 +557,18 @@ function HrEmployeeCardInner({
         actions={
           current ? (
             <>
-              <PrintAction
-                label={t('hr.print.cardForms')}
-                testId="hr-employee-card-print"
-                documents={cardPrintDocuments(t, 'filled', current.record_id)}
-                defaultLocale={locale}
-                errorId={printError ?? undefined}
-                onError={err => setPrintError(printErrorId(err))}
-              />
+              {/* The print dialog is a modal of its own: its Escape closes the dialog and not the card
+                  (the card is the pane of the list of the cards, and the pane closes on an Escape). */}
+              <div onKeyDown={keepEscapeInDialog}>
+                <PrintAction
+                  label={t('hr.print.cardForms')}
+                  testId="hr-employee-card-print"
+                  documents={cardPrintDocuments(t, 'filled', current.record_id)}
+                  defaultLocale={locale}
+                  errorId={printError ?? undefined}
+                  onError={err => setPrintError(printErrorId(err))}
+                />
+              </div>
               {!dismissed && !archived && !editing && (
                 <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
                   {t('hr.employees.card.edit')}
