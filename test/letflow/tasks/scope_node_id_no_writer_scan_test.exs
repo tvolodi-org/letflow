@@ -31,6 +31,11 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
   files.
 
   No database: `async: true`.
+
+  The ledgers are written by hand on purpose (T-5244): a new use of the name `scope_node_id` in
+  `lib/` must be SEEN by a review. When a pin is red, the failure message names the file and its
+  uses, the ledger row to write (in the format the ledgers use) and what a reviewer has to check
+  first, so the writer does not have to hunt for the row to add.
   """
 
   use ExUnit.Case, async: true
@@ -222,11 +227,12 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
           Map.keys(@instance_ledger) ++
           Map.keys(@scheduled_jobs_ledger) ++ @grants_area ++ @strings_only
 
-      assert Enum.sort(Map.keys(found)) == Enum.sort(expected_files)
+      ledgers = Map.merge(Map.merge(@task_ledger, @instance_ledger), @scheduled_jobs_ledger)
 
-      for {file, labels} <-
-            Map.merge(Map.merge(@task_ledger, @instance_ledger), @scheduled_jobs_ledger) do
-        assert Map.fetch!(found, file) == labels, file
+      assert Enum.sort(Map.keys(found)) == Enum.sort(expected_files), uses_message(found, ledgers)
+
+      for {file, labels} <- ledgers do
+        assert Map.fetch!(found, file) == labels, labels_message(found, file, labels)
       end
 
       for file <- @strings_only do
@@ -549,4 +555,93 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
 
     defp children_sites(_other, _ctx, _match), do: []
   end
+
+  describe "the failure message of the ledger pins (T-5244)" do
+    test "it names the file, the ledger row to add and what to check first" do
+      found = %{"lib/letflow/modules/seeded/writer.ex" => ["def write/1"]}
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert Map.keys(found) == [], uses_message(found, %{})
+        end
+
+      assert error.message =~ ~s|    "lib/letflow/modules/seeded/writer.ex" => ["def write/1"],|
+      assert error.message =~ "lib/letflow/modules/seeded/writer.ex"
+      assert error.message =~ "check before adding it"
+    end
+
+    test "it names the uses of a file whose labels differ from the ledger" do
+      found = %{"lib/letflow/engine/task.ex" => ["@type", "schema"]}
+      labels = ["@type", "def audit_state/1", "schema"]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert Map.get(found, "lib/letflow/engine/task.ex") == labels,
+                 labels_message(found, "lib/letflow/engine/task.ex", labels)
+        end
+
+      assert error.message =~ ~s|    "lib/letflow/engine/task.ex" => ["@type", "schema"],|
+      assert error.message =~ "check before adding it"
+    end
+  end
+
+  # The failure message of the file-set pin (T-5244). The ledgers are hand-written on purpose: a
+  # new use of the name `scope_node_id` in `lib/` must be SEEN by a review. The message names the
+  # file and its uses, the ledger row to write (in the format the ledgers use) and what a reviewer
+  # has to check first.
+  defp uses_message(found, ledgers) do
+    files = Enum.sort(Enum.uniq(Map.keys(found) ++ Map.keys(ledgers)))
+
+    entries =
+      for file <- files do
+        actual = Map.get(found, file)
+        expected = Map.get(ledgers, file)
+
+        cond do
+          is_nil(expected) ->
+            """
+              #{file}: not in the ledger, the tree holds #{length(actual)} use(s)
+              the ledger row to add:    #{ledger_row(file, actual)}
+            """
+
+          is_nil(actual) ->
+            """
+              #{file}: the ledger holds it, the tree names the column no more
+              the ledger row to remove:    #{ledger_row(file, expected)}
+            """
+
+          actual != expected ->
+            """
+              #{file}: expected #{inspect(expected)}, got #{inspect(actual)}
+              the ledger row to write:    #{ledger_row(file, actual)}
+            """
+
+          true ->
+            nil
+        end
+      end
+      |> Enum.reject(&is_nil/1)
+
+    """
+    the uses of the name scope_node_id in lib/ are not the pinned ledger:
+    #{Enum.map_join(entries, "\n", & &1)}
+    check before adding it: a new use of the name in lib/ is pinned here on purpose: a reviewer must confirm that the use is a READER (the tasks column is written in exactly one place, Letflow.Engine.TaskActivation.insert_task_row/4, the REQ-532 pin) and that it names no tasks table; the instance side (instance_projections.scope_node_id) and the scheduled-job side carry their own ledgers, and the grants area (role_scope_grants.scope_node_id) must not touch tasks at all.
+    """
+  end
+
+  # The failure message of the per-file pin: the uses the ledger holds, the uses the tree holds and
+  # the row to write.
+  defp labels_message(found, file, expected) do
+    actual = Map.get(found, file, [])
+
+    """
+    the uses of the name scope_node_id in #{file} are not the pinned ledger:
+      expected #{inspect(expected)}, got #{inspect(actual)}
+      the ledger row to write:    #{ledger_row(file, actual)}
+    check before adding it: a new use of the name in lib/ is pinned here on purpose: a reviewer must confirm that the use is a READER (the tasks column is written in exactly one place, Letflow.Engine.TaskActivation.insert_task_row/4, the REQ-532 pin) and that it names no tasks table; the instance side (instance_projections.scope_node_id) and the scheduled-job side carry their own ledgers, and the grants area (role_scope_grants.scope_node_id) must not touch tasks at all.
+    """
+  end
+
+  # A ledger row in the format the ledgers use: the file, the sorted labels of its uses.
+  defp ledger_row(file, labels), do: ~s|    "#{file}" => #{inspect(labels)},|
 end
