@@ -32,6 +32,9 @@ import { ModuleSettings } from './ModuleSettings'
 import { CompanyLogo } from './CompanyLogo'
 import { CompanyConfigBundle } from './CompanyConfigBundle'
 import { useToast } from '@/hooks/useToast'
+import { useGlossary } from '@/i18n/glossary'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { appearanceSettingsMessages } from './appearanceSettingsMessages'
 import type { ApiError } from '@/types/api'
 
 // ── Styles (mirrors EditTenantPage.tsx's conventions) ───────────────────────
@@ -73,6 +76,9 @@ function readCurrentAppliedPrimary(): string {
 export default function AppearanceSettingsPage() {
   const access = useAccess()
   const toast = useToast()
+  const locale = useUiLocale()
+  const words = useGlossary()
+  const m = appearanceSettingsMessages[locale]
   const formRef = useRef<HTMLFormElement>(null)
 
   const [appliedColor, setAppliedColor] = useState<string>(() => readCurrentAppliedPrimary())
@@ -90,7 +96,7 @@ export default function AppearanceSettingsPage() {
       setAppliedColor(primary)
       setErrorMessage(null)
       setConfirmationVisible(true)
-      toast.success('Appearance settings saved.')
+      toast.success(m.savedToast)
     },
     onError: (err: unknown) => {
       const apiErr = err as ApiError
@@ -131,7 +137,7 @@ export default function AppearanceSettingsPage() {
   return (
     <div data-testid="appearance-settings-page" style={{ padding: '1.5rem', maxWidth: '640px' }}>
       <PageTypeDeclaration type="form" />
-      <h2 style={{ margin: '0 0 1.25rem' }}>Appearance</h2>
+      <h2 style={{ margin: '0 0 1.25rem' }}>{m.title}</h2>
 
       {confirmationVisible && (
         <div
@@ -147,7 +153,7 @@ export default function AppearanceSettingsPage() {
             fontSize: '.88rem',
           }}
         >
-          Appearance settings saved. The new colour is applied on this screen.
+          {m.saved}
         </div>
       )}
 
@@ -171,7 +177,7 @@ export default function AppearanceSettingsPage() {
 
       <form ref={formRef} data-testid="appearance-settings-form" onSubmit={handleSubmit} noValidate>
         <div style={fieldGroupStyle}>
-          <label style={labelStyle} htmlFor="brand-color-primary">Primary brand colour</label>
+          <label style={labelStyle} htmlFor="brand-color-primary">{m.primaryColour}</label>
           <input
             id="brand-color-primary"
             type="color"
@@ -182,7 +188,7 @@ export default function AppearanceSettingsPage() {
           <span
             data-testid="appearance-settings-preview-swatch"
             style={{ ...swatchStyle, background: appliedColor || 'var(--current)' }}
-            title="Currently applied colour"
+            title={m.currentColour}
           />
         </div>
 
@@ -194,7 +200,7 @@ export default function AppearanceSettingsPage() {
               loading={mutation.isPending}
               onClick={() => formRef.current?.requestSubmit()}
             >
-              {mutation.isPending ? 'Saving…' : 'Save'}
+              {mutation.isPending ? m.saving : words['action.save']}
             </Button>
           </span>
         </div>

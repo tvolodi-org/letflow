@@ -18,28 +18,29 @@ import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { tenantModulesApi, type TenantModuleTransitionResult } from '@/api/tenantModules'
 import { isModulesUninstallEnabled } from '@/config/modulesUninstallFlag'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
-import { INSTALLABLE_MODULES, moduleLifecycleMessages, type InstallableModule } from './moduleInstallInfo'
+import { useGlossary } from '@/i18n/glossary'
+import { INSTALLABLE_MODULES, moduleLifecycleMessages, type InstallableModule, type ModuleLifecycleMessages } from './moduleInstallInfo'
 import { describeInstallError } from './installErrors'
 import { describeModuleTransitionError, type ModuleTransitionError } from './moduleLifecycleErrors'
 
 const th: React.CSSProperties = { textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }
 const td: React.CSSProperties = { padding: '.5rem .75rem', borderBottom: '1px solid var(--border-default)' }
 
-function ErrorView({ error }: { error: ModuleTransitionError }): React.ReactElement {
+function ErrorView({ error, t }: { error: ModuleTransitionError; t: ModuleLifecycleMessages }): React.ReactElement {
   if (error.kind === 'open_work') {
     return (
       <div role="alert">
-        <p>This module still has running work and cannot be uninstalled.</p>
-        <p>Open instances: {error.openInstances}</p>
-        <p>Open tasks: {error.openTasks}</p>
-        <p>Finish or cancel the work and try again.</p>
+        <p>{t.stillRunning}</p>
+        <p>{t.openInstancesLabel} {error.openInstances}</p>
+        <p>{t.openTasksLabel} {error.openTasks}</p>
+        <p>{t.finishOrCancel}</p>
       </div>
     )
   }
   if (error.kind === 'dependents') {
     return (
       <div role="alert">
-        <p>Other installed modules depend on this one:</p>
+        <p>{t.dependentsHeading}</p>
         <ul>
           {error.dependents.map((d) => (
             <li key={d}>{d}</li>
@@ -72,6 +73,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
   // T-4490: the flag hides only the uninstall and reactivate halves; install is always there.
   const lifecycleEnabled = isModulesUninstallEnabled()
   const locale = useUiLocale()
+  const words = useGlossary()
   const t = moduleLifecycleMessages[locale]
   const installedIds = new Set(modules.map((m) => m.module_id))
   const [installPending, setInstallPending] = useState<string | null>(initialInstall ?? null)
@@ -79,7 +81,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
   const [installError, setInstallError] = useState<string | null>(null)
 
   const refreshModules = () => qc.invalidateQueries({ queryKey: tenantKeys.me.modules() })
-  const doneText = (r: TenantModuleTransitionResult) => `Module ${r.module_id} is now ${r.status}.`
+  const doneText = (r: TenantModuleTransitionResult) => t.nowStatus(r.module_id, r.status)
 
   const uninstallMutation = useMutation({
     mutationFn: (v: { id: string; rationale: string }) => tenantModulesApi.uninstall(v.id, v.rationale),
@@ -211,7 +213,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
         <section aria-labelledby="installed-modules-heading">
           <h2 id="installed-modules-heading">{t.installedHeading}</h2>
           <label style={{ display: 'block', marginBottom: '1rem' }}>
-            Rationale (required)
+            {t.rationaleRequired}
             <br />
             <textarea
               data-testid="uninstall-rationale"
@@ -222,14 +224,14 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
             />
           </label>
           {modulesQuery.isLoading ? (
-            <p>Loading installed modules…</p>
+            <p>{t.loading}</p>
           ) : modules.length === 0 ? (
-            <p>No installed modules.</p>
+            <p>{t.noInstalledModules}</p>
           ) : (
             <table data-testid="installed-modules-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.85rem' }}>
               <thead>
                 <tr>
-                  {[t.moduleCol, 'Version', ''].map((h, i) => (
+                  {[t.moduleCol, words['admin.version'], ''].map((h, i) => (
                     <th key={i} style={th}>
                       {h}
                     </th>
@@ -257,19 +259,19 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
               </tbody>
             </table>
           )}
-          {uninstallError && <ErrorView error={uninstallError} />}
+          {uninstallError && <ErrorView error={uninstallError} t={t} />}
           {uninstallDone && <div role="status">{uninstallDone}</div>}
         </section>
 
         <section aria-labelledby="reactivate-heading">
-          <h2 id="reactivate-heading">Reactivate</h2>
-          <p>Uninstalled modules are not listed. Type the module id to reactivate it.</p>
+          <h2 id="reactivate-heading">{t.reactivateHeading}</h2>
+          <p>{t.reactivateLede}</p>
           <label style={{ display: 'block', marginBottom: '.5rem' }}>
-            Module id{' '}
+            {t.moduleIdLabel}{' '}
             <input data-testid="reactivate-module-id" value={reactivateId} onChange={(e) => setReactivateId(e.target.value)} />
           </label>
           <label style={{ display: 'block', marginBottom: '1rem' }}>
-            Rationale (required)
+            {t.rationaleRequired}
             <br />
             <textarea
               data-testid="reactivate-rationale"
@@ -286,9 +288,9 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
             onClick={submitReactivate}
             data-testid="reactivate-submit"
           >
-            Reactivate
+            {t.reactivateHeading}
           </Button>
-          {reactivateError && <ErrorView error={reactivateError} />}
+          {reactivateError && <ErrorView error={reactivateError} t={t} />}
           {reactivateDone && <div role="status">{reactivateDone}</div>}
         </section>
           </>
@@ -310,7 +312,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
       <ConfirmDialog
         open={pending !== null}
         title={t.uninstallTitle(pending ?? '')}
-        body="Running work blocks the uninstall. Data is kept, and you can reactivate the module later."
+        body={t.uninstallBlocked}
         confirmText={t.uninstall}
         confirmVariant="danger"
         isLoading={uninstallMutation.isPending}

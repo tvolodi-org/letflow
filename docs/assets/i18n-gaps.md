@@ -309,3 +309,21 @@ New `kk` texts for the native check: the `printTemplatesMessages.kk` table of th
 **For the native check (the same action is named two ways on the screen):** the row buttons say `Қосу`
 (activate) and `Шығару` (retire), while the column headers say `Кім белсендірді` (activated by) and
 `Қашан белсендірілді` (activated at) for the same action. The owner decides which word the screen keeps.
+
+## Kazakh machine drafts added by T-5192 (the user detail, appearance and module lifecycle screens, GUI audit F31)
+
+New `kk` texts for the native check: the four new rows of `usersMessages.kk` (the deactivate dialog of the
+user detail screen, `web/src/pages/admin/usersMessages.ts`), the whole `appearanceSettingsMessages.kk` table
+(`web/src/pages/admin/appearanceSettingsMessages.ts`) and the twelve new rows of `moduleLifecycleMessages.kk`
+(the uninstall and the reactivate halves, `web/src/pages/admin/moduleLifecycle/moduleInstallInfo.ts`).
+
+**kk machine draft for the owner's reading:**
+- the deactivate dialog: `Пайдаланушыны өшіру`, `Себебі (міндетті емес)`, `Өшірілуде...`, and the sentence of
+  the dialog (`{name} пайдаланушысы өшірілгенде есеп жазбасы INACTIVE күйіне ауысады. ...`);
+- the appearance screen: `Безендіру`, `Негізгі бренд түсі`, `Қолданылып отырған түс`, `Сақталуда...`,
+  `Безендіру параметрлері сақталды.`, `Безендіру параметрлері сақталды. Жаңа түс осы экранда қолданылды.`;
+- the module lifecycle screen: `Себебі (міндетті)`, `Орнатылған модульдер жоқ.`, `Ашық даналар:`,
+  `Ашық тапсырмалар:`, `Жұмысты аяқтаңыз немесе бас тартыңыз, сосын қайталаңыз.`,
+  `Басқа орнатылған модульдер осыған тәуелді:`, `Қайта белсендіру`, `Модуль идентификаторы`,
+  `Жұмыс модульді жоюға кедергі болып тұр. ...`, `Бұл модульде аяқталмаған жұмыс бар, оны жоюға болмайды.`,
+  and the sentence of the result (`{id} модулі енді {status}.`).

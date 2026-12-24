@@ -142,6 +142,7 @@ import { feedbackMessages } from '@/components/ui/feedbackMessages'
 import { usersMessages } from '@/pages/admin/usersMessages'
 import { passwordResetMessages } from '@/pages/admin/passwordResetMessages'
 import { groupsMessages } from '@/pages/admin/groupsMessages'
+import { appearanceSettingsMessages } from '@/pages/admin/appearanceSettingsMessages'
 import { webhooksMessages } from '@/pages/dlq/webhooksMessages'
 import { tokensMessages } from '@/pages/admin/tokensMessages'
 import { customRoleMessages } from '@/pages/admin/customRolesMessages'
@@ -694,6 +695,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     ['users', usersMessages],
     ['signIn', signInMessages],
     ['groups', groupsMessages],
+    ['appearanceSettings', appearanceSettingsMessages],
     ['webhooks', webhooksMessages],
     ['tokens', tokensMessages],
     ['customRoles', customRoleMessages],

@@ -433,15 +433,12 @@ gone. The only English word the editor still shows is the technical term of its 
 - `web/src/pages/VerifyCertificatePage.tsx::Score` (line 90)
 - `web/src/pages/VerifyCertificatePage.tsx::This certificate could not be verified.` (line 74)
 
-### `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx` — 7 literal(s)
+### `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx` — 0 literal(s)
 
-- `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx::Finish or cancel the work and try again.` (line 35)
-- `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx::No installed modules.` (line 227)
-- `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx::Other installed modules depend on this one:` (line 42)
-- `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx::Rationale (required)` (line 214, 272)
-- `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx::Reactivate` (line 265, 289)
-- `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx::This module still has running work and cannot be uninstalled.` (line 32)
-- `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx::Uninstalled modules are not listed. Type the module id to reactivate it.` (line 266)
+Translated after the pass (T-5192, 2026-12-24): the screen takes every text from
+`web/src/pages/admin/moduleLifecycle/moduleInstallInfo.ts` (en, ru, kk) and the word of the version
+column from the shared glossary (`web/src/i18n/glossary.ts`), so the seven literals this pass found
+here are gone.
 
 ### `web/src/pages/dashboard/PlatformDashboardPage.tsx` — 7 literal(s) — route `/platform-dashboard`
 
@@ -520,19 +517,18 @@ gone. The only English word the editor still shows is the technical term of its 
 - `web/src/components/ui/JsonDiffView.tsx::Field` (line 30)
 - `web/src/components/ui/JsonDiffView.tsx::No structured field changes for this entry.` (line 22)
 
-### `web/src/pages/admin/AppearanceSettingsPage.tsx` — 4 literal(s) — route `/admin/appearance`
+### `web/src/pages/admin/AppearanceSettingsPage.tsx` — 0 literal(s) — route `/admin/appearance`
 
-- `web/src/pages/admin/AppearanceSettingsPage.tsx::Appearance` (line 120)
-- `web/src/pages/admin/AppearanceSettingsPage.tsx::Appearance settings saved. The new colour is applied on this screen.` (line 136)
-- `web/src/pages/admin/AppearanceSettingsPage.tsx::Currently applied colour` (line 171)
-- `web/src/pages/admin/AppearanceSettingsPage.tsx::Primary brand colour` (line 160)
+Translated after the pass (T-5192, 2026-12-24): the screen takes every text from
+`web/src/pages/admin/appearanceSettingsMessages.ts` (en, ru, kk) and the word of the Save button
+from the shared glossary (`web/src/i18n/glossary.ts`), so the four literals this pass found here are
+gone.
 
-### `web/src/pages/admin/UserDetailPage.tsx` — 4 literal(s) — route `/admin/users/:userId`
+### `web/src/pages/admin/UserDetailPage.tsx` — 0 literal(s) — route `/admin/users/:userId`
 
-- `web/src/components/admin/users/DeactivateUserDialog.tsx::Cancel` (line 34)
-- `web/src/components/admin/users/DeactivateUserDialog.tsx::Deactivate user` (line 20, 22)
-- `web/src/components/admin/users/DeactivateUserDialog.tsx::Deactivating` (line 24)
-- `web/src/components/admin/users/DeactivateUserDialog.tsx::Reason (optional)` (line 29)
+Translated after the pass (T-5192, 2026-12-24): the deactivate dialog of the screen takes every text
+from `web/src/pages/admin/usersMessages.ts` (en, ru, kk) and the word of the Cancel button from the
+shared glossary (`web/src/i18n/glossary.ts`), so the four literals this pass found here are gone.
 
 ### `web/src/pages/admin/HealthDashboardPage.tsx` — 3 literal(s) — route `/admin/health`
 

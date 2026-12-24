@@ -36,6 +36,12 @@ export interface UsersMessages {
   save: string
   saving: string
   deactivate: string
+  /** Texts of the deactivate dialog of the user detail page (T-5192, GUI audit F31). */
+  deactivateTitle: string
+  /** {name} is the name of the user; the dialog renders it in bold. */
+  deactivateText: string
+  deactivateReason: string
+  deactivating: string
 }
 
 export const usersMessages: Record<UiLocale, UsersMessages> = {
@@ -69,6 +75,11 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     save: 'Save changes',
     saving: 'Saving...',
     deactivate: 'Deactivate',
+    deactivateTitle: 'Deactivate user',
+    deactivateText:
+      'Deactivating {name} will set the account to INACTIVE. Active tasks assigned to this user remain assigned, but the user cannot complete them while INACTIVE.',
+    deactivateReason: 'Reason (optional)',
+    deactivating: 'Deactivating...',
   },
   ru: {
     empty: 'Пользователей пока нет.',
@@ -100,6 +111,11 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     save: 'Сохранить изменения',
     saving: 'Сохранение...',
     deactivate: 'Деактивировать',
+    deactivateTitle: 'Деактивировать пользователя',
+    deactivateText:
+      'Деактивация {name} переведёт учётную запись в статус INACTIVE. Активные задачи этого пользователя останутся за ним, но выполнять их в статусе INACTIVE он не сможет.',
+    deactivateReason: 'Причина (необязательно)',
+    deactivating: 'Деактивирование...',
   },
   kk: {
     empty: 'Пайдаланушылар әзірге жоқ.',
@@ -131,5 +147,10 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     save: 'Өзгерістерді сақтау',
     saving: 'Сақталуда...',
     deactivate: 'Өшіру',
+    deactivateTitle: 'Пайдаланушыны өшіру',
+    deactivateText:
+      '{name} пайдаланушысы өшірілгенде есеп жазбасы INACTIVE күйіне ауысады. Осы пайдаланушыға тағайындалған белсенді тапсырмалар тағайындалған күйінде қалады, бірақ INACTIVE күйінде ол оларды аяқтай алмайды.',
+    deactivateReason: 'Себебі (міндетті емес)',
+    deactivating: 'Өшірілуде...',
   },
 }
