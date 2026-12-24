@@ -135,6 +135,28 @@ function AutoOpen({ nodeId, active, then }: { nodeId: string; active: boolean; t
   return null
 }
 
+/** Types a text into the search field of the list, the way a user does it: the native setter and an
+ *  `input` event on a controlled field. The text goes in as soon as the field is on screen (the field
+ *  appears when the list has loaded), so the capture shows the filtered list. */
+function TypeSearch({ text }: { text: string }) {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    const tick = () => {
+      const input = document.querySelector<HTMLInputElement>('[data-testid="org-search"]')
+      if (input) {
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, text)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        return
+      }
+      if (tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [text])
+  return null
+}
+
 function OrgHarness(props: { lang: HarnessLang; state: HarnessState; nodeId: string; children: ReactNode; then?: string }) {
   return (
     <AuthContext.Provider value={AUTH}>
@@ -285,6 +307,31 @@ export const orgListScreens: HarnessScreen[] = [
   listOnly('org-positions-list', [queryRoute()], <PositionsPage />),
   listOnly('org-employees-list', [queryRoute(), usersRoute()], <EmployeesPage />),
 ]
+
+/** The list of the employees with a typed search that matches a row: the field holds the text and the
+ *  clear button is there (T-5119). */
+export const orgEmployeesSearch: HarnessScreen = {
+  name: 'org-employees-search',
+  routes: [queryRoute(), usersRoute()],
+  render: ({ lang, state }) => (
+    <OrgHarness lang={lang} state={state} nodeId="">
+      <EmployeesPage />
+      <TypeSearch text="Aigerim" />
+    </OrgHarness>
+  ),
+}
+
+/** The list of the employees with a typed search that matches nothing: the "no match" state (T-5119). */
+export const orgEmployeesNoMatch: HarnessScreen = {
+  name: 'org-employees-no-match',
+  routes: [queryRoute(), usersRoute()],
+  render: ({ lang, state }) => (
+    <OrgHarness lang={lang} state={state} nodeId="">
+      <EmployeesPage />
+      <TypeSearch text="zzz" />
+    </OrgHarness>
+  ),
+}
 
 /** The entity query route for the org screens, exported so shell-based fixtures can reuse the data. */
 export const orgQueryRoutes: FixtureRoute[] = [queryRoute()]
