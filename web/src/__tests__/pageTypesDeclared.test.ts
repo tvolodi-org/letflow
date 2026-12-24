@@ -61,6 +61,18 @@ const DECLARED: { file: string; type: PageType }[] = [
   { file: 'pages/definitions/DefinitionRollbackPage.tsx', type: 'form' },
   { file: 'pages/help/CoreHelpPage.tsx', type: 'reading' },
   { file: 'pages/NotFoundPage.tsx', type: 'reading' },
+  // T-5102 (part 3 of 4): the module screens — the single-record forms, the settings pages and
+  // the help pages of stock, maintenance, assets and exam. They keep their narrow column when
+  // part 4 makes `data` the default.
+  { file: 'modules/stock/quickCount/QuickCountPage.tsx', type: 'form' },
+  { file: 'modules/stock/workbook/WorkbookImportPage.tsx', type: 'form' },
+  { file: 'modules/maintenance/MaintenanceSettingsPage.tsx', type: 'form' },
+  { file: 'modules/assets/settings/AssetsSettingsPage.tsx', type: 'form' },
+  { file: 'modules/exam/ExamSessionPage.tsx', type: 'form' },
+  { file: 'modules/exam/QuestionEditorPage.tsx', type: 'form' },
+  { file: 'modules/exam/ExamGradingAnswerPage.tsx', type: 'form' },
+  { file: 'modules/stock/help/StockHelpPage.tsx', type: 'reading' },
+  { file: 'modules/assets/help/AssetsHelpPage.tsx', type: 'reading' },
 ]
 
 /** Does the source of a screen declare the given type of page?
@@ -130,7 +142,7 @@ async function renderShell(initialPath: string, routes: { path: string; element:
 
 const main = () => screen.getByRole('main')
 
-describe('T-5101 the core screens declare their page type', () => {
+describe('T-5101/T-5102 the core and the module screens declare their page type', () => {
   // One named case per screen: a screen that is renamed, or that loses the line, fails the case
   // that names it.
   for (const { file, type } of DECLARED) {
