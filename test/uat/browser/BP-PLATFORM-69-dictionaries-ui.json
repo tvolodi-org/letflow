@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "description": "Reference dictionaries, slice 2 (T-4774; BP-PLATFORM-69). The tenant administrator of the rehearsal company sss-rehearsal starts from the menu with NO prefill: opens the settings entry 'Dictionaries', sees the four dictionaries and the system values of Countries as read-only, adds a value of the company's own with a run code (the code of a value is never reused, so every run needs a code of its own: the operator sets uat_code per run), is refused a second time with the same code under the field of the code, sees the new value in the preview picker of the screen, and hides it again (a value is hidden, never deleted). The credentials come from the acceptance credential source of QA, never from this file: UAT_BROWSER_INPUT_TENANT_ADMIN_USERNAME and UAT_BROWSER_INPUT_TENANT_ADMIN_PASSWORD (the account sss-rehearsal-admin, a TENANT_ADMIN). The first nightly verdict of this file goes to the PM. Slice 3 (T-4788) adds step U7: the 'Used by' panel of the chosen dictionary (no prefill; a dictionary that no module manifest names says 'Not used by any module yet.').",
+  "description": "Reference dictionaries, slice 2 (T-4774; BP-PLATFORM-69). The tenant administrator of the rehearsal company sss-rehearsal starts from the menu with NO prefill: opens the settings entry 'Dictionaries', sees the four dictionaries and the system values of Countries as read-only, opens the add form with the button above the list and adds a value of the company's own with a run code (the code of a value is never reused, so every run needs a code of its own: the operator sets uat_code per run), is refused a second time with the same code under the field of the code, sees the new value in the preview picker of the screen, and hides it again (a value is hidden, never deleted). The credentials come from the acceptance credential source of QA, never from this file: UAT_BROWSER_INPUT_TENANT_ADMIN_USERNAME and UAT_BROWSER_INPUT_TENANT_ADMIN_PASSWORD (the account sss-rehearsal-admin, a TENANT_ADMIN). The first nightly verdict of this file goes to the PM. Slice 3 (T-4788) adds step U7: the 'Used by' panel of the chosen dictionary (no prefill; a dictionary that no module manifest names says 'Not used by any module yet.').",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -86,8 +86,13 @@
     {
       "id": "U3",
       "actor": "tenant_admin",
-      "says": "The administrator adds a value of the company's own: a code of the run and the name in the three languages.",
+      "says": "The administrator opens the add form with the button above the list and adds a value of the company's own: a code of the run and the name in the three languages.",
       "ui": [
+        {
+          "click": {
+            "id": "dict-add-open"
+          }
+        },
         {
           "fill": {
             "Code": "${uat_code}"
@@ -125,8 +130,13 @@
     {
       "id": "U4",
       "actor": "tenant_admin",
-      "says": "The administrator adds the same code again: the server refuses it under the field of the code.",
+      "says": "The administrator opens the add form again and adds the same code: the server refuses it under the field of the code.",
       "ui": [
+        {
+          "click": {
+            "id": "dict-add-open"
+          }
+        },
         {
           "fill": {
             "Code": "${uat_code}"

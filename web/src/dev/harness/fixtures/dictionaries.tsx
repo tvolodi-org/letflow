@@ -2,8 +2,10 @@
  *  T-4774; BP-PLATFORM-69): the screen with the values of Countries (system read-only, the tenant's own, a hidden
  *  one), the screen with no values, the screen in the REAL AppShell (the side nav with the new menu entry), the
  *  screen without a forced selection (the list alone on a phone), the screen with the rename row of a tenant
- *  value open (the three name fields with their labels), the picker in its states (empty, chosen, open list,
- *  nothing found, a hidden value, an unmatched old text). Invented values only. Own file (one registry line). */
+ *  value open (the three name fields with their labels), the screen with the add form open above the table, the
+ *  screen with the search active (the count of the rows it shows) and the screen whose search finds nothing, the
+ *  picker in its states (empty, chosen, open list, nothing found, a hidden value, an unmatched old text).
+ *  Invented values only. Own file (one registry line). */
 import { lazy, Suspense, useState, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -75,13 +77,19 @@ const writeRoute: FixtureRoute = {
   reply: () => ({ status: 200, body: VALUES[3] }),
 }
 
-const page = (lang: HarnessLang, initialEditingCode?: string): ReactElement => (
+const page = (lang: HarnessLang, initialEditingCode?: string, initialAddOpen?: boolean, initialSearch?: string): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
       <div className="lf-main">
         <main className="lf-content">
           <RequirePermission permission="TenantSettingsManage">
-            <DictionariesPage locale={lang} initialSelectedKey="countries" initialEditingCode={initialEditingCode} />
+            <DictionariesPage
+              locale={lang}
+              initialSelectedKey="countries"
+              initialEditingCode={initialEditingCode}
+              initialAddOpen={initialAddOpen}
+              initialSearch={initialSearch}
+            />
           </RequirePermission>
         </main>
       </div>
@@ -168,6 +176,12 @@ export const dictionariesScreens: HarnessScreen[] = [
   { name: 'dictionaries-nav', routes: [...shellRoutes, usageRoute(true), dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => navPage(lang) },
   // The rename row of a tenant value open (the shot tool cannot click "Rename").
   { name: 'dictionaries-rename', routes: [usageRoute(true), dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => page(lang, 'ATL') },
+  // The add form open above the table (the shot tool cannot click "Add a value").
+  { name: 'dictionaries-add', routes: [usageRoute(true), dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => page(lang, undefined, true) },
+  // The search active: the toolbar counts the rows it shows.
+  { name: 'dictionaries-search', routes: [usageRoute(true), dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => page(lang, undefined, false, 'atl') },
+  // The search that finds nothing: the empty result and the action that clears it.
+  { name: 'dictionaries-nomatch', routes: [usageRoute(true), dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => page(lang, undefined, false, 'zzz') },
   pickerScreen('dictionary-picker', null),
   pickerScreen('dictionary-picker-open', null, true),
   pickerScreen('dictionary-picker-chosen', 'KZ'),
