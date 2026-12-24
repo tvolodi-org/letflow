@@ -76,6 +76,7 @@ import {
 import { useAntiCheatSignals } from './useAntiCheatSignals'
 import { PageLayout } from '@/components/ui/PageLayout'
 import { Button } from '@/components/ui/Button'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { ExamIntlProvider } from './ExamIntlProvider'
 import { resolveUiLocale } from '@/i18n/entitiesMessages'
 import { ExamResultView } from './ExamResultView'
@@ -566,6 +567,10 @@ function ExamSessionPageInner() {
 export default function ExamSessionPage() {
   return (
     <ExamIntlProvider>
+      {/* T-5102: the type of the page — the exam session is the form of one record (the session
+          and its answers). The declaration sits here, so EVERY state of the screen declares it
+          (the starting, the error, the expired and the result states too). */}
+      <PageTypeDeclaration type="form" />
       <ExamSessionPageInner />
     </ExamIntlProvider>
   )
