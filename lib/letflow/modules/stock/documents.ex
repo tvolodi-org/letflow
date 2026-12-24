@@ -101,9 +101,11 @@ defmodule Letflow.Modules.Stock.Documents do
   @quick_count_approve "approve"
   @default_limit 50
   @max_limit 100
-  @list_keys ~w(kind state org_unit_id limit cursor)
+  @list_keys ~w(kind state org_unit_id number limit cursor)
   @cursor ~r/\A([0-9]{1,18})\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\z/
   @limit ~r/\A[1-9][0-9]{0,2}\z/
+  # The longest part of a document number a caller may search for.
+  @number_max_chars 40
 
   @doc "The state names a list filter accepts."
   @spec states() :: [String.t()]
@@ -1759,9 +1761,13 @@ defmodule Letflow.Modules.Stock.Documents do
 
   @doc """
   One page of documents, newest first. `params` is the string-keyed query map; the closed keys are
-  `kind`, `state`, `org_unit_id`, `limit` and `cursor`. Returns `{:ok, %{rows: rows, next_cursor: text | nil}}`
+  `kind`, `state`, `org_unit_id`, `number`, `limit` and `cursor`. Returns `{:ok, %{rows: rows, next_cursor: text | nil}}`
   or `{:error, :invalid_filter}`. The cursor is plain text `"<unix microseconds>.<uuid>"` produced here
   and parsed with a strict pattern; it is unsigned (an honest replay, not a security boundary).
+
+  The `number` key is a part of the number a reader sees (`Letflow.Documents.number_label/3`): 1..40
+  characters after trimming, matched case-insensitively as a substring. A draft has no number yet and
+  is never found by it.
   """
   @spec list(String.t(), map()) :: {:ok, map()} | {:error, :invalid_filter}
   def list(prefix, params) when is_binary(prefix) and is_map(params) do
@@ -1856,9 +1862,10 @@ defmodule Letflow.Modules.Stock.Documents do
          {:ok, kind} <- one_of(params, "kind", Kinds.kinds()),
          {:ok, state} <- one_of(params, "state", @states),
          {:ok, unit} <- unit_filter(params),
+         {:ok, number} <- number_filter(params),
          {:ok, limit} <- limit_filter(params),
          {:ok, cursor} <- cursor_filter(params) do
-      {:ok, %{kind: kind, state: state, unit: unit, limit: limit, cursor: cursor}}
+      {:ok, %{kind: kind, state: state, unit: unit, number: number, limit: limit, cursor: cursor}}
     else
       _bad -> {:error, :invalid_filter}
     end
@@ -1875,6 +1882,20 @@ defmodule Letflow.Modules.Stock.Documents do
     case Map.fetch(params, "org_unit_id") do
       :error -> {:ok, nil}
       {:ok, value} -> Shape.uuid(value)
+    end
+  end
+
+  # The part of the document number the caller searches for: 1..40 characters after trimming. A
+  # search of blanks is no search, and a longer text is refused (`invalid_filter`).
+  defp number_filter(params) do
+    case Map.fetch(params, "number") do
+      :error ->
+        {:ok, nil}
+
+      {:ok, text} ->
+        trimmed = String.trim(text)
+
+        if String.length(trimmed) in 1..@number_max_chars, do: {:ok, trimmed}, else: :error
     end
   end
 
@@ -1925,6 +1946,7 @@ defmodule Letflow.Modules.Stock.Documents do
     base
     |> filter_state(filters.state)
     |> filter_unit(filters.unit)
+    |> filter_number(filters.number)
     |> filter_cursor(filters.cursor)
   end
 
@@ -1969,6 +1991,43 @@ defmodule Letflow.Modules.Stock.Documents do
 
   defp filter_unit(query, nil), do: query
   defp filter_unit(query, unit), do: from([d] in query, where: d.issuing_org_unit_id == ^unit)
+
+  # The number a reader sees is the label of the row (`Letflow.Documents.number_label/3`): the
+  # prefix of the type, the period of a yearly numbering scope and the padded sequence number. The
+  # label is built in SQL, because the page, the cursor and the limit are the query's; a draft has no
+  # number yet, so its label is NULL and it is never found. The filter narrows the query of the
+  # scope (the unit) and can only narrow it.
+  defp filter_number(query, nil), do: query
+
+  defp filter_number(query, text) do
+    pattern = "%" <> escape_like(text) <> "%"
+
+    from([d, _v] in query,
+      join: t in DocumentType,
+      on: t.key == d.type_key,
+      where:
+        ilike(
+          fragment(
+            "? || '-' || CASE WHEN ? = 'year' THEN ? || '-' ELSE '' END || lpad(?::text, ?, '0')",
+            t.number_prefix,
+            t.numbering_scope,
+            d.period,
+            d.number,
+            t.number_pad
+          ),
+          ^pattern
+        )
+    )
+  end
+
+  # `%` and `_` are the wildcards of the pattern and `\` its escape character. The text of the
+  # caller is a literal, so it is escaped here and the pattern is passed as a parameter.
+  defp escape_like(text) do
+    text
+    |> String.replace("\\", "\\\\")
+    |> String.replace("%", "\\%")
+    |> String.replace("_", "\\_")
+  end
 
   defp filter_cursor(query, nil), do: query
 
