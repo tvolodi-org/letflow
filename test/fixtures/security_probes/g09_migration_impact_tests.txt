@@ -26,6 +26,7 @@ test/letflow/identity/tenant_admin_seeding_test.exs
 test/letflow/identity/tenant_auditor_seeding_test.exs
 test/letflow/integration/keycloak_auth_pipeline_test.exs
 test/letflow/migrations/add_owner_review_items_test.exs
+test/letflow/migrations/add_standard_version_to_official_form_templates_test.exs
 test/letflow/migrations/allow_zero_count_set_legs_test.exs
 test/letflow/migrations/backfill_exam_tenant_modules_test.exs
 test/letflow/migrations/create_attachments_test.exs
