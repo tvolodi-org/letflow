@@ -263,7 +263,12 @@ function QuickCountInner({ initialForm, initialResult, initialSubmitError, initi
 
   return (
     <div>
-      <PageHeader eyebrow={t('stock.eyebrow')} title={t('stock.qc.title')} lede={t('stock.qc.lede')} />
+      <PageHeader
+        eyebrow={t('stock.eyebrow')}
+        title={t('stock.qc.title')}
+        lede={t('stock.qc.lede')}
+        pageType="form"
+      />
 
       {!result && (
         <div className="lf-card__body lf-form" data-testid="quick-count-form">

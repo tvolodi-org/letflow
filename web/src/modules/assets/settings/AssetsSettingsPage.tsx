@@ -89,6 +89,7 @@ function SettingsInner() {
         eyebrow={t('assets.page.eyebrow')}
         title={t('assets.settings.title')}
         lede={t('assets.settings.lede')}
+        pageType="form"
         actions={
           <FormActions
             dirty={dirty}
