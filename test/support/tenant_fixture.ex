@@ -348,6 +348,16 @@ defmodule Letflow.TenantFixture do
     end
   end
 
+  # REQ-943 part 5: a tenant created through the changesets now carries the default country in its
+  # settings. Fixture tenants model a company from before that change (settings nil, the country read
+  # through the KZ fallback), so tests of the settings API keep their starting state.
+  @doc false
+  def clear_default_settings!(%Tenant{} = tenant) do
+    import Ecto.Query, only: [from: 2]
+    Repo.update_all(from(t in Tenant, where: t.id == ^tenant.id), set: [settings: nil])
+    %{tenant | settings: nil}
+  end
+
   defp default_provisioned_tenant!(opts) do
     slug_prefix = Keyword.get(opts, :slug_prefix, "tenant-fixture")
     display_name = Keyword.get(opts, :display_name, "Tenant Fixture")
@@ -368,6 +378,7 @@ defmodule Letflow.TenantFixture do
         oidc_mode
       )
       |> Repo.insert!()
+      |> clear_default_settings!()
 
     if Keyword.get(opts, :teardown, true) do
       on_exit(fn -> teardown_tenant(tenant.id, owner) end)
@@ -1709,6 +1720,7 @@ defmodule Letflow.TenantFixture.Pool do
         shape.oidc_mode
       )
       |> Repo.insert!()
+      |> Letflow.TenantFixture.clear_default_settings!()
 
     {:ok, schema_name} = TenantProvisioning.schema_name_for_tenant(tenant.id)
 
