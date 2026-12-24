@@ -17,6 +17,7 @@ import { roleGrantScreens } from './roleGrantFixtures'
 import { customRoleScreens } from './customRoleFixtures'
 import { hrNavScreens } from './fixtures/hrNav'
 import { groupsT1610Screens } from './fixtures/groupsT1610'
+import { webhooksScreens } from './fixtures/webhooks'
 import { catalogItemsScreens } from './fixtures/catalogItems'
 import { recordCodesScreens } from './fixtures/recordCodes'
 import { truncatedListScreens } from './fixtures/truncatedLists'
@@ -133,7 +134,7 @@ import { definitionListFilterScreens } from './fixtures/definitionListFilter'
 import { instanceReplayScreens } from './fixtures/instanceReplay'
 import { instanceDetailScreens } from './fixtures/instanceDetail'
 import { waitingSinceScreens } from './fixtures/waitingSince'
-import { orgEmployees, orgLegal, orgListScreens, orgPositions, orgQueryRoutes, orgSites, orgUnits, orgUnitsNewChild, orgUnitsMissingRefs, orgUnitsRefsUnpicked, orgUnitsCreate404 } from './orgFixtures'
+import { orgEmployees, orgEmployeesNoMatch, orgEmployeesSearch, orgLegal, orgListScreens, orgPositions, orgQueryRoutes, orgSites, orgUnits, orgUnitsNewChild, orgUnitsMissingRefs, orgUnitsRefsUnpicked, orgUnitsCreate404 } from './orgFixtures'
 import { listDetailNarrowScreens } from './fixtures/listDetailNarrow'
 import { listDetailSlice2Screens } from './fixtures/listDetailSlice2'
 import { listDetailSlice3Screens } from './fixtures/listDetailSlice3'
@@ -575,5 +576,8 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...maintenanceMetersScreens,
     ...printPreviewScreens,
     ...pageTypeColumnScreens,
+    orgEmployeesSearch,
+    orgEmployeesNoMatch,
+    ...webhooksScreens,
   ].map(s => [s.name, s]),
 )

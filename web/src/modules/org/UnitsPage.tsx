@@ -26,13 +26,15 @@ import {
   fieldMarked,
   useOrgRows,
 } from './OrgListShell'
-import { OrgDetail, OrgEmpty, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
+import { OrgDetail, OrgEmpty, OrgForm, OrgNoMatch, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
 import {
   LEGAL_ENTITY,
   SITE,
   UNIT,
   branchIds,
+  countNodes,
   errorMessageId,
+  filterNodes,
   isActive,
   moveTargets,
   reasonOf,
@@ -66,6 +68,7 @@ function UnitsInner() {
   const toast = useToast()
   const canWrite = useAccess().can(ORG_STRUCTURE_WRITE)
   const [showRetired, setShowRetired] = useState(false)
+  const [search, setSearch] = useState('')
   const rows = useOrgRows(UNIT, showRetired)
   const companies = useOrgRows(LEGAL_ENTITY, true)
   const sites = useOrgRows(SITE, true)
@@ -90,7 +93,12 @@ function UnitsInner() {
     write.isPending || reasonOf(write.error).status === 404,
   )
   const nodes = unitTreeNodes(unitRows)
-  const expandedIds = branchIds(nodes).filter((id) => !collapsed.includes(id))
+  // The search filters the rows that are already in the browser (no server call). The branch of a match
+  // is opened, so the match itself is visible: while a search is on, the branches of the result are open
+  // even where the user had collapsed them (a collapsed branch would hide the match).
+  const shown = filterNodes(nodes, search)
+  const expandedIds =
+    search.trim() === '' ? branchIds(shown).filter((id) => !collapsed.includes(id)) : branchIds(shown)
 
   function openPanel(next: Panel) {
     write.clearError()
@@ -221,19 +229,26 @@ function UnitsInner() {
       queries={[rows, companies, sites]}
       showRetired={showRetired}
       onShowRetired={setShowRetired}
-      count={unitRows.length}
+      count={countNodes(shown)}
       detail={detail}
       escapeCloses={retiring === null && moving === null}
       onClosePanel={() => openPanel(null)}
-      defaultSelectId={nodes[0]?.id ?? null}
+      defaultSelectId={shown[0]?.id ?? null}
       onDefaultSelect={(id) => openPanel({ kind: 'record', id })}
+      search={search}
+      onSearch={setSearch}
       master={
         nodes.length === 0 ? (
+          // The tree has no row to show (no unit at all, or a cycle in the loaded units, which the tree
+          // cannot draw): the empty state of a list with no rows, not the state of a search that matched
+          // nothing — that one would carry a "Clear search" button over an empty search.
           <OrgEmpty canWrite={canWrite} createLabel={createLabel} onCreate={() => openPanel({ kind: 'new', parent: '' })} />
+        ) : shown.length === 0 ? (
+          <OrgNoMatch query={search} onClear={() => setSearch('')} />
         ) : (
           <OrgTree
             label={t('org.units.title')}
-            nodes={nodes}
+            nodes={shown}
             selectedId={selected?.record_id ?? null}
             showRetired={showRetired}
             expandedIds={expandedIds}

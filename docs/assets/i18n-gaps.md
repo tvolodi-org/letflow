@@ -263,3 +263,27 @@ New `kk` texts for the native check: the `groupsMessages.kk` table of the Groups
   (`{name} топын тек бос болғанда ғана жоюға болады. Бұл әрекетті кері қайтару мүмкін емес.`);
 - the two fallbacks of the screen: `Атаусыз топ` (the group without a name), `Топ табылмады.` (the empty list);
 - the glossary row `admin.groups`: `Топтар` (the plural of `admin.group`; the title of the screen).
+
+## Kazakh machine drafts added by T-5108 (the Webhooks screen, GUI audit F31)
+
+New `kk` texts for the native check: the `webhooksMessages.kk` table of the Webhooks screen
+(`web/src/pages/dlq/webhooksMessages.ts`) and the two new glossary rows `admin.eventTypes` and
+`admin.targetUrl` (the plural of `admin.eventType`, and the term of the target field of a subscription).
+
+**kk machine draft for the owner's reading:**
+- the title of the screen and the name of the list: `Оқиға жазылымдары`;
+- the create form: `+ Жаңа жазылым`, `Жаңа жазылым`, `HMAC-құпия (қалаушамалы)`,
+  `Бос қалдырыңыз — өзі құрастырылады`;
+- the one-time secret block: `Бір рет қолданылатын HMAC-құпия`,
+  `Мәнді қазір көшіріңіз: ол жазылым жасалғаннан кейін бір рет ғана көрінеді.`,
+  `Көшіріп, жабу`, `Жабу`;
+- the column headers: `Күйі`, `Жасалған`, `Әрекеттер`; the row buttons: `Мәліметтер`, `Жалғастыру`, `Тоқтату`;
+- the empty list: `Оқиға жазылымдары жоқ.`;
+- the two form errors: `Тағу URL мен кемінде бір оқиға түрін көрсетіңіз.`, `Тағу URL дұрыс емес.`;
+- the labels of the event types: `Тапсырма орындалды`, `Экземпляр басталды`, `Экземпляр аяқталды`,
+  `Экземпляр қатемен аяқталды` — the word of an instance (`Экземпляр`) is one of the CONTESTED terms of the
+  UI audit (docs/glossary-ui.md, "The terms"); the owner and a native Kazakh speaker decide it in a later task,
+  and the screens of the platform use it in both forms today (`Экземпляр` in the task texts, `Даналар` in the
+  instances screen);
+- the glossary rows: `Оқиға түрлері` (the plural of `admin.eventType`) and `Тағу URL` (the term of the target
+  field of a subscription).
