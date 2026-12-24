@@ -333,3 +333,64 @@ two new glossary rows `admin.moduleId` and `admin.reasonOptional` (`web/src/i18n
   `admin.reasonOptional` (`Себебі (міндетті емес)`), the word the maintenance plan already carries
   (`maintenanceMessages.ts`, `maintenance.plan.reason`). Both move to the glossary in this change, so
   the native speaker reads each of them once, not twice.
+
+## Kazakh machine drafts added by T-5193 (the entity list browser and the solution-pack update screens, GUI audit F31)
+
+New `kk` texts for the native check: the whole `entityListBrowserMessages.kk` table (the entity list browser,
+`web/src/pages/entities/entityListBrowserMessages.ts`) and the whole `solutionPackUpdateMessages.kk` table (the
+solution-pack update screens and the two shared components they render,
+`web/src/pages/solution-packs/solutionPackUpdateMessages.ts`). The English texts are unchanged; every key below
+is new in this change.
+
+### The entity list browser (`entityListBrowserMessages.ts`)
+
+| Key | English | Russian | Kazakh (machine draft) |
+|---|---|---|---|
+| `title` | Browse: {entityType} | Обзор: {entityType} | Шолу: {entityType} |
+| `filters` | Filters | Фильтры | Сүзгілер |
+| `sortBy` | Sort by | Сортировка | Сұрыптау |
+| `sortAsc` | Ascending | По возрастанию | Өсу бойынша |
+| `sortDesc` | Descending | По убыванию | Кему бойынша |
+| `sortNone` | (none) | (нет) | (жоқ) |
+| `pageSize` | Page size | Размер страницы | Бет өлшемі |
+| `pageSizeTooLarge` | Page size is too large (maximum: 200). Choose a smaller value. | Размер страницы слишком большой (максимум: 200). Выберите меньшее значение. | Бет өлшемі тым үлкен (максимум: 200). Кіші мәнді таңдаңыз. |
+| `empty` | No records found. | Записи не найдены. | Жазбалар табылмады. |
+| `search` | Search | Поиск | Іздеу |
+| `searching` | Searching… | Поиск… | Іздеу… |
+| `errorGeneric` | An error occurred | Произошла ошибка | Қате орын алды |
+
+### The solution-pack update screens (`solutionPackUpdateMessages.ts`)
+
+| Key | English | Russian | Kazakh (machine draft) |
+|---|---|---|---|
+| `launcherTitle` | Solution pack update | Обновление пакета решений | Шешім пакетін жаңарту |
+| `launcherPackId` | Pack id | Идентификатор пакета | Пакет идентификаторы |
+| `launcherDocument` | Offered pack document | Предлагаемый документ пакета | Ұсынылған пакет құжаты |
+| `launcherReview` | Review update | Проверить обновление | Жаңартуды тексеру |
+| `launcherErrorNotJson` | Not valid JSON. | Некорректный JSON. | Жарамсыз JSON. |
+| `launcherErrorNotObject` | Pack document must be a JSON object. | Документ пакета должен быть JSON-объектом. | Пакет құжаты JSON объектісі болуы керек. |
+| `launcherErrorMissingVersion` | Pack document is missing "version". | В документе пакета нет "version". | Пакет құжатында "version" жоқ. |
+| `launcherErrorMissingDefinitions` | Pack document is missing "definitions[]". | В документе пакета нет "definitions[]". | Пакет құжатында "definitions[]" жоқ. |
+| `launcherErrorFailed` | Failed to prepare the update review. | Не удалось подготовить проверку обновления. | Жаңартуды тексеру дайындалмады. |
+| `reviewTitle` | Review pack update | Проверка обновления пакета | Пакет жаңартуын тексеру |
+| `reviewEmpty` | Start a new review from the pack list. | Начните новую проверку со списка пакетов. | Жаңа тексеруді пакеттер тізімінен бастаңыз. |
+| `groupUnchanged` | Unchanged | Без изменений | Өзгермеген |
+| `groupSafeToUpdate` | Safe to update | Безопасно обновить | Қауіпсіз жаңарту |
+| `groupLocalOnly` | Your own change | Ваше изменение | Сіздің өзгерісіңіз |
+| `groupBothSidesConflict` | Changed on both sides | Изменено с обеих сторон | Екі жақтан да өзгерген |
+| `groupNeedsDecision` | Needs a decision ({count}) | Требует решения ({count}) | Шешім қажет ({count}) |
+| `groupAlreadyResolved` | Already resolved ({count}) | Уже решено ({count}) | Шешіліп қойған ({count}) |
+| `resolutionKeepOurs` | Keep ours | Оставить своё | Өзіндікі қалдыру |
+| `resolutionTakeTheirs` | Take theirs | Принять входящее | Келетінді алу |
+| `resolutionAriaLabel` | Resolution for {artefactId} | Решение по {artefactId} | {artefactId} бойынша шешім |
+| `attributionKeptBy` | Kept by {actor} at {at} | Оставлено: {actor}, {at} | {actor} сақтады, {at} |
+| `attributionUnavailable` | Resolved by a previous decision (attribution not available — server does not return resolved_by/resolved_at yet) | Решено предыдущим решением (авторство недоступно — сервер ещё не возвращает resolved_by/resolved_at) | Алдыңғы шешіммен шешіліп қойған (авторлық қолжетімсіз — сервер әлі resolved_by/resolved_at қайтармайды) |
+| `attributionHeading` | Kept-as-is decisions | Решения «оставлено как есть» | «Өзгеріссіз қалдырылды» шешімдері |
+| `attributionNone` | None in this session. | В этой сессии таких нет. | Осы сессияда жоқ. |
+| `attributionKeptAsIs` | {artefactId} kept as-is by {actor} at {at} | {artefactId} оставлено как есть: {actor}, {at} | {artefactId} өзгеріссіз қалдырылды: {actor}, {at} |
+| `attributionUnknownActor` | unknown | неизвестно | белгісіз |
+| `attributionUnknownTime` | unknown time | неизвестное время | белгісіз уақыт |
+| `applyAction` | Apply update | Применить обновление | Жаңартуды қолдану |
+| `applyUnresolvedOne` | {count} artefact still needs a decision before this update can be applied. | {count} артефакт ещё требует решения, прежде чем обновление можно применить. | {count} артефакт шешім қажет етеді, бұл жаңартуды қолдануға болады. |
+| `applyUnresolvedOther` | {count} artefacts still need a decision before this update can be applied. | {count} артефактов ещё требуют решения, прежде чем обновление можно применить. | {count} артефакт шешім қажет етеді, бұл жаңартуды қолдануға болады. |
+| `applyBlocked` | Update blocked — {artefactType} {artefactId} still needs a decision. | Обновление заблокировано — {artefactType} {artefactId} ещё требует решения. | Жаңарту тоқтатылды — {artefactType} {artefactId} әлі шешім қажет етеді. |
