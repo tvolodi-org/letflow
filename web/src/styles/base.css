@@ -65,6 +65,10 @@ samp {
 .lf-sidenav__children { display: grid; gap: 2px; min-width: 0; padding-left: var(--space-3); }
 .lf-sidenav__children[hidden] { display: none; }
 
+/* T-5104 (F3): a nested entry with no icon of its own (a module entry, until its module brings real icons) carries no
+   letter glyph. The icon column stays empty, so the label sits at the left edge the other entries of the group sit at. */
+.lf-sidenav__item--no-icon { padding-left: calc(var(--space-3) + 18px + var(--space-3)); }
+
 /* T-4632: the search field over the side menu. Company name, collapse button and field are the pinned header and the
    footer is pinned at the bottom: none of them shrinks, so the <nav> between them is the part that scrolls. */
 .lf-sidenav > .lf-sidenav__search, .lf-sidenav > .lf-sidenav__foot { flex-shrink: 0; }

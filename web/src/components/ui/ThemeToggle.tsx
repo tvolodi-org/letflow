@@ -28,7 +28,7 @@ export function ThemeToggle({ locale }: { locale?: EntitiesUiLocale }) {
   return (
     <button
       type="button"
-      className="lf-btn lf-btn--secondary lf-btn--s lf-btn--icon"
+      className="lf-btn lf-btn--ghost lf-btn--s lf-btn--icon"
       data-testid="theme-toggle"
       aria-pressed={isDark}
       aria-label={messages.label}

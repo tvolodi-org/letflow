@@ -5,6 +5,7 @@ import { ChevronsLeft, LogOut, ListChecks, RotateCcw, SlidersHorizontal, X } fro
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { P, useAccess, type Permission } from '@/auth/access'
+import { roleLabel } from '@/auth/access/roleLabels'
 import { ApiConnectivityBanner } from './ApiConnectivityBanner'
 import { SessionNotice } from './SessionNotice'
 import { TestEnvironmentBanner } from './TestEnvironmentBanner'
@@ -33,7 +34,7 @@ import { countNavItems, narrowNavTree } from './navSearch'
 import { useLayoutPrefs } from '@/hooks/useLayoutPrefs'
 import { useSplit } from '@/components/ui/layout/Splitter'
 import { layoutMessages } from '@/components/ui/layout/layoutMessages'
-import { NavIcon } from './navIcons'
+import { NavIcon, hasNavIcon } from './navIcons'
 import { NotificationBell } from './NotificationBell'
 import { ReportProblemButton } from './ReportProblemButton'
 import { installActionCapture, recordAction, resetCapture } from '@/lib/problemReport/capture'
@@ -253,11 +254,22 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   const matchCount = searchedGroups.reduce((n, g) => n + g.matches, 0)
   const searching = activeSearch.trim() !== ''
 
-  const renderNavItem = (n: NavItem) => {
+  const renderNavItem = (n: NavItem, depth: number) => {
     const label = labelOf(n)
+    // T-5104 (F3): a nested entry with no icon of its own carries no letter glyph; the empty icon column is kept,
+    // so its label sits at the left edge the other entries of the group sit at.
+    const nested = depth > 0
+    const noIcon = nested && !hasNavIcon(n.to)
     return (
-      <NavLink key={n.to} to={n.to} state={navLinkState(n.to)} className="lf-sidenav__item" title={label} onClick={() => { setNavOpen(false); setMenuSearch('') }}>
-        <NavIcon to={n.to} label={label} />
+      <NavLink
+        key={n.to}
+        to={n.to}
+        state={navLinkState(n.to)}
+        className={noIcon ? 'lf-sidenav__item lf-sidenav__item--no-icon' : 'lf-sidenav__item'}
+        title={label}
+        onClick={() => { setNavOpen(false); setMenuSearch('') }}
+      >
+        <NavIcon to={n.to} label={label} nested={nested} />
         <span>{label}</span>
         {n.to === '/dlq' && dlqSeverity !== 'none' && (
           <span
@@ -369,7 +381,7 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
 
         <div className="lf-sidenav__foot">
           <div data-testid="user-display-name">{session?.display_name}</div>
-          <div data-testid="user-roles">{access.roles.join(', ')}</div>
+          <div data-testid="user-roles">{access.roles.map((r) => roleLabel(r, uiLocale)).join(', ')}</div>
           <div className="lf-btn-row">
             <button type="button" data-testid="logout-button" className="lf-btn lf-btn--ghost lf-btn--s" aria-label={navMessages[uiLocale].signOut} title={navMessages[uiLocale].signOut} onClick={logout}>
               {navState === 'collapsed' ? <LogOut className="lf-icon" aria-hidden="true" /> : navMessages[uiLocale].signOut}
