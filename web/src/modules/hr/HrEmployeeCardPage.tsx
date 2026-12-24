@@ -26,16 +26,15 @@ import { DataTable } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
 import { NewMenu } from '@/components/ui/NewMenu'
+import { PrintAction } from '@/components/ui/PrintPreviewDialog'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { Tabs } from '@/components/ui/Tabs'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
-import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useDictionaryNameFinder } from '@/hooks/useDictionaries'
 import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDate, formatDateTime } from '@/i18n/format'
-import { parseFilename } from '@/lib/parseFilename'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
@@ -52,8 +51,8 @@ import { HrDismissalTab } from './HrDismissal'
 import type { DismissalType } from './hrDismissal.api'
 import { HrLeaveTab } from './HrLeaveTab'
 import { HrIntlProvider } from './hrMessages'
-import { HrPrintMenu } from './HrPrintMenu'
-import { CARD_PRINT_FORMS, printErrorId } from './hrPrint'
+import { printErrorId } from './hrPrint'
+import { cardPrintDocuments } from './hrPrintDocuments'
 
 /** The raw value of a card field: what the change form fills its fields with. */
 function rawValue(card: HrCard, key: string): string | boolean {
@@ -103,6 +102,23 @@ function probationRefusalId(err: unknown): string {
 /** The cap of the server's list of the documents of an employee (`Letflow.Modules.Hr.Orders`, 500 rows);
  *  the notice says it when more rows exist than the server read. */
 const DOCUMENTS_LIST_CAP = 500
+
+/** The Escape of the print dialog belongs to the dialog (REQ-938 criterion 10: the Escape closes the
+ *  dialog and the focus comes back to the opener). The card is the detail pane of the list of the cards,
+ *  and the pane closes on an Escape of its own (`ListDetail`: an unsaved form owns the key, otherwise the
+ *  pane closes) -- so an Escape that starts inside a dialog is marked as handled here, and the pane keeps
+ *  the card open under it.
+ *
+ *  `preventDefault` and NOT `stopPropagation`: the focus trap of the shared dialog listens on the window,
+ *  which the event reaches only when it is not stopped, and the pane of the list skips an event that is
+ *  already handled (`e.defaultPrevented`). An Escape on the closed trigger is not inside a dialog and
+ *  still closes the pane. */
+function keepEscapeInDialog(e: React.KeyboardEvent): void {
+  if (e.key !== 'Escape') return
+  const target = e.target as HTMLElement | null
+  if (target?.closest('[role="dialog"]') == null) return
+  e.preventDefault()
+}
 
 /** The fields of the statement of the tax deductions (H3, build task B5; `Letflow.Modules.Hr.Cards`): the nine
  *  ticks of the Ministry form and the date of the statement. They are not part of the personal sheet of H1
@@ -242,8 +258,10 @@ function HrEmployeeCardInner({
   const [archiveReasonError, setArchiveReasonError] = useState<string | null>(null)
   const [values, setValues] = useState<HrEmployeeValues>({})
   /** The print of the documents of the card (BP-HR-35): the FILLED form of each of them (the empty
-   *  form is on the list of the cards, where it needs no card). */
-  const pdf = usePdfDownload(parseFilename)
+   *  form is on the list of the cards, where it needs no card). The menu lists the NAMES of the six
+   *  documents and the shared dialog prints the chosen one (REQ-938). A refused print keeps the message
+   *  id of the module: the dialog shows it in its own banner. */
+  const [printError, setPrintError] = useState<string | null>(null)
 
   const card = useQuery({
     queryKey: keys.employee(id),
@@ -539,20 +557,18 @@ function HrEmployeeCardInner({
         actions={
           current ? (
             <>
-              <HrPrintMenu
-                label={t('hr.print.cardForms')}
-                testId="hr-employee-card-print"
-                groups={CARD_PRINT_FORMS.map((form) => ({ id: form.id, title: t(form.messageId) }))}
-                busy={pdf.busyKey !== null}
-                onPick={(form, format, lang) => {
-                  void pdf.run(
-                    `${form}-${format}-${lang}`,
-                    () => hrApi.printCardForm(current.record_id, form, format, lang),
-                    `${form}.${format}`,
-                    printErrorId,
-                  )
-                }}
-              />
+              {/* The print dialog is a modal of its own: its Escape closes the dialog and not the card
+                  (the card is the pane of the list of the cards, and the pane closes on an Escape). */}
+              <div onKeyDown={keepEscapeInDialog}>
+                <PrintAction
+                  label={t('hr.print.cardForms')}
+                  testId="hr-employee-card-print"
+                  documents={cardPrintDocuments(t, 'filled', current.record_id)}
+                  defaultLocale={locale}
+                  errorId={printError ?? undefined}
+                  onError={err => setPrintError(printErrorId(err))}
+                />
+              </div>
               {!dismissed && !archived && !editing && (
                 <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
                   {t('hr.employees.card.edit')}
@@ -658,7 +674,6 @@ function HrEmployeeCardInner({
                 />
               </Field>
             </Dialog>
-            {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
             {save.isError && !refusal.field && (
               <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>
             )}
