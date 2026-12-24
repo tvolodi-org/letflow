@@ -11,6 +11,7 @@ POST /modules/mes_core/recipes MesRecipeManage
 POST /modules/mes_core/recipes/:id/versions MesRecipeManage
 POST /modules/mes_core/recipes/:id/versions/:version_id/approve MesRecipeManage
 POST /modules/mes_core/recipes/:id/versions/:version_id/lines MesRecipeManage
+POST /modules/mes_core/samples/:sample_id/decide MesQcManage
 POST /modules/mes_core/samples/:sample_id/results MesQcManage
 POST /modules/mes_core/work-orders MesWorkOrderManage
 POST /modules/mes_core/work-orders/:id/batches MesWorkOrderManage
