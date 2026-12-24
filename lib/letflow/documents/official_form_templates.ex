@@ -21,6 +21,14 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   per template per UTC day. A copy that cannot be checked at all (the scan is unavailable) is an
   error and the standard layout is not printed in its place. `own_state/4` asks the same question for the PDF path without filling.
 
+  Every row remembers the standard it was made from (`standard_version`, REQ-944 part 2): the
+  64-character SHA-256 of the starter bytes of the form, or `"unknown"`. One rule writes it and the
+  tenant never supplies it. `copy_default/5` writes the standard of today (`standard_version/1`);
+  `upload/4` writes the value of the newest row of the same pair (highest `version_no`, whatever its
+  status), read under the pair lock, so a new upload continues that lineage, and a pair with no
+  earlier row writes the standard of today; `rollback/5` copies the value of the source row.
+  `activate/5` and `retire/4` leave it as it was.
+
   One administrator is enough (owner checklist item 10): activation does not need a second person.
   The audit row records `self_activated` (the actor created the template) instead (item 9).
 
@@ -77,15 +85,25 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   Copies the shipped default of a form into the company's own draft template (BP-PLATFORM-38,
   T-4218): the starter built from the shipped layout goes through `upload/4`, so the copy enters
   the normal draft, activate, retire life cycle. A form the country has no default for is
-  `{:error, :not_found}`. The default itself is compiled data and has no write path.
+  `{:error, :not_found}`. The default itself is compiled data and has no write path. The copy
+  stores the standard of today in `standard_version`.
   """
   @spec copy_default(String.t(), String.t(), term(), term(), String.t()) ::
           {:ok, %OfficialFormTemplate{}} | error()
   def copy_default(prefix, form, locale, actor_id, country) do
     if is_binary(form) and form in Letflow.CountryPack.print_forms(country) do
       case FormTemplate.starter(form) do
-        {:ok, bytes} -> upload(prefix, %{form: form, locale: locale, bytes: bytes}, actor_id)
-        {:error, refusals} -> {:error, {:refused, refusals}}
+        {:ok, bytes} ->
+          insert_draft(
+            prefix,
+            %{form: form, locale: locale, bytes: bytes},
+            actor_id,
+            [],
+            {:explicit, standard_string(form)}
+          )
+
+        {:error, refusals} ->
+          {:error, {:refused, refusals}}
       end
     else
       {:error, :not_found}
@@ -93,12 +111,51 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   end
 
   @doc """
+  The SHA-256 (lower-case hex) of the starter bytes of `form` as shipped, `{:ok, hex}`, or
+  `:unknown` when the starter is refused. Memoised per form: the starter is compiled data.
+  """
+  @spec standard_version(term()) :: {:ok, String.t()} | :unknown
+  def standard_version(form) when is_binary(form) do
+    key = {__MODULE__, :standard_version, form}
+
+    case :persistent_term.get(key, :none) do
+      :none ->
+        value =
+          case FormTemplate.starter(form) do
+            {:ok, bytes} -> {:ok, Base.encode16(:crypto.hash(:sha256, bytes), case: :lower)}
+            _ -> :unknown
+          end
+
+        :persistent_term.put(key, value)
+        value
+
+      value ->
+        value
+    end
+  end
+
+  def standard_version(_form), do: :unknown
+
+  defp standard_string(form) do
+    case standard_version(form) do
+      {:ok, hex} -> hex
+      :unknown -> "unknown"
+    end
+  end
+
+  @doc """
   Stores a new draft. `attrs`: `:form` (one of `FormPrint.forms/0`), `:locale` (`default`, `ru`,
   `kk`), `:bytes` (the uploaded docx). The caller is `created_by`. `opts` go to
-  `FormTemplate.check/3`.
+  `FormTemplate.check/3`. `standard_version` is never read from `attrs`: the draft inherits the
+  value of the newest row of the same pair, and a pair with no row stores the standard of today.
   """
   @spec upload(String.t(), map(), term(), keyword()) :: {:ok, %OfficialFormTemplate{}} | error()
   def upload(prefix, attrs, actor_id, opts \\ []) when is_binary(prefix) and is_map(attrs) do
+    insert_draft(prefix, attrs, actor_id, opts, :inherit)
+  end
+
+  defp insert_draft(prefix, attrs, actor_id, opts, standard)
+       when is_binary(prefix) and is_map(attrs) do
     form = Map.get(attrs, :form)
     locale = Map.get(attrs, :locale)
     bytes = Map.get(attrs, :bytes)
@@ -113,11 +170,13 @@ defmodule Letflow.Documents.OfficialFormTemplates do
 
       Repo.transaction(fn ->
         lock_pair(prefix, form, locale)
+        standard_version = resolve_standard(prefix, form, locale, standard)
 
         row =
           Repo.insert!(
             %OfficialFormTemplate{
               id: Ecto.UUID.generate(),
+              standard_version: standard_version,
               tenant_id: tenant_id,
               form_id: form,
               locale: locale,
@@ -486,6 +545,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
             Repo.insert!(
               %OfficialFormTemplate{
                 id: Ecto.UUID.generate(),
+                standard_version: source.standard_version,
                 tenant_id: source.tenant_id,
                 form_id: source.form_id,
                 locale: source.locale,
@@ -549,6 +609,22 @@ defmodule Letflow.Documents.OfficialFormTemplates do
     Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
       prefix <> ":" <> form <> ":" <> locale
     ])
+  end
+
+  defp resolve_standard(_prefix, _form, _locale, {:explicit, value}), do: value
+
+  defp resolve_standard(prefix, form, locale, :inherit) do
+    from(t in OfficialFormTemplate,
+      where: t.form_id == ^form and t.locale == ^locale,
+      order_by: [desc: t.version_no],
+      limit: 1,
+      select: t.standard_version
+    )
+    |> Repo.one(prefix: prefix)
+    |> case do
+      nil -> standard_string(form)
+      value -> value
+    end
   end
 
   defp next_version(prefix, form, locale) do
