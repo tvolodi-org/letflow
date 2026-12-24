@@ -270,7 +270,6 @@ defmodule Letflow.Modules.Hr.Dismissal do
 
   # Position and unit of the open assignment; the contract of the hiring order that opened it.
   defp copied(_prefix, nil), do: %{}
-  defp copied(_prefix, %{"opening_order_id" => nil}), do: %{}
 
   defp copied(prefix, assignment) do
     with {:ok, %{"body" => %{"contract_id" => cid}}} <-

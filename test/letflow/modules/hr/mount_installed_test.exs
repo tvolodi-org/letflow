@@ -23,8 +23,12 @@ defmodule Letflow.Modules.Hr.MountInstalledTest do
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
+  alias Letflow.Entities.ManagedTypes
+  alias Letflow.Entities.Records
   alias Letflow.Identity
   alias Letflow.Identity.User
+  alias Letflow.Modules.Hr
+  alias Letflow.Modules.Org
   alias Letflow.Modules.TenantModule
   alias Letflow.ModuleConnCase, as: M
   alias Letflow.Repo
@@ -80,7 +84,7 @@ defmodule Letflow.Modules.Hr.MountInstalledTest do
     assert read.status == 503, read.resp_body
     assert read.resp_body =~ "module_upgrade_required"
 
-    cid = Ecto.UUID.generate()
+    cid = draft_contract!(t.schema_name)
     post = M.call(:post, "/api/v1/modules/hr", "/contracts/#{cid}/approve", admin, %{}, "t-5145")
     assert post.status == 503, post.resp_body
     assert post.resp_body =~ "module_upgrade_required"
@@ -99,6 +103,100 @@ defmodule Letflow.Modules.Hr.MountInstalledTest do
 
     served = M.call(:get, "/api/v1/modules/hr", "/employees", admin, %{}, "t-5145")
     assert served.status == 200, served.resp_body
+
+    approved =
+      M.call(:post, "/api/v1/modules/hr", "/contracts/#{cid}/approve", admin, %{}, "t-5145")
+
+    assert approved.status == 200, approved.resp_body
+    assert Repo.one(q, prefix: t.schema_name) == 1
+  end
+
+  # A real draft contract of an invented card (the approval needs the card and the contract).
+  defp draft_contract!(schema) do
+    n = System.unique_integer([:positive])
+    o = fn -> %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()} end
+
+    {:ok, company} =
+      Org.create_legal_entity(
+        schema,
+        %{
+          "code" => "LE#{n}",
+          "name" => "Company #{n}",
+          "bin" => String.pad_leading("#{n}", 12, "1")
+        },
+        o.()
+      )
+
+    {:ok, site} =
+      Org.create_site(
+        schema,
+        %{"code" => "S#{n}", "name" => "Site", "legal_entity_id" => company["record_id"]},
+        o.()
+      )
+
+    {:ok, unit} =
+      Org.create_unit(
+        schema,
+        %{
+          "code" => "U#{n}",
+          "name" => "Unit",
+          "legal_entity_id" => company["record_id"],
+          "site_id" => site["record_id"]
+        },
+        o.()
+      )
+
+    {:ok, position} =
+      Org.create_position(
+        schema,
+        %{"code" => "P#{n}", "name" => "Engineer", "org_unit_id" => unit["record_id"]},
+        o.()
+      )
+
+    {:ok, employee} =
+      Org.create_employee(
+        schema,
+        %{
+          "code" => "E#{n}",
+          "full_name" => "Invented Person #{n}",
+          "org_unit_id" => unit["record_id"]
+        },
+        o.()
+      )
+
+    card =
+      put!(schema, "hr_employee_card", %{
+        "org_employee_id" => employee["record_id"],
+        "surname" => "Testov",
+        "name" => "Invented",
+        "gender" => "male",
+        "status" => "working"
+      })
+
+    put!(schema, "hr_contract", %{
+      "employee_id" => card,
+      "contract_date" => "2026-03-01",
+      "kind" => "open_ended",
+      "start_date" => "2026-03-15",
+      "position_id" => position["record_id"],
+      "unit_id" => unit["record_id"],
+      "work_place" => "Almaty",
+      "salary" => 150_000,
+      "state" => "draft"
+    })
+  end
+
+  defp put!(schema, type, fv) do
+    attrs = %{
+      entity_type: type,
+      field_values: fv,
+      actor_id: Ecto.UUID.generate(),
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (test fixture: invented record)
+    {:ok, %{record: r}} = Records.create_record(attrs, schema, ManagedTypes.owner_for!(Hr))
+    r.record_id
   end
 
   test "hr installed through the route: an hr route through the mount is not 404" do
