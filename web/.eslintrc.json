@@ -364,6 +364,38 @@
           }
         ]
       }
+    },
+    {
+      "files": [
+        "src/modules/mes_core/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              "@/modules/*/**",
+              "!@/modules/mes_core/**",
+              "!@/modules/registry",
+              "!@/modules/types",
+              "**/modules/*/**",
+              "!**/modules/mes_core/**",
+              "!**/modules/registry",
+              "!**/modules/types",
+              "**/exam/**",
+              "**/org/**",
+              "**/locations/**",
+              "**/codes/**",
+              "**/catalog_items/**",
+              "**/stock/**",
+              "**/assets/**",
+              "**/maintenance/**",
+              "**/procurement/**",
+              "**/hr/**"
+            ]
+          }
+        ]
+      }
     }
   ]
 }
