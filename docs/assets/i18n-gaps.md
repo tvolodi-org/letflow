@@ -337,9 +337,10 @@ two new glossary rows `admin.moduleId` and `admin.reasonOptional` (`web/src/i18n
 ## Kazakh machine drafts added by T-5193 (the entity list browser and the solution-pack update screens, GUI audit F31)
 
 New `kk` texts for the native check: the whole `entityListBrowserMessages.kk` table (the entity list browser,
-`web/src/pages/entities/entityListBrowserMessages.ts`) and the whole `solutionPackUpdateMessages.kk` table (the
+`web/src/pages/entities/entityListBrowserMessages.ts`), the whole `solutionPackUpdateMessages.kk` table (the
 solution-pack update screens and the two shared components they render,
-`web/src/pages/solution-packs/solutionPackUpdateMessages.ts`). The English texts are unchanged; every key below
+`web/src/pages/solution-packs/solutionPackUpdateMessages.ts`) and the two new glossary rows `common.yes` and
+`common.no` (`web/src/i18n/glossary.ts`). The English texts are unchanged; every key below
 is new in this change.
 
 ### The entity list browser (`entityListBrowserMessages.ts`)
@@ -380,7 +381,7 @@ is new in this change.
 | `groupBothSidesConflict` | Changed on both sides | Изменено с обеих сторон | Екі жақтан да өзгерген |
 | `groupNeedsDecision` | Needs a decision ({count}) | Требует решения ({count}) | Шешім қажет ({count}) |
 | `groupAlreadyResolved` | Already resolved ({count}) | Уже решено ({count}) | Шешіліп қойған ({count}) |
-| `resolutionKeepOurs` | Keep ours | Оставить своё | Өзіндікі қалдыру |
+| `resolutionKeepOurs` | Keep ours | Оставить своё | Өзіміздікін қалдыру |
 | `resolutionTakeTheirs` | Take theirs | Принять входящее | Келетінді алу |
 | `resolutionAriaLabel` | Resolution for {artefactId} | Решение по {artefactId} | {artefactId} бойынша шешім |
 | `attributionKeptBy` | Kept by {actor} at {at} | Оставлено: {actor}, {at} | {actor} сақтады, {at} |
@@ -389,8 +390,29 @@ is new in this change.
 | `attributionNone` | None in this session. | В этой сессии таких нет. | Осы сессияда жоқ. |
 | `attributionKeptAsIs` | {artefactId} kept as-is by {actor} at {at} | {artefactId} оставлено как есть: {actor}, {at} | {artefactId} өзгеріссіз қалдырылды: {actor}, {at} |
 | `attributionUnknownActor` | unknown | неизвестно | белгісіз |
+| `attributionUnknownOperator` | unknown operator | неизвестный оператор | белгісіз оператор |
 | `attributionUnknownTime` | unknown time | неизвестное время | белгісіз уақыт |
 | `applyAction` | Apply update | Применить обновление | Жаңартуды қолдану |
-| `applyUnresolvedOne` | {count} artefact still needs a decision before this update can be applied. | {count} артефакт ещё требует решения, прежде чем обновление можно применить. | {count} артефакт шешім қажет етеді, бұл жаңартуды қолдануға болады. |
-| `applyUnresolvedOther` | {count} artefacts still need a decision before this update can be applied. | {count} артефактов ещё требуют решения, прежде чем обновление можно применить. | {count} артефакт шешім қажет етеді, бұл жаңартуды қолдануға болады. |
+| `applyUnresolvedOne` | {count} artefact still needs a decision before this update can be applied. | Артефактов, ещё требующих решения: {count}. Обновление можно применить после этого. | Бұл жаңартуды қолдану үшін {count} артефакт бойынша шешім қабылдау керек. |
+| `applyUnresolvedOther` | {count} artefacts still need a decision before this update can be applied. | Артефактов, ещё требующих решения: {count}. Обновление можно применить после этого. | Бұл жаңартуды қолдану үшін {count} артефакт бойынша шешім қабылдау керек. |
 | `applyBlocked` | Update blocked — {artefactType} {artefactId} still needs a decision. | Обновление заблокировано — {artefactType} {artefactId} ещё требует решения. | Жаңарту тоқтатылды — {artefactType} {artefactId} әлі шешім қажет етеді. |
+
+### The two new glossary rows (`glossary.ts`)
+
+| Key | English | Russian | Kazakh (machine draft) |
+|---|---|---|---|
+| `common.yes` | Yes | Да | Иә |
+| `common.no` | No | Нет | Жоқ |
+
+The two rows are the words of a boolean cell of a table. The list browser shows a boolean field as
+yes or no; the words the catalogues already carried for the same thing (`entities.crud.boolean.yes`,
+`timeCodes.yes`, `hr.card.flag.yes`) are these, so the platform keeps one word per term and the
+native speaker reads the pair once.
+
+### The wording of the apply hint (a note for the native speaker)
+
+The Russian and the Kazakh texts of `applyUnresolvedOne` / `applyUnresolvedOther` are
+number-neutral: one wording for every count, so a count of 2 does not read "2 артефактов" and the
+Kazakh sentence keeps its meaning ("the update CANNOT be applied yet" — the earlier draft said the
+opposite). The Kazakh text of `resolutionKeepOurs` was corrected to `Өзіміздікін қалдыру`
+(keep our own).

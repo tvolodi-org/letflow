@@ -140,7 +140,8 @@ function SolutionPackUpdateReviewPageInner(): React.ReactElement {
     })
 
     const confirmedAt = new Date().toISOString()
-    const resolvedBy = session?.display_name ?? 'unknown operator'
+    // T-5193: the fallback is a text of the catalogue, not an English literal of the file.
+    const resolvedBy = session?.display_name ?? t.attributionUnknownOperator
 
     try {
       const result = await applyMutation.mutateAsync({

@@ -43,11 +43,16 @@ export interface SolutionPackUpdateMessages {
   attributionNone: string
   /** {artefactId} is the artefact, {actor} the operator, {at} the time. */
   attributionKeptAsIs: string
+  /** The actor of a resolution the session does not know (the group list). */
   attributionUnknownActor: string
+  /** The operator who decided, when the session has no display name (the review screen). */
+  attributionUnknownOperator: string
   attributionUnknownTime: string
   // ── the apply gate (a shared component of the review screen) ─────────────────
   applyAction: string
-  /** {count} is the number of the artefacts that still wait for a decision. */
+  /** {count} is the number of the artefacts that still wait for a decision.
+   *  The Russian and the Kazakh texts are number-neutral (one wording for every count), so a
+   *  count of 2 does not read "2 артефактов" and the Kazakh sentence keeps its meaning. */
   applyUnresolvedOne: string
   /** {count} is the number of the artefacts that still wait for a decision. */
   applyUnresolvedOther: string
@@ -84,6 +89,7 @@ export const solutionPackUpdateMessages: Record<UiLocale, SolutionPackUpdateMess
     attributionNone: 'None in this session.',
     attributionKeptAsIs: '{artefactId} kept as-is by {actor} at {at}',
     attributionUnknownActor: 'unknown',
+    attributionUnknownOperator: 'unknown operator',
     attributionUnknownTime: 'unknown time',
     applyAction: 'Apply update',
     applyUnresolvedOne: '{count} artefact still needs a decision before this update can be applied.',
@@ -118,12 +124,13 @@ export const solutionPackUpdateMessages: Record<UiLocale, SolutionPackUpdateMess
     attributionNone: 'В этой сессии таких нет.',
     attributionKeptAsIs: '{artefactId} оставлено как есть: {actor}, {at}',
     attributionUnknownActor: 'неизвестно',
+    attributionUnknownOperator: 'неизвестный оператор',
     attributionUnknownTime: 'неизвестное время',
     applyAction: 'Применить обновление',
     applyUnresolvedOne:
-      '{count} артефакт ещё требует решения, прежде чем обновление можно применить.',
+      'Артефактов, ещё требующих решения: {count}. Обновление можно применить после этого.',
     applyUnresolvedOther:
-      '{count} артефактов ещё требуют решения, прежде чем обновление можно применить.',
+      'Артефактов, ещё требующих решения: {count}. Обновление можно применить после этого.',
     applyBlocked: 'Обновление заблокировано — {artefactType} {artefactId} ещё требует решения.',
   },
   kk: {
@@ -144,7 +151,7 @@ export const solutionPackUpdateMessages: Record<UiLocale, SolutionPackUpdateMess
     groupBothSidesConflict: 'Екі жақтан да өзгерген',
     groupNeedsDecision: 'Шешім қажет ({count})',
     groupAlreadyResolved: 'Шешіліп қойған ({count})',
-    resolutionKeepOurs: 'Өзіндікі қалдыру',
+    resolutionKeepOurs: 'Өзіміздікін қалдыру',
     resolutionTakeTheirs: 'Келетінді алу',
     resolutionAriaLabel: '{artefactId} бойынша шешім',
     attributionKeptBy: '{actor} сақтады, {at}',
@@ -154,12 +161,13 @@ export const solutionPackUpdateMessages: Record<UiLocale, SolutionPackUpdateMess
     attributionNone: 'Осы сессияда жоқ.',
     attributionKeptAsIs: '{artefactId} өзгеріссіз қалдырылды: {actor}, {at}',
     attributionUnknownActor: 'белгісіз',
+    attributionUnknownOperator: 'белгісіз оператор',
     attributionUnknownTime: 'белгісіз уақыт',
     applyAction: 'Жаңартуды қолдану',
     applyUnresolvedOne:
-      '{count} артефакт шешім қажет етеді, бұл жаңартуды қолдануға болады.',
+      'Бұл жаңартуды қолдану үшін {count} артефакт бойынша шешім қабылдау керек.',
     applyUnresolvedOther:
-      '{count} артефакт шешім қажет етеді, бұл жаңартуды қолдануға болады.',
+      'Бұл жаңартуды қолдану үшін {count} артефакт бойынша шешім қабылдау керек.',
     applyBlocked: 'Жаңарту тоқтатылды — {artefactType} {artefactId} әлі шешім қажет етеді.',
   },
 }

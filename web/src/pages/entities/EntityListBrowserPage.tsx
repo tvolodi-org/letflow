@@ -48,6 +48,7 @@ import {
   fillEntityListBrowser,
   useEntityListBrowserTexts,
 } from "./entityListBrowserMessages";
+import { useGlossary } from "@/i18n/glossary";
 
 // ── local state helpers ────────────────────────────────────────────────────────
 
@@ -105,6 +106,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
   // T-5193: the texts of the screen in the UI language (the English literals of the read of
   // 23 Dec 2026). The shared words of the platform come from the glossary.
   const t = useEntityListBrowserTexts();
+  const words = useGlossary();
 
   const tenantKeys = useTenantScopedQueryKeys();
 
@@ -329,7 +331,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
         const fv = r["field_values"] as Record<string, unknown> | undefined;
         const val = fv?.[f.name];
         // redacted by the server (key kept, sentinel value): show nothing, and
-        // check before the type branches, which would coerce it ("Yes")
+        // check before the type branches, which would coerce the value to a word
         if (val == null || isRedacted(val)) return "";
         if (f.type === "localized_text" && typeof val === "object") {
           const byLocale = val as Record<string, unknown>;
@@ -338,13 +340,13 @@ function EntityListBrowserPageInner(): React.ReactElement {
           );
           return typeof first === "string" ? first : "";
         }
-        if (f.type === "boolean") return val ? "Yes" : "No";
+        if (f.type === "boolean") return val ? words["common.yes"] : words["common.no"];
         return String(val);
       },
       sortable: false,
       };
     });
-  }, [fields, effectiveColumns]);
+  }, [fields, effectiveColumns, words]);
 
   const rows = useMemo(
     () =>

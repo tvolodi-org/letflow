@@ -27,7 +27,11 @@ vi.mock('@/auth/AuthContext', () => ({
 import SolutionPackUpdateReviewPage from '../SolutionPackUpdateReviewPage'
 
 /** The English texts the screen carried before T-5193 (GUI audit F31). */
-const OLD_ENGLISH = ['Review pack update', 'Start a new review from the pack list.']
+const OLD_ENGLISH = [
+  'Review pack update',
+  'Start a new review from the pack list.',
+  'unknown operator',
+]
 
 afterEach(() => {
   cleanup()
@@ -80,10 +84,13 @@ describe('T-5193 the solution-pack update review speaks the UI language', () => 
   })
 
   it('en: unchanged text', () => {
-    const m = solutionPackUpdateMessages.en
+    // The English words are asserted literally (not through the catalogue object the screen
+    // renders): a change of the English text has to fail this test.
     renderPage('en')
 
-    expect(screen.getByTestId('page-layout-title')).toHaveTextContent(m.reviewTitle)
-    expect(screen.getByTestId('solution-pack-review-empty-state')).toHaveTextContent(m.reviewEmpty)
+    expect(screen.getByTestId('page-layout-title')).toHaveTextContent('Review pack update')
+    expect(screen.getByTestId('solution-pack-review-empty-state')).toHaveTextContent(
+      'Start a new review from the pack list.',
+    )
   })
 })

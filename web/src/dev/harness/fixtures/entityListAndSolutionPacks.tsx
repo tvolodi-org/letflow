@@ -5,8 +5,13 @@
  *    controls and the result table.
  *  - `solution-pack-update-launcher`: the entry point of a pack update (the pack id, the pasted
  *    pack document, the review button).
- *  - `solution-pack-update-review`: the review of a pack update with its groups and the apply
- *    gate.
+ *  - `solution-pack-update-review`: the review screen of a pack update. Its capture shows the
+ *    empty state of the screen (the harness cannot carry the navigation state of the launcher:
+ *    a second <Router> is not allowed inside the harness's own router, and the harness's own
+ *    <Routes> matches a fixed location).
+ *  - `solution-pack-update-review-groups`: the two shared components of the review screen (the
+ *    group list with its decision controls and the apply gate) in the composition the review
+ *    screen renders them in.
  *
  *  The review screen reads its input from the navigation state of the launcher, so the fixture
  *  puts that state on the location before the screen reads it (a second <Router> is not allowed

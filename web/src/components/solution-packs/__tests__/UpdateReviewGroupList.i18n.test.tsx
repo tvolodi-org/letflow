@@ -37,6 +37,9 @@ const OLD_ENGLISH = [
   'Kept-as-is decisions',
   'None in this session.',
   'kept as-is by',
+  // the fallbacks of the attribution (the English words the catalogue carries now)
+  'unknown',
+  'unknown time',
 ]
 
 const ENTRIES: PackUpdateReviewEntry[] = [
@@ -66,7 +69,11 @@ afterEach(() => {
 })
 
 /** The small host the shared component is rendered through. */
-function renderList(locale: UiLocale, appliedEntries: PackUpdateAppliedEntry[] | null) {
+function renderList(
+  locale: UiLocale,
+  appliedEntries: PackUpdateAppliedEntry[] | null,
+  attribution: Map<string, { resolvedBy: string; resolvedAt: string }> = ATTRIBUTION,
+) {
   useUiLocaleStore.getState().setLocaleTransient(locale)
   return render(
     <EntitiesIntlProvider>
@@ -74,7 +81,7 @@ function renderList(locale: UiLocale, appliedEntries: PackUpdateAppliedEntry[] |
         entries={ENTRIES}
         resolutionChoices={new Map()}
         onChooseResolution={vi.fn()}
-        attribution={ATTRIBUTION}
+        attribution={attribution}
         appliedEntries={appliedEntries}
       />
     </EntitiesIntlProvider>,
@@ -141,28 +148,26 @@ describe('T-5193 the group list of the pack update speaks the UI language', () =
   })
 
   it('en: unchanged text', () => {
-    const m = solutionPackUpdateMessages.en
+    // The English words are asserted literally (not through the catalogue object the screen
+    // renders): a change of the English text has to fail this test.
     renderList('en', APPLIED)
 
-    expect(screen.getByTestId('update-review-group-unchanged')).toHaveTextContent(`${m.groupUnchanged} (1)`)
-    expect(screen.getByTestId('update-review-group-safe_to_update')).toHaveTextContent(`${m.groupSafeToUpdate} (1)`)
-    expect(screen.getByTestId('update-review-group-local_only')).toHaveTextContent(`${m.groupLocalOnly} (1)`)
+    expect(screen.getByTestId('update-review-group-unchanged')).toHaveTextContent('Unchanged (1)')
+    expect(screen.getByTestId('update-review-group-safe_to_update')).toHaveTextContent('Safe to update (1)')
+    expect(screen.getByTestId('update-review-group-local_only')).toHaveTextContent('Your own change (1)')
     expect(screen.getByTestId('update-review-group-both_sides_conflict')).toHaveTextContent(
-      `${m.groupBothSidesConflict} (2)`,
+      'Changed on both sides (2)',
     )
     expect(screen.getByTestId('update-review-conflict-needs-decision')).toHaveTextContent(
-      fillSolutionPackUpdate(m.groupNeedsDecision, { count: 1 }),
+      'Needs a decision (1)',
     )
     expect(screen.getByTestId('update-review-conflict-already-resolved')).toHaveTextContent(
-      fillSolutionPackUpdate(m.groupAlreadyResolved, { count: 1 }),
+      'Already resolved (1)',
     )
-    expect(screen.getByText(m.resolutionKeepOurs)).toBeInTheDocument()
-    expect(screen.getByText(m.resolutionTakeTheirs)).toBeInTheDocument()
-    expect(screen.getByRole('radiogroup')).toHaveAttribute(
-      'aria-label',
-      fillSolutionPackUpdate(m.resolutionAriaLabel, { artefactId: 'conflict-proc' }),
-    )
-    expect(screen.getByTestId('update-attribution-panel')).toHaveTextContent(m.attributionHeading)
+    expect(screen.getByText('Keep ours')).toBeInTheDocument()
+    expect(screen.getByText('Take theirs')).toBeInTheDocument()
+    expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-label', 'Resolution for conflict-proc')
+    expect(screen.getByTestId('update-attribution-panel')).toHaveTextContent('Kept-as-is decisions')
     const entryText = screen.getByTestId('update-attribution-entry').textContent ?? ''
     expect(entryText).toContain('resolved-proc kept as-is by Ada at')
     expect(entryText).not.toContain('{artefactId}')
@@ -173,5 +178,37 @@ describe('T-5193 the group list of the pack update speaks the UI language', () =
     renderList('ru', [])
 
     expect(screen.getByTestId('update-attribution-panel')).toHaveTextContent(m.attributionNone)
+  })
+
+  it('ru: a decision without attribution says so in the language', () => {
+    const m = solutionPackUpdateMessages.ru
+    // No attribution at all: the server does not return who decided and when, so the component
+    // falls back to its own words (the "resolved by a previous decision" note, the unknown actor
+    // and the unknown time).
+    renderList('ru', APPLIED, new Map())
+
+    expectNoEnglish()
+
+    expect(screen.getByTestId('update-review-resolved-attribution-unavailable')).toHaveTextContent(
+      m.attributionUnavailable,
+    )
+    const entryText = screen.getByTestId('update-attribution-entry').textContent ?? ''
+    expect(entryText).toContain('resolved-proc')
+    expect(entryText).toContain(m.attributionUnknownActor)
+    expect(entryText).toContain(m.attributionUnknownTime)
+  })
+
+  it('kk: a decision without attribution says so in the language', () => {
+    const m = solutionPackUpdateMessages.kk
+    renderList('kk', APPLIED, new Map())
+
+    expectNoEnglish()
+
+    expect(screen.getByTestId('update-review-resolved-attribution-unavailable')).toHaveTextContent(
+      m.attributionUnavailable,
+    )
+    const entryText = screen.getByTestId('update-attribution-entry').textContent ?? ''
+    expect(entryText).toContain(m.attributionUnknownActor)
+    expect(entryText).toContain(m.attributionUnknownTime)
   })
 })

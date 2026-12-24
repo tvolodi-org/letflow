@@ -24,6 +24,7 @@ expect.extend(jestDomMatchers)
 const OLD_ENGLISH = [
   'Apply update',
   'artefact still needs a decision',
+  'artefacts still need a decision',
   'Update blocked —',
 ]
 
@@ -96,10 +97,11 @@ describe('T-5193 the apply gate of the pack update speaks the UI language', () =
   })
 
   it('en: unchanged text', () => {
-    const m = solutionPackUpdateMessages.en
+    // The English words are asserted literally (not through the catalogue object the screen
+    // renders): a change of the English text has to fail this test.
     renderGate('en', 1, true)
 
-    expect(screen.getByRole('button', { name: m.applyAction })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apply update' })).toBeInTheDocument()
     expect(screen.getByTestId('update-apply-unresolved-hint')).toHaveTextContent(
       '1 artefact still needs a decision before this update can be applied.',
     )
