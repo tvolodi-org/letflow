@@ -7,11 +7,13 @@ defmodule Letflow.Modules.MesCore.TraceTest do
   use ExUnit.Case, async: true
 
   @source "lib/letflow/modules/mes_core/trace.ex"
+  # the one statement that names the ledger tables lives in the ledger directory (T-SEC-3)
+  @read "lib/letflow/ledger/trace_read.ex"
 
   # The code without its moduledoc and comments, so prose cannot trip the scan.
   defp code do
-    @source
-    |> File.read!()
+    [@source, @read]
+    |> Enum.map_join("\n", &File.read!/1)
     |> String.replace(~r/@moduledoc """.*?"""/s, "")
     |> String.split("\n")
     |> Enum.reject(&String.match?(&1, ~r/^\s*#/))

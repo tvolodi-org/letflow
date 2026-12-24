@@ -26,10 +26,7 @@ defmodule Letflow.Modules.MesCore.Trace do
     empty list.
   """
 
-  import Ecto.Query
-
   alias Letflow.Modules.ReadApi
-  alias Letflow.Repo
 
   @produce "batch_produce"
   @consume "batch_consume"
@@ -180,56 +177,5 @@ defmodule Letflow.Modules.MesCore.Trace do
     %{sku: col.("sku"), lot: col.("lot"), location: col.("location")}
   end
 
-  # The legs of the entries that stand, oldest first. `lot:` and `batch:` narrow the read; `cause:` too.
-  defp legs(%{} = a, cols, filters) do
-    reversal =
-      from(r in "ledger_entry",
-        where: r.ledger_id == parent_as(:e).ledger_id and r.reverses_entry_id == parent_as(:e).id,
-        select: 1
-      )
-
-    query =
-      from(l in "ledger_leg",
-        as: :l,
-        join: e in "ledger_entry",
-        as: :e,
-        on: e.ledger_id == l.ledger_id and e.posting_seq == l.posting_seq,
-        where:
-          e.ledger_id == ^a.ledger_id and is_nil(e.reverses_entry_id) and
-            not exists(subquery(reversal)),
-        order_by: [asc: e.posting_seq, asc: l.leg_no],
-        select: %{
-          cause: e.cause,
-          batch_id: e.related_document_id,
-          posting_time: e.posting_time,
-          quantity: l.quantity,
-          unit_ref: l.unit_ref,
-          sku: field(l, ^cols.sku),
-          lot: field(l, ^cols.lot),
-          location: field(l, ^cols.location)
-        }
-      )
-
-    query
-    |> scope(a)
-    |> narrow(cols, filters)
-    |> Repo.all(prefix: a.prefix)
-  end
-
-  defp scope(query, %{scope: :all}), do: query
-
-  defp scope(query, %{scope: {:nodes, ids}, scope_col: col}) when not is_nil(col) do
-    where(query, [l], fragment("? = ANY(?)", field(l, ^col), type(^ids, {:array, :string})))
-  end
-
-  # A scoped value without a scope column sees nothing.
-  defp scope(query, _other), do: where(query, [l], false)
-
-  defp narrow(query, cols, filters) do
-    Enum.reduce(filters, query, fn
-      {:lot, id}, q -> where(q, [l], field(l, ^cols.lot) == ^id)
-      {:batch, id}, q -> where(q, [e: e], e.related_document_id == ^id)
-      {:cause, cause}, q -> where(q, [e: e], e.cause == ^cause)
-    end)
-  end
+  defp legs(a, cols, filters), do: Letflow.Ledger.TraceRead.legs(a, cols, filters)
 end
