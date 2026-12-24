@@ -7,9 +7,9 @@ translation of its own. That is the rule of the platform design system (rule 17 
 
 The terms below are the ones several screens share: the pager, the common buttons, the status
 words of the process definitions, the instances and the tasks, and the words of the Groups,
-Webhooks and Print templates screens. The contested terms of the UI audit (place, item, instance,
-import, export, company) are **not** here: the owner and a native Kazakh speaker decide them in a
-later task.
+Webhooks, Print templates, user detail and module lifecycle screens. The contested terms of the
+UI audit (place, item, instance, import, export, company) are **not** here: the owner and a native
+Kazakh speaker decide them in a later task.
 
 ## Who may change a term
 
@@ -78,6 +78,8 @@ the short allowlist of that test with a reason — a loanword that is written th
 | admin.version | Version | Версия | Нұсқа |
 | admin.locale | Locale | Язык | Тіл |
 | admin.typeKey | Type key | Ключ типа | Тип түіні |
+| admin.moduleId | Module id | Идентификатор модуля | Модуль идентификаторы |
+| admin.reasonOptional | Reason (optional) | Причина (необязательно) | Себебі (міндетті емес) |
 
 ## How a screen uses a word
 
