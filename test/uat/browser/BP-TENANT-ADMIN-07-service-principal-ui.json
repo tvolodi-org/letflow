@@ -1,0 +1,145 @@
+{
+  "id": "BP-TENANT-ADMIN-07-service-principal-ui", "bp_entry": "BP-TENANT-ADMIN-07", "mode": "browser", "language": "en",
+  "viewport": "1440x900",
+  "description": "Row BP-TENANT-ADMIN-07 of the tenant-admin map, in the browser: the administrator of a throw-away TEST-type company of the run flags a user of the company as a SERVICE PRINCIPAL and clears the flag again. THE SCREEN HAS NO CONTROL FOR THE FLAG: the row names the route PUT /api/v1/identity/users/:id/service-principal (lib/letflow/routers/identity.ex::handle_service_principal/2, the only writer of users.admin_flagged_service_principal - lib/letflow/identity/service_principal.ex), but the user screen (web/src/pages/admin/UserDetailPage.tsx) draws no such control and the web tree names the flag nowhere (the only word 'service principal' of the tree is the REFUSAL REASON of the create-sign-in route, web/src/pages/admin/signInMessages.ts). So the ACTION of the row is played through the product's own route, as the administrator of the run (the route refuses an API token, a scoped administrator and the platform tenant's PLATFORM_ADMIN with the same uniform 403 - the gate is Letflow.Api.Scope.require_interactive_tenant_admin/1), and the VISIBLE RESULT of the action is asserted on the screens: the audit log of the company (the route admin/audit) carries the entry the flag writes (the action 'service_principal.flagged', the object 'user' and the id of the user of the run), and the entry of the clearing ('service_principal.unflagged'). The row says the flag is SET OR CLEARED, so the walk does both. THE STATE THAT WAS STORED is read from the server as well (GET /api/v1/audit, filtered by the id of the user of the run), so the walk proves the record the server wrote and not only the picture of it. THE PERSON OF THE RUN: an invented account of the company, made through the product's own user route (POST /api/v1/identity/users; the screen behind it is Users and the button + New User), with NO role at all: the person of the run is not a tenant-wide administrator, so the guard of the last interactive tenant-wide administrator (409 last_interactive_tenant_wide_admin, which fires only in a company whose scope enforcement is stored 'on' and only for a flag that takes the interactive administrator count to none) cannot hide the change of the flag. THE COMPANY OF THE RUN: the file runs in TWO ways. (1) ON ITS OWN: it registers its own throw-away TEST-type company through the platform's own form (the recipe 9.0 of docs/bp/uat-browser-scenario-format.md), signs its first administrator in through the identity provider (the invitation mail of the QA Mailpit carries the one-time password) and purges the company at the end. (2) AS A MEMBER OF A BLOCK: it takes the company of the block - the setup file of the block hands over tenant_slug, hostname_suffix, tenant_admin_username, tenant_admin_password and director_username through UAT_BROWSER_INPUT_* - and registers no company of its own and purges none (the teardown file of the block does). THE SWITCH between the two is the block's own input director_username: a run of a block carries it (the setup file of the block hands its personas over), a run on its own carries nothing and the file's own default (an empty text) says so; the steps that only make sense in one of the two are skipped (skip_if), never failed. Nothing of a real person is in the run: the addresses are made up (uat-tmp-<run>@gmail.com for the administrator, uat-sp-<run>@example.test for the account of the run) and nothing of it stays: the account and the company go with the purge at the end. LIMIT (named, not hidden): the file needs the QA Mailpit for the invitation mail of the first administrator of the company of the run (recipe 9.0), and it needs NO login of a created user (the setting LETFLOW_REALM_USERS_ENABLED is off on QA): the account of the run is driven through the route of the administrator and never signs in. The file names no catalogue: the labels of the platform form (web/src/pages/tasks/taskMessages.ts), of the identity provider (its own), of the user screen (web/src/pages/admin/usersMessages.ts) and of the audit screen (web/src/i18n/auditMessages.ts) come from four different catalogues, and rule 4 of the format page checks one file.",
+  "inputs": ["slug", "tenant_slug", "hostname_suffix", "tenant_admin_username", "tenant_admin_password", "director_username"],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "tenant_slug": "${slug}",
+    "tenant_admin_username": "${slug}@gmail.com",
+    "tenant_admin_password": "Uat-${run_id}-Admin1!",
+    "director_username": ""
+  },
+  "actors": {
+    "tenant_admin": {"login": "blank", "base": "https://${tenant_slug}.${hostname_suffix}"}
+  },
+  "steps": [
+    {
+      "id": "U1", "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields. THE COMPANY OF THE RUN: the file makes a company of its own (director_username is empty, the default of the file); when it runs as a member of a block, the setup of the block made the company already (it hands director_username over) and this step is SKIPPED.",
+      "ui": [{"open": "menu:Register tenant"}, {"expect_visible": "Slug"}, {"expect_visible": "Administrator e-mail"}], "wait_s": 60,
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U2", "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [{"fill": {"Slug": "${slug}"}}, {"fill": {"Name": "UAT service principal ${slug}"}}, {"fill": {"Hostname": "${slug}.${hostname_suffix}"}}, {"fill": {"Administrator e-mail": "${tenant_admin_username}"}}, {"fill": {"Tenant type": "test"}}, {"fill": {"Invitation language": "en"}}, {"screenshot": "form-filled"}],
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U3", "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [{"click": "Complete"}, {"expect_text": "Task completed"}, {"expect_not_text": "The action failed"}], "wait_s": 90,
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U4", "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": {"api": "GET", "path": "/api/v1/tenants/${slug}"}, "expect": {"status": 200}, "save": {"realm": "$.idp_realm_id"},
+      "poll": {"every_s": 5, "for_s": 150},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U5", "actor": "admin",
+      "says": "The invitation mail of the first administrator of the company of the run arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {"to": "${tenant_admin_username}", "subject": "Your workspace account", "save": {"first_password": "^Temporary password: (.+)$"}},
+      "poll": {"every_s": 5, "for_s": 150},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U6", "actor": "tenant_admin",
+      "says": "The administrator opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it. The one-time password of the mail is the password here: a company of a run signs in for the first time.",
+      "wait_s": 60,
+      "ui": [{"open": "/"}, {"fill": {"Username or email": "${tenant_admin_username}"}}, {"fill": {"Password": "${first_password}"}}, {"record_text": "the sign-in page of the identity provider"}, {"click": "Sign In"}],
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U7", "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The password of the run is generated from the run id, so it is never the same twice. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "wait_s": 60,
+      "ui": [{"expect_visible": "Update password"}, {"fill": {"New Password": "${tenant_admin_password}"}}, {"fill": {"Confirm password": "${tenant_admin_password}"}}, {"record_text": "the password-change page of the identity provider"}, {"click": "Submit"}],
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U8", "actor": "tenant_admin",
+      "says": "THE BLOCK: the administrator of the company of the block signs in with the credentials the setup of the block handed over (its password is already the final one, so the identity provider asks for no new password). This step runs only when the file is a member of a block - that is, when the block hands director_username over; the file that makes a company of its own (director_username empty) signs in at U6 and U7 and skips this step.",
+      "wait_s": 60,
+      "ui": [{"open": "/"}, {"expect_visible": "Username or email"}, {"fill": {"Username or email": "${tenant_admin_username}"}}, {"fill": {"Password": "${tenant_admin_password}"}}, {"record_text": "the sign-in page of the identity provider"}, {"click": "Sign In"}],
+      "skip_if": {"var": "director_username", "equals": ""}
+    },
+    {
+      "id": "U9", "actor": "tenant_admin",
+      "says": "THE ACCOUNT OF THE RUN: an invented account of the company, made through the product's own user route (the screen behind it is Users, the button + New User). The route takes the username, the display name and the e-mail; it takes no password and no role, so the account of the run holds no role at all and the guard of the last interactive tenant-wide administrator cannot meet this walk. The name is made up and the address is on example.test, never a real mailbox.",
+      "do": {
+        "api": "POST", "path": "/api/v1/identity/users",
+        "body": {"username": "uat-sp-${run_id}", "display_name": "UAT service ${run_id}", "email": "uat-sp-${run_id}@example.test", "status": "active"}
+      },
+      "expect": {"status": 201}, "save": {"user_id": "$.id"}
+    },
+    {
+      "id": "U10", "actor": "tenant_admin",
+      "says": "THE ACCOUNT OF THE RUN IS IN THE COMPANY: the list of the users shows the row of the account of the run, and the row holds the name of the account (the run id is in it, so no other account of the company can answer for it). The list is read from the server, so this proves the account the walk acts on.",
+      "wait_s": 60,
+      "ui": [{"open": "/admin/users"}, {"expect_row": "uat-sp-${run_id}"}, {"screenshot": "the-account-in-the-list"}]
+    },
+    {
+      "id": "U11", "actor": "tenant_admin",
+      "says": "THE SCREEN OF THE ROW: the administrator opens the screen of the account of the run (the route admin/users/:userId). The screen shows the account (its title, its role assignments and its group memberships) and the button that saves it - the screen that would carry the control of the flag if the screen had one.",
+      "wait_s": 60,
+      "ui": [{"open": "/admin/users/${user_id}"}, {"expect_visible": "User details"}, {"expect_visible": "Role assignments"}, {"expect_visible": "Group memberships"}, {"expect_visible": "Save changes"}, {"screenshot": "the-account-screen"}]
+    },
+    {
+      "id": "U12", "actor": "tenant_admin",
+      "says": "THE ACTION OF THE ROW (the flag is set): the administrator flags the account of the run as a service principal through the product's own route - the screen of the account has no control for the flag, so the route is the action. The route takes exactly two keys (the flag and the reason) and refuses anything else; the reason is written to the audit entry, so it is a plain sentence of the run. The answer of the route carries the flag it stored.",
+      "wait_s": 30,
+      "do": {
+        "api": "PUT", "path": "/api/v1/identity/users/${user_id}/service-principal",
+        "body": {"flagged": true, "reason": "UAT run ${run_id}: an identity-provider service account, not a person of the company."}
+      },
+      "expect": {"status": 200, "json": {"$.admin_flagged_service_principal": true}}
+    },
+    {
+      "id": "U13", "actor": "tenant_admin",
+      "says": "THE STATE THAT WAS STORED: the audit log of the company, read from the server and narrowed to the account of the run, carries the entry of the flag (the action 'service_principal.flagged' and the object 'user'). The entry is named by its action, never by its place in the list.",
+      "wait_s": 30,
+      "do": {"api": "GET", "path": "/api/v1/audit?resource_id=${user_id}&resource_type=user"},
+      "expect": {"status": 200, "json": {"$.items[?action=service_principal.flagged].resource_type": "user"}}
+    },
+    {
+      "id": "U14", "actor": "tenant_admin",
+      "says": "THE VISIBLE RESULT OF THE ACTION: the administrator opens the audit log of the company (the route admin/audit) and narrows it to the account of the run with the field of the object id. The row of the entry of the flag is there: the action cell carries 'service_principal.flagged' (the catalogue of the audit screen has no label for that action, so the screen shows the action itself).",
+      "wait_s": 60,
+      "ui": [{"open": "/admin/audit"}, {"expect_visible": "Audit log"}, {"fill": {"Object id": "${user_id}"}}, {"expect_row": "service_principal.flagged"}, {"screenshot": "the-flag-in-the-audit-log"}]
+    },
+    {
+      "id": "U15", "actor": "tenant_admin",
+      "says": "THE OTHER HALF OF THE ROW (the flag is cleared): the administrator clears the flag of the account of the run through the same route, with a reason of its own. The answer of the route carries the flag it stored: false now.",
+      "wait_s": 30,
+      "do": {
+        "api": "PUT", "path": "/api/v1/identity/users/${user_id}/service-principal",
+        "body": {"flagged": false, "reason": "UAT run ${run_id}: the account is a person of the company again."}
+      },
+      "expect": {"status": 200, "json": {"$.admin_flagged_service_principal": false}}
+    },
+    {
+      "id": "U16", "actor": "tenant_admin",
+      "says": "THE VISIBLE RESULT OF THE CLEARING: the audit log of the company, narrowed to the account of the run again, carries the entry of the clearing ('service_principal.unflagged') next to the entry of the flag. The screen is read after the change, so the picture shows the record of the company after both halves of the row.",
+      "wait_s": 60,
+      "ui": [{"open": "/admin/audit"}, {"fill": {"Object id": "${user_id}"}}, {"expect_row": "service_principal.unflagged"}, {"expect_row": "service_principal.flagged"}, {"screenshot": "the-clearing-in-the-audit-log"}]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1", "actor": "admin",
+      "says": "Deactivate the throw-away tenant. The file purges the company only when it made it itself (director_username empty): the company of a block is purged by the teardown of the block.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {}}, "expect": {"status": 200},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "c2", "actor": "admin",
+      "says": "Purge it: the account of the run and the account of the administrator go with it. A TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {}}, "expect": {"status": 200},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    }
+  ]
+}
