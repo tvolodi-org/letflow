@@ -666,6 +666,8 @@ defmodule Letflow.Routers.MobileTenantConfigTest do
           idp_realm_id: unique_realm("req282-nil-settings")
         })
 
+      # an old row predates the country default: clear it to read the nil fallback
+      tenant = tenant |> Ecto.Changeset.change(settings: nil) |> Repo.update!()
       assert tenant.settings == nil
 
       {conn, body} = get_mobile_config(tenant.slug)

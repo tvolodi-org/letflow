@@ -703,4 +703,57 @@ defmodule Letflow.Identity.TenantTest do
 
     for label <- ~w(auth2 pwa2 acme), do: refute(Tenant.reserved_slug?(label))
   end
+
+  describe "REQ-943 part 5: a new tenant carries the default country" do
+    test "T1 create_changeset puts settings with country KZ" do
+      cs =
+        Tenant.create_changeset(%Tenant{}, %{slug: unique_slug(), display_name: "T"}, :disabled)
+
+      assert Ecto.Changeset.get_change(cs, :settings) == %{"country" => "KZ"}
+    end
+
+    test "T2 provisioning_changeset the same" do
+      cs =
+        Tenant.provisioning_changeset(%Tenant{}, %{
+          id: Ecto.UUID.generate(),
+          slug: unique_slug(),
+          display_name: "T"
+        })
+
+      assert Ecto.Changeset.get_change(cs, :settings) == %{"country" => "KZ"}
+    end
+
+    test "T3 a country in attrs is not cast" do
+      attrs = %{
+        slug: unique_slug(),
+        display_name: "T",
+        country: "XX",
+        settings: %{"country" => "XX"}
+      }
+
+      cs = Tenant.create_changeset(%Tenant{}, attrs, :disabled)
+      assert Ecto.Changeset.get_change(cs, :settings) == %{"country" => "KZ"}
+
+      pcs = Tenant.provisioning_changeset(%Tenant{}, Map.put(attrs, :id, Ecto.UUID.generate()))
+      assert Ecto.Changeset.get_change(pcs, :settings) == %{"country" => "KZ"}
+    end
+
+    test "T4 the rows read back from the database carry the country" do
+      slug = unique_slug()
+      assert {:ok, t} = Letflow.Identity.create_tenant(%{"slug" => slug, "display_name" => "T"})
+      assert Repo.get!(Tenant, t.id).settings == %{"country" => "KZ"}
+
+      pslug = unique_slug()
+
+      assert {:ok, p} =
+               Letflow.Identity.create_provisioned_tenant(%{
+                 id: Ecto.UUID.generate(),
+                 slug: pslug,
+                 display_name: "P"
+               })
+
+      assert Repo.get!(Tenant, p.id).settings == %{"country" => "KZ"}
+      assert Letflow.CountryPack.country_of(Repo.get!(Tenant, p.id)) == "KZ"
+    end
+  end
 end
