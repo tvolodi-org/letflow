@@ -295,6 +295,7 @@ function UsersImportPageInner() {
         eyebrow={intl.formatMessage({ id: 'usersImport.eyebrow' })}
         title={intl.formatMessage({ id: 'usersImport.title' })}
         lede={intl.formatMessage({ id: 'usersImport.lede' })}
+        pageType="form"
         actions={
           <>
             <CoreHelpLink topic="usersImport" />

@@ -155,7 +155,7 @@ function LedgerSettingsInner({ initialDialog, initialReason, submitOnMount }: Le
 
   return (
     <>
-      <PageHeader eyebrow={t('ledgerSettings.eyebrow')} title={t('ledgerSettings.title')} lede={t('ledgerSettings.lede')} />
+      <PageHeader eyebrow={t('ledgerSettings.eyebrow')} title={t('ledgerSettings.title')} lede={t('ledgerSettings.lede')} pageType="form" />
       <QueryStateBoundary
         state={list.isError ? classifyError(list.error) : 'success'}
         onRetry={() => void list.refetch()}

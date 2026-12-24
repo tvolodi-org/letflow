@@ -208,6 +208,11 @@ packed =
     }
   end)
 
+# T-5067 (REQ-918 part 2E, BP-PLATFORM-40): every approval task (post, reverse, approve) carries
+# "approval_route" => true: when the tenant saved a route for the module `stock`, the route decides who may
+# approve; with no route the task works as drawn. The `submit` and `inspect` tasks (the author's or the
+# storekeeper's own step) carry none.
+#
 # One HUMAN_TASK with one module_writes line. The role label only routes the task (graph check CHK-09
 # wants one): the node's required_permission decides who may claim or complete it (decision 0093 F1/F2).
 posting_args = fn names ->
@@ -228,6 +233,7 @@ process_definition = fn id, key, node, handler, names ->
           "attributes" => %{
             "role" => "TENANT_ADMIN",
             "required_permission" => "StockApprove",
+            "approval_route" => true,
             "module_writes" => [
               %{"module" => "stock", "handler" => handler, "args" => posting_args.(names)}
             ]
@@ -265,6 +271,7 @@ two_step_definition = fn id, key, handler, names, submit_role ->
           "attributes" => %{
             "role" => "TENANT_ADMIN",
             "required_permission" => "StockApprove",
+            "approval_route" => true,
             "distinct_from" => ["submit"],
             "module_writes" => [
               %{"module" => "stock", "handler" => handler, "args" => posting_args.(names)}
@@ -371,6 +378,7 @@ composite_definition = fn id, key, threshold ->
           "attributes" => %{
             "role" => "TENANT_ADMIN",
             "required_permission" => "StockApprove",
+            "approval_route" => true,
             # The four eyes of the write-off: not the person who confirmed the inspection.
             "distinct_from" => ["inspect"]
           }

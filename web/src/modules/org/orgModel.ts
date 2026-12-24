@@ -179,6 +179,43 @@ export function branchIds(nodes: TreeNode[]): string[] {
   return nodes.flatMap((n) => ((n.children ?? []).length > 0 ? [n.id, ...branchIds(n.children ?? [])] : []))
 }
 
+/** The rows of a tree: every node, the children included. */
+export function countNodes(nodes: TreeNode[]): number {
+  return nodes.reduce((sum, node) => sum + 1 + countNodes(node.children ?? []), 0)
+}
+
+/** The text of a node as a search reads it: without the spaces around it, in lower case, with `ё` read
+ *  as `е` (the two letters are the same word in Russian). */
+function foldSearch(text: string): string {
+  return text.trim().toLowerCase().replace(/ё/g, 'е')
+}
+
+/** True when the node's name or its code holds the query. */
+function nodeMatches(node: TreeNode, query: string): boolean {
+  return foldSearch(node.name).includes(query) || foldSearch(node.code ?? '').includes(query)
+}
+
+/** The nodes that match the query: a node stays when it or a descendant matches. The ancestors of a match
+ *  are kept, their other children are not; a node that matches itself keeps its whole branch.
+ *  An empty query keeps the list as it is. */
+export function filterNodes(nodes: TreeNode[], query: string): TreeNode[] {
+  const q = foldSearch(query)
+  if (q === '') return nodes
+  const walk = (list: TreeNode[]): TreeNode[] => {
+    const kept: TreeNode[] = []
+    for (const node of list) {
+      if (nodeMatches(node, q)) {
+        kept.push(node)
+        continue
+      }
+      const children = walk(node.children ?? [])
+      if (children.length > 0) kept.push({ ...node, children })
+    }
+    return kept
+  }
+  return walk(nodes)
+}
+
 /** "Head office / Finance": names of the ancestors of a unit, root first (empty for a root). */
 export function unitPath(rows: EntityRecord[], id: string): string {
   const byId = new Map(rows.map((r) => [r.record_id, r]))

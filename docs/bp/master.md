@@ -35,7 +35,7 @@ The area `master` has 21 process(es): 17 implemented, 3 partial, 1 planned. Exec
 
 ## BP-MASTER-01 -- Maintain legal entities and sites
 
-The tenant administrator keeps the list of the company's legal entities (a code, a name, a 12-digit BIN) and sites (a place the company works at, belonging to a legal entity): adds, renames or corrects, and retires them. A retired entity or site is hidden from new work but never deleted.
+The tenant administrator keeps the list of the company's legal entities (a code, a name, a 12-digit BIN) and sites (a place the company works at, belonging to a legal entity): adds, renames or corrects, and retires them. A retired entity or site is hidden from new work but never deleted. Each of the two lists has a search field that filters the rows already loaded by name or code.
 
 **Actors and their permissions.**
 
@@ -75,7 +75,7 @@ The tenant administrator keeps the list of the company's legal entities (a code,
 
 ## BP-MASTER-02 -- Maintain the org unit tree
 
-The tenant administrator builds the organisation as a tree of units (department, shop, team): adds a unit under a legal entity and a site, optionally under a parent unit, renames or re-assigns it, moves it under another parent, and retires it.
+The tenant administrator builds the organisation as a tree of units (department, shop, team): adds a unit under a legal entity and a site, optionally under a parent unit, renames or re-assigns it, moves it under another parent, and retires it. The tree has a search field that filters the rows already loaded by name or code; the ancestors of a match stay and are open.
 
 **Actors and their permissions.**
 
@@ -110,7 +110,7 @@ The tenant administrator builds the organisation as a tree of units (department,
 
 ## BP-MASTER-03 -- Maintain positions and employees
 
-The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (optionally with a position and the login user), changes their data, transfers an employee to another unit and position, and retires them.
+The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (optionally with a position and the login user), changes their data, transfers an employee to another unit and position, and retires them. Each of the two lists has a search field that filters the rows already loaded by name or code.
 
 **Actors and their permissions.**
 

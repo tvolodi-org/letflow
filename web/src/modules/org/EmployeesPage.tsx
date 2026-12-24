@@ -26,8 +26,19 @@ import {
   useOrgRows,
   useUserSearch,
 } from './OrgListShell'
-import { OrgDetail, OrgEmpty, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
-import { EMPLOYEE, POSITION, UNIT, errorMessageId, isActive, positionsOfUnit, reasonOf, textOf, unitOptions } from './orgModel'
+import { OrgDetail, OrgEmpty, OrgForm, OrgNoMatch, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
+import {
+  EMPLOYEE,
+  POSITION,
+  UNIT,
+  errorMessageId,
+  filterNodes,
+  isActive,
+  positionsOfUnit,
+  reasonOf,
+  textOf,
+  unitOptions,
+} from './orgModel'
 import { ORG_EMPLOYEES_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
 
@@ -62,6 +73,7 @@ function EmployeesInner() {
   const toast = useToast()
   const canWrite = useAccess().can(ORG_EMPLOYEES_WRITE)
   const [showRetired, setShowRetired] = useState(false)
+  const [search, setSearch] = useState('')
   const [unitFilter, setUnitFilter] = useState('')
   const rows = useOrgRows(EMPLOYEE, showRetired, unitFilter)
   const units = useOrgRows(UNIT, true)
@@ -91,6 +103,8 @@ function EmployeesInner() {
     meta: labelOf(unitRows, textOf(r, 'org_unit_id'), dash),
     retired: !isActive(r),
   }))
+  // The search filters the rows that are already in the browser (no server call).
+  const shown = filterNodes(nodes, search)
 
   function openPanel(next: Panel) {
     write.clearError()
@@ -226,21 +240,25 @@ function EmployeesInner() {
       queries={[rows, units, positions]}
       showRetired={showRetired}
       onShowRetired={setShowRetired}
-      count={nodes.length}
+      count={shown.length}
       detail={detail}
       escapeCloses={retiring === null && transferring === null}
       onClosePanel={() => openPanel(null)}
-      defaultSelectId={nodes[0]?.id ?? null}
+      defaultSelectId={shown[0]?.id ?? null}
       onDefaultSelect={(id) => openPanel({ kind: 'record', id })}
+      search={search}
+      onSearch={setSearch}
       master={
         <>
           <OrgUnitFilter value={unitFilter} onChange={setUnitFilter} options={unitOptions(unitRows)} />
-          {nodes.length === 0 ? (
+          {items.length === 0 ? (
             <OrgEmpty canWrite={canWrite} createLabel={createLabel} onCreate={() => openPanel({ kind: 'new' })} />
+          ) : shown.length === 0 ? (
+            <OrgNoMatch query={search} onClear={() => setSearch('')} />
           ) : (
             <OrgTree
               label={t('org.employees.title')}
-              nodes={nodes}
+              nodes={shown}
               selectedId={selected?.record_id ?? null}
               showRetired={showRetired}
               expandedIds={[]}

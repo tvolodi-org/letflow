@@ -15,6 +15,7 @@ import { useAccess, AccessPending } from '@/auth/access'
 import { tenantsApi } from '@/api/tenants'
 import { queryKeys } from '@/api/queryKeys'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { Button } from '@/components/ui/Button'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -137,13 +138,30 @@ export default function EditTenantPage() {
   })
 
   // Role guard — after all hooks
-  if (!access.isReady) return <AccessPending access={access} />
+  // T-5101: the type of the page is declared in EVERY state of the screen (this page has no header of its own).
+  if (!access.isReady)
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <AccessPending access={access} />
+      </>
+    )
   if (!access.canManageTenants) {
-    return <Navigate to="/instances" replace />
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <Navigate to="/instances" replace />
+      </>
+    )
   }
 
   if (!slug) {
-    return <p style={{ padding: '1.5rem', color: 'var(--color-error)' }}>Invalid tenant slug.</p>
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <p style={{ padding: '1.5rem', color: 'var(--color-error)' }}>Invalid tenant slug.</p>
+      </>
+    )
   }
 
   const rendererState: RendererState = tenantQuery.isLoading ? 'loading' : tenantQuery.isError ? classifyError(tenantQuery.error) : 'success'
@@ -194,6 +212,7 @@ export default function EditTenantPage() {
 
   return (
     <div data-testid="edit-tenant-page" style={{ padding: '1.5rem', maxWidth: '640px' }}>
+      <PageTypeDeclaration type="form" />
       <span style={{ display: 'inline-block', marginBottom: '1rem' }}>
         <Button variant="secondary" size="sm" onClick={() => navigate('/admin/tenants')}>
           ← Back to tenants
