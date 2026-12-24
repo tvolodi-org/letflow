@@ -29,7 +29,9 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
   The ledger is written by hand on purpose (T-5244): a new `scope: :all` call site must be SEEN by
   a review. When the pin is red, the failure message names the call sites of every file whose
   count differs, the ledger row to write (in the format the ledger uses) and what a reviewer has to
-  check first, so the writer does not have to hunt for the row to add.
+  check first, so the writer does not have to hunt for the row to add. A call site that carries
+  neither a `scope:` key nor a `# scope-all:` comment is named as such: it must be annotated before
+  it belongs in the ledger.
   """
 
   use ExUnit.Case, async: true
@@ -509,6 +511,47 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
       assert error.message =~ ~s|    "lib/letflow/modules/seeded/writer.ex" => 1,|
       assert error.message =~ "check before adding it"
     end
+
+    test "it says that a bare call site has NO scope key and NO comment" do
+      sites = [
+        %{
+          file: "lib/letflow/modules/seeded/bare.ex",
+          function: :create_record,
+          line: 42,
+          has_scope_key?: false,
+          justification: nil
+        }
+      ]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert %{} == %{"lib/letflow/modules/seeded/bare.ex" => 1}, ledger_message(sites, %{})
+        end
+
+      refute error.message =~ "an explicit scope: key"
+      assert error.message =~ "NO scope: key and NO # scope-all: comment"
+      assert error.message =~ "add one before touching the ledger"
+    end
+
+    test "it says that a call site with a scope key and no comment still needs the comment" do
+      sites = [
+        %{
+          file: "lib/letflow/modules/seeded/keyed.ex",
+          function: :create_record,
+          line: 42,
+          has_scope_key?: true,
+          justification: nil
+        }
+      ]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert %{} == %{"lib/letflow/modules/seeded/keyed.ex" => 1}, ledger_message(sites, %{})
+        end
+
+      assert error.message =~ "an explicit scope: key, no # scope-all: comment"
+      assert error.message =~ "add one before touching the ledger"
+    end
   end
 
   # The failure message of the ledger pin (T-5244). The ledger is a hand-written map on purpose: a
@@ -566,11 +609,28 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     """
   end
 
-  # The call sites of a file: the file and the line, the function and the rule that justifies the
-  # call.
+  # The call sites of a file: the file and the line, the function and the scope of the call.
   defp site_lines(sites) do
     Enum.map_join(sites, "\n", fn site ->
-      "    #{site.file}:#{site.line} #{site.function}  #{site.justification || "(an explicit scope: key)"}"
+      "    #{site.file}:#{site.line} #{site.function}  #{site_scope(site)}"
     end)
+  end
+
+  # The scope of a call site, as the message shows it. The three states are three different facts
+  # and the message must not confuse them: a call site with a `# scope-all:` comment is justified by
+  # that comment; a call site with a `scope:` key and no comment is explicit, but the rule of the
+  # ledger still needs the comment; a call site with NEITHER is a bare call that takes the default
+  # of the write function (no check at all) and must be annotated before it belongs in the ledger.
+  defp site_scope(site) do
+    cond do
+      site.justification != nil ->
+        site.justification
+
+      site.has_scope_key? ->
+        "(an explicit scope: key, no # scope-all: comment: the rule of the ledger needs the comment too, so add one before touching the ledger)"
+
+      true ->
+        "(NO scope: key and NO # scope-all: comment: add one before touching the ledger)"
+    end
   end
 end

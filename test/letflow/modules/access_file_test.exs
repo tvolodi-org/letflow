@@ -13,7 +13,8 @@ defmodule Letflow.Modules.AccessFileTest do
   The route count of the file is a hand number on purpose (T-5244): a new route of the module must
   be SEEN by a review. When the pin is red, the failure message names the route lines the file holds
   and the pin does not have, the count the file holds and what a reviewer has to check first, so the
-  writer does not have to hunt for the number to change.
+  writer does not have to hunt for the number to change. Both lists of the message read "(none)"
+  when the router and the file already hold the same routes: only the count is stale then.
   """
 
   use ExUnit.Case, async: true
@@ -380,6 +381,35 @@ defmodule Letflow.Modules.AccessFileTest do
       assert error.message =~ "the route lines the pin has and the file does not:"
       assert error.message =~ "GET /order-kinds"
     end
+
+    test "it says that the count stands in two places in the file" do
+      routes = [%{method: "GET", path: "/employees", permission: "HrAccess"}]
+      pinned = [{"GET", "/employees"}]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert length(routes) == 2, routes_pin_message(routes, 2, pinned)
+        end
+
+      assert error.message =~ "the count to write in this test: 1"
+      assert error.message =~ "it stands in TWO places there"
+
+      assert error.message =~
+               "the number in the assert above and the number in the argument of this message"
+    end
+
+    test "it says that (none) on both lists means the router and the file agree" do
+      routes = [%{method: "GET", path: "/employees", permission: "HrAccess"}]
+      pinned = [{"GET", "/employees"}]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert length(routes) == 2, routes_pin_message(routes, 2, pinned)
+        end
+
+      assert error.message =~ ~s|both lists above are "(none)"|
+      assert error.message =~ "only the count is stale"
+    end
   end
 
   # The routes the row-by-row pin of the module holds: `Letflow.Modules.Hr.AccessTest` asserts
@@ -395,17 +425,27 @@ defmodule Letflow.Modules.AccessFileTest do
   defp routes_pin_message(routes, pinned_count, pinned_routes) do
     file_routes = Enum.map(routes, &{&1.method, &1.path})
     by_route = Map.new(routes, &{{&1.method, &1.path}, &1})
+    in_file = file_routes -- pinned_routes
+    in_pin = pinned_routes -- file_routes
 
     """
     the route count of priv/modules/hr/access.json is red: expected #{pinned_count}, got #{length(routes)}
     the route lines of the file that the router (and with it the row-by-row pin of test/letflow/modules/hr/access_test.exs) does not have:
-    #{route_lines(file_routes -- pinned_routes, by_route)}
+    #{route_lines(in_file, by_route)}
     the route lines the pin has and the file does not:
-    #{route_lines(pinned_routes -- file_routes, by_route)}
-    the count to write in this test: #{length(routes)} (the file to edit: test/letflow/modules/access_file_test.exs)
+    #{route_lines(in_pin, by_route)}
+    #{lists_agree_note(in_file, in_pin)}the count to write in this test: #{length(routes)} (the file to edit: test/letflow/modules/access_file_test.exs) - and it stands in TWO places there: the number in the assert above and the number in the argument of this message; change both.
     check before adding it: a new route of the hr module needs three things and a reviewer must see all of them: a line in priv/modules/hr/access.json, a row in test/letflow/modules/hr/access_test.exs (the row-by-row pin) and the scope the core's route walk expects (test/letflow/api/route_scope_walk_test.exs); the count pin of this test moves by one on purpose, so the new route is seen by a review.
     """
   end
+
+  # "(none)" in both lists means the router and the file hold the same routes: only the count is
+  # stale then, and the writer changes the count and nothing else.
+  defp lists_agree_note([], []),
+    do:
+      ~s|both lists above are "(none)": the router and the file hold the same routes, so only the count is stale - change the count and nothing else\n|
+
+  defp lists_agree_note(_in_file, _in_pin), do: ""
 
   # A route of the file as the line of `priv/modules/hr/access.json` that carries it; a route the
   # file no longer holds is named by its method and its path.
