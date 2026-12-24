@@ -85,6 +85,8 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   # REQ-660: the org legal company and site writers write under the org Owner.
   @org_masters "lib/letflow/modules/org/masters.ex"
   @hr_cards "lib/letflow/modules/hr/cards.ex"
+  # T-5146: the contract form writes the contract register and the assignment row under the hr Owner.
+  @hr_contract_form "lib/letflow/modules/hr/contract_form.ex"
   # T-4435: the hiring writers (assignment register, contract) write under the hr Owner.
   @hr_hiring "lib/letflow/modules/hr/hiring.ex"
   # T-4587: the cancel of a hiring deletes its draft documents under the hr Owner.
@@ -170,6 +172,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                        @exam_writers ++
                        [
                          @hr_cards,
+                         @hr_contract_form,
                          @hr_dismissal,
                          @hr_dismissal_effects,
                          @hr_hiring,
@@ -800,6 +803,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                  @exam_owner_callers ++
                  [
                    @hr_cards,
+                   @hr_contract_form,
                    @hr_dismissal,
                    @hr_dismissal_effects,
                    @hr_hiring,
