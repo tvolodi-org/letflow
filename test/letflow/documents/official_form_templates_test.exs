@@ -301,6 +301,127 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
     end
   end
 
+  describe "standard_version (REQ-944 part 2)" do
+    defp std(ctx, id) do
+      exec!(
+        "SELECT standard_version FROM #{table(ctx.schema, "official_form_templates")} WHERE id = $1::uuid",
+        [id]
+      ).rows
+      |> hd()
+      |> hd()
+    end
+
+    defp starter_hex(form) do
+      {:ok, a} = FormTemplate.starter(form)
+      {:ok, b} = FormTemplate.starter(form)
+      assert a == b
+      Base.encode16(:crypto.hash(:sha256, a), case: :lower)
+    end
+
+    test "S0 the starter is deterministic and standard_version(form) is the SHA-256 of its bytes" do
+      assert OFT.standard_version("z2") == {:ok, starter_hex("z2")}
+      assert OFT.standard_version("no_such_form") == :unknown
+      assert OFT.standard_version(nil) == :unknown
+    end
+
+    test "S1 the copy action stores the 64-character standard of today", ctx do
+      form = hd(Letflow.CountryPack.print_forms("KZ"))
+      assert {:ok, row} = OFT.copy_default(ctx.schema, form, "ru", @alice, "KZ")
+      assert row.standard_version =~ ~r/\A[0-9a-f]{64}\z/
+      assert {:ok, row.standard_version} == OFT.standard_version(form)
+      assert std(ctx, row.id) == row.standard_version
+    end
+
+    test "S2 an upload inherits the newest row of the pair, in every status", ctx do
+      old = insert_outdated!(ctx, "retired", true)
+      assert std(ctx, old) == "unknown"
+      # the newest row of the pair (kk, version 50) is 'unknown': passed on
+      {:ok, kk} = OFT.upload(ctx.schema, %{form: "z2", locale: "kk", bytes: raw()}, @alice)
+      assert kk.standard_version == "unknown"
+
+      # another locale is another pair: it does not inherit
+      ru = upload!(ctx)
+      assert ru.standard_version == starter_hex("z2")
+
+      for status <- [:draft, :active, :retired] do
+        loc = if status == :draft, do: "default", else: "ru"
+        base = if status == :draft, do: upload!(ctx, "default"), else: upload!(ctx, loc)
+
+        base =
+          case status do
+            :draft ->
+              base
+
+            :active ->
+              activate!(ctx, base)
+
+            :retired ->
+              {:ok, r} = OFT.retire(ctx.schema, base.id, %{reason_code: "x"}, @alice)
+              r
+          end
+
+        mark = "b" <> String.duplicate("0", 63)
+
+        exec!("ALTER TABLE #{table(ctx.schema, "official_form_templates")} DISABLE TRIGGER USER")
+
+        exec!(
+          "UPDATE #{table(ctx.schema, "official_form_templates")} SET standard_version = $1 WHERE id = $2::uuid",
+          [mark, base.id]
+        )
+
+        exec!("ALTER TABLE #{table(ctx.schema, "official_form_templates")} ENABLE TRIGGER USER")
+        assert upload!(ctx, loc).standard_version == mark
+      end
+    end
+
+    test "S3 an upload with no earlier row stores the standard of today", ctx do
+      assert upload!(ctx, "kk").standard_version == starter_hex("z2")
+    end
+
+    test "S4 the rollback copies the source row's value, also 'unknown'", ctx do
+      tbl = table(ctx.schema, "official_form_templates")
+      mark = "c" <> String.duplicate("0", 63)
+      refute mark == starter_hex("z2")
+
+      v1 = upload!(ctx)
+      exec!("ALTER TABLE #{tbl} DISABLE TRIGGER USER")
+      exec!("UPDATE #{tbl} SET standard_version = $1 WHERE id = $2::uuid", [mark, v1.id])
+      exec!("ALTER TABLE #{tbl} ENABLE TRIGGER USER")
+      activate!(ctx, v1)
+      activate!(ctx, upload!(ctx))
+      assert {:ok, v3} = OFT.rollback(ctx.schema, v1.id, %{reason_code: "undo"}, @bob)
+      assert v3.standard_version == mark
+
+      # a checkable retired copy that predates the column ('unknown') passes 'unknown' on
+      id = Ecto.UUID.generate()
+      bytes = raw()
+
+      exec!(
+        """
+        INSERT INTO #{tbl}
+          (id, tenant_id, form_id, locale, version_no, status, content, byte_size, sha256, summary,
+           created_by, activated_by, activated_at, retired_at, inserted_at, updated_at)
+        VALUES ($1::uuid, $2::uuid, 'z2', 'default', 50, 'retired', $3, $4, repeat('a', 64), '{}'::jsonb,
+           $5::uuid, $5::uuid, now(), now(), now(), now())
+        """,
+        [id, ctx.tenant_id, bytes, byte_size(bytes), @alice]
+      )
+
+      assert std(ctx, id) == "unknown"
+      assert {:ok, new} = OFT.rollback(ctx.schema, id, %{reason_code: "undo"}, @bob)
+      assert new.standard_version == "unknown"
+    end
+
+    test "S6 activate and retire leave the column as it was", ctx do
+      d = upload!(ctx)
+      a = activate!(ctx, d)
+      assert a.standard_version == d.standard_version
+      {:ok, r} = OFT.retire(ctx.schema, a.id, %{reason_code: "x"}, @alice)
+      assert r.standard_version == d.standard_version
+      assert std(ctx, d.id) == d.standard_version
+    end
+  end
+
   describe "read" do
     test "G1 list is metadata only, ordered and filtered; get has content", ctx do
       a = upload!(ctx, "ru")
