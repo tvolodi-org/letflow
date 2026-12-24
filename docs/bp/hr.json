@@ -1291,7 +1291,7 @@
     "id": "BP-HR-71",
     "area": "hr",
     "title": "See an employee's documents and start an unlinked document from the card",
-    "description": "On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). The list and the unlinked-kinds setting are built (task H7-1, T-4442); the card tab, the New document menu and the prefill of the first line are built (task H7-3, web/src/modules/hr/HrEmployeeCardPage.tsx, web/src/modules/hr/HrOrderPage.tsx). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). The list and the unlinked-kinds setting are built (task H7-1, T-4442); the card tab, the New document menu and the prefill of the first line are built (task H7-3, web/src/modules/hr/HrEmployeeCardPage.tsx, web/src/modules/hr/HrOrderPage.tsx). Source: the process table of the design page. REQ-940 (SR-17, gh 5984): the menu New document of the tab Documents is built from the REGISTRY of the kinds of the server (GET /api/v1/modules/hr/order-kinds -- the same route, the same permission filter and the same query key as the New order menu of the register reads) and not from a constant of the screen: the entries are the kinds of the company's list whose start in the registry is a draft, in the order of the registry, and the label of every entry is the one of the catalogue (hr.orders.kind.<kind>). A kind with another start is never offered there, even when a tenant stored it in its list. The document types with NO create action on the card and the reason of each (traced to the code): the hiring (the start hiring) -- the card of a candidate is created through POST /api/v1/modules/hr/employees and the application step of the hiring carries its id as the evidence of the step (lib/letflow/modules/hr/hiring_process.ex::steps/0), so an employee who is already on the books is not hired (the link to the hirings screen /admin/hr/hirings is one click away); the cancellation (the start cancel_order) -- it cancels an existing order and is made from the order screen, where the officer picks the order to cancel (the orders of the employee are rows of the tab Documents and a row of them opens the order screen); the leave and the dismissal (the start employee_tab) -- their create actions are the controls the card already carries (the tab Leave with POST /api/v1/modules/hr/leave-applications and the button Dismiss with POST /api/v1/modules/hr/dismissal-documents), so the menu does not offer them twice; the labour contract and the employer's notice -- they are written by a process (the step of the hiring that writes the contract, POST /api/v1/modules/hr/hirings/:id/steps/:step/complete, and the approval of the dismissal document, POST /api/v1/modules/hr/dismissal-documents/:id/approve), so they have no create action of their own, and their print is already in the print menu of the card (hr_contract and hr_notice_dismissal, web/src/modules/hr/hrPrint.ts::CARD_PRINT_FORMS). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1307,29 +1307,72 @@
         "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "employee card (H1), tab Documents",
-          "New document menu",
+          "New document menu (one entry per hand-written kind of the company's list: the bonus, the work on a day off, the overtime, the business trip and the transfer)",
           "H2 draft form hr/orders/new?kind=bonus"
         ],
         "functions": [
           "list of the employee as the order's employee or as a line",
           "the unlinked kinds of the module setting",
           "the tab Documents of the employee card and the New document menu (task H7-3, built: the list holds the kind, the number, the date and the state of every document, and the menu offers the kinds the company offers)",
-          "the prefill of the first line of the draft form of H2 from the card (task H7-3, built)"
+          "the prefill of the first line of the draft form of H2 from the card (task H7-3, built)",
+          "REQ-940: the menu is built from the registry of the kinds of the server (the same read and the same query key as the New order menu of the register, so the card and the register share one cache and one request); the entries are the kinds of the company's list whose start in the registry is a draft, in the order of the registry; a kind the caller may not create is not offered (the server filters the list and the web checks the atom the entry names); a company whose list is empty, a dismissed card (read-only) and a registry that cannot be read show no button at all, and the last case says so in one line in the section"
         ],
         "route": [
-          "GET /api/v1/modules/hr/employees/:id/documents"
+          "GET /api/v1/modules/hr/employees/:id/documents",
+          "GET /api/v1/modules/hr/order-kinds"
         ],
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders",
           "lib/letflow/modules/hr/orders.ex",
           "lib/letflow/modules/hr/settings.ex",
+          "lib/letflow/modules/hr/order_kinds.ex",
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/order-kinds",
           "web/src/modules/hr/HrEmployeeCardPage.tsx",
           "web/src/modules/hr/hrEmployees.api.ts",
+          "web/src/modules/hr/hr.api.ts",
+          "web/src/modules/hr/hrQueryKeys.ts",
           "web/src/modules/hr/HrOrderPage.tsx",
           "web/src/modules/hr/HrOrdersPage.tsx",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "result": "built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
+      },
+      {
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+        "forms": [
+          "the create action of every document type of the employee (the menu New document of the tab Documents and the controls the other tabs carry)"
+        ],
+        "functions": [
+          "the five hand-written kinds of the company's list -- the bonus, the work on a day off, the overtime, the business trip and the transfer -- are the entries of the menu New document (the registry of the server holds the start 'draft' of each of them); the entry opens the draft form of the kind with the employee of the card in the first line, and the order is created through POST /api/v1/modules/hr/orders",
+          "the leave is created from the tab Leave of the card (POST /api/v1/modules/hr/leave-applications): the menu does not offer it twice",
+          "the dismissal is created from the button Dismiss of the card (POST /api/v1/modules/hr/dismissal-documents): the menu does not offer it twice",
+          "the hiring has NO create action on the card: the card of a candidate is created through POST /api/v1/modules/hr/employees and the application step of the hiring carries its id as the evidence of the step (lib/letflow/modules/hr/hiring_process.ex::steps/0), so an employee who is already on the books is not hired; the link to the hirings screen (/admin/hr/hirings) is one click away",
+          "the cancellation has NO create action on the card: it cancels an existing order and is made from the order screen, where the officer picks the order to cancel (the orders of the employee are rows of the tab Documents and a row of them opens the order screen)",
+          "the labour contract has NO create action of its own: the step of the hiring that writes it writes it (POST /api/v1/modules/hr/hirings/:id/steps/:step/complete)",
+          "the employer's notice has NO create action of its own: the approval of the dismissal document writes it (POST /api/v1/modules/hr/dismissal-documents/:id/approve); its print is in the print menu of the card (hr_notice_dismissal, web/src/modules/hr/hrPrint.ts::CARD_PRINT_FORMS)"
+        ],
+        "route": [
+          "POST /api/v1/modules/hr/orders",
+          "POST /api/v1/modules/hr/leave-applications",
+          "POST /api/v1/modules/hr/dismissal-documents",
+          "POST /api/v1/modules/hr/hirings"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/leave-applications",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/dismissal-documents",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/hirings",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/hirings/:id/steps/:step/complete",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/dismissal-documents/:id/approve",
+          "lib/letflow/modules/hr/hiring_process.ex",
+          "web/src/modules/hr/HrLeaveTab.tsx",
+          "web/src/modules/hr/HrDismissal.tsx",
+          "web/src/modules/hr/hrPrint.ts"
+        ],
+        "result": "the menu offers the five hand-written kinds of the company's list, in the order of the registry and labelled by the catalogue; every other document type is created from the control the card already carries or by a process, and this row names which",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -1350,7 +1393,7 @@
     ],
     "scenario": null,
     "uat": "browser scenario: test/uat/browser/BP-HR-71-card-documents-ui.json (written by task H7-3): the Chief HR Officer opens the card of the first employee, the tab Documents shows the order of the run (the order of the API steps names the three employees of the run, so it is a row of the tab of every one of them), New document opens the draft form with that employee already in the first line (the run fills the basis, the reason and the amount and NOT the employee, so the saved and the approved order prove the prefill), the tenant administrator without the HR grant gets the refusal of the request edge and the card shows nothing of it. Data invented only (no real person, D-261). Not walked yet: the first nightly verdict goes to the PM (D-275).",
-    "requirement": "no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
+    "requirement": "REQ-940 (SR-17, gh 5984, pending: the menu of the tab Documents is built from the registry of the kinds of the server; this row carries the second part of it -- the create action of every document type and the kinds with none) on top of HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
     "status": "implemented",
     "browser_scenario": "yes: test/uat/browser/BP-HR-71-card-documents-ui.json"
   },

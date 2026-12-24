@@ -53,7 +53,11 @@ describe('the Dismiss button of the card', () => {
         ? { record_id: 'card-1', surname: 'Invented', name: 'Employee', status }
         : path === `${BASE}/employees/card-1/documents`
           ? { items: [], truncated: false, unlinked_kinds: ['bonus'] }
-          : { items: [], next_cursor: null },
+          : // The registry of the kinds (T-5096): the menu New document is built from it, and the
+            // bonus is the one kind of the company's list whose start is a draft.
+            path === `${BASE}/order-kinds`
+            ? { items: [{ kind: 'bonus', available: true, start: 'draft', permission: 'HrAccess' }] }
+            : { items: [], next_cursor: null },
     )
     wrap(<HrEmployeeCardPage id="card-1" />)
   }
