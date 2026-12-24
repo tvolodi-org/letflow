@@ -22,6 +22,11 @@
  *  The body of the save carries the TWELVE fields of the form and nothing else: the employee comes
  *  from the path, the number from the series of the server, the state and the row ids from the server
  *  (a body with any other key is refused with 422 `field_not_allowed`).
+ *
+ *  The state of the register row is a STATUS: a word and a glyph (a `StatusPill`), never colour alone
+ *  (the register screen renders the same two states the same way). A read-only card says WHY it is
+ *  read-only on the screen (the reason the part that mounts the tab passes, or the line of the
+ *  catalogue when it passes none).
  */
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -34,6 +39,7 @@ import { Field } from '@/components/ui/Field'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
+import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { useToast } from '@/hooks/useToast'
 import { hrApi, type HrContractTerms, type HrEmployeeContractSummary } from './hr.api'
@@ -109,6 +115,14 @@ const FIELD_LABEL: Record<keyof ContractFields, string> = {
 const STATE_LABEL: Record<string, string> = {
   valid: 'hr.registers.state.valid',
   ended: 'hr.registers.state.ended',
+}
+
+/** The tone of the pill of the state of the register row (the same two states and the same two tones
+ *  as the register screen, `HrRegistersPage.tsx`): the word carries the meaning, the colour only
+ *  supports it. */
+const STATE_TONE: Record<string, StatusTone> = {
+  valid: 'success',
+  ended: 'neutral',
 }
 
 /** The same day of the month, N months later (the proposal of the end of the probation, the rule of
@@ -223,7 +237,18 @@ function loadLine(err: unknown): string {
   return 'hr.contract.card.loadError'
 }
 
-export function HrContractTab({ cardId, readOnly = false }: { cardId: string; readOnly?: boolean }) {
+export function HrContractTab({
+  cardId,
+  readOnly = false,
+  readOnlyReason,
+}: {
+  cardId: string
+  readOnly?: boolean
+  /** Why the card is read-only (owner checklist item 23: a disabled action says why on the screen).
+   *  The part that mounts the tab passes the reason it knows (an archived card, a missing right);
+   *  without one the tab says that the card is read-only. */
+  readOnlyReason?: string
+}) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const queryClient = useQueryClient()
@@ -388,17 +413,27 @@ export function HrContractTab({ cardId, readOnly = false }: { cardId: string; re
   }
 
   if (contract.isError) {
+    const line = loadLine(contract.error)
+    // Only a read that FAILED can be read again: a refused read (403, 404) is not retried.
+    const retryable = line === 'hr.contract.card.loadError'
     return (
       <div data-testid="hr-contract-tab">
         <Banner
           tone="danger"
           action={
-            <Button variant="secondary" size="sm" onClick={() => void contract.refetch()} data-testid="hr-contract-retry">
-              {t('hr.contract.card.retry')}
-            </Button>
+            retryable ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void contract.refetch()}
+                data-testid="hr-contract-retry"
+              >
+                {t('hr.contract.card.retry')}
+              </Button>
+            ) : undefined
           }
         >
-          {t(loadLine(contract.error))}
+          {t(line)}
         </Banner>
       </div>
     )
@@ -411,6 +446,11 @@ export function HrContractTab({ cardId, readOnly = false }: { cardId: string; re
     <QueryStateBoundary state={contract.isLoading ? 'loading' : 'success'} onRetry={() => void contract.refetch()}>
       <FormSection title={t('hr.contract.card.title')}>
         <form onSubmit={submit} data-testid="hr-contract-form" noValidate>
+          {readOnly && (
+            <p className="lf-hint" role="status" data-testid="hr-contract-readonly">
+              {readOnlyReason ?? t('hr.contract.card.readOnly')}
+            </p>
+          )}
           {formError && (
             <div data-testid="hr-contract-error">
               <Banner tone="danger">{formError}</Banner>
@@ -475,7 +515,7 @@ export function HrContractTab({ cardId, readOnly = false }: { cardId: string; re
             )}
           </FormRow>
           <p className="lf-hint" data-testid="hr-contract-term">
-            {termText() ? `${t('hr.contract.card.term')}: ${termText()}` : ''}
+            {termText() ? t('hr.contract.card.term', { term: termText() }) : ''}
           </p>
           {orgUnavailable && (
             <Banner
@@ -608,16 +648,41 @@ export function HrContractTab({ cardId, readOnly = false }: { cardId: string; re
               />
             </Field>
           </FormRow>
-          <p className="lf-hint" data-testid="hr-contract-working-time">
-            {hours === undefined ? '' : t('hr.contract.card.workingTime', { hours })}
-          </p>
+          {/* The working time of the company: read, never typed. A read of the calendar that fails
+              says so on its own line and offers the read again (a company with no working time and
+              a company whose calendar could not be read are not the same thing). */}
+          <div className="lf-hint" data-testid="hr-contract-working-time">
+            {calendar.isError ? (
+              <>
+                {t('hr.contract.card.workingTimeUnavailable')}{' '}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void calendar.refetch()}
+                  data-testid="hr-contract-calendar-retry"
+                >
+                  {t('hr.contract.card.retry')}
+                </Button>
+              </>
+            ) : hours === undefined ? (
+              ''
+            ) : (
+              t('hr.contract.card.workingTime', { hours })
+            )}
+          </div>
           <p className="lf-hint" data-testid="hr-contract-number">
-            {`${t('hr.contract.card.number')}: ${number ?? t('hr.contract.card.number.empty')}`}
+            {t('hr.contract.card.number', { number: number ?? t('hr.contract.card.number.empty') })}
           </p>
+          {/* The state of the register row is a STATUS: a word and a glyph, never colour alone. */}
           <p className="lf-hint" data-testid="hr-contract-state">
-            {`${t('hr.contract.card.state')}: ${
-              state ? t(STATE_LABEL[state] ?? 'hr.contract.card.state.other') : t('hr.contract.card.state.empty')
-            }`}
+            {t('hr.contract.card.state')}{' '}
+            {state ? (
+              <StatusPill tone={STATE_TONE[state] ?? 'neutral'} data-testid="hr-contract-state-pill">
+                {t(STATE_LABEL[state] ?? 'hr.contract.card.state.other')}
+              </StatusPill>
+            ) : (
+              t('hr.contract.card.state.empty')
+            )}
           </p>
           {!readOnly && (
             <div className="lf-btn-row">

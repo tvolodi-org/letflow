@@ -189,6 +189,11 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     expect(input('hr-contract-work-place').value).toBe('Almaty')
     expect(screen.getByTestId('hr-contract-number')).toHaveTextContent('Д-000012')
     expect(screen.getByTestId('hr-contract-state')).toHaveTextContent('Valid')
+    // The state is a STATUS: a word and a glyph (a pill), never colour alone.
+    const pill = screen.getByTestId('hr-contract-state-pill')
+    expect(pill).toHaveTextContent('Valid')
+    expect(pill).toHaveAttribute('data-glyph')
+    expect(pill).toHaveAttribute('data-tone', 'success')
     // The term is shown and never typed: a year between the two dates.
     expect(screen.getByTestId('hr-contract-term')).toHaveTextContent('1 year')
   })
@@ -400,16 +405,17 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
   })
 
   it('C5b a read that fails shows the load error with a retry, and every refusal of the read its own line', async () => {
-    const reads: Array<[unknown, string]> = [
-      [{ status: 500, details: {} }, 'The contract of this employee cannot be read.'],
-      [{ status: 403, details: { detail: 'forbidden' } }, 'You have no access to the HR module.'],
+    const reads: Array<[unknown, string, boolean]> = [
+      [{ status: 500, details: {} }, 'The contract of this employee cannot be read.', true],
+      [{ status: 403, details: { detail: 'forbidden' } }, 'You have no access to the HR module.', false],
       [
         { status: 404, details: { detail: 'not found' } },
         'The card of this employee is not found in this company.',
+        false,
       ],
     ]
 
-    for (const [refusal, line] of reads) {
+    for (const [refusal, line, retryable] of reads) {
       clientMock.get.mockImplementation(async (path: string) => {
         if (path === CONTRACTS) throw refusal
         if (path === CALENDAR) {
@@ -420,11 +426,49 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
       clientMock.post.mockImplementation(async () => ({ items: [], next_cursor: null }))
       wrap(<HrContractTab cardId="card-1" />)
 
-      // The load error names the read that failed and offers the read again.
+      // The load error names the read that failed and offers the read again; a refused read is not
+      // read again (a retry of a refusal of the permission cannot succeed).
       expect(await screen.findByText(line)).toBeInTheDocument()
-      expect(screen.getByTestId('hr-contract-retry')).toBeInTheDocument()
+      if (retryable) {
+        expect(screen.getByTestId('hr-contract-retry')).toBeInTheDocument()
+      } else {
+        expect(screen.queryByTestId('hr-contract-retry')).not.toBeInTheDocument()
+      }
       cleanup()
     }
+  })
+
+  it('C5c a calendar that cannot be read says so on its own line and offers the read again', async () => {
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === CONTRACTS) return SAVED_CONTRACT
+      if (path === CALENDAR) throw { status: 500, details: {} }
+      return {}
+    })
+    clientMock.post.mockImplementation(async () => ({ items: [], next_cursor: null }))
+    wrap(<HrContractTab cardId="card-1" />)
+
+    const line = await screen.findByTestId('hr-contract-working-time')
+    expect(line).toHaveTextContent('The working time of the company cannot be read.')
+    expect(screen.getByTestId('hr-contract-calendar-retry')).toBeInTheDocument()
+    // The line never shows the hours of a calendar that did not answer.
+    expect(line).not.toHaveTextContent('hours a day')
+  })
+
+  it('C6 a read-only card says why it is read-only', async () => {
+    fakeServer(SAVED_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" readOnly />)
+
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('150000'))
+    expect(screen.getByTestId('hr-contract-readonly')).toHaveTextContent(
+      'This card is read-only: the contract is shown here, it is not written here.',
+    )
+    cleanup()
+
+    // The part that mounts the tab passes the reason it knows.
+    fakeServer(SAVED_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" readOnly readOnlyReason="The card is archived." />)
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('150000'))
+    expect(screen.getByTestId('hr-contract-readonly')).toHaveTextContent('The card is archived.')
   })
 
   it('C7 the texts of the form are in English, Russian and Kazakh', async () => {
@@ -433,6 +477,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
       'hr.contract.card.save',
       'hr.contract.card.retry',
       'hr.contract.card.workingTime',
+      'hr.contract.card.workingTimeUnavailable',
       'hr.contract.card.term',
       'hr.contract.card.term.openEnded',
       'hr.contract.card.term.years',
@@ -443,6 +488,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
       'hr.contract.card.state',
       'hr.contract.card.state.empty',
       'hr.contract.card.state.other',
+      'hr.contract.card.readOnly',
       'hr.contract.card.saved',
       'hr.contract.card.loadError',
       'hr.contract.card.refusal.field',
