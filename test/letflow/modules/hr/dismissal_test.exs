@@ -339,7 +339,7 @@ defmodule Letflow.Modules.Hr.DismissalTest do
        ctx do
     # An explicit nil is refused by the definition (type check), so the key is simply absent.
     for _once <- [:absent] do
-      %{emp: emp, position: position, unit: unit} = hired!(ctx)
+      %{emp: emp, position: position, unit: unit, contract: contract} = hired!(ctx)
 
       [row] =
         for r <- rows(ctx.a, "hr_assignment"), r.field_values["employee_id"] == emp, do: r
@@ -360,9 +360,99 @@ defmodule Letflow.Modules.Hr.DismissalTest do
       %{"body" => body} = ok!(order(ctx, emp, skipped()), 201)
       assert body["position_id"] == position
       assert body["unit_id"] == unit
-      refute Map.has_key?(body, "contract_id")
-      refute Map.has_key?(body, "contract_date")
+      # T-5221: no order, so the contract comes from the register row of the hiring (case b)
+      assert body["contract_id"] == contract
+      assert body["contract_date"] == day(-31)
     end
+  end
+
+  # T-5221: the assignment names no opening order (a contract written from the card).
+  defp drop_opening_order!(ctx, emp) do
+    [row] = for r <- rows(ctx.a, "hr_assignment"), r.field_values["employee_id"] == emp, do: r
+
+    attrs = %{
+      entity_type: "hr_assignment",
+      record_id: row.record_id,
+      field_values: Map.delete(row.field_values, "opening_order_id"),
+      actor_id: Ecto.UUID.generate(),
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (test fixture: invented record)
+    {:ok, _} = Records.update_record(attrs, ctx.a.schema_name, ManagedTypes.owner_for!(Hr))
+  end
+
+  defp register_rows(ctx, emp),
+    do: for(r <- rows(ctx.a, "hr_contract_register"), r.field_values["employee_id"] == emp, do: r)
+
+  defp delete_register!(ctx, emp) do
+    for r <- register_rows(ctx, emp) do
+      # scope-all: SEC-518-R1 (test fixture: invented record)
+      {:ok, _} =
+        Records.delete_record(
+          %{
+            entity_type: "hr_contract_register",
+            record_id: r.record_id,
+            actor_id: Ecto.UUID.generate(),
+            idempotency_key: Ecto.UUID.generate()
+          },
+          ctx.a.schema_name,
+          ManagedTypes.owner_for!(Hr)
+        )
+    end
+  end
+
+  test "D-3d (T-5221, a): with an opening order the contract is that of the order", ctx do
+    %{emp: emp, contract: contract} = hired!(ctx)
+    %{"body" => body} = ok!(order(ctx, emp, skipped()), 201)
+    assert body["contract_id"] == contract
+    assert body["contract_date"] == day(-31)
+    assert is_binary(body["contract_number"])
+  end
+
+  test "D-3e (T-5221, b): no order, two register rows: the one in force at the last day", ctx do
+    %{emp: emp, contract: contract} = hired!(ctx)
+    drop_opening_order!(ctx, emp)
+
+    old =
+      put!(ctx.a.schema_name, "hr_contract", %{
+        "employee_id" => emp,
+        "contract_date" => day(-400),
+        "kind" => "open_ended",
+        "start_date" => day(-400),
+        "end_date" => day(-100),
+        "probation_months" => 0,
+        "probation_reason" => "Invented reason",
+        "position_id" => Ecto.UUID.generate(),
+        "unit_id" => Ecto.UUID.generate(),
+        "salary" => 100_000,
+        "state" => "approved"
+      })
+
+    # an earlier contract that ended before the hiring started: not in force
+    put!(ctx.a.schema_name, "hr_contract_register", %{
+      "contract_id" => old,
+      "contract_date" => day(-400),
+      "employee_id" => emp,
+      "kind" => "open_ended",
+      "start_date" => day(-400),
+      "end_date" => day(-100),
+      "state" => "valid"
+    })
+
+    %{"body" => body} = ok!(order(ctx, emp, skipped()), 201)
+    assert body["contract_id"] == contract
+    assert body["contract_date"] == day(-31)
+    assert is_binary(body["contract_number"])
+  end
+
+  test "D-3f (T-5221, c): no order and no register row: three fields empty, no error", ctx do
+    %{emp: emp, position: position} = hired!(ctx)
+    drop_opening_order!(ctx, emp)
+    delete_register!(ctx, emp)
+    %{"body" => body} = ok!(order(ctx, emp, skipped()), 201)
+    assert body["position_id"] == position
+    for k <- ~w(contract_id contract_date contract_number), do: refute(Map.has_key?(body, k))
   end
 
   test "D-3 (R3): a last working day before the start of the assignment is refused", ctx do
