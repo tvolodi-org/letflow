@@ -1428,7 +1428,12 @@ defmodule Letflow.TenantProvisioning do
     # T-4907 (X4 slice P1, BP-STOCK-59): the attachment service takes a PDF. The content-type and purpose
     # CHECKs are widened and attachment_links gets the nullable file_name column. No row changes.
     {20_261_221_120_001, Letflow.Repo.Migrations.AttachmentsDocumentKind,
-     "20261221120001_attachments_document_kind.exs"}
+     "20261221120001_attachments_document_kind.exs"},
+    # REQ-944, T-5092 (T-5158): official_form_templates gets the column standard_version (the hash of the
+    # standard a copy was made from, or 'unknown'). Every existing row reads 'unknown' by the DEFAULT; no
+    # row is altered otherwise.
+    {20_261_223_000_001, Letflow.Repo.Migrations.AddStandardVersionToOfficialFormTemplates,
+     "20261223000001_add_standard_version_to_official_form_templates.exs"}
   ]
 
   @doc """
