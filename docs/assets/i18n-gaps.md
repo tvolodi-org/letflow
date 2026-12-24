@@ -287,3 +287,20 @@ New `kk` texts for the native check: the `webhooksMessages.kk` table of the Webh
   instances screen);
 - the glossary rows: `Оқиға түрлері` (the plural of `admin.eventType`) and `Тағу URL` (the term of the target
   field of a subscription).
+
+## Kazakh machine drafts added by T-5109 (the Print templates screen, GUI audit F31)
+
+New `kk` texts for the native check: the `printTemplatesMessages.kk` table of the Print templates screen
+(`web/src/pages/admin/printTemplatesMessages.ts`), the texts of its layout editor and of its preview.
+
+**kk machine draft for the owner's reading:**
+- the filters and the table: `Барлығы` (the option of the locale filter), `Күйі`, `Макет хэші`, `Кім жасады`,
+  `Кім белсендірді`, `Қашан белсендірілді`, `Қашан шығарылды`;
+- the actions of a row: `Қосу` (activate), `Шығару` (retire), `Себеп коды` (reason code),
+  `Қосуды растау` (confirm activate), `Шығаруды растау` (confirm retire);
+- the errors of the screen: `Бір нәрсе дұрыс болмады. Қайталап көріңіз.`, `Табылмады`,
+  `reason_code кіші әріптен басталуы керек және кіші әріптерден, цифрлардан немесе астын сызудан тұруы керек, ең көбі 64 таңба`;
+- the editor: `Тип түіні міндетті`, `Беттесу — жаратыс JSON емес`, `Беттесу JSON объекті болуы керек`,
+  and the save button `Жаңа жоба ретінде сақтау` (the word of Save is the glossary word `Сақтау`);
+- the preview: `Бет: {size}`, `Қолдаулы емес блок (индекс {index})`, ` (бос болса жасырын)`,
+  `Беттесуді көрсету мүмкін емес: blocks тізімі бар объект күтілді`.
