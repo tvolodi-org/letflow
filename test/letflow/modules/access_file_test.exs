@@ -68,7 +68,8 @@ defmodule Letflow.Modules.AccessFileTest do
       # T-4826 adds the route of the history of one order (P-02) on top of them.
       # T-4832 adds the two print routes of the working calendar (P-06) on top of them.
       # T-4836 adds the approval of a contract (P-12) on top of them.
-      assert length(parsed.routes) == 69
+      # T-5146 adds the two routes of the contract form of an employee (REQ-941 part 2) on top of them.
+      assert length(parsed.routes) == 71
 
       assert Map.delete(parsed, :routes) == %{
                grants_key: "role_grants",

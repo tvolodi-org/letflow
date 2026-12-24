@@ -123,7 +123,16 @@ defmodule Letflow.Modules.Hr.Registers do
       "kind" => values["kind"],
       "start_date" => values["start_date"],
       "end_date" => values["end_date"],
-      "state" => values["state"]
+      "state" => values["state"],
+      "position_id" => values["position_id"],
+      "unit_id" => values["unit_id"],
+      "salary" => values["salary"],
+      "probation_months" => values["probation_months"],
+      "probation_from" => values["probation_from"],
+      "probation_to" => values["probation_to"],
+      "probation_reason" => values["probation_reason"],
+      "work_place" => values["work_place"],
+      "source" => values["source"]
     }
   end
 

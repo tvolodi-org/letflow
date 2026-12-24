@@ -42,6 +42,28 @@
       "inputs": [],
       "outputs": [],
       "refusals": []
+    },
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "the screen is part 4 of REQ-941, not built"
+      ],
+      "functions": [
+        "contract of the card, its register row, the assignment row and one audit line in one transaction"
+      ],
+      "route": [
+        "GET /api/v1/modules/hr/employees/:id/contracts",
+        "POST /api/v1/modules/hr/employees/:id/contracts"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/contract_form.ex",
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/contracts",
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees/:id/contracts"
+      ],
+      "result": "the route is built, the screen is not",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
     }
   ],
   "inputs": [
