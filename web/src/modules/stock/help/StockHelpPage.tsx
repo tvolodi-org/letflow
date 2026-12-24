@@ -3,6 +3,7 @@
 import { useIntl } from 'react-intl'
 import { useParams } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { HelpTopicView } from '@/components/help/HelpTopicView'
 import { readTopic } from '@/components/help/helpTopicText'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -43,5 +44,13 @@ export function StockHelpBody({ topic }: { topic: StockHelpTopic }) {
 
 export default function StockHelpPage() {
   const { topic } = useParams()
-  return <StockIntlProvider>{isStockHelpTopic(topic) ? <Topic topic={topic} withBack /> : <NotFoundPage />}</StockIntlProvider>
+  return (
+    <StockIntlProvider>
+      {/* T-5102: the type of the page — the help is long text (the measure column). The
+          declaration sits here, so EVERY state of the screen declares it (the topic and the
+          unknown-topic branch). */}
+      <PageTypeDeclaration type="reading" />
+      {isStockHelpTopic(topic) ? <Topic topic={topic} withBack /> : <NotFoundPage />}
+    </StockIntlProvider>
+  )
 }
