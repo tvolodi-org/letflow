@@ -658,20 +658,28 @@ responsible employee and the item, so the recipe builds the chain in the product
 | # | route | body | answer |
 |---|---|---|---|
 | 1 | `GET /api/v1/me` | -- | 200, `user_id` |
-| 2 | `POST /api/v1/modules/org/legal-entities` | `code`, `name`, `bin`, `active` | 201, `record_id` |
-| 3 | `POST /api/v1/modules/org/sites` | `code`, `name`, `legal_entity_id`, `active` | 201, `record_id` |
-| 4 | `POST /api/v1/modules/org/units` | `code`, `name`, `legal_entity_id`, `site_id`, `active` | 201, `record_id` |
-| 5 | `POST /api/v1/modules/locations/nodes` | `code`, `name`, `node_kind`, `active` | 201, `record_id` |
-| 6 | `POST /api/v1/modules/locations/links` | `org_unit_id`, `location_id` | 201 |
-| 7 | `POST /api/v1/modules/org/employees` | `code`, `full_name`, `org_unit_id`, `active` | 201, `record_id` |
-| 8 | `POST /api/v1/entities/records/catalog_uom` | `code`, `name`, `active` | 201, `record_id` |
-| 9 | `POST /api/v1/entities/records/catalog_item` | `code`, `name`, `base_uom_id`, `kind` (`material`), `active` | 201, `record_id` |
+| 2 | `POST /api/v1/modules/org/legal-entities` | `code`, `name`, `bin`, `idempotency_key` | 201, `record_id` |
+| 3 | `POST /api/v1/modules/org/sites` | `code`, `name`, `legal_entity_id`, `idempotency_key` | 201, `record_id` |
+| 4 | `POST /api/v1/modules/org/units` | `code`, `name`, `legal_entity_id`, `site_id`, `idempotency_key` | 201, `record_id` |
+| 5 | `POST /api/v1/modules/locations/nodes` | `code`, `name`, `node_kind`, `idempotency_key` | 201, `record_id` |
+| 6 | `POST /api/v1/modules/locations/links` | `org_unit_id`, `location_id`, `idempotency_key` | 201 |
+| 7 | `POST /api/v1/modules/org/employees` | `code`, `full_name`, `org_unit_id`, `idempotency_key` | 201, `record_id` |
+| 8 | `POST /api/v1/entities/records/catalog_uom` | `field_values` (`code`, `name`, `active`), `idempotency_key` | 201, `record_id` |
+| 9 | `POST /api/v1/entities/records/catalog_item` | `field_values` (`code`, `name`, `base_uom_id`, `kind` (`material`), `active`), `idempotency_key` | 201, `record_id` |
 | 10 | `POST /api/v1/modules/stock/documents` | `kind` (`receipt`), `org_unit_id`, `location_id`, `responsible_id`, `event_time`, `lines` (`catalog_item_id`, `catalog_uom_id`, `quantity`) | 201 the draft, `id` |
 | 11 | `POST /api/v1/modules/stock/documents/{id}/issue` | `{}` | 200 |
 | 12 | `POST /api/v1/modules/stock/documents/{id}/post` | `{}` | 200 (the posting instance) |
 | 13 | `GET /api/v1/modules/stock/documents/{id}` | -- | 200, `state` = `posted` (polled) |
 | 14 | `GET /api/v1/modules/stock/balances?sku={item id}&location={location id}` | -- | 200 the balance |
 
+- A body of a write of a MODULE router carries the idempotency key the route pops off it
+  (`lib/letflow/modules/router_kit.ex`: a body without the key is refused with `field_invalid`) and NO flag of its
+  own: the write of the organisation, of the places and of the employees sets the flag itself, and a body that
+  carries `active` is refused with `field_not_allowed` (`lib/letflow/modules/org/masters.ex`,
+  `lib/letflow/modules/org/units.ex`, `lib/letflow/modules/org/people.ex`, `lib/letflow/modules/locations/tree.ex`).
+- A body of a write of the RECORDS API carries its fields under `field_values` and the idempotency key beside them
+  (`lib/letflow/routers/entities/record_writes.ex`: the schema of the write requires the object `field_values`, so a
+  flat body is refused with `field_invalid`; the key is optional there).
 - The org unit, the place, the employee and the item are RECORDS of the tenant: the entity types are written
   through the records API of the core (`POST /api/v1/entities/records/{entity type}`, the fields of
   `priv/modules/<module>/entity_definitions/<type>.json`), the organisation and the places through the write
