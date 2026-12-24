@@ -229,7 +229,7 @@
     "id": "BP-TENANT-ADMIN-03",
     "area": "tenant-admin",
     "title": "Create and maintain a user of the company",
-    "description": "The administrator adds a person to the company, lists users, opens one, and changes the profile (name, e-mail and so on).",
+    "description": "The administrator adds a person to the company, lists users, opens one, and changes the profile (name, e-mail and so on). The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -275,7 +275,8 @@
         "route": "GET /api/v1/identity/users/:id",
         "code_refs": [
           "lib/letflow/routers/identity.ex::GET /api/v1/identity/users/:id",
-          "web/src/router.tsx::admin/users/:userId -> UserDetailPage"
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/pages/admin/__tests__/UserDetailPage.i18n.test.tsx"
         ],
         "result": "one user is shown with groups and roles"
       },
@@ -1113,7 +1114,7 @@
     "id": "BP-TENANT-ADMIN-16",
     "area": "tenant-admin",
     "title": "Set company settings and appearance",
-    "description": "The administrator reads and changes the company settings (branding colours, language, formats). Unknown or out-of-scope keys are not stored; the rejection is audited.",
+    "description": "The administrator reads and changes the company settings (branding colours, language, formats). Unknown or out-of-scope keys are not stored; the rejection is audited. The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1133,7 +1134,8 @@
         "route": "GET /api/v1/tenant/settings",
         "code_refs": [
           "lib/letflow/routers/tenant_settings.ex",
-          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage"
+          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage",
+          "web/src/pages/admin/__tests__/AppearanceSettingsPage.i18n.test.tsx"
         ],
         "result": "settings are read"
       },
@@ -1284,7 +1286,7 @@
     "id": "BP-TENANT-ADMIN-19",
     "area": "tenant-admin",
     "title": "Install, set up, upgrade and remove modules and solutions",
-    "description": "The administrator installs a module or a solution (a set of modules, with a rationale), changes module settings, uninstalls and reactivates, plans and applies an upgrade, rolls back, and re-runs seeds. The upgrade is POST /api/v1/tenant/modules/:module_id/upgrade after POST .../upgrade/plan (there is no PUT on the module collection); the install is create-only. Walkthrough: test/uat/processes/BP-TENANT-ADMIN-19-install-and-upgrade-modules.json (module_installed fixture; install and upgrade plan refusals, storekeeper refused; no real upgrade, rollback or uninstall).",
+    "description": "The administrator installs a module or a solution (a set of modules, with a rationale), changes module settings, uninstalls and reactivates, plans and applies an upgrade, rolls back, and re-runs seeds. The upgrade is POST /api/v1/tenant/modules/:module_id/upgrade after POST .../upgrade/plan (there is no PUT on the module collection); the install is create-only. Walkthrough: test/uat/processes/BP-TENANT-ADMIN-19-install-and-upgrade-modules.json (module_installed fixture; install and upgrade plan refusals, storekeeper refused; no real upgrade, rollback or uninstall). The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
