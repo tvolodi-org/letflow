@@ -19,6 +19,7 @@ import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { clearAllToasts } from '@/hooks/useToast'
 import { HrContractTab } from '../HrContractTab'
 import { HrIntlProvider, hrMessages } from '../hrMessages'
+import { hrQueryKeys } from '../hrQueryKeys'
 
 expect.extend(jestDomMatchers)
 
@@ -29,6 +30,7 @@ const clientMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const CONTRACTS = '/api/v1/modules/hr/employees/card-1/contracts'
+const CONTRACTS_2 = '/api/v1/modules/hr/employees/card-2/contracts'
 const CALENDAR = '/api/v1/modules/hr/working-calendar'
 const ENTITIES = '/api/v1/entities/query'
 
@@ -36,6 +38,12 @@ const UNIT = { record_id: 'u-1', field_values: { code: 'HR', name: 'Human resour
 const POSITION = {
   record_id: 'p-1',
   field_values: { code: 'HR-SPEC', name: 'HR specialist', org_unit_id: 'u-1', active: true },
+}
+/** A unit and a position that were retired after the contract named them: the card still names them. */
+const RETIRED_UNIT = { record_id: 'u-9', field_values: { code: 'OLD', name: 'Old unit', active: false } }
+const RETIRED_POSITION = {
+  record_id: 'p-9',
+  field_values: { code: 'OLD-SPEC', name: 'Old position', org_unit_id: 'u-9', active: false },
 }
 
 /** The contract of a card that has none: an empty contract and no number (the form is empty, not an
@@ -76,11 +84,27 @@ const SAVED_CONTRACT = {
 
 /** The fake server of the tab: the contract of the card, the working calendar and the org options.
  *  The save answers the summary of the contract and the read answers it afterwards: the server keeps
- *  what it was given. */
-function fakeServer(contract: Record<string, unknown> = EMPTY_CONTRACT) {
-  let current: Record<string, unknown> = contract
+ *  what it was given.
+ *
+ *  `units` and `positions` name the org options the read answers (a retired one is offered with
+ *  `active: false`); `cards` names the contract of every card the fake server answers. */
+function fakeServer(
+  contract: Record<string, unknown> = EMPTY_CONTRACT,
+  options: {
+    units?: unknown[]
+    positions?: unknown[]
+    cards?: Record<string, Record<string, unknown>>
+    truncated?: boolean
+  } = {},
+) {
+  const units = options.units ?? [UNIT]
+  const positions = options.positions ?? [POSITION]
+  const cards: Record<string, Record<string, unknown>> = { 'card-1': contract, ...(options.cards ?? {}) }
+  /** The pages the read of the org options has already answered (a cursor that never ends). */
+  const pages: Record<string, number> = {}
   clientMock.get.mockImplementation(async (path: string) => {
-    if (path === CONTRACTS) return current
+    const card = Object.keys(cards).find(id => path === `/api/v1/modules/hr/employees/${id}/contracts`)
+    if (card) return cards[card]
     if (path === CALENDAR) {
       return { items: [], year: 2026, source: 'company', schedule: { hours_per_day: 8 }, today: '2026-12-24' }
     }
@@ -89,30 +113,45 @@ function fakeServer(contract: Record<string, unknown> = EMPTY_CONTRACT) {
   clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
     if (path === ENTITIES) {
       const type = (body as { entity_type?: string } | undefined)?.entity_type
-      return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+      const items = type === 'org_unit' ? units : positions
+      if (!options.truncated) return { items, next_cursor: null }
+      // The read of the org options pages: a `next_cursor` that never ends makes the hook say that the
+      // list it shows is a part of the list of the company.
+      const seen = (pages[type ?? ''] ?? 0) + 1
+      pages[type ?? ''] = seen
+      return { items: seen === 1 ? items : [], next_cursor: 'more' }
     }
-    if (path === CONTRACTS) {
+    if (path === CONTRACTS || path === CONTRACTS_2) {
       const sent = (body ?? {}) as Record<string, unknown>
-      current = { ...SAVED_CONTRACT, contract: { ...SAVED_CONTRACT.contract, ...sent } }
-      return { ...current, assignment_row_id: 'as-1' }
+      const saved = { ...SAVED_CONTRACT, contract: { ...SAVED_CONTRACT.contract, ...sent } }
+      cards['card-1'] = saved
+      return { ...saved, assignment_row_id: 'as-1' }
     }
     return {}
   })
 }
 
-function wrap(node: React.ReactElement, locale?: 'en' | 'ru' | 'kk') {
-  return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+function wrap(node: React.ReactElement, locale?: 'en' | 'ru' | 'kk', client?: QueryClient) {
+  const queryClient = client ?? new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const tree = (inner: React.ReactElement) => (
+    <QueryClientProvider client={queryClient}>
       <AccessStateProvider
         state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] } } as never}
       >
         <MemoryRouter>
-          <HrIntlProvider locale={locale}>{node}</HrIntlProvider>
+          <HrIntlProvider locale={locale}>{inner}</HrIntlProvider>
         </MemoryRouter>
         <ToastContainer />
       </AccessStateProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const result = render(tree(node))
+  return {
+    ...result,
+    queryClient,
+    /** The same tree with another node: the card of the list-detail changes under the tab. */
+    rerenderWith: (inner: React.ReactElement) => result.rerender(tree(inner)),
+  }
 }
 
 const select = (label: string): HTMLSelectElement => screen.getByLabelText(label) as HTMLSelectElement

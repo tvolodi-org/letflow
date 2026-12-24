@@ -139,24 +139,30 @@ function addMonths(iso: string, months: number): string {
   return `${year}-${pad(month)}-${pad(Math.min(d, last))}`
 }
 
-/** The period between two dates: the years, the months and the days. */
+/** The number of days between two dates (the second one after the first). */
+function daysBetween(fromIso: string, toIso: string): number {
+  const from = Date.parse(`${fromIso}T00:00:00Z`)
+  const to = Date.parse(`${toIso}T00:00:00Z`)
+  if (Number.isNaN(from) || Number.isNaN(to)) return 0
+  return Math.round((to - from) / 86_400_000)
+}
+
+/** The period between two dates: the years, the months and the days.
+ *
+ *  The whole months come first: the start advanced by that many months (the last day of a short
+ *  month clamps the day, as `addMonths/1` does) must not pass the end, so the days of the rest are
+ *  never negative. An end before the start is not a period at all: the form refuses it and the line
+ *  shows nothing. */
 function termOf(startIso: string, endIso: string): { years: number; months: number; days: number } | null {
   const [sy, sm, sd] = startIso.split('-').map(Number)
   const [ey, em, ed] = endIso.split('-').map(Number)
   if (!sy || !sm || !sd || !ey || !em || !ed) return null
-  let years = ey - sy
-  let months = em - sm
-  let days = ed - sd
-  if (days < 0) {
-    months -= 1
-    // The number of days of the month before the end month.
-    days += new Date(Date.UTC(ey, em - 1, 0)).getUTCDate()
-  }
-  if (months < 0) {
-    years -= 1
-    months += 12
-  }
-  return { years, months, days }
+  if (endIso < startIso) return null
+  let months = (ey - sy) * 12 + (em - sm)
+  while (months > 0 && addMonths(startIso, months) > endIso) months -= 1
+  const anchor = addMonths(startIso, months)
+  const days = daysBetween(anchor, endIso)
+  return { years: Math.floor(months / 12), months: months % 12, days }
 }
 
 /** The year of a date; the year of today when the date is empty (the working calendar is read for the
@@ -237,18 +243,31 @@ function loadLine(err: unknown): string {
   return 'hr.contract.card.loadError'
 }
 
-export function HrContractTab({
-  cardId,
-  readOnly = false,
-  readOnlyReason,
-}: {
+/** The props of the tab. */
+export interface HrContractTabProps {
   cardId: string
   readOnly?: boolean
   /** Why the card is read-only (owner checklist item 23: a disabled action says why on the screen).
    *  The part that mounts the tab passes the reason it knows (an archived card, a missing right);
    *  without one the tab says that the card is read-only. */
   readOnlyReason?: string
-}) {
+}
+
+/** The tab of the labour contract of one employee card.
+ *
+ *  The form is keyed by the card: a card that changes starts a form again, so the terms of one card
+ *  never reach the contract of the next one (the card page is a list-detail: the selected card changes
+ *  under the tab). */
+export function HrContractTab(props: HrContractTabProps): React.ReactElement {
+  return <HrContractForm key={props.cardId} {...props} />
+}
+
+/** The form of the labour contract of one card (the tab renders it keyed by the card). */
+function HrContractForm({
+  cardId,
+  readOnly = false,
+  readOnlyReason,
+}: HrContractTabProps): React.ReactElement {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const queryClient = useQueryClient()
@@ -280,9 +299,14 @@ export function HrContractTab({
   // The form opens with the terms of the contract of the card; an empty contract is an empty form.
   useEffect(() => {
     if (!contract.data || typed) return
-    setFields(fromContract(contract.data.contract))
+    const stored = fromContract(contract.data.contract)
+    setFields(stored)
     setProbationTouched(false)
-    setFromTouched(false)
+    // A contract read from the server keeps its own probation dates: the start of the probation is
+    // the start date only while the two are the same, and the end of the probation is the proposal
+    // of the system only while it is the proposed one. A corrected value is never overwritten.
+    setFromTouched(stored.from !== '' && stored.from !== stored.startDate)
+    setToTouched(stored.to !== '' && stored.to !== addMonths(stored.from, Number(stored.months)))
   }, [contract.data, typed])
 
   /** The working time of the company: the working calendar of the year of the start date (the year of
@@ -393,12 +417,21 @@ export function HrContractTab({
     void queryClient.invalidateQueries({ queryKey: keys.orgPositions() })
   }
 
-  const positions = org.positions.filter(p => p.unitId === fields.unitId)
+  /** The units of the picker: the active ones and the unit the contract names. A unit that was retired
+   *  after the contract was written is still the unit of that contract, so the card shows its name
+   *  (the server refuses a retired unit for a NEW contract). */
+  const unitOptions = org.units.filter(u => u.active || u.id === fields.unitId)
+  /** The positions of the picker: the active ones of the chosen unit and the position the contract
+   *  names (a position that was retired, or that belongs to a unit that was retired, is still shown). */
+  const positionOptions = org.positions.filter(
+    p => (p.active && p.unitId === fields.unitId) || p.id === fields.positionId,
+  )
   /** The warning of a long probation: a warning, never a refusal. */
   const warning =
     fields.months.trim() !== '' && Number(fields.months) > 3 ? t('hr.hiring.contract.probationWarning') : null
 
-  /** The term of the contract: the period between the two dates, or the words of an open-ended one. */
+  /** The term of the contract: the period between the two dates, or the words of an open-ended one.
+   *  An end before the start is not a period: the line stays empty (the form refuses the dates). */
   function termText(): string {
     if (fields.kind === 'open_ended') return t('hr.contract.card.term.openEnded')
     if (fields.kind !== 'fixed_term') return ''
@@ -412,7 +445,10 @@ export function HrContractTab({
     return parts.join(' ')
   }
 
-  if (contract.isError) {
+  // A read that failed with nothing read yet replaces the form (the officer cannot fill a form of
+  // unknown terms); a failed read BEHIND a form that is already on the screen does not: the officer
+  // keeps what he wrote.
+  if (contract.isError && !contract.data) {
     const line = loadLine(contract.error)
     // Only a read that FAILED can be read again: a refused read (403, 404) is not retried.
     const retryable = line === 'hr.contract.card.loadError'
@@ -534,6 +570,11 @@ export function HrContractTab({
                 .join(' ')}
             </Banner>
           )}
+          {(org.unitsTruncated || org.positionsTruncated) && (
+            <p className="lf-hint" data-testid="hr-contract-org-limited">
+              {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
+            </p>
+          )}
           <FormRow>
             <Select
               name="hr-contract-unit"
@@ -549,7 +590,7 @@ export function HrContractTab({
               data-testid="hr-contract-unit"
               options={[
                 { value: '', label: t('hr.hiring.contract.chooseUnit') },
-                ...org.units.filter(u => u.active).map(u => ({ value: u.id, label: u.label })),
+                ...unitOptions.map(u => ({ value: u.id, label: u.label })),
               ]}
             />
             <Select
@@ -563,7 +604,7 @@ export function HrContractTab({
               data-testid="hr-contract-position"
               options={[
                 { value: '', label: t('hr.hiring.contract.choosePosition') },
-                ...positions.filter(p => p.active).map(p => ({ value: p.id, label: p.label })),
+                ...positionOptions.map(p => ({ value: p.id, label: p.label })),
               ]}
             />
           </FormRow>
@@ -638,7 +679,7 @@ export function HrContractTab({
             </p>
           )}
           <FormRow>
-            <Field label={t('hr.hiring.contract.workPlace')} width="m">
+            <Field label={t('hr.hiring.contract.workPlace')} error={errors.workPlace} width="m">
               <input
                 id="hr-contract-work-place"
                 value={fields.workPlace}

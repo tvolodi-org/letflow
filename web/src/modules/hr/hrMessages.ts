@@ -2307,32 +2307,32 @@ const kk: Record<string, string> = {
 
   // -- еңбек шартқасының үлгісі (REQ-941 бөлімі 3, SR-21; BP-HR-32) --
   // Өрістердің атаулары жоғарғыдағы жалдау үлгісінен; мұнда тек карточка үлгісіне өз ерекшеліктері бар мәтіндер.
-  'hr.contract.card.title': 'Еңбек шартқасы',
-  'hr.contract.card.save': 'Шартқаны сақтау',
+  'hr.contract.card.title': 'Еңбек шарты',
+  'hr.contract.card.save': 'Шартты сақтау',
   'hr.contract.card.retry': 'Қайталау',
   'hr.contract.card.workingTime': 'Жұмыс уақыты: күніне {hours} сағат',
   'hr.contract.card.workingTimeUnavailable': 'Компанияның жұмыс уақытын оқу мүмкін болмады.',
   'hr.contract.card.term': 'Мерзім: {term}',
-  'hr.contract.card.term.openEnded': 'Бес мерзімді',
+  'hr.contract.card.term.openEnded': 'Мерзімсіз',
   'hr.contract.card.term.years': '{count, plural, one {# жыл} other {# жыл}}',
   'hr.contract.card.term.months': '{count, plural, one {# ай} other {# ай}}',
   'hr.contract.card.term.days': '{count, plural, one {# күн} other {# күн}}',
-  'hr.contract.card.number': 'Шартқа нөмірі: {number}',
+  'hr.contract.card.number': 'Шарт нөмірі: {number}',
   'hr.contract.card.number.empty': 'нөмір әлі жоқ (бірінші сақтаудан кейін пайда болады)',
   'hr.contract.card.state': 'Тізім жолының күйі:',
   'hr.contract.card.state.empty': 'тізім жолы әлі жоқ',
   'hr.contract.card.state.other': 'басқа күй',
-  'hr.contract.card.readOnly': 'Бұл карточка тек оқу үшін: шартқа осында көрсетілген, бірақ жазылмайды.',
-  'hr.contract.card.saved': 'Шартқа сақталды. Оның нөмірі — {number}.',
-  'hr.contract.card.loadError': 'Осы қызметкердің шартқасын оқу мүмкін болмады.',
+  'hr.contract.card.readOnly': 'Бұл карточка тек оқу үшін: шарт осында көрсетілген, бірақ жазылмайды.',
+  'hr.contract.card.saved': 'Шарт сақталды. Оның нөмірі — {number}.',
+  'hr.contract.card.loadError': 'Осы қызметкердің шартын оқу мүмкін болмады.',
   'hr.contract.card.refusal.field': 'Сервер «{field}» өрісінің мәнін қабылдамады.',
   'hr.contract.card.refusal.cardReadOnly':
-    'Осы қызметкердің карточкасы жабық: шартқа мұнда жазылмайды.',
+    'Осы қызметкердің карточкасы жабық: шарт мұнда жазылмайды.',
   'hr.contract.card.refusal.alreadyPosted':
-    'Осы қызметкердің шартқасы жалдау арқылы жасалған және мұнда қайта жазылмайды; оны жалдау арқылы жасаңыз.',
+    'Осы қызметкердің шарты жалдау арқылы жасалған және мұнда қайта жазылмайды; оны жалдау арқылы жасаңыз.',
   'hr.contract.card.refusal.notFound': 'Осы қызметкердің карточкасы бұл компанияда табылмады.',
   'hr.contract.card.refusal.forbidden': 'Сізде HR модуліне қолжетімділік жоқ.',
-  'hr.contract.card.refusal.failed': 'Шартқа сақталмады. Қайталап көріңіз.',
+  'hr.contract.card.refusal.failed': 'Шарт сақталмады. Қайталап көріңіз.',
 
   // -- салық шегерімдеріне өтініш (4-қадам, B9 тапсырмасы; BP-HR-33) --
   'hr.hiring.deductions.title': 'Салық шегерімдеріне өтініш',
