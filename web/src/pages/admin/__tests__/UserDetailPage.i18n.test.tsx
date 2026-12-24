@@ -78,7 +78,8 @@ describe('T-5192 the user detail screen and its deactivate dialog speak the UI l
     await userEvent.setup().click(screen.getByRole('button', { name: m.deactivate }))
     const dialog = await screen.findByRole('dialog', { name: m.deactivateTitle })
     expect(dialog).toBeInTheDocument()
-    expect(screen.getByText(m.deactivateReason)).toBeInTheDocument()
+    // the label of the reason field is the shared term of the glossary
+    expect(screen.getByText(GLOSSARY['admin.reasonOptional'].ru)).toBeInTheDocument()
     // the sentence of the dialog carries the name of the user in bold
     expect(dialog.textContent).toContain(m.deactivateText.split('{name}')[0])
     // the shared word of the dialog comes from the glossary
@@ -95,7 +96,7 @@ describe('T-5192 the user detail screen and its deactivate dialog speak the UI l
     await userEvent.setup().click(screen.getByRole('button', { name: m.deactivate }))
     const dialog = await screen.findByRole('dialog', { name: m.deactivateTitle })
     expect(dialog).toBeInTheDocument()
-    expect(screen.getByText(m.deactivateReason)).toBeInTheDocument()
+    expect(screen.getByText(GLOSSARY['admin.reasonOptional'].kk)).toBeInTheDocument()
     expect(dialog.textContent).toContain(m.deactivateText.split('{name}')[0])
     expect(within(dialog).getByRole('button', { name: GLOSSARY['action.cancel'].kk })).toBeInTheDocument()
     expectNoEnglish()

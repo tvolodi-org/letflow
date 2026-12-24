@@ -168,7 +168,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
           <h2 id="install-modules-heading">{t.installHeading}</h2>
           <p>{t.installLede}</p>
           <p>{t.rolesNote}</p>
-          <Field label={t.rationale} width="l">
+          <Field label={words['admin.reasonOptional']} width="l">
             <textarea
               data-testid="install-rationale"
               value={installReason}
@@ -267,7 +267,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
           <h2 id="reactivate-heading">{t.reactivateHeading}</h2>
           <p>{t.reactivateLede}</p>
           <label style={{ display: 'block', marginBottom: '.5rem' }}>
-            {t.moduleIdLabel}{' '}
+            {words['admin.moduleId']}{' '}
             <input data-testid="reactivate-module-id" value={reactivateId} onChange={(e) => setReactivateId(e.target.value)} />
           </label>
           <label style={{ display: 'block', marginBottom: '1rem' }}>

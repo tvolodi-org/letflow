@@ -35,7 +35,7 @@ export function DeactivateUserDialog({ open, displayName, isSubmitting, messages
         </p>
 
         <label style={{ display: 'block', marginBottom: 12 }}>
-          <span style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 14 }}>{messages.deactivateReason}</span>
+          <span style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 14 }}>{words['admin.reasonOptional']}</span>
           <input value={reason} onChange={(event) => setReason(event.target.value)} style={{ width: '100%' }} />
         </label>
 

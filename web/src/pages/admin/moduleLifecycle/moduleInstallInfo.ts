@@ -38,7 +38,6 @@ export interface ModuleLifecycleMessages {
   install: string
   installed: string
   installTitle: (id: string) => string
-  rationale: string
   rationaleDefault: string
   confirm: string
   cancel: string
@@ -63,7 +62,6 @@ export interface ModuleLifecycleMessages {
   dependentsHeading: string
   reactivateHeading: string
   reactivateLede: string
-  moduleIdLabel: string
   uninstallBlocked: string
   /** {id} is the module id, {status} is the status token the server returned. */
   nowStatus: (id: string, status: string) => string
@@ -80,7 +78,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     install: 'Install',
     installed: 'Installed',
     installTitle: (id) => `Install ${id}?`,
-    rationale: 'Reason (optional)',
     rationaleDefault: 'Needed by the company',
     confirm: 'Install',
     cancel: 'Cancel',
@@ -103,7 +100,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     dependentsHeading: 'Other installed modules depend on this one:',
     reactivateHeading: 'Reactivate',
     reactivateLede: 'Uninstalled modules are not listed. Type the module id to reactivate it.',
-    moduleIdLabel: 'Module id',
     uninstallBlocked: 'Running work blocks the uninstall. Data is kept, and you can reactivate the module later.',
     nowStatus: (id, status) => `Module ${id} is now ${status}.`,
   },
@@ -117,7 +113,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     install: 'Установить',
     installed: 'Установлен',
     installTitle: (id) => `Установить ${id}?`,
-    rationale: 'Причина (необязательно)',
     rationaleDefault: 'Нужен компании',
     confirm: 'Установить',
     cancel: 'Отмена',
@@ -140,7 +135,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     dependentsHeading: 'Другие установленные модули зависят от этого:',
     reactivateHeading: 'Возобновить',
     reactivateLede: 'Удалённые модули не показываются. Введите идентификатор модуля, чтобы возобновить его.',
-    moduleIdLabel: 'Идентификатор модуля',
     uninstallBlocked: 'Работа мешает удалить модуль. Данные сохраняются, и модуль можно возобновить позже.',
     nowStatus: (id, status) => `Модуль ${id} теперь ${status}.`,
   },
@@ -154,7 +148,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     install: 'Орнату',
     installed: 'Орнатылған',
     installTitle: (id) => `${id} орнату керек пе?`,
-    rationale: 'Себебі (міндетті емес)',
     rationaleDefault: 'Компанияға қажет',
     confirm: 'Орнату',
     cancel: 'Бас тарту',
@@ -177,7 +170,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     dependentsHeading: 'Басқа орнатылған модульдер осыған тәуелді:',
     reactivateHeading: 'Қайта белсендіру',
     reactivateLede: 'Жойылған модульдер тізімде көрінбейді. Оны қайта белсендіру үшін модуль идентификаторын енгізіңіз.',
-    moduleIdLabel: 'Модуль идентификаторы',
     uninstallBlocked: 'Жұмыс модульді жоюға кедергі болып тұр. Деректер сақталады, модульді кейін қайта белсендіруге болады.',
     nowStatus: (id, status) => `${id} модулі енді ${status}.`,
   },

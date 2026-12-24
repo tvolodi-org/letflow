@@ -40,7 +40,6 @@ export interface UsersMessages {
   deactivateTitle: string
   /** {name} is the name of the user; the dialog renders it in bold. */
   deactivateText: string
-  deactivateReason: string
   deactivating: string
 }
 
@@ -78,7 +77,6 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     deactivateTitle: 'Deactivate user',
     deactivateText:
       'Deactivating {name} will set the account to INACTIVE. Active tasks assigned to this user remain assigned, but the user cannot complete them while INACTIVE.',
-    deactivateReason: 'Reason (optional)',
     deactivating: 'Deactivating...',
   },
   ru: {
@@ -114,7 +112,6 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     deactivateTitle: 'Деактивировать пользователя',
     deactivateText:
       'Деактивация {name} переведёт учётную запись в статус INACTIVE. Активные задачи этого пользователя останутся за ним, но выполнять их в статусе INACTIVE он не сможет.',
-    deactivateReason: 'Причина (необязательно)',
     deactivating: 'Деактивирование...',
   },
   kk: {
@@ -150,7 +147,6 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     deactivateTitle: 'Пайдаланушыны өшіру',
     deactivateText:
       '{name} пайдаланушысы өшірілгенде есеп жазбасы INACTIVE күйіне ауысады. Осы пайдаланушыға тағайындалған белсенді тапсырмалар тағайындалған күйінде қалады, бірақ INACTIVE күйінде ол оларды аяқтай алмайды.',
-    deactivateReason: 'Себебі (міндетті емес)',
     deactivating: 'Өшірілуде...',
   },
 }

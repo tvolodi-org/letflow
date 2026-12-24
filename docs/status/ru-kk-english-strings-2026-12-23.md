@@ -435,10 +435,13 @@ gone. The only English word the editor still shows is the technical term of its 
 
 ### `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx` — 0 literal(s)
 
-Translated after the pass (T-5192, 2026-12-24): the screen takes every text from
-`web/src/pages/admin/moduleLifecycle/moduleInstallInfo.ts` (en, ru, kk) and the word of the version
-column from the shared glossary (`web/src/i18n/glossary.ts`), so the seven literals this pass found
-here are gone.
+Translated after the pass (T-5192, 2026-12-24): the screen takes its own texts from
+`web/src/pages/admin/moduleLifecycle/moduleInstallInfo.ts` (en, ru, kk) and the words it shares with
+the other screens (the version column, the module id, the optional reason) from the shared glossary
+(`web/src/i18n/glossary.ts`), so the seven literals this pass found here are gone. The texts of a
+refused write are still English: they come from
+`web/src/pages/admin/moduleLifecycle/moduleLifecycleErrors.ts` (the 403/404/422 path), a file this
+change did not touch.
 
 ### `web/src/pages/dashboard/PlatformDashboardPage.tsx` — 7 literal(s) — route `/platform-dashboard`
 
@@ -519,16 +522,18 @@ here are gone.
 
 ### `web/src/pages/admin/AppearanceSettingsPage.tsx` — 0 literal(s) — route `/admin/appearance`
 
-Translated after the pass (T-5192, 2026-12-24): the screen takes every text from
-`web/src/pages/admin/appearanceSettingsMessages.ts` (en, ru, kk) and the word of the Save button
-from the shared glossary (`web/src/i18n/glossary.ts`), so the four literals this pass found here are
-gone.
+Translated after the pass (T-5192, 2026-12-24): the four literals this pass found here are gone. The
+texts of the page come from `web/src/pages/admin/appearanceSettingsMessages.ts` (en, ru, kk) and the
+word of the Save button from the shared glossary (`web/src/i18n/glossary.ts`). The sections the page
+embeds (company name and time zone, document layout, reminders, module settings, logo, configuration
+bundle) carry their own catalogues and are outside this change.
 
 ### `web/src/pages/admin/UserDetailPage.tsx` — 0 literal(s) — route `/admin/users/:userId`
 
-Translated after the pass (T-5192, 2026-12-24): the deactivate dialog of the screen takes every text
-from `web/src/pages/admin/usersMessages.ts` (en, ru, kk) and the word of the Cancel button from the
-shared glossary (`web/src/i18n/glossary.ts`), so the four literals this pass found here are gone.
+Translated after the pass (T-5192, 2026-12-24): the deactivate dialog of the screen takes its own
+texts from `web/src/pages/admin/usersMessages.ts` (en, ru, kk) and the words it shares with the other
+screens (the Cancel button, the optional reason) from the shared glossary
+(`web/src/i18n/glossary.ts`), so the four literals this pass found here are gone.
 
 ### `web/src/pages/admin/HealthDashboardPage.tsx` — 3 literal(s) — route `/admin/health`
 
