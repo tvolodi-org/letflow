@@ -56,9 +56,6 @@ export function isValidReasonCode(value: string): boolean {
   return REASON_CODE_RE.test(value)
 }
 
-export const REASON_CODE_MESSAGE =
-  'reason_code must start with a lower-case letter and use lower-case letters, digits or underscore, at most 64 characters'
-
 export const documentPrintOverridesApi = {
   list: (filters?: PrintOverrideFilters) =>
     client.get<{ overrides: PrintOverrideMeta[] }>(BASE, filters as Record<string, unknown> | undefined),
@@ -79,7 +76,14 @@ export const documentPrintOverridesApi = {
     } satisfies PrintOverrideReasonBody),
 }
 
-const GENERIC_ERROR = 'Something went wrong. Try again.'
+/** The two texts the formatter itself owns. They are the words of the screen, so the caller
+ *  passes them in the UI language (web/src/pages/admin/printTemplatesMessages.ts). */
+export interface PrintOverrideErrorTexts {
+  /** The text of a failure the server did not describe. */
+  generic: string
+  /** The text of a record the server does not know. */
+  notFound: string
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -97,10 +101,10 @@ function renderPath(path: unknown): string {
 
 /** Turns a failed request into safe lines. Never reads the submitted layout and
  *  never shows `err.message` or an unknown response body. */
-export function describePrintOverrideError(err: unknown): string[] {
+export function describePrintOverrideError(err: unknown, texts: PrintOverrideErrorTexts): string[] {
   const e = err as { status?: unknown; details?: unknown } | null | undefined
-  if (!e || typeof e !== 'object' || typeof e.status !== 'number') return [GENERIC_ERROR]
-  if (e.status === 404) return ['Not found']
+  if (!e || typeof e !== 'object' || typeof e.status !== 'number') return [texts.generic]
+  if (e.status === 404) return [texts.notFound]
   if (e.status === 422 && Array.isArray(e.details)) {
     const lines: string[] = []
     for (const item of e.details) {
@@ -108,10 +112,10 @@ export function describePrintOverrideError(err: unknown): string[] {
       const path = renderPath(item.path)
       lines.push(path === '' ? item.rule : `${item.rule} at ${path}`)
     }
-    return lines.length > 0 ? lines : [GENERIC_ERROR]
+    return lines.length > 0 ? lines : [texts.generic]
   }
   if ((e.status === 422 || e.status === 409) && isRecord(e.details) && typeof e.details.detail === 'string') {
     return [e.details.detail]
   }
-  return [GENERIC_ERROR]
+  return [texts.generic]
 }

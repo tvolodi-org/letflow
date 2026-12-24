@@ -56,7 +56,7 @@
       "id": "O1",
       "actor": "tenant_admin",
       "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR21-LE-${run_id}", "name": "UAT HR21 holding ${run_id}", "bin": "990000000004", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "idempotency_key": "uat-hr21-${run_id}-legal-entity", "code": "UAT-HR21-LE-${run_id}", "name": "UAT HR21 holding ${run_id}", "bin": "990000000004" } },
       "expect": { "status": 201 },
       "save": { "legal_entity_id": "$.record_id" }
     },
@@ -64,7 +64,7 @@
       "id": "O2",
       "actor": "tenant_admin",
       "says": "The site of the company: the unit of the employee belongs to a site.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR21-SITE-${run_id}", "name": "UAT HR21 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "idempotency_key": "uat-hr21-${run_id}-site", "code": "UAT-HR21-SITE-${run_id}", "name": "UAT HR21 site ${run_id}", "legal_entity_id": "${legal_entity_id}" } },
       "expect": { "status": 201 },
       "save": { "site_id": "$.record_id" }
     },
@@ -72,7 +72,7 @@
       "id": "O3",
       "actor": "tenant_admin",
       "says": "The unit of the employee: the card names the unit, and the picker of the order names it with its code.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR21-UNIT-${run_id}", "name": "UAT HR21 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "idempotency_key": "uat-hr21-${run_id}-org-unit", "code": "UAT-HR21-UNIT-${run_id}", "name": "UAT HR21 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}" } },
       "expect": { "status": 201 },
       "save": { "org_unit_id": "$.record_id" }
     },
@@ -80,7 +80,7 @@
       "id": "O4",
       "actor": "tenant_admin",
       "says": "The position of the employee: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR21-POS-${run_id}", "name": "UAT HR21 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "idempotency_key": "uat-hr21-${run_id}-position", "code": "UAT-HR21-POS-${run_id}", "name": "UAT HR21 position ${run_id}", "org_unit_id": "${org_unit_id}" } },
       "expect": { "status": 201 },
       "save": { "position_id": "$.record_id" }
     },
@@ -187,13 +187,17 @@
     {
       "id": "U7",
       "actor": "hr_officer",
-      "says": "Open the register again: the order of the run is there with its state.",
+      "says": "Open the register again: the order of the run is there with its state. The empty form of the kind is printed through the shared preview dialog: the name of the form is chosen in the menu and the PDF is saved in the dialog.",
       "ui": [
         { "open": "menu:Приказы" },
         { "expect_row": "Премирование" },
         { "click": { "id": "hr-orders-print-empty" } },
-        { "click": { "id": "hr-orders-print-empty-bonus-pdf-ru" } },
-        { "expect_not_text": "Не удалось подготовить форму." }
+        { "expect_visible": "Премирование" },
+        { "click": { "id": "hr-orders-print-empty-bonus" } },
+        { "click": { "id": "hr-orders-print-empty-save-pdf" } },
+        { "expect_not_text": "Не удалось подготовить форму." },
+        { "screenshot": "print-empty-bonus" },
+        { "click": { "id": "hr-orders-print-empty-dialog-close" } }
       ],
       "wait_s": 60
     },

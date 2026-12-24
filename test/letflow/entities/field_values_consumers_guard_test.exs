@@ -42,6 +42,8 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
     "letflow/modules/codes/writes.ex",
     "letflow/modules/exam/snapshot.ex",
     "letflow/modules/hr/cards.ex",
+    # T-5146: the contract form audits the NAMES of the changed terms only, never a value.
+    "letflow/modules/hr/contract_form.ex",
     # T-4587: the cancel of a hiring audits the reason and the ids of the deleted drafts only.
     "letflow/modules/hr/hiring_process.ex",
     "letflow/modules/hr/signature_orders.ex",

@@ -12,10 +12,16 @@
  *  docx, `print_lang/1` knows ru and kk): every HR document is a PDF and a Word file, in Russian and in
  *  Kazakh, and English is never offered. The name of a document comes from the catalogue of the module
  *  that owns it (`hrMessages.ts`, the ids of `hrPrint.ts::CARD_PRINT_FORMS`).
+ *
+ *  The TEN empty forms of the kinds (BP-HR-21) are the forms of the orders: one entry per template, so a
+ *  dismissal order has one per type (`hrPrint.ts::EMPTY_PRINT_FORMS`). The name of an entry is the
+ *  catalogue label of its kind, and the label of the type after it for a dismissal -- the wording the
+ *  menu of today groups them with. The empty form carries no order data, so it needs no order: the
+ *  route takes the kind (and the type of a dismissal) and answers the file.
  */
 import type { PrintDocument } from '@/components/ui/PrintPreviewDialog'
 import { hrApi } from './hr.api'
-import { CARD_PRINT_FORMS, type PrintFormat, type PrintLang } from './hrPrint'
+import { CARD_PRINT_FORMS, EMPTY_PRINT_FORMS, type PrintFormat, type PrintLang } from './hrPrint'
 
 /** The formats of the HR print routes: `print_format/1` knows these two. */
 const FORMATS: PrintFormat[] = ['pdf', 'docx']
@@ -52,5 +58,23 @@ export function cardPrintDocuments(
     formats: [...FORMATS],
     locales: [...LOCALES],
     fetch: (format, locale) => read(form.id, format, langOf(locale)),
+  }))
+}
+
+/** The ten empty forms of the orders, in the shape the shared print action reads them (BP-HR-21).
+ *
+ *  The name of a form is the catalogue label of its kind; a dismissal order has one template per type,
+ *  so its entry names the kind and the type after it -- the wording the menu of today groups them with
+ *  (`HrOrdersPage.tsx`, the title of the group). The type travels with EVERY call of the route: the
+ *  server refuses the empty form of a dismissal without it. */
+export function emptyOrderPrintDocuments(t: (id: string) => string): PrintDocument[] {
+  return EMPTY_PRINT_FORMS.map(form => ({
+    id: form.id,
+    name: form.type
+      ? `${t(`hr.orders.kind.${form.kind}`)}: ${t(`hr.dismissal.type.${form.type}`)}`
+      : t(`hr.orders.kind.${form.kind}`),
+    formats: [...FORMATS],
+    locales: [...LOCALES],
+    fetch: (format, locale) => hrApi.printEmptyOrder(form.kind, format, langOf(locale), form.type),
   }))
 }

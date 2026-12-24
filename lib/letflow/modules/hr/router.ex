@@ -149,6 +149,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Ok |
   |---|---|
+  | `GET /employees/:id/contracts` and `POST /employees/:id/contracts` (REQ-941 part 2: the contract form of the card) | 200 the contract, its register number and state and its assignment row (GET writes nothing); POST 201 when the register row is created, 200 otherwise; 404 for any id that is not a card of this tenant; 422 `field_invalid`, `field_not_allowed`, `card_read_only`, `contract_already_posted` (the 422 of a field names it in `field`) |
   | `POST /contracts/:id/approve` | 200 a summary of the contract with its `number`, one row posted to the contract register; 404 for any id that is not a contract of this tenant; 422 `contract_already_approved` |
 
   T-4441 (H3 B10) adds the two registers of the hiring, all `:HrAccess`; they are read-only
@@ -205,6 +206,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.CalendarPrint
   alias Letflow.Modules.Hr.Cards
+  alias Letflow.Modules.Hr.ContractForm
   alias Letflow.Modules.Hr.CardPrint
   alias Letflow.Modules.Hr.DismissalDocuments
   alias Letflow.Modules.Hr.Hiring
@@ -782,6 +784,39 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # REQ-941 part 2 (SR-21): the contract form of the card. The read writes nothing; the save writes the
+  # contract, its register row, the assignment row, the card and one audit line in one transaction.
+  authz_get "/employees/:id/contracts", :HrAccess, scope: :tenant_wide do
+    case ContractForm.get(prefix(conn), conn.params["id"]) do
+      {:ok, view} -> Response.ok(conn, view)
+      {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  authz_post "/employees/:id/contracts", :HrAccess, scope: :tenant_wide do
+    case ContractForm.save(
+           prefix(conn),
+           conn.params["id"],
+           conn.body_params,
+           conn.assigns.auth_context.user_id
+         ) do
+      {:ok, summary, :created} ->
+        Response.created(conn, summary)
+
+      {:ok, summary, :updated} ->
+        Response.ok(conn, summary)
+
+      {:error, {:field_invalid, key}} ->
+        RouterKit.unprocessable(conn, "field_invalid", %{"field" => key})
+
+      {:error, {:field_not_allowed, key}} ->
+        RouterKit.unprocessable(conn, "field_not_allowed", %{"field" => key})
+
+      {:error, reason} ->
+        order_error(conn, reason)
+    end
+  end
+
   authz_post "/contracts/:id/approve", :HrAccess, scope: :tenant_wide do
     case Hiring.approve_contract(prefix(conn), id, conn.assigns.auth_context.user_id) do
       {:ok, contract} -> Response.ok(conn, contract)
@@ -1093,6 +1128,11 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp order_error(conn, :contract_already_approved),
     do: Response.unprocessable(conn, "contract_already_approved")
+
+  defp order_error(conn, :contract_already_posted),
+    do: Response.unprocessable(conn, "contract_already_posted")
+
+  defp order_error(conn, :card_read_only), do: Response.unprocessable(conn, "card_read_only")
 
   defp order_error(conn, :already_working),
     do: Response.unprocessable(conn, "already_working")

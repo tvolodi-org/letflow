@@ -92,6 +92,9 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     # T-4440 (H3 B9): the labour contract writers (create, update);
     # T-4836 (P-12): the approval of a contract (register row create, contract update)
     "lib/letflow/modules/hr/hiring.ex" => 7,
+    # T-5146 (REQ-941 part 2): the contract form writes the contract, the register row, the assignment row
+    # and the card status in one transaction
+    "lib/letflow/modules/hr/contract_form.ex" => 5,
     # T-4587: the cancel of a hiring deletes its draft application, contract and order
     "lib/letflow/modules/hr/hiring_process.ex" => 1,
     # T-4451 (H4-1): the dismissal documents and the notice register row (create, update, delete).

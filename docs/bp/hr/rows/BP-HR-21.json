@@ -2,7 +2,7 @@
   "id": "BP-HR-21",
   "area": "hr",
   "title": "Make, approve and print a personnel order",
-  "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). The New order menu of the register is built from the registry of the module (T-4750: GET /api/v1/modules/hr/order-kinds answers the kinds the caller may create with the start of each one), so the menu offers EVERY kind of the registry and every entry opens its own start: the draft of the kind (the bonus and the three kinds of the working time), the hiring process (the hiring), the Leave or the Dismissal tab of the card of the employee the officer chooses with the employee picker (the leave and the dismissal, with its two forms), and the cancelling section of the order the officer chooses among the approved, printed and closed orders (the cancellation). A kind the caller may not create is not in the menu; a kind with no start in the web yet shows disabled with the reason. BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx), with the print of the filled form on the order card (format and language) and of the empty form of a kind on the register (web/src/modules/hr/HrPrintMenu.tsx); an order that cannot be printed shows the button disabled with the reason. PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The employee of a line is chosen with the employee picker (web/src/modules/hr/HrEmployeePicker.tsx): a search by personnel number, surname or IIN through the list of the employee cards, shown as surname name, personnel number, position; the IIN is never shown and the line keeps the card id.",
+  "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). The New order menu of the register is built from the registry of the module (T-4750: GET /api/v1/modules/hr/order-kinds answers the kinds the caller may create with the start of each one), so the menu offers EVERY kind of the registry and every entry opens its own start: the draft of the kind (the bonus and the three kinds of the working time), the hiring process (the hiring), the Leave or the Dismissal tab of the card of the employee the officer chooses with the employee picker (the leave and the dismissal, with its two forms), and the cancelling section of the order the officer chooses among the approved, printed and closed orders (the cancellation). A kind the caller may not create is not in the menu; a kind with no start in the web yet shows disabled with the reason. BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx), with the print of the filled form on the order card (format and language); an order that cannot be printed shows the button disabled with the reason. BUILT (T-5099, REQ-938): the TEN empty forms of the kinds print through the shared print action: the menu of the register lists the NAMES of the forms only (the dismissal has one template per type), the list is long enough to be searchable, and choosing a name opens the shared preview dialog (web/src/components/ui/PrintPreviewDialog.tsx) with the preview of the form in its own language (Russian and Kazakh -- the HR print routes know no other) and the actions save PDF, save Word (.docx), print and the language select. The print of the register of the series keeps its own filters and the print of the filled order keeps the menu of today. PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The employee of a line is chosen with the employee picker (web/src/modules/hr/HrEmployeePicker.tsx): a search by personnel number, surname or IIN through the list of the employee cards, shown as surname name, personnel number, position; the IIN is never shown and the line keeps the card id.",
   "actors": [
     {
       "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -24,7 +24,8 @@
         "NumberSequences.allocate/6 through the records step",
         "kind post/3",
         "active_for_print/3",
-        "signer_on/3"
+        "signer_on/3",
+        "the shared print action: the menu of the names of the empty forms and the preview dialog (save PDF, save Word, print, language)"
       ],
       "route": [
         "POST /api/v1/modules/hr/orders",
@@ -50,9 +51,11 @@
         "web/src/modules/hr/hrRoutes.tsx::orders/:id -> HrOrderRoute",
         "web/src/modules/hr/HrOrderPage.tsx",
         "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/order-kinds",
-        "web/src/modules/hr/HrNewOrderMenu.tsx"
+        "web/src/modules/hr/HrNewOrderMenu.tsx",
+        "web/src/modules/hr/hrPrintDocuments.ts",
+        "web/src/components/ui/PrintPreviewDialog.tsx"
       ],
-      "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; the New order menu is built from the registry of the kinds (T-4750) and every entry opens its own start; planned: the close button of the screen and the walk",
+      "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; the New order menu is built from the registry of the kinds (T-4750) and every entry opens its own start; the empty forms of the kinds print through the shared print action (the menu of the names and the preview dialog, REQ-938); planned: the close button of the screen and the walk",
       "inputs": [],
       "outputs": [],
       "refusals": []
@@ -73,7 +76,7 @@
     "a tenant administrator whose role carries no HR permission opening hr/orders by address gets the not-found page; nothing changes"
   ],
   "scenario": null,
-  "uat": "browser outline: test/uat/browser/BP-HR-21-orders-ui.json (written by task W1, D-275) and test/uat/browser/BP-HR-21-new-order-menu-ui.json (the menu of every kind, T-4750); refusal step inside the first one. Not walked until built.",
+  "uat": "browser outline: test/uat/browser/BP-HR-21-orders-ui.json (written by task W1, D-275) and test/uat/browser/BP-HR-21-new-order-menu-ui.json (the menu of every kind, T-4750); refusal step inside the first one. The empty form of the kind is printed in the file of the first one: the name of the form is chosen in the menu and the PDF is saved in the shared preview dialog (REQ-938). Not walked until built.",
   "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
   "status": "partial",
   "browser_scenario": "yes: test/uat/browser/BP-HR-21-orders-ui.json"

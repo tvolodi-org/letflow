@@ -819,9 +819,11 @@ defmodule Letflow.Modules.Hr.Cards do
   end
 
   # A dismissed card is read-only (BP-HR-03, В9: no erase function, the data is kept).
-  defp check_writable(%{"status" => "dismissed"}), do: {:error, :card_read_only}
-  defp check_writable(%{"archived" => true}), do: {:error, :card_read_only}
-  defp check_writable(_card), do: :ok
+  @doc false
+  @spec check_writable(map()) :: :ok | {:error, :card_read_only}
+  def check_writable(%{"status" => "dismissed"}), do: {:error, :card_read_only}
+  def check_writable(%{"archived" => true}), do: {:error, :card_read_only}
+  def check_writable(_card), do: :ok
 
   # -- warnings, list helpers, views ------------------------------------------------------------
 
