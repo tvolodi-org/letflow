@@ -19,6 +19,7 @@ import { hrNavScreens } from './fixtures/hrNav'
 import { groupsT1610Screens } from './fixtures/groupsT1610'
 import { webhooksScreens } from './fixtures/webhooks'
 import { shellFooterRoleScreens } from './fixtures/shellFooterRole'
+import { stockEmptyPickersScreens } from './fixtures/stockEmptyPickers'
 import { catalogItemsScreens } from './fixtures/catalogItems'
 import { recordCodesScreens } from './fixtures/recordCodes'
 import { truncatedListScreens } from './fixtures/truncatedLists'
@@ -587,5 +588,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...webhooksScreens,
     ...shellFooterRoleScreens,
     ...orgEmptyPickerScreens,
+    ...stockEmptyPickersScreens,
   ].map(s => [s.name, s]),
 )

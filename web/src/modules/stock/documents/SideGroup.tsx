@@ -2,10 +2,18 @@
  *  responsible in a labelled group. A refusal that names the whole side (not_linked, employee_not_active) shows under
  *  the legend. The option lists come from the form, which loads each picker once for both groups. */
 import { useIntl } from 'react-intl'
-import { type SelectOption } from '@/components/ui/Select'
+import { type PickerEmptyState, type SelectOption } from '@/components/ui/Select'
 import { SearchSelect } from './SearchSelect'
 import { FieldMic } from '../voice/FieldMic'
 import type { SideForm } from './documentsModel'
+
+/** REQ-959: the empty state of each picker of the group (what is missing, why it is needed, the link to the
+ *  screen that creates it). A picker that carries no state draws exactly as before. */
+export interface PickerEmptyStates {
+  orgUnit?: PickerEmptyState
+  location?: PickerEmptyState
+  responsible?: PickerEmptyState
+}
 
 export interface SideGroupProps {
   side: 'from' | 'to'
@@ -20,9 +28,11 @@ export interface SideGroupProps {
   orgUnitFixed?: boolean
   /** T-3577: why a field is empty (or why its list could not be read). */
   hints?: Partial<Record<keyof SideForm, string>>
+  /** REQ-959: the empty state of each picker of the group. */
+  emptyStates?: PickerEmptyStates
 }
 
-export function SideGroup({ side, value, onChange, errors, orgUnits, locations, employees, orgUnitFixed, hints = {} }: SideGroupProps) {
+export function SideGroup({ side, value, onChange, errors, orgUnits, locations, employees, orgUnitFixed, hints = {}, emptyStates = {} }: SideGroupProps) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const err = (field: string) => (errors[`side.${side}.${field}`] ? t(errors[`side.${side}.${field}`]) : undefined)
@@ -42,6 +52,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         error={err('orgUnitId')}
         disabled={orgUnitFixed}
         hint={hints.orgUnitId ?? (orgUnitFixed ? t('stock.doc.orgUnitFixed') : undefined)}
+        emptyState={value.orgUnitId === '' ? emptyStates.orgUnit : undefined}
       />
       {!orgUnitFixed && <FieldMic target="org_unit" options={orgUnits} onPick={(id) => onChange({ orgUnitId: id })} />}
       <SearchSelect
@@ -52,6 +63,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         placeholder={t('stock.doc.pick')}
         error={err('locationId')}
         hint={hints.locationId}
+        emptyState={value.locationId === '' ? emptyStates.location : undefined}
       />
       <FieldMic target="location" options={locations} onPick={(id) => onChange({ locationId: id })} />
       <SearchSelect
@@ -62,6 +74,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         placeholder={t('stock.doc.pick')}
         error={err('responsibleId')}
         hint={hints.responsibleId}
+        emptyState={value.responsibleId === '' ? emptyStates.responsible : undefined}
       />
       <FieldMic target="responsible" options={employees} onPick={(id) => onChange({ responsibleId: id })} />
       </div>
