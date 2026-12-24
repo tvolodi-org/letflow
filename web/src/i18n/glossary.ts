@@ -37,13 +37,16 @@ export type GlossaryKey =
   | 'status.error'
   | 'status.pending'
   | 'admin.group'
+  | 'admin.groups'
   | 'admin.member'
   | 'admin.members'
   | 'admin.role'
   | 'admin.user'
   | 'admin.subscription'
   | 'admin.eventType'
+  | 'admin.eventTypes'
   | 'admin.targetAddress'
+  | 'admin.targetUrl'
   | 'admin.template'
   | 'admin.layout'
   | 'admin.version'
@@ -78,13 +81,22 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   'status.error': { en: 'ERROR', ru: 'Ошибка', kk: 'Қате' },
   'status.pending': { en: 'PENDING', ru: 'Ожидает', kk: 'Күтілуде' },
   'admin.group': { en: 'Group', ru: 'Группа', kk: 'Топ' },
+  // The plural of the group term: the title of the Groups screen (T-5107). The singular is the word of
+  // one group; the screen that lists them needs the plural, and the platform keeps one word per term.
+  'admin.groups': { en: 'Groups', ru: 'Группы', kk: 'Топтар' },
   'admin.member': { en: 'Member', ru: 'Участник', kk: 'Мүше' },
   'admin.members': { en: 'Members', ru: 'Участники', kk: 'Мүшелер' },
   'admin.role': { en: 'Role', ru: 'Роль', kk: 'Рөл' },
   'admin.user': { en: 'User', ru: 'Пользователь', kk: 'Пайдаланушы' },
   'admin.subscription': { en: 'Subscription', ru: 'Подписка', kk: 'Жазылым' },
   'admin.eventType': { en: 'Event type', ru: 'Тип события', kk: 'Оқиға түрі' },
+  // The plural of the event-type term: the column header and the group of the create form of the Webhooks
+  // screen (T-5108). The singular stays the word of one event type.
+  'admin.eventTypes': { en: 'Event types', ru: 'Типы событий', kk: 'Оқиға түрлері' },
   'admin.targetAddress': { en: 'Target address', ru: 'Адрес назначения', kk: 'Тағу адресі' },
+  // The term of the target field of a webhook subscription (T-5108): the field holds the URL the events are
+  // sent to, so the word is the one of the URL; `admin.targetAddress` stays the word of an address.
+  'admin.targetUrl': { en: 'Target URL', ru: 'URL назначения', kk: 'Тағу URL' },
   'admin.template': { en: 'Template', ru: 'Шаблон', kk: 'Үлгі' },
   'admin.layout': { en: 'Layout', ru: 'Макет', kk: 'Беттесу' },
   'admin.version': { en: 'Version', ru: 'Версия', kk: 'Нұсқа' },

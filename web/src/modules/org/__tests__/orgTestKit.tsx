@@ -1,8 +1,9 @@
 /** Shared helpers of the org tests (GH 3609 / REQ-669): access state, a fake server over a mocked client, render. */
 import { ToastContainer } from '@/components/ui/Toast'
-import { render } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, useRoutes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { MemoryRouter, useNavigate, useRoutes } from 'react-router-dom'
 import { vi } from 'vitest'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import type { AccessState } from '@/auth/access/types'
@@ -87,21 +88,49 @@ function Routes() {
   return useRoutes(orgRouteObjects)
 }
 
+/** Hands the navigate function of the router to the test (the tests walk from one screen to another). */
+function NavHook(props: { onReady: (navigate: (to: string) => void) => void }) {
+  const navigate = useNavigate()
+  useEffect(() => {
+    props.onReady((to: string) => navigate(to))
+  }, [navigate, props])
+  return null
+}
+
 export function renderOrg(path: string, access: AccessState = withAtom, queryClient?: QueryClient) {
   const qc = queryClient ?? new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  let nav: ((to: string) => void) | null = null
   const result = render(
     <QueryClientProvider client={qc}>
       <AccessStateProvider state={access}>
         <MemoryRouter initialEntries={[path]}>
           <Routes />
+          <NavHook onReady={(navigate) => { nav = navigate }} />
         </MemoryRouter>
         <ToastContainer />
       </AccessStateProvider>
     </QueryClientProvider>,
   )
-  return { ...result, queryClient: qc }
+  return {
+    ...result,
+    queryClient: qc,
+    /** Walks to another screen of the org module (the search text of a screen does not survive it). */
+    navigate: (to: string) => {
+      act(() => nav?.(to))
+    },
+  }
 }
 
 export function problem(status: number, body: Record<string, unknown>) {
   return { status, message: 'x', code: String(status), details: body }
+}
+
+/** Types into the search field of the list (the field of the tools row). */
+export function typeSearch(text: string): void {
+  fireEvent.change(screen.getByTestId('org-search'), { target: { value: text } })
+}
+
+/** The text of the search field of the list. */
+export function searchText(): string {
+  return (screen.getByTestId('org-search') as HTMLInputElement).value
 }

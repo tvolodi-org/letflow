@@ -24,6 +24,7 @@ import { tenantSettingsApi } from '@/api/tenantSettings'
 import { applyBrandingColors } from '@/theming/applyBranding'
 import { BRAND_COLOR_CSS_PROPERTY } from '@/theming/brandingDefaults'
 import { Button } from '@/components/ui/Button'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { TenantLayoutDefault } from './TenantLayoutDefault'
 import { CompanyNameTimezone } from './CompanyNameTimezone'
 import { ConclusionWarnings } from './ConclusionWarnings'
@@ -104,9 +105,21 @@ export default function AppearanceSettingsPage() {
   })
 
   // Role guard — after all hooks, matches EditTenantPage.tsx.
-  if (!access.isReady) return <AccessPending access={access} />
+  // T-5101: the type of the page is declared in EVERY state of the screen (this page has no header of its own).
+  if (!access.isReady)
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <AccessPending access={access} />
+      </>
+    )
   if (!access.can(P.TenantSettingsManage)) {
-    return <Navigate to="/instances" replace />
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <Navigate to="/instances" replace />
+      </>
+    )
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -117,6 +130,7 @@ export default function AppearanceSettingsPage() {
 
   return (
     <div data-testid="appearance-settings-page" style={{ padding: '1.5rem', maxWidth: '640px' }}>
+      <PageTypeDeclaration type="form" />
       <h2 style={{ margin: '0 0 1.25rem' }}>Appearance</h2>
 
       {confirmationVisible && (

@@ -63,13 +63,16 @@ the short allowlist of that test with a reason — a loanword that is written th
 | status.error | ERROR | Ошибка | Қате |
 | status.pending | PENDING | Ожидает | Күтілуде |
 | admin.group | Group | Группа | Топ |
+| admin.groups | Groups | Группы | Топтар |
 | admin.member | Member | Участник | Мүше |
 | admin.members | Members | Участники | Мүшелер |
 | admin.role | Role | Роль | Рөл |
 | admin.user | User | Пользователь | Пайдаланушы |
 | admin.subscription | Subscription | Подписка | Жазылым |
 | admin.eventType | Event type | Тип события | Оқиға түрі |
+| admin.eventTypes | Event types | Типы событий | Оқиға түрлері |
 | admin.targetAddress | Target address | Адрес назначения | Тағу адресі |
+| admin.targetUrl | Target URL | URL назначения | Тағу URL |
 | admin.template | Template | Шаблон | Үлгі |
 | admin.layout | Layout | Макет | Беттесу |
 | admin.version | Version | Версия | Нұсқа |

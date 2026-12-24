@@ -10,6 +10,7 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { useFeedbackMessages } from '@/components/ui/feedbackMessages'
 import { FetchError } from '@/components/ui/FetchError'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useStartableEntries } from '@/hooks/useStartableEntries'
@@ -43,19 +44,31 @@ function StartEntry({ name }: { name: string }) {
     void start(name, { replace: true })
   }, [startNow, name, start, navigate, location.pathname, location.search])
 
-  if (startable.isError && !startable.data) return <FetchError onRetry={() => void startable.refetch()} />
+  // T-5101: the type of the page is declared in EVERY state of the screen (the header is conditional here).
+  if (startable.isError && !startable.data)
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <FetchError onRetry={() => void startable.refetch()} />
+      </>
+    )
   if (!startable.data) {
     return (
-      <div data-testid="start-entry-loading" aria-busy="true" aria-label={m.loading}>
-        <Skeleton width="60%" />
-      </div>
+      <>
+        <PageTypeDeclaration type="form" />
+        <div data-testid="start-entry-loading" aria-busy="true" aria-label={m.loading}>
+          <Skeleton width="60%" />
+        </div>
+      </>
     )
   }
+  // The name the server does not list is the not-found page: it declares its own type (`reading`).
   if (!entry) return <NotFoundPage />
 
   const busy = pending || startNow
   return (
     <div className="lf-form" data-testid="start-entry-page">
+      <PageTypeDeclaration type="form" />
       <div data-testid={entry.may_start ? 'start-entry-ready' : 'start-entry-blocked'}>
         <PageHeader
           eyebrow={m.eyebrow}

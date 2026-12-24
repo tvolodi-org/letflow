@@ -1,6 +1,7 @@
 /** P1 — GH 3609 / REQ-669: the pure helpers. */
 import { describe, expect, it } from 'vitest'
-import { ORG_REASONS, binValid, branchIds, buildUnitTree, descendantIds, errorMessageId, moveTargets, positionsOfUnit, reasonOf, unitOptions, unitPath, unitTreeNodes } from '../orgModel'
+import type { TreeNode } from '@/components/ui/TreeView'
+import { ORG_REASONS, binValid, branchIds, buildUnitTree, countNodes, descendantIds, errorMessageId, filterNodes, moveTargets, positionsOfUnit, reasonOf, unitOptions, unitPath, unitTreeNodes } from '../orgModel'
 import { rec } from './orgTestKit'
 
 const u = (id: string, code: string, parent?: string, active = true) =>
@@ -72,5 +73,54 @@ describe('P1 tree nodes', () => {
     expect(unitPath(rows, 'c')).toBe('A / A1')
     expect(unitPath(rows, 'a')).toBe('')
     expect(unitPath(rows, 'orphan')).toBe('')
+  })
+})
+
+describe('P1 filterNodes', () => {
+  const flat: TreeNode[] = [
+    { id: 'n1', name: 'Alpha LLP', code: 'LE1' },
+    { id: 'n2', name: 'Beta LLP', code: 'LE2' },
+  ]
+
+  it('keeps the nodes whose name matches, whatever the case and the spaces around the query', () => {
+    expect(filterNodes(flat, 'alpha').map((n) => n.id)).toEqual(['n1'])
+    expect(filterNodes(flat, '  ALPHA  ').map((n) => n.id)).toEqual(['n1'])
+  })
+
+  it('keeps the nodes whose code matches', () => {
+    expect(filterNodes(flat, 'LE2').map((n) => n.id)).toEqual(['n2'])
+  })
+
+  it('keeps nothing when no node matches', () => {
+    expect(filterNodes(flat, 'gamma')).toEqual([])
+  })
+
+  it('reads ё as е', () => {
+    const nodes: TreeNode[] = [{ id: 'n1', name: 'Ёлки', code: 'EL' }]
+    expect(filterNodes(nodes, 'елки').map((n) => n.id)).toEqual(['n1'])
+    expect(filterNodes(nodes, 'ёлки').map((n) => n.id)).toEqual(['n1'])
+  })
+
+  it('keeps the two ancestors of a match three levels down and drops their other children', () => {
+    const nodes: TreeNode[] = [
+      {
+        id: 'a',
+        name: 'A',
+        children: [
+          { id: 'b', name: 'B', children: [{ id: 'c', name: 'C' }] },
+          { id: 'd', name: 'D' },
+        ],
+      },
+      { id: 'e', name: 'E' },
+    ]
+    const kept = filterNodes(nodes, 'c')
+    expect(kept.map((n) => n.id)).toEqual(['a'])
+    expect(kept[0].children?.map((n) => n.id)).toEqual(['b'])
+    expect(kept[0].children?.[0].children?.map((n) => n.id)).toEqual(['c'])
+    expect(countNodes(kept)).toBe(3)
+  })
+
+  it('returns the list itself for an empty query', () => {
+    expect(filterNodes(flat, '   ')).toBe(flat)
   })
 })
