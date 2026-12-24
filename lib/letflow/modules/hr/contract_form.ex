@@ -142,7 +142,7 @@ defmodule Letflow.Modules.Hr.ContractForm do
 
         # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
         with {:ok, %{record: record}} <- Records.create_record(entry, prefix, owner()) do
-          {:ok, record.record_id, :created, ["created"]}
+          {:ok, record.record_id, :created, Map.keys(new)}
         end
 
       %{field_values: %{"source" => "hiring"} = old} = row ->

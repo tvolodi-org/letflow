@@ -152,7 +152,11 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
     assert c["status"] == "working"
     assert c["probation_end_date"] == "2026-06-15"
 
-    assert [%{action: "hr_contract_register.created"}] = audits(a.schema_name)
+    assert [%{action: "hr_contract_register.created"} = line] = audits(a.schema_name)
+    fields = line.after_state["fields"]
+    assert "position_id" in fields and "salary" in fields
+    refute "created" in fields
+    refute Enum.any?(fields, &(&1 == "2026-06-15" or &1 == org["position"]["record_id"]))
   end
 
   test "C2 re-save: same ids and no audit; a changed position rewrites, one audit", %{a: a, o: o} do
@@ -286,9 +290,9 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
     assert [%{id: ^asg, fv: %{"from_date" => "2026-01-01"}}] =
              rows(a.schema_name, "hr_assignment")
 
-    # Handoff record: the dismissal order of this employee is NOT changed by this route (the open row
-    # still names its opening order, the register row names no assignment); dismissal.ex is untouched.
-    assert [%{fv: %{"opening_order_id" => _}}] = rows(a.schema_name, "hr_assignment")
+    # Handoff record: this route does not touch the dismissal (dismissal.ex is unchanged); the open row
+    # keeps its opening order and no second row opens.
+    assert length(rows(a.schema_name, "hr_assignment")) == 1
   end
 
   test "C6 refusals write nothing", %{a: a, o: o} do
@@ -298,19 +302,24 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
     assert post(a, Ecto.UUID.generate(), o, form(org)).status == 404
 
     bad = [
-      Map.delete(form(org), "salary"),
-      form(org, %{"end_date" => "2027-01-01"}),
-      form(org, %{"kind" => "fixed_term", "end_date" => "2026-01-01"}),
-      form(org, %{"salary" => 0}),
-      form(org, %{"probation_reason" => ""}),
-      form(org, %{"probation_from" => "2026-06-15", "probation_to" => "2026-03-15"})
+      {Map.delete(form(org), "salary"), "salary"},
+      {form(org, %{"end_date" => "2027-01-01"}), "end_date"},
+      {form(org, %{"kind" => "fixed_term", "end_date" => "2026-01-01"}), "end_date"},
+      {form(org, %{"salary" => 0}), "salary"},
+      {form(org, %{"probation_reason" => ""}), "probation_reason"},
+      {form(org, %{"probation_from" => "2026-06-15", "probation_to" => "2026-03-15"}),
+       "probation_from"},
+      {form(
+         org,
+         Map.merge(@probation, %{"probation_from" => "2026-06-15", "probation_to" => "2026-03-15"})
+       ), "probation_to"}
     ]
 
-    for body <- bad do
+    for {body, want} <- bad do
       conn = post(a, card, o, body)
       assert conn.status == 422, "#{inspect(body)} #{conn.resp_body}"
       assert %{"reason" => "field_invalid", "field" => field} = named(conn)
-      assert is_binary(field) and field != "", inspect(body)
+      assert field == want, inspect(body)
     end
 
     assert rows(a.schema_name, "hr_contract") == []
@@ -470,7 +479,7 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
       end
       |> Task.await_many(30_000)
 
-    assert Enum.sort(results) in [[200, 201], [201, 201]] or 201 in results
+    assert Enum.sort(results) == [200, 201]
     assert length(rows(a.schema_name, "hr_contract")) == 1
     assert length(rows(a.schema_name, "hr_contract_register")) == 1
     assert length(rows(a.schema_name, "hr_assignment")) == 1
