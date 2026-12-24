@@ -147,7 +147,9 @@ function fakeServer(
     }
     if (path === CONTRACTS_PATH) {
       if (options.refuse) {
-        throw { status: 422, details: { code: 'field_invalid', field: 'salary', detail: 'refused' } }
+        // The shape the server sends: the `reason` in the extensions of the problem and the field the
+        // refusal names beside it (RouterKit.unprocessable/3 of the product).
+        throw { status: 422, details: { reason: 'field_invalid', field: 'salary' } }
       }
       saved = true
       return { ...SAVED_CONTRACT, assignment_row_id: 'as-1' }

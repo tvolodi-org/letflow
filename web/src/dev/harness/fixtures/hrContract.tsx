@@ -4,7 +4,7 @@
  *  no contract, the saved contract with its number and the state of its register row, and the refusal of
  *  the server that stands under the field it names. Invented people only (D-261): no name of a real person
  *  is in this file. Own file (one registry line). */
-import type { ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import HrEmployeesPage from '@/modules/hr/HrEmployeesPage'
@@ -77,6 +77,19 @@ const SAVED_CONTRACT = {
   assignment: { record_id: 'as-1', unit_id: 'unit-1', position_id: 'pos-1', from_date: '2026-01-15' },
 }
 
+/** The refusal of the server, in the shape the server sends it: the problem of the RFC 9457 with the
+ *  `reason` in the extensions and the field the refusal names beside it (RouterKit.unprocessable/3 of
+ *  the product: `unprocessable(conn, "field_invalid", %{"field" => key})`). The screen reads the field
+ *  out of it and stands the refusal under that field. */
+const REFUSED_SALARY = {
+  type: 'https://letflow/problems/unprocessable-entity',
+  title: 'Unprocessable Entity',
+  status: 422,
+  detail: 'request refused',
+  reason: 'field_invalid',
+  field: 'salary',
+}
+
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
   isAuthenticated: true,
@@ -123,10 +136,37 @@ const calendarRoute: FixtureRoute = {
   }),
 }
 /** The platform dictionaries the card reads (T-5085): the card shows the NAME of the code, so the
- *  fixture answers the lists of them (an empty list: the card shows the code as it is). */
+ *  fixture answers the list of the dictionary and, for a code the list holds, the value by its code.
+ *  Invented values only (D-261): the country of the invented card and the three lists the card leaves
+ *  empty (the card holds no code of them, so it asks for none). */
+const DICTIONARY_VALUES: Record<string, unknown[]> = {
+  countries: [
+    {
+      dictionary: 'countries',
+      code: 'Inventedland',
+      names: { kk: 'Оймақ', ru: 'Изобретлэнд', en: 'Inventedland' },
+      origin: 'system',
+      active: true,
+      sort: 10,
+      version: 1,
+    },
+  ],
+}
 const dictionariesRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/dictionaries/') && method === 'GET',
-  reply: () => ({ status: 200, body: { items: [] } }),
+  reply: (_state, path) => {
+    const parts = path.split('/')
+    const dictionary = parts[4] ?? ''
+    const code = parts[5]
+    const items = DICTIONARY_VALUES[dictionary] ?? []
+    if (code) {
+      const hit = items.find((i) => (i as { code: string }).code === code)
+      return hit
+        ? { status: 200, body: hit }
+        : { status: 404, body: { type: 'about:blank', title: 'Not Found', status: 404 } }
+    }
+    return { status: 200, body: { items } }
+  },
 }
 
 /** The routes of the contract of the card.
@@ -143,18 +183,51 @@ function contractRoutes(options: { saved?: boolean; refuse?: boolean } = {}): Fi
     match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/contracts' && method === 'POST',
     reply: () =>
       options.refuse
-        ? { status: 422, body: { code: 'field_invalid', field: 'salary', detail: 'the salary is refused' } }
+        ? { status: 422, body: REFUSED_SALARY }
         : { status: 201, body: { ...SAVED_CONTRACT, assignment_row_id: 'as-1' } },
   }
   return [employeesRoute, cardRoute, read, write, orgRoute, calendarRoute, dictionariesRoute]
 }
 
-const card = (routes: FixtureRoute[]): HarnessScreen => ({
+/** The routes of the card of a DISMISSED employee: the read-only card (the server refuses the write of a
+ *  dismissed card with `card_read_only`, so the form shows the values and no save button) and the
+ *  contract that was entered on it before the dismissal. */
+function dismissedRoutes(): FixtureRoute[] {
+  const dismissed = { ...CARD, status: 'dismissed' }
+  return [
+    { ...employeesRoute, reply: () => ({ status: 200, body: { items: [dismissed], next_cursor: null } }) },
+    { ...cardRoute, reply: () => ({ status: 200, body: dismissed }) },
+    ...contractRoutes({ saved: true }).slice(2),
+  ]
+}
+
+/** The shot tool presses nothing, so the fixture does: the save button of the form. The button appears
+ *  when the form is rendered, so the poll repeats until it is there. */
+function PressSave(): null {
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const button = document.querySelector<HTMLButtonElement>('[data-testid="hr-contract-save"]')
+      if (button instanceof HTMLButtonElement && !button.disabled) {
+        button.click()
+        window.clearInterval(timer)
+      }
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [])
+  return null
+}
+
+const card = (routes: FixtureRoute[], options: { press?: boolean } = {}): HarnessScreen => ({
   name: 'hr-contract-card',
   initialPath: '/admin/hr/employees/card-1',
   routePattern: '/admin/hr/employees/:id',
   routes,
-  render: () => page(<HrEmployeesPage employeeId="card-1" initialTab="contract" />),
+  render: () => (
+    <>
+      {page(<HrEmployeesPage employeeId="card-1" initialTab="contract" />)}
+      {options.press ? <PressSave /> : null}
+    </>
+  ),
 })
 
 export const hrContractScreens: HarnessScreen[] = [
@@ -171,8 +244,15 @@ export const hrContractScreens: HarnessScreen[] = [
     name: 'hr-contract-card-saved',
   },
   {
-    // The save is refused: the refusal of the server stands under the field it names.
-    ...card(contractRoutes({ saved: true, refuse: true })),
+    // The save is refused: the form is filled with the terms of the saved contract, the save is pressed
+    // and the refusal of the server stands under the field it names (the salary).
+    ...card(contractRoutes({ saved: true, refuse: true }), { press: true }),
     name: 'hr-contract-card-refused',
+  },
+  {
+    // The card of a dismissed employee: the terms of the contract and no save button (the card is
+    // read-only, the server refuses the write of a dismissed card).
+    ...card(dismissedRoutes()),
+    name: 'hr-contract-card-dismissed',
   },
 ]
