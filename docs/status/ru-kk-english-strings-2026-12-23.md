@@ -30,6 +30,9 @@ class A and listed again under *Same by nature*.
 | Screens with at least one finding | 67 |
 | English literals outside the named scope (`web/src/pages`, `web/src/components`) | 2 |
 
+The totals above are the numbers of the pass at `1ddffb297`. A screen that was translated after
+the pass is marked in its section below, and the count there is the count of today.
+
 ## The ten worst screens
 
 | # | Screen | Route | Class A | Class B | Total | Note |
@@ -366,17 +369,13 @@ One row per literal. The file that holds the literal is named, and the line of i
 - `web/src/pages/instances/attachments/AttachmentSuccessView.tsx::Download attachment` (line 59)
 - … and 1 more literal(s) in the same screen
 
-### `web/src/pages/admin/PrintTemplatesPage.tsx` — 9 literal(s) — route `/admin/print-templates`
+### `web/src/pages/admin/PrintTemplatesPage.tsx` — 0 literal(s) — route `/admin/print-templates`
 
-- `web/src/components/admin/PrintLayoutEditor.tsx::Layout (JSON)` (line 80)
-- `web/src/components/admin/PrintLayoutEditor.tsx::Layout JSON` (line 83)
-- `web/src/components/admin/PrintLayoutEditor.tsx::Save as new draft` (line 101)
-- `web/src/components/admin/PrintLayoutEditor.tsx::Type key is required` (line 64)
-- `web/src/components/admin/PrintLayoutPreview.tsx::Layout cannot be previewed: expected an object with a blocks list` (line 102)
-- `web/src/pages/admin/PrintTemplatesPage.tsx::Activate` (line 173)
-- `web/src/pages/admin/PrintTemplatesPage.tsx::All` (line 117)
-- `web/src/pages/admin/PrintTemplatesPage.tsx::Cancel` (line 198)
-- `web/src/pages/admin/PrintTemplatesPage.tsx::Retire` (line 178)
+Translated after the pass (T-5109, 2026-12-24): the screen, its layout editor and its layout
+preview take every text from `web/src/pages/admin/printTemplatesMessages.ts` (en, ru, kk) and from
+the shared glossary (`web/src/i18n/glossary.ts`), so the nine literals this pass found here are
+gone. The only English word the editor still shows is the technical term of its aria-label
+("JSON"), which is language-neutral by nature.
 
 ### `web/src/pages/admin/tenants/EditTenantPage.tsx` — 9 literal(s) — route `/admin/tenants/:slug/edit`
 
@@ -663,7 +662,7 @@ well, and are listed here so that nothing is lost:
 | Task | Screen | Class A | Class B |
 |---|---|---|---|
 | T-5107 (Groups) | `web/src/pages/admin/GroupsPage.tsx` | 1 | 14 |
-| T-5109 (Print templates) | `web/src/pages/admin/PrintTemplatesPage.tsx` | 0 | 9 |
+| T-5109 (Print templates, translated 2026-12-24) | `web/src/pages/admin/PrintTemplatesPage.tsx` | 0 | 0 |
 | T-5108 (Webhooks) | `web/src/pages/dlq/WebhooksPage.tsx` | 0 | 30 |
 
 ## The screens on the shared glossary

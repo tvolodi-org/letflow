@@ -13,7 +13,6 @@ import { classifyError } from '@/utils/classifyError'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import {
   PRINT_OVERRIDE_LOCALES,
-  REASON_CODE_MESSAGE,
   describePrintOverrideError,
   documentPrintOverridesApi,
   isValidReasonCode,
@@ -21,6 +20,7 @@ import {
   type PrintOverrideSaveBody,
 } from '@/api/documentPrintOverrides'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { useGlossary } from '@/i18n/glossary'
 import { printTemplatesMessages } from './printTemplatesMessages'
 import { PrintLayoutEditor } from '@/components/admin/PrintLayoutEditor'
 
@@ -32,6 +32,7 @@ type Transition = 'activate' | 'retire'
 export default function PrintTemplatesPage(): React.ReactElement {
   const qc = useQueryClient()
   const msg = printTemplatesMessages[useUiLocale()]
+  const words = useGlossary()
   const tenantKeys = useTenantScopedQueryKeys()
   const [typeKeyFilter, setTypeKeyFilter] = useState('')
   const [localeFilter, setLocaleFilter] = useState('')
@@ -53,7 +54,8 @@ export default function PrintTemplatesPage(): React.ReactElement {
   })
 
   const refresh = () => qc.invalidateQueries({ queryKey: tenantKeys.printOverrides.all() })
-  const onError = (err: unknown) => setErrorLines(describePrintOverrideError(err))
+  const onError = (err: unknown) =>
+    setErrorLines(describePrintOverrideError(err, { generic: msg.errorGeneric, notFound: msg.errorNotFound }))
 
   const saveMutation = useMutation({
     mutationFn: (body: PrintOverrideSaveBody) => documentPrintOverridesApi.save(body),
@@ -108,13 +110,13 @@ export default function PrintTemplatesPage(): React.ReactElement {
         </p>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <label>
-            Type key{' '}
+            {words['admin.typeKey']}{' '}
             <input data-testid="filter-type-key" value={typeKeyFilter} onChange={(e) => setTypeKeyFilter(e.target.value)} />
           </label>
           <label>
-            Locale{' '}
+            {words['admin.locale']}{' '}
             <select data-testid="filter-locale" value={localeFilter} onChange={(e) => setLocaleFilter(e.target.value)}>
-              <option value="">All</option>
+              <option value="">{msg.filterAll}</option>
               {PRINT_OVERRIDE_LOCALES.map((l) => (
                 <option key={l} value={l}>
                   {l}
@@ -129,13 +131,21 @@ export default function PrintTemplatesPage(): React.ReactElement {
           <table data-testid="overrides-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.85rem' }}>
             <thead>
               <tr>
-                {['Type key', 'Locale', 'Version', 'Status', 'Layout hash', 'Created by', 'Activated by', 'Activated at', 'Retired at'].map(
-                  (h) => (
-                    <th key={h} style={th}>
-                      {h}
-                    </th>
-                  ),
-                )}
+                {[
+                  words['admin.typeKey'],
+                  words['admin.locale'],
+                  words['admin.version'],
+                  msg.statusHeader,
+                  msg.layoutHashHeader,
+                  msg.createdByHeader,
+                  msg.activatedByHeader,
+                  msg.activatedAtHeader,
+                  msg.retiredAtHeader,
+                ].map((h) => (
+                  <th key={h} style={th}>
+                    {h}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -170,19 +180,19 @@ export default function PrintTemplatesPage(): React.ReactElement {
             <div style={{ display: 'flex', gap: '.5rem' }}>
               {detail.status === 'draft' && (
                 <Button variant="primary" size="sm" data-testid="activate-btn" onClick={() => setTransition('activate')}>
-                  Activate
+                  {msg.activate}
                 </Button>
               )}
               {detail.status === 'active' && (
                 <Button variant="danger" size="sm" data-testid="retire-btn" onClick={() => setTransition('retire')}>
-                  Retire
+                  {msg.retire}
                 </Button>
               )}
             </div>
             {transition !== null && (
               <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
                 <label>
-                  Reason code{' '}
+                  {msg.reasonCodeLabel}{' '}
                   <input data-testid="reason-code" value={reasonCode} onChange={(e) => setReasonCode(e.target.value)} />
                 </label>
                 <Button
@@ -192,16 +202,16 @@ export default function PrintTemplatesPage(): React.ReactElement {
                   loading={transitionMutation.isPending}
                   onClick={submitTransition}
                 >
-                  Confirm {transition}
+                  {transition === 'activate' ? msg.confirmActivate : msg.confirmRetire}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => setTransition(null)}>
-                  Cancel
+                  {words['action.cancel']}
                 </Button>
               </div>
             )}
             {reasonError && (
               <div role="alert" data-testid="reason-error">
-                {REASON_CODE_MESSAGE}
+                {msg.reasonCodeInvalid}
               </div>
             )}
           </div>
