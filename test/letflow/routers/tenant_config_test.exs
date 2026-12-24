@@ -305,6 +305,8 @@ defmodule Letflow.Routers.TenantConfigTest do
           idp_realm_id: unique_realm("req281-nil-settings")
         })
 
+      # an old row predates the country default: clear it to read the nil fallback
+      tenant = tenant |> Ecto.Changeset.change(settings: nil) |> Repo.update!()
       assert tenant.settings == nil
 
       {conn, body} = get_config(tenant.slug)
@@ -341,9 +343,9 @@ defmodule Letflow.Routers.TenantConfigTest do
       refute changeset.valid?
 
       # The value never even reaches storage -- reload and confirm settings
-      # is unaffected (still nil, the update was rejected wholesale).
+      # is unaffected (still the default country, the update was rejected wholesale).
       reloaded = Repo.get_by!(Tenant, slug: tenant.slug)
-      assert reloaded.settings == nil
+      assert reloaded.settings == %{"country" => "KZ"}
 
       {conn, body} = get_config(tenant.slug)
       assert conn.status == 200

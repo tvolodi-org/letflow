@@ -184,6 +184,7 @@ defmodule Letflow.Identity.Tenant do
     tenant
     |> cast(attrs, [:slug, :display_name, :status, :idp_realm_id, :tenant_type])
     |> validate_required([:slug, :display_name])
+    |> put_default_country()
     |> validate_slug_not_reserved()
     |> validate_inclusion(:tenant_type, @tenant_types)
     |> check_constraint(:tenant_type, name: :tenants_tenant_type_check)
@@ -192,6 +193,11 @@ defmodule Letflow.Identity.Tenant do
     |> unique_constraint(:slug)
     |> unique_constraint(:idp_realm_id, name: :tenants_idp_realm_id_partial_index)
   end
+
+  # REQ-943 part 5 (SR-22): a NEW tenant stores the platform default country in its settings; no
+  # caller's attrs carry a country, and no existing row is touched.
+  defp put_default_country(changeset),
+    do: put_change(changeset, :settings, %{"country" => Letflow.CountryPack.default_country()})
 
   @doc """
   REQ-572 / decision 0072 D3: the changeset of a tenant made by the provisioner credential. It is
@@ -208,6 +214,7 @@ defmodule Letflow.Identity.Tenant do
     |> validate_slug_not_reserved()
     |> put_change(:status, :migrating)
     |> put_change(:tenant_type, "test")
+    |> put_default_country()
     |> unique_constraint(:slug)
     |> unique_constraint(:id, name: :tenants_pkey)
   end
