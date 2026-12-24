@@ -11,3 +11,9 @@ export const STOCK_COUNT_RECORD = 'StockCountRecord'
 export const STOCK_QUICK_COUNT = 'StockQuickCount'
 /** The Excel load of a balances workbook (REQ-885): administrators only, not the storekeeper (T-2239). */
 export const STOCK_WORKBOOK_APPLY = 'StockWorkbookApply'
+/** REQ-959: the atoms of the screens the stock document form links to (the org unit, the place, the employee).
+ *  The stock module may not import the org and the locations module (the module boundary of the eslint config),
+ *  so the atoms of those screens are named here; they are the atoms of the server's matrix. */
+export const ORG_STRUCTURE_WRITE = 'OrgStructureWrite'
+export const LOCATIONS_WRITE = 'LocationsWrite'
+export const ORG_EMPLOYEES_WRITE = 'OrgEmployeesWrite'
