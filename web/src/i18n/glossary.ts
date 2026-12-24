@@ -44,7 +44,9 @@ export type GlossaryKey =
   | 'admin.user'
   | 'admin.subscription'
   | 'admin.eventType'
+  | 'admin.eventTypes'
   | 'admin.targetAddress'
+  | 'admin.targetUrl'
   | 'admin.template'
   | 'admin.layout'
   | 'admin.version'
@@ -88,7 +90,13 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   'admin.user': { en: 'User', ru: 'Пользователь', kk: 'Пайдаланушы' },
   'admin.subscription': { en: 'Subscription', ru: 'Подписка', kk: 'Жазылым' },
   'admin.eventType': { en: 'Event type', ru: 'Тип события', kk: 'Оқиға түрі' },
+  // The plural of the event-type term: the column header and the group of the create form of the Webhooks
+  // screen (T-5108). The singular stays the word of one event type.
+  'admin.eventTypes': { en: 'Event types', ru: 'Типы событий', kk: 'Оқиға түрлері' },
   'admin.targetAddress': { en: 'Target address', ru: 'Адрес назначения', kk: 'Тағу адресі' },
+  // The term of the target field of a webhook subscription (T-5108): the field holds the URL the events are
+  // sent to, so the word is the one of the URL; `admin.targetAddress` stays the word of an address.
+  'admin.targetUrl': { en: 'Target URL', ru: 'URL назначения', kk: 'Тағу URL' },
   'admin.template': { en: 'Template', ru: 'Шаблон', kk: 'Үлгі' },
   'admin.layout': { en: 'Layout', ru: 'Макет', kk: 'Беттесу' },
   'admin.version': { en: 'Version', ru: 'Версия', kk: 'Нұсқа' },
