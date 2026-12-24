@@ -17,6 +17,7 @@ import { roleGrantScreens } from './roleGrantFixtures'
 import { customRoleScreens } from './customRoleFixtures'
 import { hrNavScreens } from './fixtures/hrNav'
 import { groupsT1610Screens } from './fixtures/groupsT1610'
+import { webhooksScreens } from './fixtures/webhooks'
 import { catalogItemsScreens } from './fixtures/catalogItems'
 import { recordCodesScreens } from './fixtures/recordCodes'
 import { truncatedListScreens } from './fixtures/truncatedLists'
@@ -186,6 +187,7 @@ import { hrLeaveScreens } from './fixtures/hrLeave'
 import { hrCalendarScreens } from './fixtures/hrCalendar'
 import { maintenanceMetersScreens } from './fixtures/maintenanceMeters'
 import { pageTypeColumnScreens } from './fixtures/pageTypeColumns'
+import { corePageTypeScreens } from './fixtures/corePageTypes'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -575,7 +577,9 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...maintenanceMetersScreens,
     ...printPreviewScreens,
     ...pageTypeColumnScreens,
+    ...corePageTypeScreens,
     orgEmployeesSearch,
     orgEmployeesNoMatch,
+    ...webhooksScreens,
   ].map(s => [s.name, s]),
 )
