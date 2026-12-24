@@ -22,7 +22,6 @@ defmodule Letflow.Modules.MesCore.Trace do
 
   import Ecto.Query
 
-  alias Letflow.Ledger.Authorized
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
 
@@ -31,8 +30,8 @@ defmodule Letflow.Modules.MesCore.Trace do
   @columns [:k1, :k2, :k3, :k4, :k5, :k6, :k7, :k8]
 
   @doc "What produced `lot_id` and what went into it."
-  @spec backward(String.t(), Authorized.t(), term()) :: {:ok, map()} | {:error, :lot_not_found}
-  def backward(prefix, %Authorized{} = a, lot_id) when is_binary(prefix) do
+  @spec backward(String.t(), map(), term()) :: {:ok, map()} | {:error, :lot_not_found}
+  def backward(prefix, %{} = a, lot_id) when is_binary(prefix) do
     with {:ok, lot} <- lot(prefix, lot_id) do
       cols = columns(a)
 
@@ -54,8 +53,8 @@ defmodule Letflow.Modules.MesCore.Trace do
   end
 
   @doc "Where `lot_id` went: every movement of it that stands."
-  @spec forward(String.t(), Authorized.t(), term()) :: {:ok, map()} | {:error, :lot_not_found}
-  def forward(prefix, %Authorized{} = a, lot_id) when is_binary(prefix) do
+  @spec forward(String.t(), map(), term()) :: {:ok, map()} | {:error, :lot_not_found}
+  def forward(prefix, %{} = a, lot_id) when is_binary(prefix) do
     with {:ok, lot} <- lot(prefix, lot_id) do
       cols = columns(a)
 
@@ -164,7 +163,7 @@ defmodule Letflow.Modules.MesCore.Trace do
 
   # -- the ledger read ------------------------------------------------------------------------------
 
-  defp columns(%Authorized{slot_names: names}) do
+  defp columns(%{slot_names: names}) do
     col = fn name ->
       case Enum.find_index(names, &(&1 == name)) do
         nil -> nil
@@ -176,7 +175,7 @@ defmodule Letflow.Modules.MesCore.Trace do
   end
 
   # The legs of the entries that stand, oldest first. `lot:` and `batch:` narrow the read; `cause:` too.
-  defp legs(%Authorized{} = a, cols, filters) do
+  defp legs(%{} = a, cols, filters) do
     reversal =
       from(r in "ledger_entry",
         where: r.ledger_id == parent_as(:e).ledger_id and r.reverses_entry_id == parent_as(:e).id,
@@ -211,9 +210,9 @@ defmodule Letflow.Modules.MesCore.Trace do
     |> Repo.all(prefix: a.prefix)
   end
 
-  defp scope(query, %Authorized{scope: :all}), do: query
+  defp scope(query, %{scope: :all}), do: query
 
-  defp scope(query, %Authorized{scope: {:nodes, ids}, scope_col: col}) when not is_nil(col) do
+  defp scope(query, %{scope: {:nodes, ids}, scope_col: col}) when not is_nil(col) do
     where(query, [l], fragment("? = ANY(?)", field(l, ^col), type(^ids, {:array, :string})))
   end
 
