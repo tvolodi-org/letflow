@@ -142,6 +142,26 @@ describe('T-3577 remembered values and messages', () => {
   })
 })
 
+describe('REQ-959 the Save is blocked when a required reference is missing', () => {
+  it.each([
+    ['org_unit', 'There is no active org unit to choose.'],
+    ['location_node', 'There is no active place to choose.'],
+    ['org_employee', 'There is no active employee to choose.'],
+  ])('the %s list is empty: the Save is blocked and the picker says why', async (type, text) => {
+    fakeMasters(clientMock, { ...MASTERS, [type]: [] })
+    renderStock(`${NEW}?kind=receipt`, asUser)
+    await screen.findByTestId('document-form')
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled()
+  })
+
+  it('every list holds records: the Save is not blocked', async () => {
+    renderStock(`${NEW}?kind=receipt`, asUser)
+    await ready()
+    expect(screen.getByRole('button', { name: 'Save draft' })).not.toBeDisabled()
+  })
+})
+
 describe('T-3533 dates of a new receipt', () => {
   it('event time is now and the receive date is today, in the tenant zone', async () => {
     renderStock(`${NEW}?kind=receipt`, withPost)
