@@ -218,7 +218,9 @@ function ProbationBlock({ card }: { card: HrCard }) {
   )
 }
 
-type HrCardTab = 'card' | 'history' | 'documents' | 'leave' | 'dismissal' | 'contract'
+/** The tabs of the card. The list the address may name is the one of the route (hrRoutes.tsx::CARD_TABS);
+ *  this type is the list of the panes, and both must agree (REQ-941 part 4, SR-21 adds `contract`). */
+export type HrCardTab = 'card' | 'history' | 'documents' | 'leave' | 'dismissal' | 'contract'
 
 function HrEmployeeCardInner({
   id,
