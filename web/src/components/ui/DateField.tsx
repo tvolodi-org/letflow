@@ -279,17 +279,20 @@ function DateControl(props: {
   )
 }
 
-function FieldShell(props: Common & { inputId: string; problem: string | null; children: (describedBy: string | undefined, invalid: boolean) => React.ReactNode; className: string }) {
+function FieldShell(props: Common & { inputId: string; problem: string | null; children: (describedBy: string | undefined, invalid: boolean) => React.ReactNode; className: string; describedBy?: string }) {
   const lang = useLang()
   const shown = props.error ?? (props.problem ? `${props.label}: ${props.problem}` : undefined)
   const errId = `${props.inputId}-error`
+  // The control names the error and the hint of the screen (aria-describedby): a hint that is only
+  // rendered next to the field is not announced with it.
+  const describedBy = [props.describedBy, shown ? errId : undefined].filter(Boolean).join(' ') || undefined
   return (
     <div className={`lf-field ${props.className}${shown ? ' lf-field--error' : ''}`} data-testid={props['data-testid']}>
       <label className={props.hideLabel ? 'lf-label sr-only' : 'lf-label'} htmlFor={props.inputId}>
         {props.label}
         {props.optional && <> <span className="lf-label__opt">{lang === 'ru' ? 'необязательно' : lang === 'kk' ? 'міндетті емес' : 'optional'}</span></>}
       </label>
-      {props.children(shown ? errId : undefined, !!shown)}
+      {props.children(describedBy, !!shown)}
       {shown && (
         <div id={errId} className="lf-error" aria-live="polite">
           {shown}
@@ -302,6 +305,9 @@ function FieldShell(props: Common & { inputId: string; problem: string | null; c
 export interface DateFieldProps extends Common {
   value: string
   onChange: (iso: string) => void
+  /** The id of the element that describes the control (a hint the screen renders next to the field). The
+   *  control names it with aria-describedby, so the hint is announced together with the field. */
+  describedBy?: string
 }
 
 export function DateField(props: DateFieldProps): React.ReactElement {
@@ -309,7 +315,7 @@ export function DateField(props: DateFieldProps): React.ReactElement {
   const inputId = props.id ?? auto
   const [problem, setProblem] = useState<string | null>(null)
   return (
-    <FieldShell {...props} inputId={inputId} problem={problem} className="lf-date">
+    <FieldShell {...props} inputId={inputId} problem={problem} className="lf-date" describedBy={props.describedBy}>
       {(describedBy, invalid) => (
         <DateControl
           name={props.label}

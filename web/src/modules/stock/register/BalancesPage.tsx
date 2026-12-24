@@ -292,10 +292,13 @@ function BalancesInner({ initialSelectedId = null }: { initialSelectedId?: strin
           hint={filters.sku === '' ? t('stock.filter.lotHint') : undefined}
         />
         {/* The as-of day is typed in the shared date field: the browser's own input shows mm/dd/yyyy on a ru
-            screen (GUI audit F23). The field takes and gives the ISO day, so the query stays as it was. */}
+            screen (GUI audit F23). The field takes and gives the ISO day, so the query stays as it was.
+            The hint under the field describes the control (aria-describedby), as the Field of the old raw
+            input did, so a screen reader announces them together. */}
         <div className="lf-field lf-field--m">
           <DateField
             label={t('stock.filter.asOf')}
+            describedBy="stock-as-of-hint"
             value={asOf}
             onChange={(v) => {
               setSelected(null)
@@ -309,7 +312,7 @@ function BalancesInner({ initialSelectedId = null }: { initialSelectedId?: strin
                   : undefined
             }
           />
-          <span className="lf-hint">{t('stock.filter.asOfHint')}</span>
+          <span className="lf-hint" id="stock-as-of-hint">{t('stock.filter.asOfHint')}</span>
         </div>
       </FilterBar>
       {first?.as_of_date ? (

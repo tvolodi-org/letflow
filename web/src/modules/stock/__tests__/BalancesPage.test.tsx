@@ -189,6 +189,11 @@ describe('AC1 the as-of date in the shared date field (GUI audit F23, rule 10)',
     expect(await screen.findByText('As of date: the date does not exist')).toBeInTheDocument()
     await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({}))
   })
+  it('the hint under the field describes the control (aria-describedby)', async () => {
+    renderStock(BAL)
+    await within(await screen.findByRole('table')).findByText('Bolt M8')
+    expect(screen.getByLabelText('As of date')).toHaveAccessibleDescription(stockMessages.en['stock.filter.asOfHint'])
+  })
 })
 
 describe('T3 export', () => {
