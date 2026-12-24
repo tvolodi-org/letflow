@@ -30,7 +30,9 @@ export function SearchSelect(props: SelectProps) {
         </Field>
       )}
       {searchable && q !== '' && !anyMatch && <p role="status" className="lf-hint">{intl.formatMessage({ id: 'stock.doc.searchNone' })}</p>}
-      <Select {...props} options={shown} />
+      {/* the empty state of the picker belongs to the whole list, not to a search that
+          filtered it empty: that case has its own hint above */}
+      <Select {...props} options={shown} emptyState={props.options.length === 0 ? props.emptyState : undefined} />
     </>
   )
 }

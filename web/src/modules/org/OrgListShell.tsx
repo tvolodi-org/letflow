@@ -8,7 +8,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { Banner } from '@/components/ui/Banner'
 import { Field } from '@/components/ui/Field'
 import { ModuleNotInstalledBanner } from '@/components/ui/ModuleNotInstalledBanner'
-import { Select } from '@/components/ui/Select'
+import { Select, type PickerEmptyState } from '@/components/ui/Select'
 import type { EntityRecord, User } from '@/types/api'
 import { ACTIVE_TRUE, DELETED_FALSE, fetchAllRecords } from './org.api'
 import { orgQueryKeys } from './orgQueryKeys'
@@ -118,6 +118,9 @@ export function OrgSelectField(props: {
   disabled?: boolean
   hint?: string
   width?: 's' | 'm' | 'l'
+  /** The empty state of the picker (REQ-959): what is missing, why it is needed and the
+   *  link to the screen that creates it. Drawn under the control when the list is empty. */
+  emptyState?: PickerEmptyState
 }) {
   const intl = useIntl()
   const locale = useOrgLocale()
@@ -134,6 +137,7 @@ export function OrgSelectField(props: {
       disabled={props.disabled}
       width={props.width}
       locale={locale}
+      emptyState={props.emptyState}
     />
   )
 }
