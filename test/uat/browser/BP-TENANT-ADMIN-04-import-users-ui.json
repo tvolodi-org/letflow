@@ -1,0 +1,124 @@
+{
+  "id": "BP-TENANT-ADMIN-04-import-users-ui",
+  "bp_entry": "BP-TENANT-ADMIN-04",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "Row BP-TENANT-ADMIN-04 of the tenant-admin map, in the browser: the administrator of a throw-away TEST-type company of the run loads users from an Excel file. THE SCREEN IS THE PROOF OF EVERY STEP: the screen of the import (admin/users/import) shows the file that was chosen, the result of the check, the row of every user of the file with its outcome, the counts of the rows and the toast of the import, and the list of the users of the company (admin/users) shows the users that were really created. THE FILE OF THE RUN IS A GENERATED WORKBOOK, NOT A FILE OF THE REPOSITORY: the driver builds the bytes of the kind xlsx-users (web/tests/e2e/uat-browser/uploads.ts) - a workbook whose first sheet holds the three columns the import takes (username, display_name, email) and two invented users whose names carry the run id, so a second run creates its own users and not the users of the run before it; their addresses are of the reserved example.invalid domain, so no mail of the run can reach a person. THE TWO HALVES OF THE ROW: the check (dry_run=true) validates the file and writes NOTHING (the screen says so: 'Nothing was written.'), and the real load is atomic (the server writes every user or none of them). The template of the row is downloaded too (the button 'Download template'); THE LIMIT OF THAT STEP IS NAMED: the robot cannot read the file the browser saved, so the walk proves the download through the screen's own answer - the banner that says the template could not be downloaded is not there. THE COMPANY OF THE RUN: the file runs in TWO ways. (1) ON ITS OWN: it registers its own throw-away TEST-type company through the platform's own form (the recipe 9.0 of docs/bp/uat-browser-scenario-format.md), signs its first administrator in through the identity provider (the invitation mail of the QA Mailpit carries the one-time password) and purges the company at the end. (2) AS A MEMBER OF A BLOCK: it takes the company of the block - the setup file of the block hands over tenant_slug, hostname_suffix, tenant_admin_username and tenant_admin_password through UAT_BROWSER_INPUT_* - and registers no company of its own and purges none (the teardown file of the block does). THE SWITCH between the two is the block's own input director_username: a run of a block carries it (the setup file of the block hands its personas over), a run on its own carries nothing and the file's own default (an empty text) says so; the steps that only make sense in one of the two are skipped (skip_if), never failed. Nothing of a real person is in the run: the addresses are made up (uat-tmp-<run>@gmail.com for the administrator) and nothing of it stays: the imported users and the company go with the purge at the end. LIMIT (named, not hidden): the file needs the QA Mailpit for the invitation mail of the first administrator of the company of the run (recipe 9.0), and it needs NO login of a created user (the setting LETFLOW_REALM_USERS_ENABLED is off on QA): the imported users are driven through the screen of the ADMINISTRATOR and never sign in. The file names no catalogue: the labels of the platform form (web/src/pages/tasks/taskMessages.ts), of the identity provider (its own) and of the import screen (web/src/pages/admin/usersImport/usersImportMessages.ts) come from three different catalogues, and rule 4 of the format page checks one file.",
+  "inputs": ["slug", "tenant_slug", "hostname_suffix", "tenant_admin_username", "tenant_admin_password", "director_username"],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "tenant_slug": "${slug}",
+    "tenant_admin_username": "${slug}@gmail.com",
+    "tenant_admin_password": "Uat-${run_id}-Admin1!",
+    "director_username": ""
+  },
+  "actors": {
+    "tenant_admin": { "login": "blank", "base": "https://${tenant_slug}.${hostname_suffix}" }
+  },
+  "steps": [
+    {
+      "id": "U1", "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields. THE COMPANY OF THE RUN: the file makes a company of its own (director_username is empty, the default of the file); when it runs as a member of a block, the setup of the block made the company already (it hands director_username over) and this step is SKIPPED.",
+      "ui": [{ "open": "menu:Register tenant" }, { "expect_visible": "Slug" }, { "expect_visible": "Administrator e-mail" }], "wait_s": 60,
+      "skip_if": { "var": "director_username", "not_equals": "" }
+    },
+    {
+      "id": "U2", "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [{ "fill": { "Slug": "${slug}" } }, { "fill": { "Name": "UAT import users ${slug}" } }, { "fill": { "Hostname": "${slug}.${hostname_suffix}" } }, { "fill": { "Administrator e-mail": "${tenant_admin_username}" } }, { "fill": { "Tenant type": "test" } }, { "fill": { "Invitation language": "en" } }, { "screenshot": "form-filled" }],
+      "skip_if": { "var": "director_username", "not_equals": "" }
+    },
+    {
+      "id": "U3", "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [{ "click": "Complete" }, { "expect_text": "Task completed" }, { "expect_not_text": "The action failed" }], "wait_s": 90,
+      "skip_if": { "var": "director_username", "not_equals": "" }
+    },
+    {
+      "id": "U4", "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" }, "expect": { "status": 200 }, "save": { "realm": "$.idp_realm_id" },
+      "poll": { "every_s": 5, "for_s": 150 },
+      "skip_if": { "var": "director_username", "not_equals": "" }
+    },
+    {
+      "id": "U5", "actor": "admin",
+      "says": "The invitation mail of the first administrator of the company of the run arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": { "to": "${tenant_admin_username}", "subject": "Your workspace account", "save": { "first_password": "^Temporary password: (.+)$" } },
+      "poll": { "every_s": 5, "for_s": 150 },
+      "skip_if": { "var": "director_username", "not_equals": "" }
+    },
+    {
+      "id": "U6", "actor": "tenant_admin",
+      "says": "The administrator opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it. The one-time password of the mail is the password here: a company of the run signs in for the first time.",
+      "wait_s": 60,
+      "ui": [{ "open": "/" }, { "fill": { "Username or email": "${tenant_admin_username}" } }, { "fill": { "Password": "${first_password}" } }, { "record_text": "the sign-in page of the identity provider" }, { "click": "Sign In" }],
+      "skip_if": { "var": "director_username", "not_equals": "" }
+    },
+    {
+      "id": "U7", "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The password of the run is generated from the run id, so it is never the same twice. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "wait_s": 60,
+      "ui": [{ "expect_visible": "Update password" }, { "fill": { "New Password": "${tenant_admin_password}" } }, { "fill": { "Confirm password": "${tenant_admin_password}" } }, { "record_text": "the password-change page of the identity provider" }, { "click": "Submit" }],
+      "skip_if": { "var": "director_username", "not_equals": "" }
+    },
+    {
+      "id": "U8", "actor": "tenant_admin",
+      "says": "THE BLOCK: the administrator of the company of the block signs in with the credentials the setup of the block handed over (its password is already the final one, so the identity provider asks for no new password). This step runs only when the file is a member of a block - that is, when the block hands director_username over; the file that makes a company of its own (director_username empty) signs in at U6 and U7 and skips this step.",
+      "wait_s": 60,
+      "ui": [{ "open": "/" }, { "expect_visible": "Username or email" }, { "fill": { "Username or email": "${tenant_admin_username}" } }, { "fill": { "Password": "${tenant_admin_password}" } }, { "record_text": "the sign-in page of the identity provider" }, { "click": "Sign In" }],
+      "skip_if": { "var": "director_username", "equals": "" }
+    },
+    {
+      "id": "U9", "actor": "tenant_admin",
+      "says": "The administrator opens the screen of the import (the route admin/users/import): the page of the import is open with its card of the file, the drop zone that takes the .xlsx workbook and the buttons of the screen.",
+      "wait_s": 60,
+      "ui": [{ "open": "/admin/users/import" }, { "expect_visible": "Import users" }, { "expect_visible": "Your file" }, { "expect_visible": "Drop an .xlsx file here" }, { "screenshot": "import-screen" }]
+    },
+    {
+      "id": "U10", "actor": "tenant_admin",
+      "says": "THE TEMPLATE OF THE ROW: the administrator presses Download template and the browser saves the workbook of the template (users-template.xlsx). THE LIMIT OF THIS STEP IS NAMED: the robot cannot read the file the browser saved, so the walk proves the download through the screen's own answer - the banner that says the template could not be downloaded is not there, which is what the screen shows when the server answered.",
+      "wait_s": 60,
+      "ui": [{ "click": "Download template" }, { "expect_not_text": "The template could not be downloaded. Try again." }, { "screenshot": "template-downloaded" }]
+    },
+    {
+      "id": "U11", "actor": "tenant_admin",
+      "says": "THE FILE OF THE RUN: the administrator attaches the workbook of the run to the drop zone. The bytes are GENERATED by the driver from the kind xlsx-users (the file name the browser sees is users.xlsx); the screen shows the file that was chosen, so the user sees what is about to be checked.",
+      "wait_s": 60,
+      "ui": [{ "upload": { "Drop an .xlsx file here": { "name": "users.xlsx", "from": "generated:xlsx-users" } } }, { "expect_visible": "users.xlsx" }, { "screenshot": "file-chosen" }]
+    },
+    {
+      "id": "U12", "actor": "tenant_admin",
+      "says": "THE CHECK (the dry run of the row): the administrator presses Check file and the screen shows the result of the check - the card of the check, the pill that says the file is ready to be loaded, the sentence that nothing was written, and the row of every user of the file with its outcome (the rows of the table say what would happen: 'Would create'). NOTHING of the file was written by this step, and the screen says so.",
+      "wait_s": 60,
+      "ui": [{ "click": "Check file" }, { "expect_visible": "Check result" }, { "expect_visible": "Ready to import" }, { "expect_visible": "Nothing was written." }, { "expect_visible": "Every row is correct. Press Import users to create them." }, { "expect_row": "Would create" }, { "screenshot": "check-result" }]
+    },
+    {
+      "id": "U13", "actor": "tenant_admin",
+      "says": "THE REAL LOAD (the second half of the row, the atomic one): the administrator presses Import users and the screen shows the result of the import - the card of the import, the sentence that the users were created, the toast of the run and the row of every user of the file with the outcome 'Created'.",
+      "wait_s": 60,
+      "ui": [{ "click": "Import users" }, { "expect_visible": "Import result" }, { "expect_visible": "The users were created." }, { "expect_visible": "Users imported" }, { "expect_row": "Created" }, { "screenshot": "import-result" }]
+    },
+    {
+      "id": "U14", "actor": "tenant_admin",
+      "says": "THE STATE THAT WAS STORED: the administrator goes back to the list of the users of the company (the button Back to users) and the list shows the user of the run that the file created - the list is read from the SERVER, so this proves the user that was written and not only the report of the screen.",
+      "wait_s": 60,
+      "ui": [{ "click": "Back to users" }, { "expect_row": "uat-user-${run_id}-1@example.invalid" }, { "expect_row": "uat-user-${run_id}-2@example.invalid" }, { "screenshot": "users-in-the-list" }]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1", "actor": "admin",
+      "says": "Deactivate the throw-away tenant. The file purges the company only when it made it itself (director_username empty): the company of a block is purged by the teardown of the block.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {} }, "expect": { "status": 200 },
+      "skip_if": { "var": "director_username", "not_equals": "" }
+    },
+    {
+      "id": "c2", "actor": "admin",
+      "says": "Purge it: the imported users and the account go with it. A TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {} }, "expect": { "status": 200 },
+      "skip_if": { "var": "director_username", "not_equals": "" }
+    }
+  ]
+}
