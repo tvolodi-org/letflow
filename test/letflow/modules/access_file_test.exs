@@ -75,6 +75,8 @@ defmodule Letflow.Modules.AccessFileTest do
       # T-4832 adds the two print routes of the working calendar (P-06) on top of them.
       # T-4836 adds the approval of a contract (P-12) on top of them.
       # T-5146 adds the two routes of the contract form of an employee (REQ-941 part 2) on top of them.
+      # The pin is a hand number and it stands in two places on purpose: the assert below and the
+      # message beside it. Change both when a route of the module is added.
       assert length(parsed.routes) == 71,
              routes_pin_message(parsed.routes, 71, pinned_routes())
 
