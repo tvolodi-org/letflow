@@ -140,6 +140,38 @@ describe('S1 states', () => {
   })
 })
 
+describe('F10 search field', () => {
+  it('shows the search field above the tools row once the list is loaded', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/legal-entities')
+    await screen.findByText('Alpha LLP')
+    const field = screen.getByTestId('org-search')
+    expect(field).toHaveAttribute('type', 'search')
+    expect(screen.getByLabelText('Search')).toBe(field)
+    const tools = field.closest('.lf-reg__tools') as HTMLElement
+    expect(tools).not.toBeNull()
+    // the field comes first, the retired row stays under it
+    expect([...tools.children][0]).toBe(field.closest('.lf-field'))
+    expect([...tools.children][1]).toBe(screen.getByTestId('org-retired-row'))
+  })
+
+  it('shows no search field while the list loads', async () => {
+    clientMock.post.mockImplementation(() => new Promise(() => undefined))
+    renderOrg('/admin/org/legal-entities')
+    expect(await screen.findByTestId('org-skeleton')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByTestId('org-search')).not.toBeInTheDocument()
+  })
+
+  it('shows no search field when the load fails', async () => {
+    clientMock.post.mockImplementation(async () => {
+      throw { status: 500, message: 'x', code: '500' }
+    })
+    renderOrg('/admin/org/legal-entities')
+    expect(await screen.findByTestId('org-retry')).toBeInTheDocument()
+    expect(screen.queryByTestId('org-search')).not.toBeInTheDocument()
+  })
+})
+
 describe('S1 panel', () => {
   it('stays open across rows, closes with the close button and with Escape', async () => {
     fakeServer(clientMock, DATA)
