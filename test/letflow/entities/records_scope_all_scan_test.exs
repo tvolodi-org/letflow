@@ -520,12 +520,18 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     files = Enum.sort(Enum.uniq(Map.keys(counts) ++ Map.keys(expected)))
 
     entries =
-      for file <- files,
-          actual = Map.get(counts, file, 0),
-          pinned = Map.get(expected, file),
-          pinned != actual do
-        ledger_entry(file, actual, pinned, Enum.filter(sites, &(&1.file == file)))
+      for file <- files do
+        actual = Map.get(counts, file, 0)
+        pinned = Map.get(expected, file)
+
+        # a file that is not in the ledger has no pinned count: `nil` is not a count, so the
+        # comparison is written here and not as a filter of the comprehension (a filter would
+        # drop the very file the message is about).
+        if pinned != actual do
+          ledger_entry(file, actual, pinned, Enum.filter(sites, &(&1.file == file)))
+        end
       end
+      |> Enum.reject(&is_nil/1)
 
     """
     the `scope: :all` call sites of lib/ are not the pinned ledger:

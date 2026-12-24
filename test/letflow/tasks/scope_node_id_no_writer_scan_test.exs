@@ -558,7 +558,10 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
 
   describe "the failure message of the ledger pins (T-5244)" do
     test "it names the file, the ledger row to add and what to check first" do
-      found = %{"lib/letflow/modules/seeded/writer.ex" => ["def write/1"]}
+      found = %{
+        "lib/letflow/modules/seeded/writer.ex" => ["def write/1"],
+        "lib/letflow/api/scope.ex" => ["@type", "def effective_from_rows/1"]
+      }
 
       error =
         assert_raise ExUnit.AssertionError, fn ->
@@ -567,6 +570,9 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
 
       assert error.message =~ ~s|    "lib/letflow/modules/seeded/writer.ex" => ["def write/1"],|
       assert error.message =~ "lib/letflow/modules/seeded/writer.ex"
+      # a file of the grants area belongs to no ledger: the message must not offer a row for it
+      assert error.message =~ "lib/letflow/api/scope.ex: a file of the grants area"
+      refute error.message =~ ~s|"lib/letflow/api/scope.ex" =>|
       assert error.message =~ "check before adding it"
     end
 
@@ -598,16 +604,26 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
         expected = Map.get(ledgers, file)
 
         cond do
-          is_nil(expected) ->
-            """
-              #{file}: not in the ledger, the tree holds #{length(actual)} use(s)
-              the ledger row to add:    #{ledger_row(file, actual)}
-            """
-
           is_nil(actual) ->
             """
               #{file}: the ledger holds it, the tree names the column no more
               the ledger row to remove:    #{ledger_row(file, expected)}
+            """
+
+          is_nil(expected) and file in @grants_area ->
+            """
+              #{file}: a file of the grants area of this test (role_scope_grants.scope_node_id), the tree holds #{length(actual)} use(s); it belongs to no ledger and it must not name the tasks table
+            """
+
+          is_nil(expected) and file in @strings_only ->
+            """
+              #{file}: a file of the strings-only list of this test, the tree holds #{length(actual)} use(s); it belongs to no ledger
+            """
+
+          is_nil(expected) ->
+            """
+              #{file}: not in the ledger, the tree holds #{length(actual)} use(s)
+              the ledger row to add:    #{ledger_row(file, actual)}
             """
 
           actual != expected ->
