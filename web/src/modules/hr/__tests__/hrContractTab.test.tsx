@@ -158,22 +158,25 @@ function wrap(node: React.ReactElement, locale?: 'en' | 'ru' | 'kk', client?: Qu
 const select = (label: string): HTMLSelectElement => screen.getByLabelText(label) as HTMLSelectElement
 const input = (testId: string): HTMLInputElement => screen.getByTestId(testId) as HTMLInputElement
 
-/** The answer of a read: the promise of the answer, not a poll of the clock.
+/** The screen carries what the test waits for: the promise of the screen, not a poll of the clock.
  *
- *  `waitFor` polls the screen with real timers, and a loaded runner delays every poll: a test that
- *  waits for a read that way can spend its whole budget on the polls (the red of 24 Dec 2026: the
- *  test of the contract tab ran 5130 ms of a 5000 ms budget, while the tests around it took
- *  97-177 ms). The cache of the query answers when the read is through, so the test awaits that
- *  answer instead. */
-function answeredBy(client: QueryClient, queryKey: readonly unknown[]): Promise<void> {
-  return new Promise(resolve => {
-    const unsubscribe = client.getQueryCache().subscribe(event => {
-      if (event.query.state.status !== 'success') return
-      if (client.getQueryState(queryKey)?.status !== 'success') return
-      unsubscribe()
-      resolve()
+ *  `waitFor` polls the screen with real timers (a 50 ms tick and a 1000 ms budget for every wait),
+ *  and a loaded runner delays every tick: the polls of the test of the probation dates ate the
+ *  whole budget of the test (the red of 24 Dec 2026: 5130 ms of a 5000 ms budget, while the tests
+ *  around it took 97-177 ms). This gives the event loop the turns the read of the server needs and
+ *  stops the moment the screen carries the value; a read that never arrives is refused at once,
+ *  with the number of the turns it took. */
+async function whenCarries(testId: string, wanted: string): Promise<void> {
+  for (let turn = 0; turn < 10; turn += 1) {
+    const field = document.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)
+    if (field?.value === wanted) return
+    // One turn of the event loop: the read of the server answers and react-query hands it to the
+    // screen (the hand-over is a timer of its own).
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
     })
-  })
+  }
+  throw new Error(`the field ${testId} does not carry "${wanted}" after 10 turns of the event loop`)
 }
 
 /** The picker of a field: the field carries the testid, the picker is inside it (the labels of the form
@@ -311,22 +314,10 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
         probation_to: '2026-04-01',
       },
     })
-    // The read of the contract: the test waits for the ANSWER of the server, not for the clock.
-    // A `waitFor` polls the screen with real timers, and a loaded runner delays every poll: the
-    // two of them overshot the budget of the test (the red of 24 Dec 2026: 5130 ms of a 5000 ms
-    // budget, while the tests around it took 97-177 ms).
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const answered = answeredBy(client, hrQueryKeys.employeeContract('tid-hr', 'card-1'))
-    wrap(<HrContractTab cardId="card-1" />, undefined, client)
-
-    // The server has answered and React has drawn the form: the terms of the contract are on the
-    // screen.
-    await act(async () => {
-      await answered
-    })
-    console.log('DBG form=' + !!document.querySelector('[data-testid="hr-contract-form"]') +
-      ' states=' + JSON.stringify(client.getQueryCache().getAll().map(q => [q.queryKey.join('|'), q.state.status])))
-    expect(input('hr-contract-salary').value).toBe('150000')
+    // The read of the contract: the test waits for the screen to carry the answer of the server,
+    // not for a poll of the clock (see `whenCarries`).
+    wrap(<HrContractTab cardId="card-1" />)
+    await whenCarries('hr-contract-salary', '150000')
     expect(screen.getByLabelText('Probation from')).toHaveValue('2026-02-01')
     expect(screen.getByLabelText('Probation to')).toHaveValue('2026-04-01')
 
