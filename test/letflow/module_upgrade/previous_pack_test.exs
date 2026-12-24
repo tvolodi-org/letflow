@@ -68,7 +68,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     "mes_core" => "0.9.0",
     "procurement" => "0.1.0",
     "maintenance" => "0.10.0",
-    "hr" => "0.12.0"
+    "hr" => "0.13.0"
   }
 
   setup do

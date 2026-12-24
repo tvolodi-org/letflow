@@ -84,6 +84,28 @@ defmodule Letflow.Modules.Hr.ContractApprovalTest do
     assert [%{"number" => "01", "state" => "valid", "kind" => "open_ended"}] = rows
   end
 
+  test "T1 the approval posts the terms and the source hiring", %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+    cid = contract!(a.schema_name, card, org, "draft")
+
+    assert hr_call(a, :post, "/contracts/#{cid}/approve", o).status == 200
+
+    q =
+      from(r in Letflow.Entities.Record.Latest,
+        where: r.entity_type == "hr_contract_register" and not r.deleted,
+        select: r.field_values
+      )
+
+    assert [row] = Repo.all(q, prefix: a.schema_name)
+    assert row["position_id"] == org["position"]["record_id"]
+    assert row["unit_id"] == org["unit"]["record_id"]
+    assert row["work_place"] == "Almaty"
+    assert Decimal.equal?(Decimal.new("#{row["salary"]}"), Decimal.new(150_000))
+    assert row["source"] == "hiring"
+    refute Map.has_key?(row, "probation_months")
+  end
+
   test "a second approval is refused and takes no second number", %{a: a, o: o} do
     org = org!(a.schema_name)
     card = card!(a.schema_name, org)

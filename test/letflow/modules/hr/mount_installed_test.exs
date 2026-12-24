@@ -25,12 +25,81 @@ defmodule Letflow.Modules.Hr.MountInstalledTest do
   alias Letflow.Entities.EventTypes
   alias Letflow.Identity
   alias Letflow.Identity.User
+  alias Letflow.Modules.TenantModule
   alias Letflow.ModuleConnCase, as: M
   alias Letflow.Repo
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning.ColumnPromotion
 
   @install_opts Letflow.Routers.TenantModules.init([])
+
+  test "T2 a tenant below the module version: 503 module_upgrade_required, nothing written; after the upgrade served" do
+    t = TenantFixture.provisioned_tenant!(slug_prefix: "t5145hr")
+
+    on_exit(fn ->
+      Repo.delete_all(from(i in SolutionPackInstall, where: i.tenant_id == ^t.tenant_id))
+      Repo.delete_all(from(x in SolutionPackArtefactBase, where: x.tenant_id == ^t.tenant_id))
+      Repo.delete_all(from(cp in ColumnPromotion, where: cp.tenant_id == ^t.tenant_id))
+    end)
+
+    {:ok, _} = EventTypes.seed!(t.schema_name)
+    assert install(t.tenant_id, "org").status == 201
+    assert install(t.tenant_id, "hr").status == 201
+
+    user =
+      %User{}
+      |> Ecto.Changeset.change(%{
+        username: "t5145hr-#{Ecto.UUID.generate()}",
+        display_name: "T5145 HR Admin",
+        email: "t5145hr-#{Ecto.UUID.generate()}@example.com",
+        password_hash: "__NO_PASSWORD_SET__",
+        status: :active,
+        auth_source: :internal
+      })
+      |> Repo.insert!(prefix: t.schema_name)
+
+    {:ok, %{plaintext: plaintext}} =
+      Identity.create_token(user.id, %{roles: ["TENANT_ADMIN"], expires_at: nil},
+        prefix: t.schema_name
+      )
+
+    admin = %{
+      user_id: user.id,
+      plaintext: plaintext,
+      slug: Repo.get!(Letflow.Identity.Tenant, t.tenant_id).slug
+    }
+
+    {:ok, _} =
+      TenantGrants.put_role(t.schema_name, :TENANT_ADMIN, ["HrAccess"], %{user_id: user.id})
+
+    row = Repo.get_by!(TenantModule, [module_id: "hr"], prefix: t.schema_name)
+    current = row.version
+    row |> Ecto.Changeset.change(%{version: "0.12.0"}) |> Repo.update!(prefix: t.schema_name)
+
+    read = M.call(:get, "/api/v1/modules/hr", "/employees", admin, %{}, "t-5145")
+    assert read.status == 503, read.resp_body
+    assert read.resp_body =~ "module_upgrade_required"
+
+    cid = Ecto.UUID.generate()
+    post = M.call(:post, "/api/v1/modules/hr", "/contracts/#{cid}/approve", admin, %{}, "t-5145")
+    assert post.status == 503, post.resp_body
+    assert post.resp_body =~ "module_upgrade_required"
+
+    q =
+      from(r in Letflow.Entities.Record.Latest,
+        where: r.entity_type == "hr_contract_register",
+        select: count(r.record_id)
+      )
+
+    assert Repo.one(q, prefix: t.schema_name) == 0
+
+    # The upgrade: the stored version reaches the module's own (no data step is needed).
+    row = Repo.get_by!(TenantModule, [module_id: "hr"], prefix: t.schema_name)
+    row |> Ecto.Changeset.change(%{version: current}) |> Repo.update!(prefix: t.schema_name)
+
+    served = M.call(:get, "/api/v1/modules/hr", "/employees", admin, %{}, "t-5145")
+    assert served.status == 200, served.resp_body
+  end
 
   test "hr installed through the route: an hr route through the mount is not 404" do
     t = TenantFixture.provisioned_tenant!(slug_prefix: "t4554hr")
