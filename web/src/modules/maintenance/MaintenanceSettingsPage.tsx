@@ -101,6 +101,7 @@ function MaintenanceSettingsScreen() {
         eyebrow={t('maintenance.common.eyebrow')}
         title={t('maintenance.settings.title')}
         lede={t('maintenance.settings.lede')}
+        pageType="form"
         actions={
           canManage ? (
             <FormActions
