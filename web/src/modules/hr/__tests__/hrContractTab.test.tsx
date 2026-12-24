@@ -124,7 +124,8 @@ function fakeServer(
     if (path === CONTRACTS || path === CONTRACTS_2) {
       const sent = (body ?? {}) as Record<string, unknown>
       const saved = { ...SAVED_CONTRACT, contract: { ...SAVED_CONTRACT.contract, ...sent } }
-      cards['card-1'] = saved
+      const id = path === CONTRACTS ? 'card-1' : 'card-2'
+      cards[id] = saved
       return { ...saved, assignment_row_id: 'as-1' }
     }
     return {}
@@ -235,6 +236,180 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     expect(pill).toHaveAttribute('data-tone', 'success')
     // The term is shown and never typed: a year between the two dates.
     expect(screen.getByTestId('hr-contract-term')).toHaveTextContent('1 year')
+  })
+
+  it('C2 a unit and a position that were retired after the contract named them are still shown', async () => {
+    fakeServer(
+      {
+        ...SAVED_CONTRACT,
+        contract: { ...SAVED_CONTRACT.contract, unit_id: 'u-9', position_id: 'p-9' },
+      },
+      { units: [UNIT, RETIRED_UNIT], positions: [POSITION, RETIRED_POSITION] },
+    )
+    wrap(<HrContractTab cardId="card-1" />)
+
+    // The pickers name the retired unit and the retired position: the contract of the card names them.
+    await waitFor(() => expect(picker('hr-contract-unit').value).toBe('u-9'))
+    expect(picker('hr-contract-unit').value).toBe('u-9')
+    expect(picker('hr-contract-position').value).toBe('p-9')
+    // The names are shown, not only the ids.
+    expect(within(picker('hr-contract-unit')).getByRole('option', { name: 'Old unit (OLD)' })).toBeInTheDocument()
+    expect(within(picker('hr-contract-position')).getByRole('option', { name: 'Old position (OLD-SPEC)' })).toBeInTheDocument()
+  })
+
+  it('C2 the term of the contract is the period between the two dates', async () => {
+    // A start on the last day of a short month: the days of the term are never negative.
+    fakeServer({
+      ...SAVED_CONTRACT,
+      contract: { ...SAVED_CONTRACT.contract, start_date: '2026-01-31', end_date: '2026-03-01' },
+    })
+    wrap(<HrContractTab cardId="card-1" />)
+    await waitFor(() => expect(screen.getByTestId('hr-contract-term')).toHaveTextContent('1 month'))
+    // 2026-01-31 plus one month is 2026-02-28 (the last day of February): the rest is one day.
+    expect(screen.getByTestId('hr-contract-term')).toHaveTextContent('1 month 1 day')
+    cleanup()
+
+    // An end before the start is not a period: the line stays empty.
+    fakeServer({
+      ...SAVED_CONTRACT,
+      contract: { ...SAVED_CONTRACT.contract, start_date: '2026-01-15', end_date: '2026-01-01' },
+    })
+    wrap(<HrContractTab cardId="card-1" />)
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('150000'))
+    expect(screen.getByTestId('hr-contract-term')).not.toHaveTextContent('month')
+    expect(screen.getByTestId('hr-contract-term')).not.toHaveTextContent('year')
+  })
+
+  it('C2 the probation dates of a contract read from the server are not overwritten by the start date', async () => {
+    // A contract whose probation was corrected by hand: the start of the probation is not the start date
+    // and the end of it is not the proposal of the system.
+    fakeServer({
+      ...SAVED_CONTRACT,
+      contract: {
+        ...SAVED_CONTRACT.contract,
+        start_date: '2026-01-15',
+        probation_from: '2026-02-01',
+        probation_to: '2026-04-01',
+      },
+    })
+    wrap(<HrContractTab cardId="card-1" />)
+
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('150000'))
+    expect(screen.getByLabelText('Probation from')).toHaveValue('2026-02-01')
+    expect(screen.getByLabelText('Probation to')).toHaveValue('2026-04-01')
+
+    // The start date of the contract changes: the stored probation dates stay as they are.
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-02-15' } })
+    await waitFor(() => expect(screen.getByLabelText('Start date')).toHaveValue('2026-02-15'))
+    expect(screen.getByLabelText('Probation from')).toHaveValue('2026-02-01')
+    expect(screen.getByLabelText('Probation to')).toHaveValue('2026-04-01')
+  })
+
+  it('C4 a save invalidates the contract of the card and the card itself', async () => {
+    fakeServer(EMPTY_CONTRACT)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const invalidated: unknown[] = []
+    const original = client.invalidateQueries.bind(client)
+    client.invalidateQueries = ((filters: unknown) => {
+      invalidated.push(filters)
+      return original(filters as never)
+    }) as typeof client.invalidateQueries
+    wrap(<HrContractTab cardId="card-1" />, undefined, client)
+    await screen.findByTestId('hr-contract-form')
+
+    fillGoodForm()
+    fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(CONTRACTS, expect.anything()))
+
+    // The status of the card follows the contract: both keys are invalidated.
+    expect(invalidated).toContainEqual({ queryKey: hrQueryKeys.employeeContract('tid-hr', 'card-1') })
+    expect(invalidated).toContainEqual({ queryKey: hrQueryKeys.employee('tid-hr', 'card-1') })
+  })
+
+  it('C4 a card that changes starts the form again', async () => {
+    fakeServer(SAVED_CONTRACT, {
+      cards: {
+        'card-2': {
+          ...SAVED_CONTRACT,
+          employee_id: 'emp-2',
+          contract: { ...SAVED_CONTRACT.contract, salary: '99000' },
+        },
+      },
+    })
+    const { rerenderWith } = wrap(<HrContractTab cardId="card-1" />)
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('150000'))
+
+    // The officer types on the first card...
+    fireEvent.change(input('hr-contract-salary'), { target: { value: '123' } })
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('123'))
+
+    // ...and the card of the list-detail changes under the tab: the terms of the first card never
+    // reach the contract of the second one.
+    rerenderWith(<HrContractTab cardId="card-2" />)
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('99000'))
+    expect(input('hr-contract-salary').value).toBe('99000')
+  })
+
+  it('C1 the list of the units and the positions is cut: the form says so', async () => {
+    fakeServer(EMPTY_CONTRACT, { truncated: true })
+    wrap(<HrContractTab cardId="card-1" />)
+
+    await screen.findByTestId('hr-contract-form')
+    expect(await screen.findByTestId('hr-contract-org-limited')).toHaveTextContent(
+      'Only the first 1 units and 1 positions of the company are listed here.',
+    )
+  })
+
+  it('C5 a refusal that names the work place stands under that field', async () => {
+    fakeServer(EMPTY_CONTRACT)
+    clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
+      if (path === ENTITIES) {
+        const type = (body as { entity_type?: string } | undefined)?.entity_type
+        return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+      }
+      throw { status: 422, details: { reason: 'field_invalid', field: 'work_place' } }
+    })
+    wrap(<HrContractTab cardId="card-1" />)
+    await screen.findByTestId('hr-contract-form')
+
+    fillGoodForm()
+    fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+
+    const message = 'The server refused the value of Work place.'
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    const place = input('hr-contract-work-place')
+    const errorId = place.getAttribute('aria-describedby')
+    expect(errorId).toBeTruthy()
+    expect(document.getElementById(errorId!)).toHaveTextContent(message)
+  })
+
+  it('C5b a read that fails behind a form on the screen keeps the form', async () => {
+    fakeServer(SAVED_CONTRACT)
+    const { queryClient } = wrap(<HrContractTab cardId="card-1" />)
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('150000'))
+
+    // The read behind the form fails: the officer keeps what is on the screen.
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === CONTRACTS) throw { status: 500, details: {} }
+      if (path === CALENDAR) {
+        return { items: [], year: 2026, source: 'company', schedule: { hours_per_day: 8 }, today: '2026-12-24' }
+      }
+      return {}
+    })
+    await queryClient.invalidateQueries({ queryKey: hrQueryKeys.employeeContract('tid-hr', 'card-1') })
+
+    // The read really failed behind the form (the test is not vacuous).
+    await waitFor(() =>
+      expect(queryClient.getQueryState(hrQueryKeys.employeeContract('tid-hr', 'card-1'))?.status).toBe('error'),
+    )
+    // The form stays on the screen with what it shows; the load error does not replace it.
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('150000'))
+    expect(screen.getByTestId('hr-contract-form')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-contract-tab')).not.toBeInTheDocument()
   })
 
   it('C3 the rules of the form are checked on the client and nothing is sent', async () => {
@@ -556,8 +731,8 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     fakeServer(SAVED_CONTRACT)
     wrap(<HrContractTab cardId="card-1" />, 'kk')
     await waitFor(() => expect(picker('hr-contract-kind').value).toBe('fixed_term'))
-    expect(screen.getByText('Еңбек шартқасы')).toBeInTheDocument()
+    expect(screen.getByText('Еңбек шарты')).toBeInTheDocument()
     expect(screen.getByTestId('hr-contract-state')).toHaveTextContent('Күші бар')
-    expect(screen.getByTestId('hr-contract-save')).toHaveTextContent('Шартқаны сақтау')
+    expect(screen.getByTestId('hr-contract-save')).toHaveTextContent('Шартты сақтау')
   })
 })
