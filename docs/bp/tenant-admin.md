@@ -517,7 +517,7 @@ At onboarding the first administrator is named by e-mail; the pending grant beco
 
 ## BP-TENANT-ADMIN-14 -- Issue and revoke an API token
 
-A tenant administrator who holds the role through a group mints a token for a user; the plaintext is shown once. Tokens are listed and revoked.
+A tenant administrator who holds the role through a group mints a token for a user; the plaintext is shown once. Tokens are listed and revoked. The expiry is typed in the shared date-time field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en).
 
 **Actors and their permissions.**
 

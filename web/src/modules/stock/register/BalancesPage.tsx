@@ -11,11 +11,11 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { StockHelpLink } from '@/modules/stock/help/StockHelpLink'
 import { Button } from '@/components/ui/Button'
-import { Field } from '@/components/ui/Field'
 import { Select } from '@/components/ui/Select'
 import { Banner } from '@/components/ui/Banner'
 import { StockIntlProvider } from '../StockIntlProvider'
 import { LoadMore, RegisterError } from './RegisterShell'
+import { DateField } from '@/components/ui/DateField'
 import { saveBlob } from '@/lib/saveBlob'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { parseFilename } from '@/lib/parseFilename'
@@ -32,7 +32,6 @@ import { stockQueryKeys } from './stockQueryKeys'
 import { EMPTY_BALANCE_FILTERS, AS_OF_DATE, balanceNameIds, balanceParams, balanceQuery, sheetPeriodDefault, tenantTodayIso, todayIso, type BalanceFilters } from './stockRegisterModel'
 import { isUuid } from '@/lib/references/referenceLabel'
 import { useNames } from './stockNames'
-import { DateValueHint } from '@/components/ui/DateValueHint'
 import { formatLocalInput } from '@/i18n/format'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { ListDetail } from '@/components/ui/listDetail'
@@ -292,25 +291,26 @@ function BalancesInner({ initialSelectedId = null }: { initialSelectedId?: strin
           disabled={filters.sku === ''}
           hint={filters.sku === '' ? t('stock.filter.lotHint') : undefined}
         />
-        <Field
-          label={t('stock.filter.asOf')}
-          hint={t('stock.filter.asOfHint')}
-          error={
-            asOf !== '' && !AS_OF_DATE.test(asOf)
-              ? t('stock.filter.asOfInvalid')
-              : asOf > todayIso()
-                ? t('stock.filter.asOfFuture')
-                : undefined
-          }
-          mono
-          width="m"
-        >
-          <input name="as-of-date" type="date" max={todayIso()} value={asOf} onChange={(e) => {
-            setSelected(null)
-            setAsOf(e.target.value)
-          }} />
-        </Field>
-        <DateValueHint value={asOf} kind="date" />
+        {/* The as-of day is typed in the shared date field: the browser's own input shows mm/dd/yyyy on a ru
+            screen (GUI audit F23). The field takes and gives the ISO day, so the query stays as it was. */}
+        <div className="lf-field lf-field--m">
+          <DateField
+            label={t('stock.filter.asOf')}
+            value={asOf}
+            onChange={(v) => {
+              setSelected(null)
+              setAsOf(v)
+            }}
+            error={
+              asOf !== '' && !AS_OF_DATE.test(asOf)
+                ? t('stock.filter.asOfInvalid')
+                : asOf > todayIso()
+                  ? t('stock.filter.asOfFuture')
+                  : undefined
+            }
+          />
+          <span className="lf-hint">{t('stock.filter.asOfHint')}</span>
+        </div>
       </FilterBar>
       {first?.as_of_date ? (
         <p className="caption" data-testid="as-of-read">
