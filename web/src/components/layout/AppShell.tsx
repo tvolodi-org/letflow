@@ -125,28 +125,9 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/admin/event-retention', group: 'platform', label: 'Event Retention', permission: P.TenantsManage, platformOnly: true },
 ]
 
-/** `fluid` lets the content fill wide windows (`lf-content--fluid`: no `--content-max-width` cap, clamp-token panes).
- *  Default off: prose and short forms keep the capped column; data screens opt in (I2..I5 decide how). */
-/** Data screens that fill wide windows (one path per line, so sibling screens add theirs without a conflict).
- *  T-5100: this list is the FALLBACK for the pages that declare no type of their own; the page-type
- *  work deletes it in its last part, where `data` becomes the default. */
-const FLUID_PATHS = [
-  '/admin/catalog/items',
-  '/admin/stock/movements',
-  '/admin/stock/balances',
-  '/admin/stock/documents',
-  '/admin/stock/counts',
-  '/admin/stock/low-stock',
-  '/admin/stock/conclusions',
-  '/admin/assets/documents',
-  '/admin/assets/counts',
-  '/admin/problem-reports',
-  '/admin/assets/cards',
-  '/admin/integration-mappings',
-  '/admin/maintenance/calendar',
-  '/admin/hr/employees',
-]
-
+/** `fluid` forces the wide column (`lf-content--fluid`: no `--content-max-width` cap, clamp-token panes).
+ *  T-5103: `data` is the default of the shell, so a screen does not need this prop to fill the
+ *  window; it stays accepted for the dev harness fixtures, which mount the shell outside a router path. */
 export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {}) {
   const { session, logout } = useAuth()
   const uiLocale = useUiLocale()
@@ -196,13 +177,12 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   useEffect(() => {
     recordAction('nav', pathname)
   }, [pathname])
-  // T-5100: the width of the column comes from the type the page declares (design rule 16). Until
-  // every page declares one, the legacy list decides: a path of FLUID_PATHS is `data`, every other
-  // path is `form` — today's result, so no screen changes its width in this part.
+  // T-5103: the width of the column comes from the type the page declares (design rule 16 of the
+  // platform design system). A page that declares nothing is `data` — the default of the shell.
+  // The list of the fluid paths that decided the width of an undeclared page is gone (T-5100).
   const [declaredType, setDeclaredType] = useState<PageType | undefined>(undefined)
   const pageTypeValue = useMemo(() => ({ type: declaredType, setType: setDeclaredType }), [declaredType])
-  const legacyType: PageType = FLUID_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? 'data' : 'form'
-  const pageType: PageType = fluidProp ? 'data' : (declaredType ?? legacyType)
+  const pageType: PageType = fluidProp ? 'data' : (declaredType ?? 'data')
   const contentClass =
     pageType === 'data'
       ? 'lf-content lf-content--fluid'
