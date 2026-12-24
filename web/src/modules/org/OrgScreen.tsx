@@ -3,7 +3,11 @@
  *  or tree on the left and the record in the detail panel on the right (skill rule 2a: viewing and editing one
  *  record is never a modal). Owns the page states: loading skeleton, load error with retry, empty with an action.
  *  The panel has a close button and closes on Escape. Everything is built from the shared components; this file
- *  has no colour or spacing of its own. */
+ *  has no colour or spacing of its own.
+ *
+ *  REQ-959 (design rule 25): the empty list is the shared EmptyState with a kind, drawn in the LIST pane
+ *  (see OrgEmptyList), and the empty right pane ("Nothing selected") is drawn only when the list holds a
+ *  record: a list that is empty reads one state, not two. */
 import type { ReactNode } from 'react'
 import { Plus, X } from 'lucide-react'
 import type { UseQueryResult } from '@tanstack/react-query'
@@ -38,7 +42,8 @@ export interface OrgScreenProps {
   queries: UseQueryResult<unknown>[]
   showRetired: boolean
   onShowRetired: (v: boolean) => void
-  /** Rows currently listed (the tools row shows the count). */
+  /** Rows currently listed (the tools row shows the count). The count is also what tells the screen
+   *  whether the empty right pane is drawn: it is drawn only when the list holds a record. */
   count: number
   /** The text of the search field of the list; the list is filtered over the loaded rows. */
   search: string
@@ -189,13 +194,21 @@ export function OrgScreen(props: OrgScreenProps) {
         list={<MasterBody queries={props.queries}>{props.master}</MasterBody>}
         detail={props.detail ?? <></>}
         empty={
-          <div className="lf-card__body">
-            <EmptyState
-              data-testid="org-pick"
-              title={t('org.common.pick')}
-              text={t('org.common.pickText')}
-            />
-          </div>
+          // The empty right pane is drawn only when the list holds a record and nothing is selected
+          // (finding N5): a list that is empty draws ONE state, in the list pane, and the right pane
+          // draws nothing at all.
+          props.count > 0 ? (
+            <div className="lf-card__body">
+              <EmptyState
+                kind="nothingSelected"
+                data-testid="org-pick"
+                title={t('org.common.pick')}
+                text={t('org.common.pickText')}
+              />
+            </div>
+          ) : (
+            <></>
+          )
         }
       />
       {props.children}
@@ -203,38 +216,67 @@ export function OrgScreen(props: OrgScreenProps) {
   )
 }
 
-/** The empty list: text and, with write permission, the create action. */
-export function OrgEmpty(props: { canWrite: boolean; createLabel: string; onCreate: () => void }) {
+/** The empty list of an Organization screen: ONE state, drawn in the list pane (design rule 25).
+ *  Its cause decides the state: a unit filter chosen (the server applies it, so an empty list there
+ *  does not mean that no record exists) or a search typed gives the kind noMatch and the action that
+ *  clears it; nothing filtered the list gives the kind none and the create action. The kind none
+ *  therefore applies only with no filter and no search. */
+export function OrgEmptyList(props: {
+  /** The title of the kind none: the list on screen ("No legal companies yet"). */
+  title: string
+  /** The text of the search (empty when no search is typed). */
+  search: string
+  /** The unit chosen in the filter of the screens of the positions and the employees (none when the
+   *  filter is empty). Its name is named by the text of the noMatch. */
+  unit?: { id: string; name: string }
+  canWrite: boolean
+  createLabel: string
+  onCreate: () => void
+  onClearSearch: () => void
+  onClearUnit?: () => void
+}) {
   const intl = useIntl()
+  if (props.unit && props.unit.id !== '') {
+    return (
+      <EmptyState
+        kind="noMatch"
+        data-testid="org-no-match"
+        title={intl.formatMessage({ id: 'org.common.noMatch' })}
+        text={intl.formatMessage({ id: 'org.common.noMatchUnit' }, { unit: props.unit.name })}
+        action={
+          <Button variant="secondary" size="md" onClick={props.onClearUnit} data-testid="org-clear-filter">
+            {intl.formatMessage({ id: 'org.common.clearFilter' })}
+          </Button>
+        }
+      />
+    )
+  }
+  if (props.search !== '') {
+    return (
+      <EmptyState
+        kind="noMatch"
+        data-testid="org-no-match"
+        title={intl.formatMessage({ id: 'org.common.noMatch' })}
+        text={intl.formatMessage({ id: 'org.common.noMatchText' }, { query: props.search })}
+        action={
+          <Button variant="secondary" size="md" onClick={props.onClearSearch} data-testid="org-clear-search">
+            {intl.formatMessage({ id: 'org.common.clearSearch' })}
+          </Button>
+        }
+      />
+    )
+  }
   return (
     <EmptyState
+      kind="none"
       data-testid="org-empty"
-      title={intl.formatMessage({ id: 'org.common.empty' })}
-      text={intl.formatMessage({ id: 'org.common.emptyText' })}
+      title={props.title}
       action={
         props.canWrite ? (
           <Button variant="primary" size="md" onClick={props.onCreate} data-testid="org-empty-create">
             {props.createLabel}
           </Button>
         ) : undefined
-      }
-    />
-  )
-}
-
-/** The list after a search that matched nothing: the text names the search and the action clears it
- *  (design rule 25: the "no match" state is not the "no records" state). */
-export function OrgNoMatch(props: { query: string; onClear: () => void }) {
-  const intl = useIntl()
-  return (
-    <EmptyState
-      data-testid="org-no-match"
-      title={intl.formatMessage({ id: 'org.common.noMatch' })}
-      text={intl.formatMessage({ id: 'org.common.noMatchText' }, { query: props.query })}
-      action={
-        <Button variant="secondary" size="md" onClick={props.onClear} data-testid="org-clear-search">
-          {intl.formatMessage({ id: 'org.common.clearSearch' })}
-        </Button>
       }
     />
   )
