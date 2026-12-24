@@ -56,7 +56,7 @@
       "id": "O1",
       "actor": "tenant_admin",
       "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR35-LE-${run_id}", "name": "UAT HR35 holding ${run_id}", "bin": "990000000035", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "idempotency_key": "uat-hr35-${run_id}-legal-entity", "code": "UAT-HR35-LE-${run_id}", "name": "UAT HR35 holding ${run_id}", "bin": "990000000035" } },
       "expect": { "status": 201 },
       "save": { "legal_entity_id": "$.record_id" }
     },
@@ -64,7 +64,7 @@
       "id": "O2",
       "actor": "tenant_admin",
       "says": "The site of the company: the unit of the candidate belongs to a site.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR35-SITE-${run_id}", "name": "UAT HR35 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "idempotency_key": "uat-hr35-${run_id}-site", "code": "UAT-HR35-SITE-${run_id}", "name": "UAT HR35 site ${run_id}", "legal_entity_id": "${legal_entity_id}" } },
       "expect": { "status": 201 },
       "save": { "site_id": "$.record_id" }
     },
@@ -72,7 +72,7 @@
       "id": "O3",
       "actor": "tenant_admin",
       "says": "The unit of the candidate: the card of the candidate belongs to a unit, and the picker of the application names the unit with its code.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR35-UNIT-${run_id}", "name": "UAT HR35 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "idempotency_key": "uat-hr35-${run_id}-org-unit", "code": "UAT-HR35-UNIT-${run_id}", "name": "UAT HR35 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}" } },
       "expect": { "status": 201 },
       "save": { "org_unit_id": "$.record_id" }
     },
@@ -80,7 +80,7 @@
       "id": "O4",
       "actor": "tenant_admin",
       "says": "The position of the candidate: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR35-POS-${run_id}", "name": "UAT HR35 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "idempotency_key": "uat-hr35-${run_id}-position", "code": "UAT-HR35-POS-${run_id}", "name": "UAT HR35 position ${run_id}", "org_unit_id": "${org_unit_id}" } },
       "expect": { "status": 201 },
       "save": { "position_id": "$.record_id" }
     },
