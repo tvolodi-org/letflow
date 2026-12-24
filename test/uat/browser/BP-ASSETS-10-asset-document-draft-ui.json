@@ -4,8 +4,7 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/assets/documents/documentsMessages.ts",
-  "description": "Row BP-ASSETS-10 of the assets map (Find, correct and discard a draft asset document), in the browser. The row's own input is the doc_id, so the draft the run works on is made by the setup steps of the run (the API creates a throw-away card and a DRAFT commission of the company); the screens below walk the row: the register of the documents is opened and filtered to the drafts, the draft is opened in the panel beside the list and READ, CORRECTED (the Edit action opens the draft form in the panel, the material responsible of the From side is changed and the save replaces the whole document: PUT /api/v1/modules/assets/documents/:id) and finally DISCARDED (the Discard action, after the dialog that says what the press does: DELETE /api/v1/modules/assets/documents/:id). The draft is never issued, so nothing is posted and no posting task is created. The seed of the company comes in as inputs of the run: the org unit and the employee the draft is made with (their ids, the API needs them) and the option of ANOTHER active employee of the company, the material responsible the correction sets (the text the picker shows, e.g. \"EMP-001 - Uat Test\"). The only text the run types is a made-up note that carries the id of the run. The persona is the administrator of the QA company: its credentials are inputs of the run, never in this file. The draft of the run is discarded by the run itself, so the cleanup retires the throw-away card and reads the draft back.",
+  "description": "Row BP-ASSETS-10 of the assets map (Find, correct and discard a draft asset document), in the browser. THE FILE IS A MEMBER OF THE HR BLOCK OF THE NIGHT: its inputs come from the block (the company and the personas of the setup file of the block, BP-HR-00-block-setup-ui.json, and the org unit, the employee and the texts of the picker of the hiring member of the block, BP-HR-31-hiring-ui.json) and NOT from a fixed company: the fixed company of the earlier version of this file (qoimeks-qa2) is a retired tenant, so the file ran nowhere. The row's own input is the doc_id, so the draft the run works on is made by the setup steps of the run (the API creates a throw-away card and a DRAFT commission of the company); the screens below walk the row: the register of the documents is opened and filtered to the drafts, the draft is opened in the panel beside the list and READ, CORRECTED (the Edit action opens the draft form in the panel, the material responsible of the From side is set to the option of the picker and the save replaces the whole document: PUT /api/v1/modules/assets/documents/:id) and finally DISCARDED (the Discard action, after the dialog that says what the press does: DELETE /api/v1/modules/assets/documents/:id). The draft is never issued, so nothing is posted and no posting task is created. The org unit and the material responsible are the values of the block: the org unit the hiring member wrote and the employee it created (the id of the org employee); the option of the picker is the text the picker shows for that employee -- its code, a dash and its full name (the label of a reference: code - full_name) -- and the two halves of that text are the two values the hiring member hands over (its code and its full name); the walk joins the two halves into the text the picker shows, because the driver substitutes every variable of a text. The company of the block holds OTHER employees as well: the two files of BP-HR-03 (the card file and the create file) write employees of their own before the hiring member runs, so the candidate of the hiring member is NOT the only employee of the company. The block hands over the candidate alone (the employees of the BP-HR-03 files are not values of the block), so the correction of the run sets the material responsible to the employee the draft already carries: the walk proves the replace path of the draft (the form opens in the panel, the save replaces the whole document), not a change of a person. The only text the run types is a made-up note that carries the id of the run. The persona is the administrator of the company of the block: its credentials are inputs of the run, never in this file. The file signs the persona in on the company's OWN address (the sign-in steps of the identity provider are the steps of the file, the shape of the other members of the block), so the file names NO catalogue: the labels of the identity provider are its own and the labels of the assets screens come from a second catalogue, and rule 4 of the format page checks one file. The draft of the run is discarded by the run itself, so the cleanup retires the throw-away card and reads the draft back. CANNOT: the file does not run with a company of its own: the org unit, the employee and the option text of the picker are the values of the block (the setup file of the block hands over the company and the personas, the hiring member BP-HR-31 saves the unit and the employee), and a MEMBER of a block names in its `inputs` the outputs it uses and carries NO `defaults` for them (no fixed company, no fixed ids -- the fixed company qoimeks-qa2 of the earlier version of this file is a retired tenant; a file of the corpus that is in no block of the night may still carry a company of its own); a run without the block has no value for these inputs and the harness refuses it before the first step (HARNESS: input org_unit_id has no value). LIMIT (named, not hidden): the company of the block carries the modules the setup file of the block installs (the hr module); the assets module is NOT one of the four default modules of a fresh company (org, locations, catalog_items, stock) and it depends on the codes module, so the walk needs the assets module installed in the company of the block before it can run: the setup file of the block (BP-HR-00) installs the hr module only. LIMIT (named, not hidden): the hand-over of the block is the hand-over of the SETUP file of the block (the nightly of the team repository exports the outputs of the setup file to the members as UAT_BROWSER_INPUT_<NAME>); the outputs of a MEMBER are not collected today, so the values of the hiring member reach this walk only when the nightly hands every member of a block an outputs file and exports the names it holds (a change of the team repository, outside this task). The line of this file in the list of the night must come AFTER the line of the hiring member BP-HR-31: the order of the list is the order of the play.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -13,21 +12,30 @@
     "tenant_admin_password",
     "org_unit_id",
     "employee_id",
-    "employee_option"
+    "employee_code",
+    "employee_full_name"
   ],
-  "defaults": {
-    "tenant_slug": "qoimeks-qa2",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "tenant_admin": {
-      "login": "password",
-      "username": "${tenant_admin_username}",
-      "password": "${tenant_admin_password}",
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
     {
       "id": "U1",
       "actor": "tenant_admin",
@@ -48,7 +56,7 @@
     {
       "id": "U2",
       "actor": "tenant_admin",
-      "says": "The setup of the run: the API creates the DRAFT commission the screens below work on (the doc_id of the row). The org unit and the material responsible are the seed of the company (their ids are inputs of the run); the event time is the month before the day of the run, so the file carries no calendar date; the note is made up and carries the id of the run.",
+      "says": "The setup of the run: the API creates the DRAFT commission the screens below work on (the doc_id of the row). The org unit and the material responsible are the values of the block (the unit the hiring member of the block wrote and the employee it created; their ids are inputs of the run); the event time is the month before the day of the run, so the file carries no calendar date; the note is made up and carries the id of the run.",
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/assets/documents",
@@ -107,13 +115,13 @@
     {
       "id": "U6",
       "actor": "tenant_admin",
-      "says": "The administrator presses Edit: the form of the draft opens in the panel, and the material responsible of the From side is changed to the other employee of the run (the option text is an input of the run and must be another employee than the one the draft was made with). The save of the form replaces the whole document (PUT /api/v1/modules/assets/documents/:id), and the new material responsible stands on the document.",
+      "says": "The administrator presses Edit: the form of the draft opens in the panel, and the material responsible of the From side is set to the option of the picker (the text the picker shows for the employee of the block: its code, a dash and its full name -- the two halves the hiring member hands over, joined by the walk into the text the picker shows; it is the employee the draft was made with, because the block hands over the candidate alone). The save of the form replaces the whole document (PUT /api/v1/modules/assets/documents/:id), and the material responsible stands on the document.",
       "ui": [
         { "click": "Edit" },
         { "expect_visible": "Material responsible" },
-        { "select": { "Material responsible": "${employee_option}" } },
+        { "select": { "Material responsible": "${employee_code} - ${employee_full_name}" } },
         { "click": "Save" },
-        { "expect_visible": "${employee_option}" },
+        { "expect_visible": "${employee_code} - ${employee_full_name}" },
         { "screenshot": "the-draft-corrected" }
       ],
       "wait_s": 60
