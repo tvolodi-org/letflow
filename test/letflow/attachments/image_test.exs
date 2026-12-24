@@ -207,7 +207,8 @@ defmodule Letflow.Attachments.ImageTest do
              "catalog_lot",
              "location_node",
              "maintenance_work_request",
-             "problem_report"
+             "problem_report",
+             "stock_conclusion"
            ]
 
     for kind <- ["assets_card", "catalog_item", "catalog_lot", "location_node"] do
