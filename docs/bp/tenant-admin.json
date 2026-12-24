@@ -465,6 +465,7 @@
       "another company's id answers the plain 404"
     ],
     "scenario": null,
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-06-deactivate-user-ui.json (the user screen of a throw-away tenant of the run: the administrator deactivates the user with the Deactivate button and the dialog that asks, the screen says the user is deactivated, the list of the users shows the row of the user INACTIVE, and the administrator then sets the Status field back to ACTIVE and saves it, which the list shows as well)",
     "status": "implemented"
   },
   {
