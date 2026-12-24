@@ -1,8 +1,8 @@
 defmodule Letflow.Modules.MesCore.Router do
   @moduledoc """
-  MES M2 (REQ-926, version 0.6.0), M3 (REQ-927, version 0.7.0), M4b (REQ-929, version 0.9.0) and M6 part 1
-  (REQ-931, version 0.10.0): the recipe, work order, batch record, batch movement and QC sample routes of
-  module `mes_core`, mounted by `Letflow.Routers.Modules` at `/api/v1/modules/mes_core`. A thin layer over
+  MES M2 (REQ-926, version 0.6.0), M3 (REQ-927, version 0.7.0), M4b (REQ-929, version 0.9.0), M6 part 1
+  (REQ-931, version 0.10.0) and M7 (REQ-932, version 0.12.0): the recipe, work order, batch record, batch
+  movement, QC sample and lot trace routes of module `mes_core`, mounted by `Letflow.Routers.Modules` at `/api/v1/modules/mes_core`. A thin layer over
   the writers of `Letflow.Modules.MesCore.Recipes`, `Letflow.Modules.MesCore.WorkOrders` and
   `Letflow.Modules.MesCore.Qc`, which are called unchanged.
 
@@ -28,6 +28,13 @@ defmodule Letflow.Modules.MesCore.Router do
   | `POST /samples/:sample_id/decide` (`decision`: `release`, `hold`, `reject`; optional `note`) | `MesQcManage` and `CatalogLotQuality` | `Qc.decide_lot/5` | 200 |
   | `GET /batches/:batch_id/samples` | `MesQcRead` | the batch's samples, each with its `lines` | 200 `items` |
   | `GET /samples/:sample_id` | `MesQcRead` | sample and its `lines` | 200 |
+  | `GET /trace/backward/:lot_id` | `MesTraceRead` and `StockRead` | `Trace.backward/3` | 200 `lot`, `chain` |
+  | `GET /trace/forward/:lot_id` | `MesTraceRead` and `StockRead` | `Trace.forward/3` | 200 `lot`, `movements` |
+
+  Trace (M7): a read of the stock ledger through `Letflow.Ledger.authorize/3` (the caller needs `StockRead`
+  too; a refusal of that authorization is the uniform 404, as the stock reads answer). No body, no
+  Idempotency-Key, no write; query parameters are ignored and the lot id is the path's. An unknown, foreign or
+  malformed lot is the uniform 404. No cursor and no limit on the movements (open item, plan section 13).
 
   QC (M6): `decide` sets the sample status AND the lot status of the batch (`release` to `released`, `hold`
   to `quarantine`, `reject` to `rejected`) through `CatalogItems.set_lot_quality/4` in one transaction, so a
@@ -80,6 +87,7 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Modules.MesCore.BatchMovements
   alias Letflow.Modules.MesCore.Qc
   alias Letflow.Modules.MesCore.Recipes
+  alias Letflow.Modules.MesCore.Trace
   alias Letflow.Modules.MesCore.WorkOrders
   alias Letflow.Modules.ReadApi
   alias Letflow.Modules.RouterKit
@@ -316,11 +324,29 @@ defmodule Letflow.Modules.MesCore.Router do
     end
   end
 
+  authz_get "/trace/backward/:lot_id", :MesTraceRead do
+    trace(conn, &Trace.backward/3)
+  end
+
+  authz_get "/trace/forward/:lot_id", :MesTraceRead do
+    trace(conn, &Trace.forward/3)
+  end
+
   authz_unmatched(:ordinary)
 
   # -- request plumbing ----------------------------------------------------------------------------
 
   defp prefix!(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
+
+  # The ledger read authorization decides first; its refusal and an unknown lot are the same 404.
+  defp trace(conn, fun) do
+    with {:ok, authorized} <- Letflow.Ledger.authorize(conn, "stock", :read),
+         {:ok, body} <- fun.(prefix!(conn), authorized, conn.path_params["lot_id"]) do
+      Response.ok(conn, body)
+    else
+      _ -> Response.not_found(conn)
+    end
+  end
 
   # The posting runs as the caller: the task completion needs the caller's own sign-in credential.
   defp with_credential(conn, opts),
