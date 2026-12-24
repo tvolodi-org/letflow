@@ -614,4 +614,15 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
       assert fallback_rows(ctx) == []
     end
   end
+
+  describe "standard_outdated?/2 (REQ-944 part 3)" do
+    test "L4 equal false, different true, unknown false, no starter false" do
+      {:ok, hex} = OFT.standard_version("da1")
+      refute OFT.standard_outdated?("da1", hex)
+      assert OFT.standard_outdated?("da1", String.duplicate("b", 64))
+      refute OFT.standard_outdated?("da1", "unknown")
+      refute OFT.standard_outdated?("nosuchform", String.duplicate("b", 64))
+      refute OFT.standard_outdated?("da1", nil)
+    end
+  end
 end
