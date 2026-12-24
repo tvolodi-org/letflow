@@ -263,6 +263,7 @@ function MasterDataImportPageInner() {
       eyebrow={intl.formatMessage({ id: 'import.eyebrow' })}
       title={title}
       lede={intl.formatMessage({ id: 'import.lede' })}
+      pageType="form"
       actions={actions}
     />
   )

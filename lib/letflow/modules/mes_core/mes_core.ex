@@ -42,6 +42,10 @@ defmodule Letflow.Modules.MesCore do
   M5 (REQ-930, no version bump): installing the module switches the stock setting `lot_hold_enabled`
   on once (`Letflow.Modules.MesCore.LotHold`), with one audit entry.
 
+  M6 part 1 (REQ-931, version 0.10.0): the routes that draw a QC sample, record a result line and read the
+  samples of a batch, with the permissions `MesQcRead` and `MesQcManage` (no `role_grants`). The decision
+  route and the lot write are the next slice.
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -69,7 +73,8 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.9.0",
+    version: "0.10.0",
+    # 0.10.0 (REQ-931 part 1, MES M6) adds MesQcRead, MesQcManage and the QC sample and result routes (class A: no type change).
     # 0.9.0 (REQ-929, MES M4b) adds the consume, produce and movement routes and the movement process (step-less: no type change).
     # 0.8.0 (REQ-928, MES M4a) adds the batch event ledger registration, its posting handler and MesBatchPost (step-less: no type change).
     # 0.7.0 (REQ-927, MES M3) adds the permissions MesWorkOrderRead and MesWorkOrderManage and the work order and batch record routes (class A: no type change).
@@ -83,7 +88,9 @@ defmodule Letflow.Modules.MesCore do
       :MesRecipeManage,
       :MesWorkOrderRead,
       :MesWorkOrderManage,
-      :MesBatchPost
+      :MesBatchPost,
+      :MesQcRead,
+      :MesQcManage
     ],
     role_grants: %{},
     required_roles: [],
@@ -103,7 +110,11 @@ defmodule Letflow.Modules.MesCore do
       {"POST", "/work-orders/:id/batches", :MesWorkOrderManage},
       {"POST", "/work-orders/:id/consume", :MesBatchPost},
       {"POST", "/work-orders/:id/produce", :MesBatchPost},
-      {"GET", "/work-orders/:id/batch-movements", :MesWorkOrderRead}
+      {"GET", "/work-orders/:id/batch-movements", :MesWorkOrderRead},
+      {"POST", "/batches/:batch_id/samples", :MesQcManage},
+      {"GET", "/batches/:batch_id/samples", :MesQcRead},
+      {"POST", "/samples/:sample_id/results", :MesQcManage},
+      {"GET", "/samples/:sample_id", :MesQcRead}
     ],
     manages_entity_types: [
       "mes_recipe",

@@ -237,16 +237,27 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
       for r <- ["stock", "assets"],
           do: File.read!("lib/letflow/modules/#{r}/router.ex")
 
-    calls =
-      Enum.flat_map(sources, fn src ->
-        Regex.scan(~r/FormPrint\.build(?:_marked)?\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/s, src)
-        |> Enum.map(&hd/1)
-      end)
+    calls = Enum.flat_map(sources, &router_calls/1)
 
     # stock: z3, z7, the plain act of the two-sided acts (T-4733), z1/z2/z5/z6, inv10/inv18;
     # assets: inv8, the plain act of the four asset acts (T-4734), da1/da3/da4, da2
     assert length(calls) == 9
     assert Enum.all?(calls, &(&1 =~ "tenant:"))
+  end
+
+  test "P14 every stock call site passes the actor of the print (REQ-943)" do
+    calls = router_calls(File.read!("lib/letflow/modules/stock/router.ex"))
+
+    # the five print call sites of the stock router: z3, z7, the plain act of the two-sided
+    # acts, z1/z2/z5/z6 and inv10/inv18 (the assets router is part 3 of REQ-943)
+    assert length(calls) == 5
+    assert Enum.all?(calls, &(&1 =~ "actor_id:"))
+  end
+
+  # The print calls of a router source: `FormPrint.build/5` and `FormPrint.build_marked/5`.
+  defp router_calls(source) do
+    Regex.scan(~r/FormPrint\.build(?:_marked)?\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/s, source)
+    |> Enum.map(&hd/1)
   end
 
   test "P10 active_for_print/3 returns the print shape only", ctx do

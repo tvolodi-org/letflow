@@ -70,7 +70,9 @@ the short allowlist of that test with a reason — a loanword that is written th
 | admin.user | User | Пользователь | Пайдаланушы |
 | admin.subscription | Subscription | Подписка | Жазылым |
 | admin.eventType | Event type | Тип события | Оқиға түрі |
+| admin.eventTypes | Event types | Типы событий | Оқиға түрлері |
 | admin.targetAddress | Target address | Адрес назначения | Тағу адресі |
+| admin.targetUrl | Target URL | URL назначения | Тағу URL |
 | admin.template | Template | Шаблон | Үлгі |
 | admin.layout | Layout | Макет | Беттесу |
 | admin.version | Version | Версия | Нұсқа |

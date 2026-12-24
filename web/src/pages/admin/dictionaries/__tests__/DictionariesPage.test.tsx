@@ -4,6 +4,8 @@
  * IDs: DI-P1 the four dictionaries and the values, DI-P2 system values are read-only, DI-P3 add a tenant value,
  * DI-P4 refusals (duplicate code, system value) under the field / in a banner, DI-P5 rename, hide and show,
  * DI-P6 the preview picker shows the new value, DI-P7 tenant isolation, DI-P8 route and menu entry, DI-P9 load error.
+ * T-5116 (GUI audit F14): DI-P10 the toolbar with the Add button stands above the table and the form opens there,
+ * DI-P11 the search over the values, DI-P12 a dictionary without a system value, DI-P13 the Russian texts.
  * Fake window.fetch; the real page, the real router and the real react-query.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -104,6 +106,11 @@ function renderPage() {
 async function openCountries() {
   fireEvent.click(await screen.findByTestId('dictionary-row-countries'))
 }
+/** Opens the add form with the button that sits above the table (T-5116). */
+async function openAddForm() {
+  fireEvent.click(await screen.findByTestId('dict-add-open'))
+  return screen.findByTestId('dict-add-form')
+}
 const writes = (m: string) => calls.filter((c) => c.method === m)
 
 describe('DI-P1 the dictionaries and their values', () => {
@@ -121,22 +128,28 @@ describe('DI-P1 the dictionaries and their values', () => {
 })
 
 describe('DI-P2 system values are read-only', () => {
-  it('has no rename and no hide on a system value, and says why', async () => {
+  it('has no rename and no hide on a system value, and says why once', async () => {
     renderPage()
     await openCountries()
     expect(await screen.findByTestId('dict-origin-KZ')).toHaveTextContent('System, read-only')
     expect(screen.queryByTestId('dict-edit-KZ')).toBeNull()
     expect(screen.queryByTestId('dict-toggle-KZ')).toBeNull()
-    expect(screen.getByTestId('dict-system-note-KZ')).toHaveTextContent('A system value cannot be changed')
+    // The rule is said ONCE, under the toolbar (T-5116): the caption of the row is gone.
+    expect(screen.queryByTestId('dict-system-note-KZ')).toBeNull()
+    expect(screen.getAllByTestId('dict-system-note')).toHaveLength(1)
+    expect(screen.getByTestId('dict-system-note')).toHaveTextContent('A system value cannot be changed')
     expect(screen.getByTestId('dict-edit-MY')).toBeInTheDocument()
   })
 })
 
 describe('DI-P3 add a tenant value', () => {
-  it('posts the code and the three names, shows the value and says it is added', async () => {
+  it('opens the form with the button and posts the code and the three names', async () => {
     renderPage()
     await openCountries()
-    fireEvent.change(await screen.findByTestId('dict-add-code'), { target: { value: 'NEW' } })
+    // The form is not on the screen until the button opens it (T-5116).
+    expect(screen.queryByTestId('dict-add-form')).toBeNull()
+    await openAddForm()
+    fireEvent.change(screen.getByTestId('dict-add-code'), { target: { value: 'NEW' } })
     fireEvent.change(screen.getByTestId('dict-add-name-kk'), { target: { value: 'Жаңа' } })
     fireEvent.change(screen.getByTestId('dict-add-name-ru'), { target: { value: 'Новая' } })
     fireEvent.change(screen.getByTestId('dict-add-name-en'), { target: { value: 'Newland' } })
@@ -147,7 +160,6 @@ describe('DI-P3 add a tenant value', () => {
     expect(await screen.findByTestId('dict-name-NEW')).toHaveTextContent('Newland')
     expect(screen.getByTestId('dict-origin-NEW')).toHaveTextContent('Your own')
     await waitFor(() => expect(getToastSnapshot()[0]?.message).toBe('The value is added.'))
-    expect((screen.getByTestId('dict-add-code') as HTMLInputElement).value).toBe('')
   })
 })
 
@@ -156,7 +168,8 @@ describe('DI-P4 refusals', () => {
     postReply = () => json(422, { type: 'about:blank', title: 'Unprocessable Entity', status: 422, detail: 'value_code_taken', field: 'code' })
     renderPage()
     await openCountries()
-    fireEvent.change(await screen.findByTestId('dict-add-code'), { target: { value: 'KZ' } })
+    await openAddForm()
+    fireEvent.change(screen.getByTestId('dict-add-code'), { target: { value: 'KZ' } })
     fireEvent.click(screen.getByTestId('dict-add-submit'))
     expect(await screen.findByText('This code is already used in the dictionary.')).toBeInTheDocument()
   })
@@ -173,7 +186,8 @@ describe('DI-P4 refusals', () => {
     postReply = () => json(403, { type: 'about:blank', title: 'Forbidden', status: 403 })
     renderPage()
     await openCountries()
-    fireEvent.change(await screen.findByTestId('dict-add-code'), { target: { value: 'ZZ' } })
+    await openAddForm()
+    fireEvent.change(screen.getByTestId('dict-add-code'), { target: { value: 'ZZ' } })
     fireEvent.click(screen.getByTestId('dict-add-submit'))
     expect(await screen.findByTestId('dict-add-error')).toHaveTextContent('You are not allowed to change dictionaries.')
   })
@@ -227,7 +241,8 @@ describe('DI-P6 the preview picker', () => {
   it('shows a value that was just added', async () => {
     renderPage()
     await openCountries()
-    fireEvent.change(await screen.findByTestId('dict-add-code'), { target: { value: 'NEW' } })
+    await openAddForm()
+    fireEvent.change(screen.getByTestId('dict-add-code'), { target: { value: 'NEW' } })
     for (const [l, v] of [['kk', 'Жаңа'], ['ru', 'Новая'], ['en', 'Newland']]) {
       fireEvent.change(screen.getByTestId(`dict-add-name-${l}`), { target: { value: v } })
     }
@@ -300,5 +315,118 @@ describe('DI-P9 load error', () => {
     await openCountries()
     expect(await screen.findByRole('button', { name: /retry/i })).toBeInTheDocument()
     expect(within(document.body).queryByTestId('dict-add-form')).toBeNull()
+  })
+})
+
+describe('DI-P10 the toolbar above the table (T-5116)', () => {
+  it('puts the Add button above the table and opens the form there', async () => {
+    renderPage()
+    await openCountries()
+    const button = await screen.findByTestId('dict-add-open')
+    const table = (await screen.findByTestId('dict-origin-KZ')).closest('table') as HTMLElement
+    // the button stands before the table in the document
+    expect(button.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // the form is not on the screen until the button opens it
+    expect(screen.queryByTestId('dict-add-form')).toBeNull()
+    await openAddForm()
+    const form = screen.getByTestId('dict-add-form')
+    expect(form.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // the focus goes to the first field of the form
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('dict-add-code')))
+  })
+
+  it('closes the form after a successful add', async () => {
+    renderPage()
+    await openCountries()
+    await openAddForm()
+    fireEvent.change(screen.getByTestId('dict-add-code'), { target: { value: 'NEW' } })
+    fireEvent.change(screen.getByTestId('dict-add-name-kk'), { target: { value: 'Жаңа' } })
+    fireEvent.change(screen.getByTestId('dict-add-name-ru'), { target: { value: 'Новая' } })
+    fireEvent.change(screen.getByTestId('dict-add-name-en'), { target: { value: 'Newland' } })
+    fireEvent.click(screen.getByTestId('dict-add-submit'))
+    await waitFor(() => expect(screen.queryByTestId('dict-add-form')).toBeNull())
+    expect(await screen.findByTestId('dict-name-NEW')).toHaveTextContent('Newland')
+  })
+
+  it('closes the form on Cancel and on Escape', async () => {
+    renderPage()
+    await openCountries()
+    await openAddForm()
+    fireEvent.click(screen.getByTestId('dict-add-cancel'))
+    expect(screen.queryByTestId('dict-add-form')).toBeNull()
+    await openAddForm()
+    fireEvent.keyDown(screen.getByTestId('dict-add-code'), { key: 'Escape' })
+    expect(screen.queryByTestId('dict-add-form')).toBeNull()
+  })
+})
+
+describe('DI-P11 the search over the values (T-5116)', () => {
+  it('finds a value by its code and by a name in each language', async () => {
+    renderPage()
+    await openCountries()
+    await screen.findByTestId('dict-name-MY')
+    const search = screen.getByTestId('dict-search')
+    // by the code, in any case
+    fireEvent.change(search, { target: { value: 'my' } })
+    expect(screen.getByTestId('dict-name-MY')).toBeInTheDocument()
+    expect(screen.queryByTestId('dict-name-KZ')).toBeNull()
+    // by a name in each language
+    for (const term of ['Mytown', 'Mytown ru', 'Mytown kk']) {
+      fireEvent.change(search, { target: { value: term } })
+      expect(screen.getByTestId('dict-name-MY')).toBeInTheDocument()
+      expect(screen.queryByTestId('dict-name-KZ')).toBeNull()
+    }
+  })
+
+  it('counts the rows it shows and keeps a hidden value searchable', async () => {
+    renderPage()
+    await openCountries()
+    await screen.findByTestId('dict-name-OLD')
+    fireEvent.change(screen.getByTestId('dict-search'), { target: { value: 'old' } })
+    // a hidden value stays searchable
+    expect(screen.getByTestId('dict-name-OLD')).toBeInTheDocument()
+    expect(screen.getByTestId('dict-search-count')).toHaveTextContent('1 of 3 values shown')
+  })
+
+  it('says that nothing was found and offers to clear the search', async () => {
+    renderPage()
+    await openCountries()
+    await screen.findByTestId('dict-name-KZ')
+    fireEvent.change(screen.getByTestId('dict-search'), { target: { value: 'zzz' } })
+    // The dictionary holds values: the table says that the SEARCH found nothing, not that the dictionary is empty.
+    expect(screen.getByText('Nothing found for this search.')).toBeInTheDocument()
+    expect(screen.queryByText('This dictionary has no values yet.')).toBeNull()
+    expect(screen.getByTestId('dict-search-clear')).toBeInTheDocument()
+    expect(screen.queryByTestId('dict-name-KZ')).toBeNull()
+    fireEvent.click(screen.getByTestId('dict-search-clear'))
+    expect((screen.getByTestId('dict-search') as HTMLInputElement).value).toBe('')
+    expect(screen.getByTestId('dict-name-KZ')).toBeInTheDocument()
+  })
+})
+
+describe('DI-P12 a dictionary without a system value (T-5116)', () => {
+  it('shows no caption about the system values', async () => {
+    values = [V('MY', 'Mytown', 'tenant')]
+    renderPage()
+    await openCountries()
+    expect(await screen.findByTestId('dict-name-MY')).toBeInTheDocument()
+    expect(screen.queryByTestId('dict-system-note')).toBeNull()
+  })
+})
+
+describe('DI-P13 the Russian texts (T-5116)', () => {
+  it('shows the toolbar, the count and the caption in Russian', async () => {
+    useUiLocaleStore.getState().setLocale('ru')
+    renderPage()
+    await openCountries()
+    expect(await screen.findByTestId('dict-search')).toBeInTheDocument()
+    expect(screen.getByLabelText('Поиск по значениям')).toBe(screen.getByTestId('dict-search'))
+    expect(screen.getByTestId('dict-search')).toHaveAttribute('placeholder', 'Код или название')
+    expect(screen.getByTestId('dict-add-open')).toHaveTextContent('Добавить значение')
+    await screen.findByTestId('dict-name-KZ')
+    expect(screen.getByTestId('dict-system-note')).toHaveTextContent('Системное значение изменить нельзя')
+    fireEvent.change(screen.getByTestId('dict-search'), { target: { value: 'my' } })
+    expect(screen.getByTestId('dict-search-count')).toHaveTextContent('Показано 1 из 3 значений')
+    useUiLocaleStore.getState().setLocale('en')
   })
 })

@@ -3,16 +3,26 @@ Code.require_file("count_print_probe.exs", __DIR__)
 
 defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
   @moduledoc """
-  T-1985 (0089 S3), design tests R1-R4: `GET /documents/:id/print?form=z2` prints from the company's
-  active template through the full `Letflow.Router` (real tokens, committed tenants). `async: false`.
+  T-1985 (0089 S3), design tests R1-R6: `GET /documents/:id/print?form=z2` prints from the company's
+  active template through the full `Letflow.Router` (real tokens, committed tenants). REQ-943: an
+  official form answers the two headers of the layout it carries and of the state of the company's
+  own copy, and a copy that no longer passes the check prints the standard layout and says so.
+  `async: false`.
   """
 
   use Letflow.DataCase, async: false
 
+  import Letflow.DocumentSqlFixture, only: [exec!: 2, table: 2]
+
   alias Letflow.CompanyTemplateFixture, as: C
+  alias Letflow.Documents.PrintHeaders
+  alias Letflow.Identity.TenantTimezone
+  alias Letflow.Modules.Stock.CountPaperworkSource
   alias Letflow.Modules.Stock.CountPrintTest.PdfProbe
   alias Letflow.StockDocsFixture, as: D
   alias Letflow.StockPostingFixture, as: P
+
+  @fallback "document.official_form_template_fallback"
 
   setup do
     ctx = P.setup!([:a, :b])
@@ -21,6 +31,21 @@ defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
 
   defp print(ctx, id, q, tok \\ nil),
     do: D.request(:get, "/documents/#{id}/print?#{q}", tok || ctx.tok_a)
+
+  defp get(ctx, path, tok \\ nil), do: D.request(:get, path, tok || ctx.tok_a)
+
+  defp header(conn, name), do: conn |> Plug.Conn.get_resp_header(name) |> List.first()
+
+  # The fallback rows of the tenant: the actor of the print and the copy it fell back from.
+  defp fallback_rows(ctx) do
+    %{rows: rows} =
+      exec!(
+        "SELECT actor_id::text, resource_id FROM #{table(ctx.schema, "audit_entries")} WHERE action = $1 ORDER BY timestamp, id",
+        [@fallback]
+      )
+
+    Enum.map(rows, fn [actor, id] -> {actor, id} end)
+  end
 
   defp issued(ctx, side \\ :a) do
     {tctx, m} = if side == :a, do: {ctx, ctx.ma}, else: {%{ctx | tok_a: ctx.tok_b}, ctx.mb}
@@ -50,6 +75,8 @@ defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
     assert text =~ C.marker()
     {:ok, item} = Letflow.Modules.CatalogItems.lookup(ctx.schema, ctx.ma.item)
     assert text =~ item["name"]
+    assert header(conn, PrintHeaders.layout_header()) == "own"
+    assert header(conn, PrintHeaders.own_header()) == "usable"
   end
 
   test "R2 the PDF stays the platform layout", ctx do
@@ -57,19 +84,40 @@ defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
     conn = print(ctx, issued(ctx)["id"], "form=z2&format=pdf&lang=ru")
     assert conn.status == 200
     refute Enum.join(PdfProbe.items(conn.resp_body), "\n") =~ C.marker()
+    assert header(conn, PrintHeaders.layout_header()) == "standard"
+    assert header(conn, PrintHeaders.own_header()) == "usable"
   end
 
-  test "R3 an outdated active template prints the standard layout; the PDF still prints", ctx do
+  test "R3 an outdated active template answers the standard bytes and the fallback headers; the audit keeps one row a day",
+       ctx do
     id = issued(ctx)["id"]
-    standard = print(ctx, id, "form=z2&format=docx&lang=ru")
-    assert standard.status == 200, standard.resp_body
+    no_copy = print(ctx, id, "form=z2&format=docx&lang=ru")
+    assert no_copy.status == 200, no_copy.resp_body
+    assert header(no_copy, PrintHeaders.layout_header()) == "standard"
+    assert header(no_copy, PrintHeaders.own_header()) == "none"
+    assert fallback_rows(ctx) == []
 
     C.outdated!(ctx.schema, ctx.a.tenant_id, "z2", "ru")
     conn = print(ctx, id, "form=z2&format=docx&lang=ru")
     assert conn.status == 200, conn.resp_body
-    assert conn.resp_body == standard.resp_body
+    assert conn.resp_body == no_copy.resp_body
     refute docx_text(conn) =~ C.marker()
-    assert print(ctx, id, "form=z2&format=pdf&lang=ru").status == 200
+    assert header(conn, PrintHeaders.layout_header()) == "standard-fallback"
+    assert header(conn, PrintHeaders.own_header()) == "outdated"
+
+    assert [{actor, _template}] = fallback_rows(ctx)
+    assert actor == conn.assigns.auth_context.user_id
+
+    # a second print on the same day adds no row
+    again = print(ctx, id, "form=z2&format=docx&lang=ru")
+    assert again.status == 200, again.resp_body
+    assert [{_actor, _template}] = fallback_rows(ctx)
+
+    # the PDF still prints; the copy is outdated but its bytes are never used
+    pdf = print(ctx, id, "form=z2&format=pdf&lang=ru")
+    assert pdf.status == 200, pdf.resp_body
+    assert header(pdf, PrintHeaders.layout_header()) == "standard"
+    assert header(pdf, PrintHeaders.own_header()) == "outdated"
   end
 
   test "R4 another tenant's template is not used", ctx do
@@ -78,5 +126,49 @@ defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
     conn = print(ctx, id, "form=z2&format=docx&lang=ru", ctx.tok_b)
     assert conn.status == 200, conn.resp_body
     refute docx_text(conn) =~ C.marker()
+  end
+
+  test "R5 a tenant with no own copy: the standard layout and no copy", ctx do
+    conn = print(ctx, issued(ctx)["id"], "form=z2&format=docx&lang=ru")
+    assert conn.status == 200, conn.resp_body
+    assert header(conn, PrintHeaders.layout_header()) == "standard"
+    assert header(conn, PrintHeaders.own_header()) == "none"
+
+    pdf = print(ctx, issued(ctx)["id"], "form=z2&format=pdf&lang=ru")
+    assert pdf.status == 200, pdf.resp_body
+    assert header(pdf, PrintHeaders.layout_header()) == "standard"
+    assert header(pdf, PrintHeaders.own_header()) == "none"
+    assert fallback_rows(ctx) == []
+  end
+
+  test "R6 the stock card and the stock sheet of an outdated copy answer the standard bytes and the fallback headers",
+       ctx do
+    receipt = P.issue!(ctx)
+    P.post_and_complete!(ctx, receipt["id"])
+
+    C.outdated!(ctx.schema, ctx.a.tenant_id, "z3", "ru")
+    C.outdated!(ctx.schema, ctx.a.tenant_id, "z7", "ru")
+
+    card =
+      get(
+        ctx,
+        "/stock-card/print?sku=#{ctx.ma.item}&location=#{ctx.ma.location}&format=docx&lang=ru"
+      )
+
+    assert card.status == 200, card.resp_body
+    assert header(card, PrintHeaders.layout_header()) == "standard-fallback"
+    assert header(card, PrintHeaders.own_header()) == "outdated"
+
+    {:ok, today} = TenantTimezone.today(CountPaperworkSource.zone(ctx.a.tenant_id))
+
+    sheet =
+      get(
+        ctx,
+        "/stock-sheet/print?location=#{ctx.ma.location}&from=#{Date.add(today, -2)}&to=#{today}&format=docx&lang=ru"
+      )
+
+    assert sheet.status == 200, sheet.resp_body
+    assert header(sheet, PrintHeaders.layout_header()) == "standard-fallback"
+    assert header(sheet, PrintHeaders.own_header()) == "outdated"
   end
 end

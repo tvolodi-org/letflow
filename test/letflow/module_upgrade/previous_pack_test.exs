@@ -52,7 +52,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     {"stock", "0.14.0", "stock_0_14_0.json", "0.31.0"},
     {"codes", "0.3.0", "codes_0_3_0.json", "0.7.0"},
     {"org", "0.2.0", "org_0_2_0.json", "0.3.0"},
-    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.9.0"},
+    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.10.0"},
     {"hr", "0.12.0", "hr_0_12_0.json", "0.13.0"}
   ]
 
@@ -66,7 +66,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     "org" => "0.3.0",
     "stock" => "0.31.0",
     "exam" => "0.1.0",
-    "mes_core" => "0.9.0",
+    "mes_core" => "0.10.0",
     "procurement" => "0.1.0",
     "maintenance" => "0.10.0",
     "hr" => "0.13.0"
@@ -219,7 +219,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   end
 
   @tag timeout: 180_000
-  test "P9 mes_core 0.1.0 (empty shell) -> 0.9.0: the recipe writers work after the upgrade",
+  test "P9 mes_core 0.1.0 (empty shell) -> 0.10.0: the recipe writers work after the upgrade",
        ctx do
     ensure_installed!(ctx.schema, "mes_core")
     _ = downgrade!(ctx.schema, "mes_core", "0.1.0", "mes_core_0_1_0.json")
@@ -227,7 +227,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     assert {:error, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
 
     report = upgrade!(ctx, "mes_core")
-    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.9.0"
+    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.10.0"
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_work_order", ctx.schema)
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_batch_record", ctx.schema)
@@ -263,7 +263,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   end
 
   @tag timeout: 180_000
-  test "REQ-928 AC6 mes_core 0.7.0 -> 0.9.0 keeps real records, adds the batch ledger storage and rolls back",
+  test "REQ-928 AC6 mes_core 0.7.0 -> 0.10.0 keeps real records, adds the batch ledger storage and rolls back",
        ctx do
     {:ok, _} =
       Letflow.Modules.Installs.install("mes_core", Ecto.UUID.generate(),
@@ -294,7 +294,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
     plan = post_json(ctx, "/api/v1/tenant/modules/mes_core/upgrade/plan", %{})
     report = Jason.decode!(plan.resp_body)
-    assert report["from_version"] == "0.7.0" and report["to_version"] == "0.9.0"
+    assert report["from_version"] == "0.7.0" and report["to_version"] == "0.10.0"
     assert report["steps"] == [] and report["data_steps"] == []
     assert report["missing_ledger_storage"] == ["mes_core:batch"]
 
@@ -302,7 +302,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     assert Letflow.Ledger.Storage.missing(ctx.schema, ["mes_core:batch"]) == []
 
     assert Repo.get_by!(TenantModule, [module_id: "mes_core"], prefix: ctx.schema).version ==
-             "0.9.0"
+             "0.10.0"
 
     assert mes_records(ctx.schema) == records
 
@@ -329,7 +329,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   end
 
   @tag timeout: 180_000
-  test "REQ-929 AC10 mes_core 0.8.0 -> 0.9.0 imports the movement process and adds no storage",
+  test "REQ-929 AC10 mes_core 0.8.0 -> 0.10.0 imports the movement process and adds no storage",
        ctx do
     {:ok, _} =
       Letflow.Modules.Installs.install("mes_core", Ecto.UUID.generate(),
@@ -341,13 +341,13 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
     plan = post_json(ctx, "/api/v1/tenant/modules/mes_core/upgrade/plan", %{})
     report = Jason.decode!(plan.resp_body)
-    assert report["from_version"] == "0.8.0" and report["to_version"] == "0.9.0"
+    assert report["from_version"] == "0.8.0" and report["to_version"] == "0.10.0"
     assert report["data_steps"] == [] and report["missing_ledger_storage"] == []
 
     upgrade!(ctx, "mes_core")
 
     assert Repo.get_by!(TenantModule, [module_id: "mes_core"], prefix: ctx.schema).version ==
-             "0.9.0"
+             "0.10.0"
 
     assert Repo.exists?(
              from(d in Letflow.Definitions.ProcessDefinition,

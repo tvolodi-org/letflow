@@ -8,6 +8,7 @@ import { CoreHelpLink } from '@/pages/help/CoreHelpLink'
 import { useAdminGroups, useAdminRoles, useCreateUserSignIn, useAdminUser, useDeactivateAdminUser, useSendPasswordResetInstructions, useUpdateAdminUser } from '@/hooks/useAdminUsers'
 import type { User } from '@/types/api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { classifyError, type RendererState } from '@/utils/classifyError'
@@ -81,11 +82,19 @@ export default function UserDetailPage() {
   const resetBlock = userQuery.data ? passwordResetBlock(userQuery.data) : null
   const storedEmail = userQuery.data?.email ?? ''
 
-  if (!access.isReady) return <AccessPending access={access} />
+  // T-5101: the type of the page is declared in EVERY state of the screen (this page has no header of its own).
+  if (!access.isReady)
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <AccessPending access={access} />
+      </>
+    )
 
   if (!isAllowed) {
     return (
       <div style={{ padding: '1.5rem' }}>
+        <PageTypeDeclaration type="form" />
         <h2>{um.detailTitle}</h2>
         <p>{um.noPermission}</p>
       </div>
@@ -94,6 +103,7 @@ export default function UserDetailPage() {
 
   return (
     <div style={{ padding: '1.5rem', maxWidth: 900 }}>
+      <PageTypeDeclaration type="form" />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
         <Button variant="ghost" size="sm" onClick={() => navigate('/admin/users')}>{um.back}</Button>
         <h2 style={{ margin: 0 }}>{um.detailTitle}</h2>
