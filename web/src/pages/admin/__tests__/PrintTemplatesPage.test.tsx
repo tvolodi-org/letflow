@@ -393,6 +393,22 @@ describe('T-5109 the Print templates screen speaks the UI language', () => {
     expectNoEnglish()
   })
 
+  it('kk: the editor says "жарамды JSON емес" and the save button is Kazakh', async () => {
+    useUiLocaleStore.getState().setLocaleTransient('kk')
+    renderPage()
+    await screen.findByTestId('override-row-o-draft')
+
+    // the word of "valid" is "жарамды" (the wording the platform already uses);
+    // "жаратыс" is not a word and the error was unreadable.
+    fireEvent.change(screen.getByTestId('editor-layout'), { target: { value: '{"blocks": [oops' } })
+    const error = screen.getByTestId('editor-json-error')
+    expect(error.textContent).toBe('Беттесу жарамды JSON емес')
+    expect(error.textContent).not.toContain('жаратыс')
+
+    // the word of Save stands mid-sentence in Kazakh, so it is written in lower case there
+    expect(screen.getByTestId('editor-save').textContent).toBe('Жаңа жоба ретінде сақтау')
+  })
+
   it('en unchanged', async () => {
     useUiLocaleStore.getState().setLocaleTransient('en')
     renderPage()

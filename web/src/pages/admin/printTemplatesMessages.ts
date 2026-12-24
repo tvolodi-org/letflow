@@ -37,7 +37,9 @@ export interface PrintTemplatesMessages {
   layoutNotJson: string
   /** The error of the layout field of the editor: the JSON is not an object. */
   layoutNotObject: string
-  /** The button of the editor. {save} is the glossary word of Save — the position of the word differs by language. */
+  /** The button of the editor. {save} is the glossary word of Save — the position of the word differs by
+   *  language. The kk cell is written in full: the word stands mid-sentence there, and Kazakh writes
+   *  such a word in lower case. */
   saveAsNewDraft: string
   /** The line above the preview. {size} is the size of the page. */
   previewPage: string
@@ -129,9 +131,9 @@ export const printTemplatesMessages: Record<UiLocale, PrintTemplatesMessages> = 
     errorGeneric: 'Бір нәрсе дұрыс болмады. Қайталап көріңіз.',
     errorNotFound: 'Табылмады',
     typeKeyRequired: 'Тип түіні міндетті',
-    layoutNotJson: 'Беттесу — жаратыс JSON емес',
+    layoutNotJson: 'Беттесу жарамды JSON емес',
     layoutNotObject: 'Беттесу JSON объекті болуы керек',
-    saveAsNewDraft: 'Жаңа жоба ретінде {save}',
+    saveAsNewDraft: 'Жаңа жоба ретінде сақтау',
     previewPage: 'Бет: {size}',
     previewUnsupportedBlock: 'Қолдаулы емес блок (индекс {index})',
     previewHiddenWhenEmpty: ' (бос болса жасырын)',

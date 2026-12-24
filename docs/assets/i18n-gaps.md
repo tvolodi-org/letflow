@@ -300,7 +300,12 @@ New `kk` texts for the native check: the `printTemplatesMessages.kk` table of th
   `Қосуды растау` (confirm activate), `Шығаруды растау` (confirm retire);
 - the errors of the screen: `Бір нәрсе дұрыс болмады. Қайталап көріңіз.`, `Табылмады`,
   `reason_code кіші әріптен басталуы керек және кіші әріптерден, цифрлардан немесе астын сызудан тұруы керек, ең көбі 64 таңба`;
-- the editor: `Тип түіні міндетті`, `Беттесу — жаратыс JSON емес`, `Беттесу JSON объекті болуы керек`,
-  and the save button `Жаңа жоба ретінде сақтау` (the word of Save is the glossary word `Сақтау`);
+- the editor: `Тип түіні міндетті`, `Беттесу жарамды JSON емес`, `Беттесу JSON объекті болуы керек`,
+  and the save button `Жаңа жоба ретінде сақтау` (the word of Save stands mid-sentence in Kazakh, so it
+  is written in lower case there; the `en` and `ru` cells take the glossary word `Save` / `Сохранить`);
 - the preview: `Бет: {size}`, `Қолдаулы емес блок (индекс {index})`, ` (бос болса жасырын)`,
   `Беттесуді көрсету мүмкін емес: blocks тізімі бар объект күтілді`.
+
+**For the native check (the same action is named two ways on the screen):** the row buttons say `Қосу`
+(activate) and `Шығару` (retire), while the column headers say `Кім белсендірді` (activated by) and
+`Қашан белсендірілді` (activated at) for the same action. The owner decides which word the screen keeps.
