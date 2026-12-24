@@ -1,5 +1,8 @@
 /** orgMessages — GH 3609 / REQ-669. Message catalog of the org screens, en/ru/kk (D-062), same id set in each.
- *  The locale resolver is the shared `@/i18n/resolveLocale`. */
+ *  The locale resolver is the shared `@/i18n/resolveLocale`.
+ *
+ *  The kk words of the empty states (REQ-959, design rule 25) are a machine draft, like the other kk words of
+ *  the tree: a native speaker checks them (the same note as navMessages.ts and uiMessages.ts). */
 
 import { resolveLocale } from '@/i18n/resolveLocale'
 
@@ -26,7 +29,6 @@ const en: Record<string, string> = {
   'org.common.cancel': 'Cancel',
   'org.common.retire': 'Retire',
   'org.common.actions': 'Actions',
-  'org.common.empty': 'Nothing found.',
   'org.common.dash': '-',
   'org.common.retireTitle': 'Retire this record?',
   'org.common.retireBody': 'Retire {name}? A retired record can no longer be used.',
@@ -40,6 +42,10 @@ const en: Record<string, string> = {
   'org.legal.new': 'New legal company',
   'org.sites.new': 'New site',
   'org.units.new': 'New unit',
+  // The title of the kind none of each list (REQ-959, design rule 25): the list on screen.
+  'org.legal.empty': 'No legal companies yet',
+  'org.sites.empty': 'No sites yet',
+  'org.units.empty': 'No org units yet',
   'org.common.close': 'Close panel',
   'org.common.codeHint': 'Set once, cannot be changed.',
   'org.common.pick': 'Nothing selected',
@@ -55,7 +61,6 @@ const en: Record<string, string> = {
   'org.common.created': 'Created',
   'org.common.retiredDone': 'Retired',
   'org.units.moved': 'Unit moved',
-  'org.common.emptyText': 'Create the first record and it will show here.',
   'org.units.parentHint': 'To change it, use Move: the whole branch moves with the unit.',
   'org.units.place': 'Place in the structure',
   'org.legal.bin': 'BIN',
@@ -106,9 +111,11 @@ const en: Record<string, string> = {
   'org.positions.lede': 'The posts of each org unit. A position belongs to one unit and cannot be moved.',
   'org.positions.create': 'Create position',
   'org.positions.new': 'New position',
+  'org.positions.empty': 'No positions yet',
   'org.employees.lede': 'The people of the org units: their unit, position and user account.',
   'org.employees.create': 'Create employee',
   'org.employees.new': 'New employee',
+  'org.employees.empty': 'No employees yet',
   'org.employees.transferred': 'Employee transferred',
   'org.employees.title': 'Employees',
   'org.positions.unit': 'Org unit',
@@ -132,7 +139,10 @@ const en: Record<string, string> = {
   'org.common.search': 'Search',
   'org.common.noMatch': 'Nothing found',
   'org.common.noMatchText': 'No record matches "{query}".',
+  // The unit filter of the positions and the employees emptied the list: the text names the unit.
+  'org.common.noMatchUnit': 'No record in "{unit}".',
   'org.common.clearSearch': 'Clear search',
+  'org.common.clearFilter': 'Clear filter',
   'org.error.position_in_use': 'The position is still held by active employees.',
   'org.error.position_not_in_unit': 'The position belongs to another org unit.',
   'org.error.position_inactive': 'The position is retired.',
@@ -159,7 +169,6 @@ const ru: Record<string, string> = {
   'org.common.cancel': 'Отмена',
   'org.common.retire': 'Вывести',
   'org.common.actions': 'Действия',
-  'org.common.empty': 'Ничего не найдено.',
   'org.common.dash': '-',
   'org.common.retireTitle': 'Вывести запись?',
   'org.common.retireBody': 'Вывести {name}? Выведенную запись больше нельзя использовать.',
@@ -173,6 +182,10 @@ const ru: Record<string, string> = {
   'org.legal.new': 'Новое юридическое лицо',
   'org.sites.new': 'Новая площадка',
   'org.units.new': 'Новая единица',
+  // The title of the kind none of each list (REQ-959, design rule 25): the list on screen.
+  'org.legal.empty': 'Юридических лиц пока нет',
+  'org.sites.empty': 'Площадок пока нет',
+  'org.units.empty': 'Подразделений пока нет',
   'org.common.close': 'Закрыть панель',
   'org.common.codeHint': 'Задаётся один раз, изменить нельзя.',
   'org.common.pick': 'Ничего не выбрано',
@@ -188,7 +201,6 @@ const ru: Record<string, string> = {
   'org.common.created': 'Создано',
   'org.common.retiredDone': 'Выведено',
   'org.units.moved': 'Единица перемещена',
-  'org.common.emptyText': 'Создайте первую запись, и она появится здесь.',
   'org.units.parentHint': 'Чтобы изменить, используйте «Переместить»: ветка перемещается целиком.',
   'org.units.place': 'Место в структуре',
   'org.legal.bin': 'БИН',
@@ -237,9 +249,11 @@ const ru: Record<string, string> = {
   'org.positions.lede': 'Должности каждой организационной единицы. Должность относится к одной единице и не переносится.',
   'org.positions.create': 'Создать должность',
   'org.positions.new': 'Новая должность',
+  'org.positions.empty': 'Должностей пока нет',
   'org.employees.lede': 'Сотрудники организационных единиц: единица, должность и учётная запись.',
   'org.employees.create': 'Создать сотрудника',
   'org.employees.new': 'Новый сотрудник',
+  'org.employees.empty': 'Сотрудников пока нет',
   'org.employees.transferred': 'Сотрудник переведён',
   'org.employees.title': 'Сотрудники',
   'org.positions.unit': 'Организационная единица',
@@ -263,7 +277,10 @@ const ru: Record<string, string> = {
   'org.common.search': 'Поиск',
   'org.common.noMatch': 'Ничего не найдено',
   'org.common.noMatchText': 'По запросу «{query}» записей нет.',
+  // The unit filter of the positions and the employees emptied the list: the text names the unit.
+  'org.common.noMatchUnit': 'В подразделении «{unit}» записей нет.',
   'org.common.clearSearch': 'Сбросить поиск',
+  'org.common.clearFilter': 'Сбросить фильтр',
   'org.error.position_in_use': 'Должность ещё занята действующими сотрудниками.',
   'org.error.position_not_in_unit': 'Должность относится к другой организационной единице.',
   'org.error.position_inactive': 'Должность выведена.',
@@ -290,7 +307,6 @@ const kk: Record<string, string> = {
   'org.common.cancel': 'Бас тарту',
   'org.common.retire': 'Шығару',
   'org.common.actions': 'Әрекеттер',
-  'org.common.empty': 'Ештеңе табылмады.',
   'org.common.dash': '-',
   'org.common.retireTitle': 'Жазбаны шығару керек пе?',
   'org.common.retireBody': '{name} жазбасын шығару керек пе? Шығарылған жазбаны енді пайдалану мүмкін емес.',
@@ -304,6 +320,11 @@ const kk: Record<string, string> = {
   'org.legal.new': 'Жаңа заңды тұлға',
   'org.sites.new': 'Жаңа алаң',
   'org.units.new': 'Жаңа бірлік',
+  // The title of the kind none of each list (REQ-959, design rule 25): the list on screen.
+  // The kk words are a machine draft (the note of this file).
+  'org.legal.empty': 'Заңды тұлғалар әзірге жоқ',
+  'org.sites.empty': 'Алаңдар әзірге жоқ',
+  'org.units.empty': 'Бөлімшелер әзірге жоқ',
   'org.common.close': 'Панельді жабу',
   'org.common.codeHint': 'Бір рет беріледі, өзгертуге болмайды.',
   'org.common.pick': 'Ештеңе таңдалмаған',
@@ -319,7 +340,6 @@ const kk: Record<string, string> = {
   'org.common.created': 'Жасалды',
   'org.common.retiredDone': 'Шығарылды',
   'org.units.moved': 'Бірлік көшірілді',
-  'org.common.emptyText': 'Алғашқы жазбаны жасаңыз, ол осында көрінеді.',
   'org.units.parentHint': 'Өзгерту үшін «Көшіру» әрекетін пайдаланыңыз: тармақ толығымен көшеді.',
   'org.units.place': 'Құрылымдағы орны',
   'org.legal.bin': 'БСН',
@@ -368,9 +388,11 @@ const kk: Record<string, string> = {
   'org.positions.lede': 'Әр ұйымдық бірліктің лауазымдары. Лауазым бір бірлікке тиесілі және ауыстырылмайды.',
   'org.positions.create': 'Лауазым жасау',
   'org.positions.new': 'Жаңа лауазым',
+  'org.positions.empty': 'Лауазымдар әзірге жоқ',
   'org.employees.lede': 'Ұйымдық бірліктердің қызметкерлері: бірлік, лауазым және тіркелгі.',
   'org.employees.create': 'Қызметкер жасау',
   'org.employees.new': 'Жаңа қызметкер',
+  'org.employees.empty': 'Қызметкерлер әзірге жоқ',
   'org.employees.transferred': 'Қызметкер ауыстырылды',
   'org.employees.title': 'Қызметкерлер',
   'org.positions.unit': 'Ұйымдық бірлік',
@@ -394,7 +416,10 @@ const kk: Record<string, string> = {
   'org.common.search': 'Іздеу',
   'org.common.noMatch': 'Ештеңе табылмады',
   'org.common.noMatchText': '«{query}» сұрауы бойынша жазба жоқ.',
+  // The unit filter of the positions and the employees emptied the list: the text names the unit.
+  'org.common.noMatchUnit': '«{unit}» бөлімшесінде жазба жоқ.',
   'org.common.clearSearch': 'Іздеуді тазалау',
+  'org.common.clearFilter': 'Сүзгіні тазалау',
   'org.error.position_in_use': 'Лауазымда әлі жұмыс істейтін қызметкерлер бар.',
   'org.error.position_not_in_unit': 'Лауазым басқа ұйымдық бірлікке тиесілі.',
   'org.error.position_inactive': 'Лауазым шығарылған.',
