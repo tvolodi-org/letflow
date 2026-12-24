@@ -152,7 +152,7 @@ After sign-in the app asks what the person may do: effective access (permissions
 
 ## BP-TENANT-ADMIN-03 -- Create and maintain a user of the company
 
-The administrator adds a person to the company, lists users, opens one, and changes the profile (name, e-mail and so on).
+The administrator adds a person to the company, lists users, opens one, and changes the profile (name, e-mail and so on). The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
@@ -583,7 +583,7 @@ The administrator creates, reads and revokes the tenant's stock-only shared acce
 
 ## BP-TENANT-ADMIN-16 -- Set company settings and appearance
 
-The administrator reads and changes the company settings (branding colours, language, formats). Unknown or out-of-scope keys are not stored; the rejection is audited.
+The administrator reads and changes the company settings (branding colours, language, formats). Unknown or out-of-scope keys are not stored; the rejection is audited. The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
@@ -676,7 +676,7 @@ The administrator exports the company's configuration (settings, module settings
 
 ## BP-TENANT-ADMIN-19 -- Install, set up, upgrade and remove modules and solutions
 
-The administrator installs a module or a solution (a set of modules, with a rationale), changes module settings, uninstalls and reactivates, plans and applies an upgrade, rolls back, and re-runs seeds. The upgrade is POST /api/v1/tenant/modules/:module_id/upgrade after POST .../upgrade/plan (there is no PUT on the module collection); the install is create-only. Walkthrough: test/uat/processes/BP-TENANT-ADMIN-19-install-and-upgrade-modules.json (module_installed fixture; install and upgrade plan refusals, storekeeper refused; no real upgrade, rollback or uninstall).
+The administrator installs a module or a solution (a set of modules, with a rationale), changes module settings, uninstalls and reactivates, plans and applies an upgrade, rolls back, and re-runs seeds. The upgrade is POST /api/v1/tenant/modules/:module_id/upgrade after POST .../upgrade/plan (there is no PUT on the module collection); the install is create-only. Walkthrough: test/uat/processes/BP-TENANT-ADMIN-19-install-and-upgrade-modules.json (module_installed fixture; install and upgrade plan refusals, storekeeper refused; no real upgrade, rollback or uninstall). The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
