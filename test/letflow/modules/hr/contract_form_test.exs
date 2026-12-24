@@ -256,9 +256,14 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
         ManagedTypes.owner_for!(Hr)
       )
 
+    docs_before = rows(a.schema_name, "hr_contract")
+    series_before = series_state(a.schema_name)
+
     conn = post(a, card, o, form(org, %{"work_place" => "Astana"}))
     assert conn.status == 422
     assert conn.resp_body =~ "contract_already_posted"
+    assert rows(a.schema_name, "hr_contract") == docs_before
+    assert series_state(a.schema_name) == series_before
     assert [%{fv: %{"work_place" => "Almaty"}}] = rows(a.schema_name, "hr_contract_register")
     assert length(audits(a.schema_name)) == 1
   end
@@ -280,6 +285,10 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
 
     assert [%{id: ^asg, fv: %{"from_date" => "2026-01-01"}}] =
              rows(a.schema_name, "hr_assignment")
+
+    # Handoff record: the dismissal order of this employee is NOT changed by this route (the open row
+    # still names its opening order, the register row names no assignment); dismissal.ex is untouched.
+    assert [%{fv: %{"opening_order_id" => _}}] = rows(a.schema_name, "hr_assignment")
   end
 
   test "C6 refusals write nothing", %{a: a, o: o} do
@@ -300,6 +309,8 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
     for body <- bad do
       conn = post(a, card, o, body)
       assert conn.status == 422, "#{inspect(body)} #{conn.resp_body}"
+      assert %{"reason" => "field_invalid", "field" => field} = named(conn)
+      assert is_binary(field) and field != "", inspect(body)
     end
 
     assert rows(a.schema_name, "hr_contract") == []
@@ -375,7 +386,7 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
     for key <- ~w(employee_id state number contract_id register_row_id source row_id) do
       conn = post(a, card, o, form(org, %{key => Ecto.UUID.generate()}))
       assert conn.status == 422, key
-      assert conn.resp_body =~ "field_not_allowed", key
+      assert %{"reason" => "field_not_allowed", "field" => ^key} = named(conn)
     end
 
     assert rows(a.schema_name, "hr_contract") == []
@@ -408,6 +419,110 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
     assert rows(a.schema_name, "hr_contract") == []
     assert post(a, card, o, form(org)).status == 201
     assert hr_call(a, :get, "/employees/#{card}/contracts", o).status == 200
+  end
+
+  test "C10b real pipeline: token roles, no credential, unknown module", %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = candidate!(a.schema_name, org)
+    path = "/api/v1/modules/hr/employees/#{card}/contracts"
+    body = form(org)
+
+    worker = add_user!(a.schema_name, ["TASK_WORKER"])
+    keeper = add_user!(a.schema_name, ["STOREKEEPER"])
+
+    # No credential: 401 on both routes.
+    assert real(a, :get, path, nil, nil).status == 401
+    assert real(a, :post, path, nil, body).status == 401
+
+    # A token whose role carries no grant: 403 on both routes (task worker, storekeeper).
+    grant!(a.schema_name, :TASK_WORKER, [], o)
+
+    for t <- [worker, keeper] do
+      assert real(a, :get, path, t, nil).status == 403
+      assert real(a, :post, path, t, body).status == 403
+    end
+
+    assert rows(a.schema_name, "hr_contract") == []
+
+    # The same task worker once the role carries the grant is let in.
+    grant!(a.schema_name, :TASK_WORKER, ["HrAccess"], o)
+    assert real(a, :get, path, worker, nil).status == 200
+    assert real(a, :post, path, worker, body).status == 201
+
+    # An unknown module mount answers 404 for the same shape of call.
+    unknown = "/api/v1/modules/no_such_module/employees/#{card}/contracts"
+    assert real(a, :get, unknown, worker, nil).status == 404
+    assert real(a, :post, unknown, worker, body).status == 404
+  end
+
+  test "C12 two concurrent first saves leave one document, one row, one assignment, one number",
+       %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = candidate!(a.schema_name, org)
+    parent = self()
+
+    results =
+      for _ <- 1..2 do
+        Task.async(fn ->
+          Ecto.Adapters.SQL.Sandbox.allow(Repo, parent, self())
+          post(a, card, o, form(org)).status
+        end)
+      end
+      |> Task.await_many(30_000)
+
+    assert Enum.sort(results) in [[200, 201], [201, 201]] or 201 in results
+    assert length(rows(a.schema_name, "hr_contract")) == 1
+    assert length(rows(a.schema_name, "hr_contract_register")) == 1
+    assert length(rows(a.schema_name, "hr_assignment")) == 1
+    assert body_of(hr_call(a, :get, "/employees/#{card}/contracts", o))["number"] == "01"
+  end
+
+  test "C13 a re-save keeps the probation-passed mark of a working card", %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = candidate!(a.schema_name, org)
+    assert post(a, card, o, form(org, @probation)).status == 201
+
+    c = card_fv(a.schema_name, card)
+
+    {:ok, _} =
+      Records.update_record(
+        %{
+          entity_type: "hr_employee_card",
+          record_id: card,
+          field_values:
+            c
+            |> Map.drop(~w(record_id entity_type))
+            |> Map.merge(%{"probation_passed_date" => "2026-05-01", "probation_passed_by" => o}),
+          actor_id: o,
+          idempotency_key: Ecto.UUID.generate()
+        },
+        a.schema_name,
+        ManagedTypes.owner_for!(Hr)
+      )
+
+    # A changed probation end, then no probation at all: the mark stays both times.
+    assert post(a, card, o, form(org, %{@probation | "probation_to" => "2026-07-01"})).status ==
+             200
+
+    c = card_fv(a.schema_name, card)
+    assert c["probation_end_date"] == "2026-07-01"
+    assert c["probation_passed_date"] == "2026-05-01"
+    assert c["probation_passed_by"] == o
+
+    assert post(a, card, o, form(org)).status == 200
+    c = card_fv(a.schema_name, card)
+    refute Map.get(c, "probation_end_date")
+    assert c["probation_passed_date"] == "2026-05-01"
+    assert c["probation_passed_by"] == o
+  end
+
+  test "C14 work_place is compared as typed: '05' to '5' is a change", %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = candidate!(a.schema_name, org)
+    assert post(a, card, o, form(org, %{"work_place" => "05"})).status == 201
+    assert post(a, card, o, form(org, %{"work_place" => "5"})).status == 200
+    assert [%{fv: %{"work_place" => "5"}}] = rows(a.schema_name, "hr_contract_register")
+    assert length(audits(a.schema_name)) == 2
   end
 
   test "C11 the read: empty, then the saved contract; it writes nothing", %{a: a, o: o} do
@@ -546,6 +661,35 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4441-trace")
     |> HrRouter.call(@hr_opts)
+  end
+
+  defp named(conn), do: Jason.decode!(conn.resp_body)
+
+  defp series_state(schema) do
+    Repo.query!(~s(SELECT * FROM "#{schema}".number_sequence_numbers ORDER BY 1)).rows
+  rescue
+    _ -> :no_table
+  end
+
+  defp add_user!(schema, roles) do
+    user = user!(schema)
+
+    {:ok, %{plaintext: t}} =
+      Letflow.Identity.create_token(user.id, %{roles: roles, expires_at: nil}, prefix: schema)
+
+    t
+  end
+
+  defp real(t, method, path, token, body) do
+    c =
+      if body,
+        do: Plug.Test.conn(method, path, Jason.encode!(body)),
+        else: Plug.Test.conn(method, path)
+
+    c = put_req_header(c, "content-type", "application/json")
+    c = put_req_header(c, "x-tenant-slug", t.tenant.slug)
+    c = if token, do: put_req_header(c, "authorization", "Bearer " <> token), else: c
+    Letflow.Router.call(c, Letflow.Router.init([]))
   end
 
   defp body_of(conn), do: Jason.decode!(conn.resp_body)

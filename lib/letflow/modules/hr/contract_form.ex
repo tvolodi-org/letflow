@@ -60,11 +60,26 @@ defmodule Letflow.Modules.Hr.ContractForm do
   @spec save(String.t(), term(), term(), Ecto.UUID.t()) ::
           {:ok, map(), :created | :updated} | {:error, term()}
   def save(prefix, card_id, body, actor) when is_binary(prefix) do
+    case Ecto.UUID.cast(card_id) do
+      {:ok, id} ->
+        Cards.with_card_lock(prefix, id, fn -> save_locked(prefix, id, body, actor) end)
+
+      :error ->
+        {:error, :not_found}
+    end
+  end
+
+  def save(_prefix, _card_id, _body, _actor), do: {:error, :not_found}
+
+  # The card lock serialises two saves of one card (a double click, a retry); the contract row is
+  # locked FOR UPDATE too, so a save cannot interleave with `Hiring.approve_contract/3`.
+  defp save_locked(prefix, card_id, body, actor) do
     Repo.transaction(fn ->
       with {:ok, card} <- ReadApi.lookup(prefix, card_id, [@card]),
            :ok <- Cards.check_writable(card),
            {:ok, attrs} <- check_keys(body),
            {:ok, cid} <- Hiring.save_contract(prefix, card["record_id"], attrs, actor),
+           :ok <- lock_contract(prefix, cid),
            {:ok, contract} <- ReadApi.lookup(prefix, cid, [@contract]),
            {:ok, row_id, outcome, changed} <- write_register(prefix, contract, actor),
            {:ok, assign_id} <- write_assignment(prefix, card["record_id"], contract, actor),
@@ -93,7 +108,12 @@ defmodule Letflow.Modules.Hr.ContractForm do
     end
   end
 
-  def save(_prefix, _card_id, _body, _actor), do: {:error, :not_found}
+  defp lock_contract(prefix, record_id) do
+    q =
+      from(r in Latest, where: r.record_id == ^record_id, lock: "FOR UPDATE", select: r.record_id)
+
+    if Repo.one(q, prefix: prefix), do: :ok, else: {:error, :not_found}
+  end
 
   # -- the body ---------------------------------------------------------------------------------
 
@@ -177,22 +197,24 @@ defmodule Letflow.Modules.Hr.ContractForm do
     old = if Map.get(old, "source") == "card", do: old, else: Map.put(old, "source", "card")
 
     (@dates ++ @terms ++ ["source"])
-    |> Enum.filter(&(norm(Map.get(old, &1)) != norm(Map.get(new, &1))))
+    |> Enum.filter(&(norm(&1, Map.get(old, &1)) != norm(&1, Map.get(new, &1))))
     |> Enum.sort()
   end
 
-  defp norm(nil), do: nil
-  defp norm(""), do: nil
-  defp norm(v) when is_number(v), do: v |> to_string() |> Decimal.new() |> Decimal.normalize()
+  # Only an amount (salary) and a count of months compare as numbers; any other text compares as typed.
+  @numeric ~w(salary probation_months)
 
-  defp norm(v) when is_binary(v) do
-    case Decimal.parse(v) do
+  defp norm(_key, nil), do: nil
+  defp norm(_key, ""), do: nil
+
+  defp norm(key, v) when key in @numeric and (is_binary(v) or is_number(v)) do
+    case v |> to_string() |> Decimal.parse() do
       {d, ""} -> Decimal.normalize(d)
       _ -> v
     end
   end
 
-  defp norm(v), do: v
+  defp norm(_key, v), do: v
 
   # -- the assignment row -----------------------------------------------------------------------
 
@@ -255,14 +277,33 @@ defmodule Letflow.Modules.Hr.ContractForm do
 
   # -- the card ---------------------------------------------------------------------------------
 
+  # The status and the end date of the probation follow the contract. A card that is already working
+  # keeps its "passed" mark (who confirmed the probation and when): only a candidate becoming
+  # `working` goes through the hiring's own status write.
   defp write_card(prefix, card, contract, actor) do
-    status = if card["status"] == "candidate", do: "working", else: card["status"]
     probation_end = contract["probation_to"]
 
-    if status == card["status"] and card["probation_end_date"] == probation_end do
-      :ok
-    else
-      with {:ok, _} <- Hiring.set_status(prefix, card, status, probation_end, actor), do: :ok
+    cond do
+      card["status"] == "candidate" ->
+        with {:ok, _} <- Hiring.set_status(prefix, card, "working", probation_end, actor), do: :ok
+
+      card["probation_end_date"] == probation_end ->
+        :ok
+
+      true ->
+        fv = Map.drop(card, ~w(record_id entity_type probation_end_date))
+        fv = if probation_end, do: Map.put(fv, "probation_end_date", probation_end), else: fv
+
+        attrs = %{
+          entity_type: @card,
+          record_id: card["record_id"],
+          field_values: fv,
+          actor_id: actor,
+          idempotency_key: Ecto.UUID.generate()
+        }
+
+        # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+        with {:ok, _} <- Records.update_record(attrs, prefix, owner()), do: :ok
     end
   end
 

@@ -109,6 +109,41 @@ defmodule Letflow.Modules.Hr.RegistersTest do
     end
   end
 
+  test "T4b a row written with terms answers each term under its own key", %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+    contract = contract!(a.schema_name, card, org)
+
+    put!(a.schema_name, "hr_contract_register", %{
+      "contract_id" => contract,
+      "contract_date" => "2026-04-01",
+      "employee_id" => card,
+      "kind" => "open_ended",
+      "start_date" => "2026-04-15",
+      "state" => "valid",
+      "position_id" => org["position"]["record_id"],
+      "unit_id" => org["unit"]["record_id"],
+      "salary" => 200_000,
+      "probation_months" => 3,
+      "probation_from" => "2026-04-15",
+      "probation_to" => "2026-07-15",
+      "work_place" => "Astana",
+      "source" => "card"
+    })
+
+    items = hr_call(a, :get, "/registers/contracts", o) |> body_of() |> Map.fetch!("items")
+    row = Enum.find(items, &(&1["contract_date"] == "2026-04-01"))
+
+    assert row["position_id"] == org["position"]["record_id"]
+    assert row["unit_id"] == org["unit"]["record_id"]
+    assert to_string(row["salary"]) =~ "200000"
+    assert row["probation_months"] == 3
+    assert row["probation_from"] == "2026-04-15"
+    assert row["probation_to"] == "2026-07-15"
+    assert row["work_place"] == "Astana"
+    assert row["source"] == "card"
+  end
+
   # T3 (REQ-941 part 1): a row opened from the card has no opening order.
   test "T3 an assignment row with no opening order is accepted and read", %{a: a, o: o} do
     org = org!(a.schema_name)

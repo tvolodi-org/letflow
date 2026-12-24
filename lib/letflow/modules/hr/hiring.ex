@@ -230,20 +230,20 @@ defmodule Letflow.Modules.Hr.Hiring do
     keys = Enum.uniq(Map.keys(stored) ++ Map.keys(values))
 
     Enum.all?(keys, fn key ->
-      norm_value(Map.get(stored, key)) == norm_value(Map.get(values, key))
+      norm_value(key, Map.get(stored, key)) == norm_value(key, Map.get(values, key))
     end)
   end
 
-  defp norm_value(v) when is_number(v), do: Decimal.new("#{v}") |> Decimal.normalize()
-
-  defp norm_value(v) when is_binary(v) do
-    case Decimal.parse(v) do
+  # Only the amount and the count of months compare as numbers; any other text compares as typed.
+  defp norm_value(key, v)
+       when key in ~w(salary probation_months) and (is_number(v) or is_binary(v)) do
+    case v |> to_string() |> Decimal.parse() do
       {d, ""} -> Decimal.normalize(d)
       _ -> v
     end
   end
 
-  defp norm_value(v), do: v
+  defp norm_value(_key, v), do: v
 
   @doc """
   Approves the labour contract `id` and posts it to the contract register (T-4836, the gap analysis

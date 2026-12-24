@@ -149,7 +149,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Ok |
   |---|---|
-  | `GET /employees/:id/contracts` and `POST /employees/:id/contracts` (REQ-941 part 2: the contract form of the card) | 200 the contract, its register number and state and its assignment row (GET writes nothing); POST 201 when the register row is created, 200 otherwise; 404 for any id that is not a card of this tenant; 422 `field_invalid`, `field_not_allowed`, `card_read_only`, `contract_already_posted`, `already_working` |
+  | `GET /employees/:id/contracts` and `POST /employees/:id/contracts` (REQ-941 part 2: the contract form of the card) | 200 the contract, its register number and state and its assignment row (GET writes nothing); POST 201 when the register row is created, 200 otherwise; 404 for any id that is not a card of this tenant; 422 `field_invalid`, `field_not_allowed`, `card_read_only`, `contract_already_posted` (the 422 of a field names it in `field`) |
   | `POST /contracts/:id/approve` | 200 a summary of the contract with its `number`, one row posted to the contract register; 404 for any id that is not a contract of this tenant; 422 `contract_already_approved` |
 
   T-4441 (H3 B10) adds the two registers of the hiring, all `:HrAccess`; they are read-only
@@ -800,9 +800,20 @@ defmodule Letflow.Modules.Hr.Router do
            conn.body_params,
            conn.assigns.auth_context.user_id
          ) do
-      {:ok, summary, :created} -> Response.created(conn, summary)
-      {:ok, summary, :updated} -> Response.ok(conn, summary)
-      {:error, reason} -> order_error(conn, reason)
+      {:ok, summary, :created} ->
+        Response.created(conn, summary)
+
+      {:ok, summary, :updated} ->
+        Response.ok(conn, summary)
+
+      {:error, {:field_invalid, key}} ->
+        RouterKit.unprocessable(conn, "field_invalid", %{"field" => key})
+
+      {:error, {:field_not_allowed, key}} ->
+        RouterKit.unprocessable(conn, "field_not_allowed", %{"field" => key})
+
+      {:error, reason} ->
+        order_error(conn, reason)
     end
   end
 
