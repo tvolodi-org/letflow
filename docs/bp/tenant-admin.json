@@ -510,6 +510,7 @@
       "removing the flag of the last interactive tenant-wide administrator is refused with 409 when enforcement is on"
     ],
     "scenario": null,
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-07-service-principal-ui.json (the user screen of a throw-away tenant of the run: the administrator opens the screen of an account of the company and flags it as a service principal through the product's own route - the screen carries no control for the flag - and the audit log of the company shows the entry of the flag ('service_principal.flagged' for that account); the flag is then cleared through the same route and the audit log shows the entry of the clearing ('service_principal.unflagged') beside it)",
     "status": "implemented"
   },
   {
@@ -1227,6 +1228,7 @@
       "oversize or wrong-signature files are refused (scenario tenant-admin-41)"
     ],
     "scenario": null,
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-17-company-logo-ui.json (the appearance screen of a throw-away tenant of the run: the administrator attaches a generated png to the drop zone of the company logo and presses 'Upload logo' - the screen says 'Logo uploaded.' and clears the file - then attaches it again and presses it a second time, so the second upload replaces the first one; the public read of the logo, the web configuration and the configuration the mobile app reads carry the logo of the company; the administrator presses 'Remove logo', confirms the dialog that names what it does and the screen says 'Logo removed.', and the public read answers the ordinary not-found. LIMIT, named: the write path is behind the release flag tenant_logo_upload_enabled, false in every environment, so the steps that need it carry blocked_by and are not run on an installation without the flag)",
     "status": "implemented"
   },
   {

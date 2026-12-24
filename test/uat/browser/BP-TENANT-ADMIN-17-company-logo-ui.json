@@ -1,0 +1,155 @@
+{
+  "id": "BP-TENANT-ADMIN-17-company-logo-ui", "bp_entry": "BP-TENANT-ADMIN-17", "mode": "browser", "language": "en",
+  "viewport": "1440x900",
+  "description": "Row BP-TENANT-ADMIN-17 of the tenant-admin map, in the browser: the administrator of a throw-away TEST-type company of the run stores the company logo, replaces it and removes it. THE SCREEN IS THE PROOF OF EVERY STEP: the section of the logo on the appearance screen (the route admin/appearance) shows the drop zone that takes the image, the file that was chosen (its own name), the hint that is there while no file is chosen ('Choose a logo file first.') and the two actions of the section ('Upload logo' and 'Remove logo'); the upload is answered by the toast of the screen ('Logo uploaded.') and the file of the screen is cleared, so the hint of the empty drop zone is back; the removal is asked for in a short dialog that names what it does ('Remove the company logo?' / 'The company logo is removed from this company.') and is answered by the toast of the screen ('Logo removed.'). THE STATE THAT WAS STORED is read from the server as well, in both directions: the public read of the logo (GET /api/tenant-config/logo?slug=) answers the stored image while the logo is there and the ordinary not-found once it is removed, the web configuration of the company (GET /api/tenant-config) and the configuration the mobile app reads (GET /api/mobile/tenant-config, the third task of the row) carry the logo in their branding block. THE FILE OF THE RUN IS A GENERATED IMAGE, NOT A FILE OF THE REPOSITORY: the driver builds the bytes of the kind png-logo (web/tests/e2e/uat-browser/uploads.ts) - a 32x32 PNG whose signature the write path checks - and the step carries no file of its own. THE COMPANY OF THE RUN: the file runs in TWO ways. (1) ON ITS OWN: it registers its own throw-away TEST-type company through the platform's own form (the recipe 9.0 of docs/bp/uat-browser-scenario-format.md), signs its first administrator in through the identity provider (the invitation mail of the QA Mailpit carries the one-time password) and purges the company at the end. (2) AS A MEMBER OF A BLOCK: it takes the company of the block - the setup file of the block hands over tenant_slug, hostname_suffix, tenant_admin_username, tenant_admin_password and director_username through UAT_BROWSER_INPUT_* - and registers no company of its own and purges none (the teardown file of the block does). THE SWITCH between the two is the block's own input director_username: a run of a block carries it (the setup file of the block hands its personas over), a run on its own carries nothing and the file's own default (an empty text) says so; the steps that only make sense in one of the two are skipped (skip_if), never failed. Nothing of a real person is in the run: the addresses are made up (uat-tmp-<run>@gmail.com for the administrator) and nothing of it stays: the logo and the company go with the purge at the end. LIMIT (named, not hidden): the logo write path is behind the release flag tenant_logo_upload_enabled, which is false in every environment (config/config.exs:237) and that no deployment file of the product turns on, so on QA both routes of the row answer the ordinary not-found and the walk cannot prove the row there. THE STEPS THAT NEED THE FLAG CARRY blocked_by WITH THAT REASON: the driver does not run them, so a run on an installation without the flag reports them as blocked and not as a failure of the product - the same rule the product's own API scenario of the feature uses (test/uat/processes/SEC-TENANT-ADMIN-01-upload-refusals.json, whose two logo steps carry the same marker). THE LIMIT OF THE MAIL: the file needs the QA Mailpit for the invitation mail of the first administrator of the company of the run (recipe 9.0), and it needs NO login of a created user (the setting LETFLOW_REALM_USERS_ENABLED is off on QA): the administrator of the run is the first administrator of its own company, and the walk needs no second person. The file names no catalogue: the labels of the platform form (web/src/pages/tasks/taskMessages.ts), of the identity provider (its own) and of the appearance screen (web/src/pages/admin/companyConfigMessages.ts) come from three different catalogues, and rule 4 of the format page checks one file.",
+  "inputs": ["slug", "tenant_slug", "hostname_suffix", "tenant_admin_username", "tenant_admin_password", "director_username"],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "tenant_slug": "${slug}",
+    "tenant_admin_username": "${slug}@gmail.com",
+    "tenant_admin_password": "Uat-${run_id}-Admin1!",
+    "director_username": ""
+  },
+  "actors": {
+    "tenant_admin": {"login": "blank", "base": "https://${tenant_slug}.${hostname_suffix}"}
+  },
+  "steps": [
+    {
+      "id": "U1", "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields. THE COMPANY OF THE RUN: the file makes a company of its own (director_username is empty, the default of the file); when it runs as a member of a block, the setup of the block made the company already (it hands director_username over) and this step is SKIPPED.",
+      "ui": [{"open": "menu:Register tenant"}, {"expect_visible": "Slug"}, {"expect_visible": "Administrator e-mail"}], "wait_s": 60,
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U2", "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [{"fill": {"Slug": "${slug}"}}, {"fill": {"Name": "UAT logo ${slug}"}}, {"fill": {"Hostname": "${slug}.${hostname_suffix}"}}, {"fill": {"Administrator e-mail": "${tenant_admin_username}"}}, {"fill": {"Tenant type": "test"}}, {"fill": {"Invitation language": "en"}}, {"screenshot": "form-filled"}],
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U3", "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [{"click": "Complete"}, {"expect_text": "Task completed"}, {"expect_not_text": "The action failed"}], "wait_s": 90,
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U4", "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": {"api": "GET", "path": "/api/v1/tenants/${slug}"}, "expect": {"status": 200}, "save": {"realm": "$.idp_realm_id"},
+      "poll": {"every_s": 5, "for_s": 150},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U5", "actor": "admin",
+      "says": "The invitation mail of the first administrator of the company of the run arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {"to": "${tenant_admin_username}", "subject": "Your workspace account", "save": {"first_password": "^Temporary password: (.+)$"}},
+      "poll": {"every_s": 5, "for_s": 150},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U6", "actor": "tenant_admin",
+      "says": "The administrator opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it. The one-time password of the mail is the password here: a company of a run signs in for the first time.",
+      "wait_s": 60,
+      "ui": [{"open": "/"}, {"fill": {"Username or email": "${tenant_admin_username}"}}, {"fill": {"Password": "${first_password}"}}, {"record_text": "the sign-in page of the identity provider"}, {"click": "Sign In"}],
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U7", "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The password of the run is generated from the run id, so it is never the same twice. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "wait_s": 60,
+      "ui": [{"expect_visible": "Update password"}, {"fill": {"New Password": "${tenant_admin_password}"}}, {"fill": {"Confirm password": "${tenant_admin_password}"}}, {"record_text": "the password-change page of the identity provider"}, {"click": "Submit"}],
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U8", "actor": "tenant_admin",
+      "says": "THE BLOCK: the administrator of the company of the block signs in with the credentials the setup of the block handed over (its password is already the final one, so the identity provider asks for no new password). This step runs only when the file is a member of a block - that is, when the block hands director_username over; the file that makes a company of its own (director_username empty) signs in at U6 and U7 and skips this step.",
+      "wait_s": 60,
+      "ui": [{"open": "/"}, {"expect_visible": "Username or email"}, {"fill": {"Username or email": "${tenant_admin_username}"}}, {"fill": {"Password": "${tenant_admin_password}"}}, {"record_text": "the sign-in page of the identity provider"}, {"click": "Sign In"}],
+      "skip_if": {"var": "director_username", "equals": ""}
+    },
+    {
+      "id": "U9", "actor": "tenant_admin",
+      "says": "THE SCREEN OF THE ROW: the administrator opens the appearance screen (the route admin/appearance) and finds the section of the company logo on it: the title of the section ('Company logo'), the line that says what the logo may be ('PNG, JPEG or WebP, up to 512 KB. Replacing the logo overwrites the current one.'), the drop zone that takes the image ('Drop a logo image here'), the hint that is there while no file is chosen ('Choose a logo file first.') and the two actions of the section ('Upload logo', which is refused while no file is chosen, and 'Remove logo'). The words of the screen are kept as text, so the run carries what the person saw.",
+      "wait_s": 60,
+      "ui": [{"open": "/admin/appearance"}, {"expect_visible": "Appearance"}, {"expect_visible": "Company logo"}, {"expect_visible": "PNG, JPEG or WebP, up to 512 KB. Replacing the logo overwrites the current one."}, {"expect_visible": "Drop a logo image here"}, {"expect_visible": "Choose a logo file first."}, {"expect_visible": "Upload logo"}, {"expect_visible": "Remove logo"}, {"record_text": "the appearance screen of the company"}, {"screenshot": "logo-section"}]
+    },
+    {
+      "id": "U10", "actor": "tenant_admin",
+      "says": "THE FILE OF THE RUN: the administrator attaches the image of the run to the drop zone. The bytes are GENERATED by the driver from the kind png-logo (the file name the browser sees is logo.png) - a 32x32 PNG whose signature the write path of the logo checks, so the file is never a file of the repository and never the picture of a person. The screen shows the file that was chosen (its own name), and the hint of the empty drop zone is gone: a file IS chosen.",
+      "wait_s": 60,
+      "ui": [{"upload": {"Drop a logo image here": {"name": "logo.png", "from": "generated:png-logo"}}}, {"expect_visible": "logo.png"}, {"expect_not_text": "Choose a logo file first."}, {"screenshot": "file-chosen"}]
+    },
+    {
+      "id": "U11", "actor": "tenant_admin",
+      "says": "THE UPLOAD: the administrator presses 'Upload logo'. The screen answers with the toast of the run ('Logo uploaded.') and clears the file of the drop zone, so the hint of the empty drop zone is back; no refusal of the screen is there (neither the message of a company without the logo nor the generic failure of the section). The server checks the type, the size and the signature of the bytes before it stores them, so a file that is not an image is refused by the server and not by the screen.",
+      "wait_s": 60,
+      "ui": [{"click": "Upload logo"}, {"expect_text": "Logo uploaded."}, {"expect_visible": "Choose a logo file first."}, {"expect_not_text": "There is no company logo to remove, or the company logo is not enabled on this installation."}, {"expect_not_text": "Could not change the logo."}, {"screenshot": "logo-uploaded"}],
+      "blocked_by": "ENVIRONMENT: the logo write path is behind the release flag tenant_logo_upload_enabled, false in every environment (config/config.exs:237) and turned on by no deployment file of the product; with the flag off the route answers the ordinary not-found. The owner of the QA deployment decides when to switch it on; until then this step is not run and the run reports it as blocked, not as a failure of the product (the same marker as the two logo steps of test/uat/processes/SEC-TENANT-ADMIN-01-upload-refusals.json)."
+    },
+    {
+      "id": "U12", "actor": "tenant_admin",
+      "says": "THE STATE THAT WAS STORED: the public read of the logo (GET /api/tenant-config/logo) answers the stored image of the company of the run - the bytes are served, so the logo is really there and not only reported by the screen. The company is named by its slug, which is the slug of the company of the run (the block's slug when the file runs as a member of a block).",
+      "wait_s": 30,
+      "do": {"api": "GET", "path": "/api/tenant-config/logo?slug=${tenant_slug}"}, "expect": {"status": 200},
+      "blocked_by": "ENVIRONMENT: the public read of the logo answers the ordinary not-found with the flag off (the same flag as U11: tenant_logo_upload_enabled, false in every environment, config/config.exs:237)."
+    },
+    {
+      "id": "U13", "actor": "tenant_admin",
+      "says": "THE WEB CONFIGURATION: the configuration the browser reads before it signs in (GET /api/tenant-config, which resolves the company by ?realm= - the value of that parameter is the slug of the company) carries the logo of the company in its branding block. The step SAVES that path, so the run fails when the branding block carries no logo at all (a missing field is a red of the step, not a silent one).",
+      "wait_s": 30,
+      "do": {"api": "GET", "path": "/api/tenant-config?realm=${tenant_slug}"}, "expect": {"status": 200},
+      "save": {"web_logo_path": "$.branding.logo_url"},
+      "blocked_by": "ENVIRONMENT: the branding block of the configuration carries the path of the logo only with the flag on (the same flag as U11: tenant_logo_upload_enabled, false in every environment, config/config.exs:237)."
+    },
+    {
+      "id": "U14", "actor": "tenant_admin",
+      "says": "THE MOBILE CONFIGURATION (the third task of the row): the configuration the mobile app reads (GET /api/mobile/tenant-config) carries the logo of the company in its branding block as well. The step SAVES that path, so the run fails when the branding block carries no logo at all.",
+      "wait_s": 30,
+      "do": {"api": "GET", "path": "/api/mobile/tenant-config?slug=${tenant_slug}"}, "expect": {"status": 200},
+      "save": {"mobile_logo_path": "$.branding.logo_url"},
+      "blocked_by": "ENVIRONMENT: the branding block of the mobile configuration carries the path of the logo only with the flag on (the same flag as U11: tenant_logo_upload_enabled, false in every environment, config/config.exs:237)."
+    },
+    {
+      "id": "U15", "actor": "tenant_admin",
+      "says": "THE REPLACEMENT (the row says the administrator replaces the logo): the administrator attaches the image of the run again and presses 'Upload logo' a second time. The screen clears the file of the drop zone again (the hint of the empty drop zone is back), so the second upload was accepted, and no refusal of the screen is there. The company keeps ONE logo: the second upload replaced the first one and did not add a second (the public read of the logo answers one image, U12).",
+      "wait_s": 60,
+      "ui": [{"upload": {"Drop a logo image here": {"name": "logo.png", "from": "generated:png-logo"}}}, {"click": "Upload logo"}, {"expect_visible": "Choose a logo file first."}, {"expect_not_text": "There is no company logo to remove, or the company logo is not enabled on this installation."}, {"expect_not_text": "Could not change the logo."}, {"screenshot": "logo-replaced"}],
+      "blocked_by": "ENVIRONMENT: the logo write path is behind the release flag tenant_logo_upload_enabled, false in every environment (config/config.exs:237) and turned on by no deployment file of the product; with the flag off the route answers the ordinary not-found (the same marker as the two logo steps of test/uat/processes/SEC-TENANT-ADMIN-01-upload-refusals.json)."
+    },
+    {
+      "id": "U16", "actor": "tenant_admin",
+      "says": "THE REMOVAL: the administrator presses 'Remove logo' and the screen asks before it removes anything, in a short dialog that names what it does ('Remove the company logo?' and 'The company logo is removed from this company.'). The button of the section is found by its own text, because the dialog is not open yet.",
+      "wait_s": 30,
+      "ui": [{"click": "Remove logo"}, {"expect_visible": "Remove the company logo?"}, {"expect_visible": "The company logo is removed from this company."}, {"screenshot": "remove-dialog"}],
+      "blocked_by": "ENVIRONMENT: the logo write path is behind the release flag tenant_logo_upload_enabled, false in every environment (config/config.exs:237); with the flag off the route answers the ordinary not-found (the same marker as the two logo steps of test/uat/processes/SEC-TENANT-ADMIN-01-upload-refusals.json)."
+    },
+    {
+      "id": "U17", "actor": "tenant_admin",
+      "says": "The administrator confirms the removal. THE BUTTON OF THE DIALOG IS FOUND BY ITS TEST ID, because the text 'Remove logo' is on the screen twice then: the action of the section and the action of the dialog that is open. The screen answers with the toast of the run ('Logo removed.') and the dialog is closed (its title is not on the screen any more).",
+      "wait_s": 60,
+      "ui": [{"click": {"id": "confirm-dialog-confirm"}}, {"expect_text": "Logo removed."}, {"expect_not_text": "Remove the company logo?"}, {"screenshot": "logo-removed"}],
+      "blocked_by": "ENVIRONMENT: the logo write path is behind the release flag tenant_logo_upload_enabled, false in every environment (config/config.exs:237); with the flag off the route answers the ordinary not-found (the same marker as the two logo steps of test/uat/processes/SEC-TENANT-ADMIN-01-upload-refusals.json)."
+    },
+    {
+      "id": "U18", "actor": "tenant_admin",
+      "says": "THE STATE THAT WAS STORED, once more and in the other direction: the public read of the logo (GET /api/tenant-config/logo) answers the ordinary not-found now, so the logo of the company is really gone and not only reported as removed by the screen.",
+      "wait_s": 30,
+      "do": {"api": "GET", "path": "/api/tenant-config/logo?slug=${tenant_slug}"}, "expect": {"status": 404},
+      "blocked_by": "ENVIRONMENT: the public read of the logo answers the ordinary not-found with the flag off as well (the same flag as U11: tenant_logo_upload_enabled, false in every environment, config/config.exs:237), so this step cannot tell the two apart on an installation without the flag."
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1", "actor": "admin",
+      "says": "Deactivate the throw-away tenant. The file purges the company only when it made it itself (director_username empty): the company of a block is purged by the teardown of the block.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {}}, "expect": {"status": 200},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "c2", "actor": "admin",
+      "says": "Purge it: the logo and the account go with it. A TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {}}, "expect": {"status": 200},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    }
+  ]
+}

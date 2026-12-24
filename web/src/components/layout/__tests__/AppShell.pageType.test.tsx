@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /** T-5100: the page type is declared by the page (design rule 16), and the shell takes the width
- *  of its column from the declaration. Until every page declares one, the legacy list of the
- *  fluid paths decides — the result of today, so no screen changes its width. */
+ *  of its column from the declaration. T-5103: the declaration beats the default of the shell —
+ *  a page that declares nothing is `data` (the wide column), and the list of the fluid paths that
+ *  decided the width of an undeclared page is gone. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -75,14 +76,14 @@ const main = () => screen.getByRole('main')
 
 // The first test pays the cold import of the whole AppShell, which passes the 5 s default on a loaded host.
 describe('T-5100 the page type of a page sets the width of the column', { timeout: 30_000 }, () => {
-  it('the declaration of the page beats the legacy list of the fluid paths', async () => {
+  it('the declaration of the page beats the default of the shell', async () => {
     const { PageTypeDeclaration } = await import('../pageType')
     await renderAt('/admin/stock/movements', <PageTypeDeclaration type="form" />)
     expect(main()).toHaveClass('lf-content')
     expect(main()).not.toHaveClass('lf-content--fluid')
   })
 
-  it('a data page off the list fills the window', async () => {
+  it('a page that declares `data` fills the window', async () => {
     const { PageTypeDeclaration } = await import('../pageType')
     await renderAt('/instances', <PageTypeDeclaration type="data" />)
     expect(main()).toHaveClass('lf-content--fluid')
@@ -96,13 +97,13 @@ describe('T-5100 the page type of a page sets the width of the column', { timeou
     expect(main()).not.toHaveClass('lf-content--fluid')
   })
 
-  it('a page that declares nothing keeps the result of today on both kinds of path', async () => {
+  it('no declaration is data on every path', async () => {
     await renderAt('/admin/stock/movements', <div>page</div>)
     expect(main()).toHaveClass('lf-content--fluid')
     cleanup()
     await renderAt('/instances', <div>page</div>)
-    expect(main()).toHaveClass('lf-content')
-    expect(main()).not.toHaveClass('lf-content--fluid')
+    expect(main()).toHaveClass('lf-content--fluid')
+    expect(main()).not.toHaveClass('lf-content--reading')
   })
 
   it('a page header declares the type of its page', async () => {
@@ -118,12 +119,11 @@ describe('T-5100 the page type of a page sets the width of the column', { timeou
       { path: '/instances', element: <Link to="/admin/stock/movements">go</Link> },
       { path: '/admin/stock/movements', element: <PageTypeDeclaration type="form" /> },
     ])
-    // The legacy rule of '/instances' is `form`: the capped column.
-    expect(main()).toHaveClass('lf-content')
-    expect(main()).not.toHaveClass('lf-content--fluid')
+    // The default of the shell: '/instances' declares nothing, so the column is the wide one.
+    expect(main()).toHaveClass('lf-content--fluid')
     await userEvent.click(screen.getByRole('link', { name: 'go' }))
-    // The page that is mounting declares `form` at a path the legacy list calls fluid: the
-    // declaration wins, so the shell does not reset the value on the path change.
+    // The page that is mounting declares `form`: the declaration wins over the default of the
+    // shell, so the shell does not reset the value on the path change.
     expect(main()).toHaveClass('lf-content')
     expect(main()).not.toHaveClass('lf-content--fluid')
   })
@@ -144,7 +144,7 @@ describe('T-5100 the page type of a page sets the width of the column', { timeou
     ])
     expect(main()).toHaveClass('lf-content--reading')
     await userEvent.click(screen.getByRole('link', { name: 'go' }))
-    // The legacy rule of the path takes over again: a fluid path is `data`.
+    // The default of the shell takes over again: a page that declares nothing is `data`.
     expect(main()).toHaveClass('lf-content--fluid')
     expect(main()).not.toHaveClass('lf-content--reading')
   })

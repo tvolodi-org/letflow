@@ -42,9 +42,9 @@ defmodule Letflow.Modules.MesCore do
   M5 (REQ-930, no version bump): installing the module switches the stock setting `lot_hold_enabled`
   on once (`Letflow.Modules.MesCore.LotHold`), with one audit entry.
 
-  M6 part 1 (REQ-931, version 0.10.0): the routes that draw a QC sample, record a result line and read the
+  M6 (REQ-931, version 0.11.0): the routes that draw a QC sample, record a result line and read the
   samples of a batch, with the permissions `MesQcRead` and `MesQcManage` (no `role_grants`). The decision
-  route and the lot write are the next slice.
+  route (`POST /samples/:sample_id/decide`, `MesQcManage` and `CatalogLotQuality`) writes the sample and the lot status.
 
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
@@ -73,7 +73,8 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.10.0",
+    version: "0.11.0",
+    # 0.11.0 (REQ-931 part 2, MES M6) adds the decide route (MesQcManage and CatalogLotQuality; class A: no type change).
     # 0.10.0 (REQ-931 part 1, MES M6) adds MesQcRead, MesQcManage and the QC sample and result routes (class A: no type change).
     # 0.9.0 (REQ-929, MES M4b) adds the consume, produce and movement routes and the movement process (step-less: no type change).
     # 0.8.0 (REQ-928, MES M4a) adds the batch event ledger registration, its posting handler and MesBatchPost (step-less: no type change).
@@ -114,6 +115,7 @@ defmodule Letflow.Modules.MesCore do
       {"POST", "/batches/:batch_id/samples", :MesQcManage},
       {"GET", "/batches/:batch_id/samples", :MesQcRead},
       {"POST", "/samples/:sample_id/results", :MesQcManage},
+      {"POST", "/samples/:sample_id/decide", :MesQcManage},
       {"GET", "/samples/:sample_id", :MesQcRead}
     ],
     manages_entity_types: [
