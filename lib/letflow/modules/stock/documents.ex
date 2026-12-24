@@ -307,6 +307,8 @@ defmodule Letflow.Modules.Stock.Documents do
   # `separation_of_duties` and the count simply stays pending. A refusal of the approval itself (stale,
   # frozen place, balance in other rows, negative book...) cancels the issued count, as at the old address,
   # and is answered as the same closed code the approval gives; nothing stays pending.
+  # With an approval route on the module (T-5067) the engine refuses the system's completion before any
+  # write (`approval_route_interactive_only`): the count stays pending for the stages of the route.
   defp self_approve_count(prefix, id, actor, :ok, :oidc) do
     if ApprovalRules.four_eyes_off?(prefix, @quick_count_definition, @quick_count_approve) do
       case Posting.self_approve_count(prefix, id, actor) do
@@ -317,6 +319,10 @@ defmodule Letflow.Modules.Stock.Documents do
           :ok
 
         {:error, :separation_of_duties} ->
+          :ok
+
+        # T-5067: a route is set for the module: the count waits for its stages.
+        {:error, :approval_route_interactive_only} ->
           :ok
 
         {:error, reason} ->
