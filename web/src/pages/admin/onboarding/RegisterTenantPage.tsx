@@ -9,6 +9,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAccess, AccessPending } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import {
   submitOnboarding,
   OnboardingApiError,
@@ -199,9 +200,21 @@ export default function RegisterTenantPage() {
   }, [form])
 
   // Role guard — after all hooks
-  if (!access.isReady) return <AccessPending access={access} />
+  // T-5101: the type of the page is declared in EVERY state of the screen (this page has no header of its own).
+  if (!access.isReady)
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <AccessPending access={access} />
+      </>
+    )
   if (!access.canManageTenants) {
-    return <Navigate to="/instances" replace />
+    return (
+      <>
+        <PageTypeDeclaration type="form" />
+        <Navigate to="/instances" replace />
+      </>
+    )
   }
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
@@ -251,6 +264,7 @@ export default function RegisterTenantPage() {
 
   return (
     <div style={{ padding: '1.5rem', maxWidth: '680px' }}>
+      <PageTypeDeclaration type="form" />
       <h2 style={{ margin: '0 0 1.5rem 0' }}>Register Tenant</h2>
 
       {apiError && (
