@@ -11,8 +11,10 @@
  *  because the list of the server gives the card ids of the order and the short names live on the
  *  register row of the series (a later row joins them). A draft has no number yet: its cell is empty.
  *
- *  "Print empty form" in the header gives the empty form of each kind that has a print form (format and
- *  language).
+ *  "Print empty form" in the header gives the empty form of each kind that has a print form: the menu
+ *  lists the NAMES of the ten forms (REQ-938, the shared print action) and choosing a name opens the
+ *  shared preview dialog -- the preview of the form in the chosen language, save PDF, save Word and
+ *  print.
  */
 import { useEffect, useState } from 'react'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
@@ -27,6 +29,7 @@ import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { PrintAction } from '@/components/ui/PrintPreviewDialog'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
@@ -34,13 +37,13 @@ import { Tabs } from '@/components/ui/Tabs'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { parseFilename } from '@/lib/parseFilename'
-import { getUiLocale } from '@/i18n/uiLocaleStore'
+import { getUiLocale, useUiLocale } from '@/i18n/uiLocaleStore'
 import { hrApi, type HrOrder } from './hr.api'
 import { HrNewOrderMenu } from './HrNewOrderMenu'
 import HrOrderPage from './HrOrderPage'
 import { HrIntlProvider } from './hrMessages'
-import { HrPrintMenu } from './HrPrintMenu'
-import { EMPTY_PRINT_FORMS, printErrorId } from './hrPrint'
+import { printErrorId } from './hrPrint'
+import { emptyOrderPrintDocuments } from './hrPrintDocuments'
 
 /** The series of the register (design 6): the tab of each series, Л/С, К and П. */
 const SERIES = ['ls', 'k', 'p']
@@ -105,7 +108,12 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
     retry: false,
   })
 
-  const pdf = usePdfDownload(parseFilename)
+  /** The language of the interface: the preview of the empty form opens in it when the form has it
+   *  (the HR print routes know Russian and Kazakh only). */
+  const locale = useUiLocale()
+  /** The refusal of a print of an empty form (BP-HR-21): the shared dialog shows the message id of the
+   *  module in its own banner. */
+  const [printError, setPrintError] = useState<string | null>(null)
 
   /** The ready filter "Waiting for signature" (T-4699): the approved and printed orders, oldest first. */
   const orders: HrOrder[] =
@@ -190,24 +198,13 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
               >
                 {t('hr.orders.printRegister')}
               </Button>
-              <HrPrintMenu
+              <PrintAction
                 label={t('hr.print.empty')}
                 testId="hr-orders-print-empty"
-                groups={EMPTY_PRINT_FORMS.map(({ id, kind, type }) => ({
-                  id,
-                  title: type ? `${t(`hr.orders.kind.${kind}`)}: ${t(`hr.dismissal.type.${type}`)}` : t(`hr.orders.kind.${kind}`),
-                }))}
-                busy={pdf.busyKey !== null}
-                onPick={(id, format, lang) => {
-                  const form = EMPTY_PRINT_FORMS.find((f) => f.id === id)
-                  if (!form) return
-                  void pdf.run(
-                    `${id}-${format}-${lang}`,
-                    () => hrApi.printEmptyOrder(form.kind, format, lang, form.type),
-                    `${[form.kind, form.type].filter(Boolean).join('_')}_empty.${format}`,
-                    printErrorId,
-                  )
-                }}
+                documents={emptyOrderPrintDocuments(t)}
+                defaultLocale={locale}
+                errorId={printError ?? undefined}
+                onError={err => setPrintError(printErrorId(err))}
               />
               <HrNewOrderMenu onDraft={startNew} />
             </>
@@ -215,7 +212,6 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
         }
       />
       {register.error !== null && <Banner tone="danger">{t(register.error)}</Banner>}
-      {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
       <QueryStateBoundary state={forbidden ? 'permission-denied' : 'success'}>
         <ListDetail
           screen="hr.orders"

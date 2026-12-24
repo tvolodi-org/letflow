@@ -46,6 +46,13 @@ describe('ThemeToggle', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
   })
 
+  it('T-5104 (F4): the button is a ghost button (it stands on the night background of the side menu)', () => {
+    render(<ThemeToggle locale="en" />)
+    const btn = screen.getByTestId('theme-toggle')
+    expect(btn).toHaveClass('lf-btn--ghost')
+    expect(btn).not.toHaveClass('lf-btn--secondary')
+  })
+
   it('has an accessible name in English, Russian and Kazakh', () => {
     for (const locale of ['en', 'ru', 'kk'] as const) {
       render(<ThemeToggle locale={locale} />)

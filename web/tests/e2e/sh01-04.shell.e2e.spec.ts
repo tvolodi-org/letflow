@@ -224,10 +224,11 @@ test.describe('SH-04 — Active user indicator', () => {
 
     const rolesEl = page.getByTestId('user-roles')
     await expect(rolesEl).toBeVisible()
-    await expect(rolesEl).toContainText('PLATFORM_ADMIN')
+    // T-5104 (F6): the footer names the role in the language of the reader, not as the server's id.
+    await expect(rolesEl).toContainText('Platform administrator')
 
     await shot(page, 'SH04-02-user-roles')
-    // VERDICT: Screen shows "PLATFORM_ADMIN" in data-testid=user-roles after login
+    // VERDICT: Screen shows "Platform administrator" in data-testid=user-roles after login
   })
 
   test('TC-SH04-03: logout triggers Keycloak end-session redirect', async ({ page, request }) => {

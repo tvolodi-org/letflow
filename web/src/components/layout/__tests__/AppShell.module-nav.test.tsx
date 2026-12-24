@@ -135,6 +135,12 @@ describe('AppShell installed-module nav', () => {
     expect(screen.getByRole('link', { name: 'Sample' })).toHaveAttribute('href', '/sample')
   })
 
+  it('F3 (T-5104): a module entry with no icon of its own keeps its letter glyph', async () => {
+    await renderAppShellAs('candidate', [{ module_id: 'sample', version: '1.0.0' }])
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Sample' })).toBeInTheDocument())
+    expect(screen.getByRole('link', { name: 'Sample' }).querySelector('[data-testid="nav-glyph"]')?.textContent).toBe('S')
+  })
+
   it('hides a module nav item when the tenant has not installed it', async () => {
     await renderAppShellAs('candidate', [])
     await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())

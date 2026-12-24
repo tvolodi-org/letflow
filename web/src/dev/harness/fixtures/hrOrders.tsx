@@ -692,7 +692,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
     routes: [listRoute(ORDERS), refusedEmptyRoute, orderRoute, settingsRoute],
     render: () =>
       page(
-        <ClickTestIds ids={['hr-orders-print-empty', 'hr-orders-print-empty-bonus-pdf-ru']}>
+        <ClickTestIds ids={['hr-orders-print-empty', 'hr-orders-print-empty-bonus']}>
           <HrOrdersPage />
         </ClickTestIds>,
       ),

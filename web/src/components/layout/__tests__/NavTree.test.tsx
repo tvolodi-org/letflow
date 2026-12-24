@@ -231,6 +231,17 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
     expect(screen.getByRole('link', { name: 'Instances' }).closest('.lf-sidenav__children')).toBeNull()
   })
 
+  it('F3 (T-5104): a nested entry carries no letter glyph, a top-level entry keeps it', async () => {
+    getMenu.mockResolvedValue(ANSWER)
+    await renderShell()
+    fireEvent.click(await findBranch('Warehouse'))
+    fireEvent.click(screen.getByRole('button', { name: 'Reports' }))
+    // The stock entries stand under the groups of the module: no icon of their own, so no letter either.
+    expect(screen.getByRole('link', { name: 'Balances' }).querySelector('[data-testid="nav-glyph"]')).toBeNull()
+    // A top-level entry without an icon of its own keeps its letter.
+    expect(screen.getByRole('link', { name: 'Dictionaries' }).querySelector('[data-testid="nav-glyph"]')?.textContent).toBe('D')
+  })
+
   it('R1.9: the collapsed icon rail shows the items as icons, without groups', async () => {
     shell.collapsed = true
     getMenu.mockResolvedValue(ANSWER)
@@ -238,6 +249,8 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
     await screen.findByRole('link', { name: 'Balances' })
     expect(document.querySelectorAll('.lf-sidenav__branch')).toHaveLength(0)
     expect(stockLinks()).toHaveLength(6)
+    // F3 (T-5104): the rail draws no groups, so the entries keep their letter and stay distinguishable.
+    expect(screen.getByRole('link', { name: 'Balances' }).querySelector('[data-testid="nav-glyph"]')?.textContent).toBe('B')
   })
 
   it('a failed answer draws no module item and no group (T-4711: the web keeps no list of its own)', async () => {
