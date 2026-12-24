@@ -14,7 +14,7 @@
  *  Invented people only (D-261). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -170,6 +170,47 @@ describe('B10 the print of the documents of the card', () => {
     )
     expect(await screen.findByTestId('hr-employee-card-print-preview')).toBeInTheDocument()
   })
+
+  it.each([
+    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty', `${EMPLOYEES_PATH}/print-empty`],
+    [
+      'the card of the employee',
+      '/admin/hr/employees/card-1',
+      'hr-employee-card-print',
+      `${EMPLOYEES_PATH}/card-1/print`,
+    ],
+  ])(
+    'AC3: the Kazakh of the dialog is the language of the preview and of the Word file (%s)',
+    async (_what, at, testId, path) => {
+      fakeServer()
+      clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
+        printAnswer(params.form, params.format),
+      )
+      renderPage(at)
+      await screen.findByText('Invented Employee Testovich')
+
+      fireEvent.click(screen.getByTestId(testId))
+      fireEvent.click(screen.getByTestId(`${testId}-hr_contract`))
+
+      // The dialog opens in the language of the interface (English) and the HR documents have no
+      // English: the select of the dialog offers Russian and Kazakh, and the choice is the language
+      // of the read.
+      const dialog = await screen.findByTestId(`${testId}-dialog`)
+      const select = within(dialog).getByLabelText('Language') as HTMLSelectElement
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(['ru', 'kk'])
+      fireEvent.change(select, { target: { value: 'kk' } })
+
+      await waitFor(() =>
+        expect(clientMock.getBlob).toHaveBeenCalledWith(path, { form: 'hr_contract', format: 'pdf', lang: 'kk' }),
+      )
+
+      fireEvent.click(await screen.findByTestId(`${testId}-save-word`))
+      await waitFor(() =>
+        expect(clientMock.getBlob).toHaveBeenCalledWith(path, { form: 'hr_contract', format: 'docx', lang: 'kk' }),
+      )
+      await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(expect.anything(), 'hr_contract.docx'))
+    },
+  )
 
   it('AC3: the empty print of the list is read in the language of the document too', async () => {
     fakeServer()
