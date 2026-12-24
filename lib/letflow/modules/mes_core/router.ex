@@ -25,11 +25,17 @@ defmodule Letflow.Modules.MesCore.Router do
   | `GET /work-orders/:id/batch-movements` | `MesWorkOrderRead` | `BatchMovements.movements/3` | 200 `items` |
   | `POST /batches/:batch_id/samples` (no body field) | `MesQcManage` | `Qc.draw_sample/4` | 201 |
   | `POST /samples/:sample_id/results` (`parameter`, `value`, optional `limit_min`, `limit_max`, `unit`) | `MesQcManage` | `Qc.add_result/4` | 201 |
+  | `POST /samples/:sample_id/decide` (`decision`: `release`, `hold`, `reject`; optional `note`) | `MesQcManage` and `CatalogLotQuality` | `Qc.decide_lot/5` | 200 |
   | `GET /batches/:batch_id/samples` | `MesQcRead` | the batch's samples, each with its `lines` | 200 `items` |
   | `GET /samples/:sample_id` | `MesQcRead` | sample and its `lines` | 200 |
 
-  QC (M6 part 1): no route decides a sample or writes a lot. `sample_no`, `status`, `drawn_by`, `line_no`
-  and `in_limits` are set by the writer only. 409: `order_not_sampleable`, `sample_decided`. 422:
+  QC (M6): `decide` sets the sample status AND the lot status of the batch (`release` to `released`, `hold`
+  to `quarantine`, `reject` to `rejected`) through `CatalogItems.set_lot_quality/4` in one transaction, so a
+  refused lot move leaves the sample as it was. The caller needs `CatalogLotQuality` as well (checked
+  with the tenant role overlay before any write: 403 `not permitted`, nothing written). 404: no lot of the
+  batch (`lot_not_found`). 409 also: `no_results`, `results_out_of_limits`, `transition_not_allowed`. 422:
+  `decision_invalid` (field `decision`), `note_invalid` (field `note`). `sample_no`, `status`, `drawn_by`,
+  `line_no` and `in_limits` are set by the writer only. 409: `order_not_sampleable`, `sample_decided`. 422:
   `parameter_invalid`, `value_invalid`, `unit_invalid`, `limit_invalid` (field `limit_min`, also when
   `limit_max` is the bad one: the writer gives one reason for both). A batch or sample id of another
   type or company, malformed or unknown, is the uniform 404.
@@ -69,6 +75,7 @@ defmodule Letflow.Modules.MesCore.Router do
   use Letflow.Api.AuthorizedRouter
 
   alias Letflow.Api.Error
+  alias Letflow.Api.ModuleGuard
   alias Letflow.Api.Response
   alias Letflow.Modules.MesCore.BatchMovements
   alias Letflow.Modules.MesCore.Qc
@@ -110,6 +117,9 @@ defmodule Letflow.Modules.MesCore.Router do
     :item_inactive,
     :order_not_sampleable,
     :sample_decided,
+    :no_results,
+    :results_out_of_limits,
+    :transition_not_allowed,
     :definition_not_active,
     :idempotency_key_reuse
   ]
@@ -130,7 +140,9 @@ defmodule Letflow.Modules.MesCore.Router do
     parameter_invalid: "parameter",
     value_invalid: "value",
     unit_invalid: "unit",
-    limit_invalid: "limit_min"
+    limit_invalid: "limit_min",
+    decision_invalid: "decision",
+    note_invalid: "note"
   }
 
   authz_post "/recipes", :MesRecipeManage do
@@ -267,6 +279,13 @@ defmodule Letflow.Modules.MesCore.Router do
     end)
   end
 
+  # The lot quality permission is checked here, with the role overlay, before any write (403 when missing).
+  authz_post "/samples/:sample_id/decide", :MesQcManage do
+    write(conn, &check_decide(conn, &1), 200, fn prefix, body, opts ->
+      Qc.decide_lot(prefix, conn.params["sample_id"], body["decision"], body, opts)
+    end)
+  end
+
   authz_get "/batches/:batch_id/samples", :MesQcRead do
     prefix = prefix!(conn)
 
@@ -336,6 +355,13 @@ defmodule Letflow.Modules.MesCore.Router do
   end
 
   defp check_consume(_body), do: {:error, {:field_invalid, "body"}}
+
+  defp check_decide(conn, body) do
+    case ModuleGuard.check(conn, :CatalogLotQuality) do
+      {:ok, _} -> check_body(body, ["decision", "note"])
+      :error -> :error
+    end
+  end
 
   defp check_keys(body, allowed) do
     case Enum.find(Map.keys(body), &(&1 not in allowed)) do
