@@ -79,7 +79,8 @@
               "**/assets/**",
               "**/maintenance/**",
               "**/procurement/**",
-              "**/hr/**"
+              "**/hr/**",
+              "**/mes_core/**"
             ]
           }
         ]
@@ -110,7 +111,8 @@
               "**/assets/**",
               "**/maintenance/**",
               "**/procurement/**",
-              "**/hr/**"
+              "**/hr/**",
+              "**/mes_core/**"
             ]
           }
         ]
@@ -141,7 +143,8 @@
               "**/assets/**",
               "**/maintenance/**",
               "**/procurement/**",
-              "**/hr/**"
+              "**/hr/**",
+              "**/mes_core/**"
             ]
           }
         ]
@@ -172,7 +175,8 @@
               "**/assets/**",
               "**/maintenance/**",
               "**/procurement/**",
-              "**/hr/**"
+              "**/hr/**",
+              "**/mes_core/**"
             ]
           }
         ]
@@ -203,7 +207,8 @@
               "**/assets/**",
               "**/maintenance/**",
               "**/procurement/**",
-              "**/hr/**"
+              "**/hr/**",
+              "**/mes_core/**"
             ]
           }
         ]
@@ -234,7 +239,8 @@
               "**/assets/**",
               "**/maintenance/**",
               "**/procurement/**",
-              "**/hr/**"
+              "**/hr/**",
+              "**/mes_core/**"
             ]
           }
         ]
@@ -265,7 +271,8 @@
               "**/stock/**",
               "**/maintenance/**",
               "**/procurement/**",
-              "**/hr/**"
+              "**/hr/**",
+              "**/mes_core/**"
             ]
           }
         ]
@@ -297,7 +304,8 @@
               "**/catalog_items/**",
               "**/stock/**",
               "**/procurement/**",
-              "**/hr/**"
+              "**/hr/**",
+              "**/mes_core/**"
             ]
           }
         ]
@@ -328,7 +336,8 @@
               "**/stock/**",
               "**/assets/**",
               "**/maintenance/**",
-              "**/hr/**"
+              "**/hr/**",
+              "**/mes_core/**"
             ]
           }
         ]
@@ -359,7 +368,8 @@
               "**/stock/**",
               "**/assets/**",
               "**/maintenance/**",
-              "**/procurement/**"
+              "**/procurement/**",
+              "**/mes_core/**"
             ]
           }
         ]
