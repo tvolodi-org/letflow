@@ -72,7 +72,7 @@ describe('narrowNavTree', () => {
 
   // REQ-945: the groups of the section Company administration are groups of the tree too.
   it('REQ-945 a match on the name of a group keeps the whole group', () => {
-    const routes = ['/admin/users', '/admin/groups', '/admin/tokens']
+    const routes = ['/admin/users', '/admin/groups', '/admin/tokens', '/webhooks']
     const admin = buildNavTree(NAV_ITEMS.filter((n) => routes.includes(n.to)), tenantAdminGroupRecords('ru'))
     const drawAdmin = (text: string) => draw(narrowNavTree(admin, text, (i) => i.label))
     // The name of the group keeps the whole group.

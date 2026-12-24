@@ -26,11 +26,18 @@
  * UI element — signinRedirect() is called automatically.
  */
 
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { BPM_IDP_BASE_URL, BPM_IDP_CLIENT_ID } from './helpers'
 
 const KEYCLOAK_REALM_URL = `${BPM_IDP_BASE_URL}/realms/bpm-default`
 const KEYCLOAK_AUTH_PATTERN = '**/realms/bpm-default/protocol/openid-connect/auth**'
+
+/** REQ-945: the entries of Company administration sit in branches of the menu, and a closed branch draws no link.
+ *  Open every branch before reading the links (the pattern of nav-role-walk.e2e.spec.ts::openMenuGroups). */
+async function openMenuGroups(page: Page): Promise<void> {
+  const closed = page.locator('nav[aria-label="Main"] .lf-sidenav__branch[aria-expanded="false"]')
+  while ((await closed.count()) > 0) await closed.first().click()
+}
 
 async function assertKeycloakReady(request: import('@playwright/test').APIRequestContext): Promise<void> {
   const discovery = await request.fetch(`${KEYCLOAK_REALM_URL}/.well-known/openid-configuration`)
@@ -179,6 +186,8 @@ test.describe('OIDC-F-02 — Full OIDC auth flow', () => {
     expect(displayName?.trim().length).toBeGreaterThan(0)
 
     // PLATFORM_ADMIN sees admin nav items
+    // REQ-945: the entry Users sits in the branch People and access, so the branches are open first.
+    await openMenuGroups(page)
     await expect(page.getByRole('link', { name: 'Users' })).toBeVisible()
 
     await shot(page, 'TC03-workspace-authenticated')
