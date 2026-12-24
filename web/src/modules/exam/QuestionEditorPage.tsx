@@ -17,6 +17,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { useAccess } from '@/auth/access'
 import { PageLayout } from '@/components/ui/PageLayout'
 import { Button } from '@/components/ui/Button'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { examAuthoringApi, examQuestionApi } from './exam.api'
@@ -478,6 +479,8 @@ function QuestionEditorPageInner() {
 export default function QuestionEditorPage() {
   return (
     <ExamIntlProvider>
+      {/* T-5102: the type of the page — the editor is the form of one record (the question). */}
+      <PageTypeDeclaration type="form" />
       <QuestionEditorPageInner />
     </ExamIntlProvider>
   )
