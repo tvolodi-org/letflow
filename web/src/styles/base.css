@@ -631,6 +631,11 @@ samp {
 /* T-4774: the detail of the Dictionaries screen: the sections keep a gap, the add form is one row of fields.
    The form spaces its own rows (the grid of .lf-form and of .lf-form__section), so no margin is added here. */
 .lf-dictvalues form, .lf-dictvalues .lf-dictpicker { margin-top: var(--space-6); }
+/* T-5116 (GUI audit F14): the lines that stand under the toolbar of the values (the count of the rows the search
+   shows, the rule of the system values) are lines of their own: a token space above them, so they do not read as
+   a part of the card above, and a smaller one below the rule, so the table does not stick to it. */
+.lf-dictvalues .lf-dictvalues__meta { margin: var(--space-4) 0 0; }
+.lf-dictvalues .lf-dictvalues__note { margin: var(--space-4) 0 var(--space-3); }
 
 /* T-5085: a stored value that matches no code of the dictionary (an old free-text value) stays readable, and
    the field says that it is not one of the list: the border of the control takes the warning colour of the

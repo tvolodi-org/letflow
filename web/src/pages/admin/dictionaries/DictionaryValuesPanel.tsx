@@ -1,9 +1,14 @@
 /** DictionaryValuesPanel — the detail of the Dictionaries screen (T-4774): the values of one dictionary, the add form
  *  of the tenant's own values, rename and hide/show of a tenant value, and a preview of the picker. System values are
  *  read-only (the server refuses a write with 409 `system_value_read_only`). Server: GET ?all=true, POST, PUT of
- *  `Letflow.Routers.Dictionaries`, permission TenantSettingsManage. */
-import React, { useEffect, useState } from 'react'
+ *  `Letflow.Routers.Dictionaries`, permission TenantSettingsManage.
+ *
+ *  GUI audit F14 (T-5116): the toolbar sits ON TOP of the table — a search over the loaded values and the button that
+ *  opens the add form. The form is shown in place (no modal, design rule 2a) and only while it is open. The rule of
+ *  the system values is said ONCE, under the toolbar, not once per row. */
+import React, { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
+import { Search } from 'lucide-react'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
@@ -46,13 +51,29 @@ const NAME_LABEL: Record<'kk' | 'ru' | 'en', string> = {
   en: 'dictionaries.field.nameEn',
 }
 
+/** True when the search term is in the code of the value or in a name in any of the three languages. */
+function matches(row: DictionaryValue, term: string): boolean {
+  const t = term.trim().toLowerCase()
+  if (!t) return true
+  return (
+    row.code.toLowerCase().includes(t) ||
+    row.names.en.toLowerCase().includes(t) ||
+    row.names.ru.toLowerCase().includes(t) ||
+    row.names.kk.toLowerCase().includes(t)
+  )
+}
+
 export interface DictionaryValuesPanelProps {
   dictionary: string
   /** Harness only: the code of the value whose rename row starts open (the shot tool cannot click). */
   initialEditingCode?: string
+  /** Harness only: the add form starts open (the shot tool cannot click the button that opens it). */
+  initialAddOpen?: boolean
+  /** Harness only: the search starts with this text (the shot tool cannot type). */
+  initialSearch?: string
 }
 
-export function DictionaryValuesPanel({ dictionary, initialEditingCode }: DictionaryValuesPanelProps): React.ReactElement {
+export function DictionaryValuesPanel({ dictionary, initialEditingCode, initialAddOpen, initialSearch }: DictionaryValuesPanelProps): React.ReactElement {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const locale = useUiLocale()
@@ -65,6 +86,9 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode }: Dictio
   const [editing, setEditing] = useState<string | null>(initialEditingCode ?? null)
   const [draft, setDraft] = useState<DictionaryNames>(EMPTY_NAMES)
   const [preview, setPreview] = useState<string | null>(null)
+  const [search, setSearch] = useState(initialSearch ?? '')
+  const [addOpen, setAddOpen] = useState(initialAddOpen ?? false)
+  const codeRef = useRef<HTMLInputElement>(null)
 
   // The harness opens the rename row of a value: the draft starts with the names of that row (the row is
   // known only when the list has arrived, so the draft is filled here and not in the state).
@@ -74,7 +98,16 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode }: Dictio
     if (row) setDraft({ ...row.names })
   }, [initialEditingCode, list.data])
 
+  // The add form opens in place: the focus goes to its first field, so the user can type the code right away.
+  useEffect(() => {
+    if (addOpen) codeRef.current?.focus()
+  }, [addOpen])
+
   const items = list.data?.items ?? []
+  // The search runs in the browser: every value of the dictionary is loaded already (the hidden ones too).
+  const shown = items.filter((i) => matches(i, search))
+  const searchActive = search.trim() !== ''
+  const hasSystemValue = items.some((i) => i.origin === 'system')
   const createRef = refusal(create.error)
   const updateRef = refusal(update.error)
 
@@ -94,6 +127,7 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode }: Dictio
         onSuccess: () => {
           setCode('')
           setNames(EMPTY_NAMES)
+          setAddOpen(false)
           toast.success(t('dictionaries.toast.added'))
         },
       },
@@ -118,6 +152,14 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode }: Dictio
       { onSuccess: () => toast.success(t('dictionaries.toast.saved')) },
     )
 
+  // Escape closes the add form (it owns the key): the list must not close its record at the same time.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Escape' || !addOpen) return
+    e.preventDefault()
+    e.stopPropagation()
+    setAddOpen(false)
+  }
+
   const columns: DataTableColumn<DictionaryValue>[] = [
     { id: 'code', header: t('dictionaries.col.code'), mono: true, render: (r) => r.code },
     {
@@ -128,8 +170,8 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode }: Dictio
           // The three names are three fields, and every one of them carries its VISIBLE label (the name of the
           // language, as the add form names it): the cell of the table holds three fields, so a hidden label
           // would leave the user guessing which name goes into which language (the gui_review of round 2).
-          // The fields are narrow (width="s", the width of a field in a table cell) and stand in a column, so
-          // the cell does not squeeze the other columns of the table.
+          // The fields are narrow (width="s", the width of a field in a table cell) and stand in a column, so the
+          // cell does not squeeze the other columns of the table.
           <div className="lf-form" data-testid={`dict-rename-${r.code}`}>
             {(['kk', 'ru', 'en'] as const).map((l) => (
               <Field key={l} label={t(NAME_LABEL[l])} width="s">
@@ -169,9 +211,9 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode }: Dictio
       header: '',
       align: 'end',
       render: (r) => {
-        if (r.origin === 'system') {
-          return <span className="caption lf-faint" data-testid={`dict-system-note-${r.code}`}>{t('dictionaries.systemNote')}</span>
-        }
+        // A system value has no rename and no hide (the server refuses them): the rule is said once, under the
+        // toolbar, and the origin pill of the row says where the value comes from.
+        if (r.origin === 'system') return null
         if (editing === r.code) {
           return (
             <div className="lf-btn-row">
@@ -208,8 +250,94 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode }: Dictio
   ]
 
   return (
-    <div className="lf-card__body lf-dictvalues" data-testid="dictionary-values">
+    <div className="lf-card__body lf-dictvalues" data-testid="dictionary-values" onKeyDown={onKeyDown}>
       <h2 className="lf-h2" data-testid="dictionary-values-title">{t(`dictionaries.name.${dictionary}`)}</h2>
+      {!list.isError && (
+        <>
+          <div className="lf-toolbar" data-testid="dict-toolbar">
+            <Field label={t('dictionaries.search.label')} width="m" leadingIcon={<Search className="lf-icon" aria-hidden="true" />}>
+              <input
+                data-testid="dict-search"
+                type="search"
+                placeholder={t('dictionaries.search.placeholder')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </Field>
+            <div className="lf-toolbar__end">
+              <Button
+                variant="primary"
+                data-testid="dict-add-open"
+                aria-expanded={addOpen}
+                aria-controls={addOpen ? 'dict-add-form' : undefined}
+                onClick={() => setAddOpen(true)}
+              >
+                {t('dictionaries.add.title')}
+              </Button>
+            </div>
+          </div>
+
+          {searchActive && list.data && (
+            // The count appears when the values have arrived: a line that says "0 of 0" while the list is
+            // still loading would tell the user a lie about a dictionary that holds values.
+            <p className="lf-hint lf-dictvalues__meta" data-testid="dict-search-count">
+              {intl.formatMessage({ id: 'dictionaries.search.count' }, { shown: shown.length, total: items.length })}
+            </p>
+          )}
+
+          {hasSystemValue && (
+            <p className="caption lf-faint lf-dictvalues__note" data-testid="dict-system-note">{t('dictionaries.systemNote')}</p>
+          )}
+
+          {addOpen && (
+            <form
+              id="dict-add-form"
+              className="lf-form"
+              aria-label={t('dictionaries.add.title')}
+              data-testid="dict-add-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                submitAdd()
+              }}
+            >
+              <FormSection title={t('dictionaries.add.title')}>
+                {bannerError && (
+                  <div data-testid="dict-add-error">
+                    <Banner tone="danger">{bannerError}</Banner>
+                  </div>
+                )}
+                <FormRow>
+                  <Field label={t('dictionaries.field.code')} hint={t('dictionaries.field.code.hint')} width="s" mono error={codeError}>
+                    <input ref={codeRef} data-testid="dict-add-code" maxLength={32} value={code} onChange={(e) => setCode(e.target.value)} />
+                  </Field>
+                  <Field label={t('dictionaries.field.nameKk')} width="m" error={namesError}>
+                    <input data-testid="dict-add-name-kk" maxLength={200} value={names.kk} onChange={(e) => setNames((n) => ({ ...n, kk: e.target.value }))} />
+                  </Field>
+                  <Field label={t('dictionaries.field.nameRu')} width="m">
+                    <input data-testid="dict-add-name-ru" maxLength={200} value={names.ru} onChange={(e) => setNames((n) => ({ ...n, ru: e.target.value }))} />
+                  </Field>
+                  <Field label={t('dictionaries.field.nameEn')} width="m">
+                    <input data-testid="dict-add-name-en" maxLength={200} value={names.en} onChange={(e) => setNames((n) => ({ ...n, en: e.target.value }))} />
+                  </Field>
+                </FormRow>
+                <FormActions
+                  primary={
+                    <Button type="submit" variant="primary" data-testid="dict-add-submit" loading={create.isPending}>
+                      {t('dictionaries.add.submit')}
+                    </Button>
+                  }
+                  secondary={
+                    <Button variant="ghost" data-testid="dict-add-cancel" onClick={() => setAddOpen(false)}>
+                      {t('dictionaries.cancel')}
+                    </Button>
+                  }
+                />
+              </FormSection>
+            </form>
+          )}
+        </>
+      )}
+
       <QueryStateBoundary state={list.isLoading ? 'loading' : list.isError ? classifyError(list.error) : 'success'} onRetry={() => void list.refetch()}>
         {update.isError && (
           <div data-testid="dict-update-error">
@@ -219,11 +347,18 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode }: Dictio
         <DataTable
           density="compact"
           columns={columns}
-          data={items}
+          data={shown}
           isLoading={list.isLoading}
           getRowId={(r) => r.code}
-          emptyMessage={t('dictionaries.values.empty')}
-          emptyText={t('dictionaries.values.emptyText')}
+          emptyMessage={searchActive ? t('dictionaries.search.empty') : t('dictionaries.values.empty')}
+          emptyText={searchActive ? undefined : t('dictionaries.values.emptyText')}
+          emptyAction={
+            searchActive ? (
+              <Button variant="secondary" size="sm" data-testid="dict-search-clear" onClick={() => setSearch('')}>
+                {t('dictionaries.search.clear')}
+              </Button>
+            ) : undefined
+          }
           labels={{ loading: t('dictionaries.loading'), retry: t('dictionaries.retry') }}
         />
       </QueryStateBoundary>
@@ -231,56 +366,15 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode }: Dictio
       <DictionaryUsedBy dictionary={dictionary} />
 
       {!list.isError && (
-      <>
-      <form
-        className="lf-form"
-        aria-label={t('dictionaries.add.title')}
-        data-testid="dict-add-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          submitAdd()
-        }}
-      >
-        <FormSection title={t('dictionaries.add.title')}>
-          {bannerError && (
-            <div data-testid="dict-add-error">
-              <Banner tone="danger">{bannerError}</Banner>
-            </div>
-          )}
-          <FormRow>
-            <Field label={t('dictionaries.field.code')} hint={t('dictionaries.field.code.hint')} width="s" mono error={codeError}>
-              <input data-testid="dict-add-code" maxLength={32} value={code} onChange={(e) => setCode(e.target.value)} />
-            </Field>
-            <Field label={t('dictionaries.field.nameKk')} width="m" error={namesError}>
-              <input data-testid="dict-add-name-kk" maxLength={200} value={names.kk} onChange={(e) => setNames((n) => ({ ...n, kk: e.target.value }))} />
-            </Field>
-            <Field label={t('dictionaries.field.nameRu')} width="m">
-              <input data-testid="dict-add-name-ru" maxLength={200} value={names.ru} onChange={(e) => setNames((n) => ({ ...n, ru: e.target.value }))} />
-            </Field>
-            <Field label={t('dictionaries.field.nameEn')} width="m">
-              <input data-testid="dict-add-name-en" maxLength={200} value={names.en} onChange={(e) => setNames((n) => ({ ...n, en: e.target.value }))} />
-            </Field>
-          </FormRow>
-          <FormActions
-            primary={
-              <Button type="submit" variant="primary" data-testid="dict-add-submit" loading={create.isPending}>
-                {t('dictionaries.add.submit')}
-              </Button>
-            }
-          />
-        </FormSection>
-      </form>
-
-      <DictionaryPicker
-        dictionary={dictionary}
-        value={preview}
-        onChange={setPreview}
-        label={t('dictionaries.preview.label')}
-        hint={t('dictionaries.preview.hint')}
-        width="m"
-        data-testid="dict-preview"
-      />
-      </>
+        <DictionaryPicker
+          dictionary={dictionary}
+          value={preview}
+          onChange={setPreview}
+          label={t('dictionaries.preview.label')}
+          hint={t('dictionaries.preview.hint')}
+          width="m"
+          data-testid="dict-preview"
+        />
       )}
     </div>
   )
