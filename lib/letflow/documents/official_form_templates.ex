@@ -234,7 +234,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
 
   @doc """
   Rolls back to a retired template that was once active: inserts a new active version with its
-  bytes. `attrs`: `:reason_code` (format only). `opts` go to the S1 re-check.
+  bytes. The new row copies the `standard_version` of the source row (also `"unknown"`). `attrs`: `:reason_code` (format only). `opts` go to the S1 re-check.
   """
   @spec rollback(String.t(), term(), map(), term(), keyword()) ::
           {:ok, %OfficialFormTemplate{}} | error()

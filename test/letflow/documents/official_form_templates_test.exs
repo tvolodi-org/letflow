@@ -379,13 +379,37 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
     end
 
     test "S4 the rollback copies the source row's value, also 'unknown'", ctx do
-      v1 = activate!(ctx, upload!(ctx))
+      tbl = table(ctx.schema, "official_form_templates")
+      mark = "c" <> String.duplicate("0", 63)
+      refute mark == starter_hex("z2")
+
+      v1 = upload!(ctx)
+      exec!("ALTER TABLE #{tbl} DISABLE TRIGGER USER")
+      exec!("UPDATE #{tbl} SET standard_version = $1 WHERE id = $2::uuid", [mark, v1.id])
+      exec!("ALTER TABLE #{tbl} ENABLE TRIGGER USER")
+      activate!(ctx, v1)
       activate!(ctx, upload!(ctx))
       assert {:ok, v3} = OFT.rollback(ctx.schema, v1.id, %{reason_code: "undo"}, @bob)
-      assert v3.standard_version == v1.standard_version
+      assert v3.standard_version == mark
 
-      src = insert_outdated!(ctx, "retired", true)
-      assert std(ctx, src) == "unknown"
+      # a checkable retired copy that predates the column ('unknown') passes 'unknown' on
+      id = Ecto.UUID.generate()
+      bytes = raw()
+
+      exec!(
+        """
+        INSERT INTO #{tbl}
+          (id, tenant_id, form_id, locale, version_no, status, content, byte_size, sha256, summary,
+           created_by, activated_by, activated_at, retired_at, inserted_at, updated_at)
+        VALUES ($1::uuid, $2::uuid, 'z2', 'default', 50, 'retired', $3, $4, repeat('a', 64), '{}'::jsonb,
+           $5::uuid, $5::uuid, now(), now(), now(), now())
+        """,
+        [id, ctx.tenant_id, bytes, byte_size(bytes), @alice]
+      )
+
+      assert std(ctx, id) == "unknown"
+      assert {:ok, new} = OFT.rollback(ctx.schema, id, %{reason_code: "undo"}, @bob)
+      assert new.standard_version == "unknown"
     end
 
     test "S6 activate and retire leave the column as it was", ctx do
