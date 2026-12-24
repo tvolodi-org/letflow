@@ -37,6 +37,7 @@ export type GlossaryKey =
   | 'status.error'
   | 'status.pending'
   | 'admin.group'
+  | 'admin.groups'
   | 'admin.member'
   | 'admin.members'
   | 'admin.role'
@@ -78,6 +79,9 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   'status.error': { en: 'ERROR', ru: 'Ошибка', kk: 'Қате' },
   'status.pending': { en: 'PENDING', ru: 'Ожидает', kk: 'Күтілуде' },
   'admin.group': { en: 'Group', ru: 'Группа', kk: 'Топ' },
+  // The plural of the group term: the title of the Groups screen (T-5107). The singular is the word of
+  // one group; the screen that lists them needs the plural, and the platform keeps one word per term.
+  'admin.groups': { en: 'Groups', ru: 'Группы', kk: 'Топтар' },
   'admin.member': { en: 'Member', ru: 'Участник', kk: 'Мүше' },
   'admin.members': { en: 'Members', ru: 'Участники', kk: 'Мүшелер' },
   'admin.role': { en: 'Role', ru: 'Роль', kk: 'Рөл' },
