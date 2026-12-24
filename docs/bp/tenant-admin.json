@@ -515,7 +515,7 @@
     "id": "BP-TENANT-ADMIN-08",
     "area": "tenant-admin",
     "title": "Manage groups and their members",
-    "description": "The administrator makes groups, adds and removes members, and deletes an unused group. Groups carry role bindings.",
+    "description": "The administrator makes groups, adds and removes members, and deletes an unused group. Groups carry role bindings. The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -535,7 +535,8 @@
         "route": "POST /api/v1/identity/groups",
         "code_refs": [
           "lib/letflow/routers/identity.ex::POST /api/v1/identity/groups",
-          "web/src/router.tsx::admin/groups -> GroupsPage"
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/pages/admin/__tests__/GroupsPage.i18n.test.tsx"
         ],
         "result": "a group is created"
       },
@@ -548,7 +549,8 @@
         "route": "GET /api/v1/identity/groups",
         "code_refs": [
           "lib/letflow/routers/identity.ex::GET /api/v1/identity/groups",
-          "web/src/router.tsx::admin/groups -> GroupsPage"
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/pages/admin/__tests__/GroupsPage.i18n.test.tsx"
         ],
         "result": "groups are listed"
       },
@@ -561,7 +563,8 @@
         "route": "POST /api/v1/identity/groups/:id/members",
         "code_refs": [
           "lib/letflow/routers/identity.ex::POST /api/v1/identity/groups/:id/members",
-          "web/src/router.tsx::admin/groups -> GroupsPage"
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/pages/admin/__tests__/GroupsPage.i18n.test.tsx"
         ],
         "result": "a user is added to a group"
       },
@@ -574,7 +577,8 @@
         "route": "GET /api/v1/identity/groups/:id/members",
         "code_refs": [
           "lib/letflow/routers/identity.ex::GET /api/v1/identity/groups/:id/members",
-          "web/src/router.tsx::admin/groups -> GroupsPage"
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/pages/admin/__tests__/GroupsPage.i18n.test.tsx"
         ],
         "result": "members are listed page by page (cursor)"
       },
@@ -587,7 +591,8 @@
         "route": "DELETE /api/v1/identity/groups/:id/members/:user_id",
         "code_refs": [
           "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/groups/:id/members/:user_id",
-          "web/src/router.tsx::admin/groups -> GroupsPage"
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/pages/admin/__tests__/GroupsPage.i18n.test.tsx"
         ],
         "result": "a member is removed (refused if it would leave no tenant-wide admin under enforcement)"
       },
@@ -600,7 +605,8 @@
         "route": "DELETE /api/v1/identity/groups/:id",
         "code_refs": [
           "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/groups/:id",
-          "web/src/router.tsx::admin/groups -> GroupsPage"
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/pages/admin/__tests__/GroupsPage.i18n.test.tsx"
         ],
         "result": "a group is deleted"
       }
@@ -619,7 +625,10 @@
       "a role without GroupsManage gets 403"
     ],
     "scenario": null,
-    "status": "implemented"
+    "status": "implemented",
+    "tests": [
+      "web/src/pages/admin/__tests__/GroupsPage.i18n.test.tsx"
+    ]
   },
   {
     "id": "BP-TENANT-ADMIN-09",
