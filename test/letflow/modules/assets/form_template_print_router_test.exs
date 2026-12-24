@@ -1,18 +1,28 @@
 Code.require_file("documents_fixture.exs", __DIR__)
+Code.require_file("counts_fixture.exs", __DIR__)
 Code.require_file("../stock/count_print_probe.exs", __DIR__)
 
 defmodule Letflow.Modules.Assets.FormTemplatePrintRouterTest do
   @moduledoc """
-  T-1985 (0089 S3), design tests A1-A2: `GET /cards/:id/print?form=da2` prints from the company's
-  active template, and falls back to the standard layout on an outdated one, through the full `Letflow.Router`. `async: false`.
+  T-1985 (0089 S3), design tests A1-A4: `GET /cards/:id/print?form=da2` prints from the company's
+  active template, and falls back to the standard layout on an outdated one, through the full
+  `Letflow.Router`. REQ-943: every official form answers the two headers of the layout it carries
+  and of the state of the company's own copy, and a copy that no longer passes the check prints the
+  standard layout and says so. `async: false`.
   """
 
   use Letflow.DataCase, async: false
 
+  import Letflow.DocumentSqlFixture, only: [exec!: 2, table: 2]
+
+  alias Letflow.AssetsCountsFixture, as: F
   alias Letflow.AssetsDocsFixture, as: D
   alias Letflow.CompanyTemplateFixture, as: C
+  alias Letflow.Documents.PrintHeaders
 
-  @moduletag timeout: 240_000
+  @moduletag timeout: 300_000
+
+  @fallback "document.official_form_template_fallback"
 
   setup do
     D.setup!([:a])
@@ -36,24 +46,92 @@ defmodule Letflow.Modules.Assets.FormTemplatePrintRouterTest do
 
   defp print(ctx, id, q), do: D.request(:get, "/cards/#{id}/print?#{q}", ctx.tok_a)
 
-  test "A1 an active da2 template is printed", ctx do
+  defp print_doc(ctx, id, q), do: D.request(:get, "/documents/#{id}/print?#{q}", ctx.tok_a)
+
+  defp print_count(ctx, id, q), do: D.request(:get, "/counts/#{id}/print/sheet?#{q}", ctx.tok_a)
+
+  defp header(conn, name), do: conn |> Plug.Conn.get_resp_header(name) |> List.first()
+
+  # The fallback rows of the tenant: the actor of the print and the copy it fell back from.
+  defp fallback_rows(ctx) do
+    %{rows: rows} =
+      exec!(
+        "SELECT actor_id::text, resource_id FROM #{table(ctx.schema, "audit_entries")} WHERE action = $1 ORDER BY timestamp, id",
+        [@fallback]
+      )
+
+    Enum.map(rows, fn [actor, id] -> {actor, id} end)
+  end
+
+  test "A1 an active da2 template is printed and the headers say so", ctx do
     C.active!(ctx.schema, "da2", "ru")
     conn = print(ctx, card!(ctx), "form=da2&format=docx&lang=ru")
     assert conn.status == 200, conn.resp_body
     {:ok, files} = :zip.unzip(conn.resp_body, [:memory])
     {_, xml} = Enum.find(files, fn {n, _} -> n == ~c"word/document.xml" end)
     assert xml =~ C.marker()
+    assert header(conn, PrintHeaders.layout_header()) == "own"
+    assert header(conn, PrintHeaders.own_header()) == "usable"
   end
 
-  test "A2 an outdated da2 template prints the standard layout; the PDF still prints", ctx do
+  test "A2 an outdated da2 template answers the standard bytes and the fallback headers; the audit keeps one row a day",
+       ctx do
     card = card!(ctx)
     standard = print(ctx, card, "form=da2&format=docx&lang=kk")
     assert standard.status == 200, standard.resp_body
+    assert header(standard, PrintHeaders.layout_header()) == "standard"
+    assert header(standard, PrintHeaders.own_header()) == "none"
+    assert fallback_rows(ctx) == []
 
     C.outdated!(ctx.schema, ctx.a.tenant_id, "da2", "default")
     conn = print(ctx, card, "form=da2&format=docx&lang=kk")
     assert conn.status == 200, conn.resp_body
     assert conn.resp_body == standard.resp_body
-    assert print(ctx, card, "form=da2&format=pdf&lang=kk").status == 200
+    assert header(conn, PrintHeaders.layout_header()) == "standard-fallback"
+    assert header(conn, PrintHeaders.own_header()) == "outdated"
+
+    assert [{actor, _template}] = fallback_rows(ctx)
+    assert actor == conn.assigns.auth_context.user_id
+
+    # a second print on the same day adds no row
+    again = print(ctx, card, "form=da2&format=docx&lang=kk")
+    assert again.status == 200, again.resp_body
+    assert [{_actor, _template}] = fallback_rows(ctx)
+
+    # the PDF still prints; the copy is outdated but its bytes are never used
+    pdf = print(ctx, card, "form=da2&format=pdf&lang=kk")
+    assert pdf.status == 200, pdf.resp_body
+    assert header(pdf, PrintHeaders.layout_header()) == "standard"
+    assert header(pdf, PrintHeaders.own_header()) == "outdated"
+  end
+
+  test "A3 a tenant with no own copy: the standard layout and no copy", ctx do
+    card = card!(ctx)
+    conn = print(ctx, card, "form=da2&format=docx&lang=ru")
+    assert conn.status == 200, conn.resp_body
+    assert header(conn, PrintHeaders.layout_header()) == "standard"
+    assert header(conn, PrintHeaders.own_header()) == "none"
+
+    pdf = print(ctx, card, "form=da2&format=pdf&lang=ru")
+    assert pdf.status == 200, pdf.resp_body
+    assert header(pdf, PrintHeaders.layout_header()) == "standard"
+    assert header(pdf, PrintHeaders.own_header()) == "none"
+    assert fallback_rows(ctx) == []
+  end
+
+  test "A4 the da1 document print and the inv8 count sheet carry the headers", ctx do
+    doc = D.issue!(ctx)
+    conn = print_doc(ctx, doc["id"], "form=da1&format=docx&lang=ru")
+    assert conn.status == 200, conn.resp_body
+    assert header(conn, PrintHeaders.layout_header()) == "standard"
+    assert header(conn, PrintHeaders.own_header()) == "none"
+
+    ctx = Map.put(ctx, :sw, F.sheet_world!(ctx.schema, ctx.ma))
+    F.enable!(ctx.schema)
+    id = F.world7!(ctx).id
+    sheet = print_count(ctx, id, "form=inv8&format=docx&lang=ru")
+    assert sheet.status == 200, sheet.resp_body
+    assert header(sheet, PrintHeaders.layout_header()) == "standard"
+    assert header(sheet, PrintHeaders.own_header()) == "none"
   end
 end
