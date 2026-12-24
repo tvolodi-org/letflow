@@ -365,6 +365,7 @@
       "a file that is not a valid xlsx is refused"
     ],
     "scenario": null,
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-04-import-users-ui.json (the import screen of a throw-away tenant of the run: the administrator downloads the template, attaches the generated workbook, checks it without writing anything, loads it and the list of the users shows the users that were created)",
     "status": "implemented"
   },
   {

@@ -1581,7 +1581,7 @@
     "id": "BP-DESIGNER-18",
     "area": "designer",
     "title": "Notify another system by webhook",
-    "description": "An operator subscribes a URL to events, reads the delivery log, changes and deletes the subscription. The URL is validated (no private or internal addresses) and the HMAC secret is shown once.",
+    "description": "An operator subscribes a URL to events, reads the delivery log, changes and deletes the subscription. The URL is validated (no private or internal addresses) and the HMAC secret is shown once. The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).",
     "actors": [
       {
         "role": "PROCESS_OPERATOR",
@@ -1627,7 +1627,8 @@
           "web/src/router.tsx::instances -> InstanceBoardPage",
           "web/src/router.tsx::instances/:id -> InstanceDetailPage",
           "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
-          "web/src/router.tsx::tasks -> TaskInboxPage"
+          "web/src/router.tsx::tasks -> TaskInboxPage",
+          "web/src/pages/dlq/__tests__/WebhooksPage.i18n.test.tsx"
         ],
         "result": "the list and the delivery log"
       },
@@ -1643,7 +1644,8 @@
         "code_refs": [
           "lib/letflow/routers/webhooks.ex::POST /api/v1/webhooks/subscriptions",
           "lib/letflow/routers/webhooks.ex::PATCH /api/v1/webhooks/subscriptions/:id",
-          "lib/letflow/routers/webhooks.ex::DELETE /api/v1/webhooks/subscriptions/:id"
+          "lib/letflow/routers/webhooks.ex::DELETE /api/v1/webhooks/subscriptions/:id",
+          "web/src/pages/dlq/__tests__/WebhooksPage.i18n.test.tsx"
         ],
         "result": "a subscription is created, changed, deleted"
       }
