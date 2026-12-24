@@ -335,6 +335,36 @@ defmodule Letflow.Modules.Hr.DismissalTest do
     ok!(order(ctx, none.emp, skipped()), 201)
   end
 
+  test "D-3c: an assignment with no opening order still gives position and unit, and no contract",
+       ctx do
+    # An explicit nil is refused by the definition (type check), so the key is simply absent.
+    for _once <- [:absent] do
+      %{emp: emp, position: position, unit: unit} = hired!(ctx)
+
+      [row] =
+        for r <- rows(ctx.a, "hr_assignment"), r.field_values["employee_id"] == emp, do: r
+
+      values = Map.delete(row.field_values, "opening_order_id")
+
+      attrs = %{
+        entity_type: "hr_assignment",
+        record_id: row.record_id,
+        field_values: values,
+        actor_id: Ecto.UUID.generate(),
+        idempotency_key: Ecto.UUID.generate()
+      }
+
+      # scope-all: SEC-518-R1 (test fixture: invented record)
+      {:ok, _} = Records.update_record(attrs, ctx.a.schema_name, ManagedTypes.owner_for!(Hr))
+
+      %{"body" => body} = ok!(order(ctx, emp, skipped()), 201)
+      assert body["position_id"] == position
+      assert body["unit_id"] == unit
+      refute Map.has_key?(body, "contract_id")
+      refute Map.has_key?(body, "contract_date")
+    end
+  end
+
   test "D-3 (R3): a last working day before the start of the assignment is refused", ctx do
     %{emp: emp} = hired!(ctx)
     early = Map.put(skipped(), "last_working_day", day(-31))
