@@ -49,7 +49,7 @@ defmodule Letflow.Modules.Stock.PackBumpUpgradeTest do
   alias Letflow.TenantProvisioning
 
   @released "0.26.0"
-  @tested_target "0.30.0"
+  @tested_target "0.31.0"
   @test_only "0.26.1"
   @released_pack Path.expand("../../../fixtures/previous_packs/stock_0_26_0.json", __DIR__)
 

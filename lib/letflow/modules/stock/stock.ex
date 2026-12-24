@@ -315,6 +315,14 @@ defmodule Letflow.Modules.Stock do
   or migration; an existing installation takes the two types through the module-upgrade path (the ensure step of
   `Letflow.Modules.EnsureSeeds`).
 
+  ## Approval route (T-5067, version 0.31.0, REQ-918 part 2E, BP-PLATFORM-40)
+
+  Every packed approval HUMAN_TASK (`post`, `reverse`, `approve`) carries `"approval_route" => true`, so a route
+  the tenant saved for the module `stock` decides who may approve (`Letflow.Approval.Stage`); with no route the task
+  works as drawn. `StockApprove` is still checked at the completion and can only add refusals. The author's `submit`
+  and the storekeeper's `inspect` carry none. With a route set a quick count waits for the route even when the count
+  rule is OFF (the system's self-approval is not a person's decision). A running instance keeps its pinned drawing.
+
   ## Slots and their order (append-only, rule 12)
 
   `sku, location, org_unit, responsible, lot`, all uuid text. `sku` is slot 1 because the sign rule
@@ -468,7 +476,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.30.0",
+    version: "0.31.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
