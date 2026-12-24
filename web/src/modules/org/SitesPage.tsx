@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { orgApi, type SiteCreate, type SiteUpdate } from './org.api'
 import { OrgIntlProvider } from './OrgIntlProvider'
-import { OrgErrorAlert, OrgSelectField, OrgTextField, fieldMarked, labelOf, useOrgRows } from './OrgListShell'
+import { OrgErrorAlert, OrgSelectField, OrgTextField, fieldMarked, labelOf, pickerEmptyState, useOrgRows } from './OrgListShell'
 import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
 import { LEGAL_ENTITY, SITE, filterNodes, isActive, textOf, reasonOf } from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
@@ -126,6 +126,7 @@ function SitesInner() {
           record={selected ?? null}
           readOnly={!canWrite || (selected !== undefined && !isActive(selected))}
           companies={activeCompanies}
+          canCreateCompany={canWrite}
           writeError={write.error}
           saving={write.isPending}
           onSubmit={(f) => void save(f)}
@@ -194,6 +195,8 @@ function SiteForm(props: {
   record: EntityRecord | null
   readOnly: boolean
   companies: { value: string; label: string }[]
+  /** The person may create a legal company: the empty picker links to the screen that creates it. */
+  canCreateCompany: boolean
   writeError: unknown
   saving: boolean
   onSubmit: (form: { code: string; name: string; legal_entity_id: string }) => void
@@ -208,11 +211,15 @@ function SiteForm(props: {
   }
   const [form, setForm] = useState(initial)
   const isNew = props.record === null
+  // REQ-959: a site needs a legal company. While it is missing the Save is blocked, and the field
+  // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
+  const missingCompany = isNew && !props.readOnly && form.legal_entity_id === ''
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
       error={<OrgErrorAlert error={props.writeError} create={isNew} />}
       readOnly={props.readOnly}
+      saveDisabled={missingCompany}
       dirty={form.code !== initial.code || form.name !== initial.name || form.legal_entity_id !== initial.legal_entity_id}
       saving={props.saving}
       onSubmit={() => props.onSubmit(form)}
@@ -250,6 +257,13 @@ function SiteForm(props: {
             disabled={props.readOnly}
             width="m"
             invalid={fieldMarked(props.writeError, 'legal_entity_id')}
+            hint={missingCompany && props.companies.length > 0 ? t('org.sites.refMissing') : undefined}
+            emptyState={pickerEmptyState({
+              text: t('org.sites.pickerCompanyMissing'),
+              reason: t('org.sites.pickerCompanyReason'),
+              to: props.canCreateCompany ? '/admin/org/legal-entities' : undefined,
+              label: t('org.sites.pickerCompanyLink'),
+            })}
             onChange={(v) => setForm({ ...form, legal_entity_id: v })}
           />
         </FormRow>

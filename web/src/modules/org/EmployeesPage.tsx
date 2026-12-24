@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { Archive, ArrowRightLeft } from 'lucide-react'
 import { useIntl } from 'react-intl'
-import { useAccess } from '@/auth/access'
+import { P, useAccess } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Dialog } from '@/components/ui/Dialog'
@@ -23,6 +23,7 @@ import {
   OrgUnitFilter,
   fieldMarked,
   labelOf,
+  pickerEmptyState,
   useOrgRows,
   useUserSearch,
 } from './OrgListShell'
@@ -39,7 +40,7 @@ import {
   textOf,
   unitOptions,
 } from './orgModel'
-import { ORG_EMPLOYEES_WRITE } from './orgPermissions'
+import { ORG_EMPLOYEES_WRITE, ORG_STRUCTURE_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
 
 type Cmd =
@@ -72,6 +73,11 @@ function EmployeesInner() {
   const t = (id: string, values?: Record<string, string>) => intl.formatMessage({ id }, values)
   const toast = useToast()
   const canWrite = useAccess().can(ORG_EMPLOYEES_WRITE)
+  // REQ-959: the empty pickers link to the screen that creates the missing record, and only for a
+  // person who may create it: an org unit (OrgStructureWrite), a position (OrgEmployeesWrite) and
+  // a user account (UsersGroupsRolesManage).
+  const canCreateUnit = useAccess().can(ORG_STRUCTURE_WRITE)
+  const canReadUsers = useAccess().can(P.UsersGroupsRolesManage)
   const [showRetired, setShowRetired] = useState(false)
   const [search, setSearch] = useState('')
   const [unitFilter, setUnitFilter] = useState('')
@@ -220,6 +226,9 @@ function EmployeesInner() {
           units={unitRows}
           positions={positionRows}
           presetUnit={unitFilter}
+          canCreateUnit={canCreateUnit}
+          canCreatePosition={canWrite}
+          canReadUsers={canReadUsers}
           writeError={transferring === null ? write.error : null}
           userLinked={userLinked}
           saving={write.isPending}
@@ -334,6 +343,12 @@ function EmployeeForm(props: {
   units: EntityRecord[]
   positions: EntityRecord[]
   presetUnit: string
+  /** The person may create an org unit: the empty picker links to the screen that creates it. */
+  canCreateUnit: boolean
+  /** The person may create a position: the empty picker links to the screen that creates it. */
+  canCreatePosition: boolean
+  /** The person may read the users: the empty picker links to the screen of the users. */
+  canReadUsers: boolean
   writeError: unknown
   userLinked: boolean
   saving: boolean
@@ -360,11 +375,16 @@ function EmployeeForm(props: {
     if (form.user_id !== '' && !found.some((o) => o.value === form.user_id)) found.unshift({ value: form.user_id, label: form.user_id })
     return found
   })()
+  // REQ-959: an employee needs an org unit. While it is missing the Save is blocked, and the field
+  // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
+  // The position and the user account are optional: they block nothing.
+  const missingUnit = isNew && !props.readOnly && form.org_unit_id === ''
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
       error={<OrgErrorAlert error={props.writeError} userLinked={props.userLinked} create={isNew} />}
       readOnly={props.readOnly}
+      saveDisabled={missingUnit}
       dirty={(Object.keys(initial) as (keyof EmployeeValues)[]).some((k) => form[k] !== initial[k])}
       saving={props.saving}
       onSubmit={() => props.onSubmit(form)}
@@ -405,6 +425,13 @@ function EmployeeForm(props: {
                 disabled={props.readOnly}
                 width="m"
                 invalid={fieldMarked(props.writeError, 'org_unit_id')}
+                hint={missingUnit && props.units.some(isActive) ? t('org.employees.refMissing') : undefined}
+                emptyState={pickerEmptyState({
+                  text: t('org.employees.pickerUnitMissing'),
+                  reason: t('org.employees.pickerUnitReason'),
+                  to: props.canCreateUnit ? '/admin/org/units' : undefined,
+                  label: t('org.employees.pickerUnitLink'),
+                })}
                 onChange={(v) => setForm({ ...form, org_unit_id: v, position_id: '' })}
               />
               <OrgSelectField
@@ -416,6 +443,12 @@ function EmployeeForm(props: {
                 disabled={props.readOnly}
                 width="m"
                 invalid={fieldMarked(props.writeError, 'position_id')}
+                emptyState={pickerEmptyState({
+                  text: t('org.employees.pickerPositionMissing'),
+                  reason: t('org.employees.pickerPositionReason'),
+                  to: props.canCreatePosition ? '/admin/org/positions' : undefined,
+                  label: t('org.employees.pickerPositionLink'),
+                })}
                 onChange={(v) => setForm({ ...form, position_id: v })}
               />
             </>
@@ -451,6 +484,18 @@ function EmployeeForm(props: {
               placeholder={t('org.employees.noUser')}
               width="m"
               invalid={fieldMarked(props.writeError, 'user_id')}
+              emptyState={
+                // The link to the users is drawn only for a person who may read them; without the
+                // atom the note of the refused list stays (org.employees.usersUnavailable).
+                props.canReadUsers
+                  ? pickerEmptyState({
+                      text: t('org.employees.pickerUserMissing'),
+                      reason: t('org.employees.pickerUserReason'),
+                      to: '/admin/users',
+                      label: t('org.employees.pickerUserLink'),
+                    })
+                  : undefined
+              }
               onChange={(v) => setForm({ ...form, user_id: v })}
             />
           </FormRow>

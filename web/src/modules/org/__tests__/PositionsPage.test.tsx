@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { fakeServer, problem, queryBodies, rec, renderOrg, withEmployeesAtom, writeCalls } from './orgTestKit'
+import { fakeServer, problem, queryBodies, rec, renderOrg, withBothAtoms, withEmployeesAtom, writeCalls } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
 import { uiMessages } from '@/components/ui/uiMessages'
 
@@ -58,6 +58,42 @@ describe('L1 L2 list and unit filter', () => {
     expect(await screen.findByText('Pos P2')).toBeInTheDocument()
     const last = queryBodies(clientMock, 'org_position').at(-1) as { filters: unknown[] }
     expect(last.filters).toContainEqual({ field: 'org_unit_id', op: 'eq', value: 'u-2' })
+  })
+})
+
+describe('REQ-959 empty picker of the unit', () => {
+  it('says what is missing and links to the screen that creates it, and the Save is blocked', async () => {
+    fakeServer(clientMock, { org_unit: [], org_position: [] })
+    renderOrg(PATH, withBothAtoms)
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    const empty = await screen.findByTestId('select-empty-state')
+    expect(empty).toHaveTextContent('There is no active org unit to choose.')
+    expect(empty).toHaveTextContent('A position belongs to an org unit.')
+    const link = within(empty).getByRole('link', { name: 'Create an org unit' })
+    expect(link).toHaveAttribute('href', '/admin/org/units')
+    // the Save is blocked and the field says why
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+  })
+
+  it('the link is drawn only for a person who may create an org unit', async () => {
+    fakeServer(clientMock, { org_unit: [], org_position: [] })
+    renderOrg(PATH, withEmployeesAtom)
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    const empty = await screen.findByTestId('select-empty-state')
+    expect(empty).toHaveTextContent('There is no active org unit to choose.')
+    expect(within(empty).queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+  })
+
+  it('the Save is blocked while the unit is not picked, and the field names what is needed', async () => {
+    fakeServer(clientMock, { org_unit: [unit('u-1', 'U1')], org_position: [] })
+    renderOrg(PATH, withBothAtoms)
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    await screen.findByLabelText('Org unit')
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+    expect(screen.getByText(orgMessages.en['org.positions.refMissing'])).toBeInTheDocument()
+    // a unit to pick: the empty picker is not drawn
+    expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
   })
 })
 

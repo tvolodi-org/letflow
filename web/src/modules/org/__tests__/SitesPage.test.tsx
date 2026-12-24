@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fakeServer, queryBodies, rec, renderOrg, writeCalls } from './orgTestKit'
+import { orgMessages } from '../orgMessages'
 
 expect.extend(jestDomMatchers)
 
@@ -40,6 +41,33 @@ describe('L2 list', () => {
     // a retired record is shown read-only: no Save, no Retire
     expect(screen.queryByTestId('org-save')).not.toBeInTheDocument()
     expect(screen.queryByTestId('org-retire')).not.toBeInTheDocument()
+  })
+})
+
+describe('REQ-959 empty picker of the company', () => {
+  it('says what is missing, links to the screen that creates it and blocks the Save', async () => {
+    fakeServer(clientMock, { org_site: [], org_legal_entity: [] })
+    renderOrg('/admin/org/sites')
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    const empty = await screen.findByTestId('select-empty-state')
+    expect(empty).toHaveTextContent('There is no legal company to choose.')
+    expect(empty).toHaveTextContent('A site belongs to a legal company.')
+    const link = within(empty).getByRole('link', { name: 'Create a legal company' })
+    expect(link).toHaveAttribute('href', '/admin/org/legal-entities')
+    // the Save is blocked and the field says why
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+    expect(screen.getByText('There is no legal company to choose.')).toBeInTheDocument()
+  })
+
+  it('the Save is blocked while the company is not picked, and the field names what is needed', async () => {
+    fakeServer(clientMock, { org_site: [], org_legal_entity: [COMPANY] })
+    renderOrg('/admin/org/sites')
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    await screen.findByLabelText('Legal company')
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+    expect(screen.getByText(orgMessages.en['org.sites.refMissing'])).toBeInTheDocument()
+    // a company to pick: the empty picker is not drawn
+    expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
   })
 })
 

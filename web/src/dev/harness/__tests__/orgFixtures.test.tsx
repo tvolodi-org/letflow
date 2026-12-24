@@ -69,4 +69,21 @@ describe('org harness screens', () => {
     await waitFor(() => expect((screen.getByTestId('org-search') as HTMLInputElement).value).toBe('zzz'))
     expect((await screen.findByTestId('org-no-match')).textContent).toContain('zzz')
   })
+
+  it('the empty pickers of the three forms are registered and say what is missing', async () => {
+    expect(Object.keys(HARNESS_SCREENS)).toEqual(
+      expect.arrayContaining(['org-sites-empty-refs', 'org-positions-empty-refs', 'org-employees-empty-refs']),
+    )
+    renderHarness('org-sites-empty-refs', '?state=empty')
+    const empty = await screen.findByTestId('select-empty-state')
+    expect(empty.textContent).toContain('There is no legal company to choose.')
+    expect(empty.querySelector('a')?.getAttribute('href')).toBe('/admin/org/legal-entities')
+    cleanup()
+    renderHarness('org-employees-empty-refs', '?state=empty')
+    const empties = await screen.findAllByTestId('select-empty-state')
+    const texts = empties.map((e) => e.textContent ?? '').join(' ')
+    expect(texts).toContain('An employee belongs to an org unit.')
+    expect(texts).toContain('A position is optional.')
+    expect(texts).toContain('There is no user to link.')
+  })
 })

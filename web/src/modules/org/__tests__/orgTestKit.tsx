@@ -22,6 +22,15 @@ export const withBothAtoms: AccessState = {
   status: 'ready',
   info: { roles: [], platform_tenant: false, permissions: ['OrgStructureWrite', 'OrgEmployeesWrite'] },
 }
+/** The atoms of the three write permissions of the module and of the users (REQ-959). */
+export const withAllAtoms: AccessState = {
+  status: 'ready',
+  info: {
+    roles: [],
+    platform_tenant: false,
+    permissions: ['OrgStructureWrite', 'OrgEmployeesWrite', 'UsersGroupsRolesManage'],
+  },
+}
 export const withoutAtom: AccessState = {
   status: 'ready',
   info: { roles: [], platform_tenant: false, permissions: [] },

@@ -190,6 +190,7 @@ import { maintenanceMetersScreens } from './fixtures/maintenanceMeters'
 import { pageTypeColumnScreens } from './fixtures/pageTypeColumns'
 import { corePageTypeScreens } from './fixtures/corePageTypes'
 import { examPageTypeScreens } from './fixtures/examPageTypes'
+import { orgEmptyPickerScreens } from './orgFixtures'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -585,5 +586,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     orgEmployeesNoMatch,
     ...webhooksScreens,
     ...shellFooterRoleScreens,
+    ...orgEmptyPickerScreens,
   ].map(s => [s.name, s]),
 )

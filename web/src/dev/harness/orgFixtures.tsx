@@ -157,10 +157,18 @@ function TypeSearch({ text }: { text: string }) {
   return null
 }
 
-function OrgHarness(props: { lang: HarnessLang; state: HarnessState; nodeId: string; children: ReactNode; then?: string }) {
+function OrgHarness(props: {
+  lang: HarnessLang
+  state: HarnessState
+  nodeId: string
+  children: ReactNode
+  then?: string
+  /** The access state of the screen; the default one holds the two write atoms of the module. */
+  access?: AccessState
+}) {
   return (
     <AuthContext.Provider value={AUTH}>
-      <AccessStateProvider state={ACCESS}>
+      <AccessStateProvider state={props.access ?? ACCESS}>
         <main className="lf-content">
           {props.children}
           <AutoOpen nodeId={props.nodeId} active={props.state === 'default'} then={props.then} />
@@ -335,3 +343,55 @@ export const orgEmployeesNoMatch: HarnessScreen = {
 
 /** The entity query route for the org screens, exported so shell-based fixtures can reuse the data. */
 export const orgQueryRoutes: FixtureRoute[] = [queryRoute()]
+
+/** REQ-959: the empty pickers of the forms of a site, of a position and of an employee. The harness
+ *  state `empty` is a tenant with no legal company, no org unit, no position and no user, so every
+ *  picker of those forms has nothing to choose: it says what is missing and links to the screen that
+ *  creates it. The screen of the employee holds the users atom, so its user picker draws the link. */
+const ACCESS_WITH_USERS: AccessState = {
+  status: 'ready',
+  info: {
+    roles: [],
+    platform_tenant: false,
+    permissions: ['OrgStructureWrite', 'OrgEmployeesWrite', 'UsersGroupsRolesManage'],
+  },
+}
+
+/** The users of the empty state: there is no user to link. */
+const usersRouteEmpty: FixtureRoute = {
+  match: (path, method) => method === 'GET' && path === '/api/v1/identity/users',
+  reply: () => ({ status: 200, body: { items: [], next_cursor: null } }),
+}
+
+export const orgEmptyPickerScreens: HarnessScreen[] = [
+  {
+    name: 'org-sites-empty-refs',
+    routes: [queryRoute()],
+    render: ({ lang, state }) => (
+      <OrgHarness lang={lang} state={state} nodeId="">
+        <SitesPage />
+        <ClickWhenShown testId="org-empty-create" />
+      </OrgHarness>
+    ),
+  },
+  {
+    name: 'org-positions-empty-refs',
+    routes: [queryRoute()],
+    render: ({ lang, state }) => (
+      <OrgHarness lang={lang} state={state} nodeId="">
+        <PositionsPage />
+        <ClickWhenShown testId="org-empty-create" />
+      </OrgHarness>
+    ),
+  },
+  {
+    name: 'org-employees-empty-refs',
+    routes: [queryRoute(), usersRouteEmpty],
+    render: ({ lang, state }) => (
+      <OrgHarness lang={lang} state={state} nodeId="" access={ACCESS_WITH_USERS}>
+        <EmployeesPage />
+        <ClickWhenShown testId="org-empty-create" />
+      </OrgHarness>
+    ),
+  },
+]

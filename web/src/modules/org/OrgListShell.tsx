@@ -3,6 +3,7 @@
  *  load error itself, in place of a QueryStateBoundary. */
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
+import { Link } from 'react-router-dom'
 import { usersApi } from '@/api/identity'
 import { useAuth } from '@/auth/AuthContext'
 import { Banner } from '@/components/ui/Banner'
@@ -140,6 +141,26 @@ export function OrgSelectField(props: {
       emptyState={props.emptyState}
     />
   )
+}
+
+/** The empty state of a picker (REQ-959, design rule 25): what is missing, why it is needed and the
+ *  link to the screen that creates the missing record. The link is drawn only for a person who may
+ *  create it: the caller passes no route when the person may not. */
+export function pickerEmptyState(props: {
+  /** What is missing: the title of the empty state. */
+  text: string
+  /** Why the record is needed: the text of the empty state. */
+  reason: string
+  /** The route of the screen that creates the missing record; without it no link is drawn. */
+  to?: string
+  /** The label of the link. */
+  label?: string
+}): PickerEmptyState {
+  return {
+    text: props.text,
+    reason: props.reason,
+    link: props.to !== undefined && props.label !== undefined ? <Link to={props.to}>{props.label}</Link> : undefined,
+  }
 }
 
 /** The unit filter of the position and employee lists; empty value = all units. */
