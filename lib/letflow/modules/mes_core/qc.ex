@@ -16,17 +16,27 @@ defmodule Letflow.Modules.MesCore.Qc do
     optional note. `release` needs at least one result line and all lines in limits (otherwise
     `:results_out_of_limits`); `hold` and `reject` need a note. `released` and `rejected` are final.
 
-  Same transaction, audit and `opts` as `Letflow.Modules.MesCore.WorkOrders`. No route and no permission yet.
+  * `decide_lot/5`: `decide/5` and the move of the batch's lot (`release` to `released`, `hold` to `quarantine`,
+    `reject` to `rejected`) through `CatalogItems.set_lot_quality/4`, the one lot status writer, in ONE
+    transaction. The lot is the catalog lot of the work order's product with the code of the batch's `lot_code`;
+    none is `:lot_not_found`. A refused lot move (`:transition_not_allowed`) rolls the sample decision back.
+    The caller must hold `CatalogLotQuality` (the router checks it).
+
+  Same transaction, audit and `opts` as `Letflow.Modules.MesCore.WorkOrders`.
   """
 
+  alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.MesCore.Recipes
   alias Letflow.Modules.ReadApi
+  alias Letflow.Repo
 
   @order "mes_work_order"
   @batch "mes_batch_record"
   @sample "mes_qc_sample"
   @result "mes_qc_result"
+  @lot "catalog_lot"
   @decisions %{"release" => "released", "hold" => "held", "reject" => "rejected"}
+  @lot_status %{"release" => "released", "hold" => "quarantine", "reject" => "rejected"}
 
   @spec draw_sample(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
   def draw_sample(prefix, batch_id, attrs, opts) when is_binary(prefix) and is_map(attrs) do
@@ -115,6 +125,40 @@ defmodule Letflow.Modules.MesCore.Qc do
         )
       end
     end)
+  end
+
+  @spec decide_lot(String.t(), term(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
+  def decide_lot(prefix, sample_id, decision, attrs, opts)
+      when is_binary(prefix) and is_map(attrs) do
+    result =
+      Repo.transaction(fn ->
+        with {:ok, sample} <- decide(prefix, sample_id, decision, attrs, opts),
+             {:ok, lot_id} <- batch_lot(prefix, sample["record_id"]),
+             lot_opts = %{opts | idempotency_key: opts.idempotency_key <> ":lot"},
+             {:ok, lot} <-
+               CatalogItems.set_lot_quality(prefix, lot_id, @lot_status[decision], lot_opts) do
+          Map.put(sample, "lot", lot)
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+    result
+  end
+
+  # The lot of a sample's batch: the lot of the order's product with the batch's lot code.
+  defp batch_lot(prefix, sample_id) do
+    with {:ok, %{"batch_record_id" => bid}} <- get(prefix, sample_id, @sample),
+         {:ok, %{"work_order_id" => oid, "lot_code" => code}} <- get(prefix, bid, @batch),
+         {:ok, %{"product_item_id" => product}} <- get(prefix, oid, @order),
+         [{lot_id, _} | _] <-
+           prefix
+           |> Recipes.rows(@lot, "code", code)
+           |> Enum.filter(fn {_, fv} -> fv["item_id"] == product end) do
+      {:ok, lot_id}
+    else
+      _ -> {:error, :lot_not_found}
+    end
   end
 
   defp target(d) when is_binary(d) and is_map_key(@decisions, d), do: {:ok, @decisions[d]}

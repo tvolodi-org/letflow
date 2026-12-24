@@ -305,7 +305,12 @@ const STATE_PILL: Record<string, { tone: StatusTone; glyph: StatusGlyph }> = {
 
   return (
     <div className="lf-form">
-      <PageHeader eyebrow={t('stock.eyebrow')} title={t('stock.wb.title')} lede={t('stock.wb.lede')} />
+      <PageHeader
+        eyebrow={t('stock.eyebrow')}
+        title={t('stock.wb.title')}
+        lede={t('stock.wb.lede')}
+        pageType="form"
+      />
 
       <section className="lf-card" aria-labelledby="wb-check-h" data-testid="wb-check-section">
         <div className="lf-card__head">

@@ -14,6 +14,7 @@ import { useIntl } from 'react-intl'
 import { useAuth } from '@/auth/AuthContext'
 import { PageLayout } from '@/components/ui/PageLayout'
 import { Button } from '@/components/ui/Button'
+import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -188,6 +189,8 @@ function ExamGradingAnswerPageInner() {
 export default function ExamGradingAnswerPage() {
   return (
     <ExamIntlProvider>
+      {/* T-5102: the type of the page — the grading of one answer is the form of one record. */}
+      <PageTypeDeclaration type="form" />
       <ExamGradingAnswerPageInner />
     </ExamIntlProvider>
   )

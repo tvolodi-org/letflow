@@ -254,7 +254,7 @@ order_approval_definition = %{
 
 document = %{
   "pack_id" => "letflow-hr",
-  "version" => "0.12.0",
+  "version" => "0.13.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   # Carried for symmetry with export/3's output, which emits it.
   # parse_document/1 never reads this key -- a document omitting it still
