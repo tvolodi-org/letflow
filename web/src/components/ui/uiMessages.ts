@@ -1,5 +1,8 @@
 /** Fixed strings of the layout and feedback components (NOTES.md rule 4: en, ru, kk).
- *  Consumers may override each string through a prop; these are the defaults. */
+ *  Consumers may override each string through a prop; these are the defaults.
+ *
+ *  The kk words of the empty states are a machine draft, like the other kk words of the
+ *  tree: a native speaker checks them (the same note as navMessages.ts). */
 import type { EntitiesUiLocale } from '@/i18n/entitiesMessages'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 
@@ -25,6 +28,13 @@ export type UiMessageId =
   | 'back'
   | 'moduleNotInstalled'
   | 'moduleNotInstalledLink'
+  | 'emptyNoneTitle'
+  | 'emptyNoneText'
+  | 'emptyNoMatchTitle'
+  | 'emptyNoMatchText'
+  | 'emptyNothingSelectedTitle'
+  | 'emptyNothingSelectedText'
+  | 'emptyPrerequisiteTitle'
 
 export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> = {
   en: {
@@ -49,6 +59,13 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     back: 'Back to the list',
     moduleNotInstalled: 'Module {module} is not installed for this company. Install it on the Modules screen.',
     moduleNotInstalledLink: 'Open the Modules screen',
+    emptyNoneTitle: 'No records yet',
+    emptyNoneText: 'Create the first record and it will show here.',
+    emptyNoMatchTitle: 'Nothing found',
+    emptyNoMatchText: 'No record matches the search.',
+    emptyNothingSelectedTitle: 'Nothing selected',
+    emptyNothingSelectedText: 'Choose a record in the list, or create a new one.',
+    emptyPrerequisiteTitle: 'A required record is missing',
   },
   ru: {
     close: 'Закрыть',
@@ -72,6 +89,13 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     back: 'Назад к списку',
     moduleNotInstalled: 'Модуль {module} не установлен для этой компании. Установите его на экране «Модули».',
     moduleNotInstalledLink: 'Открыть экран «Модули»',
+    emptyNoneTitle: 'Записей пока нет',
+    emptyNoneText: 'Создайте первую запись, и она появится здесь.',
+    emptyNoMatchTitle: 'Ничего не найдено',
+    emptyNoMatchText: 'Поиску не отвечает ни одна запись.',
+    emptyNothingSelectedTitle: 'Ничего не выбрано',
+    emptyNothingSelectedText: 'Выберите запись в списке или создайте новую.',
+    emptyPrerequisiteTitle: 'Нужна запись, которой нет',
   },
   kk: {
     close: 'Жабу',
@@ -95,6 +119,13 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     back: 'Тізімге оралу',
     moduleNotInstalled: '{module} модулі бұл компания үшін орнатылмаған. Оны «Модульдер» экранында орнатыңыз.',
     moduleNotInstalledLink: '«Модульдер» экранын ашу',
+    emptyNoneTitle: 'Жазбалар әзірге жоқ',
+    emptyNoneText: 'Алғашқы жазбаны жасаңыз, ол осында көрінеді.',
+    emptyNoMatchTitle: 'Ештеңе табылмады',
+    emptyNoMatchText: 'Іздеуге жауап берет жазба жоқ.',
+    emptyNothingSelectedTitle: 'Ештеңе таңдалмаған',
+    emptyNothingSelectedText: 'Тізімнен жазбаны таңдаңыз немесе жаңасын жасаңыз.',
+    emptyPrerequisiteTitle: 'Қажет жазба жоқ',
   },
 }
 
