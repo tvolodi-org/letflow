@@ -113,6 +113,20 @@ defmodule Letflow.PlatformFunctions.Impl.TenantCreateTest do
     assert [%Tenant{id: ^tenant_id, display_name: @name}] = tenants()
   end
 
+  test "REQ-943 T5 the step's tenant carries the country; a replay keeps a changed one" do
+    assert {:ok, %{"tenant_id" => tenant_id}} = run()
+    assert [%Tenant{settings: %{"country" => "KZ"}} = tenant] = tenants()
+
+    {:ok, _} =
+      tenant
+      |> Tenant.settings_changeset(%{settings: %{"country" => "KZ", "app_name" => "Mine"}})
+      |> Repo.update()
+
+    before = Repo.get!(Tenant, tenant_id)
+    assert {:ok, %{"tenant_id" => ^tenant_id}} = run()
+    assert Repo.get!(Tenant, tenant_id) == before
+  end
+
   test "C8 a tenant that was PURGED is refused instead of adopted" do
     assert {:ok, %{"tenant_id" => tenant_id}} = run()
 
