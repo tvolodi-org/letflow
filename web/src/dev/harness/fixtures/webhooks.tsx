@@ -79,8 +79,7 @@ function Driver({ steps }: { steps: Array<(root: HTMLElement) => boolean> }): Re
 
 // Opens the create form of the screen (the primary button of the page header, whatever the language of the shot).
 const openCreate = () => (root: HTMLElement) => {
-  const header = root.querySelector('h2')?.parentElement
-  const b = header?.querySelector<HTMLButtonElement>('span button')
+  const b = root.querySelector<HTMLButtonElement>('[data-testid="page-layout-actions"] button')
   b?.click()
   return Boolean(b)
 }

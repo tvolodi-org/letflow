@@ -15,6 +15,7 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { FetchError } from '@/components/ui/FetchError'
+import { Field } from '@/components/ui/Field'
 import { FormActions } from '@/components/ui/FormSection'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -39,6 +40,9 @@ export interface OrgScreenProps {
   onShowRetired: (v: boolean) => void
   /** Rows currently listed (the tools row shows the count). */
   count: number
+  /** The text of the search field of the list; the list is filtered over the loaded rows. */
+  search: string
+  onSearch: (v: string) => void
   /** The detail panel (an `OrgDetail`) or null while nothing is open. */
   detail: ReactNode | null
   /** Escape closes the panel; false while a dialog is open (the dialog takes the key). */
@@ -95,11 +99,50 @@ function MasterBody(props: { queries: UseQueryResult<unknown>[]; children: React
   )
 }
 
+/** The search of the list: one field above the tools row (design rule 20: the search comes first in the
+ *  filter area). It filters the rows that are already in the browser, so it never calls the server.
+ *  Escape in the field clears the text and does NOT close the panel: the key stops here. */
+function OrgSearch(props: { value: string; onChange: (v: string) => void }) {
+  const intl = useIntl()
+  const locale = useOrgLocale()
+  return (
+    <Field
+      label={intl.formatMessage({ id: 'org.common.search' })}
+      locale={locale}
+      width="m"
+      trailing={
+        props.value !== '' ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            label={intl.formatMessage({ id: 'org.common.clearSearch' })}
+            icon={<X className="lf-icon" aria-hidden="true" />}
+            onClick={() => props.onChange('')}
+            data-testid="org-search-clear"
+          />
+        ) : undefined
+      }
+    >
+      <input
+        type="search"
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape' || props.value === '') return
+          e.stopPropagation()
+          props.onChange('')
+        }}
+        data-testid="org-search"
+      />
+    </Field>
+  )
+}
+
 export function OrgScreen(props: OrgScreenProps) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const loaded = !props.queries.some((q) => q.isPending || q.isError)
-
   // A fragment: the page's grid (`.lf-content` of the shell) spaces the header, the panel row and the toasts.
   return (
     <>
@@ -131,14 +174,17 @@ export function OrgScreen(props: OrgScreenProps) {
         escapeCloses={props.escapeCloses}
         listLabel={props.title}
         tools={
-          <div className="lf-btn-row lf-btn-row--between" data-testid="org-retired-row">
-            <Checkbox label={t('org.common.showRetired')} checked={props.showRetired} onChange={props.onShowRetired} />
-            {loaded && (
-              <span className="caption lf-faint" data-testid="org-count">
-                {intl.formatMessage({ id: 'org.common.count' }, { count: props.count })}
-              </span>
-            )}
-          </div>
+          <>
+            {loaded && <OrgSearch value={props.search} onChange={props.onSearch} />}
+            <div className="lf-btn-row lf-btn-row--between" data-testid="org-retired-row">
+              <Checkbox label={t('org.common.showRetired')} checked={props.showRetired} onChange={props.onShowRetired} />
+              {loaded && (
+                <span className="caption lf-faint" data-testid="org-count">
+                  {intl.formatMessage({ id: 'org.common.count' }, { count: props.count })}
+                </span>
+              )}
+            </div>
+          </>
         }
         list={<MasterBody queries={props.queries}>{props.master}</MasterBody>}
         detail={props.detail ?? <></>}
@@ -171,6 +217,24 @@ export function OrgEmpty(props: { canWrite: boolean; createLabel: string; onCrea
             {props.createLabel}
           </Button>
         ) : undefined
+      }
+    />
+  )
+}
+
+/** The list after a search that matched nothing: the text names the search and the action clears it
+ *  (design rule 25: the "no match" state is not the "no records" state). */
+export function OrgNoMatch(props: { query: string; onClear: () => void }) {
+  const intl = useIntl()
+  return (
+    <EmptyState
+      data-testid="org-no-match"
+      title={intl.formatMessage({ id: 'org.common.noMatch' })}
+      text={intl.formatMessage({ id: 'org.common.noMatchText' }, { query: props.query })}
+      action={
+        <Button variant="secondary" size="md" onClick={props.onClear} data-testid="org-clear-search">
+          {intl.formatMessage({ id: 'org.common.clearSearch' })}
+        </Button>
       }
     />
   )
