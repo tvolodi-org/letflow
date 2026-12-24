@@ -1,0 +1,450 @@
+// @vitest-environment jsdom
+/** REQ-941 part 3 (SR-21, BP-HR-32): the labour contract form of the employee card.
+ *
+ *  One invented person only (D-261): the contract of one card is read, shown, filled and written. The
+ *  rules of the form are checked on the client (the rules of the hiring form), the refusals of the
+ *  server are shown one by one, and the texts of the three languages are there.
+ *
+ *  The component is mounted NOWHERE yet: the tab of the card is the next slice (REQ-941 part 4), so the
+ *  form is driven here as the component itself, the way the card will drive it.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { ToastContainer } from '@/components/ui/Toast'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
+import { clearAllToasts } from '@/hooks/useToast'
+import { HrContractTab } from '../HrContractTab'
+import { HrIntlProvider, hrMessages } from '../hrMessages'
+
+expect.extend(jestDomMatchers)
+
+vi.mock('@/auth/AuthContext', () => ({
+  useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
+}))
+const clientMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() }))
+vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
+
+const CONTRACTS = '/api/v1/modules/hr/employees/card-1/contracts'
+const CALENDAR = '/api/v1/modules/hr/working-calendar'
+const ENTITIES = '/api/v1/entities/query'
+
+const UNIT = { record_id: 'u-1', field_values: { code: 'HR', name: 'Human resources', active: true } }
+const POSITION = {
+  record_id: 'p-1',
+  field_values: { code: 'HR-SPEC', name: 'HR specialist', org_unit_id: 'u-1', active: true },
+}
+
+/** The contract of a card that has none: an empty contract and no number (the form is empty, not an
+ *  error). */
+const EMPTY_CONTRACT = {
+  employee_id: 'emp-1',
+  contract: {},
+  contract_id: null,
+  number: null,
+  state: null,
+  register_row_id: null,
+  assignment: null,
+}
+
+/** A contract that was saved: the terms, the number of its register row and the state of that row. */
+const SAVED_CONTRACT = {
+  employee_id: 'emp-1',
+  contract: {
+    kind: 'fixed_term',
+    contract_date: '2026-01-10',
+    start_date: '2026-01-15',
+    end_date: '2027-01-15',
+    unit_id: 'u-1',
+    position_id: 'p-1',
+    work_place: 'Almaty',
+    salary: '150000',
+    probation_months: 3,
+    probation_from: '2026-01-15',
+    probation_to: '2026-04-15',
+    probation_reason: '',
+  },
+  contract_id: 'c-1',
+  number: 'Д-000012',
+  state: 'valid',
+  register_row_id: 'r-1',
+  assignment: { record_id: 'as-1', unit_id: 'u-1', position_id: 'p-1', from_date: '2026-01-15' },
+}
+
+/** The fake server of the tab: the contract of the card, the working calendar and the org options.
+ *  The save answers the summary of the contract and the read answers it afterwards: the server keeps
+ *  what it was given. */
+function fakeServer(contract: Record<string, unknown> = EMPTY_CONTRACT) {
+  let current: Record<string, unknown> = contract
+  clientMock.get.mockImplementation(async (path: string) => {
+    if (path === CONTRACTS) return current
+    if (path === CALENDAR) {
+      return { items: [], year: 2026, source: 'company', schedule: { hours_per_day: 8 }, today: '2026-12-24' }
+    }
+    return {}
+  })
+  clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
+    if (path === ENTITIES) {
+      const type = (body as { entity_type?: string } | undefined)?.entity_type
+      return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+    }
+    if (path === CONTRACTS) {
+      const sent = (body ?? {}) as Record<string, unknown>
+      current = { ...SAVED_CONTRACT, contract: { ...SAVED_CONTRACT.contract, ...sent } }
+      return { ...current, assignment_row_id: 'as-1' }
+    }
+    return {}
+  })
+}
+
+function wrap(node: React.ReactElement, locale?: 'en' | 'ru' | 'kk') {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <AccessStateProvider
+        state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] } } as never}
+      >
+        <MemoryRouter>
+          <HrIntlProvider locale={locale}>{node}</HrIntlProvider>
+        </MemoryRouter>
+        <ToastContainer />
+      </AccessStateProvider>
+    </QueryClientProvider>,
+  )
+}
+
+const select = (label: string): HTMLSelectElement => screen.getByLabelText(label) as HTMLSelectElement
+const input = (testId: string): HTMLInputElement => screen.getByTestId(testId) as HTMLInputElement
+/** The picker of a field: the field carries the testid, the picker is inside it (the labels of the form
+ *  are translated, the testids are not). */
+const picker = (testId: string): HTMLSelectElement =>
+  within(screen.getByTestId(testId)).getByRole('combobox') as HTMLSelectElement
+
+/** Fills the form with a contract that breaks no rule. */
+function fillGoodForm(kind = 'fixed_term', endDate: string | null = '2027-01-15') {
+  fireEvent.change(select('Kind of the contract'), { target: { value: kind } })
+  fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-01-10' } })
+  fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-15' } })
+  if (kind === 'fixed_term' && endDate !== null) {
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: endDate } })
+  }
+  fireEvent.change(select('Org unit'), { target: { value: 'u-1' } })
+  fireEvent.change(select('Position'), { target: { value: 'p-1' } })
+  fireEvent.change(input('hr-contract-salary'), { target: { value: '150000' } })
+  fireEvent.change(input('hr-contract-probation-reason'), { target: { value: 'No probation for the new hire' } })
+}
+
+/** The body of the last save. */
+function lastBody(): Record<string, unknown> {
+  const calls = clientMock.post.mock.calls.filter(call => call[0] === CONTRACTS)
+  return calls[calls.length - 1][1] as Record<string, unknown>
+}
+
+beforeEach(() => {
+  useUiLocaleStore.setState({ locale: 'en' } as never)
+  clearAllToasts()
+  Object.values(clientMock).forEach(m => m.mockReset())
+})
+afterEach(() => cleanup())
+
+describe('the labour contract form of the employee card (REQ-941 part 3)', () => {
+  it('C1 an empty contract is an empty form: no number, and the working time of the calendar', async () => {
+    fakeServer(EMPTY_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" />)
+
+    await screen.findByTestId('hr-contract-form')
+    expect(select('Kind of the contract').value).toBe('')
+    expect(input('hr-contract-salary').value).toBe('')
+    expect(input('hr-contract-work-place').value).toBe('')
+    expect(screen.getByTestId('hr-contract-number')).toHaveTextContent('no number yet')
+    expect(await screen.findByTestId('hr-contract-working-time')).toHaveTextContent('8 hours a day')
+    // Every field of the form carries its own testid.
+    for (const field of [
+      'hr-contract-kind',
+      'hr-contract-contract-date',
+      'hr-contract-start-date',
+      'hr-contract-unit',
+      'hr-contract-position',
+      'hr-contract-salary',
+      'hr-contract-probation-months',
+      'hr-contract-probation-reason',
+      'hr-contract-work-place',
+      'hr-contract-term',
+      'hr-contract-working-time',
+      'hr-contract-number',
+      'hr-contract-state',
+    ]) {
+      expect(screen.getByTestId(field)).toBeInTheDocument()
+    }
+  })
+
+  it('C2 a saved contract shows its fields, its number and the state of its register row', async () => {
+    fakeServer(SAVED_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" />)
+
+    await waitFor(() => expect(select('Kind of the contract').value).toBe('fixed_term'))
+    expect(input('hr-contract-salary').value).toBe('150000')
+    expect(input('hr-contract-work-place').value).toBe('Almaty')
+    expect(screen.getByTestId('hr-contract-number')).toHaveTextContent('Д-000012')
+    expect(screen.getByTestId('hr-contract-state')).toHaveTextContent('Valid')
+    // The term is shown and never typed: a year between the two dates.
+    expect(screen.getByTestId('hr-contract-term')).toHaveTextContent('1 year')
+  })
+
+  it('C3 the rules of the form are checked on the client and nothing is sent', async () => {
+    fakeServer(EMPTY_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" />)
+    await screen.findByTestId('hr-contract-form')
+
+    // A fixed-term contract needs an end date.
+    fillGoodForm('fixed_term', null)
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    expect(await screen.findByText('A fixed-term contract needs an end date.')).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
+
+    // The end date is not before the start date.
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-01-01' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    expect(await screen.findByText('The contract ends before it starts.')).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
+
+    // The salary is an amount above zero.
+    fireEvent.change(input('hr-contract-salary'), { target: { value: '0' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    expect(await screen.findByText('The salary is written with digits only.')).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
+
+    // The salary carries at most two decimals.
+    fireEvent.change(input('hr-contract-salary'), { target: { value: '1.234' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    expect(await screen.findByText('The salary is written with digits only.')).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
+
+    // A probation of 'none' needs a typed reason.
+    fireEvent.change(input('hr-contract-salary'), { target: { value: '150000' } })
+    fireEvent.change(input('hr-contract-probation-reason'), { target: { value: '' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    expect(await screen.findByText('Write why there is no probation.')).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
+
+    // The dates of the probation are in order.
+    fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-04-15' } })
+    fireEvent.change(screen.getByLabelText('Probation to'), { target: { value: '2026-01-15' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    expect(await screen.findByText('The probation starts after it ends.')).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
+  })
+
+  it('C3 an open-ended contract carries no end date', async () => {
+    // A contract of the server that carries one anyway: the form refuses it before the server is asked.
+    fakeServer({
+      ...EMPTY_CONTRACT,
+      contract: { kind: 'open_ended', contract_date: '2026-01-10', start_date: '2026-01-15', end_date: '2027-01-15' },
+    })
+    wrap(<HrContractTab cardId="card-1" />)
+    await waitFor(() => expect(select('Kind of the contract').value).toBe('open_ended'))
+
+    fireEvent.change(input('hr-contract-salary'), { target: { value: '150000' } })
+    fireEvent.change(input('hr-contract-probation-reason'), { target: { value: 'No probation for the new hire' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    expect(await screen.findByText('An open-ended contract carries no end date.')).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
+  })
+
+  it('C3 a probation of four months is a warning, never a refusal: the contract is saved', async () => {
+    fakeServer(EMPTY_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" />)
+    await screen.findByTestId('hr-contract-form')
+
+    fillGoodForm()
+    fireEvent.change(input('hr-contract-probation-months'), { target: { value: '4' } })
+    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+    expect(await screen.findByTestId('hr-contract-probation-warning')).toHaveTextContent(
+      'The probation is longer than three months.',
+    )
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(CONTRACTS, expect.anything()))
+  })
+
+  it('C4 the save sends the twelve fields of the form and nothing else, and the number is shown', async () => {
+    fakeServer(EMPTY_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" />)
+    await screen.findByTestId('hr-contract-form')
+
+    fillGoodForm()
+    fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(CONTRACTS, expect.anything()))
+
+    const body = lastBody()
+    expect(Object.keys(body).sort()).toEqual(
+      [
+        'contract_date',
+        'end_date',
+        'kind',
+        'probation_from',
+        'probation_months',
+        'probation_reason',
+        'probation_to',
+        'salary',
+        'start_date',
+        'unit_id',
+        'work_place',
+        'position_id',
+      ].sort(),
+    )
+    expect(body).toEqual({
+      kind: 'fixed_term',
+      contract_date: '2026-01-10',
+      start_date: '2026-01-15',
+      end_date: '2027-01-15',
+      unit_id: 'u-1',
+      position_id: 'p-1',
+      work_place: '',
+      salary: '150000',
+      probation_months: 3,
+      probation_from: '2026-01-15',
+      probation_to: '2026-04-15',
+      probation_reason: '',
+    })
+    // The employee, the number, the state and the source belong to the server.
+    expect(body).not.toHaveProperty('employee_id')
+    expect(body).not.toHaveProperty('number')
+    expect(body).not.toHaveProperty('state')
+    expect(body).not.toHaveProperty('source')
+
+    // The number of the saved contract is shown, and the toast names it.
+    expect(await screen.findByTestId('hr-contract-number')).toHaveTextContent('Д-000012')
+    expect(await screen.findByText('The contract is saved. Its number is Д-000012.')).toBeInTheDocument()
+
+    // The second save rewrites the row: the same number, no second row.
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    await waitFor(() => expect(clientMock.post.mock.calls.filter(c => c[0] === CONTRACTS).length).toBe(2))
+    expect(lastBody()).toEqual(body)
+    expect(screen.getByTestId('hr-contract-number')).toHaveTextContent('Д-000012')
+  })
+
+  it('C5 the refusal of the server that names a field stands under that field', async () => {
+    fakeServer(EMPTY_CONTRACT)
+    clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
+      if (path === ENTITIES) {
+        const type = (body as { entity_type?: string } | undefined)?.entity_type
+        return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+      }
+      throw { status: 422, details: { reason: 'field_invalid', field: 'salary' } }
+    })
+    wrap(<HrContractTab cardId="card-1" />)
+    await screen.findByTestId('hr-contract-form')
+
+    fillGoodForm()
+    fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+
+    const message = 'The server refused the value of Salary (tenge).'
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    const salary = input('hr-contract-salary')
+    const errorId = salary.getAttribute('aria-describedby')
+    expect(errorId).toBeTruthy()
+    expect(document.getElementById(errorId!)).toHaveTextContent(message)
+  })
+
+  it('C5 every refusal of the server has its own line', async () => {
+    const refusals: Array<[unknown, string]> = [
+      [
+        { status: 422, details: { detail: 'contract_already_posted' } },
+        'The contract of this employee came through the hiring and is not rewritten here; go through the hiring.',
+      ],
+      [
+        { status: 422, details: { detail: 'card_read_only' } },
+        'The card of this employee is closed: the contract is not written here.',
+      ],
+      [{ status: 404, details: { detail: 'not found' } }, 'The card of this employee is not found in this company.'],
+      [{ status: 403, details: { detail: 'forbidden' } }, 'You have no access to the HR module.'],
+    ]
+
+    for (const [refusal, line] of refusals) {
+      fakeServer(EMPTY_CONTRACT)
+      clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
+        if (path === ENTITIES) {
+          const type = (body as { entity_type?: string } | undefined)?.entity_type
+          return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+        }
+        throw refusal
+      })
+      wrap(<HrContractTab cardId="card-1" />)
+      await screen.findByTestId('hr-contract-form')
+      fillGoodForm()
+      fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
+      fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+      fireEvent.click(screen.getByTestId('hr-contract-save'))
+
+      expect(await screen.findByTestId('hr-contract-error')).toHaveTextContent(line)
+      cleanup()
+    }
+  })
+
+  it('C6 a read-only card shows the values, with no save button and no enabled input', async () => {
+    fakeServer(SAVED_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" readOnly />)
+
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('150000'))
+    expect(screen.queryByTestId('hr-contract-save')).not.toBeInTheDocument()
+    const controls = document.querySelectorAll('input, select, textarea')
+    expect(controls.length).toBeGreaterThan(0)
+    controls.forEach(control => expect(control).toBeDisabled())
+  })
+
+  it('C7 the texts of the form are in English, Russian and Kazakh', async () => {
+    const keys = [
+      'hr.contract.card.title',
+      'hr.contract.card.save',
+      'hr.contract.card.retry',
+      'hr.contract.card.workingTime',
+      'hr.contract.card.term',
+      'hr.contract.card.term.openEnded',
+      'hr.contract.card.term.years',
+      'hr.contract.card.term.months',
+      'hr.contract.card.term.days',
+      'hr.contract.card.number',
+      'hr.contract.card.number.empty',
+      'hr.contract.card.state',
+      'hr.contract.card.state.empty',
+      'hr.contract.card.state.other',
+      'hr.contract.card.saved',
+      'hr.contract.card.loadError',
+      'hr.contract.card.refusal.field',
+      'hr.contract.card.refusal.cardReadOnly',
+      'hr.contract.card.refusal.alreadyPosted',
+      'hr.contract.card.refusal.notFound',
+      'hr.contract.card.refusal.forbidden',
+      'hr.contract.card.refusal.failed',
+    ]
+    for (const key of keys) {
+      expect(hrMessages.en[key], key).toBeTruthy()
+      expect(hrMessages.ru[key], key).toBeTruthy()
+      expect(hrMessages.kk[key], key).toBeTruthy()
+      // A Kazakh text that is a copy of the Russian one needs an allowlist entry; this slice has none.
+      expect(hrMessages.kk[key], key).not.toBe(hrMessages.ru[key])
+    }
+
+    fakeServer(SAVED_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" />, 'ru')
+    await waitFor(() => expect(picker('hr-contract-kind').value).toBe('fixed_term'))
+    expect(screen.getByText('Трудовой договор')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-contract-state')).toHaveTextContent('Действует')
+    expect(screen.getByTestId('hr-contract-save')).toHaveTextContent('Сохранить договор')
+    cleanup()
+
+    fakeServer(SAVED_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" />, 'kk')
+    await waitFor(() => expect(picker('hr-contract-kind').value).toBe('fixed_term'))
+    expect(screen.getByText('Еңбек шартқасы')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-contract-state')).toHaveTextContent('Күші бар')
+    expect(screen.getByTestId('hr-contract-save')).toHaveTextContent('Шартқаны сақтау')
+  })
+})
