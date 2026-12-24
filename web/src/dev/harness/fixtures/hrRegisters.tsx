@@ -235,7 +235,7 @@ export const hrRegistersScreens: HarnessScreen[] = [
     routes: [refusedPrintRoute('/api/v1/modules/hr/employees/card-1/print'), cardRoute, orgRoute, settingsRoute],
     render: () =>
       page(
-        <ClickTestIds ids={['hr-employee-card-print', 'hr-employee-card-print-hr_contract-pdf-ru']}>
+        <ClickTestIds ids={['hr-employee-card-print', 'hr-employee-card-print-hr_contract']}>
           <HrEmployeeCardPage id="card-1" />
         </ClickTestIds>,
       ),
@@ -245,7 +245,7 @@ export const hrRegistersScreens: HarnessScreen[] = [
     routes: [refusedPrintRoute('/api/v1/modules/hr/employees/print-empty'), employeesRoute, cardRoute, orgRoute, settingsRoute],
     render: () =>
       page(
-        <ClickTestIds ids={['hr-employees-print-empty', 'hr-employees-print-empty-hr_contract-pdf-ru']}>
+        <ClickTestIds ids={['hr-employees-print-empty', 'hr-employees-print-empty-hr_contract']}>
           <HrEmployeesPage />
         </ClickTestIds>,
       ),

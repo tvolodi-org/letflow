@@ -30,20 +30,19 @@ import { DataTable } from '@/components/ui/DataTable'
 import { Field } from '@/components/ui/Field'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { PrintAction } from '@/components/ui/PrintPreviewDialog'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
-import { usePdfDownload } from '@/hooks/usePdfDownload'
-import { parseFilename } from '@/lib/parseFilename'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
 import HrEmployeeCardPage from './HrEmployeeCardPage'
 import HrEmployeeCreatePage from './HrEmployeeCreatePage'
-import { hrApi } from './hr.api'
 import type { DismissalType } from './hrDismissal.api'
 import { hrEmployeesApi, hrRefusal, type HrCard } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
-import { HrPrintMenu } from './HrPrintMenu'
-import { CARD_PRINT_FORMS, printErrorId } from './hrPrint'
+import { printErrorId } from './hrPrint'
+import { cardPrintDocuments } from './hrPrintDocuments'
 
 /** The page of the list: the server caps a page at 50 rows and answers the cursor of the next one, so the
  *  officer pages through the list with the button under it. */
@@ -87,6 +86,8 @@ function HrEmployeesInner({
   const keys = useHrQueryKeys()
   const navigate = useNavigate()
   const org = useHrOrgOptions(useHrQueryKeys())
+  /** The language of the interface: the print dialog opens in it when the document has it (REQ-938). */
+  const uiLocale = useUiLocale()
 
   const [by, setBy] = useState<HrEmployeeSearch['by']>(initialSearch?.by ?? 'code')
   const [value, setValue] = useState(initialSearch?.value ?? '')
@@ -96,8 +97,10 @@ function HrEmployeesInner({
   /** The card that is open in the detail pane: the one the route names, the one the reader clicks. */
   const [picked, setPicked] = useState<string | null>(employeeId ?? null)
   /** The EMPTY print of the documents of the card (BP-HR-35): the layout with every value blank. It
-   *  needs no card, so it sits on the list of the cards (the FILLED print is on the card itself). */
-  const pdf = usePdfDownload(parseFilename)
+   *  needs no card, so it sits on the list of the cards (the FILLED print is on the card itself). The
+   *  menu lists the NAMES of the six documents and the shared dialog prints the chosen one (REQ-938).
+   *  A refused print keeps the message id of the module: the dialog shows it in its own banner. */
+  const [printError, setPrintError] = useState<string | null>(null)
   /** True while the officer writes a new employee in the detail pane. */
   const [creating, setCreating] = useState(newEmployee ?? false)
   /** True while the form of the pane holds an unsaved change: the Escape key belongs to the form then, not to
@@ -208,27 +211,24 @@ function HrEmployeesInner({
         lede={t('hr.employees.lede')}
         actions={
           <>
-            <HrPrintMenu
-              label={t('hr.print.emptyCardForms')}
-              testId="hr-employees-print-empty"
-              groups={CARD_PRINT_FORMS.map((form) => ({ id: form.id, title: t(form.messageId) }))}
-              busy={pdf.busyKey !== null}
-              onPick={(form, format, lang) => {
-                void pdf.run(
-                  `${form}-${format}-${lang}`,
-                  () => hrApi.printEmptyCardForm(form, format, lang),
-                  `${form}_empty.${format}`,
-                  printErrorId,
-                )
-              }}
-            />
+            {/* A caller the server refuses sees no print action and no document name (the rule of the
+                register screen, its forbidden branch; REQ-938 criterion 9). */}
+            {!forbidden && (
+              <PrintAction
+                label={t('hr.print.emptyCardForms')}
+                testId="hr-employees-print-empty"
+                documents={cardPrintDocuments(t, 'empty')}
+                defaultLocale={uiLocale}
+                errorId={printError ?? undefined}
+                onError={err => setPrintError(printErrorId(err))}
+              />
+            )}
             <Button variant="primary" onClick={startNew} data-testid="hr-employees-new">
               {t('hr.employees.new')}
             </Button>
           </>
         }
       />
-      {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
       <QueryStateBoundary state={state} onRetry={() => void list.refetch()}>
         <ListDetail
           screen="hr.employees"
