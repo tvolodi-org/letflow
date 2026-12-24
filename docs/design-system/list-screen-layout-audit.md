@@ -24,7 +24,7 @@ in the header's right side.
 | Lots (`modules/catalog_items/LotsPage.tsx`) | PageHeader + ListDetail | header | header right `createAction` | `tools` | no |
 | Codes (`modules/codes/CodesPage.tsx`) | PageHeader + ListDetail | header | header right "Receive codes" | `tools` | no |
 | Locations (`modules/locations/LocationTreePage.tsx`) | LocationsShell + ListDetail tree | header | header right "Create"; "add child" in the detail panel (R2 exception) | `tools` | no |
-| Org, five screens (`modules/org/OrgScreen.tsx`) | PageHeader + ListDetail tree | header | header right `org-create`; units "add child" in the detail panel | `tools` | no |
+| Org, five screens (`modules/org/OrgScreen.tsx`) | PageHeader + ListDetail tree | header | header right `org-create`; units "add child" in the detail panel | `tools` (search + retired) | no |
 | Task inbox (`pages/tasks/TaskInboxPage.tsx`) | PageHeader + ListDetail | header | none | `tools` | no |
 | Module rollouts (`pages/admin/module-rollouts/ModuleRolloutsPage.tsx`) | PageHeader + ListDetail | header | help only; start/resume are record actions | list | no |
 | DLQ (`pages/dlq/DlqPage.tsx`) | PageLayout | header | none | `FilterBar` under the header | no |

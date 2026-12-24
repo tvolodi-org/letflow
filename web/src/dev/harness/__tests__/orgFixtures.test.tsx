@@ -56,4 +56,17 @@ describe('org harness screens', () => {
     renderHarness('org-sites', '?state=empty')
     expect(await screen.findByTestId('org-empty')).toBeTruthy()
   })
+
+  it('org-employees-search holds the typed text and shows the clear button', async () => {
+    renderHarness('org-employees-search')
+    const field = await screen.findByTestId('org-search')
+    await waitFor(() => expect((field as HTMLInputElement).value).toBe('Aigerim'))
+    expect(await screen.findByTestId('org-search-clear')).toBeTruthy()
+  })
+
+  it('org-employees-no-match shows the no-match state with the typed text', async () => {
+    renderHarness('org-employees-no-match')
+    await waitFor(() => expect((screen.getByTestId('org-search') as HTMLInputElement).value).toBe('zzz'))
+    expect((await screen.findByTestId('org-no-match')).textContent).toContain('zzz')
+  })
 })
