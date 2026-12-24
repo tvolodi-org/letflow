@@ -166,6 +166,11 @@ describe('AppShell installed-module nav', () => {
   it('hides the import nav item when no installed module lists an import type', async () => {
     await renderAppShellAs('tenantAdmin', [])
     await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    // REQ-945: the entry sits in the group Reference data. With no module listing an import type that group holds
+    // one visible entry (Dictionaries), and a group with one visible entry is drawn as that entry (R1.7): there is
+    // no branch the entry could hide in. The sibling of the group is drawn as a link, and the entry is not drawn.
+    expect(screen.queryByRole('button', { name: 'Reference data' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Dictionaries' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Import data' })).not.toBeInTheDocument()
   })
 })
