@@ -6,6 +6,8 @@ import { useUiLocale } from '@/i18n/uiLocaleStore'
 
 export interface FeedbackMessages {
   permissionDenied: string
+  /** The title of the no-access surface (the shared EmptyState). */
+  permissionDeniedTitle: string
   goToExams: string
   myTasks: string
   staleTitle: string
@@ -30,6 +32,7 @@ export interface FeedbackMessages {
 export const feedbackMessages: Record<UiLocale, FeedbackMessages> = {
   en: {
     permissionDenied: 'You do not have access to this area. Contact your tenant administrator.',
+    permissionDeniedTitle: 'No access',
     goToExams: 'Go to Exams',
     myTasks: 'My Tasks',
     staleTitle: 'This record has been updated by another user since you started editing.',
@@ -49,6 +52,7 @@ export const feedbackMessages: Record<UiLocale, FeedbackMessages> = {
   },
   ru: {
     permissionDenied: 'У вас нет доступа к этому разделу. Обратитесь к администратору организации.',
+    permissionDeniedTitle: 'Нет доступа',
     goToExams: 'Перейти к экзаменам',
     myTasks: 'Мои задачи',
     staleTitle: 'Эту запись изменил другой пользователь, пока вы её редактировали.',
@@ -68,6 +72,7 @@ export const feedbackMessages: Record<UiLocale, FeedbackMessages> = {
   },
   kk: {
     permissionDenied: 'Сізде бұл бөлімге қолжетімділік жоқ. Ұйым әкімшісіне хабарласыңыз.',
+    permissionDeniedTitle: 'Қолжетімділік жоқ',
     goToExams: 'Емтихандарға өту',
     myTasks: 'Менің тапсырмаларым',
     staleTitle: 'Сіз өңдеп жатқанда бұл жазбаны басқа пайдаланушы өзгертті.',
