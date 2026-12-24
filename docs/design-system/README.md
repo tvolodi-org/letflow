@@ -76,6 +76,13 @@ ratchet list is empty. The decision and the slice plan: [master-detail-verdict.m
 - [`page-header-actions.md`](page-header-actions.md): where the title, the primary actions and the filters sit on list and
   document screens, and the one "New" menu for many creation kinds (T-1953). The inventory is
   [`list-screen-layout-audit.md`](list-screen-layout-audit.md).
+- The width of the content column is the page type: `data` fills the window (lists, tables, boards, registers,
+  master-detail), `form` is the narrow column of one record (create, edit, settings) and `reading` is the measure
+  column (long text, help). The default is `data`, so a screen that says nothing fills the window; a screen opts out
+  of it by declaring its type — the `pageType` prop of the page header
+  (`web/src/components/ui/PageHeader.tsx::PageHeader`) or the declaration component itself
+  (`web/src/components/layout/pageType.tsx::PageTypeDeclaration`). The width follows the screen, not the route: a
+  hand-kept list of paths that decides the width of a screen is not allowed (T-5100..T-5103, design rule 16).
 
 ## Consistency scan
 
