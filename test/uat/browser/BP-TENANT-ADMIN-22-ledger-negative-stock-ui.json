@@ -1,0 +1,148 @@
+{
+  "id": "BP-TENANT-ADMIN-22-ledger-negative-stock-ui", "bp_entry": "BP-TENANT-ADMIN-22", "mode": "browser", "language": "en",
+  "viewport": "1440x900",
+  "description": "Row BP-TENANT-ADMIN-22 of the tenant-admin map, in the browser: the administrator of a throw-away TEST-type company of the run chooses whether stock may go negative. THE SCREEN IS THE PROOF OF EVERY STEP: the screen of the negative balances (the route admin/ledger-settings) lists every register the tenant may switch - the stock register of the company with its value in a pill ('Refused' or 'Allowed'), the column of the last change ('Never changed' until somebody changes it) and the column of the reason of the last change; the action of the row opens a short dialog that says WHAT CHANGES ('Issues larger than the balance will then be posted, and the balance will be shown below zero.' when the register is switched to allowed) and asks for a reason (the dialog refuses the save with 'A reason is required.' when the reason is empty); the save answers with the toast 'The setting was saved.' and the row of the register shows the new value, the reason that was written and the administrator who wrote it. THE STATE THAT WAS STORED is read from the server as well (GET /api/v1/ledger-settings answers the value that was stored, and GET /api/v1/audit answers the audit entry the change wrote - the row of the map says 'the setting of one registration is changed and audited'). THE SWITCH IS READ IN BOTH DIRECTIONS: the run switches the stock register to allowed and back to refused, so the button of the row, the warning of the dialog and the value that was stored are read in both positions of the switch. THE COMPANY OF THE RUN: the file runs in TWO ways. (1) ON ITS OWN: it registers its own throw-away TEST-type company through the platform's own form (the recipe 9.0 of docs/bp/uat-browser-scenario-format.md), signs its first administrator in through the identity provider (the invitation mail of the QA Mailpit carries the one-time password) and purges the company at the end. (2) AS A MEMBER OF A BLOCK: it takes the company of the block - the setup file of the block hands over tenant_slug, hostname_suffix, tenant_admin_username, tenant_admin_password and director_username through UAT_BROWSER_INPUT_* - and registers no company of its own and purges none (the teardown file of the block does). THE SWITCH between the two is the block's own input director_username: a run of a block carries it (the setup file of the block hands its personas over), a run on its own carries nothing and the file's own default (an empty text) says so; the steps that only make sense in one of the two are skipped (skip_if), never failed. Nothing of a real person is in the run: the addresses are made up (uat-tmp-<run>@gmail.com for the administrator) and nothing of it stays: the company goes with the purge at the end. LIMIT (named, not hidden): the file needs the QA Mailpit for the invitation mail of the first administrator of the company of the run (recipe 9.0), and it needs NO login of a created user (the setting LETFLOW_REALM_USERS_ENABLED is off on QA): the administrator of the run is the first administrator of its own company, and the walk needs no second person. THE REGISTER OF THE ROW IS THE STOCK ONE: the stock module is one of the four default modules of a new company (org, locations, catalog_items, stock), so the register of the run is there without an install; a company without a switchable register shows the empty text of the screen instead, and the walk would be red there. The file names no catalogue: the labels of the platform form (web/src/pages/tasks/taskMessages.ts), of the identity provider (its own) and of the negative balances screen (web/src/pages/admin/ledger-settings/ledgerSettingsMessages.ts) come from three different catalogues, and rule 4 of the format page checks one file.",
+  "inputs": ["slug", "tenant_slug", "hostname_suffix", "tenant_admin_username", "tenant_admin_password", "director_username"],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "tenant_slug": "${slug}",
+    "tenant_admin_username": "${slug}@gmail.com",
+    "tenant_admin_password": "Uat-${run_id}-Admin1!",
+    "director_username": ""
+  },
+  "actors": {
+    "tenant_admin": {"login": "blank", "base": "https://${tenant_slug}.${hostname_suffix}"}
+  },
+  "steps": [
+    {
+      "id": "U1", "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields. THE COMPANY OF THE RUN: the file makes a company of its own (director_username is empty, the default of the file); when it runs as a member of a block, the setup of the block made the company already (it hands director_username over) and this step is SKIPPED.",
+      "ui": [{"open": "menu:Register tenant"}, {"expect_visible": "Slug"}, {"expect_visible": "Administrator e-mail"}], "wait_s": 60,
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U2", "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [{"fill": {"Slug": "${slug}"}}, {"fill": {"Name": "UAT ledger negative ${slug}"}}, {"fill": {"Hostname": "${slug}.${hostname_suffix}"}}, {"fill": {"Administrator e-mail": "${tenant_admin_username}"}}, {"fill": {"Tenant type": "test"}}, {"fill": {"Invitation language": "en"}}, {"screenshot": "form-filled"}],
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U3", "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [{"click": "Complete"}, {"expect_text": "Task completed"}, {"expect_not_text": "The action failed"}], "wait_s": 90,
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U4", "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": {"api": "GET", "path": "/api/v1/tenants/${slug}"}, "expect": {"status": 200}, "save": {"realm": "$.idp_realm_id"},
+      "poll": {"every_s": 5, "for_s": 150},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U5", "actor": "admin",
+      "says": "The invitation mail of the first administrator of the company of the run arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {"to": "${tenant_admin_username}", "subject": "Your workspace account", "save": {"first_password": "^Temporary password: (.+)$"}},
+      "poll": {"every_s": 5, "for_s": 150},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U6", "actor": "tenant_admin",
+      "says": "The administrator opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it. The one-time password of the mail is the password here: a company of a run signs in for the first time.",
+      "wait_s": 60,
+      "ui": [{"open": "/"}, {"fill": {"Username or email": "${tenant_admin_username}"}}, {"fill": {"Password": "${first_password}"}}, {"record_text": "the sign-in page of the identity provider"}, {"click": "Sign In"}],
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U7", "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The password of the run is generated from the run id, so it is never the same twice. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "wait_s": 60,
+      "ui": [{"expect_visible": "Update password"}, {"fill": {"New Password": "${tenant_admin_password}"}}, {"fill": {"Confirm password": "${tenant_admin_password}"}}, {"record_text": "the password-change page of the identity provider"}, {"click": "Submit"}],
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "U8", "actor": "tenant_admin",
+      "says": "THE BLOCK: the administrator of the company of the block signs in with the credentials the setup of the block handed over (its password is already the final one, so the identity provider asks for no new password). This step runs only when the file is a member of a block - that is, when the block hands director_username over; the file that makes a company of its own (director_username empty) signs in at U6 and U7 and skips this step.",
+      "wait_s": 60,
+      "ui": [{"open": "/"}, {"expect_visible": "Username or email"}, {"fill": {"Username or email": "${tenant_admin_username}"}}, {"fill": {"Password": "${tenant_admin_password}"}}, {"record_text": "the sign-in page of the identity provider"}, {"click": "Sign In"}],
+      "skip_if": {"var": "director_username", "equals": ""}
+    },
+    {
+      "id": "U9", "actor": "tenant_admin",
+      "says": "THE SCREEN OF THE ROW: the administrator opens the route admin/ledger-settings (the menu entry 'Negative balances' leads to it). The page of the negative balances lists the registers the company may switch: the row of the STOCK register (the register of the row of the map) with its value in a pill ('Refused' - nobody changed it yet), the column of the last change says 'Never changed' and the action of the row offers 'Allow'. The row is asked for by its register, so the proof is bound to the register of the row and not to some other text of the page.",
+      "wait_s": 60,
+      "ui": [{"open": "/admin/ledger-settings"}, {"expect_visible": "Negative balances"}, {"expect_row": "Stock"}, {"expect_visible": "Refused"}, {"expect_visible": "Never changed"}, {"expect_visible": "Allow"}, {"screenshot": "ledger-list"}]
+    },
+    {
+      "id": "U10", "actor": "tenant_admin",
+      "says": "THE SWITCH: the administrator presses the action of the row ('Allow'). The screen asks before it changes anything, in a short dialog that names the register it is about ('Allow negative balance: Stock') and says WHAT CHANGES (the issues larger than the balance will be posted and the balance will be shown below zero). The button of the row is found by its own text, because the dialog is not open yet.",
+      "wait_s": 30,
+      "ui": [{"click": "Allow"}, {"expect_visible": "Allow negative balance: Stock"}, {"expect_visible": "What changes"}, {"expect_visible": "Issues larger than the balance will then be posted, and the balance will be shown below zero."}, {"screenshot": "allow-dialog"}]
+    },
+    {
+      "id": "U11", "actor": "tenant_admin",
+      "says": "THE REASON IS REQUIRED: the administrator presses Save with the reason field empty. The dialog stays open and says so under the field of the reason - a readable sentence ('A reason is required.'), not the generic failure of the screen - and nothing is written: the row of the register is still refused.",
+      "wait_s": 30,
+      "ui": [{"click": "Save"}, {"expect_readable_refusal": "Reason"}, {"expect_visible": "A reason is required."}, {"screenshot": "reason-required"}]
+    },
+    {
+      "id": "U12", "actor": "tenant_admin",
+      "says": "The administrator writes the reason of the change. The reason carries the id of the run, so the reason of this file is the reason of this run and not the reason of the run before it.",
+      "wait_s": 30,
+      "ui": [{"fill": {"Reason": "UAT: negative balances allowed for the run ${run_id}"}}, {"screenshot": "reason-filled"}]
+    },
+    {
+      "id": "U13", "actor": "tenant_admin",
+      "says": "THE CHANGE: the administrator presses Save. The screen says the setting was saved ('The setting was saved.') and the row of the register shows the new state: the pill of the value says 'Allowed', the reason that was written stands in the column of the reason, and the column of the last change does not say 'Never changed' any more. The list is read from the server, so this proves the value that was stored and not only the report of the form.",
+      "wait_s": 60,
+      "ui": [{"click": "Save"}, {"expect_visible": "The setting was saved."}, {"expect_visible": "Allowed"}, {"expect_row": "UAT: negative balances allowed for the run ${run_id}"}, {"expect_not_text": "Never changed"}, {"screenshot": "allowed"}]
+    },
+    {
+      "id": "U14", "actor": "tenant_admin",
+      "says": "THE STATE THAT WAS STORED, read from the server and not from the screen: the route of the row (GET /api/v1/ledger-settings) answers the register of the run with the value that was stored (allow_negative true). The item of the list is named by its key (the registration), so an answer that grows does not move this read.",
+      "wait_s": 30,
+      "do": {"api": "GET", "path": "/api/v1/ledger-settings"},
+      "expect": {"status": 200, "json": {"$.items[?registration=stock].allow_negative": true}}
+    },
+    {
+      "id": "U15", "actor": "tenant_admin",
+      "says": "THE OTHER POSITION OF THE SWITCH: the action of the row now offers 'Refuse', because the register is allowed. The administrator presses it and the dialog says what changes in THAT direction (the issues larger than the balance will be refused again).",
+      "wait_s": 30,
+      "ui": [{"click": "Refuse"}, {"expect_visible": "Refuse negative balance: Stock"}, {"expect_visible": "Issues larger than the balance will be refused again."}, {"screenshot": "refuse-dialog"}]
+    },
+    {
+      "id": "U16", "actor": "tenant_admin",
+      "says": "The administrator writes the reason of the second change and saves it. The screen says the setting was saved again and the row of the register carries the reason of the second change - the reason of the first change is gone, so the row that is read is the row of the change that was made last.",
+      "wait_s": 60,
+      "ui": [{"fill": {"Reason": "UAT: negative balances refused again for the run ${run_id}"}}, {"click": "Save"}, {"expect_visible": "The setting was saved."}, {"expect_row": "UAT: negative balances refused again for the run ${run_id}"}, {"screenshot": "refused"}]
+    },
+    {
+      "id": "U17", "actor": "tenant_admin",
+      "says": "THE STATE THAT WAS STORED, once more and in the other direction: the route of the row answers the register of the run with the value that was stored (allow_negative false - the default of a company nobody changed is refuse).",
+      "wait_s": 30,
+      "do": {"api": "GET", "path": "/api/v1/ledger-settings"},
+      "expect": {"status": 200, "json": {"$.items[?registration=stock].allow_negative": false}}
+    },
+    {
+      "id": "U18", "actor": "tenant_admin",
+      "says": "THE AUDIT of the change (the row of the map says the setting is 'changed and audited'): the audit list of the company answers the entry the change wrote - the action of the change (ledger_setting.changed) on the register. The filter names the kind of the entry, so the answer is the audit of this switch and not the audit of everything the company did.",
+      "wait_s": 30,
+      "do": {"api": "GET", "path": "/api/v1/audit?resource_type=ledger_setting"},
+      "expect": {"status": 200, "json": {"$.items[?action=ledger_setting.changed].action": "ledger_setting.changed"}}
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1", "actor": "admin",
+      "says": "Deactivate the throw-away tenant. The file purges the company only when it made it itself (director_username empty): the company of a block is purged by the teardown of the block.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {}}, "expect": {"status": 200},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    },
+    {
+      "id": "c2", "actor": "admin",
+      "says": "Purge it: the account and the setting of the register go with it. A TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {}}, "expect": {"status": 200},
+      "skip_if": {"var": "director_username", "not_equals": ""}
+    }
+  ]
+}
