@@ -47,6 +47,7 @@ import {
   type HrCard,
   type HrEmployeeDocument,
 } from './hrEmployees.api'
+import { HrContractTab } from './HrContractTab'
 import { HrDismissalTab } from './HrDismissal'
 import type { DismissalType } from './hrDismissal.api'
 import { HrLeaveTab } from './HrLeaveTab'
@@ -217,7 +218,7 @@ function ProbationBlock({ card }: { card: HrCard }) {
   )
 }
 
-type HrCardTab = 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
+type HrCardTab = 'card' | 'history' | 'documents' | 'leave' | 'dismissal' | 'contract'
 
 function HrEmployeeCardInner({
   id,
@@ -248,6 +249,9 @@ function HrEmployeeCardInner({
   if (tab === 'leave' && !leaveSeen) setLeaveSeen(true)
   /** The dismissal tab exists once "Dismiss" was pressed, and stays mounted like the leave tab. */
   const [dismissalSeen, setDismissalSeen] = useState(initialTab === 'dismissal')
+  /** The contract tab (REQ-941 part 4, SR-21) stays mounted once opened, like the leave tab. */
+  const [contractSeen, setContractSeen] = useState(initialTab === 'contract')
+  if (tab === 'contract' && !contractSeen) setContractSeen(true)
   const [editing, setEditing] = useState(false)
   /** T-4742: the archive dialog (a required reason) and its refusal. */
   const [archiving, setArchiving] = useState(false)
@@ -725,6 +729,7 @@ function HrEmployeeCardInner({
               items={[
                 { id: 'card', label: t('hr.employees.card.tab') },
                 { id: 'leave', label: t('hr.leave.tab') },
+                { id: 'contract', label: t('hr.contract.card.tab') },
                 { id: 'documents', label: t('hr.employees.card.documentsTab') },
                 { id: 'history', label: t('hr.employees.card.historyTab') },
                 ...(dismissalSeen ? [{ id: 'dismissal', label: t('hr.dismissal.tab') }] : []),
@@ -832,6 +837,16 @@ function HrEmployeeCardInner({
             {leaveSeen && (
               <div hidden={tab !== 'leave'}>
                 <HrLeaveTab key={current.record_id} cardId={current.record_id} working={current.status === 'working'} readOnly={current.status === 'dismissed'} />
+              </div>
+            )}
+
+            {/* The labour contract of the card (REQ-941 part 4, SR-21, BP-HR-32): the form of the terms of
+                the contract, read and written through the two employee routes of the server. A dismissed
+                card and an archived card are read-only: the server refuses the write (`card_read_only`),
+                so the form shows the values and no save. */}
+            {contractSeen && (
+              <div hidden={tab !== 'contract'}>
+                <HrContractTab cardId={current.record_id} readOnly={dismissed || archived} />
               </div>
             )}
 
