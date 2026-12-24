@@ -332,14 +332,18 @@ describe('the groups of the section Company administration (REQ-945)', { timeout
     expect(hrefs.filter((h) => routes.includes(h))).toEqual(routes)
   })
 
-  it.each([
-    ['ru', ['Люди и доступ', 'Документы и печать', 'Справочные данные', 'Интеграции', 'Система']],
-    ['kk', ['Адамдар және қолжетімділік', 'Құжаттар және баспа', 'Анықтамалық деректер', 'Интеграциялар', 'Жүйе']],
-  ] as const)('REQ-945 %s draws the five words', async (locale, words) => {
+  it('REQ-945 ru and kk draw the five words', async () => {
     const { useUiLocaleStore } = await import('@/i18n/uiLocaleStore')
-    act(() => useUiLocaleStore.getState().setLocale(locale))
-    getMenu.mockResolvedValue(ANSWER)
-    await renderShell('/instances', [], ADMIN_ATOMS)
-    for (const word of words) expect(await findBranch(word)).toBeInTheDocument()
+    const words = {
+      ru: ['Люди и доступ', 'Документы и печать', 'Справочные данные', 'Интеграции', 'Система'],
+      kk: ['Адамдар және қолжетімділік', 'Құжаттар және баспа', 'Анықтамалық деректер', 'Интеграциялар', 'Жүйе'],
+    }
+    for (const [locale, expected] of Object.entries(words)) {
+      act(() => useUiLocaleStore.getState().setLocale(locale as 'ru' | 'kk'))
+      getMenu.mockResolvedValue(ANSWER)
+      await renderShell('/instances', [], ADMIN_ATOMS)
+      for (const word of expected) expect(await findBranch(word)).toBeInTheDocument()
+      cleanup()
+    }
   })
 })

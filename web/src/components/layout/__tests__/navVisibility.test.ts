@@ -276,7 +276,7 @@ describe('the groups of the section Company administration (REQ-945)', () => {
     expect(admin().find((n) => n.to === '/admin/import')?.needsImportTypes).toBe(true)
   })
 
-  it('REQ-945 the roles: the groups of the section follow the permissions of the caller', () => {
+  it('REQ-945 the roles: every atom of the section gives 4, 5, 4 (3 without an import type), 3 and 6; {AuditRead} gives only System with Audit and Process metrics; {WebhooksManage, TokensManage} gives only Integrations with two items; {WebhooksManage} gives Webhooks alone with no group name; the administrator of the platform tenant gives People and access 2, Documents and print 4', () => {
     const admin = view(setFor('tenantAdmin'))
     expect(groupNames(admin.tree)).toEqual(['People and access', 'Documents and print', 'Reference data', 'Integrations', 'System'])
     expect(under(admin.tree, 'People and access')).toEqual(['Users', 'Groups', 'Approval rules', 'Approval routes'])
