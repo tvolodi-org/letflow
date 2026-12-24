@@ -63,15 +63,18 @@ describe('the harness screens of the dictionaries', () => {
 
   it('the screen with the search active counts the rows it shows', async () => {
     renderHarness('dictionaries-search')
-    await waitFor(() => expect(screen.getByTestId('dict-search-count')).toHaveTextContent('1 of 5'))
+    await waitFor(() => expect(screen.getByTestId('dict-search-count')).toHaveTextContent('1 of 5 values shown'))
     // The rows the search does not match are gone from the table.
     expect(screen.queryByTestId('dict-name-KZ')).toBeNull()
     expect(screen.getByTestId('dict-name-ATL')).toBeInTheDocument()
   })
 
-  it('the screen whose search finds nothing offers the action that clears it', async () => {
+  it('the screen whose search finds nothing says so and offers the action that clears it', async () => {
     renderHarness('dictionaries-nomatch')
-    expect(await screen.findByTestId('dict-search-clear')).toBeInTheDocument()
+    // The dictionary holds values: the text of the no-match state, not the text of an empty dictionary.
+    expect(await screen.findByText('Nothing found for this search.')).toBeInTheDocument()
+    expect(screen.queryByText('This dictionary has no values yet.')).toBeNull()
+    expect(screen.getByTestId('dict-search-clear')).toBeInTheDocument()
     expect(screen.queryByTestId('dict-name-ATL')).toBeNull()
   })
 

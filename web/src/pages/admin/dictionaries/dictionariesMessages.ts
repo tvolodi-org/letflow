@@ -43,8 +43,19 @@ const UI: Record<string, Triple> = {
   'dictionaries.add.submit': ['Add', 'Добавить', 'Қосу'],
   'dictionaries.search.label': ['Search values', 'Поиск по значениям', 'Мәндерді іздеу'],
   'dictionaries.search.placeholder': ['Code or name', 'Код или название', 'Код немесе атауы'],
-  'dictionaries.search.count': ['{shown} of {total}', 'Показано {shown} из {total}', '{total} мәндерден {shown} көрсетілген'],
+  'dictionaries.search.count': [
+    '{shown} of {total} values shown',
+    'Показано {shown} из {total} значений',
+    '{total} мәннен {shown} көрсетілген',
+  ],
   'dictionaries.search.clear': ['Clear search', 'Очистить поиск', 'Іздеуді тазарту'],
+  // The search finds nothing: the text of the picker of the same feature ("Nothing found for this search."),
+  // so the two lists of the screen say the same thing in the same words.
+  'dictionaries.search.empty': [
+    'Nothing found for this search.',
+    'По этому запросу ничего не найдено.',
+    'Бұл сұраныс бойынша ештеңе табылмады.',
+  ],
   'dictionaries.field.code': ['Code', 'Код', 'Код'],
   'dictionaries.field.code.hint': [
     'A letter or a digit first, then letters, digits, - or _',

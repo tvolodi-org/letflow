@@ -269,7 +269,7 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode, initialA
                 variant="primary"
                 data-testid="dict-add-open"
                 aria-expanded={addOpen}
-                aria-controls="dict-add-form"
+                aria-controls={addOpen ? 'dict-add-form' : undefined}
                 onClick={() => setAddOpen(true)}
               >
                 {t('dictionaries.add.title')}
@@ -280,13 +280,13 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode, initialA
           {searchActive && list.data && (
             // The count appears when the values have arrived: a line that says "0 of 0" while the list is
             // still loading would tell the user a lie about a dictionary that holds values.
-            <p className="lf-hint" data-testid="dict-search-count">
+            <p className="lf-hint lf-dictvalues__meta" data-testid="dict-search-count">
               {intl.formatMessage({ id: 'dictionaries.search.count' }, { shown: shown.length, total: items.length })}
             </p>
           )}
 
           {hasSystemValue && (
-            <p className="caption lf-faint" data-testid="dict-system-note">{t('dictionaries.systemNote')}</p>
+            <p className="caption lf-faint lf-dictvalues__note" data-testid="dict-system-note">{t('dictionaries.systemNote')}</p>
           )}
 
           {addOpen && (
@@ -350,7 +350,7 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode, initialA
           data={shown}
           isLoading={list.isLoading}
           getRowId={(r) => r.code}
-          emptyMessage={t('dictionaries.values.empty')}
+          emptyMessage={searchActive ? t('dictionaries.search.empty') : t('dictionaries.values.empty')}
           emptyText={searchActive ? undefined : t('dictionaries.values.emptyText')}
           emptyAction={
             searchActive ? (

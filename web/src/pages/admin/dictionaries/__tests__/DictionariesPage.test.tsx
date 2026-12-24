@@ -385,7 +385,7 @@ describe('DI-P11 the search over the values (T-5116)', () => {
     fireEvent.change(screen.getByTestId('dict-search'), { target: { value: 'old' } })
     // a hidden value stays searchable
     expect(screen.getByTestId('dict-name-OLD')).toBeInTheDocument()
-    expect(screen.getByTestId('dict-search-count')).toHaveTextContent('1 of 3')
+    expect(screen.getByTestId('dict-search-count')).toHaveTextContent('1 of 3 values shown')
   })
 
   it('says that nothing was found and offers to clear the search', async () => {
@@ -393,7 +393,9 @@ describe('DI-P11 the search over the values (T-5116)', () => {
     await openCountries()
     await screen.findByTestId('dict-name-KZ')
     fireEvent.change(screen.getByTestId('dict-search'), { target: { value: 'zzz' } })
-    expect(screen.getByText('This dictionary has no values yet.')).toBeInTheDocument()
+    // The dictionary holds values: the table says that the SEARCH found nothing, not that the dictionary is empty.
+    expect(screen.getByText('Nothing found for this search.')).toBeInTheDocument()
+    expect(screen.queryByText('This dictionary has no values yet.')).toBeNull()
     expect(screen.getByTestId('dict-search-clear')).toBeInTheDocument()
     expect(screen.queryByTestId('dict-name-KZ')).toBeNull()
     fireEvent.click(screen.getByTestId('dict-search-clear'))
@@ -424,7 +426,7 @@ describe('DI-P13 the Russian texts (T-5116)', () => {
     await screen.findByTestId('dict-name-KZ')
     expect(screen.getByTestId('dict-system-note')).toHaveTextContent('Системное значение изменить нельзя')
     fireEvent.change(screen.getByTestId('dict-search'), { target: { value: 'my' } })
-    expect(screen.getByTestId('dict-search-count')).toHaveTextContent('Показано 1 из 3')
+    expect(screen.getByTestId('dict-search-count')).toHaveTextContent('Показано 1 из 3 значений')
     useUiLocaleStore.getState().setLocale('en')
   })
 })
