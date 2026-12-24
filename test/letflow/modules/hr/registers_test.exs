@@ -93,6 +93,23 @@ defmodule Letflow.Modules.Hr.RegistersTest do
     assert row["state"] == "valid"
   end
 
+  # T3 (REQ-941 part 1): a row opened from the card has no opening order.
+  test "T3 an assignment row with no opening order is accepted and read", %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+
+    put!(a.schema_name, "hr_assignment", %{
+      "employee_id" => card,
+      "unit_id" => org["unit"]["record_id"],
+      "position_id" => org["position"]["record_id"],
+      "from_date" => "2026-03-15"
+    })
+
+    conn = hr_call(a, :get, "/registers/assignments", o)
+    assert conn.status == 200, conn.resp_body
+    assert [%{"opening_order_id" => nil, "position" => "Engineer"}] = body_of(conn)["items"]
+  end
+
   # R-2: the assignment register of the tenant.
   test "the assignment register lists the row of the assignment with its unit and its position",
        %{
