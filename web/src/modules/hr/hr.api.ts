@@ -268,6 +268,52 @@ export interface HrRegisterList<TRow> {
   truncated: boolean
 }
 
+/** The terms of a labour contract (REQ-941 part 3, SR-21, BP-HR-32): the twelve fields of the form of
+ *  the employee card. The server owns the kind, the dates and the terms; the web sends nothing else --
+ *  no employee id, no number, no state, no source (the server refuses any other key with 422
+ *  `field_not_allowed`). */
+export interface HrContractTerms {
+  kind: string
+  contract_date: string
+  start_date: string
+  end_date: string
+  unit_id: string
+  position_id: string
+  work_place: string
+  salary: string
+  probation_months: number
+  probation_from: string
+  probation_to: string
+  probation_reason: string
+}
+
+/** The assignment row of the employee: the unit, the position and the date the assignment starts. */
+export interface HrContractAssignment {
+  record_id: string
+  unit_id: string
+  position_id: string
+  from_date: string
+}
+
+/** The answer of the read of the contract of a card: the terms of the contract, the number of its
+ *  labour contract register row, the state of that row and the assignment row of the employee. A card
+ *  with no contract answers an empty contract and no number (the form is empty, not an error). */
+export interface HrEmployeeContract {
+  employee_id: string
+  contract: Partial<HrContractTerms> & { state?: string }
+  contract_id: string | null
+  number: string | null
+  state: string | null
+  register_row_id: string | null
+  assignment: HrContractAssignment | null
+}
+
+/** The answer of the save of the contract of a card: the same summary and the id of the assignment row
+ *  the write opened (a rewrite keeps the row it found). */
+export interface HrEmployeeContractSummary extends HrEmployeeContract {
+  assignment_row_id: string | null
+}
+
 /** The period of a register: `from` and `to` are ISO dates, empty for no bound. */
 export interface HrRegisterFilters {
   from?: string
@@ -395,6 +441,17 @@ export const hrApi = {
       from: filters.from,
       to: filters.to,
     }),
+  /** The labour contract of an employee card (REQ-941 part 3, SR-21, BP-HR-32): the terms of the form,
+   *  the number of its labour contract register row, the state of that row and the assignment row of
+   *  the employee. The read writes nothing; a card with no contract answers an empty contract and no
+   *  number (the form is empty, not an error). */
+  employeeContract: (id: string) =>
+    client.get<HrEmployeeContract>(`${BASE}/employees/${seg(id)}/contracts`),
+  /** Saves the labour contract of an employee card: the twelve terms of the form and nothing else (the
+   *  server refuses any other key with 422 `field_not_allowed`). The answer is 201 when the register row
+   *  is created and 200 when an existing row is rewritten (the same number either way). */
+  saveEmployeeContract: (id: string, terms: HrContractTerms) =>
+    client.post<HrEmployeeContractSummary>(`${BASE}/employees/${seg(id)}/contracts`, terms),
   /** The assignment register (BP-HR-34): the rows of the tenant, the newest assignment first. */
   assignmentRegister: (filters: HrRegisterFilters) =>
     client.get<HrRegisterList<HrAssignmentRegisterRow>>(`${BASE}/registers/assignments`, {
