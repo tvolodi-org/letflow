@@ -38,7 +38,6 @@ export interface ModuleLifecycleMessages {
   install: string
   installed: string
   installTitle: (id: string) => string
-  rationale: string
   rationaleDefault: string
   confirm: string
   cancel: string
@@ -52,6 +51,20 @@ export interface ModuleLifecycleMessages {
   uninstallTitle: (id: string) => string
   moduleName: Record<string, string>
   access: Record<string, string>
+  // T-5192 (GUI audit F31): the texts of the uninstall and the reactivate halves, which were
+  // English literals in the page.
+  rationaleRequired: string
+  noInstalledModules: string
+  stillRunning: string
+  openInstancesLabel: string
+  openTasksLabel: string
+  finishOrCancel: string
+  dependentsHeading: string
+  reactivateHeading: string
+  reactivateLede: string
+  uninstallBlocked: string
+  /** {id} is the module id, {status} is the status token the server returned. */
+  nowStatus: (id: string, status: string) => string
 }
 
 export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> = {
@@ -65,7 +78,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     install: 'Install',
     installed: 'Installed',
     installTitle: (id) => `Install ${id}?`,
-    rationale: 'Reason (optional)',
     rationaleDefault: 'Needed by the company',
     confirm: 'Install',
     cancel: 'Cancel',
@@ -79,6 +91,17 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     uninstallTitle: (id) => `Uninstall ${id}?`,
     moduleName: { org: 'Organisation', locations: 'Locations', catalog_items: 'Catalogue items', codes: 'Codes', stock: 'Stock', assets: 'Assets', maintenance: 'Maintenance', hr: 'HR', procurement: 'Procurement' },
     access: { org: 'A group with the organisation access (structure, employees)', locations: 'A group with the locations access (read, write)', catalog_items: 'A group with the catalogue access (items, lots, conversions)', codes: 'Nothing to give', stock: 'Role "Storekeeper"', assets: 'A group with the assets access (read, post)', maintenance: 'A group with the maintenance access (read, orders)', hr: 'A role with the HR access', procurement: 'A group with the purchase requests access (read, write)' },
+    rationaleRequired: 'Rationale (required)',
+    noInstalledModules: 'No installed modules.',
+    stillRunning: 'This module still has running work and cannot be uninstalled.',
+    openInstancesLabel: 'Open instances:',
+    openTasksLabel: 'Open tasks:',
+    finishOrCancel: 'Finish or cancel the work and try again.',
+    dependentsHeading: 'Other installed modules depend on this one:',
+    reactivateHeading: 'Reactivate',
+    reactivateLede: 'Uninstalled modules are not listed. Type the module id to reactivate it.',
+    uninstallBlocked: 'Running work blocks the uninstall. Data is kept, and you can reactivate the module later.',
+    nowStatus: (id, status) => `Module ${id} is now ${status}.`,
   },
   ru: {
     installHeading: 'Установка модулей',
@@ -90,7 +113,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     install: 'Установить',
     installed: 'Установлен',
     installTitle: (id) => `Установить ${id}?`,
-    rationale: 'Причина (необязательно)',
     rationaleDefault: 'Нужен компании',
     confirm: 'Установить',
     cancel: 'Отмена',
@@ -104,6 +126,17 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     uninstallTitle: (id) => `Удалить ${id}?`,
     moduleName: { org: 'Организация', locations: 'Локации', catalog_items: 'Номенклатура', codes: 'Коды', stock: 'Склад', assets: 'Активы', maintenance: 'Обслуживание', hr: 'Кадры', procurement: 'Закупки' },
     access: { org: 'Группа с доступом к организации (структура, сотрудники)', locations: 'Группа с доступом к локациям (чтение, запись)', catalog_items: 'Группа с доступом к номенклатуре (позиции, партии, пересчёты)', codes: 'Ничего назначать не нужно', stock: 'Роль «Кладовщик»', assets: 'Группа с доступом к активам (чтение, проведение)', maintenance: 'Группа с доступом к обслуживанию (чтение, заказы)', hr: 'Роль с доступом к кадрам', procurement: 'Группа с доступом к заявкам на закупку (чтение, запись)' },
+    rationaleRequired: 'Обоснование (обязательно)',
+    noInstalledModules: 'Установленных модулей нет.',
+    stillRunning: 'В этом модуле есть незавершённая работа, его нельзя удалить.',
+    openInstancesLabel: 'Открытые экземпляры:',
+    openTasksLabel: 'Открытые задачи:',
+    finishOrCancel: 'Завершите или отмените работу и повторите.',
+    dependentsHeading: 'Другие установленные модули зависят от этого:',
+    reactivateHeading: 'Возобновить',
+    reactivateLede: 'Удалённые модули не показываются. Введите идентификатор модуля, чтобы возобновить его.',
+    uninstallBlocked: 'Работа мешает удалить модуль. Данные сохраняются, и модуль можно возобновить позже.',
+    nowStatus: (id, status) => `Модуль ${id} теперь ${status}.`,
   },
   kk: {
     installHeading: 'Модульдерді орнату',
@@ -115,7 +148,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     install: 'Орнату',
     installed: 'Орнатылған',
     installTitle: (id) => `${id} орнату керек пе?`,
-    rationale: 'Себебі (міндетті емес)',
     rationaleDefault: 'Компанияға қажет',
     confirm: 'Орнату',
     cancel: 'Бас тарту',
@@ -129,5 +161,16 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     uninstallTitle: (id) => `${id} жою керек пе?`,
     moduleName: { org: 'Ұйым', locations: 'Локациялар', catalog_items: 'Номенклатура', codes: 'Кодтар', stock: 'Қойма', assets: 'Активтер', maintenance: 'Қызмет көрсету', hr: 'Кадрлар', procurement: 'Сатып алу' },
     access: { org: 'Ұйымға қолжетімділігі бар топ (құрылым, қызметкерлер)', locations: 'Локацияларға қолжетімділігі бар топ (оқу, жазу)', catalog_items: 'Номенклатураға қолжетімділігі бар топ (позициялар, партиялар, қайта есептеулер)', codes: 'Ештеңе тағайындау қажет емес', stock: '«Қоймашы» рөлі', assets: 'Активтерге қолжетімділігі бар топ (оқу, өткізу)', maintenance: 'Қызмет көрсетуге қолжетімділігі бар топ (оқу, тапсырыстар)', hr: 'Кадрларға қолжетімділігі бар рөл', procurement: 'Сатып алу өтініштеріне қолжетімділігі бар топ (оқу, жазу)' },
+    rationaleRequired: 'Себебі (міндетті)',
+    noInstalledModules: 'Орнатылған модульдер жоқ.',
+    stillRunning: 'Бұл модульде аяқталмаған жұмыс бар, оны жоюға болмайды.',
+    openInstancesLabel: 'Ашық даналар:',
+    openTasksLabel: 'Ашық тапсырмалар:',
+    finishOrCancel: 'Жұмысты аяқтаңыз немесе бас тартыңыз, сосын қайталаңыз.',
+    dependentsHeading: 'Басқа орнатылған модульдер осыған тәуелді:',
+    reactivateHeading: 'Қайта белсендіру',
+    reactivateLede: 'Жойылған модульдер тізімде көрінбейді. Оны қайта белсендіру үшін модуль идентификаторын енгізіңіз.',
+    uninstallBlocked: 'Жұмыс модульді жоюға кедергі болып тұр. Деректер сақталады, модульді кейін қайта белсендіруге болады.',
+    nowStatus: (id, status) => `${id} модулі енді ${status}.`,
   },
 }

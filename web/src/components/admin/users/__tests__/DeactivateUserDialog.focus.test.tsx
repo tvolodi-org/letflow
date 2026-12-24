@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { DeactivateUserDialog } from '../DeactivateUserDialog'
+import { usersMessages } from '@/pages/admin/usersMessages'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
 
-const base = { open: true, displayName: 'Ada', isSubmitting: false, onCancel: () => {}, onConfirm: () => {} }
+const base = { open: true, displayName: 'Ada', isSubmitting: false, messages: usersMessages.en, onCancel: () => {}, onConfirm: () => {} }
 
 describe('DeactivateUserDialog focus (T-1586 D3)', () => {
   it('focuses into the dialog, wraps Tab, closes on Escape unless submitting', () => {

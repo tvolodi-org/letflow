@@ -2,9 +2,9 @@
  *
  *  One source for the words that several screens share: the pager, the common buttons, the
  *  status words of the process definitions, the instances and the tasks, and the words of the
- *  Groups, Webhooks and Print templates screens. A screen takes a word from here and never
- *  writes a translation of its own — that is the rule of the platform design system (rule 17 of
- *  `letflow-design/platform/NOTES.md`): one glossary, one word per term.
+ *  Groups, Webhooks, Print templates, user detail and module lifecycle screens. A screen takes a
+ *  word from here and never writes a translation of its own — that is the rule of the platform
+ *  design system (rule 17 of `letflow-design/platform/NOTES.md`): one glossary, one word per term.
  *
  *  The reference page is `docs/glossary-ui.md`; the test `web/src/__tests__/glossary-ui.test.ts`
  *  holds this code to that page, so the two cannot drift apart. The `kk` texts are machine
@@ -52,6 +52,8 @@ export type GlossaryKey =
   | 'admin.version'
   | 'admin.locale'
   | 'admin.typeKey'
+  | 'admin.moduleId'
+  | 'admin.reasonOptional'
 
 /** The words of the glossary, one row per term and one language per cell. */
 export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
@@ -102,6 +104,12 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   'admin.version': { en: 'Version', ru: 'Версия', kk: 'Нұсқа' },
   'admin.locale': { en: 'Locale', ru: 'Язык', kk: 'Тіл' },
   'admin.typeKey': { en: 'Type key', ru: 'Ключ типа', kk: 'Тип түіні' },
+  // The identifier of a module (T-5192): the module rollout screen, the module lifecycle screen and
+  // the reactivate form all name it, so the platform keeps one word for it.
+  'admin.moduleId': { en: 'Module id', ru: 'Идентификатор модуля', kk: 'Модуль идентификаторы' },
+  // The optional reason of a write (T-5192): the install form of a module, the deactivate dialog of
+  // a user and the maintenance plan all ask for it with the same words.
+  'admin.reasonOptional': { en: 'Reason (optional)', ru: 'Причина (необязательно)', kk: 'Себебі (міндетті емес)' },
 }
 
 /** The words of the glossary in the current UI language (the pattern of `useUiMessages`). */
