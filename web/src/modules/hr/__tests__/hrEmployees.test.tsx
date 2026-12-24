@@ -25,7 +25,7 @@ expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
 }))
-const clientMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn() }))
+const clientMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), getBlob: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 const entitiesMock = vi.hoisted(() => ({ queryRecords: vi.fn() }))
 vi.mock('@/api/entities', () => ({ entitiesApi: { queryRecords: entitiesMock.queryRecords } }))
@@ -186,6 +186,7 @@ beforeEach(() => {
   clientMock.post.mockReset()
   clientMock.put.mockReset()
   clientMock.patch.mockReset()
+  clientMock.getBlob.mockReset()
   entitiesMock.queryRecords.mockReset()
   hostMock.wide = false
   useUiLocaleStore.getState().setLocaleTransient(null)
@@ -717,6 +718,80 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/card-1')
     expect(await screen.findByText('That employee card does not exist.')).toBeInTheDocument()
     expect(screen.queryByText('Invented Street 1')).not.toBeInTheDocument()
+  })
+
+  // REQ-938 criterion 9: the role walk of the print. A caller the server refuses sees no print action
+  // and no document name; a caller with the HR permission sees the whole list of the screen.
+  it('AC9: a caller the server refuses sees no print action and no document name on the list', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (String(path).startsWith(EMPLOYEES_PATH)) throw problem(403)
+      return {}
+    })
+    renderPage('/admin/hr/employees')
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employees-print-empty')).toBeNull()
+    expect(screen.queryByText('Hiring application')).toBeNull()
+  })
+
+  it('AC9: a caller the server refuses sees no print action and no document name on the card', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (String(path).startsWith(EMPLOYEES_PATH)) throw problem(403)
+      return {}
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employee-card-print')).toBeNull()
+    expect(screen.queryByTestId('hr-employees-print-empty')).toBeNull()
+    expect(screen.queryByText('Hiring application')).toBeNull()
+  })
+
+  it('AC9: a card the server refuses shows no print action of its own', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      const p = String(path)
+      if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) throw problem(403)
+      if (p.startsWith(EMPLOYEES_PATH)) return { items: [CARD], next_cursor: null }
+      return {}
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('That employee card does not exist.')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employee-card-print')).toBeNull()
+  })
+
+  it('AC9: a caller with the HR permission sees the six document names on the list', async () => {
+    fakeServer()
+    useUiLocaleStore.getState().setLocaleTransient('en')
+    renderPage('/admin/hr/employees')
+    await screen.findByText('Invented Employee Testovich')
+
+    fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
+      'Hiring application',
+      'Labour contract',
+      'Tax-deduction statement',
+      'Personal sheet',
+      'Dismissal application',
+      'Notice of a negative probation result',
+    ])
+  })
+
+  it('AC9: a caller with the HR permission sees the six document names on the card', async () => {
+    fakeServer()
+    useUiLocaleStore.getState().setLocaleTransient('en')
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Employee Testovich')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-print'))
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
+      'Hiring application',
+      'Labour contract',
+      'Tax-deduction statement',
+      'Personal sheet',
+      'Dismissal application',
+      'Notice of a negative probation result',
+    ])
   })
   it('keeps the create button disabled until the personnel number and the unit are filled in', async () => {
     fakeServer()
