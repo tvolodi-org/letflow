@@ -510,6 +510,7 @@
       "removing the flag of the last interactive tenant-wide administrator is refused with 409 when enforcement is on"
     ],
     "scenario": null,
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-07-service-principal-ui.json (the user screen of a throw-away tenant of the run: the administrator opens the screen of an account of the company and flags it as a service principal through the product's own route - the screen carries no control for the flag - and the audit log of the company shows the entry of the flag ('service_principal.flagged' for that account); the flag is then cleared through the same route and the audit log shows the entry of the clearing ('service_principal.unflagged') beside it)",
     "status": "implemented"
   },
   {
