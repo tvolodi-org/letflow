@@ -69,4 +69,39 @@ describe('org harness screens', () => {
     await waitFor(() => expect((screen.getByTestId('org-search') as HTMLInputElement).value).toBe('zzz'))
     expect((await screen.findByTestId('org-no-match')).textContent).toContain('zzz')
   })
+
+  it('the empty pickers of the three forms are registered and say what is missing', async () => {
+    expect(Object.keys(HARNESS_SCREENS)).toEqual(
+      expect.arrayContaining(['org-sites-empty-refs', 'org-positions-empty-refs', 'org-employees-empty-refs']),
+    )
+    renderHarness('org-sites-empty-refs', '?state=empty')
+    const empty = await screen.findByTestId('select-empty-state')
+    expect(empty.textContent).toContain('There is no legal company to choose.')
+    expect(empty.querySelector('a')?.getAttribute('href')).toBe('/admin/org/legal-entities')
+    cleanup()
+    renderHarness('org-employees-empty-refs', '?state=empty')
+    // the picker of the user waits for its own list: the empty states come one by one
+    await waitFor(() => expect(screen.getAllByTestId('select-empty-state')).toHaveLength(2))
+    const texts = screen
+      .getAllByTestId('select-empty-state')
+      .map((e) => e.textContent ?? '')
+      .join(' ')
+    expect(texts).toContain('An employee belongs to an org unit.')
+    expect(texts).toContain('There is no user to link.')
+    // no org unit is chosen: the position picker says nothing about the positions of a unit
+    expect(texts).not.toContain('There is no position in this org unit yet.')
+  })
+
+  it('the employee form with a chosen org unit says what is missing in the position picker', async () => {
+    renderHarness('org-employees-empty-position')
+    const empty = await screen.findByTestId('select-empty-state')
+    expect(empty.textContent).toContain('There is no position in this org unit yet.')
+    expect(empty.textContent).toContain('A position is optional.')
+    expect(empty.querySelector('a')?.getAttribute('href')).toBe('/admin/org/positions')
+  })
+
+  it('the ref-missing screens show the hint that says why the Save is blocked', async () => {
+    renderHarness('org-sites-ref-missing')
+    expect(await screen.findByText('A legal company is required: pick one.')).toBeTruthy()
+  })
 })
