@@ -72,14 +72,14 @@ const ANSWER: MenuResponse = {
   ],
 }
 
-async function renderShell(at = '/instances', stockPermissions: string[] = ['StockRead', 'StockQuickCount']) {
+async function renderShell(at = '/instances', stockPermissions: string[] = ['StockRead', 'StockQuickCount'], only?: string[]) {
   const { AppShell } = await import('../AppShell')
   const { BrandingProvider } = await import('@/theming/BrandingProvider')
   const { AccessStateProvider } = await import('@/auth/access/AccessContext')
   const { accessState } = await import('@/auth/access/fixtures')
   const ready = accessState('tenantAdmin')
   if (ready.status !== 'ready') throw new Error('fixture is not ready')
-  const permissions = [...ready.info.permissions.filter((p) => !p.startsWith('Stock')), ...stockPermissions]
+  const permissions = only ?? [...ready.info.permissions.filter((p) => !p.startsWith('Stock')), ...stockPermissions]
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -100,6 +100,24 @@ const findBranch = (name: string) => screen.findByRole('button', { name })
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 const stockLinks = () =>
   screen.queryAllByRole('link').map((a) => a.getAttribute('href') ?? '').filter((h) => h.startsWith('/admin/stock/'))
+
+/** REQ-945: the names of the five branches of the section Company administration, in the order they are drawn. */
+const FIVE = ['People and access', 'Documents and print', 'Reference data', 'Integrations', 'System']
+/** Every atom of the section Company administration, so the person sees all five groups, plus the read permission of
+ *  one work entry (a page to open) and of an import type (so Import data is there). */
+const ADMIN_ATOMS = [
+  'InstancesRead', 'StockPost',
+  'UsersGroupsRolesManage', 'ApprovalRulesManage', 'ApprovalRoutesManage',
+  'DocumentPrintTemplatesManage', 'NotificationTemplatesManage', 'OfficialFormTemplatesManage', 'LedgerSettingsManage', 'NumberSequencesManage',
+  'CurrenciesManage', 'TenantSettingsManage', 'TimeCodesManage', 'EntitiesRecordsImport',
+  'WebhooksManage', 'TokensManage', 'IntegrationMappingsManage',
+  'AuditRead', 'ScheduledJobsManage', 'ModulesManage', 'MetricsRead',
+]
+const branchOrder = () =>
+  screen
+    .getAllByRole('button')
+    .filter((b) => b.classList.contains('lf-sidenav__branch'))
+    .map((b) => b.textContent?.trim() ?? '')
 
 // The first test pays the cold import of the whole AppShell, which passes the 5 s default on a loaded host.
 describe('side menu hierarchy', { timeout: 30_000 }, () => {
@@ -258,7 +276,75 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
     const client = await renderShell()
     await vi.waitFor(() => expect(client.getQueryState(['tenant', 'tid', 'me', 'modules', 'menu'])?.status).toBe('error'))
     await screen.findByRole('link', { name: 'Instances' })
-    expect(document.querySelectorAll('.lf-sidenav__branch')).toHaveLength(0)
+    // The groups of the modules come from the answer, so a failed answer draws none of them. The five groups of the
+    // section Company administration are the platform's own items, and they live in the web code (REQ-945): the branches
+    // that are drawn are exactly the groups of those items this person sees, and no group of a module at all.
+    expect(branchOrder()).toEqual(['People and access', 'Integrations', 'System'])
     expect(stockLinks()).toEqual([])
+  })
+})
+
+// REQ-945: the 22 items of the section Company administration are drawn under five named groups.
+describe('the groups of the section Company administration (REQ-945)', { timeout: 30_000 }, () => {
+  it('REQ-945 the five branches in the order People and access, Documents and print, Reference data, Integrations, System, for the full set and for a subset', async () => {
+    getMenu.mockResolvedValue(ANSWER)
+    await renderShell('/instances', [], ADMIN_ATOMS)
+    for (const name of FIVE) expect(await findBranch(name)).toBeInTheDocument()
+    expect(branchOrder().filter((n) => FIVE.includes(n))).toEqual(FIVE)
+    cleanup()
+    // A subset: a person who may manage the people and read the audit sees two of the groups.
+    await renderShell('/instances', [], ['UsersGroupsRolesManage', 'ApprovalRulesManage', 'AuditRead', 'MetricsRead'])
+    expect(await findBranch('People and access')).toBeInTheDocument()
+    expect(branchOrder().filter((n) => FIVE.includes(n))).toEqual(['People and access', 'System'])
+  })
+
+  it('REQ-945 the group on the way to the page is open: at /admin/tokens only Integrations is open', async () => {
+    getMenu.mockResolvedValue(ANSWER)
+    await renderShell('/admin/tokens', [], ADMIN_ATOMS)
+    expect(await findBranch('Integrations')).toHaveAttribute('aria-expanded', 'true')
+    for (const name of ['People and access', 'Documents and print', 'Reference data', 'System']) {
+      expect(branch(name)).toHaveAttribute('aria-expanded', 'false')
+    }
+  })
+
+  it('REQ-945 what was opened by hand stays open when another page is opened', async () => {
+    getMenu.mockResolvedValue(ANSWER)
+    await renderShell('/admin/tokens', [], ADMIN_ATOMS)
+    fireEvent.click(await findBranch('People and access'))
+    expect(branch('People and access')).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('link', { name: 'Instances' }))
+    expect(branch('People and access')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('REQ-945 the icon rail shows the 22 items as icons in the new grouped order and no branch', async () => {
+    shell.collapsed = true
+    getMenu.mockResolvedValue(ANSWER)
+    await renderShell('/instances', [], ADMIN_ATOMS)
+    await screen.findByRole('link', { name: 'Users' })
+    expect(document.querySelectorAll('.lf-sidenav__branch')).toHaveLength(0)
+    const routes = [
+      '/admin/users', '/admin/groups', '/admin/approval-rules', '/admin/approval-routes',
+      '/admin/print-templates', '/admin/notification-templates', '/admin/official-forms', '/admin/ledger-settings', '/admin/number-sequences',
+      '/admin/currencies', '/admin/dictionaries', '/admin/time-codes', '/admin/import',
+      '/webhooks', '/admin/tokens', '/admin/integration-mappings',
+      '/admin/audit', '/admin/process-metrics', '/admin/scheduled-jobs', '/admin/module-lifecycle', '/admin/metrics', '/solution-packs',
+    ]
+    const hrefs = screen.queryAllByRole('link').map((a) => a.getAttribute('href') ?? '')
+    expect(hrefs.filter((h) => routes.includes(h))).toEqual(routes)
+  })
+
+  it('REQ-945 ru and kk draw the five words', async () => {
+    const { useUiLocaleStore } = await import('@/i18n/uiLocaleStore')
+    const words = {
+      ru: ['Люди и доступ', 'Документы и печать', 'Справочные данные', 'Интеграции', 'Система'],
+      kk: ['Адамдар және қолжетімділік', 'Құжаттар және баспа', 'Анықтамалық деректер', 'Интеграциялар', 'Жүйе'],
+    }
+    for (const [locale, expected] of Object.entries(words)) {
+      act(() => useUiLocaleStore.getState().setLocale(locale as 'ru' | 'kk'))
+      getMenu.mockResolvedValue(ANSWER)
+      await renderShell('/instances', [], ADMIN_ATOMS)
+      for (const word of expected) expect(await findBranch(word)).toBeInTheDocument()
+      cleanup()
+    }
   })
 })

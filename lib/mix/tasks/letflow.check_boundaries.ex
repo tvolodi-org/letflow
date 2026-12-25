@@ -75,7 +75,7 @@ defmodule Mix.Tasks.Letflow.CheckBoundaries do
     registration module and `lib/letflow/ledger/**` are exempt by construction). Clause `:a`: a call
     of `Letflow.Ledger.post` or `Letflow.Ledger.Capability.mint`. `:b`: any other `Letflow.Ledger`
     function than the reads `authorize`, `balances`, `balances_on_date`, `entries`, `hold_exclusive!`, `negative_balances_allowed?` (REQ-836: one read of the tenant's setting), `reconcile`, any call on another
-    `Letflow.Ledger.*` module except `Letflow.Ledger.Policy`, and an `import`/`use`/`require` of
+    `Letflow.Ledger.*` module except `Letflow.Ledger.Policy` and the one read `Letflow.Ledger.TraceRead.legs` (REQ-932; it takes an `Authorized` read value only), and an `import`/`use`/`require` of
     them. `:c`: an alias, struct literal, struct pattern or `%{__struct__: ...}` map of
     `Letflow.Ledger.Capability`, `Letflow.Ledger.Authorized` or `Letflow.Api.Scope.Principal`.
     `:d`: `apply`, `Kernel.apply`, `:erlang.apply`, `Module.concat`, `Module.safe_concat`,
@@ -733,6 +733,10 @@ defmodule Mix.Tasks.Letflow.CheckBoundaries do
         [{:a, "Letflow.Ledger.Capability.mint"}]
 
       @policy_module ->
+        []
+
+      # MES M7 (REQ-932): the one read of the lot trace; it names no table at the call site.
+      "Letflow.Ledger.TraceRead" when fun == :legs ->
         []
 
       "Letflow.Ledger." <> _ = name ->
