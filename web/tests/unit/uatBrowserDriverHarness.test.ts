@@ -148,6 +148,101 @@ describe('the harness errors of the driver carry the prefix HARNESS:', () => {
   })
 })
 
+/**
+ * T-5252: the RECORDED LIMIT of the environment of a step.
+ *
+ * A step may declare the answer that means "this walk cannot be performed HERE" (the setting of the
+ * environment is off, so the route refuses with the code the limit names). The product answered
+ * CORRECTLY, so that answer is a fault of the ENVIRONMENT and not a red of the product: the walk
+ * stops with a HARNESS fault and the leg of the night opens no p1 task for the file.
+ *
+ * The line the leg of the night reads is the FIRST line of the error-context.md that starts with
+ * "Error:" or with "HARNESS:" (project/scripts/uat_nightly.py of the TEAM repository). Playwright
+ * renders a thrown error as `<name>: <message>` (playwright/lib/worker/workerProcessEntry.js:
+ * `message: name + e.message`), so a harness error must be thrown as a PLAIN Error whose message
+ * carries the prefix: a `HarnessError` renders as "HarnessError: HARNESS: ...", which the leg does
+ * not read, and the red falls back to FAIL (a red of the product) for a fault of the environment.
+ */
+describe('the recorded limit of the environment is a HARNESS fault, not a red of the product', () => {
+  const LIMIT = {
+    status: 409,
+    code: 'sign_in_creation_off',
+    because: 'the setting LETFLOW_REALM_USERS_ENABLED is off on QA',
+  }
+
+  it('the answer IS the limit: the walk stops with the prefix, and the line names the limit', async () => {
+    const s = {
+      id: 'BP-T-5252-limit', mode: 'browser', language: 'en', viewport: '1440x900',
+      steps: [{
+        id: 'U14', actor: 'admin',
+        do: { api: 'POST', path: '/api/v1/identity/users/x/sign-in' },
+        expect: { status: 201 }, limit: LIMIT,
+      }],
+      cleanup: [],
+    } as unknown as Scenario
+    const error = await playScenario(s, actorsOf(), {}, {
+      outDir: SCRATCH, base: 'https://qa.example',
+      request: requestOf({ detail: 'sign_in_creation_off' }, 409) as never,
+    }).catch((e: Error) => e)
+    expect((error as Error).message.startsWith('HARNESS: ')).toBe(true)
+    expect((error as Error).message).toContain('LETFLOW_REALM_USERS_ENABLED')
+    expect((error as Error).message).toContain('sign_in_creation_off')
+    // The leg reads the line of the run: the name of the error is the name of a plain Error, so
+    // Playwright writes "Error: HARNESS: ..." into the error-context.md.
+    expect((error as Error).name).toBe('Error')
+  })
+
+  it('the answer is NOT the limit: it stays a red of the product', async () => {
+    const s = {
+      id: 'BP-T-5252-other', mode: 'browser', language: 'en', viewport: '1440x900',
+      steps: [{
+        id: 'U14', actor: 'admin',
+        do: { api: 'POST', path: '/api/v1/identity/users/x/sign-in' },
+        expect: { status: 201 }, limit: LIMIT,
+      }],
+      cleanup: [],
+    } as unknown as Scenario
+    const error = await playScenario(s, actorsOf(), {}, {
+      outDir: SCRATCH, base: 'https://qa.example',
+      request: requestOf({ detail: 'role_already_bound' }, 409) as never,
+    }).catch((e: Error) => e)
+    expect((error as Error).message).toMatch(/^step U14 \| verb do POST \/api\/v1\/identity\/users\/x\/sign-in \| expected status 201/)
+    expect((error as Error).message).not.toContain('HARNESS:')
+  })
+
+  it('another status is not the limit either: the red of the product stays', async () => {
+    const s = {
+      id: 'BP-T-5252-status', mode: 'browser', language: 'en', viewport: '1440x900',
+      steps: [{
+        id: 'U14', actor: 'admin',
+        do: { api: 'POST', path: '/api/v1/identity/users/x/sign-in' },
+        expect: { status: 201 }, limit: LIMIT,
+      }],
+      cleanup: [],
+    } as unknown as Scenario
+    const error = await playScenario(s, actorsOf(), {}, {
+      outDir: SCRATCH, base: 'https://qa.example',
+      request: requestOf({ detail: 'sign_in_creation_off' }, 500) as never,
+    }).catch((e: Error) => e)
+    expect((error as Error).message).not.toContain('HARNESS:')
+    expect((error as Error).message).toContain('status 500')
+  })
+
+  it('a harness error of any kind is thrown as a plain Error, so the leg reads the prefix', async () => {
+    const s = {
+      id: 'BP-T-5252-harness', mode: 'browser', language: 'en', viewport: '1440x900',
+      steps: [{ id: 'U1', actor: 'admin', do: { api: 'GET', path: '/api/v1/tenants/${no_such_variable}' }, expect: { status: 200 } }],
+      cleanup: [],
+    } as unknown as Scenario
+    const error = await playScenario(s, actorsOf(), {}, {
+      outDir: SCRATCH, base: 'https://qa.example', request: requestOf({}) as never,
+    }).catch((e: Error) => e)
+    expect((error as Error).name).toBe('Error')
+    expect((error as Error).message.startsWith('HARNESS: ')).toBe(true)
+    expect((error as Error).message).toContain('variable no_such_variable has no value')
+  })
+})
+
 describe('the realm of the run is printed once', () => {
   const REALM = 't-0123456789abcdef0123'
 

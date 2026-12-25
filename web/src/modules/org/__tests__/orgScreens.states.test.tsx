@@ -12,7 +12,7 @@ import { clearAllToasts } from '@/hooks/useToast'
 import LegalEntitiesPage from '../LegalEntitiesPage'
 import SitesPage from '../SitesPage'
 import UnitsPage from '../UnitsPage'
-import { fakeServer, problem, rec, renderOrg, withAtom, withoutAtom } from './orgTestKit'
+import { fakeServer, problem, rec, renderOrg, typeSearch, withAtom, withoutAtom } from './orgTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -140,8 +140,77 @@ describe('S1 states', () => {
   })
 })
 
-describe('F10 search field', () => {
-  it('shows the search field above the tools row once the list is loaded', async () => {
+// REQ-959 (design rule 25, the GUI audit N4 and N5): the empty list of the Organization screens is the
+// shared EmptyState with a kind, drawn in the LIST pane, and the empty right pane is drawn only when the
+// list holds a record: a screen with an empty list reads ONE state, not two.
+describe('REQ-959 the empty states', () => {
+  const LISTS = [
+    { path: '/admin/org/legal-entities', empty: 'No legal companies yet', create: 'Create legal company' },
+    { path: '/admin/org/sites', empty: 'No sites yet', create: 'Create site' },
+    { path: '/admin/org/units', empty: 'No org units yet', create: 'Create unit' },
+  ]
+
+  it.each(LISTS)('draws the kind none with the title of the list: $path', async ({ path, empty, create }) => {
+    fakeServer(clientMock, { org_legal_entity: [], org_site: [], org_unit: [] })
+    renderOrg(path)
+    const state = await screen.findByTestId('org-empty')
+    expect(state).toHaveAttribute('data-kind', 'none')
+    expect(state).toHaveTextContent(empty)
+    expect(within(state).getByRole('button', { name: create })).toBeInTheDocument()
+  })
+
+  it.each(LISTS)('draws ONE state and no empty right pane while the list is empty: $path', async ({ path }) => {
+    fakeServer(clientMock, { org_legal_entity: [], org_site: [], org_unit: [] })
+    renderOrg(path)
+    await screen.findByTestId('org-empty')
+    expect(screen.getAllByTestId('org-empty')).toHaveLength(1)
+    expect(screen.queryByTestId('org-pick')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('list-detail-empty')).not.toBeInTheDocument()
+  })
+
+  it.each(LISTS)('keeps the filter area drawn while the list is empty: $path', async ({ path }) => {
+    fakeServer(clientMock, { org_legal_entity: [], org_site: [], org_unit: [] })
+    renderOrg(path)
+    await screen.findByTestId('org-empty')
+    expect(screen.getByTestId('org-search')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Show retired' })).toBeInTheDocument()
+    expect(screen.getByTestId('org-count')).toBeInTheDocument()
+  })
+
+  it('draws the kind noMatch with the action that clears the search when the search matched nothing', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/legal-entities')
+    await screen.findByText('Alpha LLP')
+    typeSearch('zzz')
+    const noMatch = await screen.findByTestId('org-no-match')
+    expect(noMatch).toHaveAttribute('data-kind', 'noMatch')
+    expect(noMatch).toHaveTextContent('No record matches "zzz".')
+    fireEvent.click(within(noMatch).getByRole('button', { name: 'Clear search' }))
+    expect(await screen.findByText('Alpha LLP')).toBeInTheDocument()
+  })
+
+  it('draws the empty right pane only when the list holds a record', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByText('Alpha LLP'))
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }))
+    const pick = screen.getByTestId('org-pick')
+    expect(pick).toHaveAttribute('data-kind', 'nothingSelected')
+    expect(pick).toHaveTextContent('Nothing selected')
+  })
+
+  it('draws the state of the empty list with the Show retired checkbox drawn when only retired records exist', async () => {
+    const old = { ...LE2, field_values: { ...LE2.field_values, active: false } }
+    fakeServer(clientMock, { org_legal_entity: [old], org_site: [], org_unit: [] })
+    renderOrg('/admin/org/legal-entities')
+    const state = await screen.findByTestId('org-empty')
+    expect(state).toHaveTextContent('No legal companies yet')
+    expect(screen.getByRole('checkbox', { name: 'Show retired' })).toBeInTheDocument()
+    expect(screen.queryByTestId('org-pick')).not.toBeInTheDocument()
+  })
+})
+
+describe('F10 search field', () => {  it('shows the search field above the tools row once the list is loaded', async () => {
     fakeServer(clientMock, DATA)
     renderOrg('/admin/org/legal-entities')
     await screen.findByText('Alpha LLP')
