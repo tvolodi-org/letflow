@@ -8,6 +8,10 @@ const svg = new Blob(['<svg xmlns="http://www.w3.org/2000/svg"/>'], { type: 'ima
 const routes: FixtureRoute[] = [
   { match: (p) => p === '/img', reply: () => ({ status: 200, body: svg }) },
   { match: (p) => p === '/json', reply: () => ({ status: 200, body: { a: 1 } }) },
+  {
+    match: (p) => p === '/print',
+    reply: () => ({ status: 200, body: svg, headers: { 'x-letflow-template-layout': 'standard-fallback', 'Content-Disposition': 'attachment; filename="DA-2.pdf"' } }),
+  },
 ]
 
 describe('fixtureFetch binary reply', () => {
@@ -19,5 +23,13 @@ describe('fixtureFetch binary reply', () => {
     const json = await f('/json')
     expect(json.headers.get('Content-Type')).toBe('application/json')
     expect(await json.json()).toEqual({ a: 1 })
+  })
+
+  it('keeps the own headers of a binary answer (the print answer of REQ-943)', async () => {
+    const f = makeFixtureFetch(routes, 'default')
+    const print = await f('/print')
+    expect(print.headers.get('x-letflow-template-layout')).toBe('standard-fallback')
+    expect(print.headers.get('Content-Disposition')).toBe('attachment; filename="DA-2.pdf"')
+    expect(print.headers.get('Content-Type')).toBe('image/svg+xml')
   })
 })
