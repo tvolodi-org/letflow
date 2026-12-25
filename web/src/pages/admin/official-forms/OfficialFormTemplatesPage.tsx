@@ -224,16 +224,16 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
     } catch (err) {
       // Nothing was written: the refusal of the copy is shown by the mapping of the screen.
       const status = (err as { status?: unknown } | null)?.status
-      return { ok: false, errorKey: status === 404 ? 'officialForms.copy.noDefault' : conflictKey(err) }
+      return { ok: false, errorKey: status === 404 ? 'officialForms.copy.noDefault' : conflictKey(err), draftId: null }
     }
     try {
       await transition.mutateAsync({ id: row.id, action: 'retire', reasonCode: 'back_to_standard' })
       toast.success(t('officialForms.toast.retired', { n: row.version_no }))
       sel.saved({ kind: 'edit' })
-      return { ok: true, errorKey: null }
+      return { ok: true, errorKey: null, draftId: draft.id }
     } catch {
       // The new draft stands; the copy that is behind stays as it was. Nothing is undone.
-      return { ok: false, errorKey: 'officialForms.standard.retireFailed' }
+      return { ok: false, errorKey: 'officialForms.standard.retireFailed', draftId: draft.id }
     }
   }
 
@@ -280,6 +280,7 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
       }}
       onUpload={(locale, file) => doUpload(selected.id, locale, file)}
       onCopyDefault={(locale) => doCopyDefault(selected.id, locale)}
+      onCopyNewStandard={(row) => doCopyNewStandard(row)}
       initialUploadOpen={props.initialUploadOpen}
       initialCopyOpen={props.initialCopyOpen}
       initialCopyError={props.initialCopyError}

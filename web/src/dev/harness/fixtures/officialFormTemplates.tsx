@@ -131,6 +131,39 @@ const ROWS: OfficialFormTemplateMeta[] = [
     standard_version: 'b'.repeat(64),
     standard_outdated: true,
   },
+  // T-5164 (REQ-944 part 5): the copies of the same form in the other two languages, so the button
+  // of the new standard shows in every language of the harness (the copy the print reads is the one
+  // of the language of the screen).
+  {
+    ...base,
+    id: ID(25),
+    form: 'da1',
+    locale: 'ru',
+    version_no: 1,
+    status: 'active',
+    rollback_of: null,
+    activated_at: '2026-11-10T09:00:00Z',
+    retired_at: null,
+    reason_code: 'first_template',
+    inserted_at: '2026-11-09T09:00:00Z',
+    standard_version: 'b'.repeat(64),
+    standard_outdated: true,
+  },
+  {
+    ...base,
+    id: ID(26),
+    form: 'da1',
+    locale: 'kk',
+    version_no: 1,
+    status: 'active',
+    rollback_of: null,
+    activated_at: '2026-11-10T09:00:00Z',
+    retired_at: null,
+    reason_code: 'first_template',
+    inserted_at: '2026-11-09T09:00:00Z',
+    standard_version: 'b'.repeat(64),
+    standard_outdated: true,
+  },
 ]
 
 const REFUSALS: TemplateRefusal[] = [
@@ -175,6 +208,24 @@ function routesOf(spec: Spec): FixtureRoute[] {
       }),
     },
     {
+      // T-5164 (REQ-944 part 5): the copy of the standard as it is shipped today, in the locale of
+      // the copy that is behind. The answer is a DRAFT; nothing is activated.
+      match: (path, method) => method === 'POST' && path.includes('/defaults/') && path.endsWith('/copy'),
+      reply: () => {
+        const row = { ...z1(9, { status: 'draft', version_no: 9, inserted_at: '2026-11-16T09:00:00Z' }) }
+        added.push(row)
+        return { status: 201, body: row }
+      },
+    },
+    {
+      // The retire of the copy that is behind: the row answers retired with the reason of the list.
+      match: (path, method) => method === 'POST' && /\/[^/]+\/retire$/.test(path),
+      reply: () => ({
+        status: 200,
+        body: { ...z1(3, { status: 'retired', reason_code: 'back_to_standard', retired_at: '2026-11-16T09:00:00Z' }) },
+      }),
+    },
+    {
       match: (path, method) => path.startsWith(base) && method === 'POST',
       reply: () => {
         const reply = spec.post ?? { status: 201, body: { ...z1(5, { status: 'draft', inserted_at: '2026-11-15T09:00:00Z' }) } }
@@ -212,6 +263,9 @@ const REFUSED = { status: 422, detail: 'template refused', refusals: REFUSALS }
 
 export const officialFormTemplatesScreens: HarnessScreen[] = [
   mkScreen('official-forms-first-use', { rows: [], props: { initialSelectedKey: 'da1' } }),
+  // T-5164 (REQ-944 part 5): the copy of a form whose standard moved: the panel offers the new
+  // standard in one click and says what the print does until the new draft is activated.
+  mkScreen('official-forms-new-standard', { props: { initialSelectedKey: 'da1' } }),
   // T-4544: an HR order form of the list (the print of a bonus order), the tenant's own copy of it.
   mkScreen('official-forms-hr-order', { props: { initialSelectedKey: 'hr_order_bonus' } }),
   // T-4437: the hiring order of the list (one of the three hiring forms this task ships). The

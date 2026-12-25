@@ -40,6 +40,8 @@ export interface CopyNewStandardResult {
   ok: boolean
   /** The message id of the refusal; null when the two calls went through. */
   errorKey: string | null
+  /** The id of the new draft, when the copy went through (it stands even when the retire failed). */
+  draftId: string | null
 }
 
 export interface UploadResult {
@@ -91,6 +93,8 @@ export function OfficialFormDetail(props: Props) {
   const [copyError, setCopyError] = useState<string | null>(props.initialCopyError ?? null)
   const [copyingNew, setCopyingNew] = useState(false)
   const [newStandardError, setNewStandardError] = useState<string | null>(null)
+  /** The row of the version history that is selected: after the one click it is the new draft. */
+  const [selectedRowId, setSelectedRowId] = useState<string | null>(null)
 
   const submit = async (f: File) => {
     setUploading(true)
@@ -139,6 +143,8 @@ export function OfficialFormDetail(props: Props) {
     setNewStandardError(null)
     const r = await onCopyNewStandard(current)
     setCopyingNew(false)
+    // The new draft stands even when the retire failed: the screen points at it either way.
+    if (r.draftId) setSelectedRowId(r.draftId)
     if (!r.ok) setNewStandardError(r.errorKey)
   }
 
@@ -384,6 +390,7 @@ export function OfficialFormDetail(props: Props) {
               data={formRows}
               isLoading={loading}
               getRowId={(r) => r.id}
+              selectedId={selectedRowId}
               emptyMessage={t('officialForms.versions.empty')}
               emptyText={t('officialForms.versions.emptyText')}
               labels={{ loading: t('officialForms.loading'), retry: t('officialForms.retry') }}
