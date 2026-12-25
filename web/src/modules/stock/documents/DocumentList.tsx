@@ -107,12 +107,7 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
       {/* The filters of the list stand in the shared bar (platform rule 20): the search first, the filters after it,
           the removable chips and the clear action at the end. */}
       <FilterBar
-        activeChips={chips}
-        onRemoveChip={removeChip}
-        onClear={clearAll}
-        labels={{ clear: t('stock.common.clear'), remove: t('stock.common.remove') }}
-      >
-        <div className="lf-toolbar__search">
+        search={
           <Field label={t('stock.doc.search.label')} width="m">
             <input
               type="search"
@@ -123,7 +118,12 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
               onChange={(e) => setSearchText(e.target.value)}
             />
           </Field>
-        </div>
+        }
+        activeChips={chips}
+        onRemoveChip={removeChip}
+        onClear={clearAll}
+        labels={{ clear: t('stock.common.clear'), remove: t('stock.common.remove') }}
+      >
         <Select
           label={t('stock.doc.col.kind')}
           value={filters.kind}
