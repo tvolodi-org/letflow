@@ -44,6 +44,11 @@ import {
   EntityFilterBuilder,
   type FilterRow,
 } from "@/components/entities/EntityFilterBuilder";
+import {
+  fillEntityListBrowser,
+  useEntityListBrowserTexts,
+} from "./entityListBrowserMessages";
+import { useGlossary } from "@/i18n/glossary";
 
 // ── local state helpers ────────────────────────────────────────────────────────
 
@@ -52,7 +57,7 @@ interface SortControl {
   dir: "asc" | "desc";
 }
 
-function extractMessage(err: unknown): string {
+function extractMessage(err: unknown, fallback: string): string {
   if (err && typeof err === "object") {
     const e = err as ApiError;
     // RFC 9457: human-readable detail is in details.detail; message is just the title
@@ -61,7 +66,7 @@ function extractMessage(err: unknown): string {
     if ("message" in e && typeof e.message === "string" && e.message.length > 0)
       return e.message;
   }
-  return "An error occurred";
+  return fallback;
 }
 
 /** Guard for the views list: only well-formed views reach the selector. */
@@ -97,6 +102,11 @@ export const PAGE_SIZE_OPTIONS = [25, 50, 100, 200] as const;
 function EntityListBrowserPageInner(): React.ReactElement {
   const { entityType } = useParams<{ entityType: string }>();
   const safeEntityType = entityType ?? "";
+
+  // T-5193: the texts of the screen in the UI language (the English literals of the read of
+  // 23 Dec 2026). The shared words of the platform come from the glossary.
+  const t = useEntityListBrowserTexts();
+  const words = useGlossary();
 
   const tenantKeys = useTenantScopedQueryKeys();
 
@@ -284,17 +294,15 @@ function EntityListBrowserPageInner(): React.ReactElement {
       setPageSizeError(null);
       return;
     }
-    const msg = extractMessage(recordsError);
+    const msg = extractMessage(recordsError, t.errorGeneric);
     if (recordsError.status === 400) {
-      setPageSizeError(
-        "Page size is too large (maximum: 200). Choose a smaller value.",
-      );
+      setPageSizeError(t.pageSizeTooLarge);
       setQueryError(null);
     } else {
       setQueryError(msg);
       setPageSizeError(null);
     }
-  }, [recordsError]);
+  }, [recordsError, t.errorGeneric, t.pageSizeTooLarge]);
 
   // ── table columns ────────────────────────────────────────────────────────────
   const columns: DataTableColumn<Record<string, unknown>>[] = useMemo(() => {
@@ -323,7 +331,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
         const fv = r["field_values"] as Record<string, unknown> | undefined;
         const val = fv?.[f.name];
         // redacted by the server (key kept, sentinel value): show nothing, and
-        // check before the type branches, which would coerce it ("Yes")
+        // check before the type branches, which would coerce the value to a word
         if (val == null || isRedacted(val)) return "";
         if (f.type === "localized_text" && typeof val === "object") {
           const byLocale = val as Record<string, unknown>;
@@ -332,13 +340,13 @@ function EntityListBrowserPageInner(): React.ReactElement {
           );
           return typeof first === "string" ? first : "";
         }
-        if (f.type === "boolean") return val ? "Yes" : "No";
+        if (f.type === "boolean") return val ? words["common.yes"] : words["common.no"];
         return String(val);
       },
       sortable: false,
       };
     });
-  }, [fields, effectiveColumns]);
+  }, [fields, effectiveColumns, words]);
 
   const rows = useMemo(
     () =>
@@ -405,7 +413,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
   };
 
   return (
-    <PageLayout title={`Browse: ${safeEntityType}`}>
+    <PageLayout title={fillEntityListBrowser(t.title, { entityType: safeEntityType })}>
       {/* Definition loading boundary */}
       <QueryStateBoundary
         state={defState}
@@ -428,7 +436,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
 
         {/* Filter builder */}
         <div style={sectionStyle} data-testid="filter-section">
-          <strong>Filters</strong>
+          <strong>{t.filters}</strong>
           <EntityFilterBuilder
             fields={fields}
             rows={filterRows}
@@ -445,7 +453,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
           }}
           data-testid="sort-section"
         >
-          <label htmlFor="sort-field">Sort by</label>
+          <label htmlFor="sort-field">{t.sortBy}</label>
           <select
             id="sort-field"
             style={inputStyle}
@@ -455,7 +463,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
             }
             data-testid="sort-field"
           >
-            <option value="">(none)</option>
+            <option value="">{t.sortNone}</option>
             {fields.map((f) => (
               <option key={f.name} value={f.name}>
                 {f.name}
@@ -471,8 +479,8 @@ function EntityListBrowserPageInner(): React.ReactElement {
             }
             data-testid="sort-dir"
           >
-            <option value="asc">Ascending</option>
-            <option value="desc">Descending</option>
+            <option value="asc">{t.sortAsc}</option>
+            <option value="desc">{t.sortDesc}</option>
           </select>
         </div>
 
@@ -485,7 +493,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
           }}
           data-testid="page-size-section"
         >
-          <label htmlFor="page-size">Page size</label>
+          <label htmlFor="page-size">{t.pageSize}</label>
           <select
             id="page-size"
             style={inputStyle}
@@ -524,7 +532,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
               cursor: recordsQuery.isLoading ? "not-allowed" : "pointer",
             }}
           >
-            {recordsQuery.isLoading ? "Searching…" : "Search"}
+            {recordsQuery.isLoading ? t.searching : t.search}
           </button>
         </div>
 
@@ -550,7 +558,7 @@ function EntityListBrowserPageInner(): React.ReactElement {
             columns={columns}
             data={rows}
             isLoading={recordsQuery.isLoading}
-            emptyMessage="No records found."
+            emptyMessage={t.empty}
           />
 
           <PaginationControls

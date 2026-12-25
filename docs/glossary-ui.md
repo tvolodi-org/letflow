@@ -5,11 +5,11 @@ of these terms takes the word from the glossary — `web/src/i18n/glossary.ts` �
 translation of its own. That is the rule of the platform design system (rule 17 of
 `letflow-design/platform/NOTES.md`): one glossary, one word per term.
 
-The terms below are the ones several screens share: the pager, the common buttons, the status
-words of the process definitions, the instances and the tasks, and the words of the Groups,
-Webhooks, Print templates, user detail and module lifecycle screens. The contested terms of the
-UI audit (place, item, instance, import, export, company) are **not** here: the owner and a native
-Kazakh speaker decide them in a later task.
+The terms below are the ones several screens share: the pager, the common buttons, the answer to a
+boolean cell, the status words of the process definitions, the instances and the tasks, and the words
+of the Groups, Webhooks, Print templates, user detail and module lifecycle screens. The contested
+terms of the UI audit (place, item, instance, import, export, company) are **not** here: the owner and
+a native Kazakh speaker decide them in a later task.
 
 ## Who may change a term
 
@@ -54,6 +54,8 @@ the short allowlist of that test with a reason — a loanword that is written th
 | action.create | Create | Создать | Жасау |
 | action.add | Add | Добавить | Қосу |
 | action.retry | Retry | Повторить | Қайталау |
+| common.yes | Yes | Да | Иә |
+| common.no | No | Нет | Жоқ |
 | status.draft | DRAFT | Черновик | Жоба |
 | status.active | ACTIVE | Активно | Белсенді |
 | status.deprecated | DEPRECATED | Устарело | Ескірген |

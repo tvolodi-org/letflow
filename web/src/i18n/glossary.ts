@@ -28,6 +28,8 @@ export type GlossaryKey =
   | 'action.create'
   | 'action.add'
   | 'action.retry'
+  | 'common.yes'
+  | 'common.no'
   | 'status.draft'
   | 'status.active'
   | 'status.deprecated'
@@ -71,6 +73,11 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   'action.create': { en: 'Create', ru: 'Создать', kk: 'Жасау' },
   'action.add': { en: 'Add', ru: 'Добавить', kk: 'Қосу' },
   'action.retry': { en: 'Retry', ru: 'Повторить', kk: 'Қайталау' },
+  // The answer to a boolean cell of a table (T-5193): the list browser shows a boolean field as
+  // yes or no, and the catalogues that already carried the pair (`entities.crud.boolean.yes`,
+  // `timeCodes.yes`, `hr.card.flag.yes`) use these words. The platform keeps one word per term.
+  'common.yes': { en: 'Yes', ru: 'Да', kk: 'Иә' },
+  'common.no': { en: 'No', ru: 'Нет', kk: 'Жоқ' },
   // The English cell of a status row is the token the platform shows in English (`ACTIVE`,
   // `DRAFT`, ...): the status pill has always printed the token, and the English screen keeps
   // that word. The Russian and Kazakh cells are the translated words.

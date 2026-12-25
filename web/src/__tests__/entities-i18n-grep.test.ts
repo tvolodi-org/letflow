@@ -45,6 +45,14 @@ const JSX_FILES_TO_CHECK = [
   'pages/solution-packs/SolutionPackOverridesPage.tsx',
   'modules/exam/BilimBagaAdminPage.tsx',
   'modules/exam/BilimBagaEntityRoute.tsx',
+  // T-5193: the screens whose English literals the read of 23 Dec 2026 found. Their texts now
+  // come from their own catalogues (entityListBrowserMessages.ts, solutionPackUpdateMessages.ts),
+  // so they obey the same rule as the files above.
+  'pages/entities/EntityListBrowserPage.tsx',
+  'pages/solution-packs/SolutionPackUpdateLauncherPage.tsx',
+  'pages/solution-packs/SolutionPackUpdateReviewPage.tsx',
+  'components/solution-packs/UpdateReviewGroupList.tsx',
+  'components/solution-packs/UpdateApplyGate.tsx',
 ]
 
 // Matches a JSX text node: `>` then a capitalised/alphabetic run of 3+ chars

@@ -39,9 +39,11 @@ import { ReasonDialog } from './ReasonDialog'
 import {
   OFFICIAL_TEMPLATE_FORMS,
   conflictKey,
+  currentCopy,
   fileNameOf,
   formState,
   rowsOf,
+  standardState,
   uploadErrorKey,
   usesCompanyTemplate,
   type OfficialTemplateForm,
@@ -106,6 +108,8 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
   const selected = OFFICIAL_TEMPLATE_FORMS.find((f) => f.id === sel.selectedId) ?? null
   const formLabel = (id: string) => `${t(`officialForms.form.${id}.code`)} ${t(`officialForms.form.${id}.name`)}`
   const dialogRow = dialog ? rows.find((r) => r.id === dialog.id) ?? null : null
+  /** The language of the screen: the copy the print reads is the one of that language. */
+  const uiLocale: UiLocale = intl.locale === 'ru' || intl.locale === 'kk' ? intl.locale : 'en'
 
   const columns: DataTableColumn<OfficialTemplateForm>[] = [
     {
@@ -126,26 +130,42 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
       render: (f) => {
         const s = formState(rowsOf(rows, f.id))
         const versions = s.active.map((r) => (r.locale === 'default' ? `v${r.version_no}` : `${r.locale} v${r.version_no}`)).join(' · ')
+        // The current copy of the form speaks about its standard (REQ-944): a form the platform
+        // prints itself has no copy, and a retired row keeps its own flag as history.
+        const copy = usesCompanyTemplate(f.id) ? currentCopy(rows, f.id, uiLocale) : null
+        const standard = copy ? standardState(copy) : null
         return (
-          <>
-            {s.active.length === 0 ? (
-              <StatusPill tone="neutral" glyph="dash">
-                {t('officialForms.state.standard')}
-              </StatusPill>
-            ) : (
-              <StatusPill tone="success" glyph="dot">
-                {t('officialForms.state.own', { versions })}
-              </StatusPill>
-            )}
-            {s.draft && (
-              <>
-                {' '}
-                <StatusPill tone="info" glyph="ring">
-                  {t('officialForms.state.draft', { n: s.draft.version_no })}
+          <div>
+            <div>
+              {s.active.length === 0 ? (
+                <StatusPill tone="neutral" glyph="dash">
+                  {t('officialForms.state.standard')}
                 </StatusPill>
-              </>
+              ) : (
+                <StatusPill tone="success" glyph="dot">
+                  {t('officialForms.state.own', { versions })}
+                </StatusPill>
+              )}
+              {s.draft && (
+                <>
+                  {' '}
+                  <StatusPill tone="info" glyph="ring">
+                    {t('officialForms.state.draft', { n: s.draft.version_no })}
+                  </StatusPill>
+                </>
+              )}
+            </div>
+            {standard === 'outdated' && (
+              <div className="caption lf-faint" data-testid={`official-form-standard-changed-${f.id}`}>
+                {t('officialForms.standard.changed')}
+              </div>
             )}
-          </>
+            {standard === 'unknown' && (
+              <div className="caption lf-faint" data-testid={`official-form-standard-unknown-${f.id}`}>
+                {t('officialForms.standard.unknown')}
+              </div>
+            )}
+          </div>
         )
       },
     },
