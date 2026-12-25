@@ -13,6 +13,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { render, screen, cleanup } from '@testing-library/react'
 import React from 'react'
+import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 expect.extend(jestDomMatchers)
 import { renderFormField } from '@/components/forms/FieldFactory'
 import { fieldRegistry } from '@/components/forms/fieldRegistry'
@@ -23,6 +24,30 @@ afterEach(() => {
   fieldRegistry.clear()
   vi.restoreAllMocks()
 })
+
+/** The field is rendered inside a real form (T-5114): a date of a form is typed in the shared
+ *  date field, and that field is wired to the form through its `control`. */
+function FieldHarness(props: {
+  fieldName: string
+  fieldDef: Record<string, unknown>
+  register: UseFormRegisterReturn
+  errorMessage?: string
+}): React.ReactElement {
+  const form = useForm()
+  return (
+    <>
+      {renderFormField(
+        props.fieldName,
+        props.fieldDef as never,
+        undefined,
+        undefined,
+        props.register,
+        props.errorMessage,
+        form.control,
+      )}
+    </>
+  )
+}
 
 function renderField(
   fieldName: string,
@@ -36,17 +61,13 @@ function renderField(
     ref: () => undefined,
   }
   render(
-    <>
-      {renderFormField(
-        fieldName,
-        fieldDef as never,
-        undefined,
-        undefined,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        fakeRegister as any,
-        errorMessage,
-      )}
-    </>,
+    <FieldHarness
+      fieldName={fieldName}
+      fieldDef={fieldDef}
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      register={fakeRegister as any}
+      errorMessage={errorMessage}
+    />,
   )
 }
 

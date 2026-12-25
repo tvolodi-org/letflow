@@ -1249,7 +1249,7 @@
     "id": "BP-DESIGNER-14",
     "area": "designer",
     "title": "Start a process and follow it",
-    "description": "A user who may start processes starts an instance of an active definition; the board and the detail page show where it is (history, timeline, version pins). An operator cancels, rebuilds a broken instance from history, moves a timer on, or re-pins it to the newer active version.",
+    "description": "A user who may start processes starts an instance of an active definition; the board and the detail page show where it is (history, timeline, version pins). An operator cancels, rebuilds a broken instance from history, moves a timer on, or re-pins it to the newer active version. The dates of the history filter are typed in the shared date field, in the format of the UI language.",
     "actors": [
       {
         "role": "PROCESS_OPERATOR",
