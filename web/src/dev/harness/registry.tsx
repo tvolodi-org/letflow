@@ -195,6 +195,7 @@ import { pageTypeColumnScreens } from './fixtures/pageTypeColumns'
 import { corePageTypeScreens } from './fixtures/corePageTypes'
 import { examPageTypeScreens } from './fixtures/examPageTypes'
 import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
+import { publicPagesScreens } from './fixtures/publicPages'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -595,5 +596,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...firstStepsScreens,
     ...entityListAndSolutionPackScreens,
     ...dateFieldScreens,
+    ...publicPagesScreens,
   ].map(s => [s.name, s]),
 )
