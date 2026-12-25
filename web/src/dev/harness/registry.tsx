@@ -186,6 +186,7 @@ import { tenantsPageScreens } from './fixtures/tenantsPage'
 import { moduleInstallScreens } from './fixtures/moduleInstall'
 import { hrTimesheetScreens } from './fixtures/hrTimesheet'
 import { hrLeaveScreens } from './fixtures/hrLeave'
+import { hrContractScreens } from './fixtures/hrContract'
 import { hrCalendarScreens } from './fixtures/hrCalendar'
 import { maintenanceMetersScreens } from './fixtures/maintenanceMeters'
 import { pageTypeColumnScreens } from './fixtures/pageTypeColumns'
@@ -570,6 +571,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...moduleNotInstalledScreens([...orgListScreens, orgUnits, catalogItemsLotsCreate, ...assetsScreens, ...locationsScreens]),
     ...hrTimesheetScreens,
     ...hrLeaveScreens,
+    ...hrContractScreens,
     ...conclusionScreens,
     ...hrScreens,
     ...dictionariesScreens,

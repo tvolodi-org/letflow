@@ -36,7 +36,7 @@ import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
-import HrEmployeeCardPage from './HrEmployeeCardPage'
+import HrEmployeeCardPage, { type HrCardTab } from './HrEmployeeCardPage'
 import HrEmployeeCreatePage from './HrEmployeeCreatePage'
 import type { DismissalType } from './hrDismissal.api'
 import { hrEmployeesApi, hrRefusal, type HrCard } from './hrEmployees.api'
@@ -76,7 +76,7 @@ function HrEmployeesInner({
   employeeId?: string
   newEmployee?: boolean
   initialSearch?: HrEmployeeSearch
-  initialTab?: 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
+  initialTab?: HrCardTab
   /** The type of the dismissal the tab opens with (T-4750: the "New order" menu of the register
    *  opens the dismissal of a kind at its form). */
   initialDismissalType?: DismissalType
@@ -414,7 +414,7 @@ export default function HrEmployeesPage({
   employeeId?: string
   newEmployee?: boolean
   initialSearch?: HrEmployeeSearch
-  initialTab?: 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
+  initialTab?: HrCardTab
   initialDismissalType?: DismissalType
 } = {}) {
   return (
