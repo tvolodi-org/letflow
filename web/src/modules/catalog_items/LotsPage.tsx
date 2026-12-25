@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { DateField } from '@/components/ui/DateField'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
@@ -37,7 +38,6 @@ import {
 } from './catalogItemsModel'
 import { CATALOG_LOTS_WRITE } from './catalogItemsPermissions'
 import { useCatalogItemsWrite } from './useCatalogItemsWrite'
-import { DateValueHint } from '@/components/ui/DateValueHint'
 
 type ExpirySort = 'none' | 'asc' | 'desc'
 type Translate = (id: string, values?: Record<string, string | number>) => string
@@ -214,22 +214,15 @@ function LotPanel(props: LotPanelProps) {
                 <input name={`${mode}-mark`} value={form.mark} onChange={(e) => set('mark')(e.target.value)} />
               </Field>
             </FormRow>
-            <Field
-              locale={locale}
+            {/* The expiry day is typed in the shared date field: the browser's own input shows mm/dd/yyyy on a
+                ru screen (GUI audit F23). The field takes and gives the ISO day, so the body stays as it was. */}
+            <DateField
               label={mode === 'create' ? t('catalog_items.create.expiryDate') : t('catalog_items.edit.expiryDate')}
               optional
-              mono
-              width="m"
+              value={form.expiry_date}
               error={errors.expiry}
-            >
-              <input
-                name={`${mode}-expiry`}
-                type="date"
-                value={form.expiry_date}
-                onChange={(e) => set('expiry_date')(e.target.value)}
-              />
-            </Field>
-            <DateValueHint value={form.expiry_date} kind="date" />
+              onChange={(v) => set('expiry_date')(v)}
+            />
           </FormSection>
           <FormActions
             locale={locale}
