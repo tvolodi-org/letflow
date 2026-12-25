@@ -1,5 +1,6 @@
 /** Fixtures registry (task S0d). Every screen task adds one entry here: its name, the fake API routes it reads
  *  and a render function. Keep fixtures to plain data; no secrets, no real tenant names. */
+import { firstStepsScreens } from './fixtures/firstSteps'
 import { useEffect } from 'react'
 import { documentPanelLayoutScreens } from './fixtures/documentPanelLayouts'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -591,6 +592,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...webhooksScreens,
     ...shellFooterRoleScreens,
     ...stockEmptyPickersScreens,
+    ...firstStepsScreens,
     ...entityListAndSolutionPackScreens,
     ...dateFieldScreens,
   ].map(s => [s.name, s]),
