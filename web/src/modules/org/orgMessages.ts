@@ -70,6 +70,13 @@ const en: Record<string, string> = {
   'org.legal.tabs': 'Sections of the legal company',
   'org.legal.tab.main': 'Main',
   'org.sites.company': 'Legal company',
+  // The empty picker of the company of a site (REQ-959): what is missing, why it is needed and the link.
+  // The kk words are a machine draft (the note of this file).
+  'org.sites.pickerCompanyMissing': 'There is no legal company to choose.',
+  'org.sites.pickerCompanyReason': 'A site belongs to a legal company.',
+  'org.sites.pickerCompanyLink': 'Create a legal company',
+  // The Save is blocked while the required company is not picked: the field says why.
+  'org.sites.refMissing': 'A legal company is required: pick one.',
   'org.units.company': 'Legal company',
   'org.units.site': 'Site',
   'org.units.parent': 'Parent unit',
@@ -112,10 +119,30 @@ const en: Record<string, string> = {
   'org.positions.create': 'Create position',
   'org.positions.new': 'New position',
   'org.positions.empty': 'No positions yet',
+  // The empty picker of the unit of a position (REQ-959): what is missing, why it is needed and the link.
+  // The kk words are a machine draft (the note of this file).
+  'org.positions.pickerUnitMissing': 'There is no active org unit to choose.',
+  'org.positions.pickerUnitReason': 'A position belongs to an org unit.',
+  'org.positions.pickerUnitLink': 'Create an org unit',
+  // The Save is blocked while the required unit is not picked: the field says why.
+  'org.positions.refMissing': 'An org unit is required: pick one.',
   'org.employees.lede': 'The people of the org units: their unit, position and user account.',
   'org.employees.create': 'Create employee',
   'org.employees.new': 'New employee',
   'org.employees.empty': 'No employees yet',
+  // The empty pickers of an employee (REQ-959): the unit, the position and the user account.
+  // The kk words are a machine draft (the note of this file).
+  'org.employees.pickerUnitMissing': 'There is no active org unit to choose.',
+  'org.employees.pickerUnitReason': 'An employee belongs to an org unit.',
+  'org.employees.pickerUnitLink': 'Create an org unit',
+  'org.employees.pickerPositionMissing': 'There is no position in this org unit yet.',
+  'org.employees.pickerPositionReason': 'A position is optional.',
+  'org.employees.pickerPositionLink': 'Create a position',
+  'org.employees.pickerUserMissing': 'There is no user to link.',
+  'org.employees.pickerUserReason': 'A user account is optional; the stock document names the employee.',
+  'org.employees.pickerUserLink': 'Open Users',
+  // The Save is blocked while the required unit is not picked: the field says why.
+  'org.employees.refMissing': 'An org unit is required: pick one.',
   'org.employees.transferred': 'Employee transferred',
   'org.employees.title': 'Employees',
   'org.positions.unit': 'Org unit',
@@ -208,6 +235,12 @@ const ru: Record<string, string> = {
   'org.legal.tabs': 'Разделы юридического лица',
   'org.legal.tab.main': 'Основное',
   'org.sites.company': 'Юридическое лицо',
+  // The empty picker of the company of a site (REQ-959): what is missing, why it is needed and the link.
+  'org.sites.pickerCompanyMissing': 'Нет юридического лица.',
+  'org.sites.pickerCompanyReason': 'Площадка принадлежит юридическому лицу.',
+  'org.sites.pickerCompanyLink': 'Создать юридическое лицо',
+  // The Save is blocked while the required company is not picked: the field says why.
+  'org.sites.refMissing': 'Нужно юридическое лицо: выберите его.',
   'org.units.company': 'Юридическое лицо',
   'org.units.site': 'Площадка',
   'org.units.parent': 'Вышестоящая единица',
@@ -250,10 +283,28 @@ const ru: Record<string, string> = {
   'org.positions.create': 'Создать должность',
   'org.positions.new': 'Новая должность',
   'org.positions.empty': 'Должностей пока нет',
+  // The empty picker of the unit of a position (REQ-959): what is missing, why it is needed and the link.
+  'org.positions.pickerUnitMissing': 'Нет действующего подразделения.',
+  'org.positions.pickerUnitReason': 'Должность относится к подразделению.',
+  'org.positions.pickerUnitLink': 'Создать подразделение',
+  // The Save is blocked while the required unit is not picked: the field says why.
+  'org.positions.refMissing': 'Нужно подразделение: выберите его.',
   'org.employees.lede': 'Сотрудники организационных единиц: единица, должность и учётная запись.',
   'org.employees.create': 'Создать сотрудника',
   'org.employees.new': 'Новый сотрудник',
   'org.employees.empty': 'Сотрудников пока нет',
+  // The empty pickers of an employee (REQ-959): the unit, the position and the user account.
+  'org.employees.pickerUnitMissing': 'Нет действующего подразделения.',
+  'org.employees.pickerUnitReason': 'Сотрудник относится к подразделению.',
+  'org.employees.pickerUnitLink': 'Создать подразделение',
+  'org.employees.pickerPositionMissing': 'В этом подразделении пока нет должности.',
+  'org.employees.pickerPositionReason': 'Должность необязательна.',
+  'org.employees.pickerPositionLink': 'Создать должность',
+  'org.employees.pickerUserMissing': 'Нет пользователя для связи.',
+  'org.employees.pickerUserReason': 'Учётная запись необязательна; складской документ указывает сотрудника.',
+  'org.employees.pickerUserLink': 'Открыть «Пользователи»',
+  // The Save is blocked while the required unit is not picked: the field says why.
+  'org.employees.refMissing': 'Нужно подразделение: выберите его.',
   'org.employees.transferred': 'Сотрудник переведён',
   'org.employees.title': 'Сотрудники',
   'org.positions.unit': 'Организационная единица',
@@ -347,6 +398,13 @@ const kk: Record<string, string> = {
   'org.legal.tabs': 'Заңды тұлға бөлімдері',
   'org.legal.tab.main': 'Негізгі',
   'org.sites.company': 'Заңды тұлға',
+  // The empty picker of the company of a site (REQ-959): what is missing, why it is needed and the link.
+  // The kk words are a machine draft (the note of this file).
+  'org.sites.pickerCompanyMissing': 'Заңды тұлға жоқ.',
+  'org.sites.pickerCompanyReason': 'Алаң заңды тұлғаға тиесілі.',
+  'org.sites.pickerCompanyLink': 'Заңды тұлға құру',
+  // The Save is blocked while the required company is not picked: the field says why.
+  'org.sites.refMissing': 'Заңды тұлға қажет: таңдаңыз.',
   'org.units.company': 'Заңды тұлға',
   'org.units.site': 'Алаң',
   'org.units.parent': 'Жоғары тұрған бірлік',
@@ -389,10 +447,30 @@ const kk: Record<string, string> = {
   'org.positions.create': 'Лауазым жасау',
   'org.positions.new': 'Жаңа лауазым',
   'org.positions.empty': 'Лауазымдар әзірге жоқ',
+  // The empty picker of the unit of a position (REQ-959): what is missing, why it is needed and the link.
+  // The kk words are a machine draft (the note of this file).
+  'org.positions.pickerUnitMissing': 'Таңдайтын белсенді бөлімше жоқ.',
+  'org.positions.pickerUnitReason': 'Лауазым бөлімшеге жатады.',
+  'org.positions.pickerUnitLink': 'Бөлімше құру',
+  // The Save is blocked while the required unit is not picked: the field says why.
+  'org.positions.refMissing': 'Бөлімше қажет: таңдаңыз.',
   'org.employees.lede': 'Ұйымдық бірліктердің қызметкерлері: бірлік, лауазым және тіркелгі.',
   'org.employees.create': 'Қызметкер жасау',
   'org.employees.new': 'Жаңа қызметкер',
   'org.employees.empty': 'Қызметкерлер әзірге жоқ',
+  // The empty pickers of an employee (REQ-959): the unit, the position and the user account.
+  // The kk words are a machine draft (the note of this file).
+  'org.employees.pickerUnitMissing': 'Таңдайтын белсенді бөлімше жоқ.',
+  'org.employees.pickerUnitReason': 'Қызметкер бөлімшеге жатады.',
+  'org.employees.pickerUnitLink': 'Бөлімше құру',
+  'org.employees.pickerPositionMissing': 'Бұл бөлімшеде әлі лауазым жоқ.',
+  'org.employees.pickerPositionReason': 'Лауазым міндетті емес.',
+  'org.employees.pickerPositionLink': 'Лауазым құру',
+  'org.employees.pickerUserMissing': 'Байланыстыруға пайдаланушы жоқ.',
+  'org.employees.pickerUserReason': 'Есеп жазбасы міндетті емес; қойма құжаты қызметкерді көрсетеді.',
+  'org.employees.pickerUserLink': '«Пайдаланушылар» экранын ашу',
+  // The Save is blocked while the required unit is not picked: the field says why.
+  'org.employees.refMissing': 'Бөлімше қажет: таңдаңыз.',
   'org.employees.transferred': 'Қызметкер ауыстырылды',
   'org.employees.title': 'Қызметкерлер',
   'org.positions.unit': 'Ұйымдық бірлік',

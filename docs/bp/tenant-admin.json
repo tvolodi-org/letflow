@@ -1668,7 +1668,7 @@
     "id": "BP-TENANT-ADMIN-23",
     "area": "tenant-admin",
     "title": "Read the audit log",
-    "description": "The administrator or auditor reads who did what in the company: a filtered, cursor-paged list from the hash-chained audit table, with before and after state where captured.",
+    "description": "The administrator or auditor reads who did what in the company: a filtered, cursor-paged list from the hash-chained audit table, with before and after state where captured. The range of the filter is typed in the shared date field, in the format of the language of the screen (DD-MM-YYYY in ru and kk, YYYY-MM-DD in en), and the screen asks the server for the two instants of the picked days.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
