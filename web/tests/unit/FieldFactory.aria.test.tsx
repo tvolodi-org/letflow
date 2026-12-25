@@ -17,6 +17,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { render, screen, cleanup } from '@testing-library/react'
 import React from 'react'
+import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 expect.extend(jestDomMatchers)
 import { renderFormField } from '@/components/forms/FieldFactory'
 import { fieldRegistry, FIELD_REGISTRY_SENTINEL_KEY } from '@/components/forms/fieldRegistry'
@@ -27,6 +28,31 @@ afterEach(() => {
   fieldRegistry.clear()
   vi.restoreAllMocks()
 })
+
+/** The field is rendered inside a real form (T-5114): a date of a form is typed in the shared
+ *  date field, and that field is wired to the form through its `control`, so the harness has to
+ *  give it one — the way EntityRecordForm and DynamicFormRenderer do. */
+function FieldHarness(props: {
+  fieldName: string
+  fieldDef: Record<string, unknown>
+  register: UseFormRegisterReturn
+  errorMessage?: string
+}): React.ReactElement {
+  const form = useForm()
+  return (
+    <>
+      {renderFormField(
+        props.fieldName,
+        props.fieldDef as never,
+        undefined,
+        undefined,
+        props.register,
+        props.errorMessage,
+        form.control,
+      )}
+    </>
+  )
+}
 
 function renderField(
   fieldName: string,
@@ -45,17 +71,13 @@ function renderField(
     ref: () => undefined,
   }
   render(
-    <>
-      {renderFormField(
-        fieldName,
-        fieldDef as never,
-        undefined,
-        undefined,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        fakeRegister as any,
-        errorMessage,
-      )}
-    </>,
+    <FieldHarness
+      fieldName={fieldName}
+      fieldDef={fieldDef}
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      register={fakeRegister as any}
+      errorMessage={errorMessage}
+    />,
   )
 }
 
@@ -100,9 +122,14 @@ describe('GRD-UI-07 — FieldFactory ARIA wiring', () => {
 
   it('TC-FF-04b: date field carries the ARIA attribute set', () => {
     renderField('dob', { type: 'date', title: 'Date of birth' })
-    const input = screen.getByLabelText(/Date of birth/) as HTMLInputElement
+    // The shared date field (platform design rule 10) renders the control and a calendar button
+    // whose own aria-label names the field as well — the query names the control itself.
+    const input = screen.getByLabelText(/Date of birth/, { selector: 'input' }) as HTMLInputElement
     expect(input).not.toHaveAttribute('aria-required')
     expect(input).not.toHaveAttribute('aria-invalid')
+    // The browser's own date input is gone: the date is typed in the shared field (T-5114).
+    expect(input).toHaveAttribute('type', 'text')
+    expect(document.querySelector('input[type="date"]')).toBeNull()
   })
 
   it('TC-FF-04c: textarea field carries the ARIA attribute set', () => {

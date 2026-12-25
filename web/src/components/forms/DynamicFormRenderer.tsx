@@ -11,7 +11,7 @@ import type { ZodSchema } from 'zod'
 import manifest from 'virtual:expr-manifest'
 import { useFormExpressions } from './useFormExpressions'
 import { ExpressionUnavailableBanner } from './ExpressionUnavailableBanner'
-import { DateValueHint } from '@/components/ui/DateValueHint'
+import { DateFormField, type DateFormFieldKind } from './DateFormField'
 
 export interface DynamicFormRendererProps {
   formSchema: Record<string, unknown> | null
@@ -195,6 +195,25 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
         const fieldType = fieldDef.type || 'string'
         const fieldError = form.formState.errors[fieldName]
 
+        // A date or a date-time is typed in the shared field (platform design rule 10): the browser's
+        // own input shows mm/dd/yyyy on a ru screen (GUI audit F23).
+        const isPlainString = fieldType === 'string' && !fieldDef.widget && !fieldDef.enum
+        const dateKind: DateFormFieldKind | undefined =
+          fieldType === 'date'
+            ? 'date'
+            : isPlainString && fieldDef.format === 'date'
+              ? 'date'
+              : isPlainString && fieldDef.format === 'date-time'
+                ? 'date-time'
+                : undefined
+        const fieldErrorText =
+          fieldError && (typeof fieldError.message === 'string' ? fieldError.message : 'Invalid field')
+        const descriptionNode = description ? (
+          <p style={{ margin: '0.25rem 0 0.5rem 0', fontSize: '.85rem', color: 'var(--text-secondary)' }}>
+            {description}
+          </p>
+        ) : null
+
         // REQ-293 — visible_when (design doc §8.2/§8.3/§8.4 table).
         const visState = fieldDef.visibleWhen ? visibility[fieldName] : undefined
         if (visState?.kind === 'evaluated' && visState.value === false) {
@@ -205,25 +224,24 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
 
         return (
           <div key={fieldName} style={{ marginBottom: '1rem' }}>
-            <label
-              htmlFor={fieldName}
-              style={{
-                display: 'block',
-                marginBottom: '.5rem',
-                fontWeight: 500,
-                fontSize: '.9rem',
-                color: 'var(--text-primary)',
-              }}
-            >
-              {title}
-              {isRequired && <span style={{ color: 'var(--color-error)', marginLeft: '.25rem' }}>*</span>}
-            </label>
-
-            {description && (
-              <p style={{ margin: '0.25rem 0 0.5rem 0', fontSize: '.85rem', color: 'var(--text-secondary)' }}>
-                {description}
-              </p>
+            {/* The shared date field renders its own label (it names the control it renders). */}
+            {dateKind === undefined && (
+              <label
+                htmlFor={fieldName}
+                style={{
+                  display: 'block',
+                  marginBottom: '.5rem',
+                  fontWeight: 500,
+                  fontSize: '.9rem',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                {title}
+                {isRequired && <span style={{ color: 'var(--color-error)', marginLeft: '.25rem' }}>*</span>}
+              </label>
             )}
+
+            {dateKind === undefined && descriptionNode}
 
             {visState?.kind === 'unevaluable' ? (
               <ExpressionUnavailableBanner field={fieldName} kind="visible_when" reason={visState.reason} />
@@ -239,11 +257,26 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
               />
             ) : (
               <>
-                {fieldType === 'string' && !fieldDef.widget && !fieldDef.enum && (
+                {dateKind && (
+                  <>
+                    <DateFormField
+                      control={form.control}
+                      name={fieldName}
+                      label={title}
+                      kind={dateKind}
+                      required={isRequired}
+                      error={fieldErrorText}
+                      id={fieldName}
+                    />
+                    {descriptionNode}
+                  </>
+                )}
+
+                {isPlainString && !dateKind && (
                   <input
                     {...form.register(fieldName)}
                     id={fieldName}
-                    type={fieldDef.format === 'email' ? 'email' : fieldDef.format === 'date' ? 'date' : 'text'}
+                    type={fieldDef.format === 'email' ? 'email' : 'text'}
                     placeholder={fieldDef.placeholder || `Enter ${title.toLowerCase()}`}
                     style={{
                       ...commonInputStyles,
@@ -315,24 +348,11 @@ export function DynamicFormRenderer(props: DynamicFormRendererProps) {
                   </div>
                 )}
 
-                {fieldType === 'date' && (
-                  <input
-                    {...form.register(fieldName)}
-                    id={fieldName}
-                    type="date"
-                    style={{
-                      ...commonInputStyles,
-                      borderColor: fieldError ? 'var(--border-error)' : 'var(--color-neutral-400)',
-                    } as React.CSSProperties}
-                  />
-                )}
-                {fieldType === 'date' && (
-                  <DateValueHint value={String((watchedValues as Record<string, unknown>)[fieldName] ?? '')} kind="date" />
-                )}
               </>
             )}
 
-            {fieldError && (
+            {/* The shared date field shows the error of the form under the control itself. */}
+            {dateKind === undefined && fieldError && (
               <p
                 style={{
                   marginTop: '.25rem',
