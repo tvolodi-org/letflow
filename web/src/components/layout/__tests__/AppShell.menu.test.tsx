@@ -178,7 +178,19 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
     const expected = GROUPED.map(([, ru, kk]) => (locale === 'ru' ? ru : kk))
     const groupWords = () =>
       Array.from(document.querySelectorAll('.lf-sidenav__branch')).map((b) => b.textContent)
-    await vi.waitFor(() => expect(groupWords()).toEqual(expected))
+    // REQ-945: the section Company administration draws its own groups as branches too, after the groups of the
+    // modules. A group with exactly one visible item is drawn as that item, without the name of the group (R1.7).
+    const moduleWords = () => groupWords().filter((w) => expected.includes(w))
+    const adminWords = () => groupWords().filter((w) => !expected.includes(w))
+    await vi.waitFor(() => expect(moduleWords()).toEqual(expected))
+    // The groups of Company administration this person sees with more than one item: People and access (Users,
+    // Groups), Integrations (Webhooks, Tokens), System (Audit, Process metrics, Metrics, Module lifecycle, Solution
+    // Packs). Documents and print holds Print Templates only, Reference data holds Dictionaries only.
+    expect(adminWords()).toEqual(
+      locale === 'ru'
+        ? ['Люди и доступ', 'Интеграции', 'Система']
+        : ['Адамдар және қолжетімділік', 'Интеграциялар', 'Жүйе'],
+    )
     // Closed groups draw none of their links.
     expect(document.querySelectorAll('a[href*="/screen-"]')).toHaveLength(0)
   })

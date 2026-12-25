@@ -122,9 +122,10 @@
     {
       "id": "U8",
       "actor": "tenant_admin",
-      "says": "The home screen of the new tenant: the first-login hint tells the administrator that the menu is almost empty and how the modules come into it, and the Module lifecycle entry of the menu is there - the entry that leads to installing a module. The menu holds the group Company administration and no group Platform: Promotion Reviews (a definition promoted from one tenant to another) and DLQ (the failed-message queue) are tools of the platform, so the administrator of this company sees neither of them.",
+      "says": "The home screen of the new tenant: the first-login hint tells the administrator that the menu is almost empty and how the modules come into it, and the Module lifecycle entry of the menu is there - the entry that leads to installing a module. The entry sits under the group System of Company administration (REQ-945), and a closed group draws no link of its entries, so the administrator opens the group first. The menu holds the group Company administration and no group Platform: Promotion Reviews (a definition promoted from one tenant to another) and DLQ (the failed-message queue) are tools of the platform, so the administrator of this company sees neither of them.",
       "ui": [
         { "expect_visible": "Your menu is almost empty. Three steps to see your modules:" },
+        { "click": "System" },
         { "expect_visible": "Module lifecycle" },
         { "expect_visible": "Company administration" },
         { "expect_not_text": "Promotion Reviews" },
