@@ -207,6 +207,37 @@ Two lines of the output of a run are NOT about the product:
   the TEAM repository) reads the run's own files and looks for that name; a leg whose files name no realm is
   UNRECORDED, and nobody learns which realm the run left on QA.
 
+## 4d. The limit of the environment: a step that cannot be performed here (T-5252)
+
+A step may declare the RECORDED LIMIT of the environment it runs in: the answer that means "this walk
+cannot be performed HERE" (the setting of the environment is off, so the route refuses with the code the
+limit names). The product answered CORRECTLY, so that answer is a fault of the ENVIRONMENT and not a red
+of the product, and the walk stops with a HARNESS fault (section 4c): the leg of the night opens no p1
+task for the file (T-4986: a fault of the environment never opens a task per file -- the night opens one
+for the class).
+
+```json
+{ "id": "U14", "actor": "tenant_admin",
+  "do": { "api": "POST", "path": "/api/v1/identity/users/${hr_officer_id}/sign-in", "body": {} },
+  "expect": { "status": 201 },
+  "save": { "hr_officer_first_password": "$.temporary_password" },
+  "limit": { "status": 409, "code": "sign_in_creation_off",
+             "because": "the setting LETFLOW_REALM_USERS_ENABLED is off on QA (docs/runbooks/pilot-first-month.md)" } }
+```
+
+- `status` is the status the refusal carries, `code` the code of the answer (the `detail` of the problem
+  body) when the route names one, `because` the reason in ONE line, with the record it rests on. A limit
+  without a reason is no limit: the reader of a run must know WHY the walk stopped. The limit belongs to a
+  step with a `do` (it is the answer of a route), and the format refuses a limit without the status, with a
+  code that is not a text or without a reason.
+- The limit is read ONLY where the answer does NOT hold what the step expects. A file that wants the
+  refusal as its own outcome (it expects the status) is never stopped by a limit, and an answer with
+  another code or another status stays a red of the product: the limit hides nothing but the one answer
+  it names.
+- The walk stops at that step: the values the step would have saved are not there, so the steps after it
+  cannot run. The file says so in its `description` and in the `says` of the step, so a reader knows
+  before the walk starts that the environment has to carry the setting.
+
 ## 5. The example: register a tenant, in full
 
 File: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json (on main since T-4349; read it, it is the authority; the
@@ -588,8 +619,10 @@ scenario of the QA corpus that builds a persona CANNOT sign that persona in.
 **WHAT A FILE THAT NEEDS THE LOGIN OF A PERSONA DOES.** The walk needs the login, so the file keeps the
 answer of the route WHILE THE SETTING IS ON: it expects `201` at step 4 and SAVES the one-time password
 (`save: {"persona_first_password": "$.temporary_password"}`), because the step after it signs the persona
-in with that password. On QA the route refuses, so the walk stops at step 4 with the product's own red --
-a red that NAMES the limit (`409 sign_in_creation_off`) instead of dying later with a missing value. A
+in with that password. On QA the route refuses, so the walk stops at step 4: the step DECLARES that
+answer as the recorded limit of the environment (section 4d: `limit: {"status": 409, "code":
+"sign_in_creation_off", "because": ...}`), so the refusal -- which NAMES the limit -- is a fault of the
+environment and not a red of the product, and the leg of the night opens no task for the file. A
 file that needs no password afterwards (a walk whose purpose IS the refusal) may expect `409` and save
 nothing.
 
@@ -615,7 +648,9 @@ seed-technician-task-worker-ui.json (the technician).
   409 `sign_in_creation_off` while the setting `LETFLOW_REALM_USERS_ENABLED` is off (the limit of step 4
   above), so a file that needs the login of a persona keeps the answer of the route while the setting is
   ON (201, and the one-time password saved) and says in its `description` that it needs the setting: on
-  QA such a walk stops at the sign-in step with the product's own red.
+  QA such a walk stops at the sign-in step, where the step declares the refusal as the recorded limit of
+  the environment (section 4d), so the walk ends with a fault of the environment and the leg of the night
+  opens no task for the file.
 - The proof that the role works is a call the role may make and a user without it may not: a `TASK_WORKER`
   reads `GET /api/v1/tasks/inbox` (the inbox of the technician, the screen of BP-MAINTENANCE-11).
 
