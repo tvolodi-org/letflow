@@ -154,6 +154,27 @@ function field(page: Page, label: string): Locator {
 }
 
 /**
+ * The shared date-time field (`DateTimeField`) shows ONE label and takes a moment, but it is two boxes: the date
+ * and the time. A walk types a moment in one step, so the value is split here and the two boxes are filled.
+ * Returns false when the label names no such group (an ordinary field), and the caller fills it as before.
+ */
+async function fillDateTime(page: Page, label: string, value: string, wait: number): Promise<boolean> {
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(value.trim())
+  if (!m) return false
+  const group = page.getByRole('group', { name: labelRe(label) }).first()
+  if ((await group.count()) === 0) return false
+  const date = group.locator('input').first()
+  const time = group.locator('input').nth(1)
+  await date.fill(m[1], { timeout: wait })
+  await time.fill(m[2], { timeout: wait })
+  // The field shows the day in the format of the screen (the day first in ru, kk and uz), so the value that is
+  // checked is the moment, not the order of its parts.
+  await expect(date).toHaveValue(/^\d{4}-\d{2}-\d{2}$|^\d{2}-\d{2}-\d{4}$/, { timeout: wait })
+  await expect(time).toHaveValue(/^\d{2}:\d{2}$/, { timeout: wait })
+  return true
+}
+
+/**
  * The button (or the link) whose visible text the user calls `name`.
  *
  * `badge` allows a button that carries a COUNT BADGE after its label ("All Tasks 50" -- the count is a
@@ -385,6 +406,7 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
     case 'fill':
       for (const [label, value] of Object.entries(arg as Record<string, string>)) {
         await run(`field "${label}"`, async () => {
+          if (await fillDateTime(page, label, value, wait)) return
           const f = field(page, label)
           await f.fill(value, { timeout: wait })
           await expect(f).toHaveValue(value, { timeout: wait })

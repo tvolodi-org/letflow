@@ -6,13 +6,13 @@ import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import type { ApiToken, ApiTokenStatus, IssuedToken, User } from '@/types/api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Button } from '@/components/ui/Button'
+import { DateTimeField } from '@/components/ui/DateField'
 import { useModalFocus } from '@/components/ui/useModalFocus'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { useToast } from '@/hooks/useToast'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
 import { formatDate as formatLocaleDate } from '@/i18n/format'
-import { DateValueHint } from '@/components/ui/DateValueHint'
 import { useUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
 import { tokensMessages, type TokensMessages } from './tokensMessages'
 
@@ -96,6 +96,8 @@ export default function TokensPage() {
   const toast = useToast()
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState({ user_id: '', roles: '', expires_at: '' })
+  /** What the expiry field reports: a date without a time is not a moment (GUI audit F23). */
+  const [expiryProblem, setExpiryProblem] = useState<string | null>(null)
   const [issuedToken, setIssuedToken] = useState<IssuedToken | null>(null)
   const [createError, setCreateError] = useState('')
   const [pendingRevoke, setPendingRevoke] = useState<TokenRow | null>(null)
@@ -264,14 +266,21 @@ export default function TokensPage() {
               style={{ width: '100%', padding: '.45rem .7rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-base)', boxSizing: 'border-box' }} />
           </div>
           <div style={{ marginBottom: '.75rem' }}>
-            <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>{tm.expiryDate}</label>
-            <input type="datetime-local" value={form.expires_at} onChange={(e) => setForm((p) => ({ ...p, expires_at: e.target.value }))}
-              style={{ width: '100%', padding: '.45rem .7rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-base)', boxSizing: 'border-box' }} />
-            <DateValueHint value={form.expires_at} kind="datetime" />
+            {/* The expiry is typed in the shared date-time field: the browser's own input shows mm/dd/yyyy on a ru
+                screen (GUI audit F23). The field takes and gives `YYYY-MM-DDTHH:mm`, so the body stays as it was. */}
+            <DateTimeField
+              label={tm.expiryDate}
+              optional
+              showErrors={expiryProblem !== null}
+              value={form.expires_at}
+              onChange={(v) => setForm((p) => ({ ...p, expires_at: v }))}
+              onProblem={setExpiryProblem}
+            />
           </div>
           <p style={{ marginTop: 0, color: 'var(--text-secondary)', fontSize: '.875rem' }}>{tm.generatedOnce}</p>
           <div style={{ display: 'flex', gap: '.5rem' }}>
-            <Button variant="primary" size="sm" onClick={() => createToken.mutate()}>{tm.issueSubmit}</Button>
+            {/* A half-filled expiry is not a moment: the button waits for the pair and the field says what is missing. */}
+            <Button variant="primary" size="sm" disabled={expiryProblem !== null} onClick={() => createToken.mutate()}>{tm.issueSubmit}</Button>
             <Button variant="secondary" size="sm" onClick={() => { setCreating(false); setCreateError('') }}>{tm.cancel}</Button>
           </div>
         </div>

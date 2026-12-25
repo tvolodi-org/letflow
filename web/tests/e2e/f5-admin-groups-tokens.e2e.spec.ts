@@ -315,7 +315,8 @@ test.describe('F5 admin groups and tokens UI (ADM-UI-05..08)', () => {
       await expect(page.getByRole('heading', { name: 'API Tokens' })).toBeVisible()
       await page.getByRole('button', { name: '+ Issue token' }).click()
       await expect(page.getByRole('heading', { name: 'Issue token' })).toBeVisible()
-      await expect(page.locator('input[type="datetime-local"]')).toBeVisible()
+      // The expiry is typed in the shared date-time field: one label, two boxes (the day and the time).
+      await expect(page.getByRole('group', { name: /expiry date/i })).toBeVisible()
       const userSelect = page.locator('select').first()
       await expect(userSelect.locator('option').filter({ hasText: user.email })).toHaveCount(1, { timeout: 10_000 })
       await userSelect.selectOption(user.id)

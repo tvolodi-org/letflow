@@ -245,7 +245,9 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
 
   # The contract of the card (step 2) and its register row. The register row carries the number of
   # the series: the platform allocates the number of a bound type when the row is created (the
-  # binding `hr.contract` of the type), and the print of the contract reads that number.
+  # binding `hr.contract` of the type), and the print of the contract reads that number. The row
+  # carries the TERMS of the contract (REQ-941): the filled print of the contract is built from
+  # the register row and not from the contract document (REQ-942), so the terms belong to the row.
   defp contract!(ctx, card, org) do
     contract =
       put!(ctx.a.schema_name, "hr_contract", %{
@@ -269,7 +271,15 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
       "employee_id" => card,
       "kind" => "open_ended",
       "start_date" => "2026-03-15",
-      "state" => "valid"
+      "state" => "valid",
+      "source" => "hiring",
+      "position_id" => org.position["record_id"],
+      "unit_id" => org.unit["record_id"],
+      "work_place" => "Almaty",
+      "salary" => 150_000,
+      "probation_months" => 3,
+      "probation_from" => "2026-03-15",
+      "probation_to" => "2026-06-15"
     })
 
     contract
