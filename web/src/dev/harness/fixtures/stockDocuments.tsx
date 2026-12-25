@@ -1,11 +1,12 @@
 /** Harness fixtures of the stock document screens (task T-1233, REQ-722). Invented data only. */
-import { useEffect, type ReactElement } from 'react'
+import { useEffect, useRef, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import DocumentNewPage from '@/modules/stock/documents/DocumentNewPage'
 import DocumentPage from '@/modules/stock/documents/DocumentPage'
 import DocumentsPage from '@/modules/stock/documents/DocumentsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
+import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
 import { currenciesRoute } from './currencyDirectoryRoute'
 
@@ -118,8 +119,38 @@ export function OpenInEdit({ children }: { children: ReactElement }): ReactEleme
   return children
 }
 
+/** Harness only (T-5113): types a part of a document number into the search of the list, so the shot shows the
+ *  empty state of a list that matches nothing (a search is active and the list has no rows). The screen is shot in
+ *  the `empty` state, so the server answers no rows. */
+async function typeSearch(): Promise<void> {
+  for (let i = 0; i < 100; i += 1) {
+    const input = document.querySelector<HTMLInputElement>('input[name="filter_number"]')
+    if (input) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'ZZ-9')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      // The search waits 300 ms before it enters the query; the empty state of the list is drawn then.
+      await new Promise((resolve) => window.setTimeout(resolve, 900))
+      return
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 50))
+  }
+}
+
+export function WithSearch({ children }: { children: ReactElement }): ReactElement {
+  // StrictMode runs every effect twice on mount; a ref survives that, so the script runs once.
+  const running = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    const release = holdHarnessReady()
+    running.current ??= typeSearch()
+    void running.current.finally(() => window.setTimeout(release, 400))
+    return release
+  }, [])
+  return children
+}
+
 export const stockDocumentsScreens: HarnessScreen[] = [
   { name: 'stock-documents', routes, render: () => withAuth(<DocumentsPage />) },
+  { name: 'stock-documents-search-empty', routes, render: () => withAuth(<WithSearch><DocumentsPage /></WithSearch>) },
   { name: 'stock-document-posted', routes, initialPath: '/doc-posted', routePattern: '/:id', render: () => withAuth(<DocumentPage />) },
   { name: 'stock-document-draft', routes, initialPath: '/doc-draft', routePattern: '/:id', render: () => withAuth(<DocumentPage />) },
   { name: 'stock-document-draft-post', routes, initialPath: '/doc-draft-post', routePattern: '/:id', render: () => withAuth(<DocumentPage />) },

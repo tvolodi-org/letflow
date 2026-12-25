@@ -478,3 +478,64 @@ describe('A10 permission through the real route', () => {
     expect(clientMock.post).not.toHaveBeenCalledWith('/api/v1/entities/query', expect.anything())
   })
 })
+
+describe('T-5124 the Items screen links to the import', () => {
+  /** A person who may load the catalog from a file (the wide import grant of the server). */
+  const withImport: AccessState = {
+    status: 'ready',
+    info: { roles: [], platform_tenant: false, permissions: ['CatalogLotsWrite', 'StockRead', 'EntitiesRecordsImportAnyType'] },
+  }
+  /** The same person without the grant: the screen, but no way into the import. */
+  const withoutImport: AccessState = {
+    status: 'ready',
+    info: { roles: [], platform_tenant: false, permissions: ['CatalogLotsWrite', 'StockRead'] },
+  }
+
+  it('the header links to /admin/import for a holder of the import permission', async () => {
+    renderLots(ITEMS, withImport)
+    await row('BOLT')
+    const link = screen.getByTestId('items-import-link')
+    expect(link).toHaveAttribute('href', '/admin/import')
+    expect(link).toHaveTextContent('Import items from a file')
+  })
+
+  it('a role without the import permission sees no link', async () => {
+    renderLots(ITEMS, withoutImport)
+    await row('BOLT')
+    expect(screen.queryByTestId('items-import-link')).not.toBeInTheDocument()
+  })
+
+  it('the empty list shows the link as its action and the new text', async () => {
+    clientMock.post.mockReset()
+    fakeServer(clientMock, {})
+    renderLots(ITEMS, withImport)
+    const empty = await screen.findByTestId('datatable-empty-state')
+    expect(empty).toHaveTextContent('Items are loaded from an Excel or CSV file. Open the import, choose Items, upload the file.')
+    const link = within(empty).getByTestId('items-empty-import-link')
+    expect(link).toHaveAttribute('href', '/admin/import')
+    expect(link).toHaveTextContent('Import items from a file')
+  })
+
+  it('the filtered empty list is unchanged', async () => {
+    renderLots(ITEMS, withImport)
+    await row('BOLT')
+    fireEvent.change(screen.getByTestId('items-search'), { target: { value: 'zzz' } })
+    const empty = await screen.findByTestId('datatable-empty-state')
+    expect(empty).toHaveTextContent('Change the search text or the filters.')
+    expect(within(empty).queryByTestId('items-empty-import-link')).not.toBeInTheDocument()
+  })
+
+  it('the label is in Russian and in Kazakh', () => {
+    expect(catalogItemsMessages.ru['catalog_items.items.importAction']).toBe('Загрузить товары из файла')
+    expect(catalogItemsMessages.kk['catalog_items.items.importAction']).toBe('Тауарларды файлдан жүктеу')
+    expect(catalogItemsMessages.ru['catalog_items.items.empty.text']).toContain('Excel')
+    expect(catalogItemsMessages.kk['catalog_items.items.empty.text']).toContain('Excel')
+  })
+
+  it('the screen has no Create button', async () => {
+    renderLots(ITEMS, withImport)
+    await row('BOLT')
+    expect(screen.queryByRole('button', { name: /create|new|добав|жаса/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /create|new|добав|жаса/i })).not.toBeInTheDocument()
+  })
+})

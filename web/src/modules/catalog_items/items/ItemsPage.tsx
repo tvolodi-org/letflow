@@ -13,7 +13,8 @@
  *  button. Wiring an edit form waits for the backend routes. */
 import { useMemo, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { P, useAccess } from '@/auth/access'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { Select } from '@/components/ui/Select'
@@ -64,6 +65,7 @@ interface ItemsProps {
 function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialTracking }: ItemsProps) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id: `catalog_items.items.${id}` }, values)
+  const { can } = useAccess()
   const [params, setParams] = useSearchParams()
   // `initialItemId` opens one item before the user has picked any (the screen harness); the URL wins afterwards
   const [initial, setInitial] = useState(initialItemId ?? null)
@@ -186,11 +188,17 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
     </FilterBar>
   )
 
+  // T-5124: the empty list says where the items come from and offers the import (only for a person
+  // who may load the catalog from a file). A role without the grant keeps the old wording and no link.
+  const mayImport = can(P.EntitiesRecordsImportAnyType)
   const emptyAction = hasFilter ? (
     <Button variant="secondary" size="md" onClick={clearFilters} data-testid="items-clear-empty">
       {t('clear')}
     </Button>
+  ) : mayImport ? (
+    <ItemsImportLink label={t('importAction')} testId="items-empty-import-link" />
   ) : undefined
+  const emptyText = hasFilter ? t('noMatch.text') : mayImport ? t('empty.text') : t('noImport.text')
 
   const list = (
     <DataTable
@@ -206,7 +214,7 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
       error={query.isError && !query.data ? `${t('error.title')} ${t('error.text')}` : undefined}
       onRetry={() => void query.refetch()}
       emptyMessage={hasFilter ? t('noMatch.title') : t('empty.title')}
-      emptyText={hasFilter ? t('noMatch.text') : t('empty.text')}
+      emptyText={emptyText}
       emptyAction={emptyAction}
       labels={{ loading: t('loading'), retry: t('retry') }}
       sort={{ columnId: sortKey, direction: sortDir }}
@@ -276,5 +284,33 @@ export default function ItemsPage({ initialItemId, initialCodesDialog, initialSe
 function ItemsHeader() {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id: `catalog_items.items.${id}` })
-  return <PageHeader eyebrow={t('eyebrow')} title={t('title')} lede={t('lede')} actions={<ResetLayoutButton screen={ITEMS_SCREEN} />} />
+  const { can } = useAccess()
+  return (
+    <PageHeader
+      eyebrow={t('eyebrow')}
+      title={t('title')}
+      lede={t('lede')}
+      actions={
+        <>
+          {/* T-5124: the way into the import is visible from the header (a link styled like the
+              secondary button of the design system). It is drawn only for a person who may load the
+              module-managed types from a file (the same grant the import menu item is gated on). */}
+          {can(P.EntitiesRecordsImportAnyType) && (
+            <ItemsImportLink label={t('importAction')} testId="items-import-link" />
+          )}
+          <ResetLayoutButton screen={ITEMS_SCREEN} />
+        </>
+      }
+    />
+  )
+}
+
+/** The link to the generic import, drawn as the secondary button of the design system (a link, so it
+ *  navigates to /admin/import the way the other links of the screen do). */
+function ItemsImportLink({ label, testId }: { label: string; testId: string }) {
+  return (
+    <Link to="/admin/import" className="lf-btn lf-btn--secondary" data-testid={testId}>
+      {label}
+    </Link>
+  )
 }
