@@ -1,6 +1,7 @@
 // @vitest-environment node
 /** T-1983 model tests M1-M7: registry vs priv/print_forms, per-form state, refusal codes vs the Elixir source,
- *  places, reason codes, conflict mapping, rollbackable. */
+ *  places, reason codes, conflict mapping, rollbackable. REQ-944 (T-5163): the current copy of a form and the
+ *  state of its standard (M1, M2). */
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +14,7 @@ import {
   REASON_CODES,
   REFUSAL_CODES,
   conflictKey,
+  currentCopy,
   fileNameOf,
   formState,
   isReasonCode,
@@ -20,6 +22,7 @@ import {
   placeParts,
   rollbackable,
   rowsOf,
+  standardState,
   usesCompanyTemplate,
 } from '../officialFormsModel'
 
@@ -29,7 +32,7 @@ function row(over: Partial<OfficialFormTemplateMeta>): OfficialFormTemplateMeta 
   return {
     id: 'x', form: 'z1', locale: 'ru', version_no: 1, status: 'retired', byte_size: 1, sha256: '', rollback_of: null,
     created_by: null, activated_by: null, activated_at: null, retired_at: null, reason_code: null,
-    inserted_at: '', updated_at: '', ...over,
+    inserted_at: '', updated_at: '', standard_version: 'a'.repeat(64), standard_outdated: false, ...over,
   }
 }
 
@@ -205,5 +208,49 @@ describe('M8 the forms the platform prints itself (T-4415)', () => {
       expect(officialFormsMessages[lang]['officialForms.notice.platformRendered']).toBeTruthy()
       expect(officialFormsMessages[lang]['officialForms.notice.platformRenderedShort']).toBeTruthy()
     }
+  })
+})
+
+describe('REQ-944 M1 currentCopy', () => {
+  it('takes the active row of the language of the UI, else the active default row', () => {
+    const ruActive = row({ id: 'ru-active', form: 'z1', locale: 'ru', status: 'active', version_no: 3 })
+    const defaultActive = row({ id: 'default-active', form: 'z1', locale: 'default', status: 'active', version_no: 1 })
+    const rows = [ruActive, defaultActive]
+    expect(currentCopy(rows, 'z1', 'ru')?.id).toBe('ru-active')
+    expect(currentCopy(rows, 'z1', 'kk')?.id).toBe('default-active')
+    expect(currentCopy(rows, 'z1', 'en')?.id).toBe('default-active')
+  })
+
+  it('falls back to the newest draft of the pair when the pair has no active row', () => {
+    const ruDraft = row({ id: 'ru-draft', form: 'z1', locale: 'ru', status: 'draft', version_no: 5 })
+    const olderRuDraft = row({ id: 'ru-draft-old', form: 'z1', locale: 'ru', status: 'draft', version_no: 4 })
+    const defaultDraft = row({ id: 'default-draft', form: 'z1', locale: 'default', status: 'draft', version_no: 2 })
+    const rows = [ruDraft, olderRuDraft, defaultDraft]
+    expect(currentCopy(rows, 'z1', 'ru')?.id).toBe('ru-draft')
+    expect(currentCopy(rows, 'z1', 'kk')?.id).toBe('default-draft')
+    expect(currentCopy(rows, 'z1', 'en')?.id).toBe('default-draft')
+  })
+
+  it('has no current copy when the form has only retired rows, or no row at all', () => {
+    const retired = row({ id: 'retired', form: 'z1', locale: 'ru', status: 'retired' })
+    expect(currentCopy([retired], 'z1', 'ru')).toBeNull()
+    expect(currentCopy([], 'z1', 'ru')).toBeNull()
+    expect(currentCopy([retired], 'z2', 'ru')).toBeNull()
+  })
+
+  it('never takes a retired row: its own flag is the history of that version', () => {
+    const retired = row({ id: 'retired', form: 'z1', locale: 'ru', status: 'retired', standard_outdated: true })
+    const active = row({ id: 'active', form: 'z1', locale: 'ru', status: 'active', version_no: 2 })
+    const copy = currentCopy([retired, active], 'z1', 'ru')
+    expect(copy?.id).toBe('active')
+    expect(standardState(copy!)).toBe('current')
+  })
+})
+
+describe('REQ-944 M2 standardState', () => {
+  it('reads the flag of the row and its stored version, it never hashes anything', () => {
+    expect(standardState({ standard_version: 'b'.repeat(64), standard_outdated: true })).toBe('outdated')
+    expect(standardState({ standard_version: 'unknown', standard_outdated: false })).toBe('unknown')
+    expect(standardState({ standard_version: 'a'.repeat(64), standard_outdated: false })).toBe('current')
   })
 })

@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { ENV, SKIP_REASON, hasAdmin, signIn, setPrefs, openRoute, choose, localDateTime,
-  addStockLine, countOrderNumber, headerNumber, saveDocument, issueOrPostDocument, claimAndComplete } from './support/gateB'
+  addStockLine, countOrderNumber, headerNumber, saveDocument, issueOrPostDocument, claimAndComplete,
+  fillDateTime } from './support/gateB'
 import { pdfTextItems } from './support/pdfText'
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 })
@@ -174,8 +175,10 @@ test('P7 count order xlsx and pdf', async () => {
   // The server refuses to open a count outside [planned start, planned end] (count_not_due). The form reads these
   // wall-clock values in the tenant zone, not the runner's (UTC in CI), so the window is +-30 h to cover any zone
   // offset (run 43654970990: +3 h in UTC became -2 h in UTC+5) and stays under the 96 h cap (count_too_long).
-  await form.getByLabel('Planned start').fill(localDateTime(-30))
-  await form.getByLabel('Planned end').fill(localDateTime(30))
+  // The planned start and the planned end are the shared date-time field: one label, two boxes (the day and the
+  // time). `getByLabel('Planned start')` alone matches both of them (strict mode), so the helper fills them.
+  await fillDateTime(form, 'Planned start', localDateTime(-30))
+  await fillDateTime(form, 'Planned end', localDateTime(30))
   await choose(form.getByLabel('Chair of the commission'), 'Saule')
   await form.locator('fieldset', { hasText: 'Location roots' }).getByRole('checkbox', { name: /Central warehouse/ }).check()
   await form.getByLabel('Note').fill(`print count ${ENV.runTag}`)

@@ -641,7 +641,7 @@
     "id": "BP-MASTER-08",
     "area": "master",
     "title": "Maintain lots of an item",
-    "description": "The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, corrects it and retires it, and holds, releases or rejects it. One item has one lot per code.",
+    "description": "The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, corrects it and retires it, and holds, releases or rejects it. One item has one lot per code. The expiry day is typed in the shared date field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
