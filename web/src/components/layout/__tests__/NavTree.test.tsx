@@ -277,8 +277,9 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
     await vi.waitFor(() => expect(client.getQueryState(['tenant', 'tid', 'me', 'modules', 'menu'])?.status).toBe('error'))
     await screen.findByRole('link', { name: 'Instances' })
     // The groups of the modules come from the answer, so a failed answer draws none of them. The five groups of the
-    // section Company administration are the platform's own items, and they live in the web code (REQ-945).
-    expect(branchOrder().filter((n) => ['Warehouse', 'Operations', 'Reports'].includes(n))).toEqual([])
+    // section Company administration are the platform's own items, and they live in the web code (REQ-945): the branches
+    // that are drawn are exactly the groups of those items this person sees, and no group of a module at all.
+    expect(branchOrder()).toEqual(['People and access', 'Integrations', 'System'])
     expect(stockLinks()).toEqual([])
   })
 })

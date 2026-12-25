@@ -67,14 +67,142 @@ function emptyPage() {
 }
 
 /** The actors of a run: one actor, no login of its own. */
-function actorsOf() {
+function actorsOf(page: unknown = emptyPage()) {
   return new ActorRegistry<Session>(
     {},
     async () => ({
-      session: { page: emptyPage() as never, context: {} as never, bearer: async () => 'Bearer admin' },
+      session: { page: page as never, context: {} as never, bearer: async () => 'Bearer admin' },
       secrets: [],
     }),
   )
+}
+
+/**
+ * The locator of the fake page: what it matches and what a click on it does.
+ *
+ * The driver reaches its elements through `getByRole`, `locator` and their `or`/`first` chains, so
+ * the fake carries the same shape.
+ */
+interface FakeLocator {
+  first: () => FakeLocator
+  or: (other: FakeLocator) => FakeLocator
+  count: () => Promise<number>
+  isVisible: () => Promise<boolean>
+  click: (opts?: unknown) => Promise<void>
+  waitFor: (opts?: unknown) => Promise<void>
+  innerText: () => Promise<string>
+}
+
+/** A locator that matches `matchCount()` elements; a click on it runs `onClick`. */
+function fakeLocator(matchCount: () => number, onClick?: () => void): FakeLocator {
+  const self: FakeLocator = {
+    first: () => self,
+    count: async () => matchCount(),
+    isVisible: async () => matchCount() > 0,
+    click: async () => {
+      if (matchCount() === 0) throw new Error('nothing to click')
+      onClick?.()
+    },
+    waitFor: async () => {
+      if (matchCount() === 0) throw new Error('not visible')
+    },
+    innerText: async () => '',
+    or: (other: FakeLocator) => unionOf([self, other]),
+  }
+  return self
+}
+
+/** The locator that matches the elements of every part of it. */
+function unionOf(parts: FakeLocator[]): FakeLocator {
+  const self: FakeLocator = {
+    first: () => self,
+    count: async () => (await Promise.all(parts.map((p) => p.count()))).reduce((a, b) => a + b, 0),
+    isVisible: async () => (await Promise.all(parts.map((p) => p.isVisible()))).some((v) => v),
+    click: async (opts?: unknown) => {
+      for (const p of parts) {
+        if (await p.isVisible()) {
+          await p.click(opts)
+          return
+        }
+      }
+      throw new Error('nothing to click')
+    },
+    waitFor: async () => {
+      for (const p of parts) if (await p.isVisible()) return
+      throw new Error('not visible')
+    },
+    innerText: async () => '',
+    or: (other: FakeLocator) => unionOf([...parts, other]),
+  }
+  return self
+}
+
+/**
+ * The side menu of the shell: one group that is CLOSED with one entry under it, and one entry that
+ * stands flat (it is in no group).
+ *
+ * The tree of the shell draws the entries of a group only when the group is open, so the entry
+ * under the group is not on the page until the branch is clicked (REQ-945).
+ */
+function sideMenuPage(groupLabel: string, entryLabel: string, flatLabel: string) {
+  const state = { open: false, branchClicks: 0, clicked: [] as string[] }
+
+  const branch = fakeLocator(
+    () => 1,
+    () => {
+      state.branchClicks += 1
+      state.open = true
+    },
+  )
+  const nested = fakeLocator(
+    () => (state.open ? 1 : 0),
+    () => {
+      state.clicked.push(entryLabel)
+    },
+  )
+  const flat = fakeLocator(
+    () => 1,
+    () => {
+      state.clicked.push(flatLabel)
+    },
+  )
+  const empty = fakeLocator(() => 0)
+
+  const matches = (wanted: unknown, candidate: string) =>
+    wanted instanceof RegExp ? wanted.test(candidate) : String(wanted ?? '') === candidate
+
+  return {
+    state,
+    getByRole: (role: string, opts?: { name?: unknown }) => {
+      const wanted = opts?.name
+      if (role === 'button' && matches(wanted, groupLabel)) return branch
+      if (role === 'link' && matches(wanted, entryLabel)) return nested
+      if (role === 'link' && matches(wanted, flatLabel)) return flat
+      return empty
+    },
+    getByText: () => empty,
+    getByLabel: () => empty,
+    getByTestId: () => empty,
+    locator: (selector: string) => {
+      // The closed branches of the menu: one while the group is closed, none after it opened.
+      if (selector.includes('.lf-sidenav__branch[aria-expanded="false"]')) {
+        return fakeLocator(
+          () => (state.open ? 0 : 1),
+          () => {
+            state.branchClicks += 1
+            state.open = true
+          },
+        )
+      }
+      // The menu itself: the branch is there from the start.
+      if (selector.includes('.lf-sidenav__item') || selector.includes('.lf-sidenav__branch')) {
+        return fakeLocator(() => 1)
+      }
+      return empty
+    },
+    screenshot: async () => undefined,
+    url: () => 'https://qa.example/',
+  }
 }
 
 /** A request that answers every call with the same body. */
@@ -275,5 +403,49 @@ describe('the realm of the run is printed once', () => {
     realm.note('t-99999999999999999999')
     realm.note(undefined)
     expect(lines).toEqual(['uat realm: t-0123456789abcdef0123'])
+  })
+})
+
+/**
+ * REQ-945: the menu of the shell is a tree. An entry that sits in a group is drawn only when that
+ * group is open, so a closed group draws no link of its entries at all and a walk that names such
+ * an entry has to open the group first.
+ *
+ * The driver does it for the `menu:` verb: when the entry it names is not on the page, it opens the
+ * closed branches of the side menu and clicks the entry again. No browser and no QA: the driver is
+ * played on a fake page.
+ */
+describe('a menu entry that sits in a closed group is reached by opening the group', () => {
+  const SCENARIO = {
+    id: 'BP-T-5150-menu', mode: 'browser', language: 'en', viewport: '1440x900',
+    cleanup: [],
+  }
+
+  it('the driver opens the closed branches of the menu and clicks the entry inside', async () => {
+    const page = sideMenuPage('System', 'Module lifecycle', 'My Tasks')
+    const s = {
+      ...SCENARIO,
+      steps: [{ id: 'U1', actor: 'admin', ui: [{ open: 'menu:Module lifecycle' }] }],
+    } as unknown as Scenario
+    await playScenario(s, actorsOf(page), {}, {
+      outDir: SCRATCH, base: 'https://qa.example', request: requestOf({}) as never,
+    })
+    // The group of the entry was opened by the driver, and the entry itself was clicked.
+    expect(page.state.branchClicks).toBe(1)
+    expect(page.state.clicked).toEqual(['Module lifecycle'])
+  })
+
+  it('an entry that stands flat is clicked and the branches of the menu are left alone', async () => {
+    const page = sideMenuPage('System', 'Module lifecycle', 'My Tasks')
+    const s = {
+      ...SCENARIO,
+      steps: [{ id: 'U1', actor: 'admin', ui: [{ open: 'menu:My Tasks' }] }],
+    } as unknown as Scenario
+    await playScenario(s, actorsOf(page), {}, {
+      outDir: SCRATCH, base: 'https://qa.example', request: requestOf({}) as never,
+    })
+    // The walk of an entry that is on the page opens nothing: the menu of the person stays as it is.
+    expect(page.state.branchClicks).toBe(0)
+    expect(page.state.clicked).toEqual(['My Tasks'])
   })
 })

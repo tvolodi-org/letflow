@@ -303,6 +303,51 @@ async function fileInputOf(page: Page, label: string, wait: number): Promise<Loc
   throw new StepFailure('upload', `a file input for "${label}"`, 'the screen holds no file input')
 }
 
+/**
+ * The branch buttons of the side menu that are CLOSED.
+ *
+ * The menu is a tree: an entry that sits in a group is drawn only when that group is open (REQ-945:
+ * the 22 items of Company administration are drawn under five named groups, so a closed group draws
+ * no link of its entries at all). The selector names the class of the branch and NOT the accessible
+ * name of the `nav`, because that name is translated ("Main", "Основная навигация",
+ * "Негізгі навигация") and a walk in Russian or Kazakh opens its branches too.
+ */
+const CLOSED_BRANCHES = 'nav .lf-sidenav__branch[aria-expanded="false"]'
+
+/** Opens the closed branches of the side menu, one after the other. The loop is bounded: a branch
+ *  that does not open must not hang the walk. */
+async function openClosedBranches(page: Page, wait: number): Promise<void> {
+  const closed = page.locator(CLOSED_BRANCHES)
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    if ((await closed.count()) === 0) return
+    await closed.first().click({ timeout: Math.min(wait, 5000) })
+  }
+}
+
+/**
+ * The menu entry with that VISIBLE name.
+ *
+ * An entry that sits in a CLOSED group of the tree is not on the page at all (the tree draws the
+ * entries of a group only when it is open), so the entry is looked for again after the closed
+ * groups of the menu have been opened. An entry that is already on the page is clicked as it is:
+ * the walk of a flat entry (one that is not in a group) changes nothing.
+ */
+async function clickMenuEntry(page: Page, name: string, wait: number): Promise<void> {
+  const entry = await buttonOf(page, name)
+  if (await entry.isVisible().catch(() => false)) {
+    await entry.click({ timeout: wait })
+    return
+  }
+  // The entry is not on the page: the menu has not drawn yet, or the entry sits in a closed group.
+  // Wait for the menu to draw, open its closed groups, and look for the entry again.
+  await page
+    .locator('nav .lf-sidenav__item, nav .lf-sidenav__branch')
+    .first()
+    .waitFor({ state: 'attached', timeout: wait })
+  await openClosedBranches(page, wait)
+  await (await buttonOf(page, name)).click({ timeout: wait })
+}
+
 /** Plays ONE verb. `wait` is the bound of a wait in ms; the bound is a timeout of an assertion, never a sleep. */
 async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars: Record<string, string>, shot: (n: string) => Promise<void>, ctx: RunContext): Promise<void> {
   const fail = async (expected: string): Promise<never> => {
@@ -324,7 +369,7 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       const a = String(arg)
       if (a.startsWith('menu:')) {
         const name = a.slice(5)
-        await run(`menu entry "${name}"`, async () => (await buttonOf(page, name)).click({ timeout: wait }))
+        await run(`menu entry "${name}"`, async () => clickMenuEntry(page, name, wait))
       } else {
         await run(`route ${a}`, () => page.goto(a, { timeout: wait }))
       }
