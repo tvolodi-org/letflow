@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
+import { stockMessages } from '../stockMessages'
 import { BAL, fakeMasters, queryBodies, renderStock, routeCalls } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
@@ -148,14 +149,50 @@ describe('T1 as-of date', () => {
 })
 
 describe('T7 future as-of date', () => {
-  it('shows the future message, sends no as_of_date and caps the input at today', async () => {
+  it('shows the future message and sends no as_of_date', async () => {
     renderStock(BAL)
     await within(await screen.findByRole('table')).findByText('Bolt M8')
     const input = screen.getByLabelText('As of date')
-    expect(input).toHaveAttribute('max')
     fireEvent.change(input, { target: { value: '2999-01-01' } })
     expect(await screen.findByText('The date cannot be in the future.')).toBeInTheDocument()
     await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({}))
+  })
+})
+
+describe('AC1 the as-of date in the shared date field (GUI audit F23, rule 10)', () => {
+  afterEach(() => useUiLocaleStore.getState().reloadFromEnvironment())
+  it('ru: the field takes DD-MM-YYYY and the query keeps the ISO day', async () => {
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    clientMock.get.mockResolvedValue({ as_of_date: '2026-11-03', timezone: 'Asia/Almaty', cutoff_seq: 17, ledger_seq: 42, next_cursor: null, rows: [ROW] })
+    renderStock(BAL)
+    await within(await screen.findByRole('table')).findByText('Bolt M8')
+    const input = screen.getByLabelText(stockMessages.ru['stock.filter.asOf']) as HTMLInputElement
+    expect(input).toHaveAttribute('placeholder', 'ДД-ММ-ГГГГ')
+    fireEvent.change(input, { target: { value: '03-11-2026' } })
+    await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({ as_of_date: '2026-11-03' }))
+    expect(input.value).toBe('03-11-2026')
+  })
+  it('kk: the field takes DD-MM-YYYY and the query keeps the ISO day', async () => {
+    useUiLocaleStore.getState().setLocaleTransient('kk')
+    renderStock(BAL)
+    await within(await screen.findByRole('table')).findByText('Bolt M8')
+    const input = screen.getByLabelText(stockMessages.kk['stock.filter.asOf']) as HTMLInputElement
+    expect(input).toHaveAttribute('placeholder', 'КК-АА-ЖЖЖЖ')
+    fireEvent.change(input, { target: { value: '03-11-2026' } })
+    await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({ as_of_date: '2026-11-03' }))
+    expect(input.value).toBe('03-11-2026')
+  })
+  it('a day that does not exist is refused with the error that names the field', async () => {
+    renderStock(BAL)
+    await within(await screen.findByRole('table')).findByText('Bolt M8')
+    fireEvent.change(screen.getByLabelText('As of date'), { target: { value: '2026-02-31' } })
+    expect(await screen.findByText('As of date: the date does not exist')).toBeInTheDocument()
+    await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({}))
+  })
+  it('the hint under the field describes the control (aria-describedby)', async () => {
+    renderStock(BAL)
+    await within(await screen.findByRole('table')).findByText('Bolt M8')
+    expect(screen.getByLabelText('As of date')).toHaveAccessibleDescription(stockMessages.en['stock.filter.asOfHint'])
   })
 })
 
@@ -239,25 +276,27 @@ describe('REQ-866 stock workbook', () => {
 describe('R1 as-of date per language (T-1381, real body shape)', () => {
   afterEach(() => useUiLocaleStore.getState().reloadFromEnvironment())
   for (const lang of ['ru', 'kk'] as const) {
-    it(`${lang}: the chip, the read line and the hint show DD-MM-YYYY; the query stays ISO`, async () => {
+    it(`${lang}: the chip and the read line show DD-MM-YYYY; the query stays ISO`, async () => {
       useUiLocaleStore.getState().setLocaleTransient(lang)
       clientMock.get.mockResolvedValue({ as_of_date: '2026-11-03', timezone: 'Asia/Almaty', cutoff_seq: 17, ledger_seq: 42, next_cursor: null, rows: [ROW] })
       renderStock(BAL)
       await within(await screen.findByRole('table')).findByText('Bolt M8')
-      expect(screen.queryByTestId('date-value-hint')).not.toBeInTheDocument()
-      fireEvent.change(document.querySelector('input[name="as-of-date"]') as HTMLInputElement, { target: { value: '2026-11-03' } })
+      const input = screen.getByLabelText(stockMessages[lang]['stock.filter.asOf']) as HTMLInputElement
+      fireEvent.change(input, { target: { value: '03-11-2026' } })
       await screen.findByTestId('as-of-read')
       expect(screen.getByTestId('as-of-read').textContent).toContain('03-11-2026')
       expect(screen.getByTestId('as-of-read').textContent).not.toContain('2026-11-03')
-      expect(screen.getByTestId('date-value-hint')).toHaveTextContent('03-11-2026')
+      expect(input.value).toBe('03-11-2026')
       expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({ as_of_date: '2026-11-03' })
     })
   }
-  it('en: no hint is shown', async () => {
+  it('en: the field shows YYYY-MM-DD and the query stays ISO', async () => {
     useUiLocaleStore.getState().setLocaleTransient('en')
     renderStock(BAL)
     await within(await screen.findByRole('table')).findByText('Bolt M8')
-    fireEvent.change(screen.getByLabelText('As of date'), { target: { value: '2026-11-03' } })
-    expect(screen.queryByTestId('date-value-hint')).not.toBeInTheDocument()
+    const input = screen.getByLabelText('As of date') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '2026-11-03' } })
+    expect(input.value).toBe('2026-11-03')
+    await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({ as_of_date: '2026-11-03' }))
   })
 })
