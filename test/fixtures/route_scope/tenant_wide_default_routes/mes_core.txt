@@ -3,6 +3,8 @@ GET /modules/mes_core/recipes MesRecipeRead
 GET /modules/mes_core/recipes/:id MesRecipeRead
 GET /modules/mes_core/recipes/:id/versions/:version_id MesRecipeRead
 GET /modules/mes_core/samples/:sample_id MesQcRead
+GET /modules/mes_core/trace/backward/:lot_id MesTraceRead
+GET /modules/mes_core/trace/forward/:lot_id MesTraceRead
 GET /modules/mes_core/work-orders MesWorkOrderRead
 GET /modules/mes_core/work-orders/:id MesWorkOrderRead
 GET /modules/mes_core/work-orders/:id/batch-movements MesWorkOrderRead
