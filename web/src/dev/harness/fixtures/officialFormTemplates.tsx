@@ -44,6 +44,10 @@ const base = {
   created_by: null,
   activated_by: null,
   updated_at: '2026-11-10T09:00:00Z',
+  /** The standard the copy was made from (REQ-944): the 64-hex of the starter as shipped, or
+   *  'unknown'. The flag is true when the standard of that copy is behind the standard of today. */
+  standard_version: 'a'.repeat(64),
+  standard_outdated: false,
 }
 const z1 = (n: number, over: Partial<OfficialFormTemplateMeta>): OfficialFormTemplateMeta => ({
   ...base,
@@ -66,6 +70,67 @@ const ROWS: OfficialFormTemplateMeta[] = [
   z1(1, { activated_at: '2026-11-02T09:00:00Z', retired_at: '2026-11-05T09:00:00Z', reason_code: 'go_live', inserted_at: '2026-11-01T09:00:00Z' }),
   z1(1, { id: ID(11), locale: 'default', status: 'draft', rollback_of: ID(1), inserted_at: '2026-11-11T09:00:00Z' }),
   { ...z1(1, { locale: 'kk', status: 'draft', inserted_at: '2026-11-11T10:00:00Z' }), id: ID(12), form: 'da3' },
+  // T-5163 (REQ-944): the standard of the current copy of a form, one form per state of the
+  // line the list shows: behind the standard, not known, up to date, and a form whose copies are
+  // all retired (it has no current copy, so the list says nothing about a standard for it).
+  {
+    ...base,
+    id: ID(21),
+    form: 'da1',
+    locale: 'default',
+    version_no: 1,
+    status: 'active',
+    rollback_of: null,
+    activated_at: '2026-11-10T09:00:00Z',
+    retired_at: null,
+    reason_code: 'layout_change',
+    inserted_at: '2026-11-09T09:00:00Z',
+    standard_version: 'b'.repeat(64),
+    standard_outdated: true,
+  },
+  {
+    ...base,
+    id: ID(22),
+    form: 'da2',
+    locale: 'default',
+    version_no: 1,
+    status: 'active',
+    rollback_of: null,
+    activated_at: '2026-11-10T09:00:00Z',
+    retired_at: null,
+    reason_code: 'first_template',
+    inserted_at: '2026-11-09T09:00:00Z',
+    standard_version: 'unknown',
+    standard_outdated: false,
+  },
+  {
+    ...base,
+    id: ID(23),
+    form: 'da3',
+    locale: 'default',
+    version_no: 1,
+    status: 'active',
+    rollback_of: null,
+    activated_at: '2026-11-10T09:00:00Z',
+    retired_at: null,
+    reason_code: 'first_template',
+    inserted_at: '2026-11-09T09:00:00Z',
+  },
+  {
+    ...base,
+    id: ID(24),
+    form: 'da4',
+    locale: 'default',
+    version_no: 1,
+    status: 'retired',
+    rollback_of: null,
+    activated_at: '2026-11-05T09:00:00Z',
+    retired_at: '2026-11-10T09:00:00Z',
+    reason_code: 'superseded',
+    inserted_at: '2026-11-04T09:00:00Z',
+    standard_version: 'b'.repeat(64),
+    standard_outdated: true,
+  },
 ]
 
 const REFUSALS: TemplateRefusal[] = [
