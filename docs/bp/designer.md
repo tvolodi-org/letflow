@@ -494,7 +494,7 @@ An administrator switches all scripts off (kill switch), turns separation of dut
 
 ## BP-DESIGNER-14 -- Start a process and follow it
 
-A user who may start processes starts an instance of an active definition; the board and the detail page show where it is (history, timeline, version pins). An operator cancels, rebuilds a broken instance from history, moves a timer on, or re-pins it to the newer active version.
+A user who may start processes starts an instance of an active definition; the board and the detail page show where it is (history, timeline, version pins). An operator cancels, rebuilds a broken instance from history, moves a timer on, or re-pins it to the newer active version. The dates of the history filter are typed in the shared date field, in the format of the UI language.
 
 **Actors and their permissions.**
 

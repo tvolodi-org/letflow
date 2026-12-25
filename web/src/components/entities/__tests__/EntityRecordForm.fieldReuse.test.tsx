@@ -14,11 +14,13 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { render, screen, cleanup } from '@testing-library/react'
 import { IntlProvider } from 'react-intl'
+import { createFormControl } from 'react-hook-form'
 expect.extend(jestDomMatchers)
 
 import { EntityRecordForm } from '../EntityRecordForm'
 import { renderFormField } from '@/components/forms/FieldFactory'
 import type { EntityDefinition } from '@/types/api'
+import type { DynamicFormValue } from '@/types/forms'
 
 afterEach(() => {
   cleanup()
@@ -77,6 +79,9 @@ describe('REQ-336 AC3 — EntityRecordForm reuses FieldFactory.renderFormField, 
     // Directly exercises the identical function EntityRecordForm calls
     // internally, proving there is exactly one rendering path -- not that
     // the two happen to look alike by coincidence.
+    // The form control is the one the shared date field is wired to (a date is typed in the shared
+    // field, not in a native input), so the direct call carries one too.
+    const { control } = createFormControl<DynamicFormValue>({ defaultValues: { name: '' } })
     const { container: directContainer } = render(
       <div>
         {renderFormField(
@@ -87,6 +92,7 @@ describe('REQ-336 AC3 — EntityRecordForm reuses FieldFactory.renderFormField, 
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           { name: 'name', onChange: vi.fn(), onBlur: vi.fn(), ref: vi.fn() } as any,
           undefined,
+          control,
         )}
       </div>,
     )

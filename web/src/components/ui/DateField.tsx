@@ -65,6 +65,8 @@ interface Common {
   /** Label stays in the accessibility tree only (table cells). */
   hideLabel?: boolean
   optional?: boolean
+  /** The field is required: the control says so (`aria-required`), as the plain inputs of a form do. */
+  required?: boolean
   /** Server or form error text for the field (already names the field or is shown under it). */
   error?: string
   /** Show format errors at once (a failed Save). */
@@ -189,6 +191,7 @@ function DateControl(props: {
   onProblem: (p: string | null) => void
   describedBy?: string
   invalid?: boolean
+  required?: boolean
   disabled?: boolean
   readOnly?: boolean
   showErrors?: boolean
@@ -238,6 +241,7 @@ function DateControl(props: {
         aria-controls={popId}
         aria-label={props.ariaLabel}
         aria-invalid={props.invalid || undefined}
+        aria-required={props.required ? 'true' : undefined}
         aria-describedby={props.describedBy}
         autoComplete="off"
         placeholder={usesDayFirstDashes(lang) ? (lang === 'kk' ? 'КК-АА-ЖЖЖЖ' : 'ДД-ММ-ГГГГ') : 'YYYY-MM-DD'}
@@ -325,6 +329,7 @@ export function DateField(props: DateFieldProps): React.ReactElement {
           onProblem={setProblem}
           describedBy={describedBy}
           invalid={invalid}
+          required={props.required}
           disabled={props.disabled}
           readOnly={props.readOnly}
         />
@@ -341,6 +346,7 @@ function TimeControl(props: {
   onProblem: (p: string | null) => void
   describedBy?: string
   invalid?: boolean
+  required?: boolean
   disabled?: boolean
   readOnly?: boolean
 }) {
@@ -372,6 +378,7 @@ function TimeControl(props: {
         autoComplete="off"
         aria-label={props.ariaLabel}
         aria-invalid={props.invalid || undefined}
+        aria-required={props.required ? 'true' : undefined}
         aria-describedby={props.describedBy}
         placeholder={lang === 'en' ? 'HH:mm' : lang === 'ru' ? 'ЧЧ:мм' : 'СС:мм'}
         value={raw}
@@ -390,6 +397,9 @@ export interface DateTimeFieldProps extends Common {
   /** `YYYY-MM-DDTHH:mm` or `''`. */
   value: string
   onChange: (value: string) => void
+  /** The id of the element that describes the group (a hint the screen renders next to the field). The group
+   *  names it with aria-describedby, so the hint is announced together with the field. */
+  describedBy?: string
   /** Reports the problem of the field to the parent: the text does not form a moment (a date that does not exist,
    *  a wrong time) or the pair is half-filled (a date without a time, a time without a date). The parent refuses to
    *  send while the field is in that state; the field shows the reason itself. */
@@ -433,12 +443,13 @@ export function DateTimeField(props: DateTimeFieldProps): React.ReactElement {
   }, [problem])
   const errId = `${baseId}-error`
   const shown = props.error ?? (shownProblem ? `${props.label}: ${shownProblem}` : undefined)
+  const describedBy = [props.describedBy, shown ? errId : undefined].filter(Boolean).join(' ') || undefined
   return (
     <div
       className={`lf-field lf-datetime${shown ? ' lf-field--error' : ''}`}
       role="group"
       aria-labelledby={`${baseId}-label`}
-      aria-describedby={shown ? errId : undefined}
+      aria-describedby={describedBy}
       data-testid={props['data-testid']}
       onBlur={(e) => {
         // The focus left the group (it did not move from the date to the time): the pair is half-filled and
@@ -457,8 +468,9 @@ export function DateTimeField(props: DateTimeFieldProps): React.ReactElement {
             value={parts.date}
             onChange={(date) => set({ ...parts, date })}
             onProblem={setDateProblem}
-            describedBy={shown ? errId : undefined}
+            describedBy={describedBy}
             invalid={!!shown}
+            required={props.required}
             disabled={props.disabled}
             readOnly={props.readOnly}
           />
@@ -470,8 +482,9 @@ export function DateTimeField(props: DateTimeFieldProps): React.ReactElement {
             value={parts.time}
             onChange={(time) => set({ ...parts, time })}
             onProblem={setTimeProblem}
-            describedBy={shown ? errId : undefined}
+            describedBy={describedBy}
             invalid={!!shown}
+            required={props.required}
             disabled={props.disabled}
             readOnly={props.readOnly}
           />

@@ -48,8 +48,9 @@ import {
 /** `EntityFieldType` -> `TaskFormField['type']`. `:decimal`/`:integer` both
  *  map to `'number'` (TaskFormField has no separate decimal type);
  *  `:datetime` maps to `'date'` (TaskFormField has no `'datetime'` member --
- *  the closest existing builtin renders an `<input type="date">`, same
- *  degrade a form_schema field with no finer-grained widget would take).
+ *  the closest existing builtin is the shared date field, a day without a
+ *  time, the same degrade a form_schema field with no finer-grained widget
+ *  would take).
  *  `:enum` maps to `'select'` (renders through FieldFactory's
  *  `fieldType === 'select' && fieldDef.enum` branch). `:localized_text` maps
  *  to `'object'` -- its wire value IS a `{"kk":...,"ru":...,"en":...}`
