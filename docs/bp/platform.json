@@ -4231,7 +4231,7 @@
           "lib/letflow/routers/documents.ex::POST /api/v1/documents/official-form-templates/:id/activate",
           "lib/letflow/documents/official_form_templates.ex"
         ],
-        "result": "EXISTING: the new version becomes the one active copy (the previous one is retired in the same step); retiring the active copy resets the print to the country default; one audit row each. REQ-943: a copy that a later release made outdated CANNOT be activated (the check at activation refuses it); at print the STANDARD layout is printed instead of it and the user is told (the warning of the shared print helper, BP-PLATFORM-42)"
+        "result": "EXISTING: the new version becomes the one active copy (the previous one is retired in the same step); retiring the active copy resets the print to the country default; one audit row each. REQ-943: a copy that no longer passes the check cannot be activated (the check at activation refuses it); at print the STANDARD layout is printed instead of it and the user is told (the warning of the shared print helper, BP-PLATFORM-42)"
       }
     ],
     "inputs": [
