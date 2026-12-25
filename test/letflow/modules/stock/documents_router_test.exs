@@ -470,7 +470,8 @@ defmodule Letflow.Modules.Stock.DocumentsRouterTest do
             "number=#{String.duplicate("x", 41)}",
             "number=a&number=b",
             "number[]=1",
-            "number[a]=1"
+            "number[a]=1",
+            "number=%00"
           ] do
         assert reason(D.request(:get, "/documents?" <> q, ctx.tok_a), 422) == "invalid_filter", q
       end

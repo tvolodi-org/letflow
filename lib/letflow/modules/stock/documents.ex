@@ -1767,7 +1767,7 @@ defmodule Letflow.Modules.Stock.Documents do
 
   The `number` key is a part of the number a reader sees (`Letflow.Documents.number_label/3`): 1..40
   characters after trimming, matched case-insensitively as a substring. A draft has no number yet and
-  is never found by it.
+  is never found by it. A text that is blank, longer, or holds a NUL byte is `invalid_filter`.
   """
   @spec list(String.t(), map()) :: {:ok, map()} | {:error, :invalid_filter}
   def list(prefix, params) when is_binary(prefix) and is_map(params) do
@@ -1886,7 +1886,9 @@ defmodule Letflow.Modules.Stock.Documents do
   end
 
   # The part of the document number the caller searches for: 1..40 characters after trimming. A
-  # search of blanks is no search, and a longer text is refused (`invalid_filter`).
+  # search of blanks is no search, and a longer text is refused (`invalid_filter`). A NUL byte is
+  # refused too: Postgres refuses a zero byte in a text value outright, and the query path has no
+  # guard of its own (the body path has one, `Letflow.Api.Validation`).
   defp number_filter(params) do
     case Map.fetch(params, "number") do
       :error ->
@@ -1895,7 +1897,9 @@ defmodule Letflow.Modules.Stock.Documents do
       {:ok, text} ->
         trimmed = String.trim(text)
 
-        if String.length(trimmed) in 1..@number_max_chars, do: {:ok, trimmed}, else: :error
+        if String.length(trimmed) in 1..@number_max_chars and not String.contains?(text, <<0>>),
+          do: {:ok, trimmed},
+          else: :error
     end
   end
 
