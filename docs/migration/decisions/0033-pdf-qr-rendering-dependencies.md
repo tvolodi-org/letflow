@@ -391,7 +391,7 @@ Date: 2026-10-25. Agent: REVIEWER. Verdict: **PASS** (verbatim reasons from the 
 ## Amendment (2026-12-25, REQ-960 / GH #6091) — the limits of the layout schema and renderer
 
 The labour contract of the owner's reference contract (REQ-960, slice 1) is 190 clauses in eleven
-sections: its layout (`priv/print_forms/hr_contract.json`) holds **220 blocks** and its longest
+sections: the layout of that form (the file `hr_contract.json` of the print forms) holds more than 200 blocks (**400** is the new cap) and its longest
 clause is **1171 characters**. The two limits of `Letflow.Documents.PrintLayout` that the form
 crosses are therefore raised:
 
