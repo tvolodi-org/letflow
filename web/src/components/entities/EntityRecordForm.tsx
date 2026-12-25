@@ -163,6 +163,7 @@ export function EntityRecordForm(props: EntityRecordFormProps) {
               undefined,
               registerReturn,
               fieldErrors[field.name],
+              form.control,
             )}
           </div>
         )

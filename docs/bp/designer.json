@@ -265,7 +265,7 @@
     "id": "BP-DESIGNER-04",
     "area": "designer",
     "title": "Promote a definition from one tenant to another with review",
-    "description": "An administrator plans a promotion of definitions from a source tenant, a second look (review) approves or rejects it, assertions run, and an approved promotion is applied. The auditor may read.",
+    "description": "An administrator plans a promotion of definitions from a source tenant, a second look (review) approves or rejects it, assertions run, and an approved promotion is applied. The auditor may read. The shared conflict resolver, the JSON diff view, the query-state boundary and the JSON editor are available in English, Russian and Kazakh, and take their shared words from the glossary (docs/glossary-ui.md).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1249,7 +1249,7 @@
     "id": "BP-DESIGNER-14",
     "area": "designer",
     "title": "Start a process and follow it",
-    "description": "A user who may start processes starts an instance of an active definition; the board and the detail page show where it is (history, timeline, version pins). An operator cancels, rebuilds a broken instance from history, moves a timer on, or re-pins it to the newer active version.",
+    "description": "A user who may start processes starts an instance of an active definition; the board and the detail page show where it is (history, timeline, version pins). An operator cancels, rebuilds a broken instance from history, moves a timer on, or re-pins it to the newer active version. The dates of the history filter are typed in the shared date field, in the format of the UI language.",
     "actors": [
       {
         "role": "PROCESS_OPERATOR",

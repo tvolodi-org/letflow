@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import * as fs from 'fs'
 import * as path from 'path'
 import { getKeycloakToken, loginWithToken } from './helpers'
+import { fillDateTime } from './support/gateB'
 
 const SCREENSHOTS_DIR = 'tests/screenshots'
 const API_PREFIX = '/api/v1'
@@ -168,7 +169,9 @@ async function waitForTimelineEntries(
   throw new Error(`Timeline seed did not become available for ${instanceId}. Last status=${lastStatus}, body=${lastBody}`)
 }
 
-function toDatetimeLocalInput(value: Date): string {
+/** The local wall clock of a moment as `YYYY-MM-DDTHH:mm` — the string the shared date-time field
+ *  takes (the browser's own `datetime-local` input is gone: platform design rule 10). */
+function toLocalDateTime(value: Date): string {
   const local = new Date(value.getTime() - value.getTimezoneOffset() * 60_000)
   return local.toISOString().slice(0, 16)
 }
@@ -305,11 +308,10 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
     await page.getByRole('button', { name: 'Apply' }).click()
     await expect(eventTypeSelect).toHaveValue(selectedType ?? '')
 
-    const fromInput = page.locator('input[type="datetime-local"]').first()
-    const toInput = page.locator('input[type="datetime-local"]').nth(1)
+    // The range is typed in the shared date-time field (two inputs, "<label>, date" and "<label>, time").
     const now = new Date()
-    await fromInput.fill(toDatetimeLocalInput(new Date(now.getTime() - 24 * 60 * 60 * 1000)))
-    await toInput.fill(toDatetimeLocalInput(new Date(now.getTime() + 60 * 60 * 1000)))
+    await fillDateTime(page, 'From', toLocalDateTime(new Date(now.getTime() - 24 * 60 * 60 * 1000)))
+    await fillDateTime(page, 'To', toLocalDateTime(new Date(now.getTime() + 60 * 60 * 1000)))
     await page.getByRole('button', { name: 'Apply' }).click()
     await expect(page.getByText('Range:')).toBeVisible()
 

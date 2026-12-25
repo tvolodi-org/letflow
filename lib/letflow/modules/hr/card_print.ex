@@ -67,9 +67,9 @@ defmodule Letflow.Modules.Hr.CardPrint do
   family data, the education, the two flags, the position and the unit of the org structure and
   the status of the card.
 
-  The wording of the contract clauses is our own text (the officer approves our templates
-  later, A-25), so the Kazakh copy of every key is a machine draft and the kk output carries
-  the draft notice of the catalog.
+  The wording of the contract clauses is the wording of the owner's reference contract, taken
+  verbatim in Russian and in Kazakh (REQ-960 slice 1), so the Kazakh copy of every key of the
+  form is official and the kk output carries no draft notice of the catalog.
 
   T-5085 (SR-19): four fields of the card (the citizenship, the kind of the identity document, its
   issuer and the education) are picked from the platform dictionaries, so the card stores the CODE of the
@@ -81,6 +81,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   import Letflow.Modules.Hr.PrintValues,
     only: [
+      count_words: 1,
       date_words: 1,
       days_text: 1,
       days_words: 1,
@@ -408,10 +409,58 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "salary" => salary_text(terms["salary"]),
       "salary_words" => salary_words(terms["salary"]),
       "probation" => probation(terms),
+      "probation_months" => probation_months(terms),
+      "probation_months_words" => count_words(probation_months_count(terms)),
       "work_place" => text(terms["work_place"]),
       "employer" => text(signer["name"]),
-      "employer_position" => text(signer["title"])
+      "employer_position" => text(signer["title"]),
+      # The clauses that state a TERM are printed only for a fixed-term row, and the clauses that
+      # state a PROBATION only for a row that carries a probation (REQ-960 slice 1). A card
+      # without a register row has no contract at all, so it prints the BLANK form of the file:
+      # every clause of the file with its value slots empty, the shape of the empty print of the
+      # form. The entry decides the clauses of a contract without a term and of a contract
+      # without a probation; the card without a contract is the blank form, and the BA confirms
+      # that choice (REQ-960, criterion 4).
+      "hide_term_clauses" => hide_term_clauses(terms, row),
+      "hide_probation_clauses" => hide_probation_clauses(terms, row)
     }
+  end
+
+  # The clauses that state a term are printed only for a fixed-term row. A card without a
+  # register row has no contract that carries a term, so it prints the blank form.
+  defp hide_term_clauses(_terms, nil), do: false
+  defp hide_term_clauses(terms, _row), do: terms["kind"] != "fixed_term"
+
+  # The clauses that state a probation are printed only for a row that carries a probation. A
+  # card without a register row has no contract that carries a probation, so it prints the
+  # blank form.
+  defp hide_probation_clauses(_terms, nil), do: false
+  defp hide_probation_clauses(terms, _row), do: probation_months_count(terms) == nil
+
+  # The length of the probation of the row: the months in figures and in words (the wording of
+  # the clause 1.5 of the reference contract names both). A row without a probation carries
+  # nothing: nothing is invented.
+  defp probation_months_count(terms) do
+    case terms["probation_months"] do
+      n when is_integer(n) and n > 0 ->
+        n
+
+      s when is_binary(s) ->
+        case Integer.parse(s) do
+          {n, ""} when n > 0 -> n
+          _ -> nil
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  defp probation_months(terms) do
+    case probation_months_count(terms) do
+      nil -> ""
+      n -> Integer.to_string(n)
+    end
   end
 
   # The number of the printed contract: the number of its register row, the number the register
