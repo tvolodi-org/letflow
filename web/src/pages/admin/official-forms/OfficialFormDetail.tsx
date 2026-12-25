@@ -131,9 +131,9 @@ export function OfficialFormDetail(props: Props) {
   const standard = current ? standardState(current) : null
   /** The standard of the current copy moved (or is not known): the company can take the new one. */
   const standardMoved = standard === 'outdated' || standard === 'unknown'
-  /** ONE line beside the button: the print of the form until the new draft is activated, or the
-   *  refusal of the two calls. Never both: a failure says what really happened. */
-  const newStandardNote = newStandardError ?? (standardMoved ? 'officialForms.standard.printBetween' : null)
+  /** ONE line beside the button: what the print uses until the new draft is activated. It is muted
+   *  text, not the faint ink: the design system forbids the faint ink for readable text. */
+  const newStandardNote = standardMoved ? 'officialForms.standard.printBetween' : null
 
   /** The one click (REQ-944 part 5): the new standard is copied as a draft and the copy that is
    *  behind is retired. Nothing is activated, and nothing is undone when the retire fails. */
@@ -266,7 +266,11 @@ export function OfficialFormDetail(props: Props) {
         path={t(`officialForms.form.${form}.code`)}
         status={
           newStandardNote ? (
-            <span className="caption lf-faint" data-testid="official-form-new-standard-note">
+            <span
+              id="official-form-new-standard-note"
+              className="caption lf-muted"
+              data-testid="official-form-new-standard-note"
+            >
               {t(newStandardNote)}
             </span>
           ) : undefined
@@ -290,6 +294,7 @@ export function OfficialFormDetail(props: Props) {
                     disabled={busy || copyingNew}
                     loading={copyingNew}
                     onClick={() => void copyNewStandard()}
+                    aria-describedby={newStandardNote ? 'official-form-new-standard-note' : undefined}
                     data-testid="official-form-copy-new-standard"
                   >
                     {t('officialForms.standard.copyNew')}
@@ -305,6 +310,13 @@ export function OfficialFormDetail(props: Props) {
         }
       />
       <div className="lf-card__body lf-form">
+        {/* The refusal of the one click is a write error the user must act on: it is a danger
+            Banner (role="alert"), so a screen reader is told that the pair is half done. */}
+        {newStandardError && (
+          <Banner tone="danger">
+            <span data-testid="official-form-new-standard-error">{t(newStandardError)}</span>
+          </Banner>
+        )}
         {!ownTemplate && (
           <Banner tone="info">
             <span data-testid="official-forms-platform-rendered">{t('officialForms.notice.platformRendered')}</span>

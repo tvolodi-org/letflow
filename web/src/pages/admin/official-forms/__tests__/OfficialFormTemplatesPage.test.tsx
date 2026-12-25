@@ -585,6 +585,14 @@ describe('Q1 the button and the line of the new standard (REQ-944)', () => {
     expect(screen.getByTestId('official-form-new-standard-note')).toHaveTextContent(
       'Until you activate the new draft, printing uses the standard layout.',
     )
+    // The line is muted text: the design system forbids the faint ink for readable text.
+    expect(screen.getByTestId('official-form-new-standard-note')).toHaveClass('lf-muted')
+    expect(screen.getByTestId('official-form-new-standard-note')).not.toHaveClass('lf-faint')
+    // The button names the line, so a screen reader reads it with the button.
+    expect(screen.getByTestId('official-form-copy-new-standard')).toHaveAttribute(
+      'aria-describedby',
+      'official-form-new-standard-note',
+    )
     // The standard of the copy of the second form is not known: the same button and the same line.
     const list = (await screen.findAllByRole('table'))[0]
     fireEvent.click(within(list).getByText('DA-2'))
@@ -668,9 +676,16 @@ describe('Q2 the one click (REQ-944)', () => {
     await screen.findByTestId('official-forms-current')
     fireEvent.click(await screen.findByTestId('official-form-copy-new-standard'))
     await waitFor(() =>
-      expect(screen.getByTestId('official-form-new-standard-note')).toHaveTextContent(
+      expect(screen.getByTestId('official-form-new-standard-error')).toHaveTextContent(
         'The new draft was created, but your old copy could not be retired. Retire it by hand.',
       ),
+    )
+    // The refusal of the write is a danger banner in a live region: a screen reader is told.
+    const alert = screen.getAllByTestId('banner').find((b) => b.getAttribute('data-tone') === 'danger')
+    expect(alert).toHaveAttribute('role', 'alert')
+    // The line of the print stays: the print still uses the standard layout.
+    expect(screen.getByTestId('official-form-new-standard-note')).toHaveTextContent(
+      'Until you activate the new draft, printing uses the standard layout.',
     )
     // Two calls only: the screen neither copies again nor undoes anything.
     expect(posts()).toHaveLength(2)
@@ -690,7 +705,7 @@ describe('Q2 the one click (REQ-944)', () => {
     await screen.findByTestId('official-forms-current')
     fireEvent.click(await screen.findByTestId('official-form-copy-new-standard'))
     await waitFor(() =>
-      expect(screen.getByTestId('official-form-new-standard-note')).toHaveTextContent(
+      expect(screen.getByTestId('official-form-new-standard-error')).toHaveTextContent(
         'You are not allowed to change official form templates.',
       ),
     )
