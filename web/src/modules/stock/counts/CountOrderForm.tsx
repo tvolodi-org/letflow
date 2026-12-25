@@ -6,6 +6,7 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DetailHeader } from '@/components/ui/DetailHeader'
+import { DateTimeField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
 import { FormActions } from '@/components/ui/FormSection'
 import { Select } from '@/components/ui/Select'
@@ -16,7 +17,6 @@ import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { countsApi, type CountOrder } from './counts.api'
 import { COUNT_KINDS, EMPTY_ORDER_FORM, buildOrderBody, fieldOf, formFromOrder, orderFormProblems, reasonMessageId, type OrderField, type OrderForm } from './countsModel'
 import { useCountsWrite } from './useCountsWrite'
-import { DateValueHint } from '@/components/ui/DateValueHint'
 
 const NONE: never[] = []
 const FIELD_LABEL: Record<OrderField, string> = {
@@ -33,6 +33,8 @@ export function CountOrderForm({ order, onSaved, onDiscard }: { order?: CountOrd
   const toast = useToast()
   const [form, setForm] = useState<OrderForm>(order ? formFromOrder(order) : EMPTY_ORDER_FORM)
   const [problems, setProblems] = useState<OrderField[]>([])
+  /** What the two date-time fields report: a pair that is half filled is not a moment (GUI audit F23). */
+  const [live, setLive] = useState<Partial<Record<OrderField, string>>>({})
   const units = usePickerOptions('org_unit', NONE)
   const people = usePickerOptions('org_employee', NONE)
   const locations = usePickerOptions('location_node', NONE)
@@ -50,9 +52,23 @@ export function CountOrderForm({ order, onSaved, onDiscard }: { order?: CountOrd
       setForm((f) => ({ ...f, [key]: on ? [...f[key], id] : f[key].filter((x) => x !== id) }))
       if (key === 'location_ids') clear('location_ids')
     }
+  /** What a date-time field reports about itself: the form refuses to send while a pair is half filled. */
+  const onProblem = (key: OrderField) => (problem: string | null) =>
+    setLive((prev) => {
+      if (problem === null) {
+        if (!(key in prev)) return prev
+        const next = { ...prev }
+        delete next[key]
+        return next
+      }
+      if (prev[key] === problem) return prev
+      return { ...prev, [key]: problem }
+    })
 
   async function save() {
-    const found = orderFormProblems(form)
+    // A field that is half filled is not a moment: the form refuses it even when the value of the draft still
+    // looks empty (the shared field gives no value for a half-filled pair).
+    const found = [...new Set([...orderFormProblems(form), ...(Object.keys(live) as OrderField[])])]
     setProblems(found)
     if (found.length > 0) return
     const res = await write.submit(buildOrderBody(form))
@@ -105,14 +121,27 @@ export function CountOrderForm({ order, onSaved, onDiscard }: { order?: CountOrd
           options={COUNT_KINDS.map((k) => ({ value: k, label: t(`counts.kind.${k}`) }))}
           error={err('kind')}
         />
-        <Field label={t('counts.form.plannedStart')} hint={t('counts.form.timeHint')} width="m" error={err('planned_start')}>
-          <input type="datetime-local" name="planned_start" value={form.planned_start} onChange={(e) => set('planned_start')(e.target.value)} />
-        </Field>
-        <DateValueHint value={form.planned_start} kind="datetime" />
-        <Field label={t('counts.form.plannedEnd')} width="m" error={err('planned_end')}>
-          <input type="datetime-local" name="planned_end" value={form.planned_end} onChange={(e) => set('planned_end')(e.target.value)} />
-        </Field>
-        <DateValueHint value={form.planned_end} kind="datetime" />
+        {/* The planned times are typed in the shared date-time field: the browser's own input shows mm/dd/yyyy
+            on a ru screen (GUI audit F23). The field takes and gives `YYYY-MM-DDTHH:mm`, so the body stays as it was.
+            A field that is half filled shows its own reason (it names the field), the form's own message is for a
+            field that is empty. */}
+        <DateTimeField
+          label={t('counts.form.plannedStart')}
+          value={form.planned_start}
+          error={live.planned_start ? undefined : err('planned_start')}
+          showErrors={problems.length > 0}
+          onChange={set('planned_start')}
+          onProblem={onProblem('planned_start')}
+        />
+        <DateTimeField
+          label={t('counts.form.plannedEnd')}
+          value={form.planned_end}
+          error={live.planned_end ? undefined : err('planned_end')}
+          showErrors={problems.length > 0}
+          onChange={set('planned_end')}
+          onProblem={onProblem('planned_end')}
+        />
+        <span className="lf-hint">{t('counts.form.timeHint')}</span>
         <Select
           name="chair_employee_id"
           label={t('counts.form.chair')}

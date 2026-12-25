@@ -277,7 +277,7 @@ To seed a new tenant the administrator loads units, location nodes, code tags an
 
 ## BP-MASTER-08 -- Maintain lots of an item
 
-The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, corrects it and retires it, and holds, releases or rejects it. One item has one lot per code.
+The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, corrects it and retires it, and holds, releases or rejects it. One item has one lot per code. The expiry day is typed in the shared date field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en).
 
 **Actors and their permissions.**
 
