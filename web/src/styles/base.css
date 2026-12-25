@@ -661,3 +661,19 @@ samp {
    the dialog over an object URL. The frame takes the width of the dialog and a share of the window (a
    preview of a document, not a box of a fixed size); the design system's tokens carry the rest. */
 .lf-print-preview { display: block; width: 100%; height: 60vh; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper); }
+
+/* T-5111 (GUI audit F11, platform NOTES rule 20): the filters of the shared FilterBar. The label of a
+   filter stands above its control, the controls of a row share their top edge (so the labels of a row
+   stand on one line), a filter control is never narrower than 10 rem, a hint stays under its control,
+   and a list with a search field puts the search first in the bar. The design system's own
+   `components.css` is generated (the app copy must equal the released copy, T-1177:
+   `tests/unit/designSystemCopy.test.ts`), so the rules that change it live here, the layer the app
+   loads after it. */
+.lf-toolbar { align-items: start; }
+/* A control without a label (a raw input, a button, a row of checkboxes) keeps the place it had: at the
+   bottom of the row. The labelled fields stand on one line at the top. */
+.lf-toolbar > :not(.lf-field):not(.lf-toolbar__search) { align-self: flex-end; }
+.lf-toolbar > .lf-field { min-width: 10rem; }
+.lf-toolbar > input, .lf-toolbar > select { min-width: 10rem; }
+.lf-toolbar__search { flex: 1 1 16rem; }
+.lf-toolbar__search .lf-field { min-width: 10rem; }
