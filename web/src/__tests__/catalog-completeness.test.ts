@@ -47,6 +47,7 @@ import { numberSequencesMessages } from '@/pages/admin/number-sequences/numberSe
 import { dictionariesMessages } from '@/pages/admin/dictionaries/dictionariesMessages'
 import { dictionaryPickerMessages } from '@/components/ui/dictionaryPickerMessages'
 import { printPreviewMessages } from '@/components/ui/printPreviewMessages'
+import { printMessages } from '@/i18n/printMessages'
 import { timeCodesMessages } from '@/pages/admin/time-codes/timeCodesMessages'
 import { tenantsMessages } from '@/pages/admin/tenants/tenantsMessages'
 import { ledgerSettingsMessages } from '@/pages/admin/ledger-settings/ledgerSettingsMessages'
@@ -655,6 +656,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('printPreview', printPreviewMessages)
   })
 
+  it('printMessages (the shared print catalogue, REQ-943): all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('print', printMessages)
+  })
+
   it('timeCodesMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('timeCodes', timeCodesMessages)
   })
@@ -912,6 +917,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['dictionaries', dictionariesMessages],
       ['dictionaryPicker', dictionaryPickerMessages],
       ['printPreview', printPreviewMessages],
+      ['print', printMessages],
       ['integrationMappings', integrationMappingsMessages],
       ['approvalRules', approvalRulesMessages],
       ['approvalRoutes', approvalRoutesMessages],
