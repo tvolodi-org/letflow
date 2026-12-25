@@ -25,6 +25,13 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
       or a `scope:` key passes.
 
   No database and no global state, so `async: true`.
+
+  The ledger is written by hand on purpose (T-5244): a new `scope: :all` call site must be SEEN by
+  a review. When the pin is red, the failure message names the call sites of every file whose
+  count differs, the ledger row to write (in the format the ledger uses) and what a reviewer has to
+  check first, so the writer does not have to hunt for the row to add. A call site that carries
+  neither a `scope:` key nor a `# scope-all:` comment is named as such: it must be annotated before
+  it belongs in the ledger.
   """
 
   use ExUnit.Case, async: true
@@ -403,8 +410,9 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     end
 
     test "the justified sites are exactly the pinned ledger (a new caller must be added with its rule)" do
-      counts = all_sites() |> Enum.frequencies_by(& &1.file)
-      assert counts == @ledger
+      sites = all_sites()
+      counts = Enum.frequencies_by(sites, & &1.file)
+      assert counts == @ledger, ledger_message(sites, @ledger)
     end
 
     test "every ledger site names a rule the SEC rulings know (SEC-518-R1, a tenant-wide-only note, a no-HTTP-user note)" do
@@ -454,6 +462,175 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
 
       assert length(args) == 4
       assert Enum.all?(args, &match?({:command_attrs, _, _}, &1)), inspect(args)
+    end
+  end
+
+  describe "the failure message of the ledger pin (T-5244)" do
+    test "it names the call site to add, the ledger row to write and what to check first" do
+      sites = [
+        %{
+          file: "lib/letflow/modules/seeded/writer.ex",
+          function: :create_record,
+          line: 42,
+          has_scope_key?: false,
+          justification: "# scope-all: REQ-999 the seeded writer"
+        }
+      ]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert %{} == %{"lib/letflow/modules/seeded/writer.ex" => 1}, ledger_message(sites, %{})
+        end
+
+      assert error.message =~ "lib/letflow/modules/seeded/writer.ex:42 create_record"
+      assert error.message =~ "REQ-999 the seeded writer"
+      assert error.message =~ ~s|    "lib/letflow/modules/seeded/writer.ex" => 1,|
+      assert error.message =~ "check before adding it"
+    end
+
+    test "it names the ledger row of a file whose count differs" do
+      sites = [
+        %{
+          file: "lib/letflow/modules/seeded/writer.ex",
+          function: :create_record,
+          line: 42,
+          has_scope_key?: false,
+          justification: "# scope-all: REQ-999 the seeded writer"
+        }
+      ]
+
+      pinned = %{"lib/letflow/modules/seeded/writer.ex" => 2}
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert %{"lib/letflow/modules/seeded/writer.ex" => 1} == pinned,
+                 ledger_message(sites, pinned)
+        end
+
+      assert error.message =~ "the ledger says 2, the tree holds 1"
+      assert error.message =~ ~s|    "lib/letflow/modules/seeded/writer.ex" => 1,|
+      assert error.message =~ "check before adding it"
+    end
+
+    test "it says that a bare call site has NO scope key and NO comment" do
+      sites = [
+        %{
+          file: "lib/letflow/modules/seeded/bare.ex",
+          function: :create_record,
+          line: 42,
+          has_scope_key?: false,
+          justification: nil
+        }
+      ]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert %{} == %{"lib/letflow/modules/seeded/bare.ex" => 1}, ledger_message(sites, %{})
+        end
+
+      refute error.message =~ "an explicit scope: key"
+      assert error.message =~ "NO scope: key and NO # scope-all: comment"
+      assert error.message =~ "add one before touching the ledger"
+    end
+
+    test "it says that a call site with a scope key and no comment still needs the comment" do
+      sites = [
+        %{
+          file: "lib/letflow/modules/seeded/keyed.ex",
+          function: :create_record,
+          line: 42,
+          has_scope_key?: true,
+          justification: nil
+        }
+      ]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert %{} == %{"lib/letflow/modules/seeded/keyed.ex" => 1}, ledger_message(sites, %{})
+        end
+
+      assert error.message =~ "an explicit scope: key, no # scope-all: comment"
+      assert error.message =~ "add one before touching the ledger"
+    end
+  end
+
+  # The failure message of the ledger pin (T-5244). The ledger is a hand-written map on purpose: a
+  # new `scope: :all` call site must be SEEN by a review. The message names the call sites of
+  # every file whose count differs, the ledger row to write (in the format the ledger uses) and
+  # what a reviewer has to check first.
+  defp ledger_message(sites, expected) do
+    counts = Enum.frequencies_by(sites, & &1.file)
+    files = Enum.sort(Enum.uniq(Map.keys(counts) ++ Map.keys(expected)))
+
+    entries =
+      for file <- files do
+        actual = Map.get(counts, file, 0)
+        pinned = Map.get(expected, file)
+
+        # a file that is not in the ledger has no pinned count: `nil` is not a count, so the
+        # comparison is written here and not as a filter of the comprehension (a filter would
+        # drop the very file the message is about).
+        if pinned != actual do
+          ledger_entry(file, actual, pinned, Enum.filter(sites, &(&1.file == file)))
+        end
+      end
+      |> Enum.reject(&is_nil/1)
+
+    """
+    the `scope: :all` call sites of lib/ are not the pinned ledger:
+      the ledger pins #{map_size(expected)} files with #{Enum.sum(Map.values(expected))} call sites, the tree holds #{map_size(counts)} files with #{Enum.sum(Map.values(counts))} call sites
+    #{Enum.map_join(entries, "\n", & &1)}
+    check before adding it: a call site with no `scope:` key and no `# scope-all:` comment takes the DEFAULT of `Records.create_record/2` and its sisters (no check at all), so the ledger is pinned on purpose: a reviewer must confirm that the new call site has no HTTP user (it is a system or a tenant-wide-only caller) and that its `# scope-all: <rule>` comment names a rule the SEC rulings know (SEC-518-R1, a tenant-wide-only note, a no-HTTP-user note); the other check of the class (every call site outside the router carries a scope key or a justification) must stay green.
+    """
+  end
+
+  # One file of the ledger: what it says, what the tree holds, the call sites of the file and the
+  # row to write.
+  defp ledger_entry(file, actual, nil, sites) do
+    """
+      #{file}: not in the ledger, the tree holds #{actual}
+    #{site_lines(sites)}
+      the ledger row to add:    "#{file}" => #{actual},
+    """
+  end
+
+  defp ledger_entry(file, 0, pinned, _sites) do
+    """
+      #{file}: the ledger says #{pinned}, the tree holds none
+      the ledger row to remove:    "#{file}" => #{pinned},
+    """
+  end
+
+  defp ledger_entry(file, actual, pinned, sites) do
+    """
+      #{file}: the ledger says #{pinned}, the tree holds #{actual}
+    #{site_lines(sites)}
+      the ledger row to write:    "#{file}" => #{actual},
+    """
+  end
+
+  # The call sites of a file: the file and the line, the function and the scope of the call.
+  defp site_lines(sites) do
+    Enum.map_join(sites, "\n", fn site ->
+      "    #{site.file}:#{site.line} #{site.function}  #{site_scope(site)}"
+    end)
+  end
+
+  # The scope of a call site, as the message shows it. The three states are three different facts
+  # and the message must not confuse them: a call site with a `# scope-all:` comment is justified by
+  # that comment; a call site with a `scope:` key and no comment is explicit, but the rule of the
+  # ledger still needs the comment; a call site with NEITHER is a bare call that takes the default
+  # of the write function (no check at all) and must be annotated before it belongs in the ledger.
+  defp site_scope(site) do
+    cond do
+      site.justification != nil ->
+        site.justification
+
+      site.has_scope_key? ->
+        "(an explicit scope: key, no # scope-all: comment: the rule of the ledger needs the comment too, so add one before touching the ledger)"
+
+      true ->
+        "(NO scope: key and NO # scope-all: comment: add one before touching the ledger)"
     end
   end
 end
