@@ -100,6 +100,21 @@ export interface ValueShape {
   id: string
   pattern: string
 }
+/**
+ * T-5252: the RECORDED LIMIT of the environment of a step: the answer that means "this walk cannot
+ * be performed HERE" (the setting of the environment is off, so the route refuses with the code the
+ * limit names).
+ *
+ * `status` is the status the refusal carries, `code` the code of the answer (the `detail` of the
+ * problem body) when the route names one, and `because` the reason in one line, with the record it
+ * rests on. A limit without a reason is no limit: the reader of a run must know WHY the walk
+ * stopped.
+ */
+export interface StepLimit {
+  status: number
+  code?: string
+  because: string
+}
 export interface Step {
   id: string
   actor: string
@@ -126,6 +141,13 @@ export interface Step {
    */
   skip_if?: { var: string; equals?: string; not_equals?: string }
   blocked_by?: string
+  /**
+   * T-5252: the recorded limit of the environment of THIS step (the answer that means "this walk
+   * cannot be performed here"). The driver honours it: the answer is a fault of the environment and
+   * not a red of the product, so the walk stops with a HARNESS fault and the leg of the night opens
+   * no p1 task for the file. A step without a limit says nothing about its environment.
+   */
+  limit?: StepLimit
 }
 export interface ActorSpec {
   /** 'platform': the saved login state of the leg. 'password': a person of the tenant, logged in through the IdP form. */
@@ -412,6 +434,23 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
         p.push(`${at}: skip_if "not_equals" must be a text`)
       }
     }
+    if (st.limit !== undefined) {
+      // T-5252: the recorded limit of the environment of the step. A limit without the status of
+      // the refusal, without the code or without the reason is no limit.
+      const li = st.limit
+      if (!plain(li) || typeof li.status !== 'number' || !Number.isInteger(li.status)) {
+        p.push(`${at}: limit needs the status of the refusal (a number)`)
+      }
+      if (li !== undefined && plain(li) && li.code !== undefined && typeof li.code !== 'string') {
+        p.push(`${at}: limit "code" must be a text`)
+      }
+      if (!plain(li) || typeof li.because !== 'string' || li.because.trim() === '') {
+        p.push(`${at}: limit needs "because": why the walk cannot be performed here`)
+      }
+      if (!st.do) {
+        p.push(`${at}: limit is the answer of a route, so the step needs a "do"`)
+      }
+    }
   }
   if (typeof s.catalogue === 'string') {
     if (catalogueText === undefined) p.push(`catalogue: ${s.catalogue} could not be read`)
@@ -551,4 +590,18 @@ export function jsonVerdict(doc: unknown, wants: Record<string, unknown>): { ok:
 export function expectedStatus(step: Step): number {
   const path = step.do?.path ?? ''
   return /\/purge\/?$/.test(path) ? 200 : (step.expect?.status ?? 200)
+}
+
+/**
+ * T-5252: True when the answer IS the recorded limit of the step: the status the limit names and,
+ * when the limit names a code, the code of the answer (the `detail` of the problem body).
+ *
+ * The limit is read only where the answer does NOT hold what the step expects, so a file that wants
+ * the refusal as its own outcome (it expects the status) is never stopped by a limit.
+ */
+export function answerIsLimit(limit: StepLimit | undefined, status: number, detail: unknown): boolean {
+  if (!limit) return false
+  if (limit.status !== status) return false
+  if (limit.code === undefined) return true
+  return typeof detail === 'string' && detail === limit.code
 }

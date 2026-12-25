@@ -143,6 +143,34 @@ describe('validateScenario', () => {
     expect(mutate((s) => (s.language = 'de')).join()).toMatch(/language/)
     expect(mutate((s) => (s.viewport = 'wide')).join()).toMatch(/viewport/)
   })
+  // T-5252: the RECORDED LIMIT of the environment of a step (the answer that means "this walk
+  // cannot be performed here"). A limit without the status of the refusal, without the code or
+  // without the reason is no limit: the reader of a run must know WHY the walk stopped.
+  it('accepts a step that declares the recorded limit of the environment', () => {
+    const s = good()
+    s.steps = [{
+      id: 'U1', actor: 'admin',
+      do: { api: 'POST', path: '/api/v1/identity/users/x/sign-in' }, expect: { status: 201 },
+      limit: { status: 409, code: 'sign_in_creation_off', because: 'the setting is off on QA' },
+    }]
+    expect(validateScenario(s)).toEqual([])
+  })
+  it('refuses a limit without the status of the refusal, without the code or without the reason', () => {
+    const withLimit = (limit: Record<string, unknown>) => {
+      const s = good()
+      s.steps = [{ id: 'U1', actor: 'admin', do: { api: 'GET', path: '/x' }, expect: { status: 200 }, limit }]
+      return validateScenario(s).join()
+    }
+    expect(withLimit({ because: 'the setting is off on QA' })).toMatch(/limit needs the status/)
+    expect(withLimit({ status: 409 })).toMatch(/limit needs "because"/)
+    expect(withLimit({ status: '409', because: 'the setting is off on QA' })).toMatch(/limit needs the status/)
+    expect(withLimit({ status: 409, code: 7, because: 'the setting is off on QA' })).toMatch(/limit "code"/)
+  })
+  it('refuses a limit on a step that calls no route', () => {
+    const s = good()
+    s.steps[0].limit = { status: 409, because: 'the setting is off on QA' }
+    expect(validateScenario(s).join()).toMatch(/limit is the answer of a route/)
+  })
 })
 
 describe('templating, failure line, secrets', () => {
