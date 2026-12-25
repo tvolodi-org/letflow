@@ -7,10 +7,9 @@ translation of its own. That is the rule of the platform design system (rule 17 
 
 The terms below are the ones several screens share: the pager, the common buttons, the answer to a
 boolean cell, the status words of the process definitions, the instances and the tasks, and the words
-of the Groups, Webhooks, Print templates, user detail and module lifecycle screens, of the shared
-conflict resolver, the JSON diff view and the query boundary. The contested
-terms of the UI audit (place, item, instance, import, export, company) are **not** here: the owner and
-a native Kazakh speaker decide them in a later task.
+of the Groups, Webhooks, Print templates, user detail, module lifecycle and conflict resolver screens.
+The contested terms of the UI audit (place, item, instance, import, export, company) are **not** here:
+the owner and a native Kazakh speaker decide them in a later task.
 
 ## Who may change a term
 

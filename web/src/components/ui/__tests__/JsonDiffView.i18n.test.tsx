@@ -1,13 +1,7 @@
 // @vitest-environment jsdom
-/**
- * T-5194 (GUI audit F31): the shared JSON diff view speaks the UI language.
- *
- * The read of 23 Dec 2026 found four English literals in the file: the three column headers and the
- * text of the empty state. They were written straight into the component, so a ru or a kk
- * administrator read English. Now the columns and the empty state come from the catalogue of the
- * shared components (`web/src/components/ui/uiMessages.ts`) and the header of the column of fields
- * from the glossary (`web/src/i18n/glossary.ts`).
- */
+/** T-5194 (GUI audit F31): the shared JSON diff view speaks the UI language: the English literals
+ *  of the file (the read of 23 Dec 2026) now come from the catalogue of the shared components and
+ *  from the glossary. */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -18,23 +12,18 @@ expect.extend(jestDomMatchers)
 /** The English texts the file carried before T-5194 (GUI audit F31). */
 const OLD_ENGLISH = ['Field', 'Before', 'After', 'No structured field changes for this entry.']
 
-afterEach(() => {
-  cleanup()
-})
+afterEach(() => cleanup())
 
 /** Renders the view in the language, as the small host of the shared component. */
-function renderDiff(locale: UiLocale, empty = false) {
+function renderDiff(locale: UiLocale, empty = false): void {
   useUiLocaleStore.getState().setLocaleTransient(locale)
-  return render(
-    <JsonDiffView
-      before={empty ? {} : { name: 'Warehouse A', capacity: 120 }}
-      after={empty ? {} : { name: 'Warehouse A1', capacity: 150 }}
-    />,
-  )
+  const before = empty ? {} : { name: 'Warehouse A', capacity: 120 }
+  const after = empty ? {} : { name: 'Warehouse A1', capacity: 150 }
+  render(<JsonDiffView before={before} after={after} />)
 }
 
 /** Nothing of the old English texts is left on the screen. */
-function expectNoEnglish() {
+function expectNoEnglish(): void {
   const text = document.body.textContent ?? ''
   for (const literal of OLD_ENGLISH) {
     expect(text, `the diff view still shows the English text '${literal}'`).not.toContain(literal)
@@ -45,12 +34,8 @@ describe('T-5194 the shared JSON diff view speaks the UI language', () => {
   it('ru: no English literal on the screen', () => {
     renderDiff('ru')
     expectNoEnglish()
-
-    expect(screen.getByRole('columnheader', { name: 'Поле' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'До' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'После' })).toBeInTheDocument()
-
-    // the empty state of the view
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Поле', 'До', 'После'])
+    cleanup()
     renderDiff('ru', true)
     expect(screen.getByText('Для этой записи нет структурных изменений полей.')).toBeInTheDocument()
     expectNoEnglish()
@@ -59,11 +44,8 @@ describe('T-5194 the shared JSON diff view speaks the UI language', () => {
   it('kk: same', () => {
     renderDiff('kk')
     expectNoEnglish()
-
-    expect(screen.getByRole('columnheader', { name: 'Өріс' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Бұрынғы' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Кейінгі' })).toBeInTheDocument()
-
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Өріс', 'Бұрынғы', 'Кейінгі'])
+    cleanup()
     renderDiff('kk', true)
     expect(screen.getByText('Бұл жазбада өрістердің құрылымдық өзгерісі жоқ.')).toBeInTheDocument()
     expectNoEnglish()
@@ -71,11 +53,8 @@ describe('T-5194 the shared JSON diff view speaks the UI language', () => {
 
   it('en: unchanged text', () => {
     renderDiff('en')
-
-    expect(screen.getByRole('columnheader', { name: 'Field' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Before' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'After' })).toBeInTheDocument()
-
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Field', 'Before', 'After'])
+    cleanup()
     renderDiff('en', true)
     expect(screen.getByText('No structured field changes for this entry.')).toBeInTheDocument()
   })
