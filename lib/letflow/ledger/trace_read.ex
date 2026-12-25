@@ -14,9 +14,8 @@ defmodule Letflow.Ledger.TraceRead do
 
   alias Letflow.Repo
 
-  @doc "The standing legs, oldest first, narrowed by `lot:`, `batch:` and `cause:`."
-  # The legs of the entries that stand, oldest first. `lot:` and `batch:` narrow the read; `cause:` too.
-  def legs(%{} = a, cols, filters) do
+  @doc "The standing legs, oldest first, narrowed by `k5:`, `batch:` and `cause:`. Needs a read `Authorized` value."
+  def legs(%Letflow.Ledger.Authorized{purpose: :read} = a, cols, filters) do
     reversal =
       from(r in "ledger_entry",
         where: r.ledger_id == parent_as(:e).ledger_id and r.reverses_entry_id == parent_as(:e).id,

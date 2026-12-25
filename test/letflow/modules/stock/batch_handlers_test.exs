@@ -62,7 +62,7 @@ defmodule Letflow.Modules.Stock.BatchHandlersTest do
              {:error, :not_permitted}
   end
 
-  test "T-MES-6: the batch causes are named only by the stock module, the mes_core movements (REQ-929), the web labels and tests" do
+  test "T-MES-6: the batch causes are named only by the stock module, the mes_core movements (REQ-929) and trace (REQ-932), the web labels and tests" do
     hits =
       "lib/**/*.ex"
       |> Path.wildcard()

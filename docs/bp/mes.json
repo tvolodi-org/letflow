@@ -1154,6 +1154,7 @@
         "code_refs": [
           "lib/letflow/modules/mes_core/router.ex",
           "lib/letflow/modules/mes_core/trace.ex",
+          "lib/letflow/ledger/trace_read.ex",
           "test/letflow/modules/mes_core/trace_routes_test.exs"
         ],
         "result": "200 with the batch that produced the lot (batch_no, work order number, recipe version number) and, for every consumed line, the lot, item, quantity and unit; a consumed lot made by a batch carries that batch, one level only; a lot not produced here has an empty chain"
@@ -1168,6 +1169,7 @@
         "code_refs": [
           "lib/letflow/modules/mes_core/router.ex",
           "lib/letflow/modules/mes_core/trace.ex",
+          "lib/letflow/ledger/trace_read.ex",
           "test/letflow/modules/mes_core/trace_routes_test.exs"
         ],
         "result": "200 with the movements of the lot that stand, oldest first: the consume and produce legs with their batch and work order, and every other movement with cause, quantity, unit and place; a lot with no movement has an empty list"

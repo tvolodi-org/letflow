@@ -254,8 +254,7 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
       assert [%{"consumed" => []}] = ok!(backward(a, fin))["chain"]
       %{mid: mid} = chain_ids(a)
       movements = ok!(forward(a, mid))["movements"]
-      refute Enum.any?(movements, &(&1["cause"] == "batch_consume"))
-      assert Enum.any?(movements, &(&1["cause"] == "batch_produce"))
+      assert Enum.map(movements, & &1["cause"]) == ["batch_produce"]
     end
   end
 
@@ -345,10 +344,18 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
       assert {:ok, %{"movements" => []}} =
                Letflow.Modules.MesCore.Trace.forward(a.schema, other, a.m.lot)
 
-      # one unit sees the consume legs of the batch but the produce legs are of another unit
-      # (a chain whose produce leg is hidden is empty; the consumed list needs the batch from a visible produce)
+      # an empty node set sees nothing: no produce leg is visible, so the chain is empty
       assert {:ok, %{"chain" => []}} =
                Letflow.Modules.MesCore.Trace.backward(a.schema, scoped(a, []), fin)
+
+      # a hand-built map is not an Authorized value: the read refuses it
+      assert_raise FunctionClauseError, fn ->
+        Letflow.Ledger.TraceRead.legs(
+          %{prefix: a.schema, ledger_id: "stock", scope: :all},
+          %{k1: :k1, k5: :k5, place: :k2},
+          []
+        )
+      end
 
       # a scoped value without a scope column sees nothing
       nocol = %{scoped(a, [unit]) | scope_col: nil}
