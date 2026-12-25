@@ -3,6 +3,7 @@
  *  and from status counting on the count sheet. */
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
@@ -135,7 +136,7 @@ export function CountDetail({ id, onClose }: { id: string; onClose: () => void }
       <DocumentSingle onClose={onClose}>
         <DetailHeader title={t('counts.title')} actions={closeButton} />
         <div className="lf-card__body">
-          <Banner tone="info">{t('counts.error.notFound')}</Banner>
+          <Banner tone="info" action={<Link to="/admin/stock/counts" data-testid="register-not-found-back">{t('stock.doc.back')}</Link>}>{t('counts.error.notFound')}</Banner>
         </div>
       </DocumentSingle>
     )

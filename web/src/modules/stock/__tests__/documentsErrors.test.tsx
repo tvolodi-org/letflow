@@ -78,7 +78,7 @@ describe('C5-b statuses', () => {
     clientMock.get.mockReset()
     clientMock.get.mockRejectedValue(refusal(404))
     renderStock(VIEW)
-    expect(await screen.findByText('This view is not available to you.')).toBeInTheDocument()
+    expect(await screen.findByText('Not found. The record may have been deleted, or the link is old.')).toBeInTheDocument()
     cleanup()
     clientMock.get.mockReset()
     clientMock.get.mockRejectedValue(refusal(500))

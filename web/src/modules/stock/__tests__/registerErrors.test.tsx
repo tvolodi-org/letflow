@@ -22,7 +22,7 @@ afterEach(() => cleanup())
 
 const CASES: [number, string][] = [
   [422, 'The filters are not valid. Change them and try again.'],
-  [404, 'This view is not available to you.'],
+  [404, 'Not found. The record may have been deleted, or the link is old.'],
   [403, 'You are not permitted to read the stock register.'],
   [500, 'Something went wrong. Try again.'],
 ]
