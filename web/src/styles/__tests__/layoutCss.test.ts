@@ -21,6 +21,22 @@ describe('collapsed splitter handle stays visible', () => {
   })
 })
 
+describe('the filter bar of the shared FilterBar', () => {
+  it('T-5111 the toolbar aligns its items to the top, so the labels of a row stand on one line', () => {
+    // The rules live in base.css: the design system's components.css is generated and the app copy
+    // must equal the released copy (T-1177, tests/unit/designSystemCopy.test.ts).
+    expect(read('base.css')).toMatch(/\.lf-toolbar\s*\{[^}]*align-items:\s*start/)
+  })
+
+  it('T-5111 a filter control is never narrower than 10 rem', () => {
+    expect(read('base.css')).toMatch(/\.lf-toolbar\s*>\s*\.lf-field\s*\{[^}]*min-width:\s*10rem/)
+  })
+
+  it('T-5111 the search of a list stands first in the bar and takes the free space', () => {
+    expect(read('base.css')).toMatch(/\.lf-toolbar__search\s*\{[^}]*flex:\s*1 1 16rem/)
+  })
+})
+
 describe('the reading column of a page', () => {
   it('T-5100 the reading page type has its own column width (the measure of the text)', () => {
     // The compound class: `.lf-content` comes later in components.css and wins over a single class on equal
