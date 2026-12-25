@@ -32,8 +32,8 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
   @sentinel "SENTINEL-2003-literal"
   @go %{"reason_code" => "go_live"}
   @base "/official-form-templates"
-  @meta_keys ~w(id form locale version_no status byte_size sha256 rollback_of created_by activated_by
-                activated_at retired_at reason_code inserted_at updated_at)
+  @meta_keys ~w(id form locale version_no status byte_size sha256 rollback_of standard_version created_by
+                activated_by standard_outdated activated_at retired_at reason_code inserted_at updated_at)
   @absent "00000000-0000-4000-8000-000000000000"
   @audit_like "document.official_form_template_%"
 
@@ -741,6 +741,66 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
       assert call(fx, :put, "/starter/da1", %{}).status in [403, 404, 405]
       assert call(fx, :post, "/starter/da1", %{}).status in [403, 404, 405]
       assert {:ok, ^bytes} = FormTemplate.starter("da1")
+    end
+  end
+
+  describe "standard_outdated (REQ-944 part 3)" do
+    defp set_standard!(fx, id, value) do
+      # the row guard refuses a column change: forge the old hash with the triggers off
+      exec!(
+        "ALTER TABLE #{table(fx.schema_name, "official_form_templates")} DISABLE TRIGGER USER"
+      )
+
+      exec!(
+        "UPDATE #{table(fx.schema_name, "official_form_templates")} SET standard_version = $1 WHERE id = $2::uuid",
+        [value, id]
+      )
+    end
+
+    test "L1 L3 a copy carries the standard of today and false, on every answer", %{fx: fx} do
+      {:ok, {:ok, hex}} = {:ok, OFT.standard_version("da1")}
+      conn = call(fx, :post, "/defaults/da1/copy", %{"locale" => "ru"})
+      meta = json(conn)
+      assert meta["standard_version"] == hex
+      assert String.length(hex) == 64
+      assert meta["standard_outdated"] == false
+
+      [row] = call(fx, :get, "") |> json() |> Map.fetch!("templates")
+      assert row["standard_version"] == hex and row["standard_outdated"] == false
+
+      for action <- ["activate", "retire"] do
+        body = act(fx, meta["id"], action) |> json()
+        assert body["standard_version"] == hex
+        assert body["standard_outdated"] == false
+      end
+    end
+
+    test "L2 an old hash is outdated, unknown is not, a retired row keeps its flag", %{fx: fx} do
+      old = call(fx, :post, "/defaults/da1/copy", %{"locale" => "ru"}) |> json()
+      unk = call(fx, :post, "/defaults/da1/copy", %{"locale" => "kk"}) |> json()
+      set_standard!(fx, old["id"], String.duplicate("a", 64))
+      set_standard!(fx, unk["id"], "unknown")
+
+      rows = call(fx, :get, "") |> json() |> Map.fetch!("templates") |> Map.new(&{&1["id"], &1})
+      assert rows[old["id"]]["standard_outdated"] == true
+      assert rows[unk["id"]]["standard_outdated"] == false
+      assert rows[unk["id"]]["standard_version"] == "unknown"
+
+      assert act(fx, old["id"], "activate").status == 200
+      assert act(fx, old["id"], "retire").status == 200
+      got = call(fx, :get, "/#{old["id"]}") |> json()
+      assert got["status"] == "retired"
+      assert got["standard_outdated"] == true
+    end
+
+    test "L3 the upload answer carries both fields", %{fx: fx, tmp: tmp} do
+      created = uploaded!(fx, tmp)
+      assert is_binary(created["standard_version"])
+      assert created["standard_outdated"] in [true, false]
+    end
+
+    test "L5 no permission is 403", %{fx: fx} do
+      assert call(fx, :get, "", %{}, roles: ["TASK_WORKER"]).status == 403
     end
   end
 
