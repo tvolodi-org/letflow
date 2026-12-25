@@ -386,9 +386,16 @@ function EmployeeForm(props: {
   // REQ-959: an employee needs an org unit. While it is missing the Save is blocked, and the field
   // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
   // The position and the user account are optional: they block nothing.
-  const missingUnit = isNew && !props.readOnly && form.org_unit_id === ''
   const unitOptionsOf = unitOptions(props.units.filter(isActive))
-  const positionOptions = positionsOfUnit(props.positions, form.org_unit_id).map(positionOption)
+  // The org unit the form holds: one the picker can offer. The filter may name a retired unit, and a
+  // retired unit is not among the options: the picker shows the placeholder, so nothing is chosen.
+  const unitAvailable = unitOptionsOf.some((o) => o.value === form.org_unit_id)
+  const unitListReady = !props.unitsList.isPending && props.unitsList.error === null
+  const chosenUnit = unitAvailable ? form.org_unit_id : ''
+  // The Save is blocked while no live org unit is held. A unit that the list has not answered yet is
+  // kept: the preset may be a live one, so it is not dropped before the list is ready.
+  const missingUnit = isNew && !props.readOnly && (form.org_unit_id === '' || (unitListReady && !unitAvailable))
+  const positionOptions = positionsOfUnit(props.positions, chosenUnit).map(positionOption)
   // The empty state of a picker is drawn only when its list is loaded and holds nothing to choose.
   // A list that loads, or that failed, is not an empty list: the field says so in its own hint
   // (the rule the stock document form states).
@@ -409,26 +416,34 @@ function EmployeeForm(props: {
         missing: t('org.employees.refMissing'),
       })
     : undefined
-  const positionEmpty = pickerEmptyState({
-    list: props.positionsList,
-    optionCount: positionOptions.length,
-    text: t('org.employees.pickerPositionMissing'),
-    reason: t('org.employees.pickerPositionReason'),
-    to: props.canCreatePosition ? '/admin/org/positions' : undefined,
-    label: t('org.employees.pickerPositionLink'),
-  })
+  // The position picker says what is missing only about a unit that is chosen: without one there is
+  // nothing to say about the positions of a unit nobody picked.
+  const positionEmpty =
+    chosenUnit === ''
+      ? undefined
+      : pickerEmptyState({
+          list: props.positionsList,
+          optionCount: positionOptions.length,
+          text: t('org.employees.pickerPositionMissing'),
+          reason: t('org.employees.pickerPositionReason'),
+          to: props.canCreatePosition ? '/admin/org/positions' : undefined,
+          label: t('org.employees.pickerPositionLink'),
+        })
   // The link to the users is drawn only for a person who may read them; without the atom the note of
-  // the refused list stays (org.employees.usersUnavailable).
-  const userEmpty = props.canReadUsers
-    ? pickerEmptyState({
-        list: users,
-        optionCount: userOptions.length,
-        text: t('org.employees.pickerUserMissing'),
-        reason: t('org.employees.pickerUserReason'),
-        to: '/admin/users',
-        label: t('org.employees.pickerUserLink'),
-      })
-    : undefined
+  // the refused list stays (org.employees.usersUnavailable). The list of the users is a search: a
+  // search that matched nothing says nothing about the users of the tenant, so the empty state is
+  // drawn only while no search is applied.
+  const userEmpty =
+    props.canReadUsers && userSearch.trim() === ''
+      ? pickerEmptyState({
+          list: users,
+          optionCount: userOptions.length,
+          text: t('org.employees.pickerUserMissing'),
+          reason: t('org.employees.pickerUserReason'),
+          to: '/admin/users',
+          label: t('org.employees.pickerUserLink'),
+        })
+      : undefined
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
