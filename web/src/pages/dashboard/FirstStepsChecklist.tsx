@@ -181,7 +181,7 @@ export function FirstStepsChecklist(): JSX.Element | null {
               )}
               {s.optional && <span data-testid={`first-steps-optional-${s.type}`}>({t.optional})</span>}
               <span style={{ color: 'var(--text-secondary)', fontSize: '.875rem' }}>{stateWord}</span>
-              {!canCreate && state !== 'done' && (
+              {!canCreate && (
                 <span style={{ color: 'var(--text-secondary)', fontSize: '.875rem' }}>{t.adminOnly}</span>
               )}
             </li>

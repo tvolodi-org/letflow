@@ -188,6 +188,18 @@ describe('first steps checklist', () => {
     expect(screen.getByTestId('first-steps-goal-link')).toHaveAttribute('href', '/admin/stock/documents/new')
   })
 
+  it('F7d a holder of the stock atoms only: a done step has no link and still names the administrator', async () => {
+    holds(['org_legal_entity', 'org_site'])
+    renderList(STOCK_ONLY)
+    await screen.findByTestId('first-steps-checklist')
+    await waitFor(() => expect(screen.getByTestId('first-steps-step-org_legal_entity')).toHaveAttribute('data-state', 'done'))
+    for (const type of ['org_legal_entity', 'org_site']) {
+      expect(screen.getByTestId(`first-steps-step-${type}`)).toHaveAttribute('data-state', 'done')
+      expect(screen.queryByTestId(`first-steps-link-${type}`)).toBeNull()
+      expect(screen.getByTestId(`first-steps-step-${type}`).textContent).toContain(firstStepsMessages.en.adminOnly)
+    }
+  })
+
   it('F7c a caller that only reads sees no list', async () => {
     renderList(READ_ONLY, <><ModulesReady /><FirstStepsChecklist /></>)
     await screen.findByTestId('modules-ready')
