@@ -19,10 +19,19 @@ defmodule Letflow.Documents.FormTemplate.Filler do
       Map.new(keys.sources, fn {name, source} ->
         {name,
          case source do
-           {:text, s} -> s
-           {:catalog, key} -> FormPrint.catalog_text(catalog, key, lang)
+           {:text, s} ->
+             s
+
+           # The wording of a clause names the facts of the one document it is printed for
+           # (`{{position}}`), so the copy states the same facts in the same places as the
+           # platform's print (REQ-960 slice 1): the same function fills them.
+           {:catalog, key} ->
+             FormPrint.fill_placeholders(FormPrint.catalog_text(catalog, key, lang), data)
          end}
       end)
+      # A block the data leaves out carries no wording in the copy either: a clause that states a
+      # term or a probation prints only for a contract that carries the fact (REQ-960 slice 1).
+      |> Map.merge(Map.new(hidden_legal(layout, keys, data), &{&1, ""}))
 
     fields =
       Map.new(values.fields, fn {k, v} -> {k, if(v == "", do: FormPrint.Pdf.blank(), else: v)} end)
@@ -40,6 +49,22 @@ defmodule Letflow.Documents.FormTemplate.Filler do
     tree = expand(Map.fetch!(parts, "word/document.xml"), keys.tables, values.tables, all)
     tree = if values.notice, do: notice(tree, values.notice), else: tree
     Package.write(Map.put(parts, "word/document.xml", tree))
+  end
+
+  # The legal names of the TEXT blocks the data leaves out: a text block with `hide_if` is left out, label
+  # and all, when the data holds `true` under that key (a clause of the labour contract that
+  # states a term or a probation, REQ-960 slice 1). The copy of the form carries every block, so
+  # the wording of a block that is left out is filled with an empty text.
+  defp hidden_legal(layout, keys, data) do
+    layout["blocks"]
+    |> Enum.zip(keys.blocks)
+    |> Enum.flat_map(fn {block, names} ->
+      if block["type"] == "text" and is_binary(block["hide_if"]) and
+           data[block["hide_if"]] == true,
+         do: names.legal,
+         else: []
+    end)
+    |> MapSet.new()
   end
 
   defp expand({n, a, children}, tables, values, all) do

@@ -24,6 +24,14 @@ defmodule Letflow.Documents.FormPrint do
       refused (`{:error, :lang_not_supported}`), never printed half. A text the catalog
       holds in no language prints blank; the lookup never raises.
     * A label comes from the catalog only, never from data; data never reaches a label.
+    * A catalog text of a TEXT block may carry the PLACEHOLDER of a fact inside it
+      (`{{position}}`, REQ-960 slice 1: the wording of a clause names the facts of the one
+      contract it is printed for). The print puts the value of the fact in the place the
+      wording names it; a name the data map does not carry prints blank, and the name of a
+      placeholder is never printed.
+    * A block with `hide_if` is left out when the data holds `true` under that key: a clause
+      that states a fact of ONE contract of the form (a term, a probation) is printed only for
+      a contract that carries that fact.
     * An empty or missing field value prints as a blank line for the signer; signature parts and
       table cells that Letflow does not hold stay blank. Nothing is invented. The only computed
       value is the sum of the columns the layout names (`totals.sum`), as a `Decimal` of the
@@ -77,7 +85,7 @@ defmodule Letflow.Documents.FormPrint do
   # (`languages/3`); this list is the universe the engine knows, not the answer for a form.
   @langs ["ru", "kk", "en"]
   @block_keys %{
-    "text" => ["type", "label"],
+    "text" => ["type", "label", "hide_if"],
     "title" => ["type", "label"],
     "field" => ["type", "label", "key", "hide_if"],
     "table" => ["type", "rows", "totals", "columns"],
@@ -240,6 +248,14 @@ defmodule Letflow.Documents.FormPrint do
   defp block_rules("field", b, _c, path) do
     with :ok <- check(is_binary(b["key"]), :bad_key, path),
          do: check(is_nil(b["hide_if"]) or is_binary(b["hide_if"]), :bad_hide_if, path)
+  end
+
+  # A TEXT block may be left out of the print as well (REQ-960 slice 1): a clause of a form that
+  # states a fact of ONE contract of that form (a term, a probation) is printed only for a
+  # contract that carries that fact, and the `hide_if` of the block names the flag of the data
+  # map that decides it.
+  defp block_rules("text", b, _c, path) do
+    check(is_nil(b["hide_if"]) or is_binary(b["hide_if"]), :bad_hide_if, path)
   end
 
   defp block_rules(type, b, c, path) when type in ["signature", "signature_table"] do
@@ -488,9 +504,10 @@ defmodule Letflow.Documents.FormPrint do
     end
   end
 
-  # A field block with `hide_if` is left out, label and all, when the data holds `true` under
-  # that key (a clause that applies to some documents of the form only). Missing data keeps it,
-  # so the empty print shows the whole form.
+  # A block with `hide_if` is left out, label and all, when the data holds `true` under that key
+  # (a clause that applies to some documents of the form only: a field block of the leave forms,
+  # a clause of the labour contract that states a term or a probation, REQ-960 slice 1).
+  # Missing data keeps it, so the empty print shows the whole form.
   defp visible(layout, data),
     do: Enum.reject(layout["blocks"], &(is_binary(&1["hide_if"]) and data[&1["hide_if"]] == true))
 
@@ -499,8 +516,13 @@ defmodule Letflow.Documents.FormPrint do
   def template_data(layout, data, lang, catalog) when lang in @langs do
     model = resolve(layout, data, lang, catalog)
     shown = visible(layout, data)
-    # a hidden field still fills its placeholder of a company template, with a blank
-    hidden = Map.new(layout["blocks"] -- shown, &{&1["key"], ""})
+    # a hidden field still fills its placeholder of a company template, with a blank; a hidden
+    # block that owns no key (a clause of a form) fills no placeholder of the copy
+    hidden =
+      layout["blocks"]
+      |> Enum.reject(&(&1 in shown))
+      |> Enum.filter(&is_binary(&1["key"]))
+      |> Map.new(&{&1["key"], ""})
 
     fields =
       Enum.zip(shown, model)
@@ -532,7 +554,7 @@ defmodule Letflow.Documents.FormPrint do
     }
   end
 
-  defp item(%{"type" => "text"} = b, _d, lang, c), do: {:text, text(c, b["label"], lang)}
+  defp item(%{"type" => "text"} = b, d, lang, c), do: {:text, fill(text(c, b["label"], lang), d)}
   defp item(%{"type" => "page_break"}, _d, _lang, _c), do: {:page_break}
   defp item(%{"type" => "title"} = b, _d, lang, c), do: {:title, text(c, b["label"], lang)}
   defp item(%{"type" => "proxy"} = b, _d, lang, c), do: {:proxy, text(c, b["label"], lang)}
@@ -805,6 +827,30 @@ defmodule Letflow.Documents.FormPrint do
   # A label comes from the catalog only. A text the catalog holds in no language prints blank
   # (never a raise: the print runs on data a tenant controls).
   defp text(catalog, key, lang), do: catalog_text(catalog, key, lang)
+
+  # The placeholder of a fact INSIDE a catalog text (REQ-960 slice 1): the wording of a clause
+  # of a form names the facts of the one contract it is printed for (`{{position}}`), and the
+  # print puts the value of the fact in the place the wording names it. A name the data map
+  # does not carry prints BLANK: nothing is invented, and the name of the placeholder is never
+  # printed.
+  @placeholder ~r/\{\{([a-z0-9_.]{1,64})\}\}/
+
+  @doc """
+  The value of a fact in the place a wording names it (REQ-960 slice 1): the wording of a clause
+  of a form names the facts of the one contract it is printed for (`{{position}}`), and the print
+  puts the value of the fact in the place the wording names it. A name the data map does not carry
+  prints BLANK: nothing is invented, and the name of the placeholder is never printed.
+
+  The company's own copy of a form is filled by `Letflow.Documents.FormTemplate.Filler`, which
+  fills the wording of the catalog with this same function, so a copy and the platform's print
+  state the same facts in the same places.
+  """
+  @spec fill_placeholders(String.t(), map()) :: String.t()
+  def fill_placeholders(text, data) when is_binary(text) and is_map(data) do
+    Regex.replace(@placeholder, text, fn _, name -> value(data, name) end)
+  end
+
+  defp fill(text, data), do: fill_placeholders(text, data)
 
   defp value(data, key), do: data[key] |> clean() |> number()
 

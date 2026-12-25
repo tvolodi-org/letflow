@@ -67,8 +67,11 @@ defmodule Letflow.Documents.PrintLayout do
 
   @max_rows 1000
   @max_marks 20_000
-  @max_blocks 200
-  @max_literal 500
+  # The labour contract of the owner's reference contract (REQ-960 slice 1) is 190 clauses in
+  # eleven sections: its layout holds 220 blocks, and its longest clause is 1171 characters. The
+  # limits are raised for it and stay far below the memory of a renderer.
+  @max_blocks 400
+  @max_literal 2000
   @max_columns 12
   # The GRID (T-4415): a table that opts into the grid may hold the columns of a timesheet (the
   # day columns of a month and the totals columns). The opt-in is explicit, so the plain tables
