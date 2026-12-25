@@ -46,6 +46,10 @@ defmodule Letflow.Modules.MesCore do
   samples of a batch, with the permissions `MesQcRead` and `MesQcManage` (no `role_grants`). The decision
   route (`POST /samples/:sample_id/decide`, `MesQcManage` and `CatalogLotQuality`) writes the sample and the lot status.
 
+  M7 (REQ-932, version 0.12.0): two trace routes over the stock ledger, `GET /trace/backward/:lot_id` and
+  `GET /trace/forward/:lot_id` (`Letflow.Modules.MesCore.Trace`), with the permission `MesTraceRead` (no
+  `role_grants`; the read also needs `StockRead`). No screen, no write, no migration.
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -73,7 +77,8 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.11.0",
+    version: "0.12.0",
+    # 0.12.0 (REQ-932, MES M7) adds MesTraceRead and the two lot trace routes (class A: no type change).
     # 0.11.0 (REQ-931 part 2, MES M6) adds the decide route (MesQcManage and CatalogLotQuality; class A: no type change).
     # 0.10.0 (REQ-931 part 1, MES M6) adds MesQcRead, MesQcManage and the QC sample and result routes (class A: no type change).
     # 0.9.0 (REQ-929, MES M4b) adds the consume, produce and movement routes and the movement process (step-less: no type change).
@@ -91,7 +96,8 @@ defmodule Letflow.Modules.MesCore do
       :MesWorkOrderManage,
       :MesBatchPost,
       :MesQcRead,
-      :MesQcManage
+      :MesQcManage,
+      :MesTraceRead
     ],
     role_grants: %{},
     required_roles: [],
@@ -116,7 +122,9 @@ defmodule Letflow.Modules.MesCore do
       {"GET", "/batches/:batch_id/samples", :MesQcRead},
       {"POST", "/samples/:sample_id/results", :MesQcManage},
       {"POST", "/samples/:sample_id/decide", :MesQcManage},
-      {"GET", "/samples/:sample_id", :MesQcRead}
+      {"GET", "/samples/:sample_id", :MesQcRead},
+      {"GET", "/trace/backward/:lot_id", :MesTraceRead},
+      {"GET", "/trace/forward/:lot_id", :MesTraceRead}
     ],
     manages_entity_types: [
       "mes_recipe",

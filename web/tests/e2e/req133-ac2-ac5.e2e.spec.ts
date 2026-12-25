@@ -20,6 +20,19 @@ import { BPM_IDP_BASE_URL } from './helpers'
 
 const LETFLOW_API = 'http://localhost:4000'
 
+/** REQ-945: the entries of Company administration sit in branches of the menu, and a closed branch draws no link, so
+ *  an entry of a group this role must not see would pass an absence read. Open every branch before the reads.
+ *  The menu draws its entries only after the answer of /me/access arrives, so the first entry is waited for before
+ *  the loop: count() does not wait, and a loop over a menu that is not drawn yet opens nothing. */
+async function openMenuGroups(page: import('@playwright/test').Page): Promise<void> {
+  await expect(page.locator('nav[aria-label="Main"] a').first()).toBeVisible({ timeout: 15_000 })
+  const closed = page.locator('nav[aria-label="Main"] .lf-sidenav__branch[aria-expanded="false"]')
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    if ((await closed.count()) === 0) return
+    await closed.first().click()
+  }
+}
+
 async function shot(page: import('@playwright/test').Page, name: string) {
   await page.screenshot({ path: `tests/screenshots/REQ133-${name}.png` })
 }
@@ -75,6 +88,10 @@ test('REQ133-AC2: TASK_WORKER login shows narrower nav than PLATFORM_ADMIN', asy
 
   // TASK_WORKER sees My Tasks but NOT admin items
   await expect(page.getByRole('link', { name: 'My Tasks' })).toBeVisible()
+
+  // REQ-945: a closed branch draws no link, so the branches are open before the reads below: an entry of a group
+  // this role must not see would otherwise hide in a closed branch and the reads would pass either way.
+  await openMenuGroups(page)
 
   // Admin-only nav items must not be visible for TASK_WORKER
   await expect(page.getByRole('link', { name: 'Users' })).not.toBeVisible()

@@ -29,6 +29,19 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${SCREENSHOTS_DIR}/${name}.png` })
 }
 
+/** REQ-945: the entries of Company administration sit in branches of the menu, and a closed branch draws no link.
+ *  Open every branch before reading the links (the pattern of nav-role-walk.e2e.spec.ts::openMenuGroups).
+ *  The menu draws its entries only after the answer of /me/access arrives, so the first entry is waited for before
+ *  the loop: count() does not wait, and a loop over a menu that is not drawn yet opens nothing. */
+async function openMenuGroups(page: Page): Promise<void> {
+  await expect(page.locator('nav[aria-label="Main"] a').first()).toBeVisible({ timeout: 15_000 })
+  const closed = page.locator('nav[aria-label="Main"] .lf-sidenav__branch[aria-expanded="false"]')
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    if ((await closed.count()) === 0) return
+    await closed.first().click()
+  }
+}
+
 // ── Role-based login helper ───────────────────────────────────────────────────
 
 /**
@@ -155,6 +168,10 @@ test.describe('SH-03 — Role-aware navigation', () => {
     // Screen shows "My Tasks"
     await expect(page.getByRole('link', { name: 'My Tasks' })).toBeVisible()
 
+    // REQ-945: a closed branch draws no link, so the branches are open before the reads below: an entry of a group
+    // this role must not see would otherwise hide in a closed branch and the reads would pass either way.
+    await openMenuGroups(page)
+
     // All other nav items must not be in the DOM
     const absent = ALL_NAV_LABELS.filter((l) => l !== 'My Tasks')
     for (const label of absent) {
@@ -168,12 +185,17 @@ test.describe('SH-03 — Role-aware navigation', () => {
   test('TC-SH03-02: PLATFORM_ADMIN sees all 11 nav items', async ({ page, request }) => {
     await loginAsRole(page, request, USER_PLATFORM_ADMIN.username, USER_PLATFORM_ADMIN.password)
 
+    // REQ-945: the entries of Company administration sit in branches, so the branches are open first.
+    await openMenuGroups(page)
+
     // All 11 nav items must be visible
     for (const label of ALL_NAV_LABELS) {
       await expect(page.getByRole('link', { name: label })).toBeVisible()
     }
 
-    // Exactly 11 nav links in the sidebar
+    // Exactly 11 nav links in the sidebar: the branches are open above, so every entry of the menu is drawn. The
+    // grouping of Company administration (REQ-945) changes where an entry stands, not how many entries there are:
+    // a branch is a button, and an entry is a link before and after the grouping.
     const navLinks = page.locator('aside nav a')
     await expect(navLinks).toHaveCount(11)
 
@@ -187,6 +209,10 @@ test.describe('SH-03 — Role-aware navigation', () => {
     // Visible items
     await expect(page.getByRole('link', { name: 'Instances' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Business processes' })).toBeVisible()
+
+    // REQ-945: a closed branch draws no link, so the branches are open before the reads below: an entry of a group
+    // this role must not see would otherwise hide in a closed branch, and the count of the links would not see it.
+    await openMenuGroups(page)
 
     // Items that must not appear
     const absent = ['My Tasks', 'DLQ', 'Webhooks', 'Users', 'Groups', 'Tokens', 'Audit', 'Health', 'Metrics']

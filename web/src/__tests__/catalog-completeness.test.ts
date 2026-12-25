@@ -147,6 +147,7 @@ import { myProblemReportsMessages } from '@/pages/me/myProblemReportsMessages'
 import { TASK_MESSAGES } from '@/pages/tasks/taskMessages'
 import { startEntryMessages } from '@/pages/start/startEntryMessages'
 import { dashboardMessages } from '@/pages/dashboard/dashboardMessages'
+import { firstStepsMessages } from '@/pages/dashboard/firstStepsMessages'
 import { feedbackMessages } from '@/components/ui/feedbackMessages'
 import { usersMessages } from '@/pages/admin/usersMessages'
 import { passwordResetMessages } from '@/pages/admin/passwordResetMessages'
@@ -837,6 +838,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('dashboardMessages (structured): no empty values in any locale', () => {
     checkStructuredCatalog('dashboard', dashboardMessages)
+  })
+
+  it('firstStepsMessages (structured): no empty values in any locale', () => {
+    checkStructuredCatalog('firstSteps', firstStepsMessages)
   })
 
   it.each([
