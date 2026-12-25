@@ -19,6 +19,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
 import { clearAllToasts } from '@/hooks/useToast'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
+import type { HrCardTab } from '../HrEmployeeCardPage'
 import { hrMessages } from '../hrMessages'
 import { hrRouteObjects } from '../hrRoutes'
 
@@ -308,14 +309,11 @@ describe('the tab list of the card and the address agree', () => {
     await screen.findByTestId('hr-contract-form')
     expect(screen.getByTestId('location')).toHaveTextContent('/admin/hr/employees/card-1?tab=contract')
     // The tab that is open is the one of the contract, and the panes of the other tabs are not shown.
+    // The expected list is typed with the tab type of the card (web/src/modules/hr/HrEmployeeCardPage.tsx):
+    // a tab the card does not declare does not compile here.
+    const expected: HrCardTab[] = ['card', 'leave', 'contract', 'documents', 'history']
     const tabs = within(screen.getByTestId('tabs')).getAllByRole('tab')
-    expect(tabs.map(t => t.getAttribute('id'))).toEqual([
-      'hr-employee-tab-card',
-      'hr-employee-tab-leave',
-      'hr-employee-tab-contract',
-      'hr-employee-tab-documents',
-      'hr-employee-tab-history',
-    ])
+    expect(tabs.map(t => t.getAttribute('id'))).toEqual(expected.map(t => `hr-employee-tab-${t}`))
     // The pane of the contract is the open one: it is not hidden.
     expect(screen.getByTestId('hr-contract-form')).toBeVisible()
   })
