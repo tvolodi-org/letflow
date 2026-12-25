@@ -416,3 +416,45 @@ number-neutral: one wording for every count, so a count of 2 does not read "2 а
 Kazakh sentence keeps its meaning ("the update CANNOT be applied yet" — the earlier draft said the
 opposite). The Kazakh text of `resolutionKeepOurs` was corrected to `Өзіміздікін қалдыру`
 (keep our own).
+
+## Kazakh machine drafts added by T-5194 (the shared conflict resolver, the JSON diff view, the query-state boundary and the JSON editor, GUI audit F31)
+
+New `kk` texts for the native check: the seventeen new rows of `feedbackMessages.kk` (the shared conflict resolver and the stale-version surface of the query boundary, `web/src/components/ui/feedbackMessages.ts`), the four new rows of `uiMessages.kk` (the JSON diff view and the JSON editor, `web/src/components/ui/uiMessages.ts`) and the two new glossary rows `action.refresh` and `common.field` (`web/src/i18n/glossary.ts`). The English texts are unchanged; every key below is new in this change.
+
+### The shared conflict resolver and the query-state fallback (`feedbackMessages.ts`)
+
+| Key | English | Russian | Kazakh (machine draft) |
+|---|---|---|---|
+| `conflictTitle` | This record was updated by another user | Эту запись изменил другой пользователь | Бұл жазбаны басқа пайдаланушы өзгертті |
+| `conflictVersionStale` | Server version is older than local — Discard mine recommended. | Версия на сервере старее вашей — рекомендуется отбросить ваши изменения. | Сервердегі нұсқа ескіреу — өзгерістеріңізді тастау ұсынылады. |
+| `conflictHint` | Choose how to resolve the conflict: | Выберите, как разрешить конфликт: | Қайшылықты қалай шешуді таңдаңыз: |
+| `conflictRefetch` | Refetch latest | Загрузить актуальную версию | Соңғы нұсқаны жүктеу |
+| `conflictMerge` | Merge manually | Объединить вручную | Қолмен біріктіру |
+| `conflictMergeUnavailable` | The server did not include a version stamp (X-Resource-Version header missing). Merge manually is unavailable. | Сервер не передал метку версии (заголовок X-Resource-Version отсутствует). Ручное объединение недоступно. | Сервер нұсқа белгісін жібермеді (X-Resource-Version табақшасы жоқ). Қолмен біріктіру мүмкін емес. |
+| `conflictAbandon` | Discard mine | Отбросить мои изменения | Менің өзгерістерімді тастау |
+| `conflictPickSide` | Pick which side wins for each field. Saved version will be | Выберите, какая сторона выигрывает по каждому полю. Сохранённая версия будет | Әр жол бойынша қай жақ жеңетін таңдаңыз. Сақталатын нұсқа |
+| `conflictSide` | Source | Источник | Дерек |
+| `conflictRemote` | Server | Сервер | Сервердегі |
+| `conflictLocal` | Local (draft) | Локальный (черновик) | Жергідегі (жоба) |
+| `conflictSaveMerged` | Save merged | Сохранить объединённое | Біріктірілгенді сақтау |
+| `conflictAbandonTitle` | Discard your local changes? | Отбросить ваши локальные изменения? | Жергідегі өзгерістеріңіз тасталсын ба? |
+| `conflictAbandonBody` | Your local draft will be removed and the server's version will be loaded. This cannot be undone. | Ваш локальный черновик будет удалён, а версия с сервера загружена. Отменить это нельзя. | Жергідегі жоба жойылып, сервердегі нұсқа жүктеледі. Бұл әрекетті кері қайтару мүмкін емес. |
+| `conflictAbandonConfirm` | Discard | Отбросить | Тастау |
+| `conflictKeepDraft` | Keep draft | Оставить черновик | Жобаны қалдыру |
+| `staleUpdateHint` | This record has been updated by another user. Refresh to see the latest version. | Эту запись изменил другой пользователь. Обновите, чтобы увидеть последнюю версию. | Бұл жазбаны басқа пайдаланушы өзгертті. Соңғы нұсқаны көру үшін жаңартыңыз. |
+
+### The JSON diff view and the JSON editor (`uiMessages.ts`)
+
+| Key | English | Russian | Kazakh (machine draft) |
+|---|---|---|---|
+| `diffOld` | Before | До | Бұрынғы |
+| `diffNew` | After | После | Кейінгі |
+| `diffNoChanges` | No structured field changes for this entry. | Для этой записи нет структурных изменений полей. | Бұл жазбада өрістердің құрылымдық өзгерісі жоқ. |
+| `invalidJson` | Invalid JSON | Недопустимый JSON | Жарамсыз JSON |
+
+### The two new glossary rows (`glossary.ts`)
+
+| Key | English | Russian | Kazakh (machine draft) |
+|---|---|---|---|
+| `action.refresh` | Refresh | Обновить | Жаңарту |
+| `common.field` | Field | Поле | Өріс |

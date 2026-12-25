@@ -1,5 +1,6 @@
 /** Texts of the shared refusal and failed-save surfaces (PermissionDenied, StaleVersionError,
- *  RateLimitBackpressure, saveErrorText), en/ru/kk. The kk texts are machine drafts until the owner's
+ *  RateLimitBackpressure, the ConflictResolver, the fallback surface of the query boundary,
+ *  saveErrorText), en/ru/kk. The kk texts are machine drafts until the owner's
  *  native check (docs/assets/i18n-gaps.md). Server wording and codes never reach these texts. */
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
@@ -27,6 +28,25 @@ export interface FeedbackMessages {
   saveRateLimit: string
   saveRateLimitNoWait: string
   saveFailed: string
+  // T-5194: the shared conflict resolver (the modal of a 409 write conflict).
+  conflictTitle: string
+  conflictVersionStale: string
+  conflictHint: string
+  conflictRefetch: string
+  conflictMerge: string
+  conflictMergeUnavailable: string
+  conflictAbandon: string
+  conflictPickSide: string
+  conflictSide: string
+  conflictRemote: string
+  conflictLocal: string
+  conflictSaveMerged: string
+  conflictAbandonTitle: string
+  conflictAbandonBody: string
+  conflictAbandonConfirm: string
+  conflictKeepDraft: string
+  /** The fallback surface of the query boundary: no conflict callbacks are wired. */
+  staleUpdateHint: string
 }
 
 export const feedbackMessages: Record<UiLocale, FeedbackMessages> = {
@@ -49,6 +69,26 @@ export const feedbackMessages: Record<UiLocale, FeedbackMessages> = {
     saveRateLimit: 'Too many requests. Wait {n} s and try again.',
     saveRateLimitNoWait: 'Too many requests. Try again in a minute.',
     saveFailed: 'Could not save. Try again; if it keeps failing, contact your administrator.',
+    conflictTitle: 'This record was updated by another user',
+    conflictVersionStale: 'Server version is older than local — Discard mine recommended.',
+    conflictHint: 'Choose how to resolve the conflict:',
+    conflictRefetch: 'Refetch latest',
+    conflictMerge: 'Merge manually',
+    conflictMergeUnavailable:
+      'The server did not include a version stamp (X-Resource-Version header missing). Merge manually is unavailable.',
+    conflictAbandon: 'Discard mine',
+    conflictPickSide: 'Pick which side wins for each field. Saved version will be',
+    conflictSide: 'Source',
+    conflictRemote: 'Server',
+    conflictLocal: 'Local (draft)',
+    conflictSaveMerged: 'Save merged',
+    conflictAbandonTitle: 'Discard your local changes?',
+    conflictAbandonBody:
+      "Your local draft will be removed and the server's version will be loaded. This cannot be undone.",
+    conflictAbandonConfirm: 'Discard',
+    conflictKeepDraft: 'Keep draft',
+    staleUpdateHint:
+      'This record has been updated by another user. Refresh to see the latest version.',
   },
   ru: {
     permissionDenied: 'У вас нет доступа к этому разделу. Обратитесь к администратору организации.',
@@ -69,6 +109,26 @@ export const feedbackMessages: Record<UiLocale, FeedbackMessages> = {
     saveRateLimit: 'Слишком много запросов. Подождите {n} с и повторите.',
     saveRateLimitNoWait: 'Слишком много запросов. Повторите через минуту.',
     saveFailed: 'Не удалось сохранить. Повторите; если не получается, обратитесь к администратору.',
+    conflictTitle: 'Эту запись изменил другой пользователь',
+    conflictVersionStale: 'Версия на сервере старее вашей — рекомендуется отбросить ваши изменения.',
+    conflictHint: 'Выберите, как разрешить конфликт:',
+    conflictRefetch: 'Загрузить актуальную версию',
+    conflictMerge: 'Объединить вручную',
+    conflictMergeUnavailable:
+      'Сервер не передал метку версии (заголовок X-Resource-Version отсутствует). Ручное объединение недоступно.',
+    conflictAbandon: 'Отбросить мои изменения',
+    conflictPickSide: 'Выберите, какая сторона выигрывает по каждому полю. Сохранённая версия будет',
+    conflictSide: 'Источник',
+    conflictRemote: 'Сервер',
+    conflictLocal: 'Локальный (черновик)',
+    conflictSaveMerged: 'Сохранить объединённое',
+    conflictAbandonTitle: 'Отбросить ваши локальные изменения?',
+    conflictAbandonBody:
+      'Ваш локальный черновик будет удалён, а версия с сервера загружена. Отменить это нельзя.',
+    conflictAbandonConfirm: 'Отбросить',
+    conflictKeepDraft: 'Оставить черновик',
+    staleUpdateHint:
+      'Эту запись изменил другой пользователь. Обновите, чтобы увидеть последнюю версию.',
   },
   kk: {
     permissionDenied: 'Сізде бұл бөлімге қолжетімділік жоқ. Ұйым әкімшісіне хабарласыңыз.',
@@ -89,6 +149,26 @@ export const feedbackMessages: Record<UiLocale, FeedbackMessages> = {
     saveRateLimit: 'Сұраныстар тым көп. {n} с күтіп, қайталаңыз.',
     saveRateLimitNoWait: 'Сұраныстар тым көп. Бір минуттан кейін қайталаңыз.',
     saveFailed: 'Сақтау мүмкін болмады. Қайталаңыз; егер болмаса, әкімшіге хабарласыңыз.',
+    conflictTitle: 'Бұл жазбаны басқа пайдаланушы өзгертті',
+    conflictVersionStale: 'Сервердегі нұсқа ескіреу — өзгерістеріңізді тастау ұсынылады.',
+    conflictHint: 'Қайшылықты қалай шешуді таңдаңыз:',
+    conflictRefetch: 'Соңғы нұсқаны жүктеу',
+    conflictMerge: 'Қолмен біріктіру',
+    conflictMergeUnavailable:
+      'Сервер нұсқа белгісін жібермеді (X-Resource-Version табақшасы жоқ). Қолмен біріктіру мүмкін емес.',
+    conflictAbandon: 'Менің өзгерістерімді тастау',
+    conflictPickSide: 'Әр жол бойынша қай жақ жеңетін таңдаңыз. Сақталатын нұсқа',
+    conflictSide: 'Дерек',
+    conflictRemote: 'Сервердегі',
+    conflictLocal: 'Жергідегі (жоба)',
+    conflictSaveMerged: 'Біріктірілгенді сақтау',
+    conflictAbandonTitle: 'Жергідегі өзгерістеріңіз тасталсын ба?',
+    conflictAbandonBody:
+      'Жергідегі жоба жойылып, сервердегі нұсқа жүктеледі. Бұл әрекетті кері қайтару мүмкін емес.',
+    conflictAbandonConfirm: 'Тастау',
+    conflictKeepDraft: 'Жобаны қалдыру',
+    staleUpdateHint:
+      'Бұл жазбаны басқа пайдаланушы өзгертті. Соңғы нұсқаны көру үшін жаңартыңыз.',
   },
 }
 

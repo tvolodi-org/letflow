@@ -148,7 +148,7 @@
     "id": "BP-MES-04",
     "area": "mes",
     "title": "Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet",
-    "description": "Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. mes_core has no screens, roles, uploads, webhooks or approval steps yet, so those negatives are PLANNED: each becomes a real process when its plan task (docs/design/mes/13-phase1-plan.md) adds the thing it tests. The negatives of the routes that exist are automated as router tests, listed next. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12. REQ-929 (MES M4b): the consume, produce and batch movement routes now exist; their negatives (crafted cause, sign, batch reference, org unit, mark, quality status; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/batch_movements_routes_test.exs, see BP-MES-14. REQ-931 part 1 (MES M6): the QC sample and result routes now exist; their negatives (crafted status, sample number, drawer, in_limits; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/qc_routes_test.exs, see BP-MES-16. REQ-932 (MES M7): the two lot trace routes now exist; their negatives (query parameters ignored, cross-company and unknown lot 404 with one body, an API token refused by the ledger authorization with the same 404 (the stock read needs a sign-in principal), permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/trace_routes_test.exs and trace_test.exs, see BP-MES-17.",
+    "description": "Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. mes_core has no screens, roles, uploads, webhooks or approval steps yet, so those negatives are PLANNED: each becomes a real process when its plan task (docs/design/mes/13-phase1-plan.md) adds the thing it tests. The negatives of the routes that exist are automated as router tests, listed next. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12. REQ-929 (MES M4b): the consume, produce and batch movement routes now exist; their negatives (crafted cause, sign, batch reference, org unit, mark, quality status; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/batch_movements_routes_test.exs, see BP-MES-14. REQ-931 part 1 (MES M6): the QC sample and result routes now exist; their negatives (crafted status, sample number, drawer, in_limits; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/qc_routes_test.exs, see BP-MES-16. REQ-932 (MES M7): the two lot trace routes now exist; their negatives (query parameters ignored, cross-company and unknown lot 404 with one body, an API token refused by the ledger authorization with the same 404 (the stock read needs a sign-in principal), permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/trace_routes_test.exs and trace_test.exs, see BP-MES-17. REQ-933 (MES M8): the batch report route now exists; its negatives (query parameters ignored, cross-company and unknown batch 404 with one body, permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/batch_report_routes_test.exs, see BP-MES-18.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -361,7 +361,7 @@
     "id": "BP-MES-08",
     "area": "mes",
     "title": "Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8)",
-    "description": "A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran under, every QC sample with its result lines and decision, and every deviation with its signatures. Practice: 21 CFR 211.188 and 211.192 production record review, ISO 9001 clause 7.5 documented information, ISA-88 batch report. Customization points: the layout and the company header are the print form definition (not built yet); the meaning texts and deviation classes are the tenant's own. Consumed and produced stock lines are not in the report yet (MES-M4 postings are not joined). No print form, route or permission yet.",
+    "description": "A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran under, every QC sample with its result lines and decision, and every deviation with its signatures. Practice: 21 CFR 211.188 and 211.192 production record review, ISO 9001 clause 7.5 documented information, ISA-88 batch report. Customization points: the layout and the company header are the print form definition (not built yet); the meaning texts and deviation classes are the tenant's own. Consumed and produced stock lines are not in the report yet (MES-M4 postings are not joined). The read route and the permission MesBatchReportRead exist (BP-MES-18); no print form yet.",
     "actors": [
       {
         "role": "QA releaser",
@@ -383,9 +383,10 @@
         "functions": [
           "MesCore.BatchReport.read/2"
         ],
-        "route": null,
+        "route": "GET /api/v1/modules/mes_core/batches/:batch_id/report",
         "code_refs": [
-          "lib/letflow/modules/mes_core/batch_report.ex"
+          "lib/letflow/modules/mes_core/batch_report.ex",
+          "lib/letflow/modules/mes_core/router.ex"
         ],
         "result": "the report map of one batch record of the tenant; an unknown or another tenant's batch is batch_not_found; an empty QC section means no sample was drawn, not a pass"
       }
@@ -401,8 +402,8 @@
     ],
     "scenario": null,
     "status": "partial",
-    "partial_reason": "Not scripted and not printed: the report is a read model only; covered by test/letflow/modules/mes_core/batch_report_test.exs.",
-    "gap": "OPEN PARTS: (1) no print layout and no print route: a print form in the official registry (priv/print_forms) needs a fingerprint and key rules that only the official MinFin forms carry, so the renderer is a separate decision; (2) the page is en/ru/kk in the backlog row, but the print engine supports ru and kk only; (3) consumed and produced stock lines (MES-M4) are not in the report; (4) no permission and no screen."
+    "partial_reason": "Not scripted and not printed: the report has a read route but no screen or print form; covered by test/letflow/modules/mes_core/batch_report_test.exs and test/letflow/modules/mes_core/batch_report_routes_test.exs.",
+    "gap": "OPEN PARTS: (1) no print layout and no print route: a print form in the official registry (priv/print_forms) needs a fingerprint and key rules that only the official MinFin forms carry, so the renderer is a separate decision; (2) the page is en/ru/kk in the backlog row, but the print engine supports ru and kk only; (3) consumed and produced stock lines (MES-M4) are not in the report; (4) no screen (the permission MesBatchReportRead and the read route exist, BP-MES-18)."
   },
   {
     "id": "BP-MES-09",
@@ -1196,6 +1197,59 @@
     "code_refs": [
       "lib/letflow/modules/mes_core/trace.ex",
       "lib/letflow/modules/mes_core/router.ex"
+    ]
+  },
+  {
+    "id": "BP-MES-18",
+    "area": "mes",
+    "title": "Read the batch report of one batch record over one route (MES-M8 part 1)",
+    "description": "A QA releaser or an auditor reads the executed batch record as one document over one read route of mes_core: the batch header, the work order, the recipe version it ran under, every QC sample with its result lines and decision, and every deviation with its signatures. The answer is the report map of MesCore.BatchReport.read/2, called unchanged; the lists inside it are ordered by sample_no, line_no, deviation_no and signed_at. An empty qc_samples or deviations section means nothing was recorded, not that the batch passed. Status: implemented (REQ-933).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "MesBatchReportRead (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN; the roles are plan task M10)"
+      }
+    ],
+    "preconditions": [
+      "mes_core 0.13.0 is installed",
+      "a batch record exists on a work order"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "MesCore.BatchReport.read/2"
+        ],
+        "route": "GET /api/v1/modules/mes_core/batches/:batch_id/report",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex",
+          "lib/letflow/modules/mes_core/batch_report.ex",
+          "test/letflow/modules/mes_core/batch_report_routes_test.exs"
+        ],
+        "result": "200 with the report map (batch, work_order, recipe_version, qc_samples, deviations); no write, no body, no Idempotency-Key; query parameters are ignored"
+      }
+    ],
+    "inputs": [
+      "batch record id (path); no body, query parameters ignored"
+    ],
+    "outputs": [
+      "report map (batch, work_order, recipe_version, qc_samples, deviations)"
+    ],
+    "refusals": [
+      "unknown, foreign or malformed batch: uniform 404",
+      "STOREKEEPER, TENANT_AUDITOR and a token without MesBatchReportRead: 403",
+      "no credential: 401"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "partial_reason": "",
+    "requirement": "REQ-933",
+    "note": "",
+    "gap": "No screen. The print form and print route are BP-MES-19 (REQ-934). Consumed and produced stock lines are not in the report. The deviation section stays empty until the M9 routes write deviations. The roles that hold MesBatchReportRead are plan task M10.",
+    "code_refs": [
+      "lib/letflow/modules/mes_core/router.ex",
+      "lib/letflow/modules/mes_core/batch_report.ex"
     ]
   }
 ]

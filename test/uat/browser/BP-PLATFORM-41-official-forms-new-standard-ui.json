@@ -1,0 +1,105 @@
+{
+  "id": "BP-PLATFORM-41-official-forms-new-standard-ui",
+  "bp_entry": "BP-PLATFORM-41",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "description": "REQ-944 part 5 (T-5164): the ONE CLICK that takes the new standard of a form. The Official forms screen (admin/official-forms) shows, for the form whose CURRENT COPY is behind the standard as shipped today, the line 'Пока вы не активируете новый черновик, печать использует стандартный макет.' and the button 'Скопировать новый стандарт'; the click copies the standard of the country as a NEW DRAFT in the locale of the copy that is behind and retires that copy with the reason 'back_to_standard', and NOTHING is activated: the print of the form falls back to the standard layout until the administrator activates the new draft with the activate route that exists. The walk of the file is on DA-1 (the form the screen opens on by itself: the first of the list, the assets forms come first, web/src/pages/admin/official-forms/OfficialFormTemplatesPage.tsx::defaultSelectId). LIMIT (named, not hidden): THE WALK NEEDS A COPY OF DA-1 THAT IS BEHIND THE STANDARD, AND THE RUN CANNOT MAKE ONE: a copy made today stores the standard of today (lib/letflow/documents/official_form_templates.ex::copy_default/5 stores standard_string/1, the SHA-256 of the starter as shipped), so only a tenant that copied the form before the last change of the starter carries such a copy. The tenant of the run is the QA tenant of the nightly, which keeps its own copies, so the walk runs where the tenant carries one; where it carries none, the step U1 answers no such field and the walk stops there. The walk names NO catalogue: the labels of the screen live in web/src/pages/admin/official-forms/officialFormsMessages.ts and the codes and the names of the forms live in the catalogue of the module that ships them (web/src/modules/assets/assetsPrintForms.ts), so rule 4 of the format page (one file) cannot hold both; every label of the file is checked by hand against those two files. THE CLEANUP puts the tenant back: the new draft of the run is retired, and the copy that was retired by the walk is rolled back, so the print of the form reads the company's own template again.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "The tenant's own copies of the official forms: the walk needs the copy of DA-1 that is behind the standard as shipped today. The answer carries the stored standard of every copy and the flag that says whether it moved.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates"
+      },
+      "expect": { "status": 200 },
+      "save": {
+        "da1_copy_id": "$.templates[?form=da1].id"
+      }
+    },
+    {
+      "id": "U2",
+      "actor": "tenant_admin",
+      "says": "The Official forms screen: the list says that the standard changed since the copy of DA-1, and the panel of DA-1 offers the new standard in one click and says what the print does until the new draft is activated.",
+      "ui": [
+        { "open": "/admin/official-forms" },
+        { "expect_row": "Стандарт изменился с момента создания вашей копии." },
+        { "expect_visible": "Пока вы не активируете новый черновик, печать использует стандартный макет." },
+        { "expect_visible": "Скопировать новый стандарт" },
+        { "screenshot": "new-standard-offered" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "tenant_admin",
+      "says": "The click: the new standard is copied as a DRAFT and the copy that is behind is retired. Nothing is activated, so the Current section of the panel says that the print uses the standard layout.",
+      "ui": [
+        { "click": "Скопировать новый стандарт" },
+        { "expect_row": "Черновик" },
+        { "expect_row": "Выведена" },
+        { "expect_text": "Русский: стандартная форма" },
+        { "expect_not_text": "Действует" },
+        { "screenshot": "new-standard-copied" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "tenant_admin",
+      "says": "The list after the two calls: the copy of DA-1 that is behind is retired and the new row of the run is a draft. Nothing of the pair is active.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates"
+      },
+      "expect": { "status": 200 },
+      "save": {
+        "new_draft_id": "$.templates[?form=da1&status=draft].id"
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "tenant_admin",
+      "says": "The new draft of the run is not needed: it is retired, so the tenant keeps no copy of the standard it never activated.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/${new_draft_id}/retire",
+        "body": { "reason_code": "draft_not_needed" }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c2",
+      "actor": "tenant_admin",
+      "says": "The copy that the walk retired comes back: the rollback of a retired row that was once active makes it the active copy again, so the print of the form reads the company's own template as it did before the walk.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/${da1_copy_id}/rollback",
+        "body": { "reason_code": "back_to_previous" }
+      },
+      "expect": { "status": 201 }
+    }
+  ]
+}

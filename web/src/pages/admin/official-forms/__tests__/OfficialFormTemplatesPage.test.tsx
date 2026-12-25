@@ -68,6 +68,8 @@ interface Call { method: string; url: string; body: unknown; form?: FormData }
 let calls: Call[]
 let rows: OfficialFormTemplateMeta[]
 let postReply: (() => Response) | null
+/** A reply that depends on the route of the call (the copy and the retire of one click). */
+let postRoute: ((url: string, method: string) => Response | Promise<Response> | null) | null
 let getReply: (() => Response) | null
 let widthSpy: ReturnType<typeof vi.spyOn> | null = null
 
@@ -86,6 +88,7 @@ beforeEach(() => {
   calls = []
   rows = [V4, V3, V2, V1, COPY]
   postReply = null
+  postRoute = null
   getReply = null
   saveBlob.mockClear()
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
@@ -99,6 +102,10 @@ beforeEach(() => {
     if (method === 'GET') {
       const name = url.includes('/starter/') ? 'z1-starter.docx' : url.includes('/preview') ? 'z1-ru-v3-preview-ru.docx' : 'z1-ru-v3.docx'
       return docx(name)
+    }
+    if (postRoute) {
+      const routed = postRoute(url, method)
+      if (routed) return routed
     }
     if (postReply) return postReply()
     return json(200, { ...V4, status: 'active' })
@@ -558,5 +565,190 @@ describe('P3 the texts of the lines (REQ-944)', () => {
   it('the Kazakh text is not the Russian one', () => {
     expect(officialFormsMessages.kk['officialForms.standard.changed']).not.toBe(officialFormsMessages.ru['officialForms.standard.changed'])
     expect(officialFormsMessages.kk['officialForms.standard.unknown']).not.toBe(officialFormsMessages.ru['officialForms.standard.unknown'])
+  })
+})
+
+// REQ-944 part 5 (T-5164): the one click that takes the new standard: it copies the standard as a
+// draft and retires the copy that is behind. Nothing is activated.
+const NEW_STANDARD_IDS = ['officialForms.standard.copyNew', 'officialForms.standard.printBetween', 'officialForms.standard.retireFailed']
+
+describe('Q1 the button and the line of the new standard (REQ-944)', () => {
+  it('shows the button and the line for an outdated and for an unknown current copy, and neither for an up-to-date one', async () => {
+    rows = [
+      tpl(1, { form: 'da1', locale: 'default', status: 'active', standard_version: 'b'.repeat(64), standard_outdated: true }),
+      tpl(2, { form: 'da2', locale: 'default', status: 'active', standard_version: 'unknown' }),
+      tpl(3, { form: 'da3', locale: 'default', status: 'active' }),
+    ]
+    render({ locale: 'en', initialSelectedKey: 'da1' })
+    await screen.findByTestId('official-forms-current')
+    expect(await screen.findByTestId('official-form-copy-new-standard')).toHaveTextContent('Copy the new standard')
+    expect(screen.getByTestId('official-form-new-standard-note')).toHaveTextContent(
+      'Until you activate the new draft, printing uses the standard layout.',
+    )
+    // The line is muted text: the design system forbids the faint ink for readable text.
+    expect(screen.getByTestId('official-form-new-standard-note')).toHaveClass('lf-muted')
+    expect(screen.getByTestId('official-form-new-standard-note')).not.toHaveClass('lf-faint')
+    // The button names the line, so a screen reader reads it with the button.
+    expect(screen.getByTestId('official-form-copy-new-standard')).toHaveAttribute(
+      'aria-describedby',
+      'official-form-new-standard-note',
+    )
+    // The standard of the copy of the second form is not known: the same button and the same line.
+    const list = (await screen.findAllByRole('table'))[0]
+    fireEvent.click(within(list).getByText('DA-2'))
+    await waitFor(() => expect(screen.getByTestId('official-form-copy-new-standard')).toBeInTheDocument())
+    expect(screen.getByTestId('official-form-new-standard-note')).toBeInTheDocument()
+    // The copy of the third form is up to date: neither the button nor the line.
+    fireEvent.click(within(list).getByText('DA-3'))
+    await waitFor(() => expect(screen.queryByTestId('official-form-copy-new-standard')).toBeNull())
+    expect(screen.queryByTestId('official-form-new-standard-note')).toBeNull()
+  })
+
+  it('offers no button for a form the platform prints itself', async () => {
+    rows = [tpl(1, { form: 'hr_timesheet', locale: 'default', status: 'active', standard_version: 'b'.repeat(64), standard_outdated: true })]
+    render({ locale: 'en', initialSelectedKey: 'hr_timesheet' })
+    await screen.findByTestId('official-forms-current')
+    expect(screen.queryByTestId('official-form-copy-new-standard')).toBeNull()
+  })
+})
+
+describe('Q2 the one click (REQ-944)', () => {
+  it('copies the standard in the locale of the outdated copy and then retires that copy; nothing is activated', async () => {
+    rows = [tpl(1, { form: 'da1', locale: 'ru', status: 'active', standard_version: 'b'.repeat(64), standard_outdated: true })]
+    let release: (() => void) | null = null
+    const gate = new Promise<Response>((resolve) => {
+      release = () => resolve(json(201, tpl(9, { form: 'da1', locale: 'ru', status: 'draft', version_no: 9 })))
+    })
+    postRoute = (url) => (url.includes('/defaults/') ? gate : json(200, { ...tpl(1, { status: 'retired', reason_code: 'back_to_standard' }) }))
+    render({ locale: 'ru', initialSelectedKey: 'da1' })
+    await screen.findByTestId('official-forms-current')
+    const button = await screen.findByTestId('official-form-copy-new-standard')
+    expect(button).toHaveTextContent('Скопировать новый стандарт')
+    fireEvent.click(button)
+    // One flight: the button is disabled while the call runs.
+    await waitFor(() => expect(screen.getByTestId('official-form-copy-new-standard')).toBeDisabled())
+    release!()
+    await waitFor(() => expect(posts()).toHaveLength(2))
+    expect(posts()[0].url).toMatch(/defaults\/da1\/copy$/)
+    expect(posts()[0].body).toEqual({ locale: 'ru' })
+    expect(posts()[1].url).toContain(`/official-form-templates/${ID(1)}/retire`)
+    expect(posts()[1].body).toEqual({ reason_code: 'back_to_standard' })
+    // Nothing is activated: the new row stays a draft.
+    expect(posts().some((c) => c.url.includes('/activate'))).toBe(false)
+  })
+
+  it('the new draft stands and is selected after the two calls', async () => {
+    rows = [tpl(1, { form: 'da1', locale: 'default', status: 'active', standard_version: 'b'.repeat(64), standard_outdated: true })]
+    postRoute = (url) => {
+      if (url.includes('/defaults/')) {
+        const draft = tpl(9, { form: 'da1', locale: 'default', status: 'draft', version_no: 9 })
+        rows = [...rows, draft]
+        return json(201, draft)
+      }
+      return json(200, { ...tpl(1, { status: 'retired', reason_code: 'back_to_standard' }) })
+    }
+    render({ locale: 'en', initialSelectedKey: 'da1' })
+    await screen.findByTestId('official-forms-current')
+    fireEvent.click(await screen.findByTestId('official-form-copy-new-standard'))
+    await waitFor(() => expect(posts()).toHaveLength(2))
+    const versions = tableOf(/Actions/)
+    const draftRow = await waitFor(() => {
+      const row = within(versions).getAllByRole('row').find((r) => /v9/.test(r.textContent ?? ''))
+      expect(row).toBeTruthy()
+      return row!
+    })
+    // The new draft is the selected row of the version history.
+    await waitFor(() => expect(draftRow).toHaveAttribute('aria-current', 'true'))
+    expect(draftRow).toHaveTextContent('Draft')
+  })
+
+  it('a retire that fails keeps the new draft, leaves the old copy alone and says so in one line', async () => {
+    rows = [tpl(1, { form: 'da1', locale: 'default', status: 'active', standard_version: 'b'.repeat(64), standard_outdated: true })]
+    postRoute = (url) => {
+      if (url.includes('/defaults/')) {
+        const draft = tpl(9, { form: 'da1', locale: 'default', status: 'draft', version_no: 9 })
+        rows = [...rows, draft]
+        return json(201, draft)
+      }
+      return json(409, { status: 409, detail: 'template is already retired' })
+    }
+    render({ locale: 'en', initialSelectedKey: 'da1' })
+    await screen.findByTestId('official-forms-current')
+    fireEvent.click(await screen.findByTestId('official-form-copy-new-standard'))
+    await waitFor(() =>
+      expect(screen.getByTestId('official-form-new-standard-error')).toHaveTextContent(
+        'The new draft was created, but your old copy could not be retired. Retire it by hand.',
+      ),
+    )
+    // The refusal of the write is a danger banner in a live region: a screen reader is told.
+    const alert = screen.getAllByTestId('banner').find((b) => b.getAttribute('data-tone') === 'danger')
+    expect(alert).toHaveAttribute('role', 'alert')
+    // The line of the print stays: the print still uses the standard layout.
+    expect(screen.getByTestId('official-form-new-standard-note')).toHaveTextContent(
+      'Until you activate the new draft, printing uses the standard layout.',
+    )
+    // Two calls only: the screen neither copies again nor undoes anything.
+    expect(posts()).toHaveLength(2)
+    expect(posts().filter((c) => c.url.includes('/defaults/'))).toHaveLength(1)
+    const versions = tableOf(/Actions/)
+    const oldRow = within(versions).getAllByRole('row').find((r) => /v1/.test(r.textContent ?? ''))!
+    // The old copy is untouched: it is still the active one.
+    expect(oldRow).toHaveTextContent('Active')
+    const draftRow = within(versions).getAllByRole('row').find((r) => /v9/.test(r.textContent ?? ''))!
+    expect(draftRow).toHaveTextContent('Draft')
+  })
+
+  it('a copy that fails writes nothing, retires nothing and shows the mapped refusal', async () => {
+    rows = [tpl(1, { form: 'da1', locale: 'default', status: 'active', standard_version: 'b'.repeat(64), standard_outdated: true })]
+    postRoute = (url) => (url.includes('/defaults/') ? json(403, { status: 403, detail: 'forbidden' }) : json(200, {}))
+    render({ locale: 'en', initialSelectedKey: 'da1' })
+    await screen.findByTestId('official-forms-current')
+    fireEvent.click(await screen.findByTestId('official-form-copy-new-standard'))
+    await waitFor(() =>
+      expect(screen.getByTestId('official-form-new-standard-error')).toHaveTextContent(
+        'You are not allowed to change official form templates.',
+      ),
+    )
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0].url).toMatch(/defaults\/da1\/copy$/)
+  })
+
+  it('the current copy is a draft: the same two calls, and the draft is retired', async () => {
+    rows = [tpl(1, { form: 'da1', locale: 'default', status: 'draft', standard_version: 'b'.repeat(64), standard_outdated: true })]
+    postRoute = (url) =>
+      url.includes('/defaults/')
+        ? json(201, tpl(9, { form: 'da1', locale: 'default', status: 'draft', version_no: 9 }))
+        : json(200, { ...tpl(1, { status: 'retired', reason_code: 'back_to_standard' }) })
+    render({ locale: 'en', initialSelectedKey: 'da1' })
+    await screen.findByTestId('official-forms-current')
+    fireEvent.click(await screen.findByTestId('official-form-copy-new-standard'))
+    await waitFor(() => expect(posts()).toHaveLength(2))
+    expect(posts()[0].body).toEqual({ locale: 'default' })
+    expect(posts()[1].url).toContain(`/official-form-templates/${ID(1)}/retire`)
+    expect(posts()[1].body).toEqual({ reason_code: 'back_to_standard' })
+  })
+})
+
+describe('Q3 the texts of the new standard (REQ-944)', () => {
+  it.each(['en', 'ru', 'kk'] as const)('has the three texts in %s', (locale) => {
+    const m = officialFormsMessages[locale]
+    for (const id of NEW_STANDARD_IDS) expect(m[id]).toBeTruthy()
+    expect(m['officialForms.standard.copyNew']).not.toBe(m['officialForms.standard.printBetween'])
+  })
+
+  it('the Kazakh text is not the Russian one', () => {
+    for (const id of NEW_STANDARD_IDS) {
+      expect(officialFormsMessages.kk[id]).not.toBe(officialFormsMessages.ru[id])
+      expect(officialFormsMessages.ru[id]).not.toBe(officialFormsMessages.en[id])
+    }
+  })
+
+  it('the button and the line carry the text of the language of the screen', async () => {
+    rows = [tpl(1, { form: 'da1', locale: 'kk', status: 'active', standard_version: 'b'.repeat(64), standard_outdated: true })]
+    render({ locale: 'kk', initialSelectedKey: 'da1' })
+    await screen.findByTestId('official-forms-current')
+    const m = officialFormsMessages.kk
+    expect(await screen.findByTestId('official-form-copy-new-standard')).toHaveTextContent(m['officialForms.standard.copyNew'])
+    expect(screen.getByTestId('official-form-new-standard-note')).toHaveTextContent(m['officialForms.standard.printBetween'])
   })
 })

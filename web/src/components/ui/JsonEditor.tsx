@@ -7,6 +7,7 @@
  */
 
 import React from 'react'
+import { useUiMessages } from './uiMessages'
 
 export interface JsonEditorProps {
   value: string
@@ -32,6 +33,9 @@ export function JsonEditor(props: JsonEditorProps): React.ReactElement {
   const { value, onChange, label, height = 200, readOnly = false } = props
 
   const isValid = isValidJson(value)
+  // The text of the refusal of a malformed value (T-5194) comes from the catalogue of the shared
+  // components, so a Russian or a Kazakh screen shows it in its own language.
+  const m = useUiMessages()
 
   const handleChange = (event: React.ChangeEvent<HTMLTextAreaElement>): void => {
     const nextValue = event.target.value
@@ -83,7 +87,7 @@ export function JsonEditor(props: JsonEditorProps): React.ReactElement {
           data-testid="json-editor-error"
           style={{ color: 'var(--color-error-dark)', fontSize: 'var(--text-sm)', margin: 'var(--space-1) 0 0' }}
         >
-          Invalid JSON
+          {m.invalidJson}
         </p>
       )}
     </div>

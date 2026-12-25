@@ -1,3 +1,4 @@
+GET /modules/mes_core/batches/:batch_id/report MesBatchReportRead
 GET /modules/mes_core/batches/:batch_id/samples MesQcRead
 GET /modules/mes_core/recipes MesRecipeRead
 GET /modules/mes_core/recipes/:id MesRecipeRead

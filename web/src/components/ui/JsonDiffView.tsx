@@ -1,3 +1,6 @@
+import { useUiMessages } from './uiMessages'
+import { useGlossary } from '@/i18n/glossary'
+
 function formatValue(value: unknown): string {
   if (value === null) return 'null'
   if (value === undefined) return '—'
@@ -17,9 +20,13 @@ export function JsonDiffView(props: {
   const before = props.before ?? {}
   const after = props.after ?? {}
   const keys = Array.from(new Set([...Object.keys(before), ...Object.keys(after)])).sort()
+  // The texts of the view (T-5194): the columns and the empty state from the catalogue of the
+  // shared components, the header of the column of fields from the glossary.
+  const m = useUiMessages()
+  const g = useGlossary()
 
   if (keys.length === 0) {
-    return <div style={{ color: 'var(--text-secondary)', fontSize: '.85rem' }}>No structured field changes for this entry.</div>
+    return <div style={{ color: 'var(--text-secondary)', fontSize: '.85rem' }}>{m.diffNoChanges}</div>
   }
 
   return (
@@ -27,9 +34,9 @@ export function JsonDiffView(props: {
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.82rem' }}>
         <thead>
           <tr style={{ textAlign: 'left', background: 'var(--surface-page)' }}>
-            <th style={{ padding: '.4rem .5rem', borderBottom: '1px solid var(--border-default)' }}>Field</th>
-            <th style={{ padding: '.4rem .5rem', borderBottom: '1px solid var(--border-default)' }}>Before</th>
-            <th style={{ padding: '.4rem .5rem', borderBottom: '1px solid var(--border-default)' }}>After</th>
+            <th style={{ padding: '.4rem .5rem', borderBottom: '1px solid var(--border-default)' }}>{g['common.field']}</th>
+            <th style={{ padding: '.4rem .5rem', borderBottom: '1px solid var(--border-default)' }}>{m.diffOld}</th>
+            <th style={{ padding: '.4rem .5rem', borderBottom: '1px solid var(--border-default)' }}>{m.diffNew}</th>
           </tr>
         </thead>
         <tbody>

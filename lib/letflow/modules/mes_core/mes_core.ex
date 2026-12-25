@@ -50,6 +50,10 @@ defmodule Letflow.Modules.MesCore do
   `GET /trace/forward/:lot_id` (`Letflow.Modules.MesCore.Trace`), with the permission `MesTraceRead` (no
   `role_grants`; the read also needs `StockRead`). No screen, no write, no migration.
 
+  M8 part 1 (REQ-933, version 0.13.0): one read route, `GET /batches/:batch_id/report`, over
+  `Letflow.Modules.MesCore.BatchReport.read/2`, with the permission `MesBatchReportRead` (no `role_grants`).
+  No screen, no write, no migration.
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -77,7 +81,8 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.12.0",
+    version: "0.13.0",
+    # 0.13.0 (REQ-933, MES M8) adds MesBatchReportRead and the batch report route (class A: no type change).
     # 0.12.0 (REQ-932, MES M7) adds MesTraceRead and the two lot trace routes (class A: no type change).
     # 0.11.0 (REQ-931 part 2, MES M6) adds the decide route (MesQcManage and CatalogLotQuality; class A: no type change).
     # 0.10.0 (REQ-931 part 1, MES M6) adds MesQcRead, MesQcManage and the QC sample and result routes (class A: no type change).
@@ -97,7 +102,8 @@ defmodule Letflow.Modules.MesCore do
       :MesBatchPost,
       :MesQcRead,
       :MesQcManage,
-      :MesTraceRead
+      :MesTraceRead,
+      :MesBatchReportRead
     ],
     role_grants: %{},
     required_roles: [],
@@ -124,7 +130,8 @@ defmodule Letflow.Modules.MesCore do
       {"POST", "/samples/:sample_id/decide", :MesQcManage},
       {"GET", "/samples/:sample_id", :MesQcRead},
       {"GET", "/trace/backward/:lot_id", :MesTraceRead},
-      {"GET", "/trace/forward/:lot_id", :MesTraceRead}
+      {"GET", "/trace/forward/:lot_id", :MesTraceRead},
+      {"GET", "/batches/:batch_id/report", :MesBatchReportRead}
     ],
     manages_entity_types: [
       "mes_recipe",
