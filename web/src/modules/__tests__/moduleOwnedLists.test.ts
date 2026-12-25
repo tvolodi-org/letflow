@@ -53,7 +53,7 @@ describe('a module declares its own menu words, permission words and print forms
   })
 
   it('its forms are listed as one group, at the place its order gives', () => {
-    expect([...new Set(OFFICIAL_TEMPLATE_FORMS.map((f) => f.module))]).toEqual(['assets', 'stock', 'fixture_mod', 'hr'])
+    expect([...new Set(OFFICIAL_TEMPLATE_FORMS.map((f) => f.module))]).toEqual(['assets', 'stock', 'fixture_mod', 'hr', 'mes_core'])
     expect(OFFICIAL_TEMPLATE_FORMS.filter((f) => f.module === 'fixture_mod').map((f) => f.id)).toEqual(['fx1', 'fx2'])
   })
 
