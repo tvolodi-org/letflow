@@ -353,7 +353,8 @@ through an amendment of 0033". This amendment re-opens the ISS-0679 addendum for
   DejaVu changes, SHA-256 `7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93`), which
   allows embedding and redistribution. It ships next to the font.
 - The limits of the layout schema and renderer: 200 blocks, 500 characters per literal, 12 columns,
-  1000 rows per table.
+  1000 rows per table (the block and literal limits are raised on 2026-12-25 for the labour
+  contract: 400 blocks and 2000 characters per literal; see the amendment of 2026-12-25 below).
 
 **What does not change.** `lib/letflow/modules/exam/certificate_document.ex` keeps the `pdf` library and
 its Latin-1 path; §2 of this record stands, and the `"?"` fallback of ISS-0679 remains for that
@@ -386,3 +387,23 @@ Date: 2026-10-25. Agent: REVIEWER. Verdict: **PASS** (verbatim reasons from the 
    caps resource use.
 4. Non-blocking points (the trigger basis, the ecosystem re-check, the whole-font size trade-off and
    `@external_resource`) are addressed in the paragraph above this block.
+
+## Amendment (2026-12-25, REQ-960 / GH #6091) — the limits of the layout schema and renderer
+
+The labour contract of the owner's reference contract (REQ-960, slice 1) is 190 clauses in eleven
+sections: the layout of that form (the file `hr_contract.json` of the print forms) holds more than 200 blocks (**400** is the new cap) and its longest
+clause is **1171 characters**. The two limits of `Letflow.Documents.PrintLayout` that the form
+crosses are therefore raised:
+
+- the blocks of one layout: 200 -> **400**;
+- the characters of one literal: 500 -> **2000**.
+
+The other limits do not change: 12 columns and 1000 rows per table. The literals of the header
+cells of a table keep their own limit of 500 characters (the `header_cells` check of the
+validator). The limits stay module attributes enforced by the validator and by the renderer, and
+they stay far below the memory a renderer may use.
+
+**What does not change.** The font path of the amendment of 2026-10-25, the `pdf` library of
+`lib/letflow/modules/exam/certificate_document.ex` and §2 of this record stand. The print of the
+labour contract is the platform's own layout and the copy a tenant may keep; neither of them
+changes the renderer.
