@@ -16,6 +16,11 @@
  * a read of the address bar taken right after the filters were seen can still read the OLD location. Every
  * assertion about the address bar therefore waits for what it asserts (it is inside the same waitFor as the
  * filters, or in a waitFor of its own).
+ *
+ * The same holds for the CLICK that comes next: the direction of a click is read from the sort state of the
+ * header that owns the clicked handler, and that state is COMMITTED with the DOM. A click taken after the
+ * render but before the commit still reaches the previous header, so a click waits for the header's own
+ * committed state (its aria-sort) before it is fired.
  */
 
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
@@ -275,7 +280,15 @@ describe('SR-12 — the sortable column headers of the Tenants screen', () => {
     renderTenantsPage()
 
     fireEvent.click(within(header('slug')).getByRole('button'))
-    await waitFor(() => expect(lastFilters().direction).toBe('asc'), WAIT)
+    // The SECOND click must reach the COMMITTED header: the direction of the next click is read from
+    // the sort state of the header that owns the clicked handler, and that state is committed with the
+    // DOM. The filters of the read only prove that the screen RENDERED with the new sort, so a click
+    // taken right after them can still reach the previous header and send 'asc' again. The header's own
+    // aria-sort changes only when the state is COMMITTED, so the wait looks at that.
+    await waitFor(() => {
+      expect(lastFilters().direction).toBe('asc')
+      expect(header('slug')).toHaveAttribute('aria-sort', 'ascending')
+    }, WAIT)
 
     fireEvent.click(within(header('slug')).getByRole('button'))
     await waitFor(() => {
