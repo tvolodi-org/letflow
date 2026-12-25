@@ -14,11 +14,13 @@ import { expect, test, type APIRequestContext, type Browser, type BrowserContext
 import { ActorRegistry, type ActorSession } from './actors'
 import { extractFirst, findMail, mailpitReachable, type FetchLike } from './mailpit'
 import {
+  answerIsLimit,
   bareMessage,
   expectedStatus,
   previousMonthVars,
   failureLine,
   HarnessError,
+  HARNESS_PREFIX,
   isReadableRefusal,
   isSecretName,
   jsonVerdict,
@@ -522,14 +524,27 @@ async function apiStep(session: Session | undefined, req: APIRequestContext, ste
   const res = await req.fetch(new URL(call.path, base).toString(), { method: call.api, headers, data: call.body ?? undefined })
   const want = expectedStatus(step)
   const answer = await res.text()
-  if (res.status() !== want) {
-    throw new StepFailure(`do ${call.api} ${call.path}`, `status ${want}`, `status ${res.status()} ${answer.slice(0, 160)}`)
-  }
   let json: unknown
   try {
     json = JSON.parse(answer)
   } catch {
     json = undefined
+  }
+  if (res.status() !== want) {
+    // T-5252: the RECORDED LIMIT of the environment of this step: the answer that means "this walk
+    // cannot be performed here" (the setting of the environment is off, so the route refuses with the
+    // code the limit names). The product answered CORRECTLY, so this is a fault of the ENVIRONMENT
+    // and not a red of the product: the walk stops with a HARNESS fault, and the leg of the night
+    // opens no p1 task for the file (T-4986: a fault of the environment never opens a task per
+    // file). The limit names the code of the answer, so an answer with another code stays a red.
+    const detail = (json as { detail?: unknown } | undefined)?.detail
+    if (answerIsLimit(step.limit, res.status(), detail)) {
+      const code = typeof detail === 'string' ? detail : ''
+      throw new HarnessError(
+        `the environment refuses this step: ${step.limit?.because} (the answer was ${res.status()} ${code})`.trim(),
+      )
+    }
+    throw new StepFailure(`do ${call.api} ${call.path}`, `status ${want}`, `status ${res.status()} ${answer.slice(0, 160)}`)
   }
   // T-4507: what the answer must HOLD, not only the status it carries. A path that names a list item by its key
   // (never by its position) and a missing one fails the step with a line that names it.
@@ -784,7 +799,15 @@ export async function playScenario(
   }
   if (first) {
     const text = redact(first, secrets)
-    throw firstHarness ? new HarnessError(text) : new Error(text)
+    // T-5252: a harness error is thrown as a PLAIN Error whose message carries the prefix
+    // `HARNESS: `. Playwright renders a thrown error as `<name>: <message>`
+    // (playwright/lib/worker/workerProcessEntry.js: `message: name + e.message`), so a
+    // `HarnessError` renders as "HarnessError: HARNESS: ..." -- a line the leg of the night does
+    // NOT read (it reads the first line of the error-context.md that starts with "Error:" or with
+    // "HARNESS:"), and a fault of the environment falls back to FAIL (a red of the product). A plain
+    // Error renders as "Error: HARNESS: ...", and the leg reads the prefix: the class is HARNESS
+    // (T-4986: a fault of the environment never opens a task per file).
+    throw firstHarness ? new Error(`${HARNESS_PREFIX}${text}`) : new Error(text)
   }
 }
 
