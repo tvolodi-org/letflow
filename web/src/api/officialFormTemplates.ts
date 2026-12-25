@@ -24,6 +24,12 @@ export interface OfficialFormTemplateMeta {
   reason_code: string | null
   inserted_at: string
   updated_at: string
+  /** The standard the copy was made from (REQ-944): 'unknown', or the 64-hex SHA-256 of the
+   *  starter of the form as shipped. The tenant never supplies it. */
+  standard_version: string
+  /** True when the stored standard is known and differs from the standard as shipped today;
+   *  false for 'unknown' (the platform cannot tell whether the standard moved). */
+  standard_outdated: boolean
 }
 
 /** One refusal of the template check. Only closed-list names, never company text. */
