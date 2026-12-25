@@ -312,7 +312,7 @@ defmodule Letflow.Routers.Documents do
   # ── /official-form-templates (T-2003, decision 0089 S4b) ───────────────────
 
   @template_meta_keys ~w(id form_id locale version_no status byte_size sha256 rollback_of
-                         created_by activated_by activated_at retired_at reason_code inserted_at
+                         standard_version created_by activated_by activated_at retired_at reason_code inserted_at
                          updated_at)a
   @docx_type "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -513,6 +513,13 @@ defmodule Letflow.Routers.Documents do
       :form_id -> {"form", Map.get(row, :form_id)}
       key -> {Atom.to_string(key), Map.get(row, key)}
     end)
+    |> Map.put(
+      "standard_outdated",
+      OFT.standard_outdated?(
+        Map.get(row, :form_id),
+        Map.get(row, :standard_version)
+      )
+    )
   end
 
   defp render_template_full(row),

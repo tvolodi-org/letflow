@@ -9,7 +9,7 @@
  * ru as DD-MM-YYYY.
  * Every record made here carries E2E_RUN_TAG so reruns on one tenant do not collide.
  */
-import { addStockLine, headerNumber, saveDocument, issueDocument, issueOrPostDocument, claimAndComplete } from './support/gateB'
+import { addStockLine, headerNumber, saveDocument, issueDocument, issueOrPostDocument, claimAndComplete, fillDateTime } from './support/gateB'
 import * as fs from 'node:fs'
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { assertNoUuid } from './support/noUuid'
@@ -111,8 +111,10 @@ test('G1 S1 count order', async () => {
   const form = page.getByTestId('count-order-form')
   await expect(form).toBeVisible()
   await choose(form.getByLabel('Org unit'), 'Warehouse')
-  await form.getByLabel('Planned start').fill(localDateTime(1))
-  await form.getByLabel('Planned end').fill(localDateTime(3))
+  // The planned start and the planned end are the shared date-time field: one label, two boxes (the day and the
+  // time). `getByLabel('Planned start')` alone matches both of them (strict mode), so the helper fills them.
+  await fillDateTime(form, 'Planned start', localDateTime(1))
+  await fillDateTime(form, 'Planned end', localDateTime(3))
   // the chair must have a user account (chair_without_user): the seed links the storekeeper Saule Zhumabek to the sign-in user;
   // the first option of the list is an employee without an account, so never take it blindly
   await choose(form.getByLabel('Chair of the commission'), process.env.E2E_COUNT_CHAIR ?? 'Saule Zhumabek')

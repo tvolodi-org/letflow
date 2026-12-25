@@ -47,8 +47,9 @@ import HrRegistersPage from './HrRegistersPage'
 import { DISMISSAL_TYPES } from './hrDismissal.api'
 import { HR_ACCESS, HR_ORDERS_SIGN_READ } from './hrPermissions'
 
-/** The tabs of the employee card that the address may name (T-4750). */
-const CARD_TABS = ['card', 'history', 'documents', 'leave', 'dismissal'] as const
+/** The tabs of the employee card that the address may name (T-4750; REQ-941 part 4, SR-21: the tab
+ *  `contract` names the labour contract form of the card). */
+const CARD_TABS = ['card', 'history', 'documents', 'leave', 'dismissal', 'contract'] as const
 
 /** The order of the route: its id is the record id of the order. The register opens it in its detail pane. */
 function HrOrderRoute(): ReactElement {

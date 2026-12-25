@@ -52,14 +52,13 @@ const TOKEN = {
 const USER = { id: 'u-1', username: 'u-1', display_name: 'Owner', email: 'o@example.com', status: 'active', auth_source: 'internal' }
 
 function stubNetwork(items: unknown[]) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      const path = String(url).split('?')[0]
-      const body = path.endsWith('/identity/tokens') ? { items } : { items: [USER], next_cursor: null, count: 1 }
-      return { ok: true, status: 200, statusText: 'OK', json: async () => body, text: async () => JSON.stringify(body), headers: { get: () => null } }
-    }),
-  )
+  const fetchMock = vi.fn(async (url: string) => {
+    const path = String(url).split('?')[0]
+    const body = path.endsWith('/identity/tokens') ? { items } : { items: [USER], next_cursor: null, count: 1 }
+    return { ok: true, status: 200, statusText: 'OK', json: async () => body, text: async () => JSON.stringify(body), headers: { get: () => null } }
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
 }
 
 function renderPage() {
@@ -149,5 +148,65 @@ describe('T-2187 TokensPage language', () => {
     ]) {
       expect(src, lit).not.toContain(lit)
     }
+  })
+})
+
+describe('AC1 the expiry in the shared date-time field (GUI audit F23, rule 10)', () => {
+  /** The body the page sent to the tokens route. */
+  const posted = (calls: unknown[][]): Record<string, unknown> | undefined => {
+    const call = calls.find(
+      ([url, init]) => String(url).includes('/identity/tokens') && (init as { method?: string } | undefined)?.method === 'POST',
+    )
+    return call ? (JSON.parse(String((call[1] as { body: string }).body)) as Record<string, unknown>) : undefined
+  }
+  /** The two halves of the shared date-time field. */
+  const halves = async (label: string) => {
+    const group = await screen.findByRole('group', { name: label })
+    const inputs = group.querySelectorAll('input')
+    return [inputs[0] as HTMLInputElement, inputs[1] as HTMLInputElement] as const
+  }
+  async function openIssue(m: typeof tokensMessages.en) {
+    const fetchMock = stubNetwork([TOKEN])
+    renderPage()
+    await waitFor(() => expect(screen.getAllByTestId('datatable-row')).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: m.issueAction }))
+    const userSelect = document.querySelector('select') as HTMLSelectElement
+    fireEvent.change(userSelect, { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByPlaceholderText(m.rolesPlaceholder), { target: { value: 'SOME_ROLE' } })
+    return fetchMock
+  }
+
+  it('ru: the expiry is typed in DD-MM-YYYY and the moment sent is ISO-like', async () => {
+    const m = tokensMessages.ru
+    useUiLocaleStore.getState().setLocale('ru')
+    const fetchMock = await openIssue(m)
+    const [date, time] = await halves(m.expiryDate)
+    expect(date).toHaveAttribute('placeholder', 'ДД-ММ-ГГГГ')
+    fireEvent.change(date, { target: { value: '03-11-2026' } })
+    fireEvent.change(time, { target: { value: '18:30' } })
+    expect(date.value).toBe('03-11-2026')
+    fireEvent.click(screen.getByRole('button', { name: m.issueSubmit }))
+    await waitFor(() => expect(posted(fetchMock.mock.calls)).toBeDefined())
+    expect(posted(fetchMock.mock.calls)!['expires_at']).toBe('2026-11-03T18:30')
+  })
+
+  it('the expiry is optional: an empty expiry is not sent at all', async () => {
+    const m = tokensMessages.en
+    useUiLocaleStore.getState().setLocale('en')
+    const fetchMock = await openIssue(m)
+    fireEvent.click(screen.getByRole('button', { name: m.issueSubmit }))
+    await waitFor(() => expect(posted(fetchMock.mock.calls)).toBeDefined())
+    expect(posted(fetchMock.mock.calls)).not.toHaveProperty('expires_at')
+  })
+
+  it('a half-typed expiry names the field and blocks the issue', async () => {
+    const m = tokensMessages.en
+    useUiLocaleStore.getState().setLocale('en')
+    const fetchMock = await openIssue(m)
+    const [date] = await halves(m.expiryDate)
+    fireEvent.change(date, { target: { value: '2026-11-03' } })
+    expect(await screen.findByText('Expiry date: the date and the time are both needed')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: m.issueSubmit })).toBeDisabled()
+    expect(posted(fetchMock.mock.calls)).toBeUndefined()
   })
 })
