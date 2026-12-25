@@ -109,4 +109,14 @@ describe('T-5193 the apply gate of the pack update speaks the UI language', () =
       'Update blocked — process_definition adapted-proc still needs a decision.',
     )
   })
+
+  it('en: the plural of the unresolved hint is the English plural', () => {
+    // The component picks the key by the count, so the English plural needs a case of its own:
+    // the ru and kk texts are number-neutral and cannot tell the two keys apart.
+    renderGate('en', 2, false)
+
+    expect(screen.getByTestId('update-apply-unresolved-hint')).toHaveTextContent(
+      '2 artefacts still need a decision before this update can be applied.',
+    )
+  })
 })
