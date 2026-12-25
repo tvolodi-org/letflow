@@ -9,6 +9,9 @@ import { auditApi, type AuditEntry, type AuditLogFilters } from '@/api/audit'
 import type { CursorPage } from '@/types/api'
 import { JsonDiffView } from '@/components/ui/JsonDiffView'
 import { DateField } from '@/components/ui/DateField'
+import { Field } from '@/components/ui/Field'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Select } from '@/components/ui/Select'
 import { P, useAccess, AccessPending } from '@/auth/access'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Button } from '@/components/ui/Button'
@@ -16,6 +19,7 @@ import { PaginationControls } from '@/components/ui/PaginationControls'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
 import { formatDateTime } from '@/i18n/format'
+import { useGlossary } from '@/i18n/glossary'
 import { useTenantSettings } from '@/hooks/useTenantSettings'
 import { auditFromInstant, auditToInstant, auditZone } from './auditRange'
 
@@ -50,8 +54,6 @@ const OBJECT_TYPES = [
   'document', 'ledger_entry', 'user', 'group', 'group_member', 'role_binding', 'token', 'task', 'instance', 'definition',
 ] as const
 
-const inputStyle = { padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' } as const
-
 export default function AuditLogPage() {
   return (
     <AuditIntlProvider>
@@ -65,6 +67,7 @@ function AuditLogPageInner() {
   const adminKeys = useTenantScopedQueryKeys().admin
   const access = useAccess()
   const isAllowed = access.can(P.AuditRead)
+  const glossary = useGlossary()
 
   const [actor, setActor] = useState('')
   const [resourceType, setResourceType] = useState('')
@@ -179,65 +182,61 @@ function AuditLogPageInner() {
         <div role="alert" style={{ marginBottom: '1rem', color: 'var(--danger)' }}>{intl.formatMessage({ id: 'audit.export.failed' })}</div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '.65rem', marginBottom: '1rem' }}>
-        <select
-          aria-label={intl.formatMessage({ id: 'audit.filter.user' })}
-          value={actor}
-          onChange={(e) => { setActor(e.target.value); setCursorStack([]) }}
-          style={inputStyle}
-        >
-          <option value="">{intl.formatMessage({ id: 'audit.filter.anyUser' })}</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>{u.display_name || u.username}</option>
-          ))}
-        </select>
-        <select
-          aria-label={intl.formatMessage({ id: 'audit.filter.type' })}
-          value={resourceType}
-          onChange={(e) => { setResourceType(e.target.value); setCursorStack([]) }}
-          style={inputStyle}
-        >
-          <option value="">{intl.formatMessage({ id: 'audit.filter.anyType' })}</option>
-          {OBJECT_TYPES.map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
-        <input
-          value={resourceId}
-          onChange={(e) => { setResourceId(e.target.value); setCursorStack([]) }}
-          placeholder={intl.formatMessage({ id: 'audit.filter.objectId' })}
-          aria-label={intl.formatMessage({ id: 'audit.filter.objectId' })}
-          style={inputStyle}
-        />
-        {/* The range of the log is two DAYS, typed in the shared date field: the person writes the day in the
-            format of the UI language (DD-MM-YYYY in ru and kk), not an ISO instant from memory (GUI audit F15).
-            The field gives the day back as ISO and says by itself what is wrong with a half-typed one. */}
-        <DateField
-          label={intl.formatMessage({ id: 'audit.filter.fromLabel' })}
-          value={from}
-          onChange={(v) => { setFrom(v); if (v !== '') setFromDay(v); setCursorStack([]) }}
-          onProblem={(p) => { setFromProblem(p); if (p === null) setFromDay('') }}
-          optional
-          data-testid="audit-filter-from"
-        />
-        <DateField
-          label={intl.formatMessage({ id: 'audit.filter.toLabel' })}
-          value={to}
-          onChange={(v) => { setTo(v); if (v !== '') setToDay(v); setCursorStack([]) }}
-          onProblem={(p) => { setToProblem(p); if (p === null) setToDay('') }}
-          error={!rangeOk ? intl.formatMessage({ id: 'audit.filter.rangeError' }) : undefined}
-          optional
-          data-testid="audit-filter-to"
-        />
-        <select
-          value={pageSize}
-          onChange={(e) => { setPageSize(Number(e.target.value)); setCursorStack([]) }}
-          style={inputStyle}
-        >
-          {[25, 50, 100].map((n) => (
-            <option key={n} value={n}>{intl.formatMessage({ id: 'audit.filter.pageSize' }, { n })}</option>
-          ))}
-        </select>
+      {/* The filters of the log stand in the shared toolbar: every one of them is a shared control with a
+          visible label, so the controls of the row share their top edge and stand at one height (the rule of
+          the shared filter bar, T-5111). The range of the log is two DAYS, typed in the shared date field: the
+          person writes the day in the format of the UI language (DD-MM-YYYY in ru and kk), not an ISO instant
+          from memory (GUI audit F15). The field gives the day back as ISO and says by itself what is wrong
+          with a half-typed one. */}
+      <div className="audit-filters" style={{ marginBottom: '1rem' }}>
+        <FilterBar>
+          <Select
+            label={intl.formatMessage({ id: 'audit.filter.user' })}
+            value={actor}
+            onChange={(v) => { setActor(v); setCursorStack([]) }}
+            options={users.map((u) => ({ value: u.id, label: u.display_name || u.username }))}
+            placeholder={intl.formatMessage({ id: 'audit.filter.anyUser' })}
+            width="s"
+          />
+          <Select
+            label={intl.formatMessage({ id: 'audit.filter.type' })}
+            value={resourceType}
+            onChange={(v) => { setResourceType(v); setCursorStack([]) }}
+            options={OBJECT_TYPES.map((t) => ({ value: t, label: t }))}
+            placeholder={intl.formatMessage({ id: 'audit.filter.anyType' })}
+            width="s"
+          />
+          <Field label={intl.formatMessage({ id: 'audit.filter.objectId' })} width="s">
+            <input
+              value={resourceId}
+              onChange={(e) => { setResourceId(e.target.value); setCursorStack([]) }}
+            />
+          </Field>
+          <DateField
+            label={intl.formatMessage({ id: 'audit.filter.fromLabel' })}
+            value={from}
+            onChange={(v) => { setFrom(v); if (v !== '') setFromDay(v); setCursorStack([]) }}
+            onProblem={(p) => { setFromProblem(p); if (p === null) setFromDay('') }}
+            optional
+            data-testid="audit-filter-from"
+          />
+          <DateField
+            label={intl.formatMessage({ id: 'audit.filter.toLabel' })}
+            value={to}
+            onChange={(v) => { setTo(v); if (v !== '') setToDay(v); setCursorStack([]) }}
+            onProblem={(p) => { setToProblem(p); if (p === null) setToDay('') }}
+            error={!rangeOk ? intl.formatMessage({ id: 'audit.filter.rangeError' }) : undefined}
+            optional
+            data-testid="audit-filter-to"
+          />
+          <Select
+            label={glossary['pager.itemsPerPage']}
+            value={String(pageSize)}
+            onChange={(v) => { setPageSize(Number(v)); setCursorStack([]) }}
+            options={[25, 50, 100].map((n) => ({ value: String(n), label: intl.formatMessage({ id: 'audit.filter.pageSize' }, { n }) }))}
+            width="s"
+          />
+        </FilterBar>
       </div>
 
       <QueryStateBoundary
