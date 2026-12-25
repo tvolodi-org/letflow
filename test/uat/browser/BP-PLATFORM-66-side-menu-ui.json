@@ -11,9 +11,12 @@
     {
       "id": "U1",
       "actor": "admin",
-      "says": "The administrator opens the shell: the side menu is drawn with its groups and their items.",
+      "says": "The administrator opens the shell: the side menu is drawn with its groups and their items. The entries of Company administration sit under five named groups (REQ-945) and a closed group draws no link of its entries, so the administrator opens the group of the entry he looks for.",
       "ui": [
         { "open": "/" },
+        { "expect_visible": "Reference data" },
+        { "click": "Reference data" },
+        { "click": "System" },
         { "expect_visible": "Dictionaries" },
         { "expect_visible": "Process metrics" },
         { "record_text": "the side menu of the shell" },
