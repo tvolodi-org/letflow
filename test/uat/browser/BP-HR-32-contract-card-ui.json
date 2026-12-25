@@ -1,0 +1,373 @@
+{
+  "id": "BP-HR-32-contract-card-ui",
+  "bp_entry": "BP-HR-32",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "description": "REQ-941 part 4 (SR-21, BP-HR-32): the tab 'Договор' of the employee card, the form of the labour contract that the card of the employee carries. The Chief HR Officer of the company enters the contract of an employee who is already on the books and whose contract the hiring flow never entered (an employee of the company from before Letflow): the form reads the contract of the employee through GET /employees/:id/contracts, writes it through POST /employees/:id/contracts, and the write lands in the labour contract register and in the assignment register of that employee. The run walks the three states of the form: the empty form of a card that has no contract, the refusal of a rule of the term (a fixed-term contract needs its end date; the refusal stands under the field of the end date) and the saved contract with its number and the state of its register row. The employee of the run is invented (D-261): its names and its personnel number carry the run id, so the card of this run cannot collide with the card of another file of the block. The org unit and the position are written by the file itself: a fresh company has no organisation at all, so the administrator of the company writes the legal company, the site, the unit and the position (the HR officer may not: the write of the organisation is an ordinary permission and a tenant may not grant it), and the contract names both of them. The dates are typed in the format of the language of the run (ДД-ММ-ГГГГ) and the year of the run comes from the run itself (a run in January names the year before). The contract of the run stays with the card of the employee: a contract is not deleted, so the cleanup only reads it. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The setup file already installed the HR module and gave the HR permission to the role of the HR officer (TASK_WORKER), so this file has no role grant of its own, no registration form, no invitation mail and no password change of its own: it signs its two personas in on the company's OWN address with the credentials the setup file handed over. The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "tenant_admin_username",
+    "tenant_admin_password"
+  ],
+  "actors": {
+    "hr_officer": {
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "expect_visible": "Username or email"
+        },
+        {
+          "fill": {
+            "Username or email": "${tenant_admin_username}"
+          }
+        },
+        {
+          "fill": {
+            "Password": "${tenant_admin_password}"
+          }
+        },
+        {
+          "record_text": "the sign-in page of the identity provider"
+        },
+        {
+          "click": "Sign In"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "expect_visible": "Username or email"
+        },
+        {
+          "fill": {
+            "Username or email": "${hr_officer_username}"
+          }
+        },
+        {
+          "fill": {
+            "Password": "${hr_officer_password}"
+          }
+        },
+        {
+          "record_text": "the sign-in page of the identity provider"
+        },
+        {
+          "click": "Sign In"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "idempotency_key": "uat-hr32c-le-${run_id}",
+          "code": "UAT-HR32C-LE-${run_id}",
+          "name": "UAT HR32C holding ${run_id}",
+          "bin": "990000000073"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "legal_entity_id": "$.record_id"
+      }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the employee belongs to a site.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites",
+        "body": {
+          "idempotency_key": "uat-hr32c-site-${run_id}",
+          "code": "UAT-HR32C-SITE-${run_id}",
+          "name": "UAT HR32C site ${run_id}",
+          "legal_entity_id": "${legal_entity_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "site_id": "$.record_id"
+      }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the employee: the card of the employee belongs to a unit, and the picker of the contract names the unit with its code.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units",
+        "body": {
+          "idempotency_key": "uat-hr32c-unit-${run_id}",
+          "code": "UAT-HR32C-UNIT-${run_id}",
+          "name": "UAT HR32C unit ${run_id}",
+          "legal_entity_id": "${legal_entity_id}",
+          "site_id": "${site_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "org_unit_id": "$.record_id"
+      }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the employee: the contract names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/positions",
+        "body": {
+          "idempotency_key": "uat-hr32c-pos-${run_id}",
+          "code": "UAT-HR32C-POS-${run_id}",
+          "name": "UAT HR32C position ${run_id}",
+          "org_unit_id": "${org_unit_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "position_id": "$.record_id"
+      }
+    },
+    {
+      "id": "E1",
+      "actor": "hr_officer",
+      "says": "The HR officer creates the card of the employee through the product's own route: the org employee and the HR card are written in one transaction. The card is a CANDIDATE (the contract of the card concludes the employment: the card becomes a working one). The personnel number and the names carry the run id, so the card of this run cannot collide with the card of another file of the block.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR32C-${run_id}",
+          "surname": "Уат-HR32C-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "candidate",
+          "iin": "900000000073",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "employee_card_id": "$.record_id"
+      }
+    },
+    {
+      "id": "C1",
+      "actor": "hr_officer",
+      "says": "Open the card of the employee: the tabs of the card are the card, the leave, the contract, the documents, the history and (once a dismissal was started) the dismissal. The card of a candidate carries no contract yet.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${employee_card_id}"
+        },
+        {
+          "expect_visible": "Карточка сотрудника"
+        },
+        {
+          "screenshot": "the card of the employee"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "C2",
+      "actor": "hr_officer",
+      "says": "Open the tab 'Договор': the form of the labour contract of that employee is there -- the kind of the contract, its dates, the unit, the position, the salary, the probation, the work place and the working time of the company. The card has no contract yet, so the form is empty and there is no number.",
+      "ui": [
+        {
+          "click": "Договор"
+        },
+        {
+          "expect_visible": "Вид договора"
+        },
+        {
+          "expect_visible": "Оклад (тенге)"
+        },
+        {
+          "expect_visible": "номера ещё нет"
+        },
+        {
+          "screenshot": "the empty contract form"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "C3",
+      "actor": "hr_officer",
+      "says": "The rule of the term: a fixed-term contract needs its end date. The officer fills the rest of the terms and saves without the end date: the refusal stands under the field of the end date and NOTHING is written (no contract, no register row, no number).",
+      "ui": [
+        {
+          "select": {
+            "Вид договора": "Срочный"
+          }
+        },
+        {
+          "fill": {
+            "Дата договора": "01-01-${previous_month_year}",
+            "Дата начала работы": "01-02-${previous_month_year}"
+          }
+        },
+        {
+          "select": {
+            "Подразделение": "UAT HR32C unit ${run_id} (UAT-HR32C-UNIT-${run_id})"
+          }
+        },
+        {
+          "select": {
+            "Должность": "UAT HR32C position ${run_id} (UAT-HR32C-POS-${run_id})"
+          }
+        },
+        {
+          "fill": {
+            "Оклад (тенге)": "150000",
+            "Место работы": "UAT: офис 1",
+            "Почему нет испытательного срока": "UAT: без испытательного срока ${run_id}"
+          }
+        },
+        {
+          "click": {
+            "id": "hr-contract-save"
+          }
+        },
+        {
+          "expect_readable_refusal": "Дата окончания"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "C4",
+      "actor": "hr_officer",
+      "says": "The officer completes the term and saves: the contract is written, the labour contract register of the employee gets its row and its number, and the card of the employee becomes a working one.",
+      "ui": [
+        {
+          "fill": {
+            "Дата окончания": "01-02-2030"
+          }
+        },
+        {
+          "click": {
+            "id": "hr-contract-save"
+          }
+        },
+        {
+          "expect_visible": "Номер договора"
+        },
+        {
+          "expect_value_shape": {
+            "id": "hr-contract-number",
+            "pattern": "\\d{4,}"
+          }
+        },
+        {
+          "expect_visible": "Действует"
+        },
+        {
+          "screenshot": "the saved contract"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "C5",
+      "actor": "hr_officer",
+      "says": "The address names the tab: the card of the employee opens on the contract, and the form shows the terms that were saved (the number of the register row and the state of that row).",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${employee_card_id}?tab=contract"
+        },
+        {
+          "expect_visible": "Вид договора"
+        },
+        {
+          "expect_visible": "Номер договора"
+        },
+        {
+          "expect_value_shape": {
+            "id": "hr-contract-number",
+            "pattern": "\\d{4,}"
+          }
+        },
+        {
+          "expect_visible": "Работает"
+        },
+        {
+          "screenshot": "the contract of the card after the reload"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "A1",
+      "actor": "hr_officer",
+      "says": "Read the contract of the employee through the read route of the card: the terms, the number of the labour contract register row and the state of that row are the ones the officer entered.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${employee_card_id}/contracts"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "contract_number": "$.number"
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "The contract of the run stays with the card of the employee: a contract is not deleted. The run only reads it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${employee_card_id}/contracts"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
   "id": "BP-HR-32",
   "area": "hr",
   "title": "Conclude a labour contract with probation",
-  "description": "The Chief HR Officer fills the contract form, approves it and prints it (H3). PARTLY BUILT (T-4433, H3 B1): the document kinds hr_hiring_application and hr_contract, the register hr_contract_register, the contract number series hr.contract (period none, bound at install) and the step-2 save rules exist; BUILT (T-4440, row B9): the contract form in the panel of the hiring (web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-32-contract-ui.json; the server writes the contract with the rules of B1 (lib/letflow/modules/hr/hiring.ex save_contract/4) through the completion route of the step, and the step is done with it. BUILT (T-4836, the gap analysis P-12): POST /api/v1/modules/hr/contracts/:id/approve approves the contract, allocates its number (series hr.contract) and posts one row to the contract register in one transaction (lib/letflow/modules/hr/hiring.ex); a contract stored as approved before the posting is posted by it; a second approval is 422 contract_already_approved. BUILT (T-4837, the gap analysis P-13): the approve button on the hiring panel (ContractApprove in web/src/modules/hr/HrHiringPage.tsx) shows once the contract step is done, calls the approve route and shows the number; the panel learns the contract id from the hiring itself (`contract_id` of GET /hirings, lib/letflow/modules/hr/hiring_process.ex), because the generic entity query hides every HR type; browser step U9a of test/uat/browser/BP-HR-32-contract-ui.json. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "description": "The Chief HR Officer fills the contract form, approves it and prints it (H3). PARTLY BUILT (T-4433, H3 B1): the document kinds hr_hiring_application and hr_contract, the register hr_contract_register, the contract number series hr.contract (period none, bound at install) and the step-2 save rules exist; BUILT (T-4440, row B9): the contract form in the panel of the hiring (web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-32-contract-ui.json; the server writes the contract with the rules of B1 (lib/letflow/modules/hr/hiring.ex save_contract/4) through the completion route of the step, and the step is done with it. BUILT (T-4836, the gap analysis P-12): POST /api/v1/modules/hr/contracts/:id/approve approves the contract, allocates its number (series hr.contract) and posts one row to the contract register in one transaction (lib/letflow/modules/hr/hiring.ex); a contract stored as approved before the posting is posted by it; a second approval is 422 contract_already_approved. BUILT (T-4837, the gap analysis P-13): the approve button on the hiring panel (ContractApprove in web/src/modules/hr/HrHiringPage.tsx) shows once the contract step is done, calls the approve route and shows the number; the panel learns the contract id from the hiring itself (`contract_id` of GET /hirings, lib/letflow/modules/hr/hiring_process.ex), because the generic entity query hides every HR type; browser step U9a of test/uat/browser/BP-HR-32-contract-ui.json. BUILT (REQ-941 part 4, SR-21): the labour contract form is on the CARD of the employee, in the tab 'Contract' (the address names it: admin/hr/employees/:id?tab=contract): the tab is mounted by web/src/modules/hr/HrEmployeeCardPage.tsx, the form is web/src/modules/hr/HrContractTab.tsx, and it reads and writes the contract of that employee through GET /api/v1/modules/hr/employees/:id/contracts and POST /api/v1/modules/hr/employees/:id/contracts; browser outline test/uat/browser/BP-HR-32-contract-card-ui.json. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
   "actors": [
     {
       "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -46,7 +46,7 @@
     {
       "actor": "Chief HR Officer (a user whose role carries the HR permission)",
       "forms": [
-        "the screen is part 4 of REQ-941, not built"
+        "the labour contract form on the tab 'Contract' of the card (built: web/src/modules/hr/HrContractTab.tsx, mounted by the tab of web/src/modules/hr/HrEmployeeCardPage.tsx)"
       ],
       "functions": [
         "contract of the card, its register row, the assignment row and one audit line in one transaction"
@@ -58,9 +58,12 @@
       "code_refs": [
         "lib/letflow/modules/hr/contract_form.ex",
         "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/contracts",
-        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees/:id/contracts"
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees/:id/contracts",
+        "web/src/modules/hr/HrContractTab.tsx",
+        "web/src/modules/hr/HrEmployeeCardPage.tsx",
+        "web/src/modules/hr/hrRoutes.tsx"
       ],
-      "result": "the route is built, the screen is not",
+      "result": "built: the route is built and the screen of the card is built (REQ-941 part 4, SR-21): the tab 'Contract' of the card shows the terms of the contract of that employee, the number of its labour contract register row and the state of that row, and writes them through the route; a dismissed card and an archived card show the values and no save",
       "inputs": [],
       "outputs": [],
       "refusals": []
@@ -81,7 +84,7 @@
     "a second approval of a contract is 422 contract_already_approved and takes no second number; an id that is not a contract of this tenant is 404"
   ],
   "scenario": null,
-  "uat": "browser scenario: test/uat/browser/BP-HR-32-contract-ui.json (written by the web task T-4440, D-275); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.",
+  "uat": "browser scenario: test/uat/browser/BP-HR-32-contract-ui.json (written by the web task T-4440, D-275); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists. The form on the card: test/uat/browser/BP-HR-32-contract-card-ui.json (REQ-941 part 4, SR-21): the tab 'Contract' of the card, the refusal of the rule of the term and the saved contract with its number; a member of the HR block of the night.",
   "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
   "status": "partial"
 }
