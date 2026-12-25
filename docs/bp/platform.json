@@ -6053,7 +6053,7 @@
     "id": "BP-PLATFORM-66",
     "area": "platform",
     "title": "Show the side menu from a menu register (design)",
-    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its seven items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). BUILT (T-4631, slice 2 of 5): group records in the manifest and a `parent` on the records; the shell draws a tree of up to 3 levels, stock as Warehouse > Operations, Reports. BUILT (T-4632, slice 3 of 5): a search field in the pinned header of the menu narrows the person's tree in the browser (the icon rail shows a search icon), and only the list of links scrolls. BUILT (T-4633, slice 4 of 5): the collapse control is in the pinned header of the menu, at the right end of the company-name row (the first icon in the icon rail), and under 900 px Close menu sits in the same place; the pinning of the button at the top was the earlier small fix of section 4.4 (T-4635). BUILT (T-4634, slice 5 of 5): the other nine modules declare their menu records, each module with several items under its own group (HR with Hiring, Staff records and Time and payroll; assets with Operations and Reports); codes and procurement have one item each and stay flat. A record may name a permission of its own module, a core permission or a permission of a module tied to it by depends_on. NOT BUILT: the platform's own items as records, and the company's table with the admin page Menu.",
+    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its seven items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). BUILT (T-4631, slice 2 of 5): group records in the manifest and a `parent` on the records; the shell draws a tree of up to 3 levels, stock as Warehouse > Operations, Reports. BUILT (T-4632, slice 3 of 5): a search field in the pinned header of the menu narrows the person's tree in the browser (the icon rail shows a search icon), and only the list of links scrolls. BUILT (T-4633, slice 4 of 5): the collapse control is in the pinned header of the menu, at the right end of the company-name row (the first icon in the icon rail), and under 900 px Close menu sits in the same place; the pinning of the button at the top was the earlier small fix of section 4.4 (T-4635). BUILT (T-4634, slice 5 of 5): the other nine modules declare their menu records, each module with several items under its own group (HR with Hiring, Staff records and Time and payroll; assets with Operations and Reports); codes and procurement have one item each and stay flat. A record may name a permission of its own module, a core permission or a permission of a module tied to it by depends_on. BUILT (REQ-945): the 22 items of Company administration are grouped under five named groups, People and access, Documents and print, Reference data, Integrations, System, drawn as the branches of the tree; the grouping is in the web code and the sentence NOT BUILT below stays true. NOT BUILT: the platform's own items as records, and the company's table with the admin page Menu.",
     "actors": [
       {
         "role": "any signed-in user",
@@ -6158,6 +6158,24 @@
           "lib/letflow/routers/me.ex::PUT /api/v1/me/preferences"
         ],
         "result": "the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, closed by Close menu in the pinned header"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the section Company administration of the side menu with five groups"
+        ],
+        "functions": [
+          "the 22 items carry their group as `parent`, the five group records are declared in the shell and handed to the tree with the server's group records"
+        ],
+        "route": [
+          "no request"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx",
+          "web/src/components/layout/NavTree.tsx",
+          "web/src/components/layout/navMessages.ts"
+        ],
+        "result": "the administrator opens a group and finds the screen"
       }
     ],
     "inputs": [
@@ -6177,7 +6195,7 @@
     "status": "planned",
     "executed_by": "direct",
     "scenario": null,
-    "requirement": "no REQ entry: slice 1 is T-4630, slice 2 is T-4631, slice 5 is T-4634; the five slices are described in docs/bp/platform-side-menu.md section 5"
+    "requirement": "no REQ entry: slice 1 is T-4630, slice 2 is T-4631, slice 5 is T-4634; the five slices are described in docs/bp/platform-side-menu.md section 5; the grouping of Company administration is REQ-945"
   },
   {
     "id": "BP-PLATFORM-67",

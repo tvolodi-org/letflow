@@ -594,7 +594,7 @@ Before issuing, the storekeeper lists documents, reopens a draft, replaces it as
 
 ## BP-STOCK-15 -- Balances, movements, stock card and official stock forms
 
-Anyone with StockRead sees balances (also as of a past day), the movement journal, the stock card of one item at one place (form Z-3) and the stock sheet of one place and period (form Z-7); an issued document prints as an act or as official forms Z-1, Z-2, Z-5 or Z-6. The administrator can reconcile the ledger and read the posting settings and approval access. The as-of day is typed in the shared date field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en).
+Anyone with StockRead sees balances (also as of a past day), the movement journal, the stock card of one item at one place (form Z-3) and the stock sheet of one place and period (form Z-7); an issued document prints as an act or as official forms Z-1, Z-2, Z-5 or Z-6. The administrator can reconcile the ledger and read the posting settings and approval access. The as-of day is typed in the shared date field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en). The balance filters stand in the shared filter bar: their labels are aligned on one line and no filter control is narrower than 10 rem.
 
 **Actors and their permissions.**
 
@@ -993,7 +993,7 @@ The person who prepared an opening or a quick count cannot approve it while the 
 
 ## BP-STOCK-27 -- New-company onboarding: fresh-tenant defaults, phone count without setup, explicit count rule
 
-A new company has the second-person approval of the quick count OFF by default (D-165). The storekeeper counts from the phone and the count posts at once, with no approval task (D-164, T-2410); the storekeeper cannot read or change the approval rules; an empty reason on a rule change is refused before anything is written. The explicit recording of the rule (ON, OFF, audit approval_rule.changed) is left to the browser scenario onboarding-rehearsal-2, because a rule row cannot be deleted and would spoil the fresh-tenant default. Cleanup reverses the count. The form of the stock document names the missing org unit, place and employee and links to the screens that create them.
+A new company has the second-person approval of the quick count OFF by default (D-165). The storekeeper counts from the phone and the count posts at once, with no approval task (D-164, T-2410); the storekeeper cannot read or change the approval rules; an empty reason on a rule change is refused before anything is written. The explicit recording of the rule (ON, OFF, audit approval_rule.changed) is left to the browser scenario onboarding-rehearsal-2, because a rule row cannot be deleted and would spoil the fresh-tenant default. Cleanup reverses the count. The form of the stock document names the missing org unit, place and employee and links to the screens that create them. The home screen of a new company tells it the order of the master records (the first-steps checklist: legal company, site, org unit, position (optional), employee, place, link of a unit to a place, unit of measure, item); the first stock document needs an active org unit, a place, the link of the two and an active responsible employee.
 
 **Actors and their permissions.**
 

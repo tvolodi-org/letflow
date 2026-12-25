@@ -4,7 +4,7 @@
  * the three sidebar groups (Work, Company administration, Platform) for each of the eight roles.
  */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccessStateProvider } from '../AccessContext'
@@ -52,11 +52,22 @@ function renderShell(state: AccessState) {
 }
 
 function navLabels(): string[] {
+  openBranches()
   // The skip link (REQ-608) and the top-bar My reports (REQ-872) and My settings (T-1391) icon links are not nav entries.
   return screen
     .queryAllByRole('link')
     .filter(a => a.getAttribute('href') !== '#main-content' && !['topbar-my-settings', 'topbar-my-reports'].includes(a.getAttribute('data-testid') ?? ''))
     .map(a => a.textContent ?? '')
+}
+
+/** REQ-945: the entries of Company administration sit in branches, and a closed branch draws no links. Open every
+ *  branch of the menu before reading the links (the pattern of the walk of the roles). */
+function openBranches(): void {
+  for (;;) {
+    const closed = screen.getByRole('navigation', { name: 'Main' }).querySelector('.lf-sidenav__branch[aria-expanded="false"]')
+    if (closed == null) break
+    fireEvent.click(closed)
+  }
 }
 
 describe('AppShell nav from /me/access', () => {
@@ -115,6 +126,7 @@ function groupLabels(): string[] {
 }
 
 function linksIn(group: string): string[] {
+  openBranches()
   return Array.from(screen.getByRole('group', { name: group }).querySelectorAll('a')).map(a => a.textContent ?? '')
 }
 
@@ -137,6 +149,8 @@ const GROUPS_BY_ROLE: Record<AccessFixtureName, string[]> = {
 describe('AppShell Print Templates entry (REQ-614 AC2)', () => {
   it.each(['tenantAdmin', 'platformAdmin'] as const)('%s sees the entry', (name) => {
     renderShell(accessState(name))
+    // REQ-945: the entry sits in the group Documents and print, so the branch is open first.
+    openBranches()
     const link = screen.getByRole('link', { name: 'Print Templates' })
     expect(link.getAttribute('href')).toBe('/admin/print-templates')
   })
