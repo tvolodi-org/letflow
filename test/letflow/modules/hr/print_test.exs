@@ -168,15 +168,30 @@ defmodule Letflow.Modules.Hr.PrintTest do
     assert Enum.any?(layout["blocks"], &(&1["type"] == "title"))
     assert Enum.any?(layout["blocks"], &(&1["type"] == "text"))
 
+    # the eleven sections of the owner's reference contract, in the order of the file
+    # (REQ-960 slice 1), each with its clauses
+    titles =
+      layout["blocks"]
+      |> Enum.filter(&(&1["type"] == "title"))
+      |> Enum.map(& &1["label"])
+
+    assert "hr_contract.title" in titles
+
+    assert Enum.filter(titles, &String.starts_with?(&1, "hr_contract.section_")) ==
+             Enum.map(1..11, &"hr_contract.section_#{&1}_title")
+
     # the sections of the contract are named by the layout, not by the data
-    sections =
+    clauses =
       layout["blocks"]
       |> Enum.filter(&(&1["type"] == "text"))
       |> Enum.map(& &1["label"])
 
-    assert "hr_contract.section1_subject" in sections
-    assert "hr_contract.section5_pay" in sections
-    assert "hr_contract.section6_probation" in sections
+    assert "hr_contract.clause_1_1" in clauses
+    assert "hr_contract.clause_10_6" in clauses
+
+    # the standalone probation section of the print is gone: the probation is the clause 1.5
+    # of the file
+    refute "hr_contract.section6_probation" in clauses
 
     # both sides sign: the employee and the employer (the director of the company)
     signatures = Enum.filter(layout["blocks"], &(&1["type"] == "signature_table"))
