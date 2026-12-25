@@ -9,6 +9,12 @@ defmodule Letflow.Modules.AccessFileTest do
 
   Pure: compiled code and in-memory text only. The same rules with a real request through the HR
   router are `Letflow.Modules.Hr.AccessFileRoutesTest`.
+
+  The route count of the file is a hand number on purpose (T-5244): a new route of the module must
+  be SEEN by a review. When the pin is red, the failure message names the route lines the file holds
+  and the pin does not have, the count the file holds and what a reviewer has to check first, so the
+  writer does not have to hunt for the number to change. Both lists of the message read "(none)"
+  when the router and the file already hold the same routes: only the count is stale then.
   """
 
   use ExUnit.Case, async: true
@@ -19,6 +25,7 @@ defmodule Letflow.Modules.AccessFileTest do
   alias Letflow.Api.TenantGrants
   alias Letflow.Modules.AccessFile
   alias Letflow.Modules.Catalog
+  alias Letflow.Modules.Hr.Router
 
   @hr [:HrAccess, :HrOrdersSignRead]
   @grantable_roles [
@@ -69,7 +76,10 @@ defmodule Letflow.Modules.AccessFileTest do
       # T-4832 adds the two print routes of the working calendar (P-06) on top of them.
       # T-4836 adds the approval of a contract (P-12) on top of them.
       # T-5146 adds the two routes of the contract form of an employee (REQ-941 part 2) on top of them.
-      assert length(parsed.routes) == 71
+      # The pin is a hand number and it stands in two places on purpose: the assert below and the
+      # message beside it. Change both when a route of the module is added.
+      assert length(parsed.routes) == 71,
+             routes_pin_message(parsed.routes, 71, pinned_routes())
 
       assert Map.delete(parsed, :routes) == %{
                grants_key: "role_grants",
@@ -333,5 +343,123 @@ defmodule Letflow.Modules.AccessFileTest do
       assert golden =~ "\n# kind HrAccess=restricted\n"
       assert golden =~ "\n# kind HrOrdersSignRead=restricted,concealed\n"
     end
+  end
+
+  describe "the failure message of the route-count pin (T-5244)" do
+    test "it names the route line to add, the count to write and what to check first" do
+      routes = [
+        %{method: "GET", path: "/employees", permission: "HrAccess"},
+        %{method: "GET", path: "/order-kinds", permission: "HrAccess"}
+      ]
+
+      pinned = [{"GET", "/employees"}]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert length(routes) == 1, routes_pin_message(routes, 1, pinned)
+        end
+
+      assert error.message =~ "expected 1, got 2"
+
+      assert error.message =~
+               ~s|{"method": "GET", "path": "/order-kinds", "permission": "HrAccess"}|
+
+      assert error.message =~ "the count to write in this test: 2"
+      assert error.message =~ "check before adding it"
+    end
+
+    test "it names the route line the file lost, too" do
+      routes = [%{method: "GET", path: "/employees", permission: "HrAccess"}]
+      pinned = [{"GET", "/employees"}, {"GET", "/order-kinds"}]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert length(routes) == 2, routes_pin_message(routes, 2, pinned)
+        end
+
+      assert error.message =~ "expected 2, got 1"
+      assert error.message =~ "the route lines the pin has and the file does not:"
+      assert error.message =~ "GET /order-kinds"
+    end
+
+    test "it says that the count stands in two places in the file" do
+      routes = [%{method: "GET", path: "/employees", permission: "HrAccess"}]
+      pinned = [{"GET", "/employees"}]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert length(routes) == 2, routes_pin_message(routes, 2, pinned)
+        end
+
+      assert error.message =~ "the count to write in this test: 1"
+      assert error.message =~ "it stands in TWO places there"
+
+      assert error.message =~
+               "the number in the assert above and the number in the argument of this message"
+    end
+
+    test "it says that (none) on both lists means the router and the file agree" do
+      routes = [%{method: "GET", path: "/employees", permission: "HrAccess"}]
+      pinned = [{"GET", "/employees"}]
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert length(routes) == 2, routes_pin_message(routes, 2, pinned)
+        end
+
+      assert error.message =~ ~s|both lists above are "(none)"|
+      assert error.message =~ "only the count is stale"
+    end
+  end
+
+  # The routes the row-by-row pin of the module holds: `Letflow.Modules.Hr.AccessTest` asserts
+  # that the router's own route list IS that pin, so the router's list is the pin the message
+  # below diffs the file against.
+  defp pinned_routes do
+    for {method, path, _permission} <- Router.__authz_routes__(), do: {method, path}
+  end
+
+  # The failure message of the route-count pin (T-5244). The count is a hand number on purpose:
+  # a new route of the module must be SEEN by a review. The message names the route lines the file
+  # holds and the pin does not have, the count the file holds, and what a reviewer checks first.
+  defp routes_pin_message(routes, pinned_count, pinned_routes) do
+    file_routes = Enum.map(routes, &{&1.method, &1.path})
+    by_route = Map.new(routes, &{{&1.method, &1.path}, &1})
+    in_file = file_routes -- pinned_routes
+    in_pin = pinned_routes -- file_routes
+
+    """
+    the route count of priv/modules/hr/access.json is red: expected #{pinned_count}, got #{length(routes)}
+    the route lines of the file that the router (and with it the row-by-row pin of test/letflow/modules/hr/access_test.exs) does not have:
+    #{route_lines(in_file, by_route)}
+    the route lines the pin has and the file does not:
+    #{route_lines(in_pin, by_route)}
+    #{lists_agree_note(in_file, in_pin)}the count to write in this test: #{length(routes)} (the file to edit: test/letflow/modules/access_file_test.exs) - and it stands in TWO places there: the number in the assert above and the number in the argument of this message; change both.
+    check before adding it: a new route of the hr module needs three things and a reviewer must see all of them: a line in priv/modules/hr/access.json, a row in test/letflow/modules/hr/access_test.exs (the row-by-row pin) and the scope the core's route walk expects (test/letflow/api/route_scope_walk_test.exs); the count pin of this test moves by one on purpose, so the new route is seen by a review.
+    """
+  end
+
+  # "(none)" in both lists means the router and the file hold the same routes: only the count is
+  # stale then, and the writer changes the count and nothing else.
+  defp lists_agree_note([], []),
+    do:
+      ~s|both lists above are "(none)": the router and the file hold the same routes, so only the count is stale - change the count and nothing else\n|
+
+  defp lists_agree_note(_in_file, _in_pin), do: ""
+
+  # A route of the file as the line of `priv/modules/hr/access.json` that carries it; a route the
+  # file no longer holds is named by its method and its path.
+  defp route_lines([], _by_route), do: "  (none)"
+
+  defp route_lines(routes, by_route) do
+    Enum.map_join(routes, "\n", fn {method, path} ->
+      case Map.fetch(by_route, {method, path}) do
+        {:ok, route} ->
+          ~s(  {"method": "#{method}", "path": "#{path}", "permission": "#{route.permission}"})
+
+        :error ->
+          ~s(  #{method} #{path})
+      end
+    end)
   end
 end
