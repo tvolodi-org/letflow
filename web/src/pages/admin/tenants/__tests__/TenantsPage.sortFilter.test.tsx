@@ -162,7 +162,14 @@ function locationText(): string {
 /** The waits of this file tolerate a busy machine: the click state is deferred to the next macrotask
  *  (ISS-0662), and a loaded host can push it past the default budget of testing-library (1000 ms). The
  *  budget is the one the repository uses for a slow render (see stockNegativeBalance.test.tsx); the
- *  assertions are unchanged. */
+ *  assertions are unchanged.
+ *
+ *  The ADDRESS BAR is read inside a wait of its own: react-router v7 schedules a navigation in a React
+ *  transition (`startTransition`), so the tree is RENDERED before it is COMMITTED. The filters of the
+ *  read are asked in the render phase (the mocked `useQuery` records them there), while the address bar
+ *  of the DOM changes only at the commit. On a loaded host the commit lands after the poll of the
+ *  wait, so an address-bar assertion that reads the DOM right after the wait of the filters sees the
+ *  address of the previous navigation (T-5161, the red of the checks step of REQ-943 part 6). */
 const WAIT = { timeout: 10_000 }
 
 beforeEach(() => {
@@ -214,7 +221,7 @@ describe('SR-12 — the status filter of the Tenants screen', () => {
     fireEvent.change(statusFilter(), { target: { value: '' } })
 
     await waitFor(() => expect(lastFilters().status).toBeUndefined(), WAIT)
-    expect(locationText()).not.toContain('status=')
+    await waitFor(() => expect(locationText()).not.toContain('status='), WAIT)
   })
 
   it('an unknown status in the address bar is no filter (the server would refuse it with a 422)', () => {
@@ -251,8 +258,10 @@ describe('SR-12 — the sortable column headers of the Tenants screen', () => {
 
     await waitFor(() => expect(lastFilters().sort).toBe('slug'), WAIT)
     expect(lastFilters().direction).toBe('asc')
-    expect(locationText()).toContain('sort=slug')
-    expect(locationText()).toContain('direction=asc')
+    await waitFor(() => {
+      expect(locationText()).toContain('sort=slug')
+      expect(locationText()).toContain('direction=asc')
+    }, WAIT)
   })
 
   it('clicking the same header again flips the direction, and another header starts ascending', async () => {
@@ -264,7 +273,7 @@ describe('SR-12 — the sortable column headers of the Tenants screen', () => {
 
     fireEvent.click(within(header('slug')).getByRole('button'))
     await waitFor(() => expect(lastFilters().direction).toBe('desc'), WAIT)
-    expect(locationText()).toContain('direction=desc')
+    await waitFor(() => expect(locationText()).toContain('direction=desc'), WAIT)
 
     fireEvent.click(within(header('created')).getByRole('button'))
     await waitFor(() => expect(lastFilters().sort).toBe('created'), WAIT)
