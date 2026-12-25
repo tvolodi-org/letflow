@@ -453,15 +453,13 @@ change did not touch.
 - `web/src/pages/dashboard/PlatformDashboardPage.tsx::Tenants` (line 66, 78)
 - `web/src/pages/dashboard/PlatformDashboardPage.tsx::Users` (line 82)
 
-### `web/src/pages/entities/EntityListBrowserPage.tsx` — 7 literal(s) — route `/entities/:entityType`
+### `web/src/pages/entities/EntityListBrowserPage.tsx` — 0 literal(s) — route `/entities/:entityType`
 
-- `web/src/pages/entities/EntityListBrowserPage.tsx::Ascending` (line 474)
-- `web/src/pages/entities/EntityListBrowserPage.tsx::Browse: ${safeEntityType}` (line 408)
-- `web/src/pages/entities/EntityListBrowserPage.tsx::Descending` (line 475)
-- `web/src/pages/entities/EntityListBrowserPage.tsx::Filters` (line 431)
-- `web/src/pages/entities/EntityListBrowserPage.tsx::No records found.` (line 553)
-- `web/src/pages/entities/EntityListBrowserPage.tsx::Page size` (line 488)
-- `web/src/pages/entities/EntityListBrowserPage.tsx::Sort by` (line 448)
+Translated after the pass (T-5193, 2026-12-24): the screen takes its own texts from
+`web/src/pages/entities/entityListBrowserMessages.ts` (en, ru, kk), so the seven literals this pass
+found here are gone. The filter builder the screen embeds
+(`web/src/components/entities/EntityFilterBuilder.tsx`) carries its own English literal and is outside
+this change.
 
 ### `web/src/pages/promotions/PromotionReviewListPage.tsx` — 7 literal(s) — route `/promotions`
 
@@ -482,14 +480,12 @@ change did not touch.
 - `web/src/components/layout/ErrorBoundary.tsx::Try again` (line 137)
 - `web/src/components/layout/ErrorBoundary.tsx::Your session and other tabs are not affected.` (line 96)
 
-### `web/src/pages/solution-packs/SolutionPackUpdateLauncherPage.tsx` — 6 literal(s) — route `/solution-packs`
+### `web/src/pages/solution-packs/SolutionPackUpdateLauncherPage.tsx` — 0 literal(s) — route `/solution-packs`
 
-- `web/src/pages/solution-packs/SolutionPackUpdateLauncherPage.tsx::Offered pack document` (line 164)
-- `web/src/pages/solution-packs/SolutionPackUpdateLauncherPage.tsx::Pack id` (line 145)
-- `web/src/pages/solution-packs/SolutionPackUpdateLauncherPage.tsx::Review update` (line 188)
-- `web/src/pages/solution-packs/SolutionPackUpdateLauncherPage.tsx::Solution pack update` (line 141)
-- `web/src/pages/solution-packs/SolutionPackUpdateReviewPage.tsx::Review pack update` (line 105, 181)
-- `web/src/pages/solution-packs/SolutionPackUpdateReviewPage.tsx::Start a new review from the pack list.` (line 107)
+Translated after the pass (T-5193, 2026-12-24): the launcher and the review screen take their texts
+from `web/src/pages/solution-packs/solutionPackUpdateMessages.ts` (en, ru, kk), so the six literals this
+pass found here are gone. The words of the overrides report
+(`web/src/i18n/solutionOverridesMessages.ts`) were already translated and are unchanged.
 
 ### `web/src/pages/admin/onboarding/OnboardingProgressPage.tsx` — 5 literal(s) — route `/admin/onboarding/:onboardingId/progress`
 
@@ -506,12 +502,11 @@ change did not touch.
 - `web/src/components/canvas/ConditionDialog.tsx::Default edge (no condition)` (line 153)
 - `web/src/components/canvas/ConditionDialog.tsx::Edge Condition` (line 94)
 
-### `web/src/components/solution-packs/UpdateReviewGroupList.tsx` — 4 literal(s) (a shared component of 2 pages)
+### `web/src/components/solution-packs/UpdateReviewGroupList.tsx` — 0 literal(s) (a shared component of 2 pages)
 
-- `web/src/components/solution-packs/UpdateReviewGroupList.tsx::Keep ours` (line 142)
-- `web/src/components/solution-packs/UpdateReviewGroupList.tsx::Kept-as-is decisions` (line 309)
-- `web/src/components/solution-packs/UpdateReviewGroupList.tsx::None in this session.` (line 311)
-- `web/src/components/solution-packs/UpdateReviewGroupList.tsx::Take theirs` (line 153)
+Translated after the pass (T-5193, 2026-12-24): the component takes its own texts from
+`web/src/pages/solution-packs/solutionPackUpdateMessages.ts` (en, ru, kk), so the four literals this
+pass found here are gone.
 
 ### `web/src/components/ui/JsonDiffView.tsx` — 4 literal(s) (a shared component of 110 pages)
 
@@ -592,9 +587,11 @@ screens (the Cancel button, the optional reason) from the shared glossary
 
 - `web/src/components/layout/AppShell.tsx::Skip to main content` (line 281)
 
-### `web/src/components/solution-packs/UpdateApplyGate.tsx` — 1 literal(s) (a shared component of 2 pages)
+### `web/src/components/solution-packs/UpdateApplyGate.tsx` — 0 literal(s) (a shared component of 2 pages)
 
-- `web/src/components/solution-packs/UpdateApplyGate.tsx::Apply update` (line 73)
+Translated after the pass (T-5193, 2026-12-24): the component takes its own texts from
+`web/src/pages/solution-packs/solutionPackUpdateMessages.ts` (en, ru, kk), so the literal this pass
+found here is gone.
 
 ### `web/src/components/ui/JsonEditor.tsx` — 1 literal(s) (a shared component of 5 pages)
 
