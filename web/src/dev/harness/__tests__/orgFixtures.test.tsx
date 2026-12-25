@@ -99,4 +99,9 @@ describe('org harness screens', () => {
     expect(empty.textContent).toContain('A position is optional.')
     expect(empty.querySelector('a')?.getAttribute('href')).toBe('/admin/org/positions')
   })
+
+  it('the ref-missing screens show the hint that says why the Save is blocked', async () => {
+    renderHarness('org-sites-ref-missing')
+    expect(await screen.findByText('A legal company is required: pick one.')).toBeTruthy()
+  })
 })

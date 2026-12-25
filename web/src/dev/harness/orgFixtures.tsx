@@ -449,3 +449,38 @@ export const orgEmptyPickerScreens: HarnessScreen[] = [
     ),
   },
 ]
+
+/** REQ-959: the hint state. The lists hold records and nothing is chosen in the create form, so the
+ *  Save is blocked and the field says why (org.*.refMissing). */
+export const orgMissingHintScreens: HarnessScreen[] = [
+  {
+    name: 'org-sites-ref-missing',
+    routes: [queryRoute()],
+    render: ({ lang, state }) => (
+      <OrgHarness lang={lang} state={state} nodeId="">
+        <SitesPage />
+        <ClickWhenShown testId="org-create" />
+      </OrgHarness>
+    ),
+  },
+  {
+    name: 'org-positions-ref-missing',
+    routes: [queryRoute()],
+    render: ({ lang, state }) => (
+      <OrgHarness lang={lang} state={state} nodeId="">
+        <PositionsPage />
+        <ClickWhenShown testId="org-create" />
+      </OrgHarness>
+    ),
+  },
+  {
+    name: 'org-employees-ref-missing',
+    routes: [queryRoute(), usersRoute()],
+    render: ({ lang, state }) => (
+      <OrgHarness lang={lang} state={state} nodeId="" access={ACCESS_WITH_USERS}>
+        <EmployeesPage />
+        <ClickWhenShown testId="org-create" />
+      </OrgHarness>
+    ),
+  },
+]
