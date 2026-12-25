@@ -5,27 +5,38 @@
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ConflictResolver } from '@/components/ui/ConflictResolver'
 import { useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
 expect.extend(jestDomMatchers)
 
-/** The English texts the file carried before T-5194 (GUI audit F31). */
+/** The English texts the file carried before T-5194 (GUI audit F31) that a render of the
+ *  component can show. */
 const OLD_ENGLISH = [
-  'This record was updated by another user', 'Server version is older than local',
-  'Choose how to resolve the conflict:', 'Refetch latest', 'Merge manually',
-  'The server did not include a version stamp', 'Discard mine', 'Pick which side wins for each field',
-  'Source', 'Server', 'Local (draft)', 'Cancel', 'Save merged', 'Discard your local changes?',
-  'Your local draft will be removed', 'Discard', 'Keep draft',
+  'This record was updated by another user', 'Choose how to resolve the conflict:', 'Refetch latest',
+  'Merge manually', 'The server did not include a version stamp', 'Discard mine',
+  'Pick which side wins for each field', 'Source', 'Server', 'Local (draft)', 'Cancel',
+  'Save merged', 'Discard your local changes?', 'Your local draft will be removed', 'Discard',
+  'Keep draft',
 ]
+
+/** The one English text of the file that no render can show: the banner of a stale server version
+ *  sits behind the constant `serverIsStale = false` of the component (the versions are compared
+ *  in `StaleVersionError`), so the English of that surface is checked in the source of the file
+ *  instead — a render could never put it on the screen. */
+const OLD_ENGLISH_IN_SOURCE = 'Server version is older than local'
 
 const noop = (): void => undefined
 afterEach(() => cleanup())
 
-/** Renders the resolver in the language, as the small host of the shared component. */
-function renderResolver(locale: UiLocale): void {
+/** Renders the resolver in the language, as the small host of the shared component.
+ *  A `conflictVersion` of null is the state in which the server sent no version stamp: the merge
+ *  action is disabled and the component says why. */
+function renderResolver(locale: UiLocale, conflictVersion: string | null = 'v7'): void {
   useUiLocaleStore.getState().setLocaleTransient(locale)
-  const props = { serverPayload: { name: 'A' }, localDraft: { name: 'B' }, conflictVersion: 'v7' }
+  const props = { serverPayload: { name: 'A' }, localDraft: { name: 'B' }, conflictVersion }
   render(<ConflictResolver {...props} onRefetch={noop} onSaveMerged={noop} onDiscardConfirmed={noop} />)
 }
 
@@ -35,6 +46,13 @@ function expectNoEnglish(): void {
   for (const literal of OLD_ENGLISH) {
     expect(text, `the resolver still shows the English text '${literal}'`).not.toContain(literal)
   }
+}
+
+/** The English text of the stale-version banner is not written into the component any more. */
+function expectNoEnglishInSource(): void {
+  const source = readFileSync(path.resolve(__dirname, '..', 'ConflictResolver.tsx'), 'utf8')
+  expect(source, `the component still writes the English text '${OLD_ENGLISH_IN_SOURCE}'`)
+    .not.toContain(OLD_ENGLISH_IN_SOURCE)
 }
 
 /** The texts of the three surfaces, in the language of the case. */
@@ -60,6 +78,11 @@ describe('T-5194 the shared conflict resolver speaks the UI language', () => {
       'Эту запись изменил другой пользователь', 'Загрузить актуальную версию', 'Отбросить мои изменения',
       'Поле', 'Сохранить объединённое', 'Отмена', 'Отбросить ваши локальные изменения?', 'Оставить черновик',
     ])
+    cleanup()
+    renderResolver('ru', null)
+    expectNoEnglish()
+    expectTexts(['Сервер не передал метку версии'])
+    expectNoEnglishInSource()
   })
 
   it('kk: same', async () => {
@@ -70,6 +93,11 @@ describe('T-5194 the shared conflict resolver speaks the UI language', () => {
       'Бұл жазбаны басқа пайдаланушы өзгертті', 'Соңғы нұсқаны жүктеу', 'Менің өзгерістерімді тастау',
       'Өріс', 'Біріктірілгенді сақтау', 'Болдырмау', 'Жергідегі өзгерістеріңіз тасталсын ба?', 'Жобаны қалдыру',
     ])
+    cleanup()
+    renderResolver('kk', null)
+    expectNoEnglish()
+    expectTexts(['Сервер нұсқа белгісін жібермеді'])
+    expectNoEnglishInSource()
   })
 
   it('en: unchanged text', async () => {
@@ -79,5 +107,8 @@ describe('T-5194 the shared conflict resolver speaks the UI language', () => {
       'This record was updated by another user', 'Refetch latest', 'Discard mine', 'Field', 'Source',
       'Server', 'Local (draft)', 'Save merged', 'Cancel', 'Discard your local changes?', 'Keep draft',
     ])
+    cleanup()
+    renderResolver('en', null)
+    expectTexts(['The server did not include a version stamp'])
   })
 })
