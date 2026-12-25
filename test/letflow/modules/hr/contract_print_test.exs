@@ -941,6 +941,33 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert docx_text(bytes) =~ notice
   end
 
+  test "P11: the place of the conclusion follows the register row; the facts the platform lacks print blank",
+       ctx do
+    %{a: a} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    %{row: row} = contract!(ctx, card, org, %{"conclusion_place" => "Astana"})
+
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data["place"] == "Astana"
+
+    # the source is the register row: a change of the row changes the fact, a change of the
+    # contract document does not
+    rewrite!(a.schema_name, @register, row, %{"conclusion_place" => "Shymkent"})
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data["place"] == "Shymkent"
+
+    for key <- ~w(employer_address employer_bank employer_email employee_email employee_bank) do
+      assert data[key] == "", key
+    end
+
+    # a row that names no place prints the place blank
+    rewrite!(a.schema_name, @register, row, %{"conclusion_place" => ""})
+    {:ok, _form, data2} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data2["place"] == ""
+  end
+
   # The records of the tenant (the print of a card document writes none).
   defp count_records(schema) do
     Repo.one(
