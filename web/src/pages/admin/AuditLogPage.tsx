@@ -1,13 +1,14 @@
 import { Fragment, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Navigate } from 'react-router-dom'
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, keepPreviousData, type UseQueryResult } from '@tanstack/react-query'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { usersApi } from '@/api/identity'
 import { AuditIntlProvider } from '@/i18n/AuditIntlProvider'
 import { auditApi, type AuditEntry, type AuditLogFilters } from '@/api/audit'
 import type { CursorPage } from '@/types/api'
 import { JsonDiffView } from '@/components/ui/JsonDiffView'
+import { DateField } from '@/components/ui/DateField'
 import { P, useAccess, AccessPending } from '@/auth/access'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Button } from '@/components/ui/Button'
@@ -15,6 +16,8 @@ import { PaginationControls } from '@/components/ui/PaginationControls'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
 import { formatDateTime } from '@/i18n/format'
+import { useTenantSettings } from '@/hooks/useTenantSettings'
+import { auditFromInstant, auditToInstant, auditZone } from './auditRange'
 
 // NOTE: this table keeps native <table> markup rather than DataTable
 // (REQ-274) because each row supports an inline expand-to-diff affordance
@@ -25,10 +28,9 @@ import { formatDateTime } from '@/i18n/format'
 // is unknown, so hasNextPage drives the Next button per PaginationControls'
 // own documented cursor-pagination case).
 
-function isValidIsoDate(value?: string): boolean {
-  if (!value) return true
-  return !Number.isNaN(Date.parse(value))
-}
+// The range of the filter is two DAYS (the shared date field gives the day in the UI language's format);
+// the server wants instants, so the screen turns the days into the instants of the tenant time zone
+// (`auditRange.ts`).
 
 function isFilterRangeValid(from?: string, to?: string): boolean {
   if (!from || !to) return true
@@ -71,26 +73,37 @@ function AuditLogPageInner() {
   const [exportState, setExportState] = useState<'idle' | 'truncated' | 'failed'>('idle')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  /** What the two fields say about their text: a day that is not typed yet (the field shows the reason). */
+  const [fromProblem, setFromProblem] = useState<string | null>(null)
+  const [toProblem, setToProblem] = useState<string | null>(null)
   const [cursorStack, setCursorStack] = useState<string[]>([])
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({})
   const [pageSize, setPageSize] = useState<number>(25)
+
+  // The zone the days of the filter are placed in: the tenant's own, the platform's default when the tenant
+  // has set none (the same default the server makes).
+  const zone = auditZone(useTenantSettings().data?.timezone)
 
   const cursor = cursorStack[cursorStack.length - 1]
   const filters = useMemo<AuditLogFilters>(() => ({
     actor: actor || undefined,
     resource_type: resourceType || undefined,
     resource_id: resourceId.trim() || undefined,
-    from: from || undefined,
-    to: to || undefined,
+    // The server reads the bounds as instants: the day the person picked is the day of the tenant zone.
+    from: from === '' ? undefined : (auditFromInstant(from, zone) ?? undefined),
+    to: to === '' ? undefined : (auditToInstant(to, zone) ?? undefined),
     cursor,
     page_size: pageSize,
-  }), [actor, resourceType, resourceId, from, to, cursor, pageSize])
+  }), [actor, resourceType, resourceId, from, to, zone, cursor, pageSize])
 
-  const validFilters = isValidIsoDate(from) && isValidIsoDate(to) && isFilterRangeValid(from, to)
+  // A half-typed day is not a day: the field says so itself and the list keeps the page it has. A range that
+  // runs backwards is refused on the To field. Nothing is asked of the server while either holds.
+  const validFilters = fromProblem === null && toProblem === null && isFilterRangeValid(from, to)
   const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     queryKey: adminKeys.audit(filters),
     queryFn: () => auditApi.list(filters),
     enabled: validFilters,
+    placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   })
 
@@ -186,17 +199,25 @@ function AuditLogPageInner() {
           aria-label={intl.formatMessage({ id: 'audit.filter.objectId' })}
           style={inputStyle}
         />
-        <input
+        {/* The range of the log is two DAYS, typed in the shared date field: the person writes the day in the
+            format of the UI language (DD-MM-YYYY in ru and kk), not an ISO instant from memory (GUI audit F15).
+            The field gives the day back as ISO and says by itself what is wrong with a half-typed one. */}
+        <DateField
+          label={intl.formatMessage({ id: 'audit.filter.fromLabel' })}
           value={from}
-          onChange={(e) => { setFrom(e.target.value); setCursorStack([]) }}
-          placeholder={intl.formatMessage({ id: 'audit.filter.from' })}
-          style={inputStyle}
+          onChange={(v) => { setFrom(v); setCursorStack([]) }}
+          onProblem={setFromProblem}
+          optional
+          data-testid="audit-filter-from"
         />
-        <input
+        <DateField
+          label={intl.formatMessage({ id: 'audit.filter.toLabel' })}
           value={to}
-          onChange={(e) => { setTo(e.target.value); setCursorStack([]) }}
-          placeholder={intl.formatMessage({ id: 'audit.filter.to' })}
-          style={inputStyle}
+          onChange={(v) => { setTo(v); setCursorStack([]) }}
+          onProblem={setToProblem}
+          error={!isFilterRangeValid(from, to) ? intl.formatMessage({ id: 'audit.filter.rangeError' }) : undefined}
+          optional
+          data-testid="audit-filter-to"
         />
         <select
           value={pageSize}
@@ -208,12 +229,6 @@ function AuditLogPageInner() {
           ))}
         </select>
       </div>
-
-      {!validFilters && (
-        <div style={{ marginBottom: '1rem', padding: '.75rem .9rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-warning-border)', background: 'var(--color-warning-tint)', color: 'var(--color-warning-text)' }}>
-          {intl.formatMessage({ id: 'audit.filter.invalid' })}
-        </div>
-      )}
 
       <QueryStateBoundary
         state={rendererState}

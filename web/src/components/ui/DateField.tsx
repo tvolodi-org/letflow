@@ -305,6 +305,10 @@ function FieldShell(props: Common & { inputId: string; problem: string | null; c
 export interface DateFieldProps extends Common {
   value: string
   onChange: (iso: string) => void
+  /** Reports the state of the field to the parent: the text does not form a day (a half-typed day, a day that
+   *  does not exist) — `null` when the text is a day or the field is empty. The parent refuses to send while
+   *  the field is in that state; the field shows the reason itself. The same contract as `DateTimeField`. */
+  onProblem?: (problem: string | null) => void
   /** The id of the element that describes the control (a hint the screen renders next to the field). The
    *  control names it with aria-describedby, so the hint is announced together with the field. */
   describedBy?: string
@@ -314,6 +318,12 @@ export function DateField(props: DateFieldProps): React.ReactElement {
   const auto = useId()
   const inputId = props.id ?? auto
   const [problem, setProblem] = useState<string | null>(null)
+  // The parent learns the state of the field together with the screen's own: the field reports '' for a
+  // cleared day AND for a half-typed one, and only the problem tells the two apart.
+  const report = (p: string | null) => {
+    setProblem(p)
+    props.onProblem?.(p)
+  }
   return (
     <FieldShell {...props} inputId={inputId} problem={problem} className="lf-date" describedBy={props.describedBy}>
       {(describedBy, invalid) => (
@@ -322,7 +332,7 @@ export function DateField(props: DateFieldProps): React.ReactElement {
           inputId={inputId}
           value={props.value}
           onChange={props.onChange}
-          onProblem={setProblem}
+          onProblem={report}
           describedBy={describedBy}
           invalid={invalid}
           disabled={props.disabled}
