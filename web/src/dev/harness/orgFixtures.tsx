@@ -290,6 +290,24 @@ export const orgUnitsCreate404: HarnessScreen = {
   ),
 }
 
+/** The create form of each page, opened from the list: the permanent-value line shows BEFORE saving (T-5125). */
+const createForm = (name: string, routes: HarnessScreen['routes'], page: ReactNode): HarnessScreen => ({
+  name,
+  routes,
+  render: ({ lang, state }) => (
+    <OrgHarness lang={lang} state={state} nodeId="">
+      {page}
+      <ClickWhenShown testId="org-create" />
+    </OrgHarness>
+  ),
+})
+export const orgCreateScreens: HarnessScreen[] = [
+  createForm('org-legal-create', [queryRoute()], <LegalEntitiesPage />),
+  createForm('org-sites-create', [queryRoute()], <SitesPage />),
+  createForm('org-positions-create', [queryRoute()], <PositionsPage />),
+  createForm('org-employees-create', [queryRoute(), usersRoute()], <EmployeesPage />),
+]
+
 /** The same screens with nothing open (list only): narrow screens show the list, not the empty detail panel (T-1183). */
 const listOnly = (name: string, routes: HarnessScreen['routes'], page: ReactNode): HarnessScreen => ({
   name,
