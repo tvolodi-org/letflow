@@ -38,9 +38,12 @@ defmodule Letflow.Documents.FormFingerprintTest do
   # The shipped forms that have no fingerprint yet: a fingerprint is produced from the reference
   # template of the form's annex (the moduledoc above), and no template file of this form is in
   # the repository, so there is nothing to compare the print against. T-4832 adds
-  # `hr_working_calendar`, the sheet of the working calendar of the HR module. Every other
+  # `hr_working_calendar`, the sheet of the working calendar of the HR module. T-5077 adds
+  # `mes_batch_report`, the batch report of the MES module: no reference template of a MinFin
+  # annex exists for a working form of the MES module either, so there is nothing to compare it
+  # against, exactly as for `hr_working_calendar`. Every other
   # shipped form must have one, so a form that arrives without a fingerprint fails here.
-  @without_fingerprint ~w(hr_working_calendar)
+  @without_fingerprint ~w(hr_working_calendar mes_batch_report)
 
   defp fingerprint_of(bytes) do
     path = Path.join(System.tmp_dir!(), "t1979_#{System.unique_integer([:positive])}.docx")

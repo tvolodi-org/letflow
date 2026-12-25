@@ -91,10 +91,22 @@ export interface CheckResult {
 /** The body of a create (POST) and of an edit (PUT, the whole document). */
 export type DocumentBody = Record<string, unknown>
 
+/** The query keys of the document list. A key that is empty is not sent.
+ *  `number` (T-5113) is a part of the number a reader sees: the server takes 1..40 characters
+ *  after trimming and matches it case-insensitively as a substring. */
+export type DocumentListParams = {
+  kind?: string
+  state?: string
+  org_unit_id?: string
+  number?: string
+  limit?: string
+  cursor?: string
+}
+
 export interface PostDirectResult { outcome: 'posted' | 'issued_not_posted' | 'cancelled' | 'refused'; reason?: string | null }
 
 export const documentsApi = {
-  list: (params: Record<string, string>) => client.get<DocumentsPageBody>(BASE, params),
+  list: (params: DocumentListParams) => client.get<DocumentsPageBody>(BASE, params),
   get: (id: string) => client.get<StockDocument>(`${BASE}/${encodeURIComponent(id)}`),
   /** REQ-848: idempotency-key header sent on create; same body after a network error reuses the key. */
   create: (body: DocumentBody, key: string) =>
