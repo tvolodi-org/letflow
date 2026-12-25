@@ -1,7 +1,8 @@
-/** DocumentList — T-1379 (GATE B rework R2). The list pane of the stock document workspace: filters
- *  kind, state and org unit, one button per document (number, state, kind, date, org unit), Load more, and the
- *  loading, empty and error states. The selected document is marked `aria-current`; a click opens it in the panel
- *  beside the list, which stays mounted. Times in the tenant time zone. */
+/** DocumentList — T-1379 (GATE B rework R2). The list pane of the stock document workspace: a search by a part of the
+ *  document number and the filters kind, state and org unit in the shared FilterBar (T-5113), one button per document
+ *  (number, state, kind, date, org unit), Load more, and the loading, empty and error states. The selected document is
+ *  marked `aria-current`; a click opens it in the panel beside the list, which stays mounted. Times in the tenant time
+ *  zone. */
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
@@ -9,9 +10,13 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { useAccess } from '@/auth/access/useAccess'
 import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Field } from '@/components/ui/Field'
+import { FilterBar, type FilterChip } from '@/components/ui/FilterBar'
 import { Select } from '@/components/ui/Select'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusPill } from '@/components/ui/StatusPill'
+import { useDebounce } from '@/hooks/useDebounce'
 import { LoadMore, RegisterError } from '../register/RegisterShell'
 import { stockQueryKeys } from '../register/stockQueryKeys'
 import { useNames } from '../register/stockNames'
@@ -19,7 +24,7 @@ import { usePickerOptions, anyPickerTruncated } from '../register/stockPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { STOCK_POST } from '../stockPermissions'
-import { documentsApi, type DocumentsPageBody } from './documents.api'
+import { documentsApi, type DocumentListParams, type DocumentsPageBody } from './documents.api'
 import { DISPLAY_STATES, DOC_KINDS, DOC_STATES, formatEventTime } from './documentsModel'
 import { documentStateTone as stateTone } from '@/lib/documentStateTone'
 
@@ -29,6 +34,10 @@ interface Filters {
   org_unit_id: string
 }
 const EMPTY: Filters = { kind: '', state: '', org_unit_id: '' }
+/** The search waits for the typing to stop before it enters the query: one request, not one per keystroke. */
+const SEARCH_DEBOUNCE_MS = 300
+/** The server takes a part of the number of at most 40 characters (the input cuts the text there). */
+const SEARCH_MAX_LENGTH = 40
 export const DOCUMENTS_PATH = '/admin/stock/documents'
 
 export function DocumentList({ selectedId }: { selectedId: string | undefined }) {
@@ -39,10 +48,21 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
   const navigate = useNavigate()
   const tenantId = session?.tenant_id ?? ''
   const [filters, setFilters] = useState<Filters>(EMPTY)
+  const [searchText, setSearchText] = useState('')
   const patch = (p: Partial<Filters>) => setFilters((f) => ({ ...f, ...p }))
   const orgUnits = usePickerOptions('org_unit')
+  // The typed text is the user's own; the debounced one is what the query asks the server for.
+  const search = useDebounce(searchText, SEARCH_DEBOUNCE_MS)
+  const number = search.trim()
+  const dash = t('stock.common.dash')
+  const known = (list: readonly string[], prefix: string, v: string) => (list.includes(v) ? t(`${prefix}.${v}`) : v)
 
-  const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== ''))
+  const params: DocumentListParams = {}
+  if (filters.kind) params.kind = filters.kind
+  if (filters.state) params.state = filters.state
+  if (filters.org_unit_id) params.org_unit_id = filters.org_unit_id
+  if (number) params.number = number
+
   const query = useInfiniteQuery({
     queryKey: stockQueryKeys.documents(tenantId, JSON.stringify(params)),
     queryFn: ({ pageParam }) => documentsApi.list({ ...params, ...(pageParam ? { cursor: pageParam } : {}) }),
@@ -54,15 +74,56 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
   const pages = query.data?.pages ?? []
   const rows = pages.flatMap((p) => p.rows)
   const name = useNames(pages.map((p) => ({ org_unit: p.rows.map((r) => r.org_unit_id).filter((x): x is string => !!x) })))
-  const dash = t('stock.common.dash')
-  const known = (list: readonly string[], prefix: string, v: string) => (list.includes(v) ? t(`${prefix}.${v}`) : v)
   const canPost = can(STOCK_POST)
   const newDoc = () => navigate(`${DOCUMENTS_PATH}/new`)
+
+  // The chips of the bar: the search first, then the filters. Every chip removes its own filter.
+  const chips: FilterChip[] = []
+  if (number) chips.push({ id: 'number', label: intl.formatMessage({ id: 'stock.doc.search.chip' }, { text: number }) })
+  if (filters.kind) chips.push({ id: 'kind', label: `${t('stock.doc.col.kind')}: ${known(DOC_KINDS, 'stock.doc.kind', filters.kind)}` })
+  if (filters.state) chips.push({ id: 'state', label: `${t('stock.doc.col.state')}: ${known(DISPLAY_STATES, 'stock.doc.state', filters.state)}` })
+  if (filters.org_unit_id) {
+    const unit = orgUnits.find((o) => o.value === filters.org_unit_id)
+    chips.push({ id: 'org_unit_id', label: `${t('stock.col.orgUnit')}: ${unit?.label ?? filters.org_unit_id}` })
+  }
+  const filtered = chips.length > 0
+  const clearAll = () => {
+    setFilters(EMPTY)
+    setSearchText('')
+  }
+  const removeChip = (id: string) => {
+    if (id === 'number') {
+      setSearchText('')
+      return
+    }
+    if (id === 'kind') patch({ kind: '' })
+    else if (id === 'state') patch({ state: '' })
+    else if (id === 'org_unit_id') patch({ org_unit_id: '' })
+  }
 
   return (
     <section className="lf-card lf-doc__list" aria-label={t('stock.doc.title')} data-testid="document-list">
       {anyPickerTruncated(orgUnits) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
-      <div className="lf-doc__tools">
+      {/* The filters of the list stand in the shared bar (platform rule 20): the search first, the filters after it,
+          the removable chips and the clear action at the end. */}
+      <FilterBar
+        search={
+          <Field label={t('stock.doc.search.label')} width="m">
+            <input
+              type="search"
+              name="filter_number"
+              value={searchText}
+              maxLength={SEARCH_MAX_LENGTH}
+              placeholder={t('stock.doc.search.placeholder')}
+              onChange={(e) => setSearchText(e.target.value)}
+            />
+          </Field>
+        }
+        activeChips={chips}
+        onRemoveChip={removeChip}
+        onClear={clearAll}
+        labels={{ clear: t('stock.common.clear'), remove: t('stock.common.remove') }}
+      >
         <Select
           label={t('stock.doc.col.kind')}
           value={filters.kind}
@@ -84,15 +145,14 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
           options={orgUnits}
           placeholder={t('stock.common.all')}
         />
+      </FilterBar>
+      {/* The count of the rows stands under the bar, in the pane's own block, so it sits on the same
+          left edge as the rows of the list (the bar is a card of its own). */}
+      <div className="lf-doc__tools">
         <div className="lf-btn-row lf-btn-row--between">
           <span className="caption lf-faint">
             <span className="mono">{rows.length}</span>
           </span>
-          {Object.keys(params).length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => setFilters(EMPTY)}>
-              {t('stock.common.clear')}
-            </Button>
-          )}
         </div>
       </div>
       {query.isError ? (
@@ -108,15 +168,26 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
         </div>
       ) : rows.length === 0 ? (
         <div className="lf-doc__empty">
-          <div className="lf-empty">
-            <p className="lf-empty__title">{t('stock.doc.empty')}</p>
-            <p className="lf-empty__text">{t('stock.doc.emptyText')}</p>
-            {canPost && (
-              <Button variant="primary" onClick={newDoc}>
-                {t('stock.doc.new')}
-              </Button>
-            )}
-          </div>
+          {filtered ? (
+            <EmptyState
+              title={t('stock.doc.emptyFiltered')}
+              action={
+                <Button variant="secondary" onClick={clearAll} data-testid="document-list-clear">
+                  {t('stock.common.clear')}
+                </Button>
+              }
+            />
+          ) : (
+            <div className="lf-empty">
+              <p className="lf-empty__title">{t('stock.doc.empty')}</p>
+              <p className="lf-empty__text">{t('stock.doc.emptyText')}</p>
+              {canPost && (
+                <Button variant="primary" onClick={newDoc}>
+                  {t('stock.doc.new')}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <>

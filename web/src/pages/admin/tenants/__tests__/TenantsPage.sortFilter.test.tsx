@@ -9,6 +9,18 @@
  * These tests read what the screen ASKED for (the filters of the read) and what it SHOWS (the header of the
  * table, the address bar). A click on a header updates the state in the next macrotask (ISS-0662, see
  * web/src/utils/deferClickState.ts), so the assertions wait for it.
+ *
+ * The filters of the read and the address bar are the SAME state (the URL holds it), but they are OBSERVED
+ * at two different moments: the mocked read records the filters while the screen RENDERS, the address bar
+ * shows them when the router's navigation COMMITS. On a loaded host the commit lands after the render, so
+ * a read of the address bar taken right after the filters were seen can still read the OLD location. Every
+ * assertion about the address bar therefore waits for what it asserts (it is inside the same waitFor as the
+ * filters, or in a waitFor of its own).
+ *
+ * The same holds for the CLICK that comes next: the direction of a click is read from the sort state of the
+ * header that owns the clicked handler, and that state is COMMITTED with the DOM. A click taken after the
+ * render but before the commit still reaches the previous header, so a click waits for the header's own
+ * committed state (its aria-sort) before it is fired.
  */
 
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
@@ -201,8 +213,10 @@ describe('SR-12 — the status filter of the Tenants screen', () => {
 
     fireEvent.change(statusFilter(), { target: { value: 'active' } })
 
-    await waitFor(() => expect(lastFilters().status).toBe('active'), WAIT)
-    expect(locationText()).toContain('status=active')
+    await waitFor(() => {
+      expect(lastFilters().status).toBe('active')
+      expect(locationText()).toContain('status=active')
+    }, WAIT)
   })
 
   it('choosing "All" drops the status from the request and from the address bar', async () => {
@@ -213,8 +227,12 @@ describe('SR-12 — the status filter of the Tenants screen', () => {
 
     fireEvent.change(statusFilter(), { target: { value: '' } })
 
-    await waitFor(() => expect(lastFilters().status).toBeUndefined(), WAIT)
-    expect(locationText()).not.toContain('status=')
+    // The address bar still holds the old status until the router's navigation commits, so the wait
+    // covers the address bar too: before the commit it reads 'status=active' and the wait goes on.
+    await waitFor(() => {
+      expect(lastFilters().status).toBeUndefined()
+      expect(locationText()).not.toContain('status=')
+    }, WAIT)
   })
 
   it('an unknown status in the address bar is no filter (the server would refuse it with a 422)', () => {
@@ -249,10 +267,12 @@ describe('SR-12 — the sortable column headers of the Tenants screen', () => {
 
     fireEvent.click(within(header('slug')).getByRole('button'))
 
-    await waitFor(() => expect(lastFilters().sort).toBe('slug'), WAIT)
-    expect(lastFilters().direction).toBe('asc')
-    expect(locationText()).toContain('sort=slug')
-    expect(locationText()).toContain('direction=asc')
+    await waitFor(() => {
+      expect(lastFilters().sort).toBe('slug')
+      expect(lastFilters().direction).toBe('asc')
+      expect(locationText()).toContain('sort=slug')
+      expect(locationText()).toContain('direction=asc')
+    }, WAIT)
   })
 
   it('clicking the same header again flips the direction, and another header starts ascending', async () => {
@@ -260,15 +280,27 @@ describe('SR-12 — the sortable column headers of the Tenants screen', () => {
     renderTenantsPage()
 
     fireEvent.click(within(header('slug')).getByRole('button'))
-    await waitFor(() => expect(lastFilters().direction).toBe('asc'), WAIT)
+    // The SECOND click must reach the COMMITTED header: the direction of the next click is read from
+    // the sort state of the header that owns the clicked handler, and that state is committed with the
+    // DOM. The filters of the read only prove that the screen RENDERED with the new sort, so a click
+    // taken right after them can still reach the previous header and send 'asc' again. The header's own
+    // aria-sort changes only when the state is COMMITTED, so the wait looks at that.
+    await waitFor(() => {
+      expect(lastFilters().direction).toBe('asc')
+      expect(header('slug')).toHaveAttribute('aria-sort', 'ascending')
+    }, WAIT)
 
     fireEvent.click(within(header('slug')).getByRole('button'))
-    await waitFor(() => expect(lastFilters().direction).toBe('desc'), WAIT)
-    expect(locationText()).toContain('direction=desc')
+    await waitFor(() => {
+      expect(lastFilters().direction).toBe('desc')
+      expect(locationText()).toContain('direction=desc')
+    }, WAIT)
 
     fireEvent.click(within(header('created')).getByRole('button'))
-    await waitFor(() => expect(lastFilters().sort).toBe('created'), WAIT)
-    expect(lastFilters().direction).toBe('asc')
+    await waitFor(() => {
+      expect(lastFilters().sort).toBe('created')
+      expect(lastFilters().direction).toBe('asc')
+    }, WAIT)
   })
 
   it('every column of the table can be sorted: display name, slug, realm, status and created', async () => {
