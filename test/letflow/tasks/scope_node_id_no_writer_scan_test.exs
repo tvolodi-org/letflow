@@ -31,6 +31,11 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
   files.
 
   No database: `async: true`.
+
+  The ledgers are written by hand on purpose (T-5244): a new use of the name `scope_node_id` in
+  `lib/` must be SEEN by a review. When a pin is red, the failure message names the file and its
+  uses, the ledger row to write (in the format the ledgers use) and what a reviewer has to check
+  first, so the writer does not have to hunt for the row to add.
   """
 
   use ExUnit.Case, async: true
@@ -150,6 +155,14 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
   # strings only (a manifest comment); not a use of the column
   @strings_only ["lib/letflow/tenant_provisioning.ex"]
 
+  # the three ledgers by the name of the attribute that holds them: the failure message names the
+  # attribute a row belongs to, so the writer does not have to search for it
+  @ledgers %{
+    "@task_ledger" => @task_ledger,
+    "@instance_ledger" => @instance_ledger,
+    "@scheduled_jobs_ledger" => @scheduled_jobs_ledger
+  }
+
   # ---- the scanner (also run on seeded sources below) ----------------------------------------------
 
   defp walk({:@, _, [{attr, _, _}]}, _ctx, acc, _pred) when attr in @doc_attrs, do: acc
@@ -222,11 +235,13 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
           Map.keys(@instance_ledger) ++
           Map.keys(@scheduled_jobs_ledger) ++ @grants_area ++ @strings_only
 
-      assert Enum.sort(Map.keys(found)) == Enum.sort(expected_files)
+      ledgers = Map.merge(Map.merge(@task_ledger, @instance_ledger), @scheduled_jobs_ledger)
 
-      for {file, labels} <-
-            Map.merge(Map.merge(@task_ledger, @instance_ledger), @scheduled_jobs_ledger) do
-        assert Map.fetch!(found, file) == labels, file
+      assert Enum.sort(Map.keys(found)) == Enum.sort(expected_files),
+             uses_message(found, @ledgers, expected_files)
+
+      for {file, labels} <- ledgers do
+        assert Map.fetch!(found, file) == labels, labels_message(found, @ledgers, file, labels)
       end
 
       for file <- @strings_only do
@@ -549,4 +564,171 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
 
     defp children_sites(_other, _ctx, _match), do: []
   end
+
+  describe "the failure message of the ledger pins (T-5244)" do
+    test "it names the file, the ledger row to add and what to check first" do
+      found = %{"lib/letflow/modules/seeded/writer.ex" => ["def write/1"]}
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert Map.keys(found) == [], uses_message(found, %{}, [])
+        end
+
+      assert error.message =~ ~s|    "lib/letflow/modules/seeded/writer.ex" => ["def write/1"],|
+      assert error.message =~ "lib/letflow/modules/seeded/writer.ex"
+      assert error.message =~ "the ledger row to add"
+      assert error.message =~ "check before adding it"
+    end
+
+    test "it names the three ledger attributes a new row can go into" do
+      found = %{"lib/letflow/modules/seeded/writer.ex" => ["def write/1"]}
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert Map.keys(found) == [], uses_message(found, %{}, [])
+        end
+
+      assert error.message =~
+               "the row goes into the attribute that owns the column the file names: @task_ledger"
+
+      assert error.message =~
+               "@instance_ledger (the instance column, instance_projections.scope_node_id)"
+
+      assert error.message =~ "@scheduled_jobs_ledger (the scheduled-job column)"
+    end
+
+    test "it says nothing about a file of the grants area the tree holds (the test expects it)" do
+      found = %{"lib/letflow/api/scope.ex" => ["@type", "def effective_from_rows/1"]}
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert Map.keys(found) == [], uses_message(found, %{}, @grants_area)
+        end
+
+      refute error.message =~ "lib/letflow/api/scope.ex"
+      assert error.message =~ "check before adding it"
+    end
+
+    test "it names the grants-area file the tree lost and offers no row for it" do
+      found = %{}
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert Enum.sort(Map.keys(found)) == Enum.sort(@grants_area),
+                 uses_message(found, %{}, @grants_area)
+        end
+
+      assert error.message =~ "lib/letflow/api/scope.ex"
+      assert error.message =~ "the tree names the column no more"
+      refute error.message =~ ~s|"lib/letflow/api/scope.ex" =>|
+      assert error.message =~ "check before adding it"
+    end
+
+    test "it names the uses of a file whose labels differ from the ledger" do
+      found = %{"lib/letflow/engine/task.ex" => ["@type", "schema"]}
+      labels = ["@type", "def audit_state/1", "schema"]
+      ledgers = %{"@task_ledger" => %{"lib/letflow/engine/task.ex" => labels}}
+
+      error =
+        assert_raise ExUnit.AssertionError, fn ->
+          assert Map.get(found, "lib/letflow/engine/task.ex") == labels,
+                 labels_message(found, ledgers, "lib/letflow/engine/task.ex", labels)
+        end
+
+      assert error.message =~ ~s|    "lib/letflow/engine/task.ex" => ["@type", "schema"],|
+      assert error.message =~ "the row belongs to @task_ledger"
+      assert error.message =~ "check before adding it"
+    end
+  end
+
+  # The failure message of the file-set pin (T-5244). The ledgers are hand-written on purpose: a
+  # new use of the name `scope_node_id` in `lib/` must be SEEN by a review. The message names the
+  # file and its uses, the ledger row to write (in the format the ledgers use) and what a reviewer
+  # has to check first. A file the test EXPECTS and the tree holds (a file of the grants area, a
+  # file of the strings-only list) is no difference and is not named: the message names what moved.
+  defp uses_message(found, ledgers, expected_files) do
+    rows = ledger_rows(ledgers)
+    files = Enum.sort(Enum.uniq(Map.keys(found) ++ Map.keys(rows) ++ expected_files))
+
+    entries =
+      for file <- files,
+          entry = uses_entry(found, ledgers, expected_files, file),
+          entry != nil,
+          do: entry
+
+    """
+    the uses of the name scope_node_id in lib/ are not the pinned ledger:
+    #{Enum.map_join(entries, "\n", & &1)}
+    check before adding it: a new use of the name in lib/ is pinned here on purpose: a reviewer must confirm that the use is a READER (the tasks column is written in exactly one place, Letflow.Engine.TaskActivation.insert_task_row/4, the REQ-532 pin) and that it names no tasks table; the row goes into the attribute that owns the column the file names: @task_ledger (the tasks column, tasks.scope_node_id), @instance_ledger (the instance column, instance_projections.scope_node_id) or @scheduled_jobs_ledger (the scheduled-job column); the grants area (role_scope_grants.scope_node_id) is pinned by the list @grants_area instead and must not touch tasks at all.
+    """
+  end
+
+  # One file of the file-set pin: what the ledger holds, what the tree holds and the row to write.
+  defp uses_entry(found, ledgers, expected_files, file) do
+    actual = Map.get(found, file)
+    expected = Map.get(ledger_rows(ledgers), file)
+
+    cond do
+      is_nil(actual) and not is_nil(expected) ->
+        """
+          #{file}: the ledger holds it, the tree names the column no more
+          the ledger row to remove:    #{ledger_row(file, expected)}
+          the row belongs to #{ledger_attribute(ledgers, file)}
+        """
+
+      is_nil(actual) ->
+        """
+          #{file}: the test expects it (a file of the grants area or of the strings-only list), the tree names the column no more
+        """
+
+      is_nil(expected) and file in expected_files ->
+        nil
+
+      is_nil(expected) ->
+        """
+          #{file}: not in the ledger, the tree holds #{length(actual)} use(s)
+          the ledger row to add:    #{ledger_row(file, actual)}
+          the row goes into the attribute that owns the column the file names: @task_ledger (the tasks column, tasks.scope_node_id), @instance_ledger (the instance column, instance_projections.scope_node_id) or @scheduled_jobs_ledger (the scheduled-job column)
+          (a file that names role_scope_grants.scope_node_id belongs to the grants-area list of this test, @grants_area, and not to a ledger)
+        """
+
+      actual != expected ->
+        """
+          #{file}: expected #{inspect(expected)}, got #{inspect(actual)}
+          the ledger row to write:    #{ledger_row(file, actual)}
+          the row belongs to #{ledger_attribute(ledgers, file)}
+        """
+
+      true ->
+        nil
+    end
+  end
+
+  # The failure message of the per-file pin: the uses the ledger holds, the uses the tree holds and
+  # the row to write.
+  defp labels_message(found, ledgers, file, expected) do
+    actual = Map.get(found, file, [])
+
+    """
+    the uses of the name scope_node_id in #{file} are not the pinned ledger:
+      expected #{inspect(expected)}, got #{inspect(actual)}
+      the ledger row to write:    #{ledger_row(file, actual)}
+      the row belongs to #{ledger_attribute(ledgers, file)}
+    check before adding it: a new use of the name in lib/ is pinned here on purpose: a reviewer must confirm that the use is a READER (the tasks column is written in exactly one place, Letflow.Engine.TaskActivation.insert_task_row/4, the REQ-532 pin) and that it names no tasks table; the row goes into the attribute that owns the column the file names: @task_ledger (the tasks column, tasks.scope_node_id), @instance_ledger (the instance column, instance_projections.scope_node_id) or @scheduled_jobs_ledger (the scheduled-job column); the grants area (role_scope_grants.scope_node_id) is pinned by the list @grants_area instead and must not touch tasks at all.
+    """
+  end
+
+  # The rows of the three ledgers as one map (file => the labels of its uses).
+  defp ledger_rows(ledgers),
+    do: Enum.reduce(ledgers, %{}, fn {_attribute, rows}, acc -> Map.merge(acc, rows) end)
+
+  # The attribute that holds the row of a file: the one of the three ledgers that has the file.
+  defp ledger_attribute(ledgers, file) do
+    Enum.find_value(ledgers, fn {attribute, rows} ->
+      if Map.has_key?(rows, file), do: attribute
+    end)
+  end
+
+  # A ledger row in the format the ledgers use: the file, the sorted labels of its uses.
+  defp ledger_row(file, labels), do: ~s|    "#{file}" => #{inspect(labels)},|
 end
