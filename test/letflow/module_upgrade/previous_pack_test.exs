@@ -53,7 +53,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     {"codes", "0.3.0", "codes_0_3_0.json", "0.7.0"},
     {"org", "0.2.0", "org_0_2_0.json", "0.3.0"},
     {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.13.0"},
-    {"hr", "0.13.0", "hr_0_12_0.json", "0.13.0"}
+    {"hr", "0.12.0", "hr_0_12_0.json", "0.13.0"}
   ]
 
   # The current version each module's upgrade test was last run for (G1). A first release has no

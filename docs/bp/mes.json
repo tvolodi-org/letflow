@@ -402,7 +402,7 @@
     ],
     "scenario": null,
     "status": "partial",
-    "partial_reason": "Not scripted and not printed: the report is a read model only; covered by test/letflow/modules/mes_core/batch_report_test.exs.",
+    "partial_reason": "Not scripted and not printed: the report has a read route but no screen or print form; covered by test/letflow/modules/mes_core/batch_report_test.exs and test/letflow/modules/mes_core/batch_report_routes_test.exs.",
     "gap": "OPEN PARTS: (1) no print layout and no print route: a print form in the official registry (priv/print_forms) needs a fingerprint and key rules that only the official MinFin forms carry, so the renderer is a separate decision; (2) the page is en/ru/kk in the backlog row, but the print engine supports ru and kk only; (3) consumed and produced stock lines (MES-M4) are not in the report; (4) no screen (the permission MesBatchReportRead and the read route exist, BP-MES-18)."
   },
   {
