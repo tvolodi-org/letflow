@@ -735,6 +735,10 @@ defmodule Mix.Tasks.Letflow.CheckBoundaries do
       @policy_module ->
         []
 
+      # MES M7 (REQ-932): the one read of the lot trace; it names no table at the call site.
+      "Letflow.Ledger.TraceRead" when fun == :legs ->
+        []
+
       "Letflow.Ledger." <> _ = name ->
         [{:b, "#{name}.#{fun}"}]
 

@@ -6,8 +6,8 @@ defmodule Letflow.Ledger.TraceRead do
   typed binds, the prefix and the ledger id of the `Letflow.Ledger.Authorized` value, no lock, no
   write. A scoped value filters on its scope column inside the statement; a scoped value without a
   scope column sees nothing. An entry with a later reversal and a reversal entry are left out.
-  `cols` maps `:sku`, `:lot` and `:location` to the key columns of the registration; `filters` take
-  `lot:`, `batch:` and `cause:`.
+  `cols` maps `:k1`, `:k5` and `:place` to the key columns of the registration; `filters` take
+  `k5:`, `batch:` and `cause:`.
   """
 
   import Ecto.Query
@@ -39,9 +39,9 @@ defmodule Letflow.Ledger.TraceRead do
           posting_time: e.posting_time,
           quantity: l.quantity,
           unit_ref: l.unit_ref,
-          sku: field(l, ^cols.sku),
-          lot: field(l, ^cols.lot),
-          location: field(l, ^cols.location)
+          k1: field(l, ^cols.k1),
+          k5: field(l, ^cols.k5),
+          place: field(l, ^cols.place)
         }
       )
 
@@ -62,7 +62,7 @@ defmodule Letflow.Ledger.TraceRead do
 
   defp narrow(query, cols, filters) do
     Enum.reduce(filters, query, fn
-      {:lot, id}, q -> where(q, [l], field(l, ^cols.lot) == ^id)
+      {:k5, id}, q -> where(q, [l], field(l, ^cols.k5) == ^id)
       {:batch, id}, q -> where(q, [e: e], e.related_document_id == ^id)
       {:cause, cause}, q -> where(q, [e: e], e.cause == ^cause)
     end)

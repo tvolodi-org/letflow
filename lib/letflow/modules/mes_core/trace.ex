@@ -40,7 +40,7 @@ defmodule Letflow.Modules.MesCore.Trace do
 
       chain =
         a
-        |> legs(cols, lot: lot["record_id"], cause: @produce)
+        |> legs(cols, k5: lot["record_id"], cause: @produce)
         |> Enum.map(& &1.batch_id)
         |> Enum.reject(&is_nil/1)
         |> Enum.uniq()
@@ -63,7 +63,7 @@ defmodule Letflow.Modules.MesCore.Trace do
 
       movements =
         a
-        |> legs(cols, lot: lot["record_id"])
+        |> legs(cols, k5: lot["record_id"])
         |> Enum.map(fn leg ->
           batch = if leg.cause in [@consume, @produce], do: batch_ref(prefix, leg.batch_id, false)
 
@@ -71,7 +71,7 @@ defmodule Letflow.Modules.MesCore.Trace do
             "cause" => leg.cause,
             "quantity" => leg.quantity,
             "uom_id" => leg.unit_ref,
-            "location_id" => leg.location,
+            "location_id" => leg.place,
             "batch" => batch,
             "posted_at" => DateTime.to_iso8601(leg.posting_time)
           }
@@ -133,7 +133,7 @@ defmodule Letflow.Modules.MesCore.Trace do
   defp consumed(prefix, a, cols, batch_id) do
     a
     |> legs(cols, batch: batch_id, cause: @consume)
-    |> Enum.group_by(&{&1.lot, &1.sku, &1.unit_ref})
+    |> Enum.group_by(&{&1.k5, &1.k1, &1.unit_ref})
     |> Enum.map(fn {{lot_id, sku, unit}, legs} ->
       record = fetch(prefix, lot_id, "catalog_lot")
 
@@ -154,7 +154,7 @@ defmodule Letflow.Modules.MesCore.Trace do
 
   defp produced_by(prefix, a, cols, lot_id) do
     a
-    |> legs(cols, lot: lot_id, cause: @produce)
+    |> legs(cols, k5: lot_id, cause: @produce)
     |> Enum.map(& &1.batch_id)
     |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
@@ -174,7 +174,7 @@ defmodule Letflow.Modules.MesCore.Trace do
       end
     end
 
-    %{sku: col.("sku"), lot: col.("lot"), location: col.("location")}
+    %{k1: col.("sku"), k5: col.("lot"), place: col.("location")}
   end
 
   defp legs(a, cols, filters), do: Letflow.Ledger.TraceRead.legs(a, cols, filters)
