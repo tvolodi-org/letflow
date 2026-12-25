@@ -56,6 +56,23 @@ const UI: Record<string, Triple> = {
     'Стандарт этой копии неизвестен.',
     'Бұл көшірменің стандарты белгісіз.',
   ],
+  // The one click that copies the new standard (REQ-944, part 5): the button, the line of the print
+  // between the two calls and the line of a retire that failed. The kk wording is a machine draft.
+  'officialForms.standard.copyNew': [
+    'Copy the new standard',
+    'Скопировать новый стандарт',
+    'Жаңа стандартты көшіру',
+  ],
+  'officialForms.standard.printBetween': [
+    'Until you activate the new draft, printing uses the standard layout.',
+    'Пока вы не активируете новый черновик, печать использует стандартный макет.',
+    'Жаңа жобаны іске қоспайынша, баспа стандартты макетті пайдаланады.',
+  ],
+  'officialForms.standard.retireFailed': [
+    'The new draft was created, but your old copy could not be retired. Retire it by hand.',
+    'Новый черновик создан, но старую копию отозвать не удалось. Отзовите её вручную.',
+    'Жаңа жоба жасалды, бірақ ескі көшірмені қайтарып алу мүмкін болмады. Оны қолмен қайтарып алыңыз.',
+  ],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
