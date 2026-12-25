@@ -1,6 +1,6 @@
 /** Harness fixture of the first-steps checklist of the home screen (REQ-958). State `default`: the company and the
  *  site exist, the rest does not (the unit is the next step); `empty`: nothing exists yet (the legal company is the
- *  next step); `error`: every read fails (every step is unknown); `loading`: every read is pending.
+ *  next step); `error` and `loading` are the harness's generic states (fixtureFetch): in `error` the modules read fails too, so the list is not drawn at all; the screen `first-steps-checklist-unknown` shows every step unknown.
  *  The second screen is the storekeeper: no master atom, so the steps carry no link and the goal line does.
  *  Invented data only. */
 import { AuthContext } from '@/auth/AuthContext'

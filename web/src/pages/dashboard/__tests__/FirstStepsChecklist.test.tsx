@@ -10,14 +10,18 @@ import { renderWithAccess } from '@/auth/access/testing'
 import type { AccessState } from '@/auth/access/types'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { FirstStepsChecklist, FIRST_STEPS } from '../FirstStepsChecklist'
-import { ModulesFirstLoginHint } from '../ModulesFirstLoginHint'
 import { firstStepsMessages } from '../firstStepsMessages'
+import TenantDashboardPage from '../TenantDashboardPage'
+import { useInstalledModules } from '@/hooks/useInstalledModules'
 expect.extend(jestDomMatchers)
 
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ isAuthenticated: true, session: { tenant_id: 'tid-1', tenant_slug: 't', display_name: 'U' } }),
 }))
-const m = vi.hoisted(() => ({ modules: vi.fn(), query: vi.fn() }))
+const m = vi.hoisted(() => ({ modules: vi.fn(), query: vi.fn(), defs: vi.fn(), inst: vi.fn(), tasks: vi.fn() }))
+vi.mock('@/api/definitions', () => ({ definitionsApi: { list: m.defs } }))
+vi.mock('@/api/instances', () => ({ instancesApi: { list: m.inst } }))
+vi.mock('@/api/tasks', () => ({ tasksApi: { list: m.tasks } }))
 vi.mock('@/api/me', () => ({ meApi: { listInstalledModules: m.modules } }))
 vi.mock('@/api/entities', () => ({ entitiesApi: { queryRecords: m.query } }))
 
@@ -27,6 +31,13 @@ const access = (permissions: string[]): AccessState => ({ status: 'ready', info:
 const ADMIN = access(['OrgStructureWrite', 'OrgEmployeesWrite', 'LocationsWrite', 'EntitiesRecordsImport', 'CatalogLotsWrite', 'StockRead', 'StockPost', 'ModulesManage'])
 const STOCK_ONLY = access(['StockRead', 'StockPost'])
 const READ_ONLY = access(['TasksRead'])
+
+/** A positive sentinel in the same QueryClient: it draws once the installed-modules data is applied, so an
+ *  absence asserted after it is an absence with the modules known. */
+function ModulesReady(): JSX.Element | null {
+  const { data } = useInstalledModules()
+  return data ? <span data-testid="modules-ready">{data.length}</span> : null
+}
 
 function renderList(state: AccessState, ui = <FirstStepsChecklist />) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -89,9 +100,12 @@ describe('first steps checklist', () => {
     expect(m.query).not.toHaveBeenCalledWith('location_node', expect.anything())
     cleanup()
     m.modules.mockResolvedValue(mods(['assets']))
-    renderList(ADMIN)
-    await waitFor(() => expect(m.modules).toHaveBeenCalledTimes(2))
+    m.query.mockClear()
+    renderList(ADMIN, <><ModulesReady /><FirstStepsChecklist /></>)
+    await screen.findByTestId('modules-ready')
     expect(screen.queryByTestId('first-steps-checklist')).toBeNull()
+    expect(screen.queryByTestId('first-steps-collapsed')).toBeNull()
+    expect(m.query).not.toHaveBeenCalled()
   })
 
   it('F3b without stock: org, locations, catalog_items show their steps and no goal line', async () => {
@@ -115,6 +129,17 @@ describe('first steps checklist', () => {
     expect(first.textContent).toContain(t.unknown)
     expect(screen.queryByTestId('first-steps-link-org_legal_entity')).toBeNull()
     expect(screen.getByTestId('first-steps-step-org_site')).toHaveAttribute('data-state', 'unknown')
+    expect(document.querySelectorAll('[data-next="true"]')).toHaveLength(0)
+  })
+
+  it('F4b a failed first required read, then a not-done step: nothing is the next step', async () => {
+    m.query.mockImplementation(async (type: string) => {
+      if (type === 'org_legal_entity') throw new Error('boom')
+      return { items: [] }
+    })
+    renderList(ADMIN)
+    await waitFor(() => expect(screen.getByTestId('first-steps-step-org_site')).toHaveAttribute('data-state', 'notDone'))
+    expect(screen.getByTestId('first-steps-step-org_legal_entity')).toHaveAttribute('data-state', 'unknown')
     expect(document.querySelectorAll('[data-next="true"]')).toHaveLength(0)
   })
 
@@ -164,8 +189,8 @@ describe('first steps checklist', () => {
   })
 
   it('F7c a caller that only reads sees no list', async () => {
-    renderList(READ_ONLY)
-    await waitFor(() => expect(m.modules).toHaveBeenCalled())
+    renderList(READ_ONLY, <><ModulesReady /><FirstStepsChecklist /></>)
+    await screen.findByTestId('modules-ready')
     expect(screen.queryByTestId('first-steps-checklist')).toBeNull()
     expect(screen.queryByTestId('first-steps-collapsed')).toBeNull()
     expect(m.query).not.toHaveBeenCalled()
@@ -182,6 +207,13 @@ describe('first steps checklist', () => {
     renderList(ADMIN)
     expect(await screen.findByTestId('first-steps-checklist')).toBeInTheDocument()
     expect(screen.queryByTestId('first-steps-collapsed')).toBeNull()
+  })
+
+  it('F8a collapsed line: the goal link needs StockRead too', async () => {
+    holds(TYPES)
+    renderList(access(['OrgStructureWrite', 'OrgEmployeesWrite', 'LocationsWrite', 'EntitiesRecordsImport', 'CatalogLotsWrite']))
+    expect(await screen.findByTestId('first-steps-collapsed')).toBeInTheDocument()
+    expect(screen.queryByTestId('first-steps-goal-link')).toBeNull()
   })
 
   it('F8b collapsed without stock has no goal link', async () => {
@@ -227,16 +259,18 @@ describe('first steps checklist', () => {
     expect(firstStepsMessages.kk.stepItem).toBe('Номенклатура')
   })
 
-  it('F11 the banner and the list stand together, the list below the banner', async () => {
+  it('F11 on the real home screen the list follows the banner and precedes the tiles', async () => {
     m.modules.mockResolvedValue(mods(ALL_MODULES))
-    renderList(ADMIN, (
-      <>
-        <ModulesFirstLoginHint />
-        <FirstStepsChecklist />
-      </>
-    ))
+    m.defs.mockResolvedValue({ items: [] })
+    m.inst.mockResolvedValue({ items: [] })
+    m.tasks.mockResolvedValue({ items: [] })
+    renderList(ADMIN, <TenantDashboardPage />)
     const banner = await screen.findByTestId('modules-first-login-hint')
     const list = await screen.findByTestId('first-steps-checklist')
+    const grid = await screen.findByTestId('tenant-dashboard-grid')
     expect(banner.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(list.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const unknown = screen.queryByTestId('tenant-unknown-banner')
+    if (unknown) expect(unknown.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

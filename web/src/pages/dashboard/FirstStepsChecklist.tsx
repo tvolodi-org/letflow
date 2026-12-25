@@ -136,7 +136,7 @@ export function FirstStepsChecklist(): JSX.Element | null {
       <div data-testid="first-steps-collapsed" style={{ ...boxStyle, display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
         <span>
           {t.collapsed}
-          {stockInstalled && (
+          {stockInstalled && can('StockRead') && (
             <>
               {' '}
               <Link to={GOAL_ROUTE} data-testid="first-steps-goal-link">{t.goal}</Link>
