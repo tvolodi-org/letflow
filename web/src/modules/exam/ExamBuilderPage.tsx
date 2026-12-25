@@ -25,7 +25,7 @@ import { ExamIntlProvider } from './ExamIntlProvider'
 import { ExamAssignmentsPanel } from './ExamAssignmentsPanel'
 import { builderQueryKeys } from './builderQueryKeys'
 import { CheckField, LocalizedField, Panel, SelectField, TextField } from './ExamBuilderFields'
-import { DateValueHint } from '@/components/ui/DateValueHint'
+import { DateTimeField } from '@/components/ui/DateField'
 import {
   EXAM_STATUSES,
   RULE_MODES,
@@ -113,6 +113,9 @@ function ExamBuilderPageInner() {
   })
 
   const [state, setState] = useState<BuilderState | null>(null)
+  const [fromProblem, setFromProblem] = useState<string | null>(null)
+  const [untilProblem, setUntilProblem] = useState<string | null>(null)
+  const [showDateErrors, setShowDateErrors] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [banner, setBanner] = useState<{ kind: 'summary' | 'conflict' | 'forbidden' | 'generic' | 'text'; text?: string } | null>(null)
   const [result, setResult] = useState<ResultItem[] | null>(null)
@@ -279,9 +282,12 @@ function ExamBuilderPageInner() {
     setResult(null)
     setSaved(false)
     const issues = validate(state)
+    // A half-typed or impossible moment in the shared date-time field is not an empty window: refuse to send it.
+    setShowDateErrors(true)
+    const dateProblem = fromProblem !== null || untilProblem !== null
     const formatted: Record<string, string> = {}
     for (const [key, issue] of Object.entries(issues)) formatted[key] = issueText(intl, issue)
-    if (Object.keys(formatted).length > 0) {
+    if (Object.keys(formatted).length > 0 || dateProblem) {
       focusRequest.current = true
       setErrors(formatted)
       setBanner({ kind: 'summary' })
@@ -423,26 +429,28 @@ function ExamBuilderPageInner() {
                     error={err(examKey('max_attempts'))}
                     onChange={(v) => setExamField('max_attempts', v)}
                   />
-                  <TextField
+                  <DateTimeField
                     id="eb-exam-from"
-                    testId="exam-builder-exam-available_from"
-                    type="datetime-local"
+                    data-testid="exam-builder-exam-available_from"
                     label={intl.formatMessage({ id: 'exam.builder.field.available_from' })}
                     value={state.exam.available_from}
+                    optional
+                    showErrors={showDateErrors}
                     error={err(examKey('available_from'))}
+                    onProblem={setFromProblem}
                     onChange={(v) => setExamField('available_from', v)}
                   />
-                  <DateValueHint value={state.exam.available_from} kind="datetime" />
-                  <TextField
+                  <DateTimeField
                     id="eb-exam-until"
-                    testId="exam-builder-exam-available_until"
-                    type="datetime-local"
+                    data-testid="exam-builder-exam-available_until"
                     label={intl.formatMessage({ id: 'exam.builder.field.available_until' })}
                     value={state.exam.available_until}
+                    optional
+                    showErrors={showDateErrors}
                     error={err(examKey('available_until'))}
+                    onProblem={setUntilProblem}
                     onChange={(v) => setExamField('available_until', v)}
                   />
-                  <DateValueHint value={state.exam.available_until} kind="datetime" />
                   <SelectField
                     id="eb-exam-show"
                     testId="exam-builder-exam-show_answers"
