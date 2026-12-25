@@ -676,6 +676,7 @@ const en: Record<string, string> = {
   // The labels of the fields are the ones of the hiring form above; these are the texts the card form
   // adds: its own title, the term, the working time, the number, the state and the refusals.
   'hr.contract.card.title': 'The labour contract',
+  'hr.contract.card.tab': 'Contract',
   'hr.contract.card.save': 'Save the contract',
   'hr.contract.card.retry': 'Try again',
   'hr.contract.card.workingTime': 'Working time: {hours} hours a day',
@@ -1494,6 +1495,7 @@ const ru: Record<string, string> = {
   // -- форма трудового договора в карточке сотрудника (REQ-941 часть 3, SR-21; BP-HR-32) --
   // Названия полей — из формы найма выше; здесь только тексты, которых у формы карточки нет свои.
   'hr.contract.card.title': 'Трудовой договор',
+  'hr.contract.card.tab': 'Договор',
   'hr.contract.card.save': 'Сохранить договор',
   'hr.contract.card.retry': 'Повторить',
   'hr.contract.card.workingTime': 'Рабочее время: {hours} часов в день',
@@ -2308,6 +2310,7 @@ const kk: Record<string, string> = {
   // -- еңбек шартқасының үлгісі (REQ-941 бөлімі 3, SR-21; BP-HR-32) --
   // Өрістердің атаулары жоғарғыдағы жалдау үлгісінен; мұнда тек карточка үлгісіне өз ерекшеліктері бар мәтіндер.
   'hr.contract.card.title': 'Еңбек шарты',
+  'hr.contract.card.tab': 'Шарт',
   'hr.contract.card.save': 'Шартты сақтау',
   'hr.contract.card.retry': 'Қайталау',
   'hr.contract.card.workingTime': 'Жұмыс уақыты: күніне {hours} сағат',
