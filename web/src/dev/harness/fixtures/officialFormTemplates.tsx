@@ -190,6 +190,9 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // The screen shows the code and the name of the form, so the shot carries the new names of the
   // catalog of the screen.
   mkScreen('official-forms-hr-calendar', { props: { initialSelectedKey: 'hr_working_calendar' } }),
+  // T-5077 (REQ-934 part 1): the batch report of the MES module, selected. The screen shows the
+  // code and the name of the form, so the shot carries the new names of the registry.
+  mkScreen('official-forms-mes-batch-report', { props: { initialSelectedKey: 'mes_batch_report' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),
   mkScreen('official-forms-refused', {
