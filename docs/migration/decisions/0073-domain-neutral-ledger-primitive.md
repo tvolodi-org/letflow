@@ -478,3 +478,7 @@ For a one-site customer, the L7 gate is MET by delivery of REQ-832 + REQ-901..90
 ## Amended by 0090 (negative balances per tenant, REQ-833)
 
 D5 "non-negative balance" is now the registration's negative balance mode: a registration that declares `negative_balance: :tenant_setting` follows a per-tenant setting (default refuse), every other registration refuses below zero as before; see [0090](0090-negative-balances-per-tenant.md).
+
+## Amended by REQ-932 (25 Dec 2026, lot trace read)
+
+Rule 8 (b) allows one more authorised read to module code: `Letflow.Ledger.TraceRead.legs/3` (the standing legs for the MES lot trace). It lives in `lib/letflow/ledger/` because only that tree may name a ledger table (T-SEC-3), takes only a `Letflow.Ledger.Authorized` value with purpose `:read` (a plain map raises FunctionClauseError), and writes nothing. Any other `TraceRead` function is still refused `:b`.

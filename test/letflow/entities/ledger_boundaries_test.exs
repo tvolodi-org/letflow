@@ -221,6 +221,13 @@ defmodule Letflow.LedgerBoundariesTest do
              ) == [{:e, "Letflow.Entities.HandlerWrites"}]
     end
 
+    test "T-SC-4g REQ-932 TraceRead.legs is the one allowed read of that module" do
+      assert r8("def f(a, b, c), do: Letflow.Ledger.TraceRead.legs(a, b, c)") == []
+
+      assert r8("def f(a), do: Letflow.Ledger.TraceRead.other(a)") ==
+               [{:b, "Letflow.Ledger.TraceRead.other"}]
+    end
+
     test "T-SC-4f reads and the policy helper are not flagged" do
       for read <- [
             "authorize(a, b, c)",
