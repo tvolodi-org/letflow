@@ -39,8 +39,10 @@ defmodule Letflow.Documents.FormPrintWideTest do
     # The Ministry forms carry the official kk wording of their annex. The HR forms are our own
     # templates (T-4428, T-4437, T-4438, T-4459, T-4591, T-4415, T-4832, A-25: the officer approves
     # our wording later), so their kk text is a machine draft and the kk output carries the draft
-    # notice of the catalog.
-    @our_forms ~w(hr_app_dismissal hr_app_hire hr_app_leave hr_contract hr_notice_dismissal
+    # notice of the catalog. The labour contract is the ONE exception (REQ-960 slice 1): its
+    # wording is the wording of the owner's reference contract, in Russian and in Kazakh, so
+    # every key of the form is official and a Kazakh print carries no draft notice.
+    @our_forms ~w(hr_app_dismissal hr_app_hire hr_app_leave hr_notice_dismissal
                    hr_order_bonus hr_order_business_trip hr_order_cancel
                    hr_order_dismissal_agreement hr_order_dismissal_probation hr_order_hire hr_order_leave hr_order_overtime hr_order_register
                    hr_order_transfer hr_order_weekend_work hr_pers_sheet hr_tax_ded hr_timesheet

@@ -136,6 +136,7 @@ import { definitionListScreens } from './fixtures/definitionList'
 import { definitionListFilterScreens } from './fixtures/definitionListFilter'
 import { instanceReplayScreens } from './fixtures/instanceReplay'
 import { instanceDetailScreens } from './fixtures/instanceDetail'
+import { dateFieldScreens } from './fixtures/dateFields'
 import { waitingSinceScreens } from './fixtures/waitingSince'
 import { orgEmployees, orgEmployeesNoMatch, orgEmployeesSearch, orgLegal, orgListScreens, orgPositions, orgQueryRoutes, orgSites, orgUnits, orgUnitsNewChild, orgUnitsMissingRefs, orgUnitsRefsUnpicked, orgUnitsCreate404, orgCreateScreens } from './orgFixtures'
 import { listDetailNarrowScreens } from './fixtures/listDetailNarrow'
@@ -594,5 +595,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockEmptyPickersScreens,
     ...firstStepsScreens,
     ...entityListAndSolutionPackScreens,
+    ...dateFieldScreens,
   ].map(s => [s.name, s]),
 )

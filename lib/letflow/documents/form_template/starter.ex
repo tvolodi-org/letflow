@@ -78,6 +78,12 @@ defmodule Letflow.Documents.FormTemplate.Starter do
     [model] = FormPrint.resolve(%{"blocks" => [b]}, data, "ru", catalog(names.legal, keys))
 
     case model do
+      # The wording of a text is LOCKED: the copy carries the NAME of the text, and the platform
+      # writes the wording at print time (REQ-960 slice 1: the wording of a clause names the
+      # facts of the one contract it is printed for, and the print engine fills them).
+      {:text, _} ->
+        {:text, p(hd(names.legal))}
+
       {tag, label, _values, captions, stamp} when tag in [:signature, :signature_table] ->
         {tag, label, Enum.map(names.data, &p/1), captions, stamp}
 

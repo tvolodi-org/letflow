@@ -677,3 +677,12 @@ samp {
 .lf-toolbar > input, .lf-toolbar > select { min-width: 10rem; }
 .lf-toolbar__search { flex: 1 1 16rem; }
 .lf-toolbar__search .lf-field { min-width: 10rem; }
+
+/* T-5120 (GUI audit F15): the filters of the Audit log page. Every filter of the row is a shared control
+   with a visible label, so the controls of the row share their top edge (the rule of the shared filter bar,
+   T-5111). The label of the range is one line in en and ru and two in kk (the kk label carries the
+   'optional' mark), so the labels of the row stand in a band of two lines (the label type is 13px/18px) and
+   the text of a label sits at the bottom of the band, right above its own control. The error of a field
+   stays under its control and moves nothing of the row. */
+.audit-filters .lf-toolbar > .lf-field { grid-template-rows: minmax(36px, auto) auto; }
+.audit-filters .lf-toolbar > .lf-field > .lf-label { align-self: end; }
