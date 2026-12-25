@@ -1,0 +1,734 @@
+defmodule Letflow.Modules.Hr.ContractPrintTest do
+  @moduledoc """
+  REQ-942 (SR-21, BP-HR-35): the FILLED print of the labour contract is built from the LABOUR
+  CONTRACT REGISTER ROW of the employee and not from the contract document.
+
+  Tests P1 to P7 of the task: P1 the print reads the register (the printed terms follow the
+  register row and do NOT follow the `hr_contract` document of the card); P2 the number is the
+  number of the register row, padded as the series pads it, and a row without a number prints an
+  empty cell; P3 a card without a register row prints empty terms and no number, and the other
+  documents of that card are unchanged; P4 a row posted before the register carried the terms
+  prints its number and its dates and no salary, no position, no unit, no probation and no place
+  of work; P5 the position and the unit are those of the register row and not those of the
+  assignment row (a transfer); P6 the print in Russian and in Kazakh, and the refusal of the
+  English print; P7 the refusals of the print stay.
+
+  `async: false` (tenant provisioning). Invented people only (D-261).
+  """
+
+  use Letflow.DataCase, async: false
+
+  import Ecto.Query, only: [from: 2]
+  import Plug.Conn
+  import Plug.Test
+
+  alias Letflow.Api.TenantGrants
+  alias Letflow.Definitions.SolutionPackArtefactBase
+  alias Letflow.Definitions.SolutionPackInstall
+  alias Letflow.Entities.EventTypes
+  alias Letflow.Entities.ManagedTypes
+  alias Letflow.Entities.Record.Latest
+  alias Letflow.Entities.Records
+  alias Letflow.Identity.User
+  alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.CardPrint
+  alias Letflow.Modules.Hr.Router, as: HrRouter
+  alias Letflow.Modules.Org
+  alias Letflow.NumberSequences
+  alias Letflow.TenantFixture
+  alias Letflow.TenantProvisioning.ColumnPromotion
+
+  @install_opts Letflow.Routers.TenantModules.init([])
+  @hr_opts HrRouter.init([])
+
+  @contract "hr_contract"
+  @register "hr_contract_register"
+  @assignment "hr_assignment"
+
+  setup do
+    a = TenantFixture.provisioned_tenant!(slug_prefix: "t5149-a")
+    b = TenantFixture.provisioned_tenant!(slug_prefix: "t5149-b")
+
+    on_exit(fn ->
+      for t <- [a, b] do
+        Repo.delete_all(from(i in SolutionPackInstall, where: i.tenant_id == ^t.tenant_id))
+        Repo.delete_all(from(x in SolutionPackArtefactBase, where: x.tenant_id == ^t.tenant_id))
+        Repo.delete_all(from(cp in ColumnPromotion, where: cp.tenant_id == ^t.tenant_id))
+      end
+    end)
+
+    for t <- [a, b] do
+      {:ok, _} = EventTypes.seed!(t.schema_name)
+      assert install(t.tenant_id, "org").status == 201
+      assert install(t.tenant_id, "hr").status == 201
+    end
+
+    officer = user!(a.schema_name)
+    grant!(a.schema_name, :TASK_WORKER, ["HrAccess"], officer.id)
+    holds_role!(officer.id, ["TASK_WORKER"])
+
+    officer_b = user!(b.schema_name)
+    grant!(b.schema_name, :TASK_WORKER, ["HrAccess"], officer_b.id)
+    holds_role!(officer_b.id, ["TASK_WORKER"])
+
+    # A caller with no grant: the HR permission is in no catch-all (T-4555).
+    stranger = user!(a.schema_name).id
+    holds_role!(stranger, ["TENANT_ADMIN"])
+
+    # The director of the company: the print of the order that waits for a signature is his,
+    # and it is the print that writes the print log line of the module.
+    director = user!(a.schema_name).id
+    grant!(a.schema_name, :PROCESS_OPERATOR, ["HrOrdersSignRead"], director)
+    holds_role!(director, ["PROCESS_OPERATOR"])
+
+    {:ok, a: a, b: b, o: officer.id, ob: officer_b.id, stranger: stranger, director: director}
+  end
+
+  defp grant!(schema, role, permissions, actor_id) do
+    {:ok, _} = TenantGrants.put_role(schema, role, permissions, %{user_id: actor_id})
+  end
+
+  # A caller with no grant is a tenant administrator: the HR permission is in no catch-all.
+  # `:persistent_term`, not the process dictionary: a route can be called from a `Task`.
+  defp holds_role!(user_id, roles) do
+    :persistent_term.put({__MODULE__, user_id}, roles)
+    on_exit(fn -> :persistent_term.erase({__MODULE__, user_id}) end)
+  end
+
+  defp roles_of(user_id), do: :persistent_term.get({__MODULE__, user_id}, ["TENANT_ADMIN"])
+
+  defp install(tenant_id, module_id) do
+    conn(:post, "/")
+    |> Map.put(:body_params, %{"module_id" => module_id, "rationale" => "T-5149 install"})
+    |> put_req_header("content-type", "application/json")
+    |> assign(:auth_context, %{
+      user_id: Ecto.UUID.generate(),
+      tenant_id: tenant_id,
+      roles: ["TENANT_ADMIN"]
+    })
+    |> assign(:trace_id, "t5149-install-trace")
+    |> Letflow.Routers.TenantModules.call(@install_opts)
+  end
+
+  defp user!(schema) do
+    n = System.unique_integer([:positive])
+
+    %User{}
+    |> User.create_changeset(%{
+      "username" => "officer#{n}",
+      "email" => "officer#{n}@example.test",
+      "display_name" => "Invented Person #{n}"
+    })
+    |> Repo.insert!(prefix: schema)
+  end
+
+  # The org structure of the card: the company (the legal entity), the site, the unit, the
+  # position and the employee the card points at.
+  defp org!(schema) do
+    n = System.unique_integer([:positive])
+    o = fn -> %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()} end
+    bin = String.pad_leading("#{n}", 12, "1")
+
+    {:ok, company} =
+      Org.create_legal_entity(
+        schema,
+        %{"code" => "LE#{n}", "name" => "Company #{n}", "bin" => bin},
+        o.()
+      )
+
+    {:ok, site} =
+      Org.create_site(
+        schema,
+        %{"code" => "S#{n}", "name" => "Site #{n}", "legal_entity_id" => company["record_id"]},
+        o.()
+      )
+
+    {:ok, unit} =
+      Org.create_unit(
+        schema,
+        %{
+          "code" => "U#{n}",
+          "name" => "Unit #{n}",
+          "legal_entity_id" => company["record_id"],
+          "site_id" => site["record_id"]
+        },
+        o.()
+      )
+
+    {:ok, position} =
+      Org.create_position(
+        schema,
+        %{"code" => "P#{n}", "name" => "Engineer #{n}", "org_unit_id" => unit["record_id"]},
+        o.()
+      )
+
+    {:ok, employee} =
+      Org.create_employee(
+        schema,
+        %{
+          "code" => "E#{n}",
+          "full_name" => "Invented Person #{n}",
+          "org_unit_id" => unit["record_id"],
+          "position_id" => position["record_id"]
+        },
+        o.()
+      )
+
+    %{
+      company: company,
+      site: site,
+      unit: unit,
+      position: position,
+      employee: employee["record_id"],
+      employee_code: employee["code"]
+    }
+  end
+
+  # A second unit and position of the company (a transfer): the employee works there since, the
+  # terms of the contract stay the ones that were agreed.
+  defp other_unit!(schema, org) do
+    n = System.unique_integer([:positive])
+    o = fn -> %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()} end
+
+    {:ok, unit} =
+      Org.create_unit(
+        schema,
+        %{
+          "code" => "UX#{n}",
+          "name" => "Other Unit #{n}",
+          "legal_entity_id" => org.company["record_id"],
+          "site_id" => org.site["record_id"]
+        },
+        o.()
+      )
+
+    {:ok, position} =
+      Org.create_position(
+        schema,
+        %{
+          "code" => "PX#{n}",
+          "name" => "Other Position #{n}",
+          "org_unit_id" => unit["record_id"]
+        },
+        o.()
+      )
+
+    %{unit: unit, position: position}
+  end
+
+  # An invented card of the tenant (the generic routes refuse the managed type).
+  defp card!(schema, org, extra \\ %{}) do
+    fv =
+      Map.merge(
+        %{
+          "org_employee_id" => org.employee,
+          "surname" => "Testov",
+          "name" => "Aman",
+          "patronymic" => "Qyzmet",
+          "gender" => "male",
+          "iin" => "123456789012",
+          "status" => "candidate"
+        },
+        extra
+      )
+
+    put!(schema, "hr_employee_card", fv)
+  end
+
+  defp put!(schema, type, fv) do
+    attrs = %{
+      entity_type: type,
+      field_values: fv,
+      actor_id: Ecto.UUID.generate(),
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (test fixture: invented record)
+    {:ok, %{record: r}} = Records.create_record(attrs, schema, ManagedTypes.owner_for!(Hr))
+    r.record_id
+  end
+
+  # The field values of a record of the tenant.
+  defp values(schema, type, id) do
+    q =
+      from(r in Latest,
+        where: r.entity_type == ^type and r.record_id == ^id,
+        select: r.field_values
+      )
+
+    Repo.one(q, prefix: schema) || %{}
+  end
+
+  # Rewrites a record of the tenant: the changed fields move, the others stay.
+  defp rewrite!(schema, type, id, changes) do
+    attrs = %{
+      entity_type: type,
+      record_id: id,
+      field_values: Map.merge(values(schema, type, id), changes),
+      actor_id: Ecto.UUID.generate(),
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (test fixture: invented record)
+    {:ok, _} = Records.update_record(attrs, schema, ManagedTypes.owner_for!(Hr))
+    :ok
+  end
+
+  # The terms of a labour contract: the row of the register carries them (REQ-941) and the
+  # contract document carries them too (the document of the step of the hiring).
+  defp terms(org, extra \\ %{}) do
+    Map.merge(
+      %{
+        "contract_date" => "2026-03-01",
+        "kind" => "open_ended",
+        "start_date" => "2026-03-15",
+        "position_id" => org.position["record_id"],
+        "unit_id" => org.unit["record_id"],
+        "work_place" => "Almaty",
+        "salary" => 150_000,
+        "probation_months" => 3,
+        "probation_from" => "2026-03-15",
+        "probation_to" => "2026-06-15"
+      },
+      extra
+    )
+  end
+
+  # The contract document of the card and its labour contract register row: the row is the
+  # source of the print (REQ-942), the document is the one of the step of the hiring.
+  defp contract!(ctx, card, org, extra \\ %{}) do
+    values = terms(org, extra)
+
+    contract =
+      put!(
+        ctx.a.schema_name,
+        @contract,
+        Map.merge(values, %{"employee_id" => card, "state" => "approved"})
+      )
+
+    row =
+      put!(
+        ctx.a.schema_name,
+        @register,
+        Map.merge(values, %{
+          "contract_id" => contract,
+          "employee_id" => card,
+          "state" => "valid",
+          "source" => "hiring"
+        })
+      )
+
+    %{contract: contract, row: row}
+  end
+
+  # A register row posted BEFORE the register carried the terms: the number and the dates of the
+  # contract and nothing else (the terms are entered on the card, REQ-941).
+  defp old_row!(ctx, card, org) do
+    contract =
+      put!(
+        ctx.a.schema_name,
+        @contract,
+        Map.merge(terms(org), %{"employee_id" => card, "state" => "approved"})
+      )
+
+    put!(ctx.a.schema_name, @register, %{
+      "contract_id" => contract,
+      "contract_date" => "2026-03-01",
+      "employee_id" => card,
+      "kind" => "open_ended",
+      "start_date" => "2026-03-15",
+      "state" => "valid"
+    })
+  end
+
+  # The Company signer of the company (the printed forms carry its name and title).
+  defp signer!(ctx, org) do
+    conn =
+      hr_call(ctx.a, :post, "/signers", ctx.o, %{
+        "legal_entity_id" => org.company["record_id"],
+        "name" => "Invented Director",
+        "title" => "Director",
+        "valid_from" => "2026-01-01"
+      })
+
+    assert conn.status == 201, conn.resp_body
+    :ok
+  end
+
+  # An approved contract of the card (step 2) and the hiring order that cites it (step 3).
+  defp approved_hiring!(ctx, card, org) do
+    contract =
+      put!(
+        ctx.a.schema_name,
+        @contract,
+        Map.merge(terms(org), %{"employee_id" => card, "state" => "approved"})
+      )
+
+    conn =
+      hr_call(ctx.a, :post, "/orders", ctx.o, %{
+        "kind" => "hiring",
+        "order_date" => "2026-03-10",
+        "place" => "Almaty",
+        "title" => "Hiring",
+        "legal_basis" => "Labour Code",
+        "basis" => "Labour contract",
+        "employees" => [card],
+        "body" => %{"contract_id" => contract}
+      })
+
+    assert conn.status == 201, conn.resp_body
+    id = body_of(conn)["record_id"]
+
+    approved = hr_call(ctx.a, :post, "/orders/#{id}/approve", ctx.o)
+    assert approved.status == 200, approved.resp_body
+    id
+  end
+
+  defp hr_call(t, method, path, user_id, body \\ %{}, query \\ %{}) do
+    conn(method, path)
+    |> Map.put(:body_params, body)
+    |> Map.put(:query_params, query)
+    |> put_req_header("content-type", "application/json")
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles_of(user_id)})
+    |> assign(:scoped_opts, prefix: t.schema_name)
+    |> assign(:trace_id, "t5149-trace")
+    |> HrRouter.call(@hr_opts)
+  end
+
+  # The filled print of the labour contract of the card, through the route.
+  defp print(ctx, card, user_id, query \\ %{}) do
+    hr_call(
+      ctx.a,
+      :get,
+      "/employees/#{card}/print",
+      user_id,
+      %{},
+      Map.merge(%{"form" => "hr_contract", "format" => "docx"}, query)
+    )
+  end
+
+  defp body_of(conn), do: Jason.decode!(conn.resp_body)
+
+  # The text of a printed `.docx`: the runs of `word/document.xml` as one string.
+  defp docx_text(bin) do
+    {:ok, files} = :zip.unzip(bin, [:memory])
+    {_, xml} = Enum.find(files, fn {name, _} -> name == ~c"word/document.xml" end)
+    String.replace(xml, ~r/<[^>]*>/, " ")
+  end
+
+  defp audits(schema, action) do
+    Repo.all(
+      from(e in Letflow.Audit.Entry, where: e.action == ^action, select: e),
+      prefix: schema
+    )
+  end
+
+  test "P1: the print reads the register row and not the contract document", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    %{contract: contract, row: row} = contract!(ctx, card, org)
+
+    # the terms of the print are the terms of the register row
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data["salary"] == "150000"
+    assert data["salary_words"] == "сто пятьдесят тысяч"
+    assert data["work_place"] == "Almaty"
+    assert data["position"] == org.position["name"]
+    assert data["unit"] == org.unit["name"]
+    assert data["contract_date"] == "01 марта 2026 года"
+    assert data["start_date"] == "15 марта 2026 года"
+    assert data["kind"] == "бессрочный"
+
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+    assert text =~ "150000"
+    assert text =~ "Almaty"
+
+    # the register row changes: the printed terms change with it
+    rewrite!(a.schema_name, @register, row, %{"salary" => 200_000, "work_place" => "Astana"})
+
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data["salary"] == "200000"
+    assert data["salary_words"] == "двести тысяч"
+    assert data["work_place"] == "Astana"
+
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+    assert text =~ "200000"
+    assert text =~ "Astana"
+    refute text =~ "150000"
+
+    # the contract DOCUMENT changes: the printed terms do not move with it
+    rewrite!(a.schema_name, @contract, contract, %{
+      "salary" => 300_000,
+      "work_place" => "Shymkent"
+    })
+
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data["salary"] == "200000"
+    assert data["work_place"] == "Astana"
+    refute data["work_place"] == "Shymkent"
+
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+    assert text =~ "200000"
+    refute text =~ "300000"
+    refute text =~ "Shymkent"
+  end
+
+  test "P2: the number is the number of the register row; a row without a number prints an empty cell",
+       ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+    %{row: row} = contract!(ctx, card, org)
+
+    # the number of the row, padded as the series pads it
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data["number"] == "№ 01"
+
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    assert docx_text(conn.resp_body) =~ "№ 01"
+
+    # the number of the row is taken back: the row carries no number and the cell is empty
+    assert {:ok, %{outcome: "returned"}} =
+             NumberSequences.cancel_number(@register, row, Ecto.UUID.generate(), a.schema_name)
+
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data["number"] == ""
+
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    refute docx_text(conn.resp_body) =~ "№"
+  end
+
+  test "P3: a card without a register row prints empty terms and no number", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org, %{"tax_deduction_1" => true})
+
+    # a contract document that was never posted to the register
+    put!(
+      a.schema_name,
+      @contract,
+      Map.merge(terms(org), %{"employee_id" => card, "state" => "approved"})
+    )
+
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data["number"] == ""
+    assert data["contract_date"] == ""
+    assert data["start_date"] == ""
+    assert data["end_date"] == ""
+    assert data["kind"] == ""
+    assert data["position"] == ""
+    assert data["employee_position"] == ""
+    assert data["unit"] == ""
+    assert data["salary"] == ""
+    assert data["salary_words"] == ""
+    assert data["probation"] == ""
+    assert data["work_place"] == ""
+
+    # the identity of the employee and the company still print
+    assert data["employee"] == "Testov Aman Qyzmet"
+    assert data["iin"] == "123456789012"
+    assert data["org_name"] == org.company["name"]
+    assert data["org_bin"] == org.company["bin"]
+
+    # the employer line is the signer who is valid on the date of the contract, and a card
+    # without a register row has no contract date: nothing is invented
+    assert data["employer"] == ""
+    assert data["employer_position"] == ""
+
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+    assert text =~ "Testov Aman Qyzmet"
+    refute text =~ "150000"
+    refute text =~ "Almaty"
+    refute text =~ "№"
+
+    # the other documents of that card are unchanged
+    {:ok, _form, statement} = CardPrint.data("hr_tax_ded", a.schema_name, card, "ru")
+    assert statement["employee"] == "Testov Aman Qyzmet"
+    assert statement["iin"] == "123456789012"
+    assert statement["tax_deduction_1"] == "☑"
+
+    {:ok, _form, sheet} = CardPrint.data("hr_pers_sheet", a.schema_name, card, "ru")
+    assert sheet["surname"] == "Testov"
+    assert sheet["position"] == org.position["name"]
+
+    statement_conn =
+      hr_call(a, :get, "/employees/#{card}/print", o, %{}, %{
+        "form" => "hr_tax_ded",
+        "format" => "docx"
+      })
+
+    assert statement_conn.status == 200, statement_conn.resp_body
+    assert docx_text(statement_conn.resp_body) =~ "Testov Aman Qyzmet"
+  end
+
+  test "P4: a row posted before the terms existed prints its number and its dates and no terms",
+       ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    old_row!(ctx, card, org)
+
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+
+    # the number and the dates of the contract are there
+    assert data["number"] == "№ 01"
+    assert data["contract_date"] == "01 марта 2026 года"
+    assert data["start_date"] == "15 марта 2026 года"
+    assert data["kind"] == "бессрочный"
+
+    # the terms the row does not carry are empty: nothing is invented
+    assert data["salary"] == ""
+    assert data["salary_words"] == ""
+    assert data["position"] == ""
+    assert data["employee_position"] == ""
+    assert data["unit"] == ""
+    assert data["probation"] == ""
+    assert data["work_place"] == ""
+
+    # the identity of the employee and the company still print
+    assert data["employee"] == "Testov Aman Qyzmet"
+    assert data["org_name"] == org.company["name"]
+
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+    assert text =~ "№ 01"
+    assert text =~ "01 марта 2026 года"
+    refute text =~ "150000"
+    refute text =~ "Almaty"
+  end
+
+  test "P5: the position and the unit are those of the register row, not of the assignment row",
+       ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+    other = other_unit!(a.schema_name, org)
+    contract!(ctx, card, org)
+
+    # the assignment row of a transfer: the employee works in another unit since
+    put!(a.schema_name, @assignment, %{
+      "employee_id" => card,
+      "unit_id" => other.unit["record_id"],
+      "position_id" => other.position["record_id"],
+      "from_date" => "2026-04-01"
+    })
+
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data["position"] == org.position["name"]
+    assert data["unit"] == org.unit["name"]
+    refute data["position"] == other.position["name"]
+    refute data["unit"] == other.unit["name"]
+
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+    assert text =~ org.position["name"]
+    assert text =~ org.unit["name"]
+    refute text =~ other.position["name"]
+    refute text =~ other.unit["name"]
+  end
+
+  test "P6: the print is in Russian and in Kazakh; the English print is refused", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+    contract!(ctx, card, org)
+
+    ru = print(ctx, card, o)
+    assert ru.status == 200, ru.resp_body
+    ru_text = docx_text(ru.resp_body)
+    assert ru_text =~ "бессрочный"
+
+    kk = print(ctx, card, o, %{"lang" => "kk"})
+    assert kk.status == 200, kk.resp_body
+    kk_text = docx_text(kk.resp_body)
+    assert kk_text =~ "ауызбағдармасыз"
+    refute kk_text =~ "бессрочный"
+
+    # the English print is refused: the form has no English text, so it is never printed half
+    en = print(ctx, card, o, %{"lang" => "en"})
+    assert en.status == 422
+    assert en.resp_body =~ "invalid_lang"
+  end
+
+  test "P7: the refusals of the print stay", ctx do
+    %{a: a, b: b, o: o, ob: ob, stranger: stranger, director: director} = ctx
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+    foreign = card!(b.schema_name, org!(b.schema_name))
+    contract!(ctx, card, org)
+
+    # a caller without :HrAccess is refused on the route (403)
+    assert print(ctx, card, stranger).status == 403
+
+    # a card that is not one of this tenant is the same 404 as an unknown one (INV-5)
+    unknown = print(ctx, Ecto.UUID.generate(), o)
+    other = print(ctx, foreign, o)
+    assert unknown.status == 404
+    assert other.status == 404
+    assert unknown.resp_body == other.resp_body
+
+    # another tenant's officer reads nothing of this tenant
+    assert hr_call(b, :get, "/employees/#{card}/print", ob, %{}, %{
+             "form" => "hr_contract",
+             "format" => "docx"
+           }).status == 404
+
+    # the form, the format and the language the print does not know
+    form = print(ctx, card, o, %{"form" => "nope"})
+    assert form.status == 422
+    assert form.resp_body =~ "invalid_form"
+
+    format = print(ctx, card, o, %{"format" => "xml"})
+    assert format.status == 422
+    assert format.resp_body =~ "invalid_format"
+
+    lang = print(ctx, card, o, %{"lang" => "en"})
+    assert lang.status == 422
+    assert lang.resp_body =~ "invalid_lang"
+
+    # the print of a card document writes nothing: it is a read
+    before = count_records(a.schema_name)
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    assert count_records(a.schema_name) == before
+    assert audits(a.schema_name, "hr.order_printed_by_signer") == []
+
+    # the print log line of the module is written: the print of the order that waits for a
+    # signature writes its own line (the state of the order is not touched by that print)
+    order_org = org!(a.schema_name)
+    order_card = card!(a.schema_name, order_org)
+    order = approved_hiring!(ctx, order_card, order_org)
+
+    signed =
+      hr_call(a, :post, "/orders-for-signature/#{order}/print", director, %{}, %{
+        "format" => "docx"
+      })
+
+    assert signed.status == 200, signed.resp_body
+    assert [_line] = audits(a.schema_name, "hr.order_printed_by_signer")
+  end
+
+  # The records of the tenant (the print of a card document writes none).
+  defp count_records(schema) do
+    Repo.one(
+      from(r in Latest, select: count(r.record_id)),
+      prefix: schema
+    )
+  end
+end
