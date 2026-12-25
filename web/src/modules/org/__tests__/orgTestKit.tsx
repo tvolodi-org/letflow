@@ -2,7 +2,7 @@
 import { ToastContainer } from '@/components/ui/Toast'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { MemoryRouter, useNavigate, useRoutes } from 'react-router-dom'
 import { vi } from 'vitest'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -21,6 +21,15 @@ export const withEmployeesAtom: AccessState = {
 export const withBothAtoms: AccessState = {
   status: 'ready',
   info: { roles: [], platform_tenant: false, permissions: ['OrgStructureWrite', 'OrgEmployeesWrite'] },
+}
+/** The atoms of the three write permissions of the module and of the users (REQ-959). */
+export const withAllAtoms: AccessState = {
+  status: 'ready',
+  info: {
+    roles: [],
+    platform_tenant: false,
+    permissions: ['OrgStructureWrite', 'OrgEmployeesWrite', 'UsersGroupsRolesManage'],
+  },
 }
 export const withoutAtom: AccessState = {
   status: 'ready',
@@ -123,6 +132,21 @@ export function renderOrg(path: string, access: AccessState = withAtom, queryCli
 
 export function problem(status: number, body: Record<string, unknown>) {
   return { status, message: 'x', code: String(status), details: body }
+}
+
+/** Renders a page of the org module itself, without the guard of its route: the guard of the route of
+ *  the sites needs the very atom that gates the link of its picker, so the case of that link reads the
+ *  screen itself (the dev harness renders the screens of the module the same way). */
+export function renderOrgPage(page: ReactNode, access: AccessState = withAtom) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <AccessStateProvider state={access}>
+        <MemoryRouter>{page}</MemoryRouter>
+        <ToastContainer />
+      </AccessStateProvider>
+    </QueryClientProvider>,
+  )
 }
 
 /** Types into the search field of the list (the field of the tools row). */

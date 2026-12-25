@@ -2,6 +2,7 @@
  *  on the right (create, edit, retire). Styling only: the writes and their rules are unchanged. */
 import { useState } from 'react'
 import { Archive } from 'lucide-react'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useAccess } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
@@ -13,7 +14,7 @@ import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { orgApi, type SiteCreate, type SiteUpdate } from './org.api'
 import { OrgIntlProvider } from './OrgIntlProvider'
-import { OrgErrorAlert, OrgSelectField, OrgTextField, fieldMarked, labelOf, useOrgRows } from './OrgListShell'
+import { OrgErrorAlert, OrgSelectField, OrgTextField, fieldMarked, labelOf, pickerEmptyState, pickerMissingHint, useOrgRows } from './OrgListShell'
 import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
 import { LEGAL_ENTITY, SITE, filterNodes, isActive, textOf, reasonOf } from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
@@ -126,6 +127,8 @@ function SitesInner() {
           record={selected ?? null}
           readOnly={!canWrite || (selected !== undefined && !isActive(selected))}
           companies={activeCompanies}
+          companiesList={companies}
+          canCreateCompany={canWrite}
           writeError={write.error}
           saving={write.isPending}
           onSubmit={(f) => void save(f)}
@@ -194,6 +197,10 @@ function SiteForm(props: {
   record: EntityRecord | null
   readOnly: boolean
   companies: { value: string; label: string }[]
+  /** The query the options come from: its state decides whether the empty state is drawn. */
+  companiesList: UseQueryResult<EntityRecord[]>
+  /** The person may create a legal company: the empty picker links to the screen that creates it. */
+  canCreateCompany: boolean
   writeError: unknown
   saving: boolean
   onSubmit: (form: { code: string; name: string; legal_entity_id: string }) => void
@@ -208,11 +215,35 @@ function SiteForm(props: {
   }
   const [form, setForm] = useState(initial)
   const isNew = props.record === null
+  // REQ-959: a site needs a legal company. While it is missing the Save is blocked, and the field
+  // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
+  const missingCompany = isNew && !props.readOnly && form.legal_entity_id === ''
+  // The empty state of the picker is drawn only when the list of the legal companies is loaded and holds
+  // nothing to choose. A list that loads, or that failed, is not an empty list: the field says so in
+  // its own hint (the rule the stock document form states).
+  const companyEmpty = pickerEmptyState({
+    list: props.companiesList,
+    optionCount: props.companies.length,
+    text: t('org.sites.pickerCompanyMissing'),
+    reason: t('org.sites.pickerCompanyReason'),
+    to: props.canCreateCompany ? '/admin/org/legal-entities' : undefined,
+    label: t('org.sites.pickerCompanyLink'),
+  })
+  const companyHint = missingCompany
+    ? pickerMissingHint({
+        list: props.companiesList,
+        optionCount: props.companies.length,
+        loading: t('org.common.loading'),
+        failed: t('org.common.loadError'),
+        missing: t('org.sites.refMissing'),
+      })
+    : undefined
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
       error={<OrgErrorAlert error={props.writeError} create={isNew} />}
       readOnly={props.readOnly}
+      saveDisabled={missingCompany}
       dirty={form.code !== initial.code || form.name !== initial.name || form.legal_entity_id !== initial.legal_entity_id}
       saving={props.saving}
       onSubmit={() => props.onSubmit(form)}
@@ -250,6 +281,8 @@ function SiteForm(props: {
             disabled={props.readOnly}
             width="m"
             invalid={fieldMarked(props.writeError, 'legal_entity_id')}
+            hint={companyHint}
+            emptyState={companyEmpty}
             onChange={(v) => setForm({ ...form, legal_entity_id: v })}
           />
         </FormRow>
