@@ -186,11 +186,13 @@ import { tenantsPageScreens } from './fixtures/tenantsPage'
 import { moduleInstallScreens } from './fixtures/moduleInstall'
 import { hrTimesheetScreens } from './fixtures/hrTimesheet'
 import { hrLeaveScreens } from './fixtures/hrLeave'
+import { hrContractScreens } from './fixtures/hrContract'
 import { hrCalendarScreens } from './fixtures/hrCalendar'
 import { maintenanceMetersScreens } from './fixtures/maintenanceMeters'
 import { pageTypeColumnScreens } from './fixtures/pageTypeColumns'
 import { corePageTypeScreens } from './fixtures/corePageTypes'
 import { examPageTypeScreens } from './fixtures/examPageTypes'
+import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -569,6 +571,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...moduleNotInstalledScreens([...orgListScreens, orgUnits, catalogItemsLotsCreate, ...assetsScreens, ...locationsScreens]),
     ...hrTimesheetScreens,
     ...hrLeaveScreens,
+    ...hrContractScreens,
     ...conclusionScreens,
     ...hrScreens,
     ...dictionariesScreens,
@@ -587,5 +590,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...webhooksScreens,
     ...shellFooterRoleScreens,
     ...stockEmptyPickersScreens,
+    ...entityListAndSolutionPackScreens,
   ].map(s => [s.name, s]),
 )
