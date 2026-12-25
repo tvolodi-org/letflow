@@ -338,12 +338,19 @@ async function clickMenuEntry(page: Page, name: string, wait: number): Promise<v
     await entry.click({ timeout: wait })
     return
   }
-  // The entry is not on the page: the menu has not drawn yet, or the entry sits in a closed group.
-  // Wait for the menu to draw, open its closed groups, and look for the entry again.
+  // The entry is not on the page yet: the menu has not drawn, or the entry sits in a closed group.
+  // Wait for the menu to draw and look again: an entry that stands flat is then on the page, and the
+  // groups of the menu stay as the person left them.
   await page
     .locator('nav .lf-sidenav__item, nav .lf-sidenav__branch')
     .first()
     .waitFor({ state: 'attached', timeout: wait })
+  const drawn = await buttonOf(page, name)
+  if (await drawn.isVisible().catch(() => false)) {
+    await drawn.click({ timeout: wait })
+    return
+  }
+  // The entry is in a closed group: open the closed groups of the menu and click the entry.
   await openClosedBranches(page, wait)
   await (await buttonOf(page, name)).click({ timeout: wait })
 }

@@ -93,8 +93,8 @@ interface FakeLocator {
   innerText: () => Promise<string>
 }
 
-/** A locator that matches `matchCount()` elements; a click on it runs `onClick`. */
-function fakeLocator(matchCount: () => number, onClick?: () => void): FakeLocator {
+/** A locator that matches `matchCount()` elements; a click on it runs `onClick`, a wait on it `onWait`. */
+function fakeLocator(matchCount: () => number, onClick?: () => void, onWait?: () => void): FakeLocator {
   const self: FakeLocator = {
     first: () => self,
     count: async () => matchCount(),
@@ -104,6 +104,7 @@ function fakeLocator(matchCount: () => number, onClick?: () => void): FakeLocato
       onClick?.()
     },
     waitFor: async () => {
+      onWait?.()
       if (matchCount() === 0) throw new Error('not visible')
     },
     innerText: async () => '',
@@ -141,27 +142,29 @@ function unionOf(parts: FakeLocator[]): FakeLocator {
  * The side menu of the shell: one group that is CLOSED with one entry under it, and one entry that
  * stands flat (it is in no group).
  *
- * The tree of the shell draws the entries of a group only when the group is open, so the entry
- * under the group is not on the page until the branch is clicked (REQ-945).
+ * The menu draws its entries only after the answer of /me/access arrives, so the page starts empty
+ * and the menu draws when the driver waits for it. The tree of the shell draws the entries of a group
+ * only when the group is open, so the entry under the group is not on the page until the branch is
+ * clicked (REQ-945).
  */
 function sideMenuPage(groupLabel: string, entryLabel: string, flatLabel: string) {
-  const state = { open: false, branchClicks: 0, clicked: [] as string[] }
+  const state = { drawn: false, open: false, branchClicks: 0, clicked: [] as string[] }
 
   const branch = fakeLocator(
-    () => 1,
+    () => (state.drawn ? 1 : 0),
     () => {
       state.branchClicks += 1
       state.open = true
     },
   )
   const nested = fakeLocator(
-    () => (state.open ? 1 : 0),
+    () => (state.drawn && state.open ? 1 : 0),
     () => {
       state.clicked.push(entryLabel)
     },
   )
   const flat = fakeLocator(
-    () => 1,
+    () => (state.drawn ? 1 : 0),
     () => {
       state.clicked.push(flatLabel)
     },
@@ -187,16 +190,22 @@ function sideMenuPage(groupLabel: string, entryLabel: string, flatLabel: string)
       // The closed branches of the menu: one while the group is closed, none after it opened.
       if (selector.includes('.lf-sidenav__branch[aria-expanded="false"]')) {
         return fakeLocator(
-          () => (state.open ? 0 : 1),
+          () => (state.drawn && !state.open ? 1 : 0),
           () => {
             state.branchClicks += 1
             state.open = true
           },
         )
       }
-      // The menu itself: the branch is there from the start.
+      // The menu itself: it draws when the driver waits for it.
       if (selector.includes('.lf-sidenav__item') || selector.includes('.lf-sidenav__branch')) {
-        return fakeLocator(() => 1)
+        return fakeLocator(
+          () => (state.drawn ? 1 : 0),
+          undefined,
+          () => {
+            state.drawn = true
+          },
+        )
       }
       return empty
     },
@@ -435,7 +444,7 @@ describe('a menu entry that sits in a closed group is reached by opening the gro
     expect(page.state.clicked).toEqual(['Module lifecycle'])
   })
 
-  it('an entry that stands flat is clicked and the branches of the menu are left alone', async () => {
+  it('an entry that stands flat is clicked when the menu draws, and the branches are left alone', async () => {
     const page = sideMenuPage('System', 'Module lifecycle', 'My Tasks')
     const s = {
       ...SCENARIO,
@@ -444,7 +453,10 @@ describe('a menu entry that sits in a closed group is reached by opening the gro
     await playScenario(s, actorsOf(page), {}, {
       outDir: SCRATCH, base: 'https://qa.example', request: requestOf({}) as never,
     })
-    // The walk of an entry that is on the page opens nothing: the menu of the person stays as it is.
+    // The menu draws its entries after the answer of /me/access arrives: the driver waits for the
+    // menu, and the walk of an entry that stands flat opens nothing: the menu of the person stays as
+    // it is.
+    expect(page.state.drawn).toBe(true)
     expect(page.state.branchClicks).toBe(0)
     expect(page.state.clicked).toEqual(['My Tasks'])
   })
