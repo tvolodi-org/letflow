@@ -210,7 +210,18 @@ th[aria-sort="ascending"] .lf-sort .lf-icon, th[aria-sort="descending"] .lf-sort
 .lf-empty .lf-btn { margin-top: var(--space-2); }
 
 /* ---------- Toolbar / filter bar (platform) ---------- */
-.lf-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; padding: var(--space-3) var(--space-4); background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius-md); }
+/* Rule 20 of the platform notes: the filters sit in the shared FilterBar - the label is above
+   the control, the controls of a row share their top edge (so the labels stand on one line), a
+   filter control is never narrower than 10 rem, a hint stays under its control, and a list with
+   a search field puts the search first in the bar. */
+.lf-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: start; padding: var(--space-3) var(--space-4); background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius-md); }
+/* A control without a label (a raw input, a button, a row of checkboxes) keeps the place it had:
+   at the bottom of the row. The labelled fields stand on one line at the top. */
+.lf-toolbar > :not(.lf-field):not(.lf-toolbar__search) { align-self: flex-end; }
+.lf-toolbar > .lf-field { min-width: 10rem; }
+.lf-toolbar > input, .lf-toolbar > select { min-width: 10rem; }
+.lf-toolbar__search { flex: 1 1 16rem; }
+.lf-toolbar__search .lf-field { min-width: 10rem; }
 .lf-toolbar__end { margin-left: auto; display: flex; gap: var(--space-2); align-items: center; align-self: flex-end; min-height: var(--control-h); }
 .lf-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; border-radius: var(--radius-full); background: var(--current-tint); color: var(--ink); font: 500 13px/18px var(--font-sans); white-space: nowrap; }
 .lf-chip button { display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-muted); cursor: pointer; }

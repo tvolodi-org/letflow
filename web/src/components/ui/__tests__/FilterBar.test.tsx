@@ -76,4 +76,28 @@ describe('REQ-274 — FilterBar', () => {
 
     expect(screen.getByTestId('filter-bar-count')).toHaveTextContent('3')
   })
+
+  it('T-5111: the search node is the first child of the bar', () => {
+    render(
+      <FilterBar search={<input data-testid="my-search" placeholder="Search" />}>
+        <input data-testid="my-filter" placeholder="Filter" />
+      </FilterBar>,
+    )
+
+    const bar = screen.getByTestId('filter-bar')
+    expect(bar.firstElementChild).toBe(screen.getByTestId('filter-bar-search'))
+    expect(screen.getByTestId('filter-bar-search').firstElementChild).toBe(screen.getByTestId('my-search'))
+  })
+
+  it('T-5111: without a search the markup is as before', () => {
+    render(
+      <FilterBar>
+        <input data-testid="my-filter" placeholder="Filter" />
+      </FilterBar>,
+    )
+
+    const bar = screen.getByTestId('filter-bar')
+    expect(bar.firstElementChild).toBe(screen.getByTestId('my-filter'))
+    expect(bar.querySelector('.lf-toolbar__search')).toBeNull()
+  })
 })

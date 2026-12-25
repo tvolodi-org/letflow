@@ -5,6 +5,9 @@
  *  (`activeChips` + `onRemoveChip`); the clear link shows only when a filter is
  *  active. `activeCount` is the older count-only form, kept for callers that
  *  have no chip labels.
+ *
+ *  `search` is the optional search of the list: it stands first in the bar
+ *  (platform rule 20), the filters follow it.
  */
 
 import React from 'react'
@@ -18,6 +21,8 @@ export interface FilterChip {
 
 export interface FilterBarProps {
   children: React.ReactNode
+  /** The optional search field of the list: rendered first in the bar (platform rule 20). */
+  search?: React.ReactNode
   onClear?: () => void
   activeCount?: number
   activeChips?: FilterChip[]
@@ -28,7 +33,7 @@ export interface FilterBarProps {
 const DEFAULT_LABELS = { clear: 'Clear filters', remove: 'Remove filter' }
 
 export function FilterBar(props: FilterBarProps): React.ReactElement {
-  const { children, onClear, activeChips, onRemoveChip, activeCount } = props
+  const { children, search, onClear, activeChips, onRemoveChip, activeCount } = props
   const labels = props.labels ?? DEFAULT_LABELS
 
   const count = activeChips ? activeChips.length : (activeCount ?? 0)
@@ -37,6 +42,11 @@ export function FilterBar(props: FilterBarProps): React.ReactElement {
 
   return (
     <div className="lf-toolbar" data-testid="filter-bar">
+      {search !== undefined && search !== null && (
+        <div className="lf-toolbar__search" data-testid="filter-bar-search">
+          {search}
+        </div>
+      )}
       {children}
 
       {showEnd && (
