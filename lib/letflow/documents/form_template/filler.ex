@@ -51,7 +51,7 @@ defmodule Letflow.Documents.FormTemplate.Filler do
     Package.write(Map.put(parts, "word/document.xml", tree))
   end
 
-  # The legal names of the blocks the data leaves out: a block with `hide_if` is left out, label
+  # The legal names of the TEXT blocks the data leaves out: a text block with `hide_if` is left out, label
   # and all, when the data holds `true` under that key (a clause of the labour contract that
   # states a term or a probation, REQ-960 slice 1). The copy of the form carries every block, so
   # the wording of a block that is left out is filled with an empty text.
@@ -59,7 +59,10 @@ defmodule Letflow.Documents.FormTemplate.Filler do
     layout["blocks"]
     |> Enum.zip(keys.blocks)
     |> Enum.flat_map(fn {block, names} ->
-      if is_binary(block["hide_if"]) and data[block["hide_if"]] == true, do: names.legal, else: []
+      if block["type"] == "text" and is_binary(block["hide_if"]) and
+           data[block["hide_if"]] == true,
+         do: names.legal,
+         else: []
     end)
     |> MapSet.new()
   end

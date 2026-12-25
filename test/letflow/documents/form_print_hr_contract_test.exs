@@ -249,6 +249,24 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     refute Enum.any?(printed, &String.starts_with?(&1, "1.5."))
   end
 
+  test "C8 the amendments rule stays in an open-ended print and clause 1.1 starts with its number" do
+    layout = layout()
+
+    for lang <- ~w(ru kk) do
+      printed = texts(layout, Map.put(@facts, "hide_term_clauses", true), lang)
+      refute Enum.any?(printed, &String.starts_with?(&1, "6.3.3.")), lang
+
+      amendments = FormPrint.catalog_text(FormPrint.catalog(), "hr_contract.amendments", lang)
+      assert amendments in printed, lang
+
+      assert Enum.any?(printed, &String.starts_with?(&1, "1.1.")), lang
+
+      lead = FormPrint.catalog_text(FormPrint.catalog(), "hr_contract.lead_1_1", lang)
+      assert lead in printed, lang
+      refute Enum.any?(printed, &(&1 =~ ~r/\S 1\.1\. /)), lang
+    end
+  end
+
   test "C7 the company's own copy of the form states the same facts and leaves the hidden clauses out" do
     # The company's own copy of the form (0089 S3): the starter of the form, filled with the
     # facts of ONE contract. The wording of a clause names the facts of that contract, so the

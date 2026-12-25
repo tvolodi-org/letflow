@@ -783,13 +783,27 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     text = docx_text(conn.resp_body)
 
     # the eleven sections of the file, in the order of the file
-    for heading <-
-          ~w(ПРЕДМЕТ ДОГОВОРА ПРАВА И ОБЯЗАННОСТИ РАБОТНИКА ПРАВА И ОБЯЗАННОСТИ РАБОТОДАТЕЛЯ
-                      РАБОЧЕЕ ВРЕМЯ ОПЛАТА ТРУДА СРОК ДЕЙСТВИЯ ДОГОВОРА ОТВЕТСТВЕННОСТЬ СТОРОН
-                      ПЕРСОНАЛЬНЫЕ ДАННЫЕ РАБОТНИКОВ ПРОЧИЕ УСЛОВИЯ ЗАКЛЮЧИТЕЛЬНЫЕ ПОЛОЖЕНИЯ
-                      РЕКВИЗИТЫ) do
-      assert text =~ heading, heading
-    end
+    headings = [
+      "1. ПРЕДМЕТ ДОГОВОРА",
+      "2. ПРАВА И ОБЯЗАННОСТИ РАБОТНИКА",
+      "3. ПРАВА И ОБЯЗАННОСТИ РАБОТОДАТЕЛЯ",
+      "4. РАБОЧЕЕ ВРЕМЯ, ВРЕМЯ ОТДЫХА И ОТПУСК",
+      "5. ОПЛАТА ТРУДА",
+      "6. СРОК ДЕЙСТВИЯ ДОГОВОРА, УСЛОВИЯ ПРЕКРАЩЕНИЯ ДОГОВОРА",
+      "7. ОТВЕТСТВЕННОСТЬ СТОРОН",
+      "8. ПЕРСОНАЛЬНЫЕ ДАННЫЕ РАБОТНИКОВ",
+      "9. ПРОЧИЕ УСЛОВИЯ",
+      "10. ЗАКЛЮЧИТЕЛЬНЫЕ ПОЛОЖЕНИЯ",
+      "11. РЕКВИЗИТЫ И ПОДПИСИ СТОРОН"
+    ]
+
+    positions =
+      for h <- headings do
+        {pos, _} = :binary.match(text, h)
+        pos
+      end
+
+    assert positions == Enum.sort(positions)
 
     # a clause of the file, with the value of the fact in the place the wording names it
     assert text =~ "на должность #{org.position["name"]}."
