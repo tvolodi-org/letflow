@@ -136,6 +136,25 @@ defmodule Letflow.Documents.OfficialFormTemplates do
 
   def standard_version(_form), do: :unknown
 
+  @doc """
+  True only when `stored` is a 64-hex standard version and the standard of `form` as shipped
+  today is known and differs from it. `"unknown"`, equal values and a form with no starter
+  are false: the platform cannot tell whether the standard moved (REQ-944 part 3).
+  """
+  @spec standard_outdated?(term(), term()) :: boolean()
+  def standard_outdated?(form, stored) when is_binary(stored) do
+    if Regex.match?(~r/\A[0-9a-f]{64}\z/, stored) do
+      case standard_version(form) do
+        {:ok, hex} -> hex != stored
+        :unknown -> false
+      end
+    else
+      false
+    end
+  end
+
+  def standard_outdated?(_form, _stored), do: false
+
   defp standard_string(form) do
     case standard_version(form) do
       {:ok, hex} -> hex
