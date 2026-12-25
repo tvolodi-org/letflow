@@ -34,6 +34,10 @@ export const P = {
   EntitiesDefinitionsRead: 'EntitiesDefinitionsRead',
   EntitiesRecordsWrite: 'EntitiesRecordsWrite',
   EntitiesRecordsImport: 'EntitiesRecordsImport',
+  /** The wide import grant (roles stage 0 S0-1, decision 0081 D4): a holder may load the
+   *  module-managed types (items, units, org data) from a file, not the opening lines only.
+   *  Read in-handler by the import route; TENANT_ADMIN and PLATFORM_ADMIN hold it. */
+  EntitiesRecordsImportAnyType: 'EntitiesRecordsImportAnyType',
   EntitiesRecordsExport: 'EntitiesRecordsExport',
   EntitiesViewsManage: 'EntitiesViewsManage',
   EntitiesQuery: 'EntitiesQuery',

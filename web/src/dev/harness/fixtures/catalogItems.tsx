@@ -106,7 +106,7 @@ const AUTH = {
 function screen(selected: boolean, itemId: string = SELECTED, filters: { search?: string; tracking?: 'lot' } = {}): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
-      <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['StockRead'] } }}>
+      <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'EntitiesRecordsImportAnyType'] } }}>
         <LayoutPrefsProvider>
           <div className="lf-main">
             <main className="lf-content lf-content--fluid">
