@@ -5,6 +5,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
+import { stockMessages } from '../stockMessages'
 import { BASE, LIST, READ_ONLY, accessOf, fakeCounts, order, renderCounts, writes } from './countsTestKit'
 import { queryBodies } from './stockTestKit'
 
@@ -21,6 +22,21 @@ beforeEach(() => {
   useUiLocaleStore.getState().setLocaleTransient('en')
 })
 afterEach(() => cleanup())
+
+/** The two halves of the shared date-time field: the date and the time, typed in the format of the UI language. */
+function setDateTime(form: HTMLElement, label: string, date: string, time: string) {
+  const group = within(form).getByRole('group', { name: label }) as HTMLElement
+  const inputs = group.querySelectorAll('input')
+  fireEvent.change(inputs[0], { target: { value: date } })
+  fireEvent.change(inputs[1], { target: { value: time } })
+}
+
+/** The control an error marks: the select of a plain field, the date input of a date-time group. */
+function controlOf(form: HTMLElement, label: string): HTMLElement {
+  const group = within(form).queryByRole('group', { name: label })
+  if (group) return group.querySelector('input') as HTMLElement
+  return within(form).getByLabelText(label)
+}
 
 describe('O1 list', () => {
   it('shows number, org unit, kind, planned start and status', async () => {
@@ -57,8 +73,8 @@ describe('O3 create', () => {
     await waitFor(() => expect(within(form).getByRole('option', { name: 'Main store' })).toBeInTheDocument())
     await userEvent.selectOptions(within(form).getByLabelText('Org unit'), 'u1')
     await userEvent.selectOptions(within(form).getByLabelText('Kind'), 'selective')
-    fireEvent.change(within(form).getByLabelText('Planned start'), { target: { value: '2026-11-10T09:00' } })
-    fireEvent.change(within(form).getByLabelText('Planned end'), { target: { value: '2026-11-11T18:30' } })
+    setDateTime(form, 'Planned start', '2026-11-10', '09:00')
+    setDateTime(form, 'Planned end', '2026-11-11', '18:30')
     await userEvent.selectOptions(within(form).getByLabelText('Chair of the commission'), 'e1')
     await userEvent.click(await within(screen.getByTestId('members')).findByLabelText('Marat K.'))
     await userEvent.click(await within(screen.getByTestId('locations')).findByLabelText('Shelf A'))
@@ -168,17 +184,17 @@ async function openForm() {
   await waitFor(() => expect(within(form).getByRole('option', { name: 'Main store' })).toBeInTheDocument())
   return form
 }
-async function fill(form: HTMLElement, skip: string[] = [], start = '2026-11-10T09:00:30') {
+async function fill(form: HTMLElement, skip: string[] = [], start = { date: '2026-11-10', time: '09:00' }) {
   if (!skip.includes('org_unit_id')) await userEvent.selectOptions(within(form).getByLabelText('Org unit'), 'u1')
-  if (!skip.includes('planned_start')) fireEvent.change(within(form).getByLabelText('Planned start'), { target: { value: start } })
-  if (!skip.includes('planned_end')) fireEvent.change(within(form).getByLabelText('Planned end'), { target: { value: '2026-11-11T18:30' } })
+  if (!skip.includes('planned_start')) setDateTime(form, 'Planned start', start.date, start.time)
+  if (!skip.includes('planned_end')) setDateTime(form, 'Planned end', '2026-11-11', '18:30')
   if (!skip.includes('chair_employee_id')) await userEvent.selectOptions(within(form).getByLabelText('Chair of the commission'), 'e1')
   await userEvent.click(await within(screen.getByTestId('members')).findByLabelText('Marat K.'))
   if (!skip.includes('location_ids')) await userEvent.click(await within(screen.getByTestId('locations')).findByLabelText('Shelf A'))
 }
 
 describe('O9 owner case (T-1382)', () => {
-  it('creates the order when the start carries seconds, as a browser can deliver it', async () => {
+  it('creates the order when the start is typed as a date and a time in the shared field', async () => {
     const form = await openForm()
     await fill(form)
     await userEvent.click(screen.getByTestId('count-save'))
@@ -202,7 +218,7 @@ describe('O10 each missing field is named', () => {
     await fill(form, [name])
     await userEvent.click(screen.getByTestId('count-save'))
     expect(await within(form).findByText(text)).toBeInTheDocument()
-    expect(within(form).getByLabelText(label)).toHaveAttribute('aria-invalid', 'true')
+    expect(controlOf(form, label)).toHaveAttribute('aria-invalid', 'true')
     expect(within(form).getByText(new RegExp(`Check: ${label}\\.`))).toBeInTheDocument()
     expect(writes(clientMock)).toEqual([])
   })
@@ -218,7 +234,7 @@ describe('O10 each missing field is named', () => {
 
   it('end before start is named on the end field', async () => {
     const form = await openForm()
-    await fill(form, [], '2026-11-12T09:00')
+    await fill(form, [], { date: '2026-11-12', time: '09:00' })
     await userEvent.click(screen.getByTestId('count-save'))
     expect(await within(form).findByText('The planned end must be after the planned start.')).toBeInTheDocument()
     expect(writes(clientMock)).toEqual([])
@@ -237,11 +253,51 @@ describe('O11 locales', () => {
     const form = await screen.findByTestId('count-order-form')
     await waitFor(() => expect(form.querySelectorAll('select')[0]!.querySelectorAll('option').length).toBeGreaterThan(1))
     await userEvent.selectOptions(form.querySelectorAll('select')[2]!, 'e1')
-    fireEvent.change(form.querySelector('input[name="planned_end"]')!, { target: { value: '2026-11-11T18:30' } })
+    // the shared date-time field is typed in the format of the UI language (DD-MM-YYYY in ru and kk)
+    setDateTime(form, stockMessages[loc]['counts.form.plannedEnd'], '11-11-2026', '18:30')
     await userEvent.click(await within(screen.getByTestId('locations')).findByLabelText('Shelf A'))
     await userEvent.click(screen.getByTestId('count-save'))
     expect(await within(form).findByText(new RegExp(summary.replace('.', '\\.')))).toBeInTheDocument()
     expect(within(form).getByText(fieldText)).toBeInTheDocument()
+  })
+})
+
+describe('AC1 the planned times in the shared date-time field (GUI audit F23, rule 10)', () => {
+  it('a half-typed start names the field and blocks the save', async () => {
+    const form = await openForm()
+    await fill(form, ['planned_start', 'planned_end'])
+    // the date of the start is typed, the time is not: the pair is not a moment
+    const group = within(form).getByRole('group', { name: 'Planned start' }) as HTMLElement
+    fireEvent.change(group.querySelectorAll('input')[0], { target: { value: '2026-11-10' } })
+    await userEvent.click(screen.getByTestId('count-save'))
+    expect(await within(form).findByText('Planned start: the date and the time are both needed')).toBeInTheDocument()
+    expect(writes(clientMock)).toEqual([])
+  })
+  it('a half-typed end names the field and blocks the save', async () => {
+    const form = await openForm()
+    await fill(form, ['planned_end'])
+    const group = within(form).getByRole('group', { name: 'Planned end' }) as HTMLElement
+    fireEvent.change(group.querySelectorAll('input')[0], { target: { value: '2026-11-11' } })
+    await userEvent.click(screen.getByTestId('count-save'))
+    expect(await within(form).findByText('Planned end: the date and the time are both needed')).toBeInTheDocument()
+    expect(writes(clientMock)).toEqual([])
+  })
+  it('ru: the planned times are typed in DD-MM-YYYY and the body keeps the moment', async () => {
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    const m = stockMessages.ru
+    const form = await openForm()
+    await userEvent.selectOptions(within(form).getByLabelText(m['counts.form.orgUnit']), 'u1')
+    setDateTime(form, m['counts.form.plannedStart'], '10-11-2026', '09:00')
+    setDateTime(form, m['counts.form.plannedEnd'], '11-11-2026', '18:30')
+    await userEvent.selectOptions(within(form).getByLabelText(m['counts.form.chair']), 'e1')
+    await userEvent.click(await within(screen.getByTestId('members')).findByLabelText('Marat K.'))
+    await userEvent.click(await within(screen.getByTestId('locations')).findByLabelText('Shelf A'))
+    await userEvent.click(screen.getByTestId('count-save'))
+    await waitFor(() => expect(writes(clientMock)).toHaveLength(1))
+    expect(writes(clientMock)[0]).toEqual(['POST', BASE, {
+      org_unit_id: 'u1', kind: 'full', planned_start: '2026-11-10T09:00:00+05:00', planned_end: '2026-11-11T18:30:00+05:00',
+      chair_employee_id: 'e1', member_employee_ids: ['e2'], location_ids: ['l1'], note: null, freeze_locations: false,
+    }])
   })
 })
 

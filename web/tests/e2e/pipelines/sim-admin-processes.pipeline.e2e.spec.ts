@@ -206,14 +206,14 @@ test.describe('Pipeline: sim-admin-processes', () => {
         await rolesInput.fill('PROCESS_DESIGNER')
       }
 
-      // Expiry — set a date in the future
-      const expiryInput = dialog.locator('input[type="datetime-local"]')
-      if (await expiryInput.count() > 0) {
-        // 1 hour from now
-        const future = new Date(Date.now() + 3_600_000)
-        const val = future.toISOString().slice(0, 16)  // "YYYY-MM-DDTHH:MM"
-        await expiryInput.fill(val)
-      }
+      // Expiry — set a date in the future. The expiry is typed in the shared date-time field: one label, two
+      // boxes (the day and the time). A missing control must fail the step, so the boxes are filled directly.
+      const expiryGroup = dialog.getByRole('group', { name: /expiry/i })
+      const future = new Date(Date.now() + 3_600_000)
+      const [expiryDay, expiryTime] = future.toISOString().slice(0, 16).split('T')  // "YYYY-MM-DD" and "HH:mm"
+      const expiryBoxes = expiryGroup.locator('input')
+      await expiryBoxes.nth(0).fill(expiryDay)
+      await expiryBoxes.nth(1).fill(expiryTime)
 
       await dialog.getByRole('button', { name: /issue/i }).click()
 
