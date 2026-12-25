@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { fakeServer, queryBodies, rec, renderOrg, writeCalls } from './orgTestKit'
+import { fakeServer, queryBodies, rec, renderOrg, withoutAtom, writeCalls } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
 
 expect.extend(jestDomMatchers)
@@ -13,6 +13,25 @@ vi.mock('@/auth/AuthContext', () => ({
 }))
 const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
+
+/** The hint of a field: the element the control names with aria-describedby. */
+const hintOf = (control: HTMLElement): HTMLElement | null => {
+  const id = control.getAttribute('aria-describedby')
+  return id === null ? null : document.getElementById(id)
+}
+
+/** The fake server that answers the list of the legal companies with the given state and every other
+ *  list with no rows: `never` leaves the query in flight, `failed` makes it fail. */
+const companiesInState = (state: 'never' | 'failed') => {
+  clientMock.post.mockImplementation(async (path: string, body: Record<string, unknown>) => {
+    if (path !== '/api/v1/entities/query') return {}
+    if (body['entity_type'] === 'org_legal_entity') {
+      if (state === 'never') return new Promise(() => undefined)
+      throw { status: 500, message: 'x', code: '500' }
+    }
+    return { items: [], next_cursor: null }
+  })
+}
 
 const COMPANY = rec('le-1', 'org_legal_entity', { code: 'LE1', name: 'Alpha LLP', bin: '123456789012' })
 const OLD_COMPANY = { ...rec('le-2', 'org_legal_entity', { code: 'LE2', name: 'Old LLP' }), field_values: { code: 'LE2', name: 'Old LLP', active: false } }
@@ -68,6 +87,42 @@ describe('REQ-959 empty picker of the company', () => {
     expect(screen.getByText(orgMessages.en['org.sites.refMissing'])).toBeInTheDocument()
     // a company to pick: the empty picker is not drawn
     expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
+  })
+
+  it('the link is drawn only for a person who may create a legal company', async () => {
+    // the only legal company of the tenant is retired: the picker has nothing to choose
+    fakeServer(clientMock, { org_site: [SITE], org_legal_entity: [OLD_COMPANY] })
+    renderOrg('/admin/org/sites', withoutAtom)
+    fireEvent.click(await screen.findByText('Main site'))
+    const empty = await screen.findByTestId('select-empty-state')
+    // the text does not change with the role
+    expect(empty).toHaveTextContent('There is no legal company to choose.')
+    expect(empty).toHaveTextContent('A site belongs to a legal company.')
+    // without OrgStructureWrite the link to the screen that creates it is not drawn
+    expect(within(empty).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('the picker does not say that a company is missing while its list loads', async () => {
+    companiesInState('never')
+    renderOrg('/admin/org/sites')
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const picker = await screen.findByLabelText('Legal company')
+    // a list that loads is not an empty list: no empty state and no link
+    expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
+    // the field says that the list is not ready
+    expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loading'])
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+  })
+
+  it('the picker does not say that a company is missing after its list failed', async () => {
+    companiesInState('failed')
+    renderOrg('/admin/org/sites')
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const picker = await screen.findByLabelText('Legal company')
+    // a list that failed is not an empty list: no empty state and no link
+    expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
+    expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loadError'])
+    expect(screen.getByTestId('org-save')).toBeDisabled()
   })
 })
 

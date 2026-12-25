@@ -145,8 +145,16 @@ export function OrgSelectField(props: {
 
 /** The empty state of a picker (REQ-959, design rule 25): what is missing, why it is needed and the
  *  link to the screen that creates the missing record. The link is drawn only for a person who may
- *  create it: the caller passes no route when the person may not. */
-export function pickerEmptyState(props: {
+ *  create it: the caller passes no route when the person may not.
+ *
+ *  A list that still loads, or that failed to load, is not an empty list (the rule the stock document
+ *  form states): no empty state is drawn then, and the field says so in its own hint. The state is
+ *  drawn only when the list is loaded, holds no error and offers nothing to choose. */
+export function pickerEmptyState<T>(props: {
+  /** The list the picker reads: its state decides whether the empty state is drawn at all. */
+  list: UseQueryResult<T>
+  /** The rows the picker offers: none is what makes the missing record visible. */
+  optionCount: number
   /** What is missing: the title of the empty state. */
   text: string
   /** Why the record is needed: the text of the empty state. */
@@ -155,12 +163,35 @@ export function pickerEmptyState(props: {
   to?: string
   /** The label of the link. */
   label?: string
-}): PickerEmptyState {
+}): PickerEmptyState | undefined {
+  if (props.list.isPending || props.list.error !== null || props.optionCount > 0) return undefined
   return {
     text: props.text,
     reason: props.reason,
     link: props.to !== undefined && props.label !== undefined ? <Link to={props.to}>{props.label}</Link> : undefined,
   }
+}
+
+/** The hint of a picker whose required reference is missing: why the Save is blocked. While the list of
+ *  the picker is not ready (it loads, or it failed to load) the empty state is not drawn, so the field
+ *  says that instead; when the list is ready and holds nothing to choose, the empty state next to the
+ *  field says it and the hint stays away (one message at a time). */
+export function pickerMissingHint<T>(props: {
+  /** The list the picker reads. */
+  list: UseQueryResult<T>
+  /** The rows the picker offers: none means the empty state is drawn next to the field. */
+  optionCount: number
+  /** The hint while the list still loads. */
+  loading: string
+  /** The hint while the list failed to load. */
+  failed: string
+  /** The hint while the list is ready and holds something to choose. */
+  missing: string
+}): string | undefined {
+  if (props.list.error !== null) return props.failed
+  if (props.list.isPending) return props.loading
+  if (props.optionCount === 0) return undefined
+  return props.missing
 }
 
 /** The unit filter of the position and employee lists; empty value = all units. */

@@ -225,6 +225,29 @@ describe('REQ-959 empty pickers of the unit, the position and the user', () => {
     )
     expect(screen.getByTestId('org-save')).toBeDisabled()
   })
+
+  it('a picker does not say that a record is missing while its list loads', async () => {
+    clientMock.get.mockResolvedValue({ items: [], next_cursor: null })
+    // the list of the positions never answers; the list of the units answers
+    clientMock.post.mockImplementation(async (path: string, body: Record<string, unknown>) => {
+      if (path !== '/api/v1/entities/query') return {}
+      if (body['entity_type'] === 'org_position') return new Promise(() => undefined)
+      return { items: [], next_cursor: null }
+    })
+    renderOrg(PATH, withAllAtoms)
+    fireEvent.click(await screen.findByTestId('org-create'))
+    await screen.findByLabelText('Org unit')
+    // the unit list and the user list are ready: their empty states are drawn
+    await waitFor(() => expect(screen.getAllByTestId('select-empty-state')).toHaveLength(2))
+    const texts = screen
+      .getAllByTestId('select-empty-state')
+      .map((e) => e.textContent ?? '')
+      .join(' ')
+    expect(texts).toContain('There is no active org unit to choose.')
+    expect(texts).toContain('There is no user to link.')
+    // the list of the positions is still in flight: it is not an empty list
+    expect(texts).not.toContain('There is no position in this org unit yet.')
+  })
 })
 
 describe('W2 W3 W6 create', () => {

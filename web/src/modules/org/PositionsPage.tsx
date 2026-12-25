@@ -3,6 +3,7 @@
  *  creation. Styling only: the writes and their rules are unchanged. */
 import { useState } from 'react'
 import { Archive } from 'lucide-react'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useAccess } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
@@ -22,6 +23,7 @@ import {
   fieldMarked,
   labelOf,
   pickerEmptyState,
+  pickerMissingHint,
   useOrgRows,
 } from './OrgListShell'
 import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
@@ -138,6 +140,7 @@ function PositionsInner() {
           record={selected ?? null}
           readOnly={!canWrite || (selected !== undefined && !isActive(selected))}
           units={unitOptions(unitRows.filter(isActive))}
+          unitsList={units}
           unitLabel={selected ? labelOf(unitRows, textOf(selected, 'org_unit_id'), dash) : ''}
           presetUnit={unitFilter}
           canCreateUnit={canCreateUnit}
@@ -214,6 +217,8 @@ function PositionForm(props: {
   record: EntityRecord | null
   readOnly: boolean
   units: { value: string; label: string }[]
+  /** The query the options come from: its state decides whether the empty state is drawn. */
+  unitsList: UseQueryResult<EntityRecord[]>
   unitLabel: string
   presetUnit: string
   /** The person may create an org unit: the empty picker links to the screen that creates it. */
@@ -235,6 +240,26 @@ function PositionForm(props: {
   // REQ-959: a position needs an org unit. While it is missing the Save is blocked, and the field
   // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
   const missingUnit = isNew && !props.readOnly && form.org_unit_id === ''
+  // The empty state of the picker is drawn only when the list of the org units is loaded and holds
+  // nothing to choose. A list that loads, or that failed, is not an empty list: the field says so in
+  // its own hint (the rule the stock document form states).
+  const unitEmpty = pickerEmptyState({
+    list: props.unitsList,
+    optionCount: props.units.length,
+    text: t('org.positions.pickerUnitMissing'),
+    reason: t('org.positions.pickerUnitReason'),
+    to: props.canCreateUnit ? '/admin/org/units' : undefined,
+    label: t('org.positions.pickerUnitLink'),
+  })
+  const unitHint = missingUnit
+    ? pickerMissingHint({
+        list: props.unitsList,
+        optionCount: props.units.length,
+        loading: t('org.common.loading'),
+        failed: t('org.common.loadError'),
+        missing: t('org.positions.refMissing'),
+      })
+    : undefined
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
@@ -280,13 +305,8 @@ function PositionForm(props: {
               disabled={props.readOnly}
               width="m"
               invalid={fieldMarked(props.writeError, 'org_unit_id')}
-              hint={missingUnit && props.units.length > 0 ? t('org.positions.refMissing') : undefined}
-              emptyState={pickerEmptyState({
-                text: t('org.positions.pickerUnitMissing'),
-                reason: t('org.positions.pickerUnitReason'),
-                to: props.canCreateUnit ? '/admin/org/units' : undefined,
-                label: t('org.positions.pickerUnitLink'),
-              })}
+              hint={unitHint}
+              emptyState={unitEmpty}
               onChange={(v) => setForm({ ...form, org_unit_id: v })}
             />
           ) : (

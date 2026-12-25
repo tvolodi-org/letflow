@@ -26,6 +26,12 @@ const PATH = '/admin/org/positions'
 const pick = (name: string) => fireEvent.click(within(screen.getByRole('tree')).getByText(name))
 const row = (code: string) => screen.getByText(`Pos ${code}`).closest('.lf-tree__row') as HTMLElement
 
+/** The hint of a field: the element the control names with aria-describedby. */
+const hintOf = (control: HTMLElement): HTMLElement | null => {
+  const id = control.getAttribute('aria-describedby')
+  return id === null ? null : document.getElementById(id)
+}
+
 beforeEach(() => {
   clientMock.post.mockReset()
   clientMock.patch.mockReset()
@@ -94,6 +100,22 @@ describe('REQ-959 empty picker of the unit', () => {
     expect(screen.getByText(orgMessages.en['org.positions.refMissing'])).toBeInTheDocument()
     // a unit to pick: the empty picker is not drawn
     expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
+  })
+
+  it('the picker does not say that an org unit is missing while its list loads', async () => {
+    // the list of the org units never answers
+    clientMock.post.mockImplementation(async (path: string, body: Record<string, unknown>) => {
+      if (path !== '/api/v1/entities/query') return {}
+      if (body['entity_type'] === 'org_unit') return new Promise(() => undefined)
+      return { items: [], next_cursor: null }
+    })
+    renderOrg(PATH, withBothAtoms)
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const picker = await screen.findByLabelText('Org unit')
+    // a list that loads is not an empty list: no empty state and no link
+    expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
+    expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loading'])
+    expect(screen.getByTestId('org-save')).toBeDisabled()
   })
 })
 
