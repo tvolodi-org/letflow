@@ -35,10 +35,12 @@ const optionTexts = (select: HTMLElement) => within(select).getAllByRole('option
 describe('header drop-downs of the real receipt form', () => {
   it('W1 the place and the org unit are searched by name or code', async () => {
     renderStock(`${LIST}/new?kind=receipt`, withPost)
-    const boxes = await screen.findAllByRole('searchbox')
-    expect(boxes).toHaveLength(2)
-    const unitBox = screen.getByRole('searchbox', { name: /Org unit/ })
-    const placeBox = screen.getByRole('searchbox', { name: /Location/ })
+    // T-5113: the list pane beside the form has its own search by the number of a document, so the page
+    // holds three search boxes now (the two of the form and the one of the list). The wait is on the two
+    // of the form, whose pickers load their masters; the search of the list stands there from the start.
+    const unitBox = await screen.findByRole('searchbox', { name: /Org unit/ })
+    const placeBox = await screen.findByRole('searchbox', { name: /Location/ })
+    expect(screen.getAllByRole('searchbox')).toHaveLength(3)
     fireEvent.change(placeBox, { target: { value: 'shelf 7' } })
     const placeSelect = screen.getByRole('combobox', { name: /Location/ })
     expect(optionTexts(placeSelect).filter((t) => /Shelf/.test(t))).toHaveLength(1)
