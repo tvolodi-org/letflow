@@ -76,6 +76,10 @@ function AuditLogPageInner() {
   /** What the two fields say about their text: a day that is not typed yet (the field shows the reason). */
   const [fromProblem, setFromProblem] = useState<string | null>(null)
   const [toProblem, setToProblem] = useState<string | null>(null)
+  /** The last day each field held that WAS a day: the list is filtered by it while a day is being typed, so
+   *  the page it shows is the last good one and not an older one. */
+  const [fromDay, setFromDay] = useState('')
+  const [toDay, setToDay] = useState('')
   const [cursorStack, setCursorStack] = useState<string[]>([])
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({})
   const [pageSize, setPageSize] = useState<number>(25)
@@ -84,21 +88,27 @@ function AuditLogPageInner() {
   // has set none (the same default the server makes).
   const zone = auditZone(useTenantSettings().data?.timezone)
 
+  // The day the list is filtered by: while a day is being typed, the last day that WAS one (the field holds
+  // '' for a text that is not a day yet, and the list keeps the page it has).
+  const fromBound = fromProblem ? fromDay : from
+  const toBound = toProblem ? toDay : to
+
   const cursor = cursorStack[cursorStack.length - 1]
   const filters = useMemo<AuditLogFilters>(() => ({
     actor: actor || undefined,
     resource_type: resourceType || undefined,
     resource_id: resourceId.trim() || undefined,
     // The server reads the bounds as instants: the day the person picked is the day of the tenant zone.
-    from: from === '' ? undefined : (auditFromInstant(from, zone) ?? undefined),
-    to: to === '' ? undefined : (auditToInstant(to, zone) ?? undefined),
+    from: fromBound === '' ? undefined : (auditFromInstant(fromBound, zone) ?? undefined),
+    to: toBound === '' ? undefined : (auditToInstant(toBound, zone) ?? undefined),
     cursor,
     page_size: pageSize,
-  }), [actor, resourceType, resourceId, from, to, zone, cursor, pageSize])
+  }), [actor, resourceType, resourceId, fromBound, toBound, zone, cursor, pageSize])
 
   // A half-typed day is not a day: the field says so itself and the list keeps the page it has. A range that
   // runs backwards is refused on the To field. Nothing is asked of the server while either holds.
-  const validFilters = fromProblem === null && toProblem === null && isFilterRangeValid(from, to)
+  const rangeOk = isFilterRangeValid(from, to)
+  const validFilters = fromProblem === null && toProblem === null && rangeOk
   const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     queryKey: adminKeys.audit(filters),
     queryFn: () => auditApi.list(filters),
@@ -205,17 +215,17 @@ function AuditLogPageInner() {
         <DateField
           label={intl.formatMessage({ id: 'audit.filter.fromLabel' })}
           value={from}
-          onChange={(v) => { setFrom(v); setCursorStack([]) }}
-          onProblem={setFromProblem}
+          onChange={(v) => { setFrom(v); if (v !== '') setFromDay(v); setCursorStack([]) }}
+          onProblem={(p) => { setFromProblem(p); if (p === null) setFromDay('') }}
           optional
           data-testid="audit-filter-from"
         />
         <DateField
           label={intl.formatMessage({ id: 'audit.filter.toLabel' })}
           value={to}
-          onChange={(v) => { setTo(v); setCursorStack([]) }}
-          onProblem={setToProblem}
-          error={!isFilterRangeValid(from, to) ? intl.formatMessage({ id: 'audit.filter.rangeError' }) : undefined}
+          onChange={(v) => { setTo(v); if (v !== '') setToDay(v); setCursorStack([]) }}
+          onProblem={(p) => { setToProblem(p); if (p === null) setToDay('') }}
+          error={!rangeOk ? intl.formatMessage({ id: 'audit.filter.rangeError' }) : undefined}
           optional
           data-testid="audit-filter-to"
         />

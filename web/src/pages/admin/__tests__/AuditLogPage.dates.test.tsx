@@ -15,7 +15,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 expect.extend(jestDomMatchers)
 
-const { listCalls } = vi.hoisted(() => ({ listCalls: [] as { from?: string; to?: string }[] }))
+const { listCalls, showRow } = vi.hoisted(() => ({
+  listCalls: [] as { from?: string; to?: string }[],
+  /** Whether the list answers with a row: a test reads the row to see that the page of the list is still there. */
+  showRow: { value: false },
+}))
 
 vi.mock('@/auth/AuthContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/auth/AuthContext')>()
@@ -49,7 +53,18 @@ vi.mock('@/api/audit', async (importOriginal) => {
       ...actual.auditApi,
       list: vi.fn(async (filters: { from?: string; to?: string }) => {
         listCalls.push({ from: filters.from, to: filters.to })
-        return { items: [], next_cursor: null, count: 0 }
+        // The row names the filter it came for: a test sees WHICH page the list keeps.
+        const row = {
+          id: filters.from ? 'a-filtered' : 'a-plain',
+          occurred_at: '2026-12-01T10:00:00Z',
+          actor_id: 'u1',
+          actor_display_name: filters.from ? 'Filtered row' : 'Plain row',
+          resource_name: 'Row',
+          action: 'document.posted',
+          resource_type: 'document',
+          resource_id: 'doc-7',
+        }
+        return { items: showRow.value ? [row] : [], next_cursor: null, count: showRow.value ? 1 : 0 }
       }),
     },
   }
@@ -103,6 +118,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.clearAllMocks()
   listCalls.length = 0
+  showRow.value = false
   useUiLocaleStore.getState().reloadFromEnvironment()
 })
 
@@ -151,6 +167,25 @@ describe('the two days of the range are typed in the shared date field', () => {
 
     expect(await screen.findByText('From date: enter a date as YYYY-MM-DD')).toBeInTheDocument()
     await waitFor(() => expect(listCalls.length).toBe(before))
+  })
+
+  it('a day that is not typed yet keeps the page the list has', async () => {
+    showRow.value = true
+    stubNetwork()
+    renderPage()
+
+    const input = (await screen.findByLabelText('From date', { exact: false, selector: 'input' })) as HTMLInputElement
+    // A day that IS a day: the list asks the server for it and shows the page it gets.
+    fireEvent.change(input, { target: { value: '2026-12-01' } })
+    await waitFor(() => expect(lastCall().from).toBe('2026-11-30T19:00:00.000Z'))
+    expect(await screen.findByText('Filtered row')).toBeInTheDocument()
+
+    // The day is broken again: the list is not emptied and does not go back to an older page either.
+    fireEvent.change(input, { target: { value: '2026-1' } })
+
+    expect(await screen.findByText('From date: enter a date as YYYY-MM-DD')).toBeInTheDocument()
+    expect(screen.getByText('Filtered row')).toBeInTheDocument()
+    expect(screen.queryByText('Plain row')).not.toBeInTheDocument()
   })
 
   it('a range that runs backwards is refused on the To field and sends nothing', async () => {
