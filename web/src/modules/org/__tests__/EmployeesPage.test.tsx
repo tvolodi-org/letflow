@@ -2,7 +2,7 @@
 /** L1, L2, W2-W6, E1-E3 — GH 3608 / REQ-670, style S2: the employees screen (record in the detail panel, transfer in a dialog). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fakeServer, problem, queryBodies, rec, renderOrg, searchText, typeSearch, withAllAtoms, withBothAtoms, withEmployeesAtom, writeCalls } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
 
@@ -44,6 +44,18 @@ const emptyWith = async (words: string): Promise<HTMLElement> => {
     expect(screen.getAllByTestId('select-empty-state').some((e) => e.textContent?.includes(words))).toBe(true),
   )
   return screen.getAllByTestId('select-empty-state').find((e) => e.textContent?.includes(words)) as HTMLElement
+}
+
+/** Waits until the users list of the form has been asked for and has answered, then lets the query
+ *  notify the screen: a list that is still pending draws no empty state, with or without a gate. */
+const settledUsers = async (): Promise<void> => {
+  await waitFor(() =>
+    expect(clientMock.get).toHaveBeenCalledWith('/api/v1/identity/users', expect.anything()),
+  )
+  await act(async () => {
+    await Promise.allSettled(clientMock.get.mock.results.map((r) => r.value))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
 }
 
 /** The hint of a field: the element the control names with aria-describedby. */
@@ -249,11 +261,33 @@ describe('REQ-959 empty pickers of the unit, the position and the user', () => {
     const unit = await emptyWith('An employee belongs to an org unit.')
     // the org unit needs OrgStructureWrite: without it the link is not drawn
     expect(within(unit).queryByRole('link')).not.toBeInTheDocument()
-    // the user picker is not drawn at all for a person who may not read the users
-    expect(
-      screen.getAllByTestId('select-empty-state').some((e) => e.textContent?.includes('There is no user to link.')),
-    ).toBe(false)
+    // the users list is asked for and has answered (empty): only then can the gate be told from a pending list
+    await settledUsers()
+    // the user picker is drawn for that person, but its empty state and its link are not: they need UsersGroupsRolesManage
+    expect(screen.queryByText('There is no user to link.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open Users' })).not.toBeInTheDocument()
     expect(screen.getByTestId('org-save')).toBeDisabled()
+  })
+
+  it('the user link is drawn for a person who may manage the users (the other side of the gate)', async () => {
+    clientMock.get.mockResolvedValue({ items: [], next_cursor: null })
+    fakeServer(clientMock, { org_unit: [], org_position: [], org_employee: [] })
+    renderOrg(PATH, withAllAtoms)
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    await settledUsers()
+    const user = await emptyWith('There is no user to link.')
+    expect(within(user).getByRole('link', { name: 'Open Users' })).toHaveAttribute('href', '/admin/users')
+  })
+
+  it('a person without the users atom whose users call is refused sees the note and no link', async () => {
+    clientMock.get.mockRejectedValue(problem(403, {}))
+    fakeServer(clientMock, { org_unit: [], org_position: [], org_employee: [] })
+    renderOrg(PATH, withEmployeesAtom)
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    expect(await screen.findByText(orgMessages.en['org.employees.usersUnavailable'])).toBeInTheDocument()
+    await settledUsers()
+    expect(screen.queryByText('There is no user to link.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open Users' })).not.toBeInTheDocument()
   })
 
   it('the position link is drawn for a person who may create a position', async () => {

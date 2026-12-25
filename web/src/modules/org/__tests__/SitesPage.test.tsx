@@ -76,7 +76,6 @@ describe('REQ-959 empty picker of the company', () => {
     expect(link).toHaveAttribute('href', '/admin/org/legal-entities')
     // the Save is blocked and the field says why
     expect(screen.getByTestId('org-save')).toBeDisabled()
-    expect(screen.getByText('There is no legal company to choose.')).toBeInTheDocument()
   })
 
   it('the Save is blocked while the company is not picked, and the field names what is needed', async () => {

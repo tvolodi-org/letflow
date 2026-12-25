@@ -397,8 +397,8 @@ function EmployeeForm(props: {
   const missingUnit = isNew && !props.readOnly && (form.org_unit_id === '' || (unitListReady && !unitAvailable))
   const positionOptions = positionsOfUnit(props.positions, chosenUnit).map(positionOption)
   // The empty state of a picker is drawn only when its list is loaded and holds nothing to choose.
-  // A list that loads, or that failed, is not an empty list: the field says so in its own hint
-  // (the rule the stock document form states).
+  // A list that loads, or that failed, is not an empty list: the unit field says so in its own hint
+  // (the rule the stock document form states); the position and user pickers draw nothing then.
   const unitEmpty = pickerEmptyState({
     list: props.unitsList,
     optionCount: unitOptionsOf.length,
