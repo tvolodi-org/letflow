@@ -11,10 +11,18 @@
  * Sub-catalogs that are spread into a parent (e.g. countsEn into stockMessages,
  * questionMessages into examMessages) are covered through the merged parent; the
  * individual split exports are also checked separately to catch gaps at their source.
+ *
+ * T-5243: the catalog files are FOUND, not listed. The glob below walks every
+ * `*Messages.ts` file under `src/`, so a new `<area>Messages.ts` file the app imports
+ * is checked with no edit in this file; a file the app does not import fails the
+ * "imported by the app" check below. The named imports at the top of the file are the
+ * per-catalog checks with their own names (the kk-is-not-a-copy-of-ru allowlist is
+ * keyed by those names); the glob covers every catalog file for the key-presence and
+ * the empty-value rules.
  */
 import { integrationMappingsMessages } from '@/i18n/integrationMappingsMessages'
 import { describe, it, expect } from 'vitest'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 import { loginMessages } from '@/i18n/loginMessages'
@@ -260,6 +268,140 @@ function unimportedCatalogs(
   return files.filter(
     (f) => !exempt.some((x) => x.file === f) && !text.includes(`'@/${f.replace(/\.ts$/, '')}'`),
   )
+}
+
+// --- T-5243: the catalog files are found, not listed ---
+
+/**
+ * Every `*Messages.ts` file under `src/`, found by glob (Vite/vitest).
+ *
+ * The discovery is the glob, not a hand list of files: a new `<area>Messages.ts` file
+ * the app imports is picked up by the checks below with no edit in this file. The keys
+ * are the paths Vite gives: `/src/i18n/loginMessages.ts`.
+ */
+const CATALOG_FILES = import.meta.glob<Record<string, unknown>>('/src/**/*Messages.ts')
+
+/** src-relative posix paths of the catalog files (the shape the helpers above use). */
+function globbedCatalogFiles(): string[] {
+  return Object.keys(CATALOG_FILES)
+    .filter((p) => !p.split('/').includes('__tests__'))
+    .map((p) => p.replace(/^\/src\//, ''))
+}
+
+/** The app's own source files under `src/` (outside `__tests__`), src-relative posix paths. */
+function appSourceFiles(): string[] {
+  const root = path.resolve(__dirname, '..')
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      if (e.isDirectory()) return e.name === '__tests__' ? [] : walk(path.join(dir, e.name))
+      return /\.tsx?$/.test(e.name)
+        ? [path.relative(root, path.join(dir, e.name)).split(path.sep).join('/')]
+        : []
+    })
+  return walk(root)
+}
+
+/** Resolves an import specifier to the src-relative path of the file it names. */
+function resolveImport(spec: string, fromFile: string): string | null {
+  const root = path.resolve(__dirname, '..')
+  let base: string
+  if (spec.startsWith('@/')) base = path.join(root, spec.slice(2))
+  else if (spec.startsWith('.')) base = path.resolve(path.dirname(path.join(root, fromFile)), spec)
+  else return null // a package of node_modules, not a file of the app
+  for (const candidate of [
+    base,
+    `${base}.ts`,
+    `${base}.tsx`,
+    path.join(base, 'index.ts'),
+    path.join(base, 'index.tsx'),
+  ]) {
+    if (!candidate.startsWith(root)) continue
+    if (existsSync(candidate) && statSync(candidate).isFile()) {
+      return path.relative(root, candidate).split(path.sep).join('/')
+    }
+  }
+  return null
+}
+
+/**
+ * The files the app reaches from its entry point (`src/main.tsx`): the app's own code,
+ * outside `__tests__`, and everything it imports, transitively.
+ */
+function appReachableFiles(): Set<string> {
+  const root = path.resolve(__dirname, '..')
+  const files = appSourceFiles()
+  const reachable = new Set<string>()
+  const stack = files.includes('main.tsx') ? ['main.tsx'] : files
+  while (stack.length) {
+    const file = stack.pop() as string
+    if (reachable.has(file)) continue
+    reachable.add(file)
+    const source = readFileSync(path.join(root, file), 'utf8')
+    for (const match of source.matchAll(/(?:from\s*|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)) {
+      const target = resolveImport(match[1], file)
+      if (target && !reachable.has(target)) stack.push(target)
+    }
+  }
+  return reachable
+}
+
+/**
+ * The catalog files the app does not import. The app's own code reaches them from its
+ * entry point; the reachable files are written as a source text of `@/`-paths, the
+ * shape `unimportedCatalogs` reads.
+ */
+function catalogsMissingFromTheApp(files: string[], reachable: Set<string>): string[] {
+  const catalogSet = new Set(files)
+  const source = [...reachable]
+    .filter((f) => catalogSet.has(f))
+    .map((f) => `import { catalog } from '@/${f.replace(/\.ts$/, '')}'`)
+    .join('\n')
+  return unimportedCatalogs(files, source, NOT_A_CATALOG)
+}
+
+/**
+ * The locale catalogs a catalog module exports: the `{ en, ru, kk }` objects and the
+ * `xEn`/`xRu`/`xKk` triples of a split catalog.
+ */
+function localeCatalogs(mod: Record<string, unknown>): Array<[string, Record<string, unknown>]> {
+  const isObject = (value: unknown): boolean => typeof value === 'object' && value !== null
+  const found: Array<[string, Record<string, unknown>]> = []
+  for (const [name, value] of Object.entries(mod)) {
+    if (isObject(value) && !Array.isArray(value)) {
+      const record = value as Record<string, unknown>
+      if (isObject(record.en) && isObject(record.ru) && isObject(record.kk)) {
+        found.push([name, record])
+        continue
+      }
+    }
+    if (!name.endsWith('En') || !isObject(value)) continue
+    const base = name.slice(0, -'En'.length)
+    const ru = mod[`${base}Ru`]
+    const kk = mod[`${base}Kk`]
+    if (isObject(ru) && isObject(kk)) found.push([base, { en: value, ru, kk }])
+  }
+  return found
+}
+
+/**
+ * Checks a locale catalog the glob found: every key of `en` is present in `ru` and
+ * `kk`, and no value in any locale is an empty string.
+ */
+function checkGlobCatalog(file: string, name: string, catalog: Record<string, unknown>): void {
+  const label = `${file}:${name}`
+  const en = catalog.en as Record<string, unknown>
+  const ru = catalog.ru as Record<string, unknown>
+  const kk = catalog.kk as Record<string, unknown>
+  expect(Object.keys(en).length, `${label}: catalog is empty`).toBeGreaterThan(0)
+  for (const key of Object.keys(en)) {
+    expect(key in ru, `${label}: key '${key}' missing in ru`).toBe(true)
+    expect(key in kk, `${label}: key '${key}' missing in kk`).toBe(true)
+  }
+  for (const locale of LOCALES) {
+    for (const [key, value] of flattenStrings(catalog[locale])) {
+      expect(value.trim(), `${label}: ${locale}.${key} is empty`).not.toBe('')
+    }
+  }
 }
 
 /**
@@ -831,14 +973,36 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     expect(kkRussianCopies('fx', { ...bad, kk: { a: 'Топтама' } })).toEqual([])
   })
 
-  it('every *Messages.ts catalog file is imported by this test', () => {
-    const files = findMessageCatalogFiles(path.resolve(__dirname, '..'))
+  it('every *Messages.ts catalog file is imported by the app (T-5243)', () => {
+    const files = globbedCatalogFiles()
     expect(files).toContain('components/ui/lines/linesMessages.ts')
-    const source = readFileSync(path.resolve(__dirname, 'catalog-completeness.test.ts'), 'utf8')
-    for (const f of files) {
-      const missing = unimportedCatalogs([f], source, NOT_A_CATALOG)
-      expect(missing, `catalog file ${f} is not imported by catalog-completeness.test.ts`).toEqual([])
+    const missing = catalogsMissingFromTheApp(files, appReachableFiles())
+    expect(
+      missing,
+      `catalog files the app does not import: ${missing.join(', ')}`,
+    ).toEqual([])
+  })
+
+  it('every *Messages.ts catalog file: en keys present in ru/kk, no empty values (T-5243)', async () => {
+    for (const file of globbedCatalogFiles()) {
+      if (NOT_A_CATALOG.some((x) => x.file === file)) continue
+      const mod = await CATALOG_FILES[`/src/${file}`]()
+      for (const [name, catalog] of localeCatalogs(mod)) {
+        checkGlobCatalog(file, name, catalog)
+      }
     }
+  })
+
+  it('the glob finds the same catalog files as the walk of the tree (T-5243)', () => {
+    expect(globbedCatalogFiles().sort()).toEqual(
+      findMessageCatalogFiles(path.resolve(__dirname, '..')).sort(),
+    )
+  })
+
+  it('catalogsMissingFromTheApp flags a file no app file reaches (seeded fixture)', () => {
+    const files = ['i18n/loginMessages.ts', 'i18n/orphanMessages.ts']
+    const reachable = new Set(['i18n/loginMessages.ts'])
+    expect(catalogsMissingFromTheApp(files, reachable)).toEqual(['i18n/orphanMessages.ts'])
   })
 
   it('unimportedCatalogs flags a left-out file (seeded fixture)', () => {
