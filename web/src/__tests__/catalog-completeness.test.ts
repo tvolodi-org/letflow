@@ -26,6 +26,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 import { loginMessages } from '@/i18n/loginMessages'
+import { publicPagesMessages } from '@/pages/publicPagesMessages'
 import { signupMessages } from '@/i18n/signupMessages'
 import { entitiesMessages } from '@/i18n/entitiesMessages'
 import { solutionOverridesMessages } from '@/i18n/solutionOverridesMessages'
@@ -567,6 +568,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('login', loginMessages)
   })
 
+  it('publicPagesMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('publicPages', publicPagesMessages)
+  })
+
   it('signupMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('signup', signupMessages)
   })
@@ -898,6 +903,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
   it('kk is not a copy of ru (T-1357): every catalog', () => {
     const flat: Array<[string, Record<Locale, unknown>]> = [
       ['login', loginMessages],
+      ['publicPages', publicPagesMessages],
       ['signup', signupMessages],
       ['entities', entitiesMessages],
       ['solutionOverrides', solutionOverridesMessages],

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { client } from '@/api/client'
+import { usePublicPageText } from './publicPagesMessages'
 
 /** VerifyCertificatePage — public, unauthenticated certificate check at /verify/:handle.
  *  Reads GET /api/public/certificate/:handle (REQ-357, decision 0028) via client.getPublic:
@@ -37,6 +38,7 @@ function accentColor(cert: CertificateProjection): string | undefined {
 
 export default function VerifyCertificatePage() {
   const { handle = '' } = useParams<{ handle: string }>()
+  const t = usePublicPageText()
   const [state, setState] = useState<State>({ kind: 'loading' })
 
   useEffect(() => {
@@ -63,15 +65,15 @@ export default function VerifyCertificatePage() {
   if (state.kind === 'loading') {
     return (
       <div data-testid="verify-loading" style={{ padding: '2rem', textAlign: 'center' }}>
-        Checking certificate…
+        {t('verify.checking')}
       </div>
     )
   }
   if (state.kind === 'invalid') {
     return (
       <div data-testid="verify-invalid" style={{ padding: '2rem', textAlign: 'center' }}>
-        <h2>Certificate not valid</h2>
-        <p>This certificate could not be verified.</p>
+        <h2>{t('verify.invalid.title')}</h2>
+        <p>{t('verify.invalid.body')}</p>
       </div>
     )
   }
@@ -81,15 +83,15 @@ export default function VerifyCertificatePage() {
       data-testid="verify-valid"
       style={{ padding: '2rem', textAlign: 'center', borderTop: `4px solid ${accentColor(cert) ?? 'currentColor'}` }}
     >
-      <h2>Certificate valid</h2>
+      <h2>{t('verify.valid.title')}</h2>
       <dl>
-        <dt>Candidate</dt>
+        <dt>{t('verify.candidate')}</dt>
         <dd data-testid="verify-candidate-name">{cert.candidate_name}</dd>
-        <dt>Exam</dt>
+        <dt>{t('verify.exam')}</dt>
         <dd data-testid="verify-exam-title">{cert.exam_title}</dd>
-        <dt>Score</dt>
+        <dt>{t('verify.score')}</dt>
         <dd data-testid="verify-score">{cert.score_pct}%</dd>
-        <dt>Issued on</dt>
+        <dt>{t('verify.issuedOn')}</dt>
         <dd data-testid="verify-issued-on">{cert.issued_on}</dd>
       </dl>
     </div>
