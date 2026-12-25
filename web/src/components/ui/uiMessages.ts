@@ -35,6 +35,10 @@ export type UiMessageId =
   | 'emptyNothingSelectedTitle'
   | 'emptyNothingSelectedText'
   | 'emptyPrerequisiteTitle'
+  | 'diffOld'
+  | 'diffNew'
+  | 'diffNoChanges'
+  | 'invalidJson'
 
 export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> = {
   en: {
@@ -66,6 +70,10 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     emptyNothingSelectedTitle: 'Nothing selected',
     emptyNothingSelectedText: 'Choose a record in the list, or create a new one.',
     emptyPrerequisiteTitle: 'A required record is missing',
+    diffOld: 'Before',
+    diffNew: 'After',
+    diffNoChanges: 'No structured field changes for this entry.',
+    invalidJson: 'Invalid JSON',
   },
   ru: {
     close: 'Закрыть',
@@ -96,6 +104,10 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     emptyNothingSelectedTitle: 'Ничего не выбрано',
     emptyNothingSelectedText: 'Выберите запись в списке или создайте новую.',
     emptyPrerequisiteTitle: 'Нужна запись, которой нет',
+    diffOld: 'До',
+    diffNew: 'После',
+    diffNoChanges: 'Для этой записи нет структурных изменений полей.',
+    invalidJson: 'Недопустимый JSON',
   },
   kk: {
     close: 'Жабу',
@@ -126,6 +138,10 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     emptyNothingSelectedTitle: 'Ештеңе таңдалмаған',
     emptyNothingSelectedText: 'Тізімнен жазбаны таңдаңыз немесе жаңасын жасаңыз.',
     emptyPrerequisiteTitle: 'Қажет жазба жоқ',
+    diffOld: 'Бұрынғы',
+    diffNew: 'Кейінгі',
+    diffNoChanges: 'Бұл жазбада өрістердің құрылымдық өзгерісі жоқ.',
+    invalidJson: 'Жарамсыз JSON',
   },
 }
 

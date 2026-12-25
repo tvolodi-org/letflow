@@ -76,9 +76,9 @@ defmodule Letflow.Documents.PrintLayoutTest do
       assert [%{rule: :unsupported_version}] = viols(%{"blocks" => [@page]})
     end
 
-    test "V7 literal over 500 characters in text, label and header" do
-      long = String.duplicate("a", 501)
-      ok = String.duplicate("a", 500)
+    test "V7 literal over 2000 characters in text, label and header" do
+      long = String.duplicate("a", 2001)
+      ok = String.duplicate("a", 2000)
       assert :ok = run(layout([@page, %{"type" => "text", "text" => ok}]))
 
       assert [%{rule: :literal_too_long, path: ["blocks", 1, "text"]}] =
@@ -94,10 +94,10 @@ defmodule Letflow.Documents.PrintLayoutTest do
                viols(layout([@page, tbl]))
     end
 
-    test "V8 more than 200 blocks" do
-      two_hundred = layout([@page | List.duplicate(%{"type" => "spacer", "height_mm" => 1}, 199)])
+    test "V8 more than 400 blocks" do
+      two_hundred = layout([@page | List.duplicate(%{"type" => "spacer", "height_mm" => 1}, 399)])
       assert :ok = run(two_hundred)
-      over = layout([@page | List.duplicate(%{"type" => "spacer", "height_mm" => 1}, 200)])
+      over = layout([@page | List.duplicate(%{"type" => "spacer", "height_mm" => 1}, 400)])
       assert [%{rule: :too_many_blocks, path: ["blocks"]}] = rule(over, :too_many_blocks)
     end
 
@@ -191,14 +191,14 @@ defmodule Letflow.Documents.PrintLayoutTest do
       declared = %{s => [s]}
 
       scenarios = [
-        layout([@page, %{"type" => "text", "text" => String.duplicate(s, 100)}]),
+        layout([@page, %{"type" => "text", "text" => String.duplicate(s, 200)}]),
         layout([
           @page,
           %{
             "type" => "field",
             "entity_type" => s,
             "field_name" => s,
-            "label" => String.duplicate(s, 100)
+            "label" => String.duplicate(s, 200)
           }
         ]),
         layout([

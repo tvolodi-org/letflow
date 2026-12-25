@@ -1,7 +1,7 @@
 defmodule Letflow.Modules.MesCore.Router do
   @moduledoc """
   MES M2 (REQ-926, version 0.6.0), M3 (REQ-927, version 0.7.0), M4b (REQ-929, version 0.9.0), M6 part 1
-  (REQ-931, version 0.10.0) and M7 (REQ-932, version 0.12.0): the recipe, work order, batch record, batch
+  (REQ-931, version 0.10.0) and M7 (REQ-932, version 0.12.0) and M8 (REQ-933, version 0.13.0): the recipe, work order, batch record, batch
   movement, QC sample and lot trace routes of module `mes_core`, mounted by `Letflow.Routers.Modules` at `/api/v1/modules/mes_core`. A thin layer over
   the writers of `Letflow.Modules.MesCore.Recipes`, `Letflow.Modules.MesCore.WorkOrders` and
   `Letflow.Modules.MesCore.Qc`, which are called unchanged.
@@ -30,6 +30,10 @@ defmodule Letflow.Modules.MesCore.Router do
   | `GET /samples/:sample_id` | `MesQcRead` | sample and its `lines` | 200 |
   | `GET /trace/backward/:lot_id` | `MesTraceRead` and `StockRead` | `Trace.backward/3` | 200 `lot`, `chain` |
   | `GET /trace/forward/:lot_id` | `MesTraceRead` and `StockRead` | `Trace.forward/3` | 200 `lot`, `movements` |
+  | `GET /batches/:batch_id/report` | `MesBatchReportRead` | `BatchReport.read/2` | 200 the report map |
+
+  Batch report (M8): no body, no Idempotency-Key, no write; query parameters are ignored. An unknown,
+  malformed or foreign batch is the uniform 404.
 
   Trace (M7): a read of the stock ledger through `Letflow.Ledger.authorize/3` (the caller needs `StockRead`
   too; a refusal of that authorization is the uniform 404, as the stock reads answer). No body, no
@@ -85,6 +89,7 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Api.ModuleGuard
   alias Letflow.Api.Response
   alias Letflow.Modules.MesCore.BatchMovements
+  alias Letflow.Modules.MesCore.BatchReport
   alias Letflow.Modules.MesCore.Qc
   alias Letflow.Modules.MesCore.Recipes
   alias Letflow.Modules.MesCore.Trace
@@ -321,6 +326,13 @@ defmodule Letflow.Modules.MesCore.Router do
       Response.ok(conn, with_lines(prefix, sample))
     else
       _ -> Response.not_found(conn)
+    end
+  end
+
+  authz_get "/batches/:batch_id/report", :MesBatchReportRead do
+    case BatchReport.read(prefix!(conn), conn.params["batch_id"]) do
+      {:ok, report} -> Response.ok(conn, report)
+      {:error, _} -> Response.not_found(conn)
     end
   end
 

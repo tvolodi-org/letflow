@@ -154,7 +154,7 @@ default (`lib/letflow/documents/official_form_templates.ex` `copy_default`), edi
 | Form id (planned) | Document | Layout from the example (kinds of blocks only) | Fields |
 |---|---|---|---|
 | `hr_app_hire` | hiring application | addressee (company, director), from (employee), body "please hire me as ... from ...", date, signature line | company, director, employee full name, position, unit, wished start date, date |
-| `hr_contract` | labour contract | bilingual title in the example, **Russian only in H3**; number, city, date; parties; sections (subject, rights and duties of both sides, working time, pay, probation, term, other); details and signatures of both sides | contract fields of section 4, company details, employee details (IIN and document as ordinary fields), salary in figures and Russian words |
+| `hr_contract` | labour contract | the eleven sections of the owner's reference contract in Russian and in Kazakh (REQ-960 slice 1): the subject, the rights and the duties of the employee, the rights and the duties of the employer, the working time, the pay, the term, the liability, the personal data, the final provisions and the requisites; the clauses that state a term or a probation print only for a contract that carries that fact; the header block, the requisites block and the signature blocks of the file come with slice 3 | contract fields of section 4, company details, employee details (IIN and document as ordinary fields), salary in figures and Russian words |
 | `hr_order_hire` | hiring order Л/С | bilingual company header, ПРИКАЗ, date, city, number with suffix; title "О приеме на работу ..."; legal line; body (position, unit, start date, salary, probation from/to); basis; signer (Director from the Company record, A-9); acquaintance line, empty | order fields, Director and title from the Company signer valid on the order date |
 | `hr_tax_ded` | tax-deduction statement | the Ministry form: annex line, "to / from" lines, nine deduction lines with a box each, attached documents lines, confirmations, signature and date | company name and BIN, employee full name and IIN, the nine ticks from the card |
 | `hr_pers_sheet` | personal sheet | the old-format sheet of the example (read only in fragments: its exact field list is **UNVERIFIED**, entities.md 1.8) | the card fields of entities.md 1.2 |
@@ -168,8 +168,10 @@ Rules:
 - **The officer's approval of our templates (A-25) is NOT asked** (D-276): **UNVERIFIED**. The templates ship as the KZ default;
   the tenant edits its copy.
 - **Kazakh** templates: later (README scope). Each new message key still needs a `kk` value (catalog shape `key -> {ru, kk, kk_status}`,
-  `lib/letflow/documents/form_print.ex`); B6 and B7 ship a draft `kk` text with `kk_status` = `machine_draft`, the value the
+  `lib/letflow/documents/form_print.ex`); B6 ships a draft `kk` text with `kk_status` = `machine_draft`, the value the
   module already recognises (`lib/letflow/documents/form_print.ex`), so the Kazakh copy is visibly unchecked until the officer's examples come.
+  B7 (the labour contract) is the exception since REQ-960 slice 1: its wording is the wording of the owner's reference
+  contract in Russian and in Kazakh, so every key of the form is `official` and a Kazakh print carries no draft notice.
 - CORE: the tax-deduction statement is a fixed state form (S2); the order and contract follow the Labour Code (S1). TENANT: every
   text of the templates, the padding of the contract number, the incoming number of applications.
 

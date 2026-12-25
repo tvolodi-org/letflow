@@ -33,7 +33,7 @@ import { useToast } from '@/hooks/useToast'
 import { saveBlob } from '@/lib/saveBlob'
 import { classifyError } from '@/utils/classifyError'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
-import { OfficialFormDetail, type CopyResult, type UploadResult } from './OfficialFormDetail'
+import { OfficialFormDetail, type CopyNewStandardResult, type CopyResult, type UploadResult } from './OfficialFormDetail'
 import { OfficialFormsIntlProvider } from './OfficialFormsIntlProvider'
 import { ReasonDialog } from './ReasonDialog'
 import {
@@ -212,6 +212,31 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
     }
   }
 
+  /** The one click that takes the new standard (REQ-944 part 5): the copy of the standard as it is
+   *  shipped today in the locale of the copy that is behind, and then the retire of that copy with
+   *  the reason 'back_to_standard'. The new row is a DRAFT and nothing is activated. When the
+   *  retire fails, the new draft stands and the copy that is behind stays as it was. */
+  const doCopyNewStandard = async (row: OfficialFormTemplateMeta): Promise<CopyNewStandardResult> => {
+    let draft: OfficialFormTemplateMeta
+    try {
+      draft = await copyDefault.mutateAsync({ form: row.form, locale: row.locale })
+      toast.success(t('officialForms.toast.copied', { n: draft.version_no }))
+    } catch (err) {
+      // Nothing was written: the refusal of the copy is shown by the mapping of the screen.
+      const status = (err as { status?: unknown } | null)?.status
+      return { ok: false, errorKey: status === 404 ? 'officialForms.copy.noDefault' : conflictKey(err), draftId: null }
+    }
+    try {
+      await transition.mutateAsync({ id: row.id, action: 'retire', reasonCode: 'back_to_standard' })
+      toast.success(t('officialForms.toast.retired', { n: row.version_no }))
+      sel.saved({ kind: 'edit' })
+      return { ok: true, errorKey: null, draftId: draft.id }
+    } catch {
+      // The new draft stands; the copy that is behind stays as it was. Nothing is undone.
+      return { ok: false, errorKey: 'officialForms.standard.retireFailed', draftId: draft.id }
+    }
+  }
+
   const confirm = async () => {
     if (!dialog || !dialogRow || dialog.reason === '') return
     try {
@@ -255,6 +280,7 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
       }}
       onUpload={(locale, file) => doUpload(selected.id, locale, file)}
       onCopyDefault={(locale) => doCopyDefault(selected.id, locale)}
+      onCopyNewStandard={(row) => doCopyNewStandard(row)}
       initialUploadOpen={props.initialUploadOpen}
       initialCopyOpen={props.initialCopyOpen}
       initialCopyError={props.initialCopyError}

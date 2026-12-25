@@ -159,7 +159,7 @@ A definition is exported as a file, imported into the same or another tenant as 
 
 ## BP-DESIGNER-04 -- Promote a definition from one tenant to another with review
 
-An administrator plans a promotion of definitions from a source tenant, a second look (review) approves or rejects it, assertions run, and an approved promotion is applied. The auditor may read.
+An administrator plans a promotion of definitions from a source tenant, a second look (review) approves or rejects it, assertions run, and an approved promotion is applied. The auditor may read. The shared conflict resolver, the JSON diff view, the query-state boundary and the JSON editor are available in English, Russian and Kazakh, and take their shared words from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
@@ -494,7 +494,7 @@ An administrator switches all scripts off (kill switch), turns separation of dut
 
 ## BP-DESIGNER-14 -- Start a process and follow it
 
-A user who may start processes starts an instance of an active definition; the board and the detail page show where it is (history, timeline, version pins). An operator cancels, rebuilds a broken instance from history, moves a timer on, or re-pins it to the newer active version.
+A user who may start processes starts an instance of an active definition; the board and the detail page show where it is (history, timeline, version pins). An operator cancels, rebuilds a broken instance from history, moves a timer on, or re-pins it to the newer active version. The dates of the history filter are typed in the shared date field, in the format of the UI language.
 
 **Actors and their permissions.**
 

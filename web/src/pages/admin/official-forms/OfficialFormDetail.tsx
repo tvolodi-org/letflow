@@ -17,11 +17,31 @@ import { formatDate } from '@/i18n/format'
 import { CopyDefaultDialog } from './CopyDefaultDialog'
 import { FieldPicker } from './FieldPicker'
 import { RefusalList } from './RefusalList'
-import { TEMPLATE_LOCALES, formState, knownReasonId, rollbackable, rowsOf, usesCompanyTemplate } from './officialFormsModel'
+import {
+  TEMPLATE_LOCALES,
+  currentCopy,
+  formState,
+  knownReasonId,
+  rollbackable,
+  rowsOf,
+  standardState,
+  usesCompanyTemplate,
+} from './officialFormsModel'
+import type { UiLocale } from '@/i18n/uiLocaleStore'
 
 export interface CopyResult {
   ok: boolean
   errorKey: string | null
+}
+
+/** The answer of the one click that copies the new standard (REQ-944 part 5): the two calls are
+ *  the copy of the standard and the retire of the copy that is behind; nothing is activated. */
+export interface CopyNewStandardResult {
+  ok: boolean
+  /** The message id of the refusal; null when the two calls went through. */
+  errorKey: string | null
+  /** The id of the new draft, when the copy went through (it stands even when the retire failed). */
+  draftId: string | null
 }
 
 export interface UploadResult {
@@ -43,6 +63,9 @@ interface Props {
   onAction: (row: OfficialFormTemplateMeta, action: TemplateAction) => void
   onUpload: (locale: TemplateLocale, file: File) => Promise<UploadResult>
   onCopyDefault: (locale: TemplateLocale) => Promise<CopyResult>
+  /** One click that copies the new standard of the form and retires the copy that is behind
+   *  (REQ-944 part 5). The new row is a draft; nothing is activated. */
+  onCopyNewStandard: (row: OfficialFormTemplateMeta) => Promise<CopyNewStandardResult>
   /** Harness only. */
   initialUploadOpen?: boolean
   initialCopyOpen?: boolean
@@ -54,7 +77,7 @@ interface Props {
 const TONE = { draft: ['info', 'ring'], active: ['success', 'dot'], retired: ['neutral', 'dash'] } as const
 
 export function OfficialFormDetail(props: Props) {
-  const { form, rows, busy, loading, onClose, onStarter, onDownload, onPreview, onAction, onUpload, onCopyDefault } = props
+  const { form, rows, busy, loading, onClose, onStarter, onDownload, onPreview, onAction, onUpload, onCopyDefault, onCopyNewStandard } = props
   const intl = useIntl()
   const locale = intl.locale
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -68,6 +91,10 @@ export function OfficialFormDetail(props: Props) {
   const [copyOpen, setCopyOpen] = useState(props.initialCopyOpen ?? false)
   const [copying, setCopying] = useState(false)
   const [copyError, setCopyError] = useState<string | null>(props.initialCopyError ?? null)
+  const [copyingNew, setCopyingNew] = useState(false)
+  const [newStandardError, setNewStandardError] = useState<string | null>(null)
+  /** The row of the version history that is selected: after the one click it is the new draft. */
+  const [selectedRowId, setSelectedRowId] = useState<string | null>(null)
 
   const submit = async (f: File) => {
     setUploading(true)
@@ -97,6 +124,29 @@ export function OfficialFormDetail(props: Props) {
    *  layout and never an own copy of the template, so the panel offers no template action and
    *  says why (owner checklist 13 and 23: no dead button, no promise the print does not keep). */
   const ownTemplate = usesCompanyTemplate(form)
+  /** The copy the print reads (REQ-944): the screen speaks of ONE row per form, and the standard
+   *  of that row is what the button of the new standard is about. */
+  const uiLocale: UiLocale = locale === 'ru' || locale === 'kk' ? locale : 'en'
+  const current = ownTemplate ? currentCopy(rows, form, uiLocale) : null
+  const standard = current ? standardState(current) : null
+  /** The standard of the current copy moved (or is not known): the company can take the new one. */
+  const standardMoved = standard === 'outdated' || standard === 'unknown'
+  /** ONE line beside the button: what the print uses until the new draft is activated. It is muted
+   *  text, not the faint ink: the design system forbids the faint ink for readable text. */
+  const newStandardNote = standardMoved ? 'officialForms.standard.printBetween' : null
+
+  /** The one click (REQ-944 part 5): the new standard is copied as a draft and the copy that is
+   *  behind is retired. Nothing is activated, and nothing is undone when the retire fails. */
+  const copyNewStandard = async () => {
+    if (!current || copyingNew) return
+    setCopyingNew(true)
+    setNewStandardError(null)
+    const r = await onCopyNewStandard(current)
+    setCopyingNew(false)
+    // The new draft stands even when the retire failed: the screen points at it either way.
+    if (r.draftId) setSelectedRowId(r.draftId)
+    if (!r.ok) setNewStandardError(r.errorKey)
+  }
 
   const columns: DataTableColumn<OfficialFormTemplateMeta>[] = [
     {
@@ -214,6 +264,17 @@ export function OfficialFormDetail(props: Props) {
       <DetailHeader
         title={t(`officialForms.form.${form}.name`)}
         path={t(`officialForms.form.${form}.code`)}
+        status={
+          newStandardNote ? (
+            <span
+              id="official-form-new-standard-note"
+              className="caption lf-muted"
+              data-testid="official-form-new-standard-note"
+            >
+              {t(newStandardNote)}
+            </span>
+          ) : undefined
+        }
         actions={
           <>
             {ownTemplate && (
@@ -224,6 +285,21 @@ export function OfficialFormDetail(props: Props) {
                 <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setCopyError(null); setCopyOpen(true) }} data-testid="official-forms-copy-default">
                   {t('officialForms.action.copyDefault')}
                 </Button>
+                {/* The one click that takes the new standard (REQ-944 part 5): the button shows only
+                    when the standard of the CURRENT COPY moved (or is not known). */}
+                {standardMoved && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy || copyingNew}
+                    loading={copyingNew}
+                    onClick={() => void copyNewStandard()}
+                    aria-describedby={newStandardNote ? 'official-form-new-standard-note' : undefined}
+                    data-testid="official-form-copy-new-standard"
+                  >
+                    {t('officialForms.standard.copyNew')}
+                  </Button>
+                )}
                 <Button variant="primary" size="sm" onClick={() => setOpen((o) => !o)} data-testid="official-forms-upload-toggle">
                   {t('officialForms.action.upload')}
                 </Button>
@@ -234,6 +310,13 @@ export function OfficialFormDetail(props: Props) {
         }
       />
       <div className="lf-card__body lf-form">
+        {/* The refusal of the one click is a write error the user must act on: it is a danger
+            Banner (role="alert"), so a screen reader is told that the pair is half done. */}
+        {newStandardError && (
+          <Banner tone="danger">
+            <span data-testid="official-form-new-standard-error">{t(newStandardError)}</span>
+          </Banner>
+        )}
         {!ownTemplate && (
           <Banner tone="info">
             <span data-testid="official-forms-platform-rendered">{t('officialForms.notice.platformRendered')}</span>
@@ -319,6 +402,7 @@ export function OfficialFormDetail(props: Props) {
               data={formRows}
               isLoading={loading}
               getRowId={(r) => r.id}
+              selectedId={selectedRowId}
               emptyMessage={t('officialForms.versions.empty')}
               emptyText={t('officialForms.versions.emptyText')}
               labels={{ loading: t('officialForms.loading'), retry: t('officialForms.retry') }}

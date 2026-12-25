@@ -299,19 +299,12 @@ One row per literal. The file that holds the literal is named, and the line of i
 - `web/src/components/promotions/PromotionReviewStateMachine.tsx::Plan Digest` (line 239)
 - … and 6 more literal(s) in the same screen
 
-### `web/src/components/ui/ConflictResolver.tsx` — 14 literal(s) (a shared component of 110 pages)
+### `web/src/components/ui/ConflictResolver.tsx` — 0 literal(s) (a shared component of 110 pages)
 
-- `web/src/components/ui/ConflictResolver.tsx::Cancel` (line 325)
-- `web/src/components/ui/ConflictResolver.tsx::Choose how to resolve the conflict:` (line 158)
-- `web/src/components/ui/ConflictResolver.tsx::Discard` (line 353)
-- `web/src/components/ui/ConflictResolver.tsx::Discard mine` (line 229)
-- `web/src/components/ui/ConflictResolver.tsx::Discard your local changes?` (line 351)
-- `web/src/components/ui/ConflictResolver.tsx::Field` (line 287)
-- `web/src/components/ui/ConflictResolver.tsx::Local (draft)` (line 305)
-- `web/src/components/ui/ConflictResolver.tsx::Merge manually` (line 198, 275)
-- `web/src/components/ui/ConflictResolver.tsx::Refetch latest` (line 176)
-- `web/src/components/ui/ConflictResolver.tsx::Save merged` (line 341)
-- … and 4 more literal(s) in the same screen
+Translated after the pass (T-5194, 2026-12-25): the component takes its own texts from
+`web/src/components/ui/feedbackMessages.ts` (en, ru, kk) and the shared words (the Cancel button,
+the column header of the fields) from the glossary (`web/src/i18n/glossary.ts`), so the fourteen
+literals this pass found here are gone.
 
 ### `web/src/pages/admin/GroupsPage.tsx` — 14 literal(s) — route `/admin/groups`
 
@@ -508,12 +501,11 @@ Translated after the pass (T-5193, 2026-12-24): the component takes its own text
 `web/src/pages/solution-packs/solutionPackUpdateMessages.ts` (en, ru, kk), so the four literals this
 pass found here are gone.
 
-### `web/src/components/ui/JsonDiffView.tsx` — 4 literal(s) (a shared component of 110 pages)
+### `web/src/components/ui/JsonDiffView.tsx` — 0 literal(s) (a shared component of 110 pages)
 
-- `web/src/components/ui/JsonDiffView.tsx::After` (line 32)
-- `web/src/components/ui/JsonDiffView.tsx::Before` (line 31)
-- `web/src/components/ui/JsonDiffView.tsx::Field` (line 30)
-- `web/src/components/ui/JsonDiffView.tsx::No structured field changes for this entry.` (line 22)
+Translated after the pass (T-5194, 2026-12-25): the component takes its own texts from
+`web/src/components/ui/uiMessages.ts` (en, ru, kk) and the word of the column header from the
+glossary (`web/src/i18n/glossary.ts`), so the four literals this pass found here are gone.
 
 ### `web/src/pages/admin/AppearanceSettingsPage.tsx` — 0 literal(s) — route `/admin/appearance`
 
@@ -541,10 +533,11 @@ screens (the Cancel button, the optional reason) from the shared glossary
 - `web/src/components/forms/DynamicFormRenderer.tsx::Complete Task` (line 33)
 - `web/src/components/forms/DynamicFormRenderer.tsx::Unable to render form schema` (line 111)
 
-### `web/src/components/ui/QueryStateBoundary.tsx` — 2 literal(s) (a shared component of 110 pages)
+### `web/src/components/ui/QueryStateBoundary.tsx` — 0 literal(s) (a shared component of 110 pages)
 
-- `web/src/components/ui/QueryStateBoundary.tsx::Refresh` (line 91)
-- `web/src/components/ui/QueryStateBoundary.tsx::This record has been updated by another user. Refresh to see the latest version.` (line 84)
+Translated after the pass (T-5194, 2026-12-25): the fallback surface of the component takes its text
+from `web/src/components/ui/feedbackMessages.ts` (en, ru, kk) and the word of the Refresh button from
+the glossary (`web/src/i18n/glossary.ts`), so the two literals this pass found here are gone.
 
 ### `web/src/pages/NotFoundPage.tsx` — 2 literal(s) — route `/*`
 
@@ -593,9 +586,10 @@ Translated after the pass (T-5193, 2026-12-24): the component takes its own text
 `web/src/pages/solution-packs/solutionPackUpdateMessages.ts` (en, ru, kk), so the literal this pass
 found here is gone.
 
-### `web/src/components/ui/JsonEditor.tsx` — 1 literal(s) (a shared component of 5 pages)
+### `web/src/components/ui/JsonEditor.tsx` — 0 literal(s) (a shared component of 5 pages)
 
-- `web/src/components/ui/JsonEditor.tsx::Invalid JSON` (line 86)
+Translated after the pass (T-5194, 2026-12-25): the refusal of a malformed value comes from
+`web/src/components/ui/uiMessages.ts` (en, ru, kk), so the literal this pass found here is gone.
 
 ### `web/src/pages/OidcCallbackPage.tsx` — 1 literal(s) — route `//auth/callback`
 

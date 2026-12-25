@@ -55,6 +55,13 @@ defmodule Letflow.Documents.FormTemplate.FillerTest do
     end
   end
 
+  test "FL1b a hidden FIELD block keeps its label: no nameless blank line in the copy" do
+    {:ok, starter} = FormTemplate.starter("stock_act_transfer")
+    data = Map.merge(sample("stock_act_transfer"), %{"note" => "", "hide_note" => true})
+    assert {:ok, filled} = FormTemplate.fill("stock_act_transfer", starter, data, "ru")
+    refute Enum.any?(paragraphs(filled), &String.starts_with?(&1, ": "))
+  end
+
   test "FL2 draft notice is appended outside company control, only in kk" do
     catalog = put_in(FormPrint.catalog(), ["z2.title", "kk_status"], "machine_draft")
     {:ok, starter} = FormTemplate.starter("z2")
