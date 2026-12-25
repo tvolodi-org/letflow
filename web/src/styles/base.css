@@ -677,3 +677,9 @@ samp {
 .lf-toolbar > input, .lf-toolbar > select { min-width: 10rem; }
 .lf-toolbar__search { flex: 1 1 16rem; }
 .lf-toolbar__search .lf-field { min-width: 10rem; }
+
+/* A not-found banner's link back to the list: at narrow width the ListDetail back row above the pane already does that job (one back control, T-5126). */
+@container lfhost (max-width: 900px) {
+  .lf-reg[data-detail="open"] .lf-not-found-back,
+  .lf-doc[data-detail="open"] .lf-not-found-back { display: none; }
+}

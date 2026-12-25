@@ -14,7 +14,7 @@ export function RegisterError({ error, onRetry, back }: { error: unknown; onRetr
   const kind = errorKind(error)
   const retry =
     kind === 'notFound' && back ? (
-      <Link to={back.to} data-testid="register-not-found-back">{back.label}</Link>
+      <Link to={back.to} className="lf-btn lf-btn--ghost lf-btn--sm lf-not-found-back" data-testid="register-not-found-back">{back.label}</Link>
     ) : kind === 'notFound' || kind === 'forbidden' ? undefined : (
       <Button variant="secondary" size="sm" onClick={onRetry}>
         {intl.formatMessage({ id: 'stock.common.retry' })}
