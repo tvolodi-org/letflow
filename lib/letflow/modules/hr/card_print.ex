@@ -44,16 +44,21 @@ defmodule Letflow.Modules.Hr.CardPrint do
   (`priv/print_forms/hr_contract.json`) and the personal sheet
   (`priv/print_forms/hr_pers_sheet.json`).
 
-  The FILLED print of the CONTRACT carries the company and its BIN, the number of the contract
-  (the number of its register row: the number is allocated at the approval of the contract, so a
-  contract without an approved register row prints no number), the date of the contract, the
-  kind of the contract (open-ended or fixed-term, in the wording of the template), the employee
-  of the card with the IIN and the identity document as ordinary fields (D-277), the position and
-  the unit of the contract, the dates of the work in Russian words, the place of work, the
-  salary in figures and in Russian words (the helper of the shared value module, so the words
-  and the figures state the SAME amount) and the probation. The city where the contract is made
-  is NOT held by the platform (the contract kind of B1 has no such field), so that cell of the
-  layout prints blank: nothing is invented.
+  The FILLED print of the CONTRACT is built from the LABOUR CONTRACT REGISTER ROW of the employee
+  (REQ-942, SR-21): the number of that row (the number the register screen shows, so a row
+  without a number prints an empty cell), the date of the contract, the kind of the contract
+  (open-ended or fixed-term, in the wording of the template), the dates of the work in Russian
+  words, the position and the unit of the row (NOT of the assignment row: a printed contract
+  shows the terms that were agreed, not the place of work today), the salary in figures and in
+  Russian words (the helper of the shared value module, so the words and the figures state the
+  SAME amount), the probation and the place of work of the row. The identity of the employee (the
+  name, the IIN and the identity document as ordinary fields, D-277) is the card's, and the
+  company and its BIN and the signer are the card's as well. The print NEVER falls back to the
+  contract document: a card whose contract is not in the register prints the form with empty
+  contract terms, and a row that was posted before the register carried the terms prints its
+  number and its dates and no salary, no position, no probation and no place of work. The city
+  where the contract is made is NOT held by the platform (the contract kind of B1 has no such
+  field), so that cell of the layout prints blank: nothing is invented.
 
   The FILLED print of the PERSONAL SHEET is the card itself (the personal sheet is not a
   document with a state: it is the employee card filled step by step, `docs/bp/hr/entities.md`
@@ -94,6 +99,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
   alias Letflow.Dictionaries
   alias Letflow.Entities.Record.Latest
   alias Letflow.Modules.Hr.Leave
+  alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.ReadApi
   alias Letflow.NumberSequences
@@ -103,7 +109,6 @@ defmodule Letflow.Modules.Hr.CardPrint do
   @card "hr_employee_card"
   @application "hr_hiring_application"
   @leave_application "hr_leave_application"
-  @contract "hr_contract"
   @contract_register "hr_contract_register"
   @employee "org_employee"
   @unit "org_unit"
@@ -363,56 +368,61 @@ defmodule Letflow.Modules.Hr.CardPrint do
   defp box(card, n),
     do: if(card["tax_deduction_" <> Integer.to_string(n)] == true, do: @box_on, else: @box_off)
 
-  # --- the labour contract (T-4438, H3 B7) -------------------------------------------------------
+  # --- the labour contract (T-4438, H3 B7; REQ-942, SR-21) --------------------------------------
 
-  # The contract of the card: the newest one that is not deleted. A card without a contract
-  # prints the empty form: nothing is invented.
+  # The labour contract of the card is the LABOUR CONTRACT REGISTER ROW of the employee (REQ-942):
+  # the number, the date, the kind, the dates of the work, the position, the unit, the salary, the
+  # probation and the place of work of that row. The identity of the employee is the card's, the
+  # company and its BIN and the signer are the card's as well. The print NEVER falls back to the
+  # contract document: a card whose contract is not in the register prints the form with empty
+  # contract terms, and a row posted before the register carried the terms prints its number and
+  # its dates and no terms: nothing is invented.
   defp contract(prefix, card, lang) do
-    contract = contract_of(prefix, card["record_id"])
+    row = register_row(prefix, card["record_id"])
+    terms = row || %{}
     company = company(prefix, card)
-    signer = signer(prefix, company, contract["contract_date"])
-    position = name_of(prefix, contract["position_id"], @position)
+    signer = signer(prefix, company, terms["contract_date"])
+    position = name_of(prefix, terms["position_id"], @position)
 
     %{
       "org_name" => text(company["name"]),
       "org_bin" => text(company["bin"]),
-      "number" => contract_number(prefix, contract),
-      "contract_date" => date_words(contract["contract_date"]),
+      "number" => contract_number(prefix, row),
+      "contract_date" => date_words(terms["contract_date"]),
       # The city where the contract is made is not held by the platform (the contract kind of
       # B1 carries no such field), so the cell of the layout stays blank: nothing is invented.
       "place" => "",
-      "kind" => kind_word(contract, lang),
+      "kind" => kind_word(terms, lang),
       "employee" => full_name(card),
       "employee_position" => position,
       "position" => position,
-      "unit" => name_of(prefix, contract["unit_id"], @unit),
+      "unit" => name_of(prefix, terms["unit_id"], @unit),
       "iin" => text(card["iin"]),
       "id_doc_kind" => dictionary_name(prefix, "legal_document_types", card["id_doc_kind"], lang),
       "id_doc_number" => text(card["id_doc_number"]),
       "id_doc_issuer" =>
         dictionary_name(prefix, "state_organizations", card["id_doc_issuer"], lang),
       "id_doc_issue_date" => date_words(card["id_doc_issue_date"]),
-      "start_date" => date_words(contract["start_date"]),
-      "end_date" => date_words(contract["end_date"]),
-      "salary" => salary_text(contract["salary"]),
-      "salary_words" => salary_words(contract["salary"]),
-      "probation" => probation(contract),
-      "work_place" => text(contract["work_place"]),
+      "start_date" => date_words(terms["start_date"]),
+      "end_date" => date_words(terms["end_date"]),
+      "salary" => salary_text(terms["salary"]),
+      "salary_words" => salary_words(terms["salary"]),
+      "probation" => probation(terms),
+      "work_place" => text(terms["work_place"]),
       "employer" => text(signer["name"]),
       "employer_position" => text(signer["title"])
     }
   end
 
-  # The number of the contract: the number of its register row. The number is allocated at the
-  # approval of the contract (`Hiring.approve_contract/3`), so a contract without an approved register
-  # row prints no number: nothing is invented.
-  defp contract_number(prefix, contract) do
-    with {:ok, definition} <- NumberSequences.fetch_binding(@contract_register, prefix),
-         row_id when is_binary(row_id) <- register_row_id(prefix, contract["record_id"]),
-         n when is_integer(n) <- NumberSequences.number_value(@contract_register, row_id, prefix) do
-      "№ " <> String.pad_leading(Integer.to_string(n), definition.padding || 0, "0")
-    else
-      _ -> ""
+  # The number of the printed contract: the number of its register row, the number the register
+  # screen shows (`Letflow.Modules.Hr.Registers.contract_number/2`). A row without a number prints
+  # an empty cell: nothing is invented.
+  defp contract_number(_prefix, nil), do: ""
+
+  defp contract_number(prefix, row) do
+    case Registers.contract_number(prefix, row["record_id"]) do
+      "" -> ""
+      number -> "№ " <> number
     end
   end
 
@@ -550,43 +560,26 @@ defmodule Letflow.Modules.Hr.CardPrint do
     end
   end
 
-  # The contract of the card: the newest one that is not deleted.
-  defp contract_of(prefix, card_id) when is_binary(card_id) do
+  # The labour contract register row of the employee: the newest one that is not deleted, by the
+  # contract date (the order of the register list, `Letflow.Modules.Hr.Registers.contracts/2`), so
+  # the print shows the row the register screen shows.
+  defp register_row(prefix, card_id) when is_binary(card_id) do
     q =
       from(r in Latest,
         where:
-          r.entity_type == ^@contract and not r.deleted and
+          r.entity_type == ^@contract_register and not r.deleted and
             fragment("?->>'employee_id' = ?", r.field_values, ^card_id),
         order_by: [desc: fragment("?->>'contract_date'", r.field_values), asc: r.record_id],
         limit: 1
       )
 
     case Repo.one(q, prefix: prefix) do
-      nil -> %{}
+      nil -> nil
       row -> Map.merge(row.field_values, %{"record_id" => row.record_id})
     end
   end
 
-  defp contract_of(_prefix, _card_id), do: %{}
-
-  # The register row of the contract: the newest one that is not deleted.
-  defp register_row_id(prefix, contract_id) when is_binary(contract_id) do
-    q =
-      from(r in Latest,
-        where:
-          r.entity_type == ^@contract_register and not r.deleted and
-            fragment("?->>'contract_id' = ?", r.field_values, ^contract_id),
-        order_by: [desc: fragment("?->>'contract_date'", r.field_values), asc: r.record_id],
-        limit: 1
-      )
-
-    case Repo.one(q, prefix: prefix) do
-      nil -> nil
-      row -> row.record_id
-    end
-  end
-
-  defp register_row_id(_prefix, _contract_id), do: nil
+  defp register_row(_prefix, _card_id), do: nil
 
   # The org employee of the card: the personnel number and the two names of the org structure.
   defp employee_of(prefix, id) when is_binary(id) do
