@@ -195,14 +195,22 @@ defmodule Letflow.Modules.Hr.PrintValues do
   same words an amount uses.
   """
   @spec days_words(term()) :: String.t()
-  def days_words(days) when is_integer(days) do
-    case Words.amount_in_words(days) do
+  def days_words(days), do: count_words(days)
+
+  @doc """
+  A whole number in Russian words ("три"): the words of a count of a contract (the months of a
+  probation, REQ-960 slice 1). The word of the unit is the text of the template, so the tenant's
+  own copy carries it. A count the platform holds no number for prints blank: nothing is invented.
+  """
+  @spec count_words(term()) :: String.t()
+  def count_words(count) when is_integer(count) do
+    case Words.amount_in_words(count) do
       {:ok, words} -> words
       {:error, _} -> ""
     end
   end
 
-  def days_words(_days), do: ""
+  def count_words(_count), do: ""
 
   @doc "The position of the employee of a card; blank when the platform holds none."
   @spec position_of(String.t(), map()) :: String.t()

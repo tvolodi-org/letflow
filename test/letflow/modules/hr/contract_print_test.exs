@@ -25,6 +25,7 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
   alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
+  alias Letflow.Documents.FormPrint
   alias Letflow.Entities.EventTypes
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
@@ -321,6 +322,36 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     %{contract: contract, row: row}
   end
 
+  # A register row WITHOUT a probation: the row carries neither the months nor the period of the
+  # probation, so the clauses of the file that state a probation are left out of the print
+  # (REQ-960 slice 1).
+  defp contract_without_probation!(ctx, card, org, extra) do
+    values =
+      terms(org, extra)
+      |> Map.drop(["probation_months", "probation_from", "probation_to"])
+
+    contract =
+      put!(
+        ctx.a.schema_name,
+        @contract,
+        Map.merge(values, %{"employee_id" => card, "state" => "approved"})
+      )
+
+    row =
+      put!(
+        ctx.a.schema_name,
+        @register,
+        Map.merge(values, %{
+          "contract_id" => contract,
+          "employee_id" => card,
+          "state" => "valid",
+          "source" => "hiring"
+        })
+      )
+
+    %{contract: contract, row: row}
+  end
+
   # A register row posted BEFORE the register carried the terms: the number and the dates of the
   # contract and nothing else (the terms are entered on the card, REQ-941).
   defp old_row!(ctx, card, org) do
@@ -554,6 +585,16 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     refute text =~ "Almaty"
     refute text =~ "№"
 
+    # the clauses that depend on the contract: a card without a register row has no contract
+    # that carries a term or a probation, so it prints the BLANK form of the file: every clause
+    # of the file with its value slot empty and the name of no placeholder (the choice the BA
+    # confirms, REQ-960 criterion 4)
+    assert text =~ ~r/6\.1\..*сроком на\s+год/
+    assert text =~ ~r/1\.5\..*испытательным сроком/
+    refute text =~ "term_length"
+    refute text =~ "prolongation_range"
+    refute text =~ "probation_months"
+
     # the other documents of that card are unchanged
     {:ok, _form, statement} = CardPrint.data("hr_tax_ded", a.schema_name, card, "ru")
     assert statement["employee"] == "Testov Aman Qyzmet"
@@ -657,7 +698,7 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     kk = print(ctx, card, o, %{"lang" => "kk"})
     assert kk.status == 200, kk.resp_body
     kk_text = docx_text(kk.resp_body)
-    assert kk_text =~ "ауызбағдармасыз"
+    assert kk_text =~ "мерзімі белгіленбеген"
     refute kk_text =~ "бессрочный"
 
     # the English print is refused: the form has no English text, so it is never printed half
@@ -722,6 +763,168 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
 
     assert signed.status == 200, signed.resp_body
     assert [_line] = audits(a.schema_name, "hr.order_printed_by_signer")
+  end
+
+  # REQ-960 slice 1: the wording of the labour contract is the wording of the owner's reference
+  # contract (the eleven sections and every clause, in Russian and in Kazakh), and the facts of
+  # ONE contract are printed in the place the wording names them.
+
+  test "P8: the print carries the eleven sections of the file and the facts in their place",
+       ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    # the place of work is INVENTED (D-261): no fact of the reference contract is in a test
+    contract!(ctx, card, org, %{"work_place" => "Astana"})
+
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+
+    # the eleven sections of the file, in the order of the file
+    for heading <-
+          ~w(ПРЕДМЕТ ДОГОВОРА ПРАВА И ОБЯЗАННОСТИ РАБОТНИКА ПРАВА И ОБЯЗАННОСТИ РАБОТОДАТЕЛЯ
+                      РАБОЧЕЕ ВРЕМЯ ОПЛАТА ТРУДА СРОК ДЕЙСТВИЯ ДОГОВОРА ОТВЕТСТВЕННОСТЬ СТОРОН
+                      ПЕРСОНАЛЬНЫЕ ДАННЫЕ РАБОТНИКОВ ПРОЧИЕ УСЛОВИЯ ЗАКЛЮЧИТЕЛЬНЫЕ ПОЛОЖЕНИЯ
+                      РЕКВИЗИТЫ) do
+      assert text =~ heading, heading
+    end
+
+    # a clause of the file, with the value of the fact in the place the wording names it
+    assert text =~ "на должность #{org.position["name"]}."
+    assert text =~ "Место работы: Astana"
+    assert text =~ "составляет 150000 (сто пятьдесят тысяч) тенге"
+    assert text =~ "является 15 марта 2026 года."
+    assert text =~ "испытательным сроком – 3 (три) месяца"
+
+    # the name of a placeholder is never printed
+    refute text =~ "{{"
+  end
+
+  test "P9: a clause of the file is printed only for a contract that carries its fact", ctx do
+    %{a: a, o: o} = ctx
+
+    # the clauses that state a TERM
+    term_clauses = [
+      "Настоящий Договор заключается сроком на",
+      "Датой окончания осуществления трудовых обязанностей",
+      "При истечении срока Договора он может быть продлен",
+      "В случае истечения срока действия Договора, если ни одна из Сторон",
+      "6.3.2. В случае истечения срока действия Договора",
+      "6.3.3. При истечении срока Договора",
+      "истечение срока Договора;"
+    ]
+
+    # the clauses that state a PROBATION
+    probation_clauses = [
+      "испытательным сроком",
+      "отрицательного результата работы в период испытательного срока"
+    ]
+
+    # a FIXED-TERM row with a probation: every clause of the file that names a fact prints
+    fixed_org = org!(a.schema_name)
+    signer!(ctx, fixed_org)
+    fixed = card!(a.schema_name, fixed_org)
+    contract!(ctx, fixed, fixed_org, %{"kind" => "fixed_term", "probation_months" => 3})
+
+    conn = print(ctx, fixed, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+
+    for clause <- term_clauses, do: assert(text =~ clause, clause)
+    for clause <- probation_clauses, do: assert(text =~ clause, clause)
+
+    # the length of the term and the range of a prolongation: the platform holds neither of them
+    # (growing the register row with them is NOT part of REQ-960), so the value slot prints
+    # BLANK -- nothing is invented -- and the name of the placeholder is never printed
+    assert text =~ ~r/сроком на\s+год и вступает в силу/
+    refute text =~ "term_length"
+    assert text =~ ~r/то есть на срок с\s+\./
+    refute text =~ "prolongation_range"
+
+    # an OPEN-ENDED row: none of the clauses that state a term prints
+    open_org = org!(a.schema_name)
+    signer!(ctx, open_org)
+    open = card!(a.schema_name, open_org)
+    contract!(ctx, open, open_org, %{"kind" => "open_ended"})
+
+    conn = print(ctx, open, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+
+    for clause <- term_clauses, do: refute(text =~ clause, clause)
+
+    # a row WITHOUT a probation: neither of the clauses that state a probation prints
+    plain_org = org!(a.schema_name)
+    signer!(ctx, plain_org)
+    without = card!(a.schema_name, plain_org)
+    contract_without_probation!(ctx, without, plain_org, %{"kind" => "fixed_term"})
+
+    conn = print(ctx, without, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+
+    for clause <- probation_clauses, do: refute(text =~ clause, clause)
+
+    # an OPEN-ENDED row WITHOUT a probation: neither of the clauses that state a term prints
+    # and neither of the clauses that state a probation prints
+    open_plain_org = org!(a.schema_name)
+    signer!(ctx, open_plain_org)
+    open_plain = card!(a.schema_name, open_plain_org)
+    contract_without_probation!(ctx, open_plain, open_plain_org, %{"kind" => "open_ended"})
+
+    conn = print(ctx, open_plain, o)
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+
+    for clause <- term_clauses, do: refute(text =~ clause, clause)
+    for clause <- probation_clauses, do: refute(text =~ clause, clause)
+
+    # the second sentence of 1.2 (the position is a materially responsible one) is in NO print:
+    # the platform holds no mark of material responsibility on a position
+    for card_id <- [fixed, open, without, open_plain] do
+      conn = print(ctx, card_id, o)
+      assert conn.status == 200, conn.resp_body
+      refute docx_text(conn.resp_body) =~ "материально-ответственным лицом"
+    end
+  end
+
+  test "P10: the print is in the wording of the file in Russian and in Kazakh", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    contract!(ctx, card, org)
+
+    ru = print(ctx, card, o)
+    assert ru.status == 200, ru.resp_body
+    ru_text = docx_text(ru.resp_body)
+
+    assert ru_text =~ "1. ПРЕДМЕТ ДОГОВОРА"
+    assert ru_text =~ "Работник принимается на работу"
+
+    kk = print(ctx, card, o, %{"lang" => "kk"})
+    assert kk.status == 200, kk.resp_body
+    kk_text = docx_text(kk.resp_body)
+
+    assert kk_text =~ "1. ШАРТ МӘНІ"
+    assert kk_text =~ "Жұмыс басталу мерзімі"
+
+    # a Kazakh print of the form carries no draft notice of the catalog: the wording of the file
+    # is not a machine draft. The refute reads the notice of the catalog ITSELF, so it can fail.
+    notice = FormPrint.catalog_text(FormPrint.catalog(), "draft_notice", "kk")
+    assert notice != ""
+    refute kk_text =~ notice
+
+    # the proof that the refute CAN fail: the same print with one text of the form set back to a
+    # machine draft carries the notice of the catalog
+    draft = put_in(FormPrint.catalog()["hr_contract.clause_1_1"]["kk_status"], "machine_draft")
+
+    assert {:ok, bytes} =
+             FormPrint.build("hr_contract", %{}, "kk", :docx, catalog: draft)
+
+    assert docx_text(bytes) =~ notice
   end
 
   # The records of the tenant (the print of a card document writes none).
