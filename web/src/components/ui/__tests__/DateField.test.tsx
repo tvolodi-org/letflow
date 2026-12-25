@@ -42,4 +42,9 @@ describe('DateField', () => {
     expect(input).toHaveAccessibleDescription(/Balance at the end of the chosen day/)
     expect(input).toHaveAccessibleDescription(/The day cannot be in the future\./)
   })
+
+  it('a required field says so on the control (T-5114: the wiring of a plain form input is kept)', () => {
+    render(<DateField label="As of" value="" required onChange={() => {}} />)
+    expect(screen.getByLabelText('As of')).toHaveAttribute('aria-required', 'true')
+  })
 })
