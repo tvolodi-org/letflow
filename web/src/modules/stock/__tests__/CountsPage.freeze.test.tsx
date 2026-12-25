@@ -34,8 +34,11 @@ async function openForm() {
   const form = await screen.findByTestId('count-order-form')
   await waitFor(() => expect(within(form).getByRole('option', { name: 'Main store' })).toBeInTheDocument())
   await userEvent.selectOptions(within(form).getByLabelText('Org unit'), 'u1')
-  fireEvent.change(within(form).getByLabelText('Planned start'), { target: { value: '2026-11-10T09:00' } })
-  fireEvent.change(within(form).getByLabelText('Planned end'), { target: { value: '2026-11-11T18:30' } })
+  // the shared date-time field takes a date and a time under one label (GUI audit F23)
+  fireEvent.change(within(form).getByLabelText('Planned start, date'), { target: { value: '2026-11-10' } })
+  fireEvent.change(within(form).getByLabelText('Planned start, time'), { target: { value: '09:00' } })
+  fireEvent.change(within(form).getByLabelText('Planned end, date'), { target: { value: '2026-11-11' } })
+  fireEvent.change(within(form).getByLabelText('Planned end, time'), { target: { value: '18:30' } })
   await userEvent.selectOptions(within(form).getByLabelText('Chair of the commission'), 'e1')
   await userEvent.click(await within(screen.getByTestId('locations')).findByLabelText('Shelf A'))
   return form
