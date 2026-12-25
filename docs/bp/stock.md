@@ -562,7 +562,7 @@ The administrator downloads the whole current stock in the Qoimeks workbook layo
 
 ## BP-STOCK-14 -- Find, correct and discard a draft document
 
-Before issuing, the storekeeper lists documents, reopens a draft, replaces it as a whole or discards it. An issued document is fixed.
+Before issuing, the storekeeper lists documents, reopens a draft, replaces it as a whole or discards it. An issued document is fixed. The list is searched by a part of the document number.
 
 **Actors and their permissions.**
 
@@ -570,8 +570,8 @@ Before issuing, the storekeeper lists documents, reopens a draft, replaces it as
 
 **Steps.**
 
-1. **STOREKEEPER**: screen `admin/stock/documents -> DocumentsPage`, call `GET /api/v1/modules/stock/documents`
-   Result: a page of documents with next_cursor
+1. **STOREKEEPER**: screen `admin/stock/documents -> DocumentsPage`, call `GET /api/v1/modules/stock/documents`, `GET /api/v1/modules/stock/documents?number=`
+   Result: a page of documents with next_cursor (the list is narrowed by `number`, a part of the document number)
 2. **STOREKEEPER**: screen `admin/stock/documents/:id -> DocumentPage`, call `PUT /api/v1/modules/stock/documents/:id`
    Result: the whole draft is replaced (every loaded value must be sent back)
 3. **STOREKEEPER**: screen `admin/stock/documents/:id -> DocumentPage`, call `DELETE /api/v1/modules/stock/documents/:id`

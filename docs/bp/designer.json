@@ -364,7 +364,7 @@
     "id": "BP-DESIGNER-05",
     "area": "designer",
     "title": "Install, update and override a solution pack",
-    "description": "A pack of definitions, entity types and forms is exported, installed, reviewed for an update (what changes, conflicts with the tenant's own overrides) and applied; an administrator keeps tenant overrides of pack parts as versions that are activated or retired.",
+    "description": "A pack of definitions, entity types and forms is exported, installed, reviewed for an update (what changes, conflicts with the tenant's own overrides) and applied; an administrator keeps tenant overrides of pack parts as versions that are activated or retired. The update screens are available in English, Russian and Kazakh; the words they share with the other screens come from the glossary (docs/glossary-ui.md).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -411,7 +411,8 @@
           "web/src/router.tsx::instances -> InstanceBoardPage",
           "web/src/router.tsx::instances/:id -> InstanceDetailPage",
           "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
-          "web/src/router.tsx::tasks -> TaskInboxPage"
+          "web/src/router.tsx::tasks -> TaskInboxPage",
+          "web/src/pages/solution-packs/__tests__/SolutionPackUpdateLauncherPage.i18n.test.tsx"
         ],
         "result": "a pack is exported and installed"
       },
@@ -447,7 +448,8 @@
           "web/src/router.tsx::instances -> InstanceBoardPage",
           "web/src/router.tsx::instances/:id -> InstanceDetailPage",
           "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
-          "web/src/router.tsx::tasks -> TaskInboxPage"
+          "web/src/router.tsx::tasks -> TaskInboxPage",
+          "web/src/pages/solution-packs/__tests__/SolutionPackUpdateReviewPage.i18n.test.tsx"
         ],
         "result": "the update plan is read and applied; an override conflict also needs SolutionOverridesManage"
       },
@@ -600,7 +602,7 @@
     "id": "BP-DESIGNER-07",
     "area": "designer",
     "title": "Create, change, find and attach to records",
-    "description": "A user with record write creates, updates and deletes records of an active type; reads them through the query and aggregate routes, the list screen and reports; attaches files and reads the history of a record.",
+    "description": "A user with record write creates, updates and deletes records of an active type; reads them through the query and aggregate routes, the list screen and reports; attaches files and reads the history of a record. The list screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -668,7 +670,8 @@
           "web/src/router.tsx::instances -> InstanceBoardPage",
           "web/src/router.tsx::instances/:id -> InstanceDetailPage",
           "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
-          "web/src/router.tsx::tasks -> TaskInboxPage"
+          "web/src/router.tsx::tasks -> TaskInboxPage",
+          "web/src/pages/entities/__tests__/EntityListBrowserPage.i18n.test.tsx"
         ],
         "result": "records are queried and aggregated (restricted fields hidden)"
       },

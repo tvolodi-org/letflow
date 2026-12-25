@@ -10,6 +10,10 @@
  */
 import React from 'react'
 import { Button } from '@/components/ui/Button'
+import {
+  fillSolutionPackUpdate,
+  useSolutionPackUpdateTexts,
+} from '@/pages/solution-packs/solutionPackUpdateMessages'
 
 export interface UpdateApplyGateProps {
   hasUnresolvedConflicts: boolean
@@ -25,12 +29,18 @@ export interface UpdateApplyGateProps {
 
 export function UpdateApplyGate(props: UpdateApplyGateProps): React.ReactElement {
   const { hasUnresolvedConflicts, unresolvedCount, onApply, applyState, blockedDetail, applyAllowed = true, restrictedMessage, errorMessage } = props
+  // T-5193: the texts of the component in the UI language.
+  const t = useSolutionPackUpdateTexts()
+  const unresolvedHint = fillSolutionPackUpdate(
+    unresolvedCount === 1 ? t.applyUnresolvedOne : t.applyUnresolvedOther,
+    { count: unresolvedCount },
+  )
 
   return (
     <div data-testid="update-apply-gate" style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }}>
       {hasUnresolvedConflicts && (
         <p data-testid="update-apply-unresolved-hint" style={{ fontSize: '.85rem', color: 'var(--text-secondary)' }}>
-          {unresolvedCount} artefact{unresolvedCount === 1 ? '' : 's'} still need{unresolvedCount === 1 ? 's' : ''} a decision before this update can be applied.
+          {unresolvedHint}
         </p>
       )}
 
@@ -40,7 +50,10 @@ export function UpdateApplyGate(props: UpdateApplyGateProps): React.ReactElement
           role="alert"
           style={{ padding: '.6rem .8rem', background: 'var(--color-error-light)', color: 'var(--color-error-dark)', borderRadius: '4px', fontSize: '.85rem' }}
         >
-          Update blocked — {blockedDetail.artefactType} {blockedDetail.artefactId} still needs a decision.
+          {fillSolutionPackUpdate(t.applyBlocked, {
+            artefactType: blockedDetail.artefactType,
+            artefactId: blockedDetail.artefactId,
+          })}
         </div>
       )}
 
@@ -70,7 +83,7 @@ export function UpdateApplyGate(props: UpdateApplyGateProps): React.ReactElement
           loading={applyState === 'submitting'}
           onClick={onApply}
         >
-          Apply update
+          {t.applyAction}
         </Button>
       </div>
       )}

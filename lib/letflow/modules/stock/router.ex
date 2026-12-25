@@ -39,7 +39,7 @@ defmodule Letflow.Modules.Stock.Router do
   | `POST /documents/:id/cancel` | `StockReverse` | 200 document (state `cancelled`) |
   | `POST /quick-counts` (REQ-854; flat body: `org_unit_id`, `location_id`, `catalog_item_id`, `catalog_uom_id`, `counted_quantity` (0 allowed), `reason_code`, optional `catalog_lot_id`, `responsible_id`, `reason_text`) | `StockQuickCount` | 201 issued `quick_count` document (`book_quantity`, `counted_quantity`, `difference` on its line); 422 `count_in_progress` with `held_by`, 409 `definition_not_active` (also a missing document type on a pre-0.20 install); with the count rule OFF an interactive caller's own count is approved by the system in the same call and answers `posted` (T-2410) |
   | `POST /inspections` (T-3453; body `receipt_document_id`, optional `note` (500 bytes), `lines` of `line_no` and `damaged_quantity`, every receipt line once) | `StockInspect` (administrators only) | 201 issued `inspection` document (posts nothing itself; its issue starts the composite `stock_receive_inspect`, which posts the inspected receipt, T-3096); 422 shape reasons, `receipt_not_found`, `receipt_not_issued`, `receipt_already_inspected`, `line_not_in_receipt`, `lines_incomplete`, `damaged_exceeds_received`; at most 47 damaged lines, T-3095; 409 `definition_not_active` (the tenant has no `stock_inspection` document type yet) |
-  | `GET /documents` | `StockRead` | 200 `rows, next_cursor` |
+  | `GET /documents` (`kind`, `state`, `org_unit_id`, `number`, `limit`, `cursor`) | `StockRead` | 200 `rows, next_cursor`, 422 `invalid_filter` |
   | `GET /documents/:id` | `StockRead` | 200 document |
 
   `:id` is the id of the versioned document. The guard is `Letflow.Modules.Stock.Access`: an interactive
@@ -53,6 +53,11 @@ defmodule Letflow.Modules.Stock.Router do
   Both read routes take `format=json|xlsx` (REQ-728 / GH #3772; default `json`). `xlsx` renders the same
   body through `Letflow.Modules.Stock.XlsxExport` (one page per file, a `report` sheet with the time basis);
   any other value is 422 `invalid_filter` before the ledger is read.
+
+  The list of documents takes the query key `number` (T-5112, BP-STOCK-14): a part of the number a
+  reader sees (`Letflow.Documents.number_label/3`), 1..40 characters after trimming, matched
+  case-insensitively. A draft has no number yet and is never found by it. A key that is not one of the
+  six above is 422 `invalid_filter`.
 
   The tenant comes only from `conn.assigns.scoped_opts` (through `authorize/3`); a tenant key in the
   query is refused 422 `invalid_filter` and never read. `authorize/3` runs first: a caller who may not
