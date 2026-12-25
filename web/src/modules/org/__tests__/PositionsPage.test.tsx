@@ -117,6 +117,40 @@ describe('REQ-959 empty picker of the unit', () => {
     expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loading'])
     expect(screen.getByTestId('org-save')).toBeDisabled()
   })
+
+  it('the picker does not say that an org unit is missing after its list failed', async () => {
+    // the list of the org units fails
+    clientMock.post.mockImplementation(async (path: string, body: Record<string, unknown>) => {
+      if (path !== '/api/v1/entities/query') return {}
+      if (body['entity_type'] === 'org_unit') throw { status: 500, message: 'x', code: '500' }
+      return { items: [], next_cursor: null }
+    })
+    renderOrg(PATH, withBothAtoms)
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const picker = await screen.findByLabelText('Org unit')
+    // a list that failed is not an empty list: no empty state and no link
+    expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
+    expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loadError'])
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+  })
+
+  it('a retired org unit in the filter leaves the Save blocked and the field says why', async () => {
+    const retired = { ...unit('u-9', 'U9'), field_values: { ...unit('u-9', 'U9').field_values, active: false } }
+    fakeServer(clientMock, { org_unit: [unit('u-1', 'U1'), retired], org_position: [] })
+    renderOrg(PATH, withBothAtoms)
+    // the filter of the list holds the retired units too
+    fireEvent.change(await screen.findByLabelText('Filter by unit'), { target: { value: 'u-9' } })
+    // the list of the unit is empty: the no-match state takes the place of the empty list, so the
+    // form is opened with the action of the header
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const picker = await screen.findByLabelText('Org unit')
+    // the retired unit is not among the options of the picker: it shows the placeholder
+    await waitFor(() => expect((picker as HTMLSelectElement).options.length).toBe(2))
+    expect((picker as HTMLSelectElement).value).toBe('')
+    // the Save is blocked and the field says why
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+    expect(screen.getByText(orgMessages.en['org.positions.refMissing'])).toBeInTheDocument()
+  })
 })
 
 describe('W1 writes', () => {

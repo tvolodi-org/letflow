@@ -239,7 +239,13 @@ function PositionForm(props: {
   const isNew = props.record === null
   // REQ-959: a position needs an org unit. While it is missing the Save is blocked, and the field
   // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
-  const missingUnit = isNew && !props.readOnly && form.org_unit_id === ''
+  // The org unit the form holds is one the picker can offer: the filter may name a retired unit, and a
+  // retired unit is not among the options, so the picker shows the placeholder and nothing is chosen.
+  const unitAvailable = props.units.some((o) => o.value === form.org_unit_id)
+  const unitListReady = !props.unitsList.isPending && props.unitsList.error === null
+  // A unit that the list has not answered yet is kept: the preset may be a live one, so it is not
+  // dropped before the list is ready.
+  const missingUnit = isNew && !props.readOnly && (form.org_unit_id === '' || (unitListReady && !unitAvailable))
   // The empty state of the picker is drawn only when the list of the org units is loaded and holds
   // nothing to choose. A list that loads, or that failed, is not an empty list: the field says so in
   // its own hint (the rule the stock document form states).

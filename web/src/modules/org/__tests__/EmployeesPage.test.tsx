@@ -46,6 +46,12 @@ const emptyWith = async (words: string): Promise<HTMLElement> => {
   return screen.getAllByTestId('select-empty-state').find((e) => e.textContent?.includes(words)) as HTMLElement
 }
 
+/** The hint of a field: the element the control names with aria-describedby. */
+const hintOf = (control: HTMLElement): HTMLElement | null => {
+  const id = control.getAttribute('aria-describedby')
+  return id === null ? null : document.getElementById(id)
+}
+
 beforeEach(() => {
   clientMock.post.mockReset()
   clientMock.patch.mockReset()
@@ -171,14 +177,12 @@ describe('REQ-959 empty pickers of the unit, the position and the user', () => {
     fakeServer(clientMock, { org_unit: [], org_position: [], org_employee: [] })
     renderOrg(PATH, withAllAtoms)
     fireEvent.click(await screen.findByTestId('org-empty-create'))
-    // the picker of the user waits for its own list: the three empty states come one by one
-    await waitFor(() => expect(screen.getAllByTestId('select-empty-state')).toHaveLength(3))
+    // the picker of the user waits for its own list: the empty states come one by one
+    await waitFor(() => expect(screen.getAllByTestId('select-empty-state')).toHaveLength(2))
     const empties = screen.getAllByTestId('select-empty-state')
     const texts = empties.map((e) => e.textContent ?? '')
     expect(texts.join(' ')).toContain('There is no active org unit to choose.')
     expect(texts.join(' ')).toContain('An employee belongs to an org unit.')
-    expect(texts.join(' ')).toContain('There is no position in this org unit yet.')
-    expect(texts.join(' ')).toContain('A position is optional.')
     expect(texts.join(' ')).toContain('There is no user to link.')
     expect(texts.join(' ')).toContain('A user account is optional; the stock document names the employee.')
     const unit = empties.find((e) => e.textContent?.includes('An employee belongs to an org unit.'))
@@ -186,13 +190,34 @@ describe('REQ-959 empty pickers of the unit, the position and the user', () => {
       'href',
       '/admin/org/units',
     )
-    const position = empties.find((e) => e.textContent?.includes('A position is optional.'))
-    expect(within(position as HTMLElement).getByRole('link', { name: 'Create a position' })).toHaveAttribute(
+    const user = empties.find((e) => e.textContent?.includes('There is no user to link.'))
+    expect(within(user as HTMLElement).getByRole('link', { name: 'Open Users' })).toHaveAttribute('href', '/admin/users')
+  })
+
+  it('the position picker says what is missing only about a chosen org unit', async () => {
+    clientMock.get.mockResolvedValue({ items: [], next_cursor: null })
+    // u-1 holds a position, u-2 holds none
+    fakeServer(clientMock, {
+      org_unit: [unit('u-1', 'U1'), unit('u-2', 'U2')],
+      org_position: [pos('p-1', 'P1', 'u-1')],
+      org_employee: [],
+    })
+    renderOrg(PATH, withAllAtoms)
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    await screen.findByLabelText('Org unit')
+    // no unit is chosen: nothing is said about the positions of a unit nobody picked
+    expect(screen.queryByText('There is no position in this org unit yet.')).not.toBeInTheDocument()
+    // a chosen unit with no position: the picker says what is missing and links to the screen that creates it
+    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-2' } })
+    const empty = await emptyWith('There is no position in this org unit yet.')
+    expect(within(empty).getByRole('link', { name: 'Create a position' })).toHaveAttribute(
       'href',
       '/admin/org/positions',
     )
-    const user = empties.find((e) => e.textContent?.includes('There is no user to link.'))
-    expect(within(user as HTMLElement).getByRole('link', { name: 'Open Users' })).toHaveAttribute('href', '/admin/users')
+    // a chosen unit with a position: the picker offers it and says nothing
+    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    await waitFor(() => expect(screen.queryByText('There is no position in this org unit yet.')).not.toBeInTheDocument())
+    expect([...(screen.getByLabelText('Position') as HTMLSelectElement).options].map((o) => o.value)).toEqual(['', 'p-1'])
   })
 
   it('the Save is blocked while the unit is missing; the position blocks nothing', async () => {
@@ -222,41 +247,109 @@ describe('REQ-959 empty pickers of the unit, the position and the user', () => {
     renderOrg(PATH, withEmployeesAtom)
     fireEvent.click(await screen.findByTestId('org-empty-create'))
     const unit = await emptyWith('An employee belongs to an org unit.')
+    // the org unit needs OrgStructureWrite: without it the link is not drawn
     expect(within(unit).queryByRole('link')).not.toBeInTheDocument()
     // the user picker is not drawn at all for a person who may not read the users
     expect(
       screen.getAllByTestId('select-empty-state').some((e) => e.textContent?.includes('There is no user to link.')),
     ).toBe(false)
-    // the position is created with OrgEmployeesWrite: the link is there
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+  })
+
+  it('the position link is drawn for a person who may create a position', async () => {
+    clientMock.get.mockResolvedValue({ items: [], next_cursor: null })
+    // one unit to choose, and it holds no position
+    fakeServer(clientMock, { org_unit: [unit('u-1', 'U1')], org_position: [], org_employee: [] })
+    // OrgEmployeesWrite only: no OrgStructureWrite, no users
+    renderOrg(PATH, withEmployeesAtom)
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    // the position is created with OrgEmployeesWrite: the link is there once a unit is chosen
+    fireEvent.change(await screen.findByLabelText('Org unit'), { target: { value: 'u-1' } })
     const position = await emptyWith('A position is optional.')
     expect(within(position).getByRole('link', { name: 'Create a position' })).toHaveAttribute(
       'href',
       '/admin/org/positions',
     )
-    expect(screen.getByTestId('org-save')).toBeDisabled()
   })
 
   it('a picker does not say that a record is missing while its list loads', async () => {
     clientMock.get.mockResolvedValue({ items: [], next_cursor: null })
-    // the list of the positions never answers; the list of the units answers
+    // the list of the positions never answers; the list of the units answers with one unit
     clientMock.post.mockImplementation(async (path: string, body: Record<string, unknown>) => {
       if (path !== '/api/v1/entities/query') return {}
       if (body['entity_type'] === 'org_position') return new Promise(() => undefined)
+      if (body['entity_type'] === 'org_unit') return { items: [unit('u-1', 'U1')], next_cursor: null }
       return { items: [], next_cursor: null }
     })
     renderOrg(PATH, withAllAtoms)
     fireEvent.click(await screen.findByTestId('org-create'))
     await screen.findByLabelText('Org unit')
-    // the unit list and the user list are ready: their empty states are drawn
-    await waitFor(() => expect(screen.getAllByTestId('select-empty-state')).toHaveLength(2))
-    const texts = screen
-      .getAllByTestId('select-empty-state')
-      .map((e) => e.textContent ?? '')
-      .join(' ')
-    expect(texts).toContain('There is no active org unit to choose.')
-    expect(texts).toContain('There is no user to link.')
-    // the list of the positions is still in flight: it is not an empty list
-    expect(texts).not.toContain('There is no position in this org unit yet.')
+    // the unit list is ready and holds a unit: the unit picker says nothing
+    expect(screen.queryByText('There is no active org unit to choose.')).not.toBeInTheDocument()
+    // the user list is ready and holds no user: its picker says what is missing
+    await waitFor(() => expect(screen.getAllByTestId('select-empty-state')).toHaveLength(1))
+    expect(screen.getByText('There is no user to link.')).toBeInTheDocument()
+    // the list of the positions is still in flight: it is not an empty list, not even for a chosen unit
+    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    await waitFor(() => expect(screen.getByLabelText('Position')).toBeInTheDocument())
+    expect(screen.queryByText('There is no position in this org unit yet.')).not.toBeInTheDocument()
+  })
+
+  it('a picker does not say that a record is missing after its list failed', async () => {
+    clientMock.get.mockResolvedValue({ items: [], next_cursor: null })
+    // the list of the org units fails
+    clientMock.post.mockImplementation(async (path: string, body: Record<string, unknown>) => {
+      if (path !== '/api/v1/entities/query') return {}
+      if (body['entity_type'] === 'org_unit') throw { status: 500, message: 'x', code: '500' }
+      return { items: [], next_cursor: null }
+    })
+    renderOrg(PATH, withAllAtoms)
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const picker = await screen.findByLabelText('Org unit')
+    // a list that failed is not an empty list: no empty state and no link
+    expect(screen.queryByText('There is no active org unit to choose.')).not.toBeInTheDocument()
+    // the field says that the list is not ready
+    expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loadError'])
+    // the Save is blocked and the field says why
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+  })
+
+  it('a retired org unit in the filter leaves the Save blocked and the field says why', async () => {
+    clientMock.get.mockResolvedValue({ items: [], next_cursor: null })
+    const retired = { ...unit('u-9', 'U9'), field_values: { ...unit('u-9', 'U9').field_values, active: false } }
+    fakeServer(clientMock, { org_unit: [unit('u-1', 'U1'), retired], org_position: [], org_employee: [] })
+    renderOrg(PATH, withBothAtoms)
+    // the filter of the list holds the retired units too
+    fireEvent.change(await screen.findByLabelText('Filter by unit'), { target: { value: 'u-9' } })
+    // the list of the unit is empty: the no-match state takes the place of the empty list, so the
+    // form is opened with the action of the header
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const picker = await screen.findByLabelText('Org unit')
+    // the retired unit is not among the options of the picker: it shows the placeholder
+    await waitFor(() => expect((picker as HTMLSelectElement).options.length).toBe(2))
+    expect((picker as HTMLSelectElement).value).toBe('')
+    // the Save is blocked and the field says why
+    expect(screen.getByTestId('org-save')).toBeDisabled()
+    expect(screen.getByText(orgMessages.en['org.employees.refMissing'])).toBeInTheDocument()
+  })
+
+  it('a search that matched no user does not say that there is no user to link', async () => {
+    // the tenant has users; a search that matches none returns none
+    clientMock.get.mockImplementation(async (_url: string, params?: { search?: string }) =>
+      params?.search ? { items: [], next_cursor: null } : { items: USERS, next_cursor: null },
+    )
+    fakeServer(clientMock, { org_unit: [unit('u-1', 'U1')], org_position: [], org_employee: [] })
+    renderOrg(PATH, withAllAtoms)
+    fireEvent.click(await screen.findByTestId('org-create'))
+    await screen.findByLabelText('Org unit')
+    // the tenant has users: the picker says nothing about them
+    expect(screen.queryByText('There is no user to link.')).not.toBeInTheDocument()
+    // a search that matched nothing says nothing about the users of the tenant
+    fireEvent.change(screen.getByLabelText('Search users'), { target: { value: 'zzz' } })
+    await waitFor(() =>
+      expect(clientMock.get).toHaveBeenCalledWith('/api/v1/identity/users', expect.objectContaining({ search: 'zzz' })),
+    )
+    expect(screen.queryByText('There is no user to link.')).not.toBeInTheDocument()
   })
 })
 

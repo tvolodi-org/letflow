@@ -363,6 +363,49 @@ const usersRouteEmpty: FixtureRoute = {
   reply: () => ({ status: 200, body: { items: [], next_cursor: null } }),
 }
 
+/** REQ-959: a tenant with one org unit and no position in it. The unit is chosen in the form (the
+ *  filter of the list holds it), so the position picker can say what is missing about that unit. */
+const queryRouteOneUnit: FixtureRoute = {
+  match: (path, method) => method === 'POST' && path === '/api/v1/entities/query',
+  reply: (_state, _path, body) => {
+    const b = (body ?? {}) as { entity_type?: string }
+    const items = b.entity_type === 'org_unit' ? [UNITS[2]] : []
+    return { status: 200, body: { items, next_cursor: null } }
+  },
+}
+
+/** Sets the unit filter of the list to a unit and opens the create form: the form then holds that
+ *  unit (the filter of the list is its preset). The two steps are a frame apart: the form opens
+ *  after the filter has been applied, so that the preset is the unit and not the old filter. */
+function OpenFormWithUnitFilter({ unit }: { unit: string }) {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    let applied = false
+    const tick = () => {
+      const select = document.querySelector<HTMLSelectElement>('select[name="unit_filter"]')
+      if (!select) {
+        if (tries++ < 600) frame = requestAnimationFrame(tick)
+        return
+      }
+      if (!applied) {
+        applied = true
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set
+        setter?.call(select, unit)
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        frame = requestAnimationFrame(tick)
+        return
+      }
+      const button = document.querySelector<HTMLElement>('[data-testid="org-create"]')
+      if (button) button.click()
+      else if (tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [unit])
+  return null
+}
+
 export const orgEmptyPickerScreens: HarnessScreen[] = [
   {
     name: 'org-sites-empty-refs',
@@ -391,6 +434,17 @@ export const orgEmptyPickerScreens: HarnessScreen[] = [
       <OrgHarness lang={lang} state={state} nodeId="" access={ACCESS_WITH_USERS}>
         <EmployeesPage />
         <ClickWhenShown testId="org-empty-create" />
+      </OrgHarness>
+    ),
+  },
+  {
+    // the same form with an org unit chosen: the position picker says what is missing about that unit
+    name: 'org-employees-empty-position',
+    routes: [queryRouteOneUnit, usersRouteEmpty],
+    render: ({ lang, state }) => (
+      <OrgHarness lang={lang} state={state} nodeId="" access={ACCESS_WITH_USERS}>
+        <EmployeesPage />
+        <OpenFormWithUnitFilter unit="u-acc" />
       </OrgHarness>
     ),
   },
