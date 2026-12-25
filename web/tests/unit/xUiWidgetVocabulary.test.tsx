@@ -15,6 +15,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import React from 'react'
+import { useForm } from 'react-hook-form'
 expect.extend(jestDomMatchers)
 
 import { renderFormField } from '@/components/forms/FieldFactory'
@@ -44,19 +45,31 @@ function fakeRegister(fieldName: string) {
   }
 }
 
-function renderField(fieldName: string, fieldDef: Record<string, unknown>): void {
-  render(
+/** The field is rendered inside a real form (T-5114): a date of a form is typed in the shared
+ *  date field, and that field is wired to the form through its `control`. */
+function FieldHarness(props: {
+  fieldName: string
+  fieldDef: Record<string, unknown>
+}): React.ReactElement {
+  const form = useForm()
+  return (
     <>
       {renderFormField(
-        fieldName,
-        fieldDef as never,
+        props.fieldName,
+        props.fieldDef as never,
         undefined,
         undefined,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        fakeRegister(fieldName) as any,
+        fakeRegister(props.fieldName) as any,
+        undefined,
+        form.control,
       )}
-    </>,
+    </>
   )
+}
+
+function renderField(fieldName: string, fieldDef: Record<string, unknown>): void {
+  render(<FieldHarness fieldName={fieldName} fieldDef={fieldDef} />)
 }
 
 describe('REQ-284 — AC2: registry/vocabulary equality', () => {
