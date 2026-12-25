@@ -1448,7 +1448,7 @@
     "id": "BP-STOCK-14",
     "area": "stock",
     "title": "Find, correct and discard a draft document",
-    "description": "Before issuing, the storekeeper lists documents, reopens a draft, replaces it as a whole or discards it. An issued document is fixed. The list is searched by a part of the document number.",
+    "description": "Before issuing, the storekeeper lists documents, reopens a draft, replaces it as a whole or discards it. An issued document is fixed. The list is searched by a part of the document number and filtered by kind, state and org unit in one filter bar.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -1482,9 +1482,10 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx",
+          "web/src/modules/stock/documents/DocumentList.tsx",
           "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/documents/:id/issue"
         ],
-        "result": "a page of documents with next_cursor (the list is narrowed by `number`, a part of the document number)"
+        "result": "a page of documents with next_cursor (the list is narrowed by `number`, a part of the document number, and by the filters of the filter bar)"
       },
       {
         "actor": "STOREKEEPER",
