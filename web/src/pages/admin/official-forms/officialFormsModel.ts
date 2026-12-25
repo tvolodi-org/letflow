@@ -1,6 +1,7 @@
 /** Pure helpers of the Official forms screen (T-1983): the form registry, per-form state, reason codes,
  *  refusal places and error mapping. No React, no network. */
 import type { OfficialFormTemplateMeta, TemplateAction, TemplateLocale, TemplateRefusal } from '@/api/officialFormTemplates'
+import type { UiLocale } from '@/i18n/uiLocaleStore'
 import { getModulesWithPrintForms } from '@/modules/registry'
 
 export interface OfficialTemplateForm {
@@ -64,6 +65,49 @@ export function formState(rows: readonly OfficialFormTemplateMeta[]): FormState 
   const active = rows.filter((r) => r.status === 'active')
   const drafts = rows.filter((r) => r.status === 'draft').sort((a, b) => b.version_no - a.version_no)
   return { active, draft: drafts[0] ?? null }
+}
+
+/** The language the print reads the copy of a form in: ru and kk have a pair of their own, the
+ *  other languages read the 'default' row (the rule of `active_for_print/3` on the server). */
+export function printLocale(uiLocale: UiLocale): TemplateLocale {
+  return uiLocale === 'ru' || uiLocale === 'kk' ? uiLocale : 'default'
+}
+
+/** The CURRENT COPY of a form (REQ-944): the ONE row the screen speaks of.
+ *
+ *  It is the ACTIVE row of the pair the print uses (the row of the language of the UI, else the
+ *  active 'default' row); if the pair has no active row, the NEWEST DRAFT of that pair (the
+ *  highest version number, the same language rule); if the form has neither (only retired rows
+ *  or no row at all), it has no current copy and the screen says nothing about a standard. */
+export function currentCopy(
+  rows: readonly OfficialFormTemplateMeta[],
+  form: string,
+  uiLocale: UiLocale,
+): OfficialFormTemplateMeta | null {
+  const lang = printLocale(uiLocale)
+  const ofForm = rows.filter((r) => r.form === form)
+  const active =
+    ofForm.find((r) => r.status === 'active' && r.locale === lang) ??
+    ofForm.find((r) => r.status === 'active' && r.locale === 'default')
+  if (active) return active
+  const drafts = ofForm.filter((r) => r.status === 'draft')
+  const newest = (locale: TemplateLocale) =>
+    drafts.filter((r) => r.locale === locale).sort((a, b) => b.version_no - a.version_no)[0] ?? null
+  return newest(lang) ?? newest('default')
+}
+
+/** The state of the standard of a copy (REQ-944): 'outdated' when the stored standard is known
+ *  and differs from the standard as shipped today, 'unknown' when the platform does not know
+ *  which standard the copy was made from, 'current' otherwise. The screen never hashes
+ *  anything: the comparison is the flag of the row. */
+export type StandardState = 'outdated' | 'unknown' | 'current'
+
+export function standardState(
+  row: Pick<OfficialFormTemplateMeta, 'standard_version' | 'standard_outdated'>,
+): StandardState {
+  if (row.standard_outdated) return 'outdated'
+  if (row.standard_version === 'unknown') return 'unknown'
+  return 'current'
 }
 
 /** The server's `:not_rollbackable` rule: only a retired row that was once active. */
