@@ -1,0 +1,63 @@
+{
+  "form_layout_version": 1,
+  "form": "mes_batch_report",
+  "page": {"orientation": "portrait", "margins_mm": [15, 15, 15, 15], "font_pt": 11, "table_font_pt": 9},
+  "blocks": [
+    {"type": "title", "label": "mes_batch_report.title"},
+    {"type": "boxed_pairs", "cells": [
+      {"key": "batch_no", "label": "mes_batch_report.batch_no"},
+      {"key": "lot_code", "label": "mes_batch_report.lot_code"},
+      {"key": "batch_quantity", "label": "mes_batch_report.batch_quantity"}
+    ]},
+    {"type": "boxed_pairs", "cells": [
+      {"key": "recorded_by", "label": "mes_batch_report.recorded_by"},
+      {"key": "recorded_at", "label": "mes_batch_report.recorded_at"}
+    ]},
+    {"type": "text", "label": "mes_batch_report.section.work_order"},
+    {"type": "boxed_pairs", "cells": [
+      {"key": "work_order_number", "label": "mes_batch_report.work_order_number"},
+      {"key": "work_order_status", "label": "mes_batch_report.work_order_status"},
+      {"key": "work_order_quantity", "label": "mes_batch_report.work_order_quantity"}
+    ]},
+    {"type": "boxed_pairs", "cells": [
+      {"key": "work_order_uom_id", "label": "mes_batch_report.work_order_uom_id"},
+      {"key": "work_order_product_item_id", "label": "mes_batch_report.work_order_product_item_id"}
+    ]},
+    {"type": "text", "label": "mes_batch_report.section.recipe_version"},
+    {"type": "boxed_pairs", "cells": [
+      {"key": "recipe_version_no", "label": "mes_batch_report.recipe_version_no"},
+      {"key": "recipe_version_status", "label": "mes_batch_report.recipe_version_status"},
+      {"key": "recipe_version_approved_by", "label": "mes_batch_report.recipe_version_approved_by"},
+      {"key": "recipe_version_approved_at", "label": "mes_batch_report.recipe_version_approved_at"}
+    ]},
+    {"type": "text", "label": "mes_batch_report.section.qc_samples"},
+    {"type": "table", "rows": "qc_samples", "columns": [
+      {"key": "sample_no", "label": "mes_batch_report.c_sample_no", "width": 1},
+      {"key": "status", "label": "mes_batch_report.c_qc_status", "width": 1},
+      {"key": "decided_by", "label": "mes_batch_report.c_decided_by", "width": 2},
+      {"key": "decided_at", "label": "mes_batch_report.c_decided_at", "width": 2},
+      {"key": "decision_note", "label": "mes_batch_report.c_decision_note", "width": 4}]},
+    {"type": "text", "label": "mes_batch_report.section.qc_results"},
+    {"type": "table", "rows": "qc_results", "columns": [
+      {"key": "sample_no", "label": "mes_batch_report.c_sample_no", "width": 1},
+      {"key": "line_no", "label": "mes_batch_report.c_line_no", "width": 1},
+      {"key": "parameter", "label": "mes_batch_report.c_parameter", "width": 2},
+      {"key": "value", "label": "mes_batch_report.c_value", "width": 2},
+      {"key": "limit_min", "label": "mes_batch_report.c_limit_min", "width": 1.5},
+      {"key": "limit_max", "label": "mes_batch_report.c_limit_max", "width": 1.5},
+      {"key": "unit", "label": "mes_batch_report.c_unit", "width": 1},
+      {"key": "in_limits", "label": "mes_batch_report.c_in_limits", "width": 1}]},
+    {"type": "text", "label": "mes_batch_report.section.deviations"},
+    {"type": "table", "rows": "deviations", "columns": [
+      {"key": "deviation_no", "label": "mes_batch_report.c_deviation_no", "width": 1},
+      {"key": "category", "label": "mes_batch_report.c_category", "width": 2},
+      {"key": "description", "label": "mes_batch_report.c_description", "width": 5},
+      {"key": "status", "label": "mes_batch_report.c_deviation_status", "width": 2}]},
+    {"type": "text", "label": "mes_batch_report.section.signatures"},
+    {"type": "table", "rows": "signatures", "columns": [
+      {"key": "deviation_no", "label": "mes_batch_report.c_deviation_no", "width": 1},
+      {"key": "signer_id", "label": "mes_batch_report.c_signer_id", "width": 2},
+      {"key": "meaning", "label": "mes_batch_report.c_meaning", "width": 3},
+      {"key": "signed_at", "label": "mes_batch_report.c_signed_at", "width": 2}]}
+  ]
+}
