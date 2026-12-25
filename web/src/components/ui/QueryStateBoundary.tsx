@@ -5,6 +5,8 @@ import { FetchError } from './FetchError'
 import { PermissionDenied } from './PermissionDenied'
 import { RateLimitBackpressure } from './RateLimitBackpressure'
 import { StaleVersionError } from './StaleVersionError'
+import { useFeedbackMessages } from './feedbackMessages'
+import { useGlossary } from '@/i18n/glossary'
 import type { ApiError } from '@/types/api'
 
 interface QueryStateBoundaryProps {
@@ -47,6 +49,11 @@ export function QueryStateBoundary({
   staleVersionOnSaveMerged,
   staleVersionOnDiscardConfirmed,
 }: QueryStateBoundaryProps): React.ReactElement | null {
+  // The texts of the fallback surface of the stale-version state (T-5194): the sentence from the
+  // catalogue of the shared refusal surfaces, the word of the button from the glossary.
+  const m = useFeedbackMessages()
+  const g = useGlossary()
+
   switch (state) {
     case 'loading':
       return <SkeletonLayout columns={columns ?? DEFAULT_COLUMNS} />
@@ -81,14 +88,14 @@ export function QueryStateBoundary({
       return (
         <div role="alert" style={{ padding: '1.5rem' }}>
           <p style={{ marginBottom: '.75rem' }}>
-            This record has been updated by another user. Refresh to see the latest version.
+            {m.staleUpdateHint}
           </p>
           <button
             type="button"
             onClick={onRetry ?? noop}
             style={{ padding: '.4rem .9rem', border: '1px solid var(--color-neutral-400)', borderRadius: '4px', cursor: 'pointer' }}
           >
-            Refresh
+            {g['action.refresh']}
           </button>
         </div>
       )

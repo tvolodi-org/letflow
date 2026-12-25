@@ -1,11 +1,12 @@
 /** ConflictResolver — RND-UI-06
  *
- *  Three-action modal surfaced on a 409 write conflict:
- *    1. Refetch latest — leaves the local draft intact, signals caller to refetch.
- *    2. Merge manually — opens a side-by-side diff; emits onSaveMerged with
+ *  Three-action modal surfaced on a 409 write conflict (the words of the three actions are the
+ *  `conflictRefetch`, `conflictMerge` and `conflictAbandon` words of the catalogue, T-5194):
+ *    1. the refetch action — leaves the local draft intact, signals caller to refetch.
+ *    2. the merge action — opens a side-by-side diff; emits onSaveMerged with
  *       mergedBody + conflictVersion. Disabled when conflictVersion is null
  *       (the server did not emit X-Resource-Version).
- *    3. Discard mine — opens a ConfirmDialog; on confirm emits onDiscardConfirmed.
+ *    3. the abandon action — opens a ConfirmDialog; on confirm emits onDiscardConfirmed.
  *
  *  The component makes NO API calls (§2.1 AC-2). The modal is the only
  *  rendered surface until the user clicks one of the three actions.
@@ -16,19 +17,21 @@ import { createPortal } from 'react-dom'
 import { JsonDiffView } from './JsonDiffView'
 import { ConfirmDialog } from './ConfirmDialog'
 import { useModalFocus } from './useModalFocus'
+import { useFeedbackMessages } from './feedbackMessages'
+import { useGlossary } from '@/i18n/glossary'
 
 export interface ConflictResolverProps {
   /** Server payload after the 409. */
   serverPayload: Record<string, unknown>
   /** Local draft from the Zustand store. */
   localDraft: Record<string, unknown>
-  /** The new version stamp to use when the user picks Merge manually. */
+  /** The new version stamp to use when the user picks the merge action. */
   conflictVersion: string | null
-  /** Called when the user picks "Refetch latest". */
+  /** Called when the user picks the refetch action. */
   onRefetch: () => void
-  /** Called when the user picks "Merge manually" and saves. */
+  /** Called when the user picks the merge action and saves. */
   onSaveMerged: (mergedBody: Record<string, unknown>, version: string) => void
-  /** Called when the user confirms the Discard mine dialog. */
+  /** Called when the user confirms the abandon dialog. */
   onDiscardConfirmed: () => void
   /** The host element to portal into. Defaults to document.body. */
   portalContainer?: HTMLElement
@@ -69,6 +72,11 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
   const [showMerge, setShowMerge] = useState<boolean>(false)
   const [showDiscard, setShowDiscard] = useState<boolean>(false)
   const [choices, setChoices] = useState<Record<string, MergeSource>>({})
+  // The texts of the resolver (T-5194): the phrases of the modal from the catalogue of the shared
+  // refusal surfaces, the shared words (the button that closes the panel, the header of the
+  // column of fields) from the glossary.
+  const m = useFeedbackMessages()
+  const g = useGlossary()
   const resolverRef = useRef<HTMLDivElement | null>(null)
   const mergeRef = useRef<HTMLDivElement | null>(null)
   // The resolver has no dismiss (the user must pick a way out): focus trap only, no Escape handler.
@@ -134,7 +142,7 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
           id="conflict-resolver-title"
           style={{ margin: '0 0 1rem', fontSize: '1.05rem', fontWeight: 600 }}
         >
-          This record was updated by another user
+          {m.conflictTitle}
         </h3>
 
         {serverIsStale && (
@@ -150,12 +158,12 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
               fontSize: '.85rem',
             }}
           >
-            Server version is older than local — Discard mine recommended.
+            {m.conflictVersionStale}
           </div>
         )}
 
         <p style={{ margin: '0 0 1.25rem', color: 'var(--color-neutral-700)', fontSize: '.9rem' }}>
-          Choose how to resolve the conflict:
+          {m.conflictHint}
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }}>
@@ -173,7 +181,7 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
               fontSize: '.9rem',
             }}
           >
-            Refetch latest
+            {m.conflictRefetch}
           </button>
 
           <div>
@@ -195,7 +203,7 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
                 opacity: conflictVersion == null ? 0.6 : 1,
               }}
             >
-              Merge manually
+              {m.conflictMerge}
             </button>
             {conflictVersion == null && (
               <p
@@ -206,8 +214,7 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
                   color: 'var(--text-secondary)',
                 }}
               >
-                The server did not include a version stamp (X-Resource-Version
-                header missing). Merge manually is unavailable.
+                {m.conflictMergeUnavailable}
               </p>
             )}
           </div>
@@ -226,7 +233,7 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
               fontSize: '.9rem',
             }}
           >
-            Discard mine
+            {m.conflictAbandon}
           </button>
         </div>
       </div>
@@ -272,10 +279,10 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
                 id="conflict-merge-title"
                 style={{ margin: '0 0 1rem', fontSize: '1.05rem', fontWeight: 600 }}
               >
-                Merge manually
+                {m.conflictMerge}
               </h3>
               <p style={{ margin: '0 0 1rem', fontSize: '.85rem', color: 'var(--text-secondary)' }}>
-                Pick which side wins for each field. Saved version will be{' '}
+                {m.conflictPickSide}{' '}
                 <code>{conflictVersion ?? '—'}</code>.
               </p>
               <div data-testid="json-diff-view" style={{ marginBottom: '1rem' }}>
@@ -284,8 +291,8 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
               <table style={{ width: '100%', fontSize: '.85rem', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ background: 'var(--surface-page)', textAlign: 'left' }}>
-                    <th style={{ padding: '.4rem .5rem', borderBottom: '1px solid var(--border-default)' }}>Field</th>
-                    <th style={{ padding: '.4rem .5rem', borderBottom: '1px solid var(--border-default)' }}>Source</th>
+                    <th style={{ padding: '.4rem .5rem', borderBottom: '1px solid var(--border-default)' }}>{g['common.field']}</th>
+                    <th style={{ padding: '.4rem .5rem', borderBottom: '1px solid var(--border-default)' }}>{m.conflictSide}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -301,8 +308,8 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
                           }
                           style={{ padding: '.2rem .4rem' }}
                         >
-                          <option value="server">Server</option>
-                          <option value="local">Local (draft)</option>
+                          <option value="server">{m.conflictRemote}</option>
+                          <option value="local">{m.conflictLocal}</option>
                         </select>
                       </td>
                     </tr>
@@ -322,7 +329,7 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
                     fontSize: '.875rem',
                   }}
                 >
-                  Cancel
+                  {g['action.cancel']}
                 </button>
                 <button
                   data-testid="conflict-merge-save"
@@ -338,7 +345,7 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
                     fontSize: '.875rem',
                   }}
                 >
-                  Save merged
+                  {m.conflictSaveMerged}
                 </button>
               </div>
             </div>
@@ -348,10 +355,10 @@ export function ConflictResolver(props: ConflictResolverProps): React.ReactEleme
 
       <ConfirmDialog
         open={showDiscard}
-        title="Discard your local changes?"
-        body="Your local draft will be removed and the server's version will be loaded. This cannot be undone."
-        confirmText="Discard"
-        cancelText="Keep draft"
+        title={m.conflictAbandonTitle}
+        body={m.conflictAbandonBody}
+        confirmText={m.conflictAbandonConfirm}
+        cancelText={m.conflictKeepDraft}
         confirmVariant="danger"
         onConfirm={handleDiscardConfirm}
         onCancel={() => setShowDiscard(false)}
