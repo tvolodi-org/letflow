@@ -3,7 +3,7 @@ import { useInstanceEvents, useInstanceTimeline, type EventFilters } from '@/hoo
 import { EventJsonExpandable } from './EventJsonExpandable'
 import { RebindEventDetails } from './RebindEventDetails'
 import { formatDateTime } from '@/i18n/format'
-import { DateValueHint } from '@/components/ui/DateValueHint'
+import { DateTimeField } from '@/components/ui/DateField'
 
 interface EventHistoryPanelProps {
   instanceId: string
@@ -126,35 +126,12 @@ export function EventHistoryPanel({ instanceId }: EventHistoryPanelProps) {
           </select>
         </label>
 
-        <label style={{ display: 'grid', gap: '.2rem', fontSize: '.82rem', color: 'var(--color-neutral-700)' }}>
-          From
-          <DateValueHint value={draftFrom} kind="datetime" />
-          <input
-            type="datetime-local"
-            value={draftFrom}
-            onChange={(e) => setDraftFrom(e.target.value)}
-            style={{
-              border: '1px solid var(--color-neutral-400)',
-              borderRadius: '4px',
-              padding: '.32rem .45rem',
-            }}
-          />
-        </label>
+        {/* The dates of the range are typed in the shared date-time field (platform design rule 10):
+            the browser's own input shows mm/dd/yyyy on a ru screen (GUI audit F23). The field takes
+            and gives `YYYY-MM-DDTHH:mm`, so the query carries the same range as before. */}
+        <DateTimeField label="From" value={draftFrom} onChange={setDraftFrom} />
 
-        <label style={{ display: 'grid', gap: '.2rem', fontSize: '.82rem', color: 'var(--color-neutral-700)' }}>
-          To
-          <DateValueHint value={draftTo} kind="datetime" />
-          <input
-            type="datetime-local"
-            value={draftTo}
-            onChange={(e) => setDraftTo(e.target.value)}
-            style={{
-              border: '1px solid var(--color-neutral-400)',
-              borderRadius: '4px',
-              padding: '.32rem .45rem',
-            }}
-          />
-        </label>
+        <DateTimeField label="To" value={draftTo} onChange={setDraftTo} />
 
         <button
           onClick={onApply}

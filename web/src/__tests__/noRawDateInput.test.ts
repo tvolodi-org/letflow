@@ -8,9 +8,10 @@
  * (the pattern of entities-i18n-grep.test.ts): it walks web/src and fails with `file:line` for every raw date input
  * that is still there.
  *
- * The files that still carry one are on RAW_DATE_ALLOWLIST with the reason (the part that migrates them: t3b the
- * process and entity forms and the instance history, t3c the exam builder). The list is emptied by those parts; a
- * file that is migrated and stays on the list is a stale entry and fails the check below.
+ * The files that still carry one are on RAW_DATE_ALLOWLIST with the reason (the part that migrates them: t3c the
+ * exam builder — t3b, the process and entity forms and the instance history, has migrated its files, so they are off
+ * the list). The list is emptied by those parts; a file that is migrated and stays on the list is a stale entry and
+ * fails the check below.
  */
 import { describe, it, expect } from 'vitest'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -20,9 +21,6 @@ const SRC_ROOT = path.resolve(__dirname, '..')
 
 /** The files that still carry a raw date input, and the part that migrates it. */
 export const RAW_DATE_ALLOWLIST: Record<string, string> = {
-  'components/forms/FieldFactory.tsx': 'migrated by t3b',
-  'components/forms/DynamicFormRenderer.tsx': 'migrated by t3b',
-  'components/instances/EventHistoryPanel.tsx': 'migrated by t3b',
   'modules/exam/ExamBuilderPage.tsx': 'migrated by t3c',
 }
 
