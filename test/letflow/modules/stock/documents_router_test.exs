@@ -4,8 +4,9 @@ defmodule Letflow.Modules.Stock.DocumentsRouterTest do
   @moduledoc """
   REQ-712 / GH #3749 criteria 3, 4, 7 and 8: the six document routes of module `stock` through the full
   `Letflow.Router` with real OIDC bearer tokens, on committed tenants (Sandbox `:auto`, `async: false`).
-  Tests: A-RT-1..11 (save, replace, discard, the shape reasons), A-RD-1..3 (list, cursor, key sets),
-  A-IS-1..4 (issue binding), A-TEN-1..4 (tenancy and refusals), A-ET-1..3 (event time window).
+  Tests: A-RT-1..11 (save, replace, discard, the shape reasons), A-RD-1..7 (list, cursor, key sets,
+  the number filter), A-IS-1..4 (issue binding), A-TEN-1..4 (tenancy and refusals), A-ET-1..3 (event
+  time window).
   """
 
   use Letflow.DataCase, async: false
@@ -377,6 +378,164 @@ defmodule Letflow.Modules.Stock.DocumentsRouterTest do
 
       assert row |> Map.keys() |> Enum.sort() ==
                ~w(event_time id issued_at kind number org_unit_id state)
+    end
+
+    test "A-RD-4 the number filter: a part of the number finds the document, the case is ignored",
+         ctx do
+      draft = save!(ctx)
+      one = save!(ctx)
+      two = save!(ctx)
+
+      issued_one = D.request(:post, "/documents/#{one["id"]}/issue", ctx.tok_a) |> status!(200)
+      issued_two = D.request(:post, "/documents/#{two["id"]}/issue", ctx.tok_a) |> status!(200)
+
+      number = issued_one["number"]
+      assert number != issued_two["number"]
+
+      # the whole number
+      found = D.request(:get, "/documents?number=#{URI.encode_www_form(number)}", ctx.tok_a)
+      assert found |> status!(200) |> Map.fetch!("rows") |> Enum.map(& &1["id"]) == [one["id"]]
+
+      # a part of it: the padded sequence number at the end of the label
+      part = String.slice(number, -6, 6)
+
+      found =
+        D.request(:get, "/documents?number=#{URI.encode_www_form(part)}", ctx.tok_a)
+        |> status!(200)
+
+      assert Enum.map(found["rows"], & &1["id"]) == [one["id"]]
+
+      # the case of the caller's text is ignored
+      lower =
+        D.request(
+          :get,
+          "/documents?number=#{URI.encode_www_form(String.downcase(number))}",
+          ctx.tok_a
+        )
+        |> status!(200)
+
+      assert Enum.map(lower["rows"], & &1["id"]) == [one["id"]]
+
+      # a draft has no number: it is in the list, but no text of a number finds it
+      all = D.request(:get, "/documents", ctx.tok_a) |> status!(200)
+      assert draft["id"] in Enum.map(all["rows"], & &1["id"])
+      assert draft["id"] not in Enum.map(found["rows"], & &1["id"])
+
+      # the number narrows the list together with the kind and the state
+      narrow =
+        D.request(
+          :get,
+          "/documents?number=#{URI.encode_www_form(part)}&kind=receipt&state=issued",
+          ctx.tok_a
+        )
+        |> status!(200)
+
+      assert Enum.map(narrow["rows"], & &1["id"]) == [one["id"]]
+
+      draft_state =
+        D.request(:get, "/documents?number=#{URI.encode_www_form(part)}&state=draft", ctx.tok_a)
+        |> status!(200)
+
+      assert draft_state["rows"] == []
+    end
+
+    test "A-RD-5 the wildcards of the pattern are literal", ctx do
+      doc = save!(ctx)
+      issued = D.request(:post, "/documents/#{doc["id"]}/issue", ctx.tok_a) |> status!(200)
+      number = issued["number"]
+      part = String.slice(number, -6, 6)
+
+      # an underscore stands for itself, not for the digit it hides
+      wildcard = String.slice(part, 0, 5) <> "_"
+
+      found =
+        D.request(:get, "/documents?number=#{URI.encode_www_form(wildcard)}", ctx.tok_a)
+        |> status!(200)
+
+      assert found["rows"] == []
+
+      # a percent sign stands for itself, not for the rest of the number
+      percent = D.request(:get, "/documents?number=#{URI.encode_www_form("%")}", ctx.tok_a)
+      assert percent |> status!(200) |> Map.fetch!("rows") == []
+
+      # the number itself is still found
+      exact = D.request(:get, "/documents?number=#{URI.encode_www_form(part)}", ctx.tok_a)
+      assert exact |> status!(200) |> Map.fetch!("rows") |> Enum.map(& &1["id"]) == [doc["id"]]
+    end
+
+    test "A-RD-6 an empty, a long and a repeated number are 422 invalid_filter", ctx do
+      for q <- [
+            "number=",
+            "number=%20%20",
+            "number=#{String.duplicate("x", 41)}",
+            "number=a&number=b",
+            "number[]=1",
+            "number[a]=1",
+            "number=%00"
+          ] do
+        assert reason(D.request(:get, "/documents?" <> q, ctx.tok_a), 422) == "invalid_filter", q
+      end
+
+      # forty characters are accepted (the answer is the empty one: no number holds that text)
+      ok = D.request(:get, "/documents?number=#{String.duplicate("x", 40)}", ctx.tok_a)
+      assert ok |> status!(200) |> Map.fetch!("rows") == []
+    end
+
+    test "A-RD-7 the number filter only narrows: the unit of the caller and the tenant", ctx do
+      m2 = D.masters!(ctx.a.schema_name)
+      other = save!(ctx, D.body(m2))
+
+      issued_other =
+        D.request(:post, "/documents/#{other["id"]}/issue", ctx.tok_a) |> status!(200)
+
+      mine = save!(ctx)
+      issued_mine = D.request(:post, "/documents/#{mine["id"]}/issue", ctx.tok_a) |> status!(200)
+
+      unit = ctx.ma.unit
+
+      scoped = D.request(:get, "/documents?org_unit_id=#{unit}", ctx.tok_a) |> status!(200)
+      ids = Enum.map(scoped["rows"], & &1["id"])
+      assert mine["id"] in ids and other["id"] not in ids
+
+      # the number narrows the scoped list
+      part = String.slice(issued_mine["number"], -6, 6)
+
+      narrowed =
+        D.request(
+          :get,
+          "/documents?org_unit_id=#{unit}&number=#{URI.encode_www_form(part)}",
+          ctx.tok_a
+        )
+        |> status!(200)
+
+      assert Enum.map(narrowed["rows"], & &1["id"]) -- ids == []
+
+      # the exact number of a document of another unit is not found: the answer is the empty one,
+      # the same as for a number that exists nowhere
+      exact =
+        D.request(
+          :get,
+          "/documents?org_unit_id=#{unit}&number=#{URI.encode_www_form(issued_other["number"])}",
+          ctx.tok_a
+        )
+        |> status!(200)
+
+      unknown =
+        D.request(:get, "/documents?org_unit_id=#{unit}&number=NOPE-000000", ctx.tok_a)
+        |> status!(200)
+
+      assert exact["rows"] == [] and exact["rows"] == unknown["rows"]
+
+      # another company finds nothing
+      foreign =
+        D.request(
+          :get,
+          "/documents?number=#{URI.encode_www_form(issued_mine["number"])}",
+          ctx.tok_b
+        )
+        |> status!(200)
+
+      assert foreign["rows"] == []
     end
   end
 
