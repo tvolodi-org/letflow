@@ -146,10 +146,14 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
           placeholder={t('stock.common.all')}
         />
       </FilterBar>
-      <div className="lf-btn-row lf-btn-row--between">
-        <span className="caption lf-faint">
-          <span className="mono">{rows.length}</span>
-        </span>
+      {/* The count of the rows stands under the bar, in the pane's own block, so it sits on the same
+          left edge as the rows of the list (the bar is a card of its own). */}
+      <div className="lf-doc__tools">
+        <div className="lf-btn-row lf-btn-row--between">
+          <span className="caption lf-faint">
+            <span className="mono">{rows.length}</span>
+          </span>
+        </div>
       </div>
       {query.isError ? (
         <RegisterError error={query.error} onRetry={() => void query.refetch()} />
