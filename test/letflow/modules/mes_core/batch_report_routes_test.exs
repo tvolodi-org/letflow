@@ -106,7 +106,14 @@ defmodule Letflow.Modules.MesCore.BatchReportRoutesTest do
         opts()
       )
 
-    {:ok, _} = MesCore.raise_deviation(c.schema, c.order, %{"category" => "process"}, opts())
+    {:ok, _} =
+      MesCore.raise_deviation(
+        c.schema,
+        c.order,
+        %{"category" => "process", "description" => "late start"},
+        opts()
+      )
+
     {:ok, _} = MesCore.sign(c.schema, d1["record_id"], %{"meaning" => "Reviewed"}, opts())
     {:ok, _} = MesCore.sign(c.schema, d1["record_id"], %{"meaning" => "Approved"}, opts())
     :ok
@@ -149,7 +156,7 @@ defmodule Letflow.Modules.MesCore.BatchReportRoutesTest do
       [dev1, dev2] = body["deviations"]
 
       assert Enum.sort(Map.keys(dev1)) ==
-               ["category", "deviation_no", "description", "signatures", "status"]
+               ["category", "description", "deviation_no", "signatures", "status"]
 
       assert Enum.map(dev1["signatures"], & &1["meaning"]) == ["Reviewed", "Approved"]
       assert Enum.sort(Map.keys(hd(dev1["signatures"]))) == ["meaning", "signed_at", "signer_id"]
@@ -164,6 +171,9 @@ defmodule Letflow.Modules.MesCore.BatchReportRoutesTest do
     test "AC4 no write: audit and ledger counts unchanged, same document on a second call, no Idempotency-Key needed",
          %{a: a} do
       fill!(a)
+
+      # the first call of a token may write its own sign-in audit row; the report itself writes none
+      ok!(report(a))
       before = counts(a)
       first = ok!(report(a))
       second = ok!(report(a))
