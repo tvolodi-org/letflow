@@ -159,7 +159,7 @@ A definition is exported as a file, imported into the same or another tenant as 
 
 ## BP-DESIGNER-04 -- Promote a definition from one tenant to another with review
 
-An administrator plans a promotion of definitions from a source tenant, a second look (review) approves or rejects it, assertions run, and an approved promotion is applied. The auditor may read.
+An administrator plans a promotion of definitions from a source tenant, a second look (review) approves or rejects it, assertions run, and an approved promotion is applied. The auditor may read. The shared conflict resolver, the JSON diff view, the query-state boundary and the JSON editor are available in English, Russian and Kazakh, and take their shared words from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
