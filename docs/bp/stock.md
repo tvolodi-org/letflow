@@ -367,7 +367,7 @@ The counter types the counted quantity (zero allowed) of one item at one place; 
 
 ## BP-STOCK-09 -- Count order: issue, count on the sheet, close
 
-A manager creates a count order (header, places, commission members), issues it, a commission member opens it at a cut-off (book quantities are read from the ledger), types or scans counted quantities, adds surplus lines and closes it, which issues the count sheet. A freeze mode holds other postings on the counted places while the count is open.
+A manager creates a count order (header, places, commission members), issues it, a commission member opens it at a cut-off (book quantities are read from the ledger), types or scans counted quantities, adds surplus lines and closes it, which issues the count sheet. A freeze mode holds other postings on the counted places while the count is open. The planned start and the planned end of the order are typed in the shared date-time field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en).
 
 **Actors and their permissions.**
 
@@ -594,7 +594,7 @@ Before issuing, the storekeeper lists documents, reopens a draft, replaces it as
 
 ## BP-STOCK-15 -- Balances, movements, stock card and official stock forms
 
-Anyone with StockRead sees balances (also as of a past day), the movement journal, the stock card of one item at one place (form Z-3) and the stock sheet of one place and period (form Z-7); an issued document prints as an act or as official forms Z-1, Z-2, Z-5 or Z-6. The administrator can reconcile the ledger and read the posting settings and approval access.
+Anyone with StockRead sees balances (also as of a past day), the movement journal, the stock card of one item at one place (form Z-3) and the stock sheet of one place and period (form Z-7); an issued document prints as an act or as official forms Z-1, Z-2, Z-5 or Z-6. The administrator can reconcile the ledger and read the posting settings and approval access. The as-of day is typed in the shared date field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en).
 
 **Actors and their permissions.**
 
