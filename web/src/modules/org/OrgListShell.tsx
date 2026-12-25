@@ -76,6 +76,7 @@ export function OrgTextField(props: {
   invalid?: boolean
   error?: string
   hint?: string
+  permanent?: boolean
   readOnly?: boolean
   numeric?: boolean
   mono?: boolean
@@ -90,6 +91,7 @@ export function OrgTextField(props: {
       label={props.label}
       error={error}
       hint={props.hint}
+      permanent={props.permanent}
       readOnly={props.readOnly}
       mono={props.mono}
       width={props.width}
@@ -117,6 +119,7 @@ export function OrgSelectField(props: {
   invalid?: boolean
   disabled?: boolean
   hint?: string
+  permanent?: boolean
   width?: 's' | 'm' | 'l'
   /** The empty state of the picker (REQ-959): what is missing, why it is needed and the
    *  link to the screen that creates it. Drawn under the control when the list is empty. */
@@ -134,6 +137,7 @@ export function OrgSelectField(props: {
       onChange={props.onChange}
       error={props.invalid ? intl.formatMessage({ id: 'org.error.field_invalid' }) : undefined}
       hint={props.hint}
+      permanent={props.permanent}
       disabled={props.disabled}
       width={props.width}
       locale={locale}

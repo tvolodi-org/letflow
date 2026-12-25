@@ -62,6 +62,14 @@ describe('L1 L2 list and unit filter', () => {
 })
 
 describe('W1 writes', () => {
+  it('the create form says before saving that the code cannot be changed (OrgListShell.tsx, PositionsPage.tsx)', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Pos P1')
+    fireEvent.click(screen.getByTestId('org-create'))
+    expect(screen.getAllByText('Cannot be changed after saving').length).toBeGreaterThanOrEqual(2)
+  })
+
   it('creates, edits the name and retires with exactly the route keys', async () => {
     fakeServer(clientMock, DATA)
     renderOrg(PATH, withEmployeesAtom)

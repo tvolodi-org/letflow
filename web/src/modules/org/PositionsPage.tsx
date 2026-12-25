@@ -244,7 +244,7 @@ function PositionForm(props: {
             readOnly={!isNew || props.readOnly}
             mono
             width="s"
-            hint={isNew ? undefined : t('org.common.codeHint')}
+            permanent
             invalid={fieldMarked(props.writeError, 'code')}
             onChange={(v) => setForm({ ...form, code: v })}
           />
@@ -266,6 +266,7 @@ function PositionForm(props: {
               value={form.org_unit_id}
               options={props.units}
               placeholder={t('org.units.choose')}
+              permanent
               disabled={props.readOnly}
               width="m"
               invalid={fieldMarked(props.writeError, 'org_unit_id')}
@@ -277,6 +278,7 @@ function PositionForm(props: {
               label={t('org.positions.unit')}
               value={props.unitLabel}
               readOnly
+              permanent
               width="m"
               onChange={() => undefined}
             />

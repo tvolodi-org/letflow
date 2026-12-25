@@ -150,7 +150,7 @@ function NodeForm(props: {
     >
       <FormSection>
         <FormRow>
-          <Field label={t('locations.common.code')} width="s" mono readOnly={!isNew} hint={isNew ? undefined : t('locations.tree.codeHint')} error={invalid('code')}>
+          <Field label={t('locations.common.code')} width="s" mono readOnly={!isNew} permanent error={invalid('code')}>
             <input name="code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
           </Field>
           <Field label={t('locations.common.name')} width="m" error={invalid('name')}>
