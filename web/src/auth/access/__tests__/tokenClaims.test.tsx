@@ -6,7 +6,7 @@
  * from GET /me/access only. Role literals are allowed in this directory.
  */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ACCESS_FIXTURES } from '../fixtures'
@@ -118,6 +118,8 @@ describe('token claims are not authority', () => {
       </MemoryRouter>,
     )
 
+    // REQ-945: the entry Users sits in the branch People and access, so the branch is open first.
+    fireEvent.click(await screen.findByRole('button', { name: 'People and access' }))
     await waitFor(() => expect(screen.getByRole('link', { name: 'Users' })).toBeInTheDocument())
     expect(screen.getByTestId('user-roles')).toHaveTextContent('Organisation administrator')
     for (const platformOnly of ['Tenants', 'Register Tenant', 'Services', 'Health', 'Platform Migrations', 'Event Retention']) {

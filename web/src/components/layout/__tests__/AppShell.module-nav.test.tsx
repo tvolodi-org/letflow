@@ -6,7 +6,7 @@
  * do not depend on the production module list.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import type { UserSession } from '@/types/api'
@@ -152,6 +152,8 @@ describe('AppShell installed-module nav', () => {
   // GH 3650 / REQ-675 (P3): the import nav item needs the permission and an installed module listing a type.
   it('shows the import nav item for EntitiesRecordsImport when a module lists an import type', async () => {
     await renderAppShellAs('tenantAdmin', [{ module_id: 'sample', version: '1.0.0' }])
+    // REQ-945: the entry sits in the branch Reference data, so the branch is open first.
+    fireEvent.click(await screen.findByRole('button', { name: 'Reference data' }))
     await waitFor(() => expect(screen.getByRole('link', { name: 'Import data' })).toHaveAttribute('href', '/admin/import'))
   })
 
@@ -164,6 +166,11 @@ describe('AppShell installed-module nav', () => {
   it('hides the import nav item when no installed module lists an import type', async () => {
     await renderAppShellAs('tenantAdmin', [])
     await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    // REQ-945: the entry sits in the group Reference data. With no module listing an import type that group holds
+    // one visible entry (Dictionaries), and a group with one visible entry is drawn as that entry (R1.7): there is
+    // no branch the entry could hide in. The sibling of the group is drawn as a link, and the entry is not drawn.
+    expect(screen.queryByRole('button', { name: 'Reference data' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Dictionaries' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Import data' })).not.toBeInTheDocument()
   })
 })
