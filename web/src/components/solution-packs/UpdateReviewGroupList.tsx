@@ -17,6 +17,11 @@ import type {
   PackUpdateReviewEntry,
 } from '@/api/solutionPacks'
 import { formatDateTime } from '@/i18n/format'
+import {
+  fillSolutionPackUpdate,
+  useSolutionPackUpdateTexts,
+  type SolutionPackUpdateMessages,
+} from '@/pages/solution-packs/solutionPackUpdateMessages'
 
 export interface UpdateReviewGroupListProps {
   entries: PackUpdateReviewEntry[]
@@ -91,11 +96,14 @@ function AppliedOverrideActions({ appliedEntries }: { appliedEntries: PackUpdate
   )
 }
 
-const GROUP_LABELS: Record<PackUpdateReviewEntry['classification'], string> = {
-  unchanged: 'Unchanged',
-  safe_to_update: 'Safe to update',
-  local_only: "Your own change",
-  both_sides_conflict: 'Changed on both sides',
+const GROUP_LABEL_KEYS: Record<
+  PackUpdateReviewEntry['classification'],
+  keyof SolutionPackUpdateMessages
+> = {
+  unchanged: 'groupUnchanged',
+  safe_to_update: 'groupSafeToUpdate',
+  local_only: 'groupLocalOnly',
+  both_sides_conflict: 'groupBothSidesConflict',
 }
 
 function EntryRow({ entry }: { entry: PackUpdateReviewEntry }): React.ReactElement {
@@ -116,8 +124,9 @@ function ResolutionControl(props: {
   entry: PackUpdateReviewEntry
   choice: PackResolutionChoice | undefined
   onChoose: (choice: PackResolutionChoice) => void
+  t: SolutionPackUpdateMessages
 }): React.ReactElement {
-  const { entry, choice, onChoose } = props
+  const { entry, choice, onChoose, t } = props
   return (
     <div
       data-testid="update-review-resolution-control"
@@ -129,7 +138,7 @@ function ResolutionControl(props: {
         <span style={{ fontFamily: 'var(--font-mono)' }}>{entry.artefact_id}</span>
       </div>
       {entry.override && <OverrideOutcomeNote override={entry.override} />}
-      <div role="radiogroup" aria-label={`Resolution for ${entry.artefact_id}`} style={{ display: 'flex', gap: '.5rem' }}>
+      <div role="radiogroup" aria-label={fillSolutionPackUpdate(t.resolutionAriaLabel, { artefactId: entry.artefact_id })} style={{ display: 'flex', gap: '.5rem' }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: '.25rem', fontSize: '.8rem' }}>
           <input
             type="radio"
@@ -139,7 +148,7 @@ function ResolutionControl(props: {
             checked={choice === 'keep_local'}
             onChange={() => onChoose('keep_local')}
           />
-          Keep ours
+          {t.resolutionKeepOurs}
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: '.25rem', fontSize: '.8rem' }}>
           <input
@@ -150,7 +159,7 @@ function ResolutionControl(props: {
             checked={choice === 'take_incoming'}
             onChange={() => onChoose('take_incoming')}
           />
-          Take theirs
+          {t.resolutionTakeTheirs}
         </label>
       </div>
     </div>
@@ -159,6 +168,9 @@ function ResolutionControl(props: {
 
 export function UpdateReviewGroupList(props: UpdateReviewGroupListProps): React.ReactElement {
   const { entries, resolutionChoices, onChooseResolution, attribution, appliedEntries } = props
+  // T-5193: the texts of the component in the UI language (the words of the overrides report
+  // stay in the shared catalogue and keep coming through the intl provider).
+  const t = useSolutionPackUpdateTexts()
 
   const groups: Record<PackUpdateReviewEntry['classification'], PackUpdateReviewEntry[]> = {
     unchanged: [],
@@ -185,7 +197,7 @@ export function UpdateReviewGroupList(props: UpdateReviewGroupListProps): React.
       {(['unchanged', 'safe_to_update'] as const).map((classification) => (
         <div key={classification} data-testid={`update-review-group-${classification}`}>
           <h4 style={{ margin: '0 0 .35rem' }}>
-            {GROUP_LABELS[classification]} ({groups[classification].length})
+            {t[GROUP_LABEL_KEYS[classification]]} ({groups[classification].length})
           </h4>
           {groups[classification].map((entry) => (
             <EntryRow key={artefactKey(entry.artefact_type, entry.artefact_id)} entry={entry} />
@@ -194,7 +206,7 @@ export function UpdateReviewGroupList(props: UpdateReviewGroupListProps): React.
       ))}
 
       <div data-testid="update-review-group-local_only">
-        <h4 style={{ margin: '0 0 .35rem' }}>{GROUP_LABELS.local_only} ({groups.local_only.length})</h4>
+        <h4 style={{ margin: '0 0 .35rem' }}>{t[GROUP_LABEL_KEYS.local_only]} ({groups.local_only.length})</h4>
         {groups.local_only.map((entry) => (
           <EntryRow key={artefactKey(entry.artefact_type, entry.artefact_id)} entry={entry} />
         ))}
@@ -210,12 +222,12 @@ export function UpdateReviewGroupList(props: UpdateReviewGroupListProps): React.
 
       <div data-testid="update-review-group-both_sides_conflict">
         <h4 style={{ margin: '0 0 .35rem' }}>
-          {GROUP_LABELS.both_sides_conflict} ({groups.both_sides_conflict.length})
+          {t[GROUP_LABEL_KEYS.both_sides_conflict]} ({groups.both_sides_conflict.length})
         </h4>
 
         <div data-testid="update-review-conflict-needs-decision">
           <h5 style={{ margin: '.5rem 0 .25rem', color: 'var(--text-secondary)' }}>
-            Needs a decision ({conflictNeedsDecision.length})
+            {fillSolutionPackUpdate(t.groupNeedsDecision, { count: conflictNeedsDecision.length })}
           </h5>
           {conflictNeedsDecision.map((entry) => (
             <ResolutionControl
@@ -223,13 +235,14 @@ export function UpdateReviewGroupList(props: UpdateReviewGroupListProps): React.
               entry={entry}
               choice={resolutionChoices.get(artefactKey(entry.artefact_type, entry.artefact_id))}
               onChoose={(choice) => onChooseResolution(entry.artefact_type, entry.artefact_id, choice)}
+              t={t}
             />
           ))}
         </div>
 
         <div data-testid="update-review-conflict-already-resolved">
           <h5 style={{ margin: '.5rem 0 .25rem', color: 'var(--text-secondary)' }}>
-            Already resolved ({conflictResolved.length})
+            {fillSolutionPackUpdate(t.groupAlreadyResolved, { count: conflictResolved.length })}
           </h5>
           {conflictResolved.map((entry) => {
             const key = artefactKey(entry.artefact_type, entry.artefact_id)
@@ -248,12 +261,14 @@ export function UpdateReviewGroupList(props: UpdateReviewGroupListProps): React.
                 {entry.override && <OverrideOutcomeNote override={entry.override} />}
                 {attr ? (
                   <div data-testid="update-review-resolved-attribution" style={{ color: 'var(--text-secondary)', fontSize: '.8rem' }}>
-                    Kept by {attr.resolvedBy} at {formatDateTime(attr.resolvedAt)}
+                    {fillSolutionPackUpdate(t.attributionKeptBy, {
+                      actor: attr.resolvedBy,
+                      at: formatDateTime(attr.resolvedAt),
+                    })}
                   </div>
                 ) : (
                   <div data-testid="update-review-resolved-attribution-unavailable" style={{ color: 'var(--text-secondary)', fontSize: '.8rem' }}>
-                    Resolved by a previous decision (attribution not available — server does not
-                    return resolved_by/resolved_at yet)
+                    {t.attributionUnavailable}
                   </div>
                 )}
               </div>
@@ -263,7 +278,7 @@ export function UpdateReviewGroupList(props: UpdateReviewGroupListProps): React.
       </div>
 
       {appliedEntries && (
-        <UpdateAttributionPanel appliedEntries={appliedEntries} attribution={attribution} />
+        <UpdateAttributionPanel appliedEntries={appliedEntries} attribution={attribution} t={t} />
       )}
       {appliedEntries?.some((e) => e.override_action) && <AppliedOverrideActions appliedEntries={appliedEntries} />}
     </div>
@@ -276,6 +291,7 @@ function OverrideConflictBlock(props: {
   onChooseResolution: UpdateReviewGroupListProps['onChooseResolution']
 }): React.ReactElement {
   const intl = useIntl()
+  const t = useSolutionPackUpdateTexts()
   return (
     <div data-testid="update-review-override-conflict-needs-decision">
       <h4 style={{ margin: '0 0 .35rem' }}>
@@ -290,6 +306,7 @@ function OverrideConflictBlock(props: {
           entry={entry}
           choice={props.resolutionChoices.get(artefactKey(entry.artefact_type, entry.artefact_id))}
           onChoose={(choice) => props.onChooseResolution(entry.artefact_type, entry.artefact_id, choice)}
+          t={t}
         />
       ))}
     </div>
@@ -300,23 +317,27 @@ function OverrideConflictBlock(props: {
 function UpdateAttributionPanel(props: {
   appliedEntries: PackUpdateAppliedEntry[]
   attribution: Map<string, { resolvedBy: string; resolvedAt: string }>
+  t: SolutionPackUpdateMessages
 }): React.ReactElement {
-  const { appliedEntries, attribution } = props
+  const { appliedEntries, attribution, t } = props
   const keptLocal = appliedEntries.filter((e) => e.action === 'left_unchanged' && e.classification === 'both_sides_conflict')
 
   return (
     <div data-testid="update-attribution-panel">
-      <h4 style={{ margin: '0 0 .35rem' }}>Kept-as-is decisions</h4>
+      <h4 style={{ margin: '0 0 .35rem' }}>{t.attributionHeading}</h4>
       {keptLocal.length === 0 ? (
-        <p style={{ fontSize: '.85rem', color: 'var(--text-secondary)' }}>None in this session.</p>
+        <p style={{ fontSize: '.85rem', color: 'var(--text-secondary)' }}>{t.attributionNone}</p>
       ) : (
         keptLocal.map((entry) => {
           const key = artefactKey(entry.artefact_type, entry.artefact_id)
           const attr = attribution.get(key)
           return (
             <div key={key} data-testid="update-attribution-entry" data-artefact-id={entry.artefact_id} style={{ fontSize: '.85rem', padding: '.25rem 0' }}>
-              {entry.artefact_id} kept as-is by {attr?.resolvedBy ?? 'unknown'} at{' '}
-              {attr ? formatDateTime(attr.resolvedAt) : 'unknown time'}
+              {fillSolutionPackUpdate(t.attributionKeptAsIs, {
+                artefactId: entry.artefact_id,
+                actor: attr?.resolvedBy ?? t.attributionUnknownActor,
+                at: attr ? formatDateTime(attr.resolvedAt) : t.attributionUnknownTime,
+              })}
             </div>
           )
         })

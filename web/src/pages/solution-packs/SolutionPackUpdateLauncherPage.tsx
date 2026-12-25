@@ -22,6 +22,10 @@ import { solutionPacksApi } from '@/api/solutionPacks'
 import type { PackArtefactInput } from '@/api/solutionPacks'
 import { canonicalizeArtefactContent } from '@/lib/canonicalizeArtefactContent'
 import type { JsonValue } from '@/lib/canonicalizeArtefactContent'
+import {
+  useSolutionPackUpdateTexts,
+  type SolutionPackUpdateMessages,
+} from './solutionPackUpdateMessages'
 import type { SolutionPackReviewLocationState } from './SolutionPackUpdateReviewPage'
 
 interface PackedDefinition {
@@ -40,23 +44,29 @@ interface ParsedPackDocument {
 
 /** Client-side pre-check only (design §4.1) — the real `update-review` call
  *  still performs the same validation server-side; this is a fast-fail UX
- *  convenience, never a substitute. */
-function parsePackDocument(raw: string): { ok: true; document: ParsedPackDocument } | { ok: false; error: string } {
+ *  convenience, never a substitute.
+ *
+ *  T-5193: the refusal texts come from the screen's catalogue, so a ru or a kk
+ *  administrator reads them in their own language. */
+function parsePackDocument(
+  raw: string,
+  t: SolutionPackUpdateMessages,
+): { ok: true; document: ParsedPackDocument } | { ok: false; error: string } {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch {
-    return { ok: false, error: 'Not valid JSON.' }
+    return { ok: false, error: t.launcherErrorNotJson }
   }
   if (typeof parsed !== 'object' || parsed === null) {
-    return { ok: false, error: 'Pack document must be a JSON object.' }
+    return { ok: false, error: t.launcherErrorNotObject }
   }
   const obj = parsed as Record<string, unknown>
   if (typeof obj.version !== 'string' || obj.version === '') {
-    return { ok: false, error: 'Pack document is missing "version".' }
+    return { ok: false, error: t.launcherErrorMissingVersion }
   }
   if (!Array.isArray(obj.definitions)) {
-    return { ok: false, error: 'Pack document is missing "definitions[]".' }
+    return { ok: false, error: t.launcherErrorMissingDefinitions }
   }
   return {
     ok: true,
@@ -72,6 +82,9 @@ export default function SolutionPackUpdateLauncherPage(): React.ReactElement {
   const access = useAccess()
   const isAllowed = access.can(P.ModulesManage)
   const navigate = useNavigate()
+
+  // T-5193: the texts of the screen in the UI language.
+  const t = useSolutionPackUpdateTexts()
 
   const [packId, setPackId] = useState('')
   const [documentText, setDocumentText] = useState('')
@@ -89,7 +102,7 @@ export default function SolutionPackUpdateLauncherPage(): React.ReactElement {
 
   const handleSubmit = async (): Promise<void> => {
     setSubmitError(null)
-    const parsed = parsePackDocument(documentText)
+    const parsed = parsePackDocument(documentText, t)
     if (!parsed.ok) {
       setSubmitError(parsed.error)
       return
@@ -131,18 +144,18 @@ export default function SolutionPackUpdateLauncherPage(): React.ReactElement {
 
       navigate(`/solution-packs/${encodeURIComponent(packId.trim())}/update-review`, { state })
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Failed to prepare the update review.')
+      setSubmitError(err instanceof Error ? err.message : t.launcherErrorFailed)
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <PageLayout title="Solution pack update">
+    <PageLayout title={t.launcherTitle}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', maxWidth: '720px' }}>
         <div>
           <label htmlFor="solution-pack-id-input" style={{ display: 'block', fontSize: '.85rem', marginBottom: '.25rem', color: 'var(--text-primary)' }}>
-            Pack id
+            {t.launcherPackId}
           </label>
           <input
             id="solution-pack-id-input"
@@ -161,7 +174,7 @@ export default function SolutionPackUpdateLauncherPage(): React.ReactElement {
         </div>
 
         <JsonEditor
-          label="Offered pack document"
+          label={t.launcherDocument}
           value={documentText}
           onChange={(value, isValid) => {
             setDocumentText(value)
@@ -185,7 +198,7 @@ export default function SolutionPackUpdateLauncherPage(): React.ReactElement {
             loading={submitting}
             onClick={() => { void handleSubmit() }}
           >
-            Review update
+            {t.launcherReview}
           </Button>
         </div>
       </div>

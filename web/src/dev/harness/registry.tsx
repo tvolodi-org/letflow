@@ -193,6 +193,7 @@ import { pageTypeColumnScreens } from './fixtures/pageTypeColumns'
 import { corePageTypeScreens } from './fixtures/corePageTypes'
 import { examPageTypeScreens } from './fixtures/examPageTypes'
 import { assetsPrintFallbackNoticeScreens } from './fixtures/assetsPrintFallbackNotice'
+import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -591,5 +592,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...shellFooterRoleScreens,
     ...stockEmptyPickersScreens,
     ...assetsPrintFallbackNoticeScreens,
+    ...entityListAndSolutionPackScreens,
   ].map(s => [s.name, s]),
 )

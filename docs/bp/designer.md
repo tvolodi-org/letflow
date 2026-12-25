@@ -194,7 +194,7 @@ An administrator plans a promotion of definitions from a source tenant, a second
 
 ## BP-DESIGNER-05 -- Install, update and override a solution pack
 
-A pack of definitions, entity types and forms is exported, installed, reviewed for an update (what changes, conflicts with the tenant's own overrides) and applied; an administrator keeps tenant overrides of pack parts as versions that are activated or retired.
+A pack of definitions, entity types and forms is exported, installed, reviewed for an update (what changes, conflicts with the tenant's own overrides) and applied; an administrator keeps tenant overrides of pack parts as versions that are activated or retired. The update screens are available in English, Russian and Kazakh; the words they share with the other screens come from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
@@ -262,7 +262,7 @@ A designer defines a record type with named, typed fields, activates it with a r
 
 ## BP-DESIGNER-07 -- Create, change, find and attach to records
 
-A user with record write creates, updates and deletes records of an active type; reads them through the query and aggregate routes, the list screen and reports; attaches files and reads the history of a record.
+A user with record write creates, updates and deletes records of an active type; reads them through the query and aggregate routes, the list screen and reports; attaches files and reads the history of a record. The list screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
