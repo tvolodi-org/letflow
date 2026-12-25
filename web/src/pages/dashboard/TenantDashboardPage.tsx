@@ -11,6 +11,7 @@ import { useInstalledModules } from '@/hooks/useInstalledModules'
 import { getHomePanels } from '@/modules/registry'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { ModulesFirstLoginHint } from './ModulesFirstLoginHint'
+import { FirstStepsChecklist } from './FirstStepsChecklist'
 import { dashboardMessages } from './dashboardMessages'
 import { definitionLabel } from './definitionLabels'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
@@ -96,6 +97,8 @@ export default function TenantDashboardPage(): JSX.Element {
           {t.tenantUnknown}
         </div>
       )}
+
+      <FirstStepsChecklist />
 
       {homePanels.length > 0 && (
         <div data-testid="tenant-dashboard-home-panels" style={{ marginBottom: '1.5rem' }}>

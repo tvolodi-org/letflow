@@ -4,6 +4,7 @@ import { buildNavTree, type NavGroupRecord, type NavTreeNode } from '../NavTree'
 import { countNavItems, narrowNavTree } from '../navSearch'
 import type { NavItem } from '../navVisibility'
 import { P } from '@/auth/access'
+import { NAV_ITEMS, tenantAdminGroupRecords } from '../AppShell'
 
 const item = (label: string, parent?: string, order = 0): NavItem => ({ to: `/${label}`, label, group: 'work', permission: P.TasksRead, parent, order })
 const groups: NavGroupRecord[] = [
@@ -67,5 +68,16 @@ describe('narrowNavTree', () => {
   it('counts the links, not the groups', () => {
     expect(countNavItems(tree)).toBe(5)
     expect(countNavItems(narrowNavTree(tree, 'склад', (i) => i.label))).toBe(4)
+  })
+
+  // REQ-945: the groups of the section Company administration are groups of the tree too.
+  it('REQ-945 a match on the name of a group keeps the whole group', () => {
+    const routes = ['/admin/users', '/admin/groups', '/admin/tokens', '/webhooks']
+    const admin = buildNavTree(NAV_ITEMS.filter((n) => routes.includes(n.to)), tenantAdminGroupRecords('ru'))
+    const drawAdmin = (text: string) => draw(narrowNavTree(admin, text, (i) => i.label))
+    // The name of the group keeps the whole group.
+    expect(drawAdmin('люди')).toBe('Люди и доступ[Users, Groups]')
+    // A match on an item keeps the item under its group.
+    expect(drawAdmin('tokens')).toBe('Интеграции[Tokens]')
   })
 })
