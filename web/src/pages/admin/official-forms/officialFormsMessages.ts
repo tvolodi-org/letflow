@@ -45,6 +45,17 @@ const UI: Record<string, Triple> = {
   'officialForms.state.standard': ['Standard', 'Стандартная', 'Стандартты'],
   'officialForms.state.own': ['Own template {versions}', 'Свой шаблон {versions}', 'Өз үлгісі {versions}'],
   'officialForms.state.draft': ['Draft v{n}', 'Черновик v{n}', 'Жоба v{n}'],
+  // The standard the current copy was made from (REQ-944). The kk wording is a machine draft.
+  'officialForms.standard.changed': [
+    'The standard changed since your copy.',
+    'Стандарт изменился с момента создания вашей копии.',
+    'Көшірмеңізден кейін стандарт өзгерді.',
+  ],
+  'officialForms.standard.unknown': [
+    'The standard of this copy is not known.',
+    'Стандарт этой копии неизвестен.',
+    'Бұл көшірменің стандарты белгісіз.',
+  ],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
