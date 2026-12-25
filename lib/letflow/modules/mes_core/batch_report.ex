@@ -16,7 +16,8 @@ defmodule Letflow.Modules.MesCore.BatchReport do
   Content that is NOT in the report yet: consumed and produced stock lines (M4 postings, not joined here) and
   the e-signature identity proofing (a GMP-like signature object only, see MES M9).
 
-  Read only, no permission and no route yet.
+  Read only. The route is `GET /batches/:batch_id/report` of `Letflow.Modules.MesCore.Router`, behind the
+  permission `MesBatchReportRead` (REQ-933).
   """
 
   alias Letflow.Modules.MesCore.Recipes
