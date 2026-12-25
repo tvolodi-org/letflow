@@ -31,9 +31,14 @@ defmodule Letflow.Modules.MesCore.Router do
   | `GET /trace/backward/:lot_id` | `MesTraceRead` and `StockRead` | `Trace.backward/3` | 200 `lot`, `chain` |
   | `GET /trace/forward/:lot_id` | `MesTraceRead` and `StockRead` | `Trace.forward/3` | 200 `lot`, `movements` |
   | `GET /batches/:batch_id/report` | `MesBatchReportRead` | `BatchReport.read/2` | 200 the report map |
+  | `GET /batches/:batch_id/report/print[?lang=ru\|kk\|en&format=pdf\|docx]` (M8b2, REQ-934) | `MesBatchReportRead` | `BatchReport.read/2`, `FormBatchReport.data/2`, `FormPrint.build/5 (tenant:)` | 200 `application/pdf` (or `.docx`) |
 
   Batch report (M8): no body, no Idempotency-Key, no write; query parameters are ignored. An unknown,
   malformed or foreign batch is the uniform 404.
+
+  Batch report print (M8b2): `lang` default `ru`, `format` default `pdf`; no body, no Idempotency-Key, no write;
+  the tenant comes from the token only. An unknown, malformed or foreign batch is the uniform 404. 422:
+  `invalid_lang`, `invalid_format`, `print_unsupported_character`, `form_template_outdated`.
 
   Trace (M7): a read of the stock ledger through `Letflow.Ledger.authorize/3` (the caller needs `StockRead`
   too; a refusal of that authorization is the uniform 404, as the stock reads answer). No body, no
@@ -88,8 +93,10 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Api.Error
   alias Letflow.Api.ModuleGuard
   alias Letflow.Api.Response
+  alias Letflow.Documents.FormPrint
   alias Letflow.Modules.MesCore.BatchMovements
   alias Letflow.Modules.MesCore.BatchReport
+  alias Letflow.Modules.MesCore.FormBatchReport
   alias Letflow.Modules.MesCore.Qc
   alias Letflow.Modules.MesCore.Recipes
   alias Letflow.Modules.MesCore.Trace
@@ -336,6 +343,40 @@ defmodule Letflow.Modules.MesCore.Router do
     end
   end
 
+  authz_get "/batches/:batch_id/report/print", :MesBatchReportRead do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, format} <- print_format(query["format"]),
+         {:ok, report} <- BatchReport.read(prefix!(conn), conn.params["batch_id"]) do
+      case FormPrint.build(
+             FormBatchReport.form(),
+             FormBatchReport.data(report, lang),
+             Atom.to_string(lang),
+             format,
+             tenant: prefix!(conn)
+           ) do
+        {:ok, bin} ->
+          send_print(conn, bin, format, report)
+
+        {:error, :unsupported_glyph} ->
+          RouterKit.unprocessable(conn, "print_unsupported_character", %{})
+
+        {:error, :lang_not_supported} ->
+          RouterKit.unprocessable(conn, "invalid_lang", %{})
+
+        {:error, :form_template_unavailable} ->
+          RouterKit.unprocessable(conn, "form_template_outdated", %{})
+
+        {:error, _} ->
+          Response.internal_error(conn)
+      end
+    else
+      {:invalid, reason} -> RouterKit.unprocessable(conn, reason, %{})
+      {:error, _} -> Response.not_found(conn)
+    end
+  end
+
   authz_get "/trace/backward/:lot_id", :MesTraceRead do
     trace(conn, &Trace.backward/3)
   end
@@ -349,6 +390,39 @@ defmodule Letflow.Modules.MesCore.Router do
   # -- request plumbing ----------------------------------------------------------------------------
 
   defp prefix!(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
+
+  defp print_lang(nil), do: {:ok, :ru}
+  defp print_lang("ru"), do: {:ok, :ru}
+  defp print_lang("kk"), do: {:ok, :kk}
+  defp print_lang("en"), do: {:ok, :en}
+  defp print_lang(_), do: {:invalid, "invalid_lang"}
+
+  defp print_format(nil), do: {:ok, :pdf}
+  defp print_format("pdf"), do: {:ok, :pdf}
+  defp print_format("docx"), do: {:ok, :docx}
+  defp print_format(_), do: {:invalid, "invalid_format"}
+
+  defp send_print(conn, bin, format, report) do
+    {type, ext} =
+      case format do
+        :pdf ->
+          {"application/pdf", "pdf"}
+
+        :docx ->
+          {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"}
+      end
+
+    name =
+      "batch-report-" <>
+        Regex.replace(~r/[^A-Za-z0-9._-]/, to_string(get_in(report, ["batch", "batch_no"])), "_") <>
+        "." <> ext
+
+    conn
+    |> Plug.Conn.put_resp_content_type(type, nil)
+    |> Plug.Conn.put_resp_header("content-disposition", ~s(attachment; filename="#{name}"))
+    |> Plug.Conn.put_resp_header("cache-control", "no-store")
+    |> Plug.Conn.send_resp(200, bin)
+  end
 
   # The ledger read authorization decides first; its refusal and an unknown lot are the same 404.
   defp trace(conn, fun) do
