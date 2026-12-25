@@ -80,8 +80,12 @@ describe('org harness screens', () => {
     expect(empty.querySelector('a')?.getAttribute('href')).toBe('/admin/org/legal-entities')
     cleanup()
     renderHarness('org-employees-empty-refs', '?state=empty')
-    const empties = await screen.findAllByTestId('select-empty-state')
-    const texts = empties.map((e) => e.textContent ?? '').join(' ')
+    // the picker of the user waits for its own list: the three empty states come one by one
+    await waitFor(() => expect(screen.getAllByTestId('select-empty-state')).toHaveLength(3))
+    const texts = screen
+      .getAllByTestId('select-empty-state')
+      .map((e) => e.textContent ?? '')
+      .join(' ')
     expect(texts).toContain('An employee belongs to an org unit.')
     expect(texts).toContain('A position is optional.')
     expect(texts).toContain('There is no user to link.')

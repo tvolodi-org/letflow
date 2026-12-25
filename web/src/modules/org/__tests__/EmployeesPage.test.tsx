@@ -37,6 +37,15 @@ const pick = (name: string) => fireEvent.click(within(screen.getByRole('tree')).
 const dlg = () => within(screen.getByTestId('org-transfer'))
 const row = (code: string) => screen.getByText(`Emp ${code}`).closest('.lf-tree__row') as HTMLElement
 
+/** The empty state whose text names the given words: the pickers draw them one by one, as their own
+ *  lists come (a picker waits for its list before it says that a record is missing). */
+const emptyWith = async (words: string): Promise<HTMLElement> => {
+  await waitFor(() =>
+    expect(screen.getAllByTestId('select-empty-state').some((e) => e.textContent?.includes(words))).toBe(true),
+  )
+  return screen.getAllByTestId('select-empty-state').find((e) => e.textContent?.includes(words)) as HTMLElement
+}
+
 beforeEach(() => {
   clientMock.post.mockReset()
   clientMock.patch.mockReset()
@@ -162,7 +171,9 @@ describe('REQ-959 empty pickers of the unit, the position and the user', () => {
     fakeServer(clientMock, { org_unit: [], org_position: [], org_employee: [] })
     renderOrg(PATH, withAllAtoms)
     fireEvent.click(await screen.findByTestId('org-empty-create'))
-    const empties = await screen.findAllByTestId('select-empty-state')
+    // the picker of the user waits for its own list: the three empty states come one by one
+    await waitFor(() => expect(screen.getAllByTestId('select-empty-state')).toHaveLength(3))
+    const empties = screen.getAllByTestId('select-empty-state')
     const texts = empties.map((e) => e.textContent ?? '')
     expect(texts.join(' ')).toContain('There is no active org unit to choose.')
     expect(texts.join(' ')).toContain('An employee belongs to an org unit.')
@@ -197,10 +208,8 @@ describe('REQ-959 empty pickers of the unit, the position and the user', () => {
     fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
     await waitFor(() => expect(screen.getByTestId('org-save')).not.toBeDisabled())
     // the unit has no position: the empty picker says it and links to the screen that creates it
-    const empties = await screen.findAllByTestId('select-empty-state')
-    const empty = empties.find((e) => e.textContent?.includes('There is no position in this org unit yet.'))
-    expect(empty).toBeDefined()
-    expect(within(empty as HTMLElement).getByRole('link', { name: 'Create a position' })).toHaveAttribute(
+    const empty = await emptyWith('There is no position in this org unit yet.')
+    expect(within(empty).getByRole('link', { name: 'Create a position' })).toHaveAttribute(
       'href',
       '/admin/org/positions',
     )
@@ -212,14 +221,15 @@ describe('REQ-959 empty pickers of the unit, the position and the user', () => {
     // OrgEmployeesWrite only: no org unit, no users
     renderOrg(PATH, withEmployeesAtom)
     fireEvent.click(await screen.findByTestId('org-empty-create'))
-    const empties = await screen.findAllByTestId('select-empty-state')
-    const unit = empties.find((e) => e.textContent?.includes('An employee belongs to an org unit.'))
-    expect(within(unit as HTMLElement).queryByRole('link')).not.toBeInTheDocument()
-    const user = empties.find((e) => e.textContent?.includes('There is no user to link.'))
-    expect(user).toBeUndefined()
+    const unit = await emptyWith('An employee belongs to an org unit.')
+    expect(within(unit).queryByRole('link')).not.toBeInTheDocument()
+    // the user picker is not drawn at all for a person who may not read the users
+    expect(
+      screen.getAllByTestId('select-empty-state').some((e) => e.textContent?.includes('There is no user to link.')),
+    ).toBe(false)
     // the position is created with OrgEmployeesWrite: the link is there
-    const position = empties.find((e) => e.textContent?.includes('A position is optional.'))
-    expect(within(position as HTMLElement).getByRole('link', { name: 'Create a position' })).toHaveAttribute(
+    const position = await emptyWith('A position is optional.')
+    expect(within(position).getByRole('link', { name: 'Create a position' })).toHaveAttribute(
       'href',
       '/admin/org/positions',
     )

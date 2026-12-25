@@ -3,8 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { fakeServer, queryBodies, rec, renderOrg, withoutAtom, writeCalls } from './orgTestKit'
+import { fakeServer, queryBodies, rec, renderOrg, renderOrgPage, withoutAtom, writeCalls } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
+import SitesPage from '../SitesPage'
 
 expect.extend(jestDomMatchers)
 
@@ -92,7 +93,9 @@ describe('REQ-959 empty picker of the company', () => {
   it('the link is drawn only for a person who may create a legal company', async () => {
     // the only legal company of the tenant is retired: the picker has nothing to choose
     fakeServer(clientMock, { org_site: [SITE], org_legal_entity: [OLD_COMPANY] })
-    renderOrg('/admin/org/sites', withoutAtom)
+    // the guard of the route of the screen needs the atom that gates the link, so the case reads the
+    // screen itself and opens the read-only detail of the site
+    renderOrgPage(<SitesPage />, withoutAtom)
     fireEvent.click(await screen.findByText('Main site'))
     const empty = await screen.findByTestId('select-empty-state')
     // the text does not change with the role
