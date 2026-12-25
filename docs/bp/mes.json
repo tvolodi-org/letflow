@@ -361,7 +361,7 @@
     "id": "BP-MES-08",
     "area": "mes",
     "title": "Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8)",
-    "description": "A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran under, every QC sample with its result lines and decision, and every deviation with its signatures. Practice: 21 CFR 211.188 and 211.192 production record review, ISO 9001 clause 7.5 documented information, ISA-88 batch report. Customization points: the layout and the company header are the print form definition (not built yet); the meaning texts and deviation classes are the tenant's own. Consumed and produced stock lines are not in the report yet (MES-M4 postings are not joined). The read route and the permission MesBatchReportRead exist (BP-MES-18); no print form yet.",
+    "description": "A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran under, every QC sample with its result lines and decision, and every deviation with its signatures. Practice: 21 CFR 211.188 and 211.192 production record review, ISO 9001 clause 7.5 documented information, ISA-88 batch report. Customization points: the layout and the company header are the print form definition (built, BP-MES-19); the meaning texts and deviation classes are the tenant's own. Consumed and produced stock lines are not in the report yet (MES-M4 postings are not joined). The read route and the permission MesBatchReportRead exist (BP-MES-18); the print form and print route exist (BP-MES-19).",
     "actors": [
       {
         "role": "QA releaser",
@@ -402,8 +402,8 @@
     ],
     "scenario": null,
     "status": "partial",
-    "partial_reason": "Not scripted and not printed: the report has a read route but no screen or print form; covered by test/letflow/modules/mes_core/batch_report_test.exs and test/letflow/modules/mes_core/batch_report_routes_test.exs.",
-    "gap": "OPEN PARTS: (1) no print layout and no print route: a print form in the official registry (priv/print_forms) needs a fingerprint and key rules that only the official MinFin forms carry, so the renderer is a separate decision; (2) the page is en/ru/kk in the backlog row, but the print engine supports ru and kk only; (3) consumed and produced stock lines (MES-M4) are not in the report; (4) no screen (the permission MesBatchReportRead and the read route exist, BP-MES-18)."
+    "partial_reason": "Not scripted: the report has a read route (BP-MES-18) and a print route (BP-MES-19) but no screen and no stock lines; covered by test/letflow/modules/mes_core/batch_report_test.exs, batch_report_routes_test.exs and batch_report_print_routes_test.exs.",
+    "gap": "OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1)-(4) of the earlier gap (print layout, print route, languages, read route) are closed except the stock lines."
   },
   {
     "id": "BP-MES-09",
@@ -1250,6 +1250,66 @@
     "code_refs": [
       "lib/letflow/modules/mes_core/router.ex",
       "lib/letflow/modules/mes_core/batch_report.ex"
+    ]
+  },
+  {
+    "id": "BP-MES-19",
+    "area": "mes",
+    "title": "Print the batch report as one document (MES-M8 part 2)",
+    "description": "A QA releaser or an auditor prints the executed batch record over one route of mes_core on the platform print engine (FormPrint) and the shipped form mes_batch_report. The mapper FormBatchReport.data/2 is pure; an empty QC or deviation section prints as an empty table, never as a pass word. ru, kk and en; the kk wording is a machine draft and carries the draft notice. Status: implemented (REQ-934).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "MesBatchReportRead (no new permission; no role_grants)"
+      }
+    ],
+    "preconditions": [
+      "mes_core 0.14.0 is installed",
+      "a batch record exists on a work order"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "priv/print_forms/mes_batch_report.json"
+        ],
+        "functions": [
+          "MesCore.BatchReport.read/2",
+          "MesCore.FormBatchReport.data/2"
+        ],
+        "route": "GET /api/v1/modules/mes_core/batches/:batch_id/report/print",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex",
+          "lib/letflow/modules/mes_core/form_batch_report.ex",
+          "priv/print_forms/mes_batch_report.json",
+          "test/letflow/modules/mes_core/form_batch_report_test.exs",
+          "test/letflow/modules/mes_core/batch_report_print_routes_test.exs"
+        ],
+        "result": "200 application/pdf (or docx) of the report; lang ru|kk|en default ru, format pdf|docx default pdf; no body, no write, no Idempotency-Key"
+      }
+    ],
+    "inputs": [
+      "batch record id (path); query lang and format"
+    ],
+    "outputs": [
+      "PDF or DOCX of the batch report"
+    ],
+    "refusals": [
+      "unknown, foreign or malformed batch: uniform 404",
+      "422 invalid_lang, invalid_format, print_unsupported_character, form_template_outdated",
+      "STOREKEEPER, TENANT_AUDITOR and a token without MesBatchReportRead: 403",
+      "no credential: 401"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "partial_reason": "",
+    "requirement": "REQ-934",
+    "note": "",
+    "gap": "The consumed and produced stock lines are not printed; the e-signature is not built (plan section 13 item 3); kk is a machine draft; no screen or menu entry.",
+    "code_refs": [
+      "lib/letflow/modules/mes_core/router.ex",
+      "lib/letflow/modules/mes_core/form_batch_report.ex",
+      "priv/print_forms/mes_batch_report.json"
     ]
   }
 ]
