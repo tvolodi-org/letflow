@@ -49,8 +49,8 @@ const access = (permissions: string[]) => ({
   status: 'ready' as const,
   info: { roles: [], platform_tenant: false, permissions },
 })
-const ADMIN = access(['OrgStructureWrite', 'OrgEmployeesWrite', 'LocationsWrite', 'EntitiesRecordsImport', 'CatalogLotsWrite', 'StockRead', 'StockPost'])
-const STOREKEEPER = access(['StockRead', 'StockPost'])
+const FULL_ACCESS = access(['OrgStructureWrite', 'OrgEmployeesWrite', 'LocationsWrite', 'EntitiesRecordsImport', 'CatalogLotsWrite', 'StockRead', 'StockPost'])
+const STOCK_ONLY = access(['StockRead', 'StockPost'])
 
 const screen = (name: string, state: ReturnType<typeof access>, fixtureRoutes = routes): HarnessScreen => ({
   name,
@@ -69,7 +69,7 @@ const screen = (name: string, state: ReturnType<typeof access>, fixtureRoutes = 
 })
 
 export const firstStepsScreens: HarnessScreen[] = [
-  screen('first-steps-checklist', ADMIN),
-  screen('first-steps-checklist-storekeeper', STOREKEEPER),
-  screen('first-steps-checklist-unknown', ADMIN, failingRoutes),
+  screen('first-steps-checklist', FULL_ACCESS),
+  screen('first-steps-checklist-stock-only', STOCK_ONLY),
+  screen('first-steps-checklist-unknown', FULL_ACCESS, failingRoutes),
 ]
