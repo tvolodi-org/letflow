@@ -45,7 +45,8 @@ function tpl(n: number, over: Partial<OfficialFormTemplateMeta>): OfficialFormTe
   return {
     id: ID(n), form: 'z1', locale: 'ru', version_no: n, status: 'retired', byte_size: 100, sha256: 'a'.repeat(64),
     rollback_of: null, created_by: null, activated_by: null, activated_at: null, retired_at: null, reason_code: null,
-    inserted_at: '2026-11-01T09:00:00Z', updated_at: '2026-11-01T09:00:00Z', ...over,
+    inserted_at: '2026-11-01T09:00:00Z', updated_at: '2026-11-01T09:00:00Z',
+    standard_version: 'a'.repeat(64), standard_outdated: false, ...over,
   }
 }
 const FIELDS = {
@@ -496,5 +497,66 @@ describe('W-5 the month sheet has no template action (T-4415)', () => {
     expect(screen.getByTestId('official-forms-notice')).toHaveTextContent(m['officialForms.notice.platformRenderedShort'])
     expect(screen.queryByTestId('official-forms-starter')).toBeNull()
     expect(screen.queryByTestId('official-forms-upload-toggle')).toBeNull()
+  })
+})
+
+// REQ-944 (T-5163): the line of the standard of the current copy, in the state column of the list.
+describe('P1 the line of the standard (REQ-944)', () => {
+  it('says the changed line for an outdated copy, the unknown line for an unknown one, and nothing for a current one', async () => {
+    rows = [
+      tpl(1, { form: 'da1', locale: 'default', status: 'active', standard_version: 'b'.repeat(64), standard_outdated: true }),
+      tpl(2, { form: 'da2', locale: 'default', status: 'active', standard_version: 'unknown' }),
+      tpl(3, { form: 'da3', locale: 'default', status: 'active' }),
+      // A form whose copies are all retired has no current copy: the screen says nothing about a standard.
+      tpl(4, { form: 'da4', locale: 'default', status: 'retired', standard_version: 'b'.repeat(64), standard_outdated: true }),
+      // A form the platform prints itself has no copy either.
+      tpl(5, { form: 'hr_timesheet', locale: 'default', status: 'active', standard_version: 'b'.repeat(64), standard_outdated: true }),
+    ]
+    render({ locale: 'en' })
+    const list = (await screen.findAllByRole('table'))[0]
+    await waitFor(() => expect(within(list).getByTestId('official-form-standard-changed-da1')).toBeInTheDocument())
+    expect(within(list).getByTestId('official-form-standard-changed-da1')).toHaveTextContent('The standard changed since your copy.')
+    expect(within(list).getByTestId('official-form-standard-unknown-da2')).toHaveTextContent('The standard of this copy is not known.')
+    expect(within(list).queryByTestId('official-form-standard-changed-da3')).toBeNull()
+    expect(within(list).queryByTestId('official-form-standard-unknown-da3')).toBeNull()
+    expect(within(list).queryByTestId('official-form-standard-changed-da4')).toBeNull()
+    expect(within(list).queryByTestId('official-form-standard-unknown-da4')).toBeNull()
+    expect(within(list).queryByTestId('official-form-standard-changed-hr_timesheet')).toBeNull()
+    expect(within(list).queryByTestId('official-form-standard-unknown-hr_timesheet')).toBeNull()
+  })
+})
+
+describe('P2 a retired row keeps its flag to itself (REQ-944)', () => {
+  it('shows no line when the current copy of the form is up to date', async () => {
+    rows = [
+      tpl(1, { form: 'da1', locale: 'default', status: 'retired', standard_version: 'b'.repeat(64), standard_outdated: true }),
+      tpl(2, { form: 'da1', locale: 'default', status: 'active', version_no: 2 }),
+    ]
+    render({ locale: 'en' })
+    const list = (await screen.findAllByRole('table'))[0]
+    await waitFor(() => expect(within(list).getByText('Own template v2')).toBeInTheDocument())
+    expect(within(list).queryByTestId('official-form-standard-changed-da1')).toBeNull()
+    expect(within(list).queryByTestId('official-form-standard-unknown-da1')).toBeNull()
+  })
+})
+
+describe('P3 the texts of the lines (REQ-944)', () => {
+  it.each(['en', 'ru', 'kk'] as const)('says the line in %s', async (locale) => {
+    rows = [
+      tpl(1, { form: 'da1', locale: 'default', status: 'active', standard_version: 'b'.repeat(64), standard_outdated: true }),
+      tpl(2, { form: 'da2', locale: 'default', status: 'active', standard_version: 'unknown' }),
+    ]
+    render({ locale })
+    const list = (await screen.findAllByRole('table'))[0]
+    const m = officialFormsMessages[locale]
+    await waitFor(() =>
+      expect(within(list).getByTestId('official-form-standard-changed-da1')).toHaveTextContent(m['officialForms.standard.changed']),
+    )
+    expect(within(list).getByTestId('official-form-standard-unknown-da2')).toHaveTextContent(m['officialForms.standard.unknown'])
+  })
+
+  it('the Kazakh text is not the Russian one', () => {
+    expect(officialFormsMessages.kk['officialForms.standard.changed']).not.toBe(officialFormsMessages.ru['officialForms.standard.changed'])
+    expect(officialFormsMessages.kk['officialForms.standard.unknown']).not.toBe(officialFormsMessages.ru['officialForms.standard.unknown'])
   })
 })
