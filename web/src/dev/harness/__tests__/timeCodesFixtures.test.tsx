@@ -4,9 +4,12 @@
  * `time-codes-shell` is the real shell around the real screen: the entry of the screen is in the
  * navigation of the shell there (the other screens of the file render the page alone, so the menu is
  * not visible in them).
+ *
+ * REQ-945: the entries of Company administration sit in branches now, and a closed branch draws no
+ * links. The branch of the screen is opened before its entry is read.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HarnessPage } from '../HarnessPage'
 import { HARNESS_SCREENS } from '../registry'
@@ -43,6 +46,8 @@ describe('the harness screens of the time codes', () => {
 
   it('the screen of the shell shows the entry of the screen in the navigation of the shell', async () => {
     renderHarness('time-codes-shell')
+    // REQ-945: the entry sits in the branch Reference data, so the branch is open first.
+    fireEvent.click(await screen.findByRole('button', { name: 'Reference data' }, SHELL_WAIT))
     const entry = await screen.findByRole('link', { name: 'Time codes' }, SHELL_WAIT)
     expect(entry.getAttribute('href')).toBe('/admin/time-codes')
   }, TEST_TIMEOUT)
@@ -55,6 +60,8 @@ describe('the harness screens of the time codes', () => {
 
   it('the entry of the screen is in the navigation in Russian too', async () => {
     renderHarness('time-codes-shell', '?lang=ru')
+    // REQ-945: the branch of the screen is open first; its name is the word of the group in this language.
+    fireEvent.click(await screen.findByRole('button', { name: 'Справочные данные' }, SHELL_WAIT))
     const entry = await screen.findByRole('link', { name: 'Коды времени' }, SHELL_WAIT)
     expect(entry.getAttribute('href')).toBe('/admin/time-codes')
   }, TEST_TIMEOUT)

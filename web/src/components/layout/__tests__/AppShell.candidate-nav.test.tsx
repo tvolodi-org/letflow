@@ -16,7 +16,7 @@
  *      now sees "Exams" too: the old hand-copied role list excluded it.)
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import type { UserSession } from '@/types/api'
@@ -106,6 +106,18 @@ async function renderAppShellAs(fixture: AccessFixtureName) {
   )
 }
 
+/** REQ-945: the entries of Company administration sit in branches of the menu, and a closed branch draws no link.
+ *  Open every branch before reading the links (the pattern of AppShell.access.test.tsx::openBranches). */
+function openBranches(): void {
+  for (;;) {
+    const nav = screen.queryByRole('navigation', { name: 'Main' })
+    if (nav == null) return
+    const closed = nav.querySelector('.lf-sidenav__branch[aria-expanded="false"]')
+    if (closed == null) return
+    fireEvent.click(closed)
+  }
+}
+
 describe('ISS-0728 — candidate Exams nav entry (module-driven after REQ-412)', () => {
   it('candidate sees the "Exams" nav entry, linking to /exam', async () => {
     await renderAppShellAs('candidate')
@@ -116,6 +128,9 @@ describe('ISS-0728 — candidate Exams nav entry (module-driven after REQ-412)',
   it('candidate does NOT see any admin nav entry', async () => {
     await renderAppShellAs('candidate')
     await waitFor(() => expect(screen.getByText('Exams')).toBeInTheDocument())
+    // REQ-945: a closed branch draws no link, so every branch is open before the reads below: an entry of a group
+    // that this role must not see would otherwise hide in a closed branch and the reads would pass either way.
+    openBranches()
     expect(screen.queryByText('Instances')).not.toBeInTheDocument()
     expect(screen.queryByText('My Tasks')).not.toBeInTheDocument()
     expect(screen.queryByText('Business processes')).not.toBeInTheDocument()
@@ -123,6 +138,10 @@ describe('ISS-0728 — candidate Exams nav entry (module-driven after REQ-412)',
     expect(screen.queryByText('Webhooks')).not.toBeInTheDocument()
     expect(screen.queryByText('Users')).not.toBeInTheDocument()
     expect(screen.queryByText('Question Bank')).not.toBeInTheDocument()
+    // The groups of Company administration draw no branch either: a wrong grant of the entries of a group draws the
+    // branch of that group, and the branch is what the reads above would have to see through.
+    expect(screen.queryByRole('button', { name: 'People and access' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Integrations' })).not.toBeInTheDocument()
   })
 
   it('platform admin (holds :ExamSessionStart) sees "Exams"', async () => {
