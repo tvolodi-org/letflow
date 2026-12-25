@@ -217,7 +217,7 @@ The tenant administrator says which places an org unit works at, so that a unit'
 
 ## BP-MASTER-06 -- Load the catalog (units, items, counterparties) from a file
 
-Items, units of measure and counterparties are not typed in on a screen: the tenant administrator loads them from a CSV or Excel file with the generic import (one row per record, an external reference for each), as a trial run first and then for real. A row that names an unknown unit or place is refused and writes nothing; re-loading the file updates the same records. The Items screen then shows the result, read only.
+Items, units of measure and counterparties are not typed in on a screen: the tenant administrator loads them from a CSV or Excel file with the generic import (one row per record, an external reference for each), as a trial run first and then for real. A row that names an unknown unit or place is refused and writes nothing; re-loading the file updates the same records. The Items screen then shows the result, read only, and it links to the import from its header and from its empty list.
 
 **Actors and their permissions.**
 
