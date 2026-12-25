@@ -17,6 +17,7 @@ import { assetsModuleDefinition } from './assets/index'
 import { maintenanceModuleDefinition } from './maintenance/index'
 import { procurementModuleDefinition } from './procurement/index'
 import { hrModuleDefinition } from './hr/index'
+import { mesCoreModuleDefinition } from './mes_core/index'
 import { hrRecordPanels } from './hr/recordPanels'
 import HrOpenProcessesPanel from './hr/hrOpenProcessesPanel'
 import { HR_ACCESS } from './hr/hrPermissions'
@@ -58,6 +59,7 @@ export const REGISTERED_MODULES: ModuleDefinition[] = [
   maintenanceModuleDefinition,
   procurementModuleDefinition,
   hrModuleDefinition,
+  mesCoreModuleDefinition,
 ]
 
 /** The panels that one module contributes to the record of another module (T-4411, the owner rule of
