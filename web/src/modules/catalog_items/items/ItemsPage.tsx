@@ -11,7 +11,7 @@
  *  Read only: no write route exists for catalog_item (the generic entity routes answer 403 entity_type_managed and
  *  a new route needs a module manifest change), so the details head shows a view-only line and no Edit / Retire
  *  button. Wiring an edit form waits for the backend routes. */
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Link, useSearchParams } from 'react-router-dom'
 import { P, useAccess } from '@/auth/access'
@@ -24,14 +24,18 @@ import { ListDetail } from '@/components/ui/listDetail'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Field } from '@/components/ui/Field'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { PaginationControls } from '@/components/ui/PaginationControls'
+import { useToast } from '@/hooks/useToast'
 import { useReferenceLabels } from '@/lib/references'
 import { DELETED_FALSE } from '../catalogItems.api'
 import { CatalogItemsIntlProvider } from '../CatalogItemsIntlProvider'
 import { CatalogItemsBoundary, useLotRows } from '../CatalogItemsShell'
 import { CATALOG_ITEM } from '../catalogItemsModel'
+import { CATALOG_ITEMS_WRITE } from '../catalogItemsPermissions'
+import { ItemCreateForm } from './ItemCreateForm'
 import { ItemBlank, ItemDetails, ItemDetailsSkeleton, ItemNotFound } from './ItemDetails'
 import {
   ITEMS_PAGE_SIZE, TRACKING_POLICIES, filterItems, pageOf, sortItems, toItemRow,
@@ -40,6 +44,10 @@ import {
 
 const ITEM_PARAM = 'item'
 const FILTERS = [DELETED_FALSE]
+/** The pickers of the create form read the ACTIVE units and places (REQ-963). */
+const ACTIVE_FILTERS = [DELETED_FALSE, { field: 'active', op: 'eq' as const, value: true }]
+/** The query parameter that opens the create form (the header button and the form share it). */
+const NEW_PARAM = 'new'
 /** Layout screen id: splitter and column widths are remembered under it (ui.layout). */
 const ITEMS_SCREEN = 'stock.registry.items'
 /** The widths of the columns of the list (percent, and the smallest width in px). The last column is the
@@ -70,6 +78,12 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
   // `initialItemId` opens one item before the user has picked any (the screen harness); the URL wins afterwards
   const [initial, setInitial] = useState(initialItemId ?? null)
   const selectedId = params.get(ITEM_PARAM) ?? initial
+  const mayCreate = can(CATALOG_ITEMS_WRITE)
+  const creating = params.get(NEW_PARAM) === '1' && mayCreate
+  const toast = useToast()
+  const [formDirty, setFormDirty] = useState(false)
+  const [askDiscard, setAskDiscard] = useState(false)
+  const onDirtyChange = useCallback((d: boolean) => setFormDirty(d), [])
 
   const [q, setQ] = useState(initialSearch ?? '')
   const [tracking, setTracking] = useState<TrackingPolicy | ''>(initialTracking ?? '')
@@ -89,6 +103,8 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
     enabled: () => (tableRef.current?.closest('.lf-reg')?.clientWidth ?? 0) > 900,
   })
   const query = useLotRows(CATALOG_ITEM, 'items', FILTERS, { sortField: 'code' })
+  const units = useLotRows('catalog_uom', 'uom-active', ACTIVE_FILTERS, { sortField: 'code', enabled: creating })
+  const places = useLotRows('location_node', 'place-active', ACTIVE_FILTERS, { sortField: 'code', enabled: creating })
   const all = useMemo(() => (query.data ?? []).map(toItemRow), [query.data])
   const filtered = useMemo(() => filterItems(all, { q, tracking, showRetired }), [all, q, tracking, showRetired])
   const sorted = useMemo(() => sortItems(filtered, sortKey, sortDir), [filtered, sortKey, sortDir])
@@ -106,7 +122,21 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
     const next = new URLSearchParams(params)
     if (id) next.set(ITEM_PARAM, id)
     else next.delete(ITEM_PARAM)
+    next.delete(NEW_PARAM)
     setParams(next)
+  }
+
+  /** Cancel, the close button, Escape and the back button of the narrow layout: a clean form closes at once,
+   *  a form with an unsaved change asks first (the shared ConfirmDialog). */
+  function closePane() {
+    if (creating && formDirty) setAskDiscard(true)
+    else open(null)
+  }
+
+  function onCreated(id: string | null, message: string) {
+    toast.success(message)
+    setFormDirty(false)
+    open(id)
   }
 
   function sortBy(key: string) {
@@ -155,7 +185,7 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
 
   const hasFilter = q.trim() !== '' || tracking !== ''
   const selected = selectedId ? all.find((r) => r.id === selectedId) : undefined
-  const detailOpen = selectedId !== null
+  const detailOpen = selectedId !== null || creating
 
   const chips = tracking
     ? [{ id: 'tracking', label: `${t('filterTracking')}: ${t(`tracking.${tracking}`)}` }]
@@ -243,13 +273,34 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
 
   let details
   if (!detailOpen) details = null
-  else if (query.isPending) details = <ItemDetailsSkeleton />
+  else if (creating) {
+    details = (
+      <ItemCreateForm
+        units={units.data ?? []}
+        places={places.data ?? []}
+        onSaved={onCreated}
+        onClose={closePane}
+        onDirtyChange={onDirtyChange}
+      />
+    )
+  } else if (query.isPending) details = <ItemDetailsSkeleton />
   else if (!selected) details = <ItemNotFound />
   else details = <ItemDetails key={selected.id} item={selected} initialCodesDialog={initialCodesDialog} onCodesDialogChange={setCodesDialogOpen} />
 
   return (
+    <>
+    <ConfirmDialog
+      open={askDiscard}
+      title={t('form.discard.title')}
+      body={t('form.discard.body')}
+      confirmText={t('form.discard.confirm')}
+      cancelText={t('form.discard.keep')}
+      confirmVariant="danger"
+      onConfirm={() => { setAskDiscard(false); setFormDirty(false); open(null) }}
+      onCancel={() => setAskDiscard(false)}
+    />
     <ListDetail
-      escapeCloses={!codesDialogOpen}
+      escapeCloses={!codesDialogOpen && !askDiscard}
       screen={ITEMS_SCREEN}
       listLabel={t('listTitle')}
       listHeader={<h2 className="lf-reg__sectitle">{t('listTitle')}</h2>}
@@ -259,8 +310,9 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
       detail={details}
       empty={<ItemBlank />}
       detailOpen={detailOpen}
-      onClose={() => open(null)}
+      onClose={closePane}
     />
+    </>
   )
 }
 
@@ -283,6 +335,7 @@ export default function ItemsPage({ initialItemId, initialCodesDialog, initialSe
 
 function ItemsHeader() {
   const intl = useIntl()
+  const [params, setParams] = useSearchParams()
   const t = (id: string) => intl.formatMessage({ id: `catalog_items.items.${id}` })
   const { can } = useAccess()
   return (
@@ -295,6 +348,22 @@ function ItemsHeader() {
           {/* T-5124: the way into the import is visible from the header (a link styled like the
               secondary button of the design system). It is drawn only for a person who may load the
               module-managed types from a file (the same grant the import menu item is gated on). */}
+          {/* REQ-963: New item opens the create form in the pane. Drawn only for a holder of CatalogItemsWrite. */}
+          {can(CATALOG_ITEMS_WRITE) && (
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => {
+                const next = new URLSearchParams(params)
+                next.delete(ITEM_PARAM)
+                next.set(NEW_PARAM, '1')
+                setParams(next)
+              }}
+              data-testid="items-new"
+            >
+              {t('newItem')}
+            </Button>
+          )}
           {can(P.EntitiesRecordsImportAnyType) && (
             <ItemsImportLink label={t('importAction')} testId="items-import-link" />
           )}
