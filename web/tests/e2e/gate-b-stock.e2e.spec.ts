@@ -110,7 +110,7 @@ test('G1 S1 count order', async () => {
   await page.getByTestId('count-new').first().click()
   const form = page.getByTestId('count-order-form')
   await expect(form).toBeVisible()
-  await choose(form.getByLabel('Org unit'), 'Warehouse')
+  await choose(form.getByLabel('Department'), 'Warehouse')
   // The planned start and the planned end are the shared date-time field: one label, two boxes (the day and the
   // time). `getByLabel('Planned start')` alone matches both of them (strict mode), so the helper fills them.
   await fillDateTime(form, 'Planned start', localDateTime(1))
@@ -133,7 +133,7 @@ test('G2 S2 receipt issue claim complete', async () => {
   const form = page.getByTestId('document-form')
   await expect(form).toBeVisible()
   await choose(form.getByLabel('Kind'), 'Receipt')
-  await choose(form.getByLabel('Org unit'), 'Warehouse')
+  await choose(form.getByLabel('Department'), 'Warehouse')
   await choose(form.getByLabel('Location'), 'Central')
   await choose(form.getByLabel('Responsible'))
   await form.getByLabel('Note').fill(`receipt ${ENV.runTag}`)
@@ -202,7 +202,7 @@ test('G3 S3 opening approve and G3b separation of duties', async ({ browser }) =
   await openRoute(page, '/admin/stock/documents/new')
   const form = page.getByTestId('document-form')
   await choose(form.getByLabel('Kind'), 'Opening balance')
-  await choose(form.getByLabel('Org unit'), 'Sales')
+  await choose(form.getByLabel('Department'), 'Sales')
   await form.getByLabel('Note').fill(`opening ${ENV.runTag}`)
   await addStockLine(page, async (row) => {
     await row.getByLabel('Item').fill('Laptop')

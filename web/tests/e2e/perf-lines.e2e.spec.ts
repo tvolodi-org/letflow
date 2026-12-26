@@ -125,7 +125,7 @@ for (const n of SIZES) {
       const form = page.getByTestId('document-form')
       await expect(form).toBeVisible()
       await choose(form.getByLabel('Kind'), 'Receipt')
-      await choose(form.getByLabel('Org unit'), 'Warehouse')
+      await choose(form.getByLabel('Department'), 'Warehouse')
       await choose(form.getByLabel('Location'), 'Central')
       await choose(form.getByLabel('Responsible'))
       await form.getByLabel('Note').fill(`perf ${n} run ${run} ${ENV.runTag}`)
