@@ -562,7 +562,7 @@ The administrator downloads the whole current stock in the Qoimeks workbook layo
 
 ## BP-STOCK-14 -- Find, correct and discard a draft document
 
-Before issuing, the storekeeper lists documents, reopens a draft, replaces it as a whole or discards it. An issued document is fixed. The list is searched by a part of the document number and filtered by kind, state and org unit in one filter bar.
+Before issuing, the storekeeper lists documents, reopens a draft, replaces it as a whole or discards it. An issued document is fixed. The list is searched by a part of the document number and filtered by kind, state and org unit in one filter bar. A document that does not exist (a wrong id, a deleted draft, an old link) shows "not found" with a way back to the list, and is never worded as no access.
 
 **Actors and their permissions.**
 

@@ -6,7 +6,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { DOC_EXTRA_REASONS, DOC_REASONS, DOC_SIDE_REASONS } from '../documents/documentsModel'
 import { stockMessages } from '../stockMessages'
-import { LIST, fakeDocument, fakeMasters, refusal, renderStock, stockDoc, withAll, withPost } from './stockTestKit'
+import { LIST, fakeDocument, fakeMasters, problem, refusal, renderStock, stockDoc, withAll, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -78,7 +78,7 @@ describe('C5-b statuses', () => {
     clientMock.get.mockReset()
     clientMock.get.mockRejectedValue(refusal(404))
     renderStock(VIEW)
-    expect(await screen.findByText('This view is not available to you.')).toBeInTheDocument()
+    expect(await screen.findByText('Not found. The record may have been deleted, or the link is old.')).toBeInTheDocument()
     cleanup()
     clientMock.get.mockReset()
     clientMock.get.mockRejectedValue(refusal(500))
@@ -100,5 +100,18 @@ describe('C5-b statuses', () => {
     expect(within(box).getByText('The document is already reversed.')).toBeInTheDocument()
     expect(clientMock.delete).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.getByTestId('reason-dialog')).toBeInTheDocument())
+  })
+})
+
+describe('N19 unknown document id', () => {
+  it('shows not found with a link back to the documents list, never no access', async () => {
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path.startsWith(`${LIST.replace('/admin/stock/documents', '/api/v1/modules/stock/documents')}/`)) throw problem(404)
+      return { rows: [], next_cursor: null }
+    })
+    renderStock(`${LIST}/missing`, withAll)
+    const back = await screen.findByTestId('register-not-found-back', {}, { timeout: 15_000 })
+    expect(back).toHaveAttribute('href', LIST)
+    expect(document.body).not.toHaveTextContent(/not available to you/i)
   })
 })

@@ -144,7 +144,7 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
       <>
         <DocBar title={t('stock.doc.title')} onBack={onBack} backLabel={t('stock.doc.back')} />
         <div className="lf-card lf-doc__header">
-          <RegisterError error={query.error} onRetry={() => void query.refetch()} />
+          <RegisterError error={query.error} onRetry={() => void query.refetch()} back={{ to: DOCUMENTS_PATH, label: t('stock.doc.back') }} />
         </div>
       </>
     )
