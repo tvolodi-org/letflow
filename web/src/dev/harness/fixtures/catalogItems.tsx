@@ -103,10 +103,10 @@ const AUTH = {
   isAuthenticated: true,
 } as unknown as AuthContextValue
 
-function screen(selected: boolean, itemId: string = SELECTED, filters: { search?: string; tracking?: 'lot' } = {}): ReactElement {
+function screen(selected: boolean, itemId: string = SELECTED, filters: { search?: string; tracking?: 'lot' } = {}, write = false): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
-      <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'EntitiesRecordsImportAnyType'] } }}>
+      <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'EntitiesRecordsImportAnyType', ...(write ? ['CatalogItemsWrite'] : [])] } }}>
         <LayoutPrefsProvider>
           <div className="lf-main">
             <main className="lf-content lf-content--fluid">
@@ -160,4 +160,7 @@ export const catalogItemsScreens: HarnessScreen[] = [
   // the record is open too, so the picture holds the loading state of the RECORD pane as well
   { name: 'catalog-items-loading', routes: [...prefRoutes(null), ...PENDING_ROUTES], render: () => screen(true) },
   { name: 'catalog-items-error', routes: [...prefRoutes(null), ...ERROR_ROUTES], render: () => screen(false) },
+  // REQ-963: the holder of CatalogItemsWrite sees the New item button; the form opens in the pane (`?new=1`)
+  { name: 'catalog-items-create-button', routes: [...prefRoutes(null), ...catalogItemsDataRoutes], render: () => screen(false, SELECTED, {}, true) },
+  { name: 'catalog-items-create-form', initialPath: '/?new=1', routes: [...prefRoutes(null), ...catalogItemsDataRoutes], render: () => screen(false, SELECTED, {}, true) },
 ]
