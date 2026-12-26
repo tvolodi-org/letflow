@@ -16,6 +16,19 @@ export interface CreateLotBody {
   expiry_date?: string
 }
 
+/** The keys `POST /items` accepts (REQ-962). The three decimals travel as TEXT: the definition refuses a float. */
+export interface CreateItemBody {
+  code: string
+  name: string
+  base_uom_id: string
+  kind: string
+  tracking_policy?: string
+  default_location_id?: string
+  density_kg_per_l?: string
+  net_mass_kg?: string
+  net_volume_l?: string
+}
+
 export interface EditLotBody {
   producer: string | null
   mark: string | null
@@ -25,6 +38,8 @@ export interface EditLotBody {
 const seg = (id: string) => encodeURIComponent(id)
 
 export const catalogItemsApi = {
+  createItem: (body: CreateItemBody, key: string) =>
+    client.post<unknown>(`${BASE}/items`, { ...body, idempotency_key: key }),
   createLot: (body: CreateLotBody, key: string) =>
     client.post<unknown>(`${BASE}/lots`, { ...body, idempotency_key: key }),
   updateLot: (id: string, body: EditLotBody, key: string) =>
