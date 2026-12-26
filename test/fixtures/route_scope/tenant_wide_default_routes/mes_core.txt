@@ -13,6 +13,8 @@ GET /modules/mes_core/work-orders/:id MesWorkOrderRead
 GET /modules/mes_core/work-orders/:id/batch-movements MesWorkOrderRead
 GET /modules/mes_core/work-orders/:id/deviations MesDeviationRead
 POST /modules/mes_core/batches/:batch_id/samples MesQcManage
+POST /modules/mes_core/deviations/:id/close MesDeviationManage
+POST /modules/mes_core/deviations/:id/signatures MesDeviationManage
 POST /modules/mes_core/recipes MesRecipeManage
 POST /modules/mes_core/recipes/:id/versions MesRecipeManage
 POST /modules/mes_core/recipes/:id/versions/:version_id/approve MesRecipeManage
