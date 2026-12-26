@@ -1,0 +1,1294 @@
+{
+  "bpm_export_schema_version": "bpm/definition/v1",
+  "definitions": [
+    {
+      "definition_id": "00501000-0000-0040-0090-000000004436",
+      "graph": {
+        "edges": [
+          {
+            "id": "e1",
+            "source": "start",
+            "target": "application"
+          },
+          {
+            "id": "e2",
+            "source": "application",
+            "target": "contract"
+          },
+          {
+            "id": "e3",
+            "source": "contract",
+            "target": "hiring_order"
+          },
+          {
+            "id": "e4",
+            "source": "hiring_order",
+            "target": "deductions"
+          },
+          {
+            "id": "e5",
+            "source": "deductions",
+            "target": "personal_sheet"
+          },
+          {
+            "id": "e6",
+            "source": "personal_sheet",
+            "target": "end"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "node_type": "START"
+          },
+          {
+            "attributes": {
+              "module_task": true,
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "application",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "module_task": true,
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "contract",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "module_task": true,
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "hiring_order",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "module_task": true,
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "deductions",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "module_task": true,
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "personal_sheet",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "id": "end",
+            "node_type": "END"
+          }
+        ]
+      },
+      "process_key": "hr_hiring",
+      "version": "1.0.0"
+    },
+    {
+      "definition_id": "00501000-0000-0040-0090-000000004431",
+      "graph": {
+        "edges": [
+          {
+            "id": "e1",
+            "source": "start",
+            "target": "approve"
+          },
+          {
+            "id": "e2",
+            "source": "approve",
+            "target": "end"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "node_type": "START"
+          },
+          {
+            "attributes": {
+              "approval_route": true,
+              "module_task": true,
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "approve",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "id": "end",
+            "node_type": "END"
+          }
+        ]
+      },
+      "process_key": "hr_order_approval",
+      "version": "1.0.0"
+    }
+  ],
+  "entity_definitions": [
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "org_employee_id"
+            ],
+            "name": "uq_hr_employee_card_org_employee",
+            "type": "unique"
+          }
+        ],
+        "description": "T-4404 / HR slice H1 (docs/bp/hr/h1-module-shell.md section 4.1, 4.2). The HR card of ONE org employee (the personal-sheet data). org_employee_id is a real foreign key to org_employee and unique (one card per employee). The type is restricted at install (entity_type_restrictions row, no grant): it is read only through the HR routes. No field is masked or encrypted (D-277). Invented data only in tests and fixtures (D-261). T-4434 / HR slice H3 build task B5 (docs/bp/hr/h3-hiring.md sections 3 step 4 and 4): the tax-deduction ticks of the statement (the nine deduction lines of the Ministry form, annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102) as nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the form (the wording of each line is not in this repository), plus the date of the statement tax_deduction_statement_date (D-267, В11: the ticks are stored on the card, not only printed). T-4436 / H3 B3: probation_end_date (copied from the approved hiring order) and the probation passed mark (date, who; no document, В10).",
+        "display_name": "HR Employee Card",
+        "fields": [
+          {
+            "name": "org_employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "surname",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "patronymic",
+            "type": "string"
+          },
+          {
+            "enum_values": [
+              "female",
+              "male"
+            ],
+            "name": "gender",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "enum_values": [
+              "candidate",
+              "working",
+              "dismissed"
+            ],
+            "name": "status",
+            "queried": true,
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "birth_date",
+            "type": "date"
+          },
+          {
+            "name": "birth_place",
+            "type": "string"
+          },
+          {
+            "name": "citizenship",
+            "type": "string"
+          },
+          {
+            "name": "id_doc_kind",
+            "type": "string"
+          },
+          {
+            "name": "id_doc_number",
+            "type": "string"
+          },
+          {
+            "name": "id_doc_issuer",
+            "type": "string"
+          },
+          {
+            "name": "id_doc_issue_date",
+            "type": "date"
+          },
+          {
+            "name": "iin",
+            "queried": true,
+            "type": "string"
+          },
+          {
+            "name": "registration_address",
+            "type": "string"
+          },
+          {
+            "name": "residence_address",
+            "type": "string"
+          },
+          {
+            "name": "family_data",
+            "type": "string"
+          },
+          {
+            "name": "education",
+            "type": "string"
+          },
+          {
+            "name": "pensioner",
+            "type": "boolean"
+          },
+          {
+            "name": "disability",
+            "type": "boolean"
+          },
+          {
+            "name": "tax_deduction_1",
+            "type": "boolean"
+          },
+          {
+            "name": "tax_deduction_2",
+            "type": "boolean"
+          },
+          {
+            "name": "tax_deduction_3",
+            "type": "boolean"
+          },
+          {
+            "name": "tax_deduction_4",
+            "type": "boolean"
+          },
+          {
+            "name": "tax_deduction_5",
+            "type": "boolean"
+          },
+          {
+            "name": "tax_deduction_6",
+            "type": "boolean"
+          },
+          {
+            "name": "tax_deduction_7",
+            "type": "boolean"
+          },
+          {
+            "name": "tax_deduction_8",
+            "type": "boolean"
+          },
+          {
+            "name": "tax_deduction_9",
+            "type": "boolean"
+          },
+          {
+            "name": "tax_deduction_statement_date",
+            "type": "date"
+          },
+          {
+            "name": "probation_end_date",
+            "type": "date"
+          },
+          {
+            "name": "probation_passed_date",
+            "type": "date"
+          },
+          {
+            "name": "probation_passed_by",
+            "type": "string"
+          },
+          {
+            "name": "archived",
+            "type": "boolean"
+          },
+          {
+            "name": "archived_at",
+            "type": "date"
+          },
+          {
+            "name": "archived_by",
+            "type": "string"
+          },
+          {
+            "name": "archive_reason",
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "org_employee_id",
+            "name": "fk_hr_employee_card_org_employee_id",
+            "references_entity": "org_employee"
+          }
+        ],
+        "name": "hr_employee_card"
+      },
+      "display_name": "HR Employee Card",
+      "entity_definition_id": "1c00ddd1-1f26-76cd-c7c4-4893d41aaad7",
+      "logical_shape_version": "ce285363f2289897ce02982a01a26599a07ed04877121014b95d57005f7cb4f6",
+      "name": "hr_employee_card"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "legal_entity_id",
+              "valid_from"
+            ],
+            "name": "uq_hr_company_signer_from",
+            "type": "unique"
+          }
+        ],
+        "description": "T-4404 / HR slice H1 (design section 4.1, 4.4). One signer period of one legal entity: name, title, valid_from, valid_to (empty = open). legal_entity_id is a real foreign key to org_legal_entity. Restricted at install like hr_employee_card.",
+        "display_name": "HR Company Signer",
+        "fields": [
+          {
+            "name": "legal_entity_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "valid_from",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "valid_to",
+            "queried": true,
+            "type": "date"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "legal_entity_id",
+            "name": "fk_hr_company_signer_legal_entity_id",
+            "references_entity": "org_legal_entity"
+          }
+        ],
+        "name": "hr_company_signer"
+      },
+      "display_name": "HR Company Signer",
+      "entity_definition_id": "1797b9e8-a37a-af16-358f-be5aa795e365",
+      "logical_shape_version": "caf694bf0045df061618fbd6b4e88d41ca9b145b1e2416ec67b25c385ece4719",
+      "name": "hr_company_signer"
+    },
+    {
+      "definition_json": {
+        "description": "T-4424 / HR slice H2 (design h2-order-engine.md 4.1). One order of any kind; unbound type, a draft has no number (the number is on the register row at approval). Restricted at install like the H1 types; written only by the HR order routes.",
+        "display_name": "HR Order",
+        "fields": [
+          {
+            "name": "kind",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "series",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "order_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "place",
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "type": "string"
+          },
+          {
+            "name": "legal_basis",
+            "type": "string"
+          },
+          {
+            "name": "basis",
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "type": "json"
+          },
+          {
+            "name": "employees",
+            "type": "json"
+          },
+          {
+            "name": "cancels_order_id",
+            "queried": true,
+            "type": "string"
+          },
+          {
+            "name": "cancelled_by_order_id",
+            "type": "string"
+          },
+          {
+            "name": "register_row_id",
+            "type": "string"
+          }
+        ],
+        "name": "hr_order"
+      },
+      "display_name": "HR Order",
+      "entity_definition_id": "9e6f7d86-51e5-c75a-cbd8-9240ee3392fd",
+      "logical_shape_version": "7d2b6a7af9c30e423865a7806c0ae9ec35b5f50174a99d0ff204c79053a3edb3",
+      "name": "hr_order"
+    },
+    {
+      "definition_json": {
+        "description": "T-4424 / HR slice H2 (design 4.1, 4.2). One register line of the HR order series 'ls': the number of one approved order. Bound to the number definition hr.order.ls at install; written only inside the approve transaction (D-225, a register, not a ledger).",
+        "display_name": "HR Order Register L/S",
+        "fields": [
+          {
+            "name": "order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "order_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "employee_short_names",
+            "type": "string"
+          },
+          {
+            "name": "approved_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "approved_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "order_id",
+            "name": "fk_hr_order_reg_ls_order_id",
+            "references_entity": "hr_order"
+          }
+        ],
+        "name": "hr_order_reg_ls"
+      },
+      "display_name": "HR Order Register L/S",
+      "entity_definition_id": "a6f5ad2e-51c7-cd6f-cba7-9910660cfd55",
+      "logical_shape_version": "595f9571667b2d0a2b50e20437eb50b9441d0db3871ce9b4c1d39f8a3cff594a",
+      "name": "hr_order_reg_ls"
+    },
+    {
+      "definition_json": {
+        "description": "T-4424 / HR slice H2 (design 4.1, 4.2). One register line of the HR order series 'k': the number of one approved order. Bound to the number definition hr.order.k at install; written only inside the approve transaction (D-225, a register, not a ledger).",
+        "display_name": "HR Order Register K",
+        "fields": [
+          {
+            "name": "order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "order_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "employee_short_names",
+            "type": "string"
+          },
+          {
+            "name": "approved_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "approved_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "order_id",
+            "name": "fk_hr_order_reg_k_order_id",
+            "references_entity": "hr_order"
+          }
+        ],
+        "name": "hr_order_reg_k"
+      },
+      "display_name": "HR Order Register K",
+      "entity_definition_id": "defde3bf-2499-b84d-9c6c-9e1d746d601d",
+      "logical_shape_version": "541a1161072958d2c1a27eafaa847ff6031536fdd7a3f0ea99f31840ff20a05c",
+      "name": "hr_order_reg_k"
+    },
+    {
+      "definition_json": {
+        "description": "T-4424 / HR slice H2 (design 4.1, 4.2). One register line of the HR order series 'p': the number of one approved order. Bound to the number definition hr.order.p at install; written only inside the approve transaction (D-225, a register, not a ledger).",
+        "display_name": "HR Order Register P",
+        "fields": [
+          {
+            "name": "order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "order_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "employee_short_names",
+            "type": "string"
+          },
+          {
+            "name": "approved_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "approved_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "order_id",
+            "name": "fk_hr_order_reg_p_order_id",
+            "references_entity": "hr_order"
+          }
+        ],
+        "name": "hr_order_reg_p"
+      },
+      "display_name": "HR Order Register P",
+      "entity_definition_id": "f17c7884-0144-1801-ea8e-b5fef1b0fe27",
+      "logical_shape_version": "800c43f32623370c0bd9dba12b68e2e35959cceffd1a8ea0f0b7fc1a9c7e402b",
+      "name": "hr_order_reg_p"
+    },
+    {
+      "definition_json": {
+        "description": "T-4412 / HR slice H6 (docs/bp/hr/h6-timesheet.md 3.1). One kind of time of ONE employee on ONE day from ONE source (a register, not a ledger, D-225). source is 'order' (order_id names the approved order) or 'correction' (reason and actor_id). The type is restricted at install: it is read only through the HR routes. Invented data only in tests (D-261).",
+        "display_name": "HR Time Record",
+        "fields": [
+          {
+            "name": "employee_card_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "decimal_precision": 5,
+            "decimal_scale": 2,
+            "decimal_strict": true,
+            "name": "hours",
+            "type": "decimal"
+          },
+          {
+            "enum_values": [
+              "order",
+              "correction"
+            ],
+            "name": "source",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "order_id",
+            "type": "string"
+          },
+          {
+            "name": "reason",
+            "type": "string"
+          },
+          {
+            "name": "actor_id",
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "employee_card_id",
+            "name": "fk_hr_time_record_employee_card_id",
+            "references_entity": "hr_employee_card"
+          }
+        ],
+        "name": "hr_time_record"
+      },
+      "display_name": "HR Time Record",
+      "entity_definition_id": "03a26d01-9933-2965-5781-f987cb404b01",
+      "logical_shape_version": "8950ab7b9d6e1ac0f890840bba58ea97c26bd6d8038df7329efe5ff080d35c0d",
+      "name": "hr_time_record"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "year",
+              "month"
+            ],
+            "name": "uq_hr_timesheet_month_year_month",
+            "type": "unique"
+          }
+        ],
+        "description": "T-4412 / HR slice H6 (docs/bp/hr/h6-timesheet.md 3.1). One month of the tenant: state open or closed, who and when closed, the frozen sheet, the codes snapshot and the history. The first read of a month creates it as open. Restricted at install; read only through the HR routes.",
+        "display_name": "HR Timesheet Month",
+        "fields": [
+          {
+            "name": "year",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "name": "month",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "enum_values": [
+              "open",
+              "closed"
+            ],
+            "name": "state",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "closed_by",
+            "type": "string"
+          },
+          {
+            "name": "closed_at",
+            "type": "datetime"
+          },
+          {
+            "name": "frozen_sheet",
+            "type": "json"
+          },
+          {
+            "name": "codes_snapshot",
+            "type": "json"
+          },
+          {
+            "name": "history",
+            "type": "json"
+          }
+        ],
+        "name": "hr_timesheet_month"
+      },
+      "display_name": "HR Timesheet Month",
+      "entity_definition_id": "baed4bfb-3917-44d5-5d01-17672ee3d2ab",
+      "logical_shape_version": "0c3aee820cc93c1a929c3da4cbc6f929fc9951bd44f41ddd2049f4c8cc449c81",
+      "name": "hr_timesheet_month"
+    },
+    {
+      "definition_json": {
+        "description": "T-4433 / HR slice H3 (design h3-hiring.md sections 3 and 4, build task B1). The hiring application of one candidate (step 1 of the hiring process): a document kind with no order-series number. Restricted at install like the other HR types; written only by the HR routes.",
+        "display_name": "HR Hiring Application",
+        "fields": [
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "application_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "wished_position_id",
+            "type": "string"
+          },
+          {
+            "name": "wished_unit_id",
+            "type": "string"
+          },
+          {
+            "name": "wished_start_date",
+            "type": "date"
+          },
+          {
+            "name": "free_text",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "name": "hr_hiring_application"
+      },
+      "display_name": "HR Hiring Application",
+      "entity_definition_id": "1d37fd91-e1e7-c446-dd62-979321347add",
+      "logical_shape_version": "f4df28699dd02d6ef3c6f1b54ebfd1bec6d7be01d3608b71baa2f2a4e9ce8f9e",
+      "name": "hr_hiring_application"
+    },
+    {
+      "definition_json": {
+        "description": "T-4433 / HR slice H3 (design h3-hiring.md sections 3 to 5, build task B1). One labour contract (step 2): a document kind. The contract number is NOT stored here: it is allocated at approval on the contract register row (series hr.contract, period none). Restricted at install like the other HR types.",
+        "display_name": "HR Labour Contract",
+        "fields": [
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "contract_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "enum_values": [
+              "open_ended",
+              "fixed_term"
+            ],
+            "name": "kind",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "start_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "end_date",
+            "type": "date"
+          },
+          {
+            "name": "position_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "unit_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "work_place",
+            "type": "string"
+          },
+          {
+            "decimal_precision": 14,
+            "decimal_scale": 2,
+            "name": "salary",
+            "required": true,
+            "type": "decimal"
+          },
+          {
+            "name": "probation_months",
+            "type": "integer"
+          },
+          {
+            "name": "probation_from",
+            "type": "date"
+          },
+          {
+            "name": "probation_to",
+            "type": "date"
+          },
+          {
+            "name": "probation_reason",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "name": "hr_contract"
+      },
+      "display_name": "HR Labour Contract",
+      "entity_definition_id": "cd9dc6db-f92e-b9bd-b0d0-24e498ea8e24",
+      "logical_shape_version": "9c2339bf054c47dbc28e5a76ad0ef29049f7c164772142ed72a39d36204aede6",
+      "name": "hr_contract"
+    },
+    {
+      "definition_json": {
+        "description": "T-4433 / HR slice H3 (design h3-hiring.md section 4, build task B1). One register line per approved labour contract (D-225: a register, not a ledger). Bound to the number definition hr.contract at install; written inside the approve transaction and by the card form (REQ-941 part 2); it carries the terms of the contract and the source (hiring or card).",
+        "display_name": "HR Contract Register",
+        "fields": [
+          {
+            "name": "contract_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "contract_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "start_date",
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "end_date",
+            "type": "date"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "position_id",
+            "type": "string"
+          },
+          {
+            "name": "unit_id",
+            "type": "string"
+          },
+          {
+            "decimal_precision": 14,
+            "decimal_scale": 2,
+            "name": "salary",
+            "type": "decimal"
+          },
+          {
+            "name": "probation_months",
+            "type": "integer"
+          },
+          {
+            "name": "probation_from",
+            "type": "date"
+          },
+          {
+            "name": "probation_to",
+            "type": "date"
+          },
+          {
+            "name": "probation_reason",
+            "type": "string"
+          },
+          {
+            "name": "work_place",
+            "type": "string"
+          },
+          {
+            "enum_values": [
+              "hiring",
+              "card"
+            ],
+            "name": "source",
+            "type": "enum"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "contract_id",
+            "name": "fk_hr_contract_register_contract_id",
+            "references_entity": "hr_contract"
+          }
+        ],
+        "name": "hr_contract_register"
+      },
+      "display_name": "HR Contract Register",
+      "entity_definition_id": "c4529878-d08d-1ffe-e85b-40e1e97d8284",
+      "logical_shape_version": "11f1da1ffe2f5cfbb91a7dfd29138782c254609ad7f2aa20c51764fbc4fedf64",
+      "name": "hr_contract_register"
+    },
+    {
+      "definition_json": {
+        "description": "T-4435 / HR slice H3 (design h3-hiring.md section 4, build task B2). One register line per assignment of an employee to a position in a unit (D-225: a register, not a ledger). Opened by the approval of a hiring order, deleted when that order is cancelled; `to_date` stays empty while the employee works (closed by H4). Written only inside the approve or cancel transaction. `opening_order_id` is empty on a row the card form opens without a hiring order (REQ-941).",
+        "display_name": "HR Assignment Register",
+        "fields": [
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "unit_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "position_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "from_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "to_date",
+            "type": "date"
+          },
+          {
+            "name": "opening_order_id",
+            "queried": true,
+            "type": "string"
+          },
+          {
+            "name": "closing_order_id",
+            "type": "string"
+          }
+        ],
+        "name": "hr_assignment"
+      },
+      "display_name": "HR Assignment Register",
+      "entity_definition_id": "b5b7dcee-2d12-ff36-bfd7-4d45bb409e54",
+      "logical_shape_version": "1a9189ceb47f4a19ad9aca1bff636fef10ace6a7e22eaa80c91b65615e0b9736",
+      "name": "hr_assignment"
+    },
+    {
+      "definition_json": {
+        "description": "T-4451 / HR slice H4 (design h4-dismissal.md section 1, build task H4-1). The basis document of a dismissal: kind application (the employee's) or notice (the employer's, negative probation result). A notice is numbered at approval on the notice register row. Restricted at install; written only by the HR routes.",
+        "display_name": "HR Dismissal Document",
+        "fields": [
+          {
+            "name": "kind",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "document_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "place",
+            "type": "string"
+          },
+          {
+            "name": "free_text",
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "type": "string"
+          },
+          {
+            "name": "legal_basis",
+            "type": "string"
+          },
+          {
+            "name": "grounds",
+            "type": "json"
+          },
+          {
+            "name": "postal_address",
+            "type": "string"
+          },
+          {
+            "name": "personal_email",
+            "type": "string"
+          },
+          {
+            "name": "position_id",
+            "type": "string"
+          },
+          {
+            "name": "unit_id",
+            "type": "string"
+          },
+          {
+            "name": "register_row_id",
+            "type": "string"
+          }
+        ],
+        "name": "hr_dismissal_document"
+      },
+      "display_name": "HR Dismissal Document",
+      "entity_definition_id": "9154859a-3be7-24fa-f6ff-e991556e7a1a",
+      "logical_shape_version": "b2b8942710964ddf444492a4ff0fd69a6487865f9115acf602810e88daf652fa",
+      "name": "hr_dismissal_document"
+    },
+    {
+      "definition_json": {
+        "description": "T-4451 / HR slice H4 (design D3). One register line per approved employer's notice (D-225: a register, not a ledger). Bound to the number definition hr.notice at install; written only inside the approve transaction.",
+        "display_name": "HR Notice Register",
+        "fields": [
+          {
+            "name": "document_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "notice_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "approved_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "approved_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "document_id",
+            "name": "fk_hr_notice_register_document_id",
+            "references_entity": "hr_dismissal_document"
+          }
+        ],
+        "name": "hr_notice_register"
+      },
+      "display_name": "HR Notice Register",
+      "entity_definition_id": "c7e3e88e-c667-a666-6592-7d7b08f78fc6",
+      "logical_shape_version": "1dcdaebbd3f38c21b15b00f5661fa57feae3eeb3f72cdabecc37807d0dbff390",
+      "name": "hr_notice_register"
+    },
+    {
+      "definition_json": {
+        "description": "T-4457 / HR slice H5 (design h5-vacation.md sections 1 and 8, build task H5-2). The leave application of one working employee: a document kind with no series. Restricted at install like the other HR types; written only by the HR routes.",
+        "display_name": "HR Leave Application",
+        "fields": [
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "application_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "enum_values": [
+              "annual_leave",
+              "unpaid_leave",
+              "study_leave"
+            ],
+            "name": "leave_type",
+            "type": "enum"
+          },
+          {
+            "name": "date_from",
+            "type": "date"
+          },
+          {
+            "name": "date_to",
+            "type": "date"
+          },
+          {
+            "name": "pay_month",
+            "type": "string"
+          },
+          {
+            "name": "not_needed_reason",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "counted_days",
+            "type": "integer"
+          },
+          {
+            "name": "excluded_holidays",
+            "type": "integer"
+          },
+          {
+            "name": "holidays_setting",
+            "type": "string"
+          }
+        ],
+        "name": "hr_leave_application"
+      },
+      "display_name": "HR Leave Application",
+      "entity_definition_id": "1a7fc64c-72e8-18fb-d7e8-b1ff13df7e72",
+      "logical_shape_version": "c9a7269303ef3246fdce41c5ede6fed1147c06e1e3c4affd0e0a87acb34f6e54",
+      "name": "hr_leave_application"
+    },
+    {
+      "definition_json": {
+        "description": "T-4458 / HR slice H5 (design h5-vacation.md section 3, build task H5-3). ONE movement of the leave balance of ONE employee: taken (the approved annual-leave order, the counted days with a minus sign), returned (its cancelling order, the same days with a plus sign), compensation (the dismissal order, H5-5) or correction (the officer's word, with a reason, either sign). The register is not a ledger (D-225): it only grows, a movement is never deleted. The type is restricted at install: it is read only through the HR routes. Invented data only in tests (D-261).",
+        "display_name": "HR Leave Movement",
+        "fields": [
+          {
+            "name": "employee_card_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "enum_values": [
+              "taken",
+              "returned",
+              "compensation",
+              "correction"
+            ],
+            "name": "kind",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "decimal_precision": 5,
+            "decimal_scale": 2,
+            "decimal_strict": true,
+            "name": "days",
+            "required": true,
+            "type": "decimal"
+          },
+          {
+            "enum_values": [
+              "order",
+              "correction"
+            ],
+            "name": "source",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "source_id",
+            "type": "string"
+          },
+          {
+            "name": "reason",
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "employee_card_id",
+            "name": "fk_hr_leave_movement_employee_card_id",
+            "references_entity": "hr_employee_card"
+          }
+        ],
+        "name": "hr_leave_movement"
+      },
+      "display_name": "HR Leave Movement",
+      "entity_definition_id": "b8d18e85-b140-8070-aee9-56246ac1c583",
+      "logical_shape_version": "a745aca83a51a23c53576a9d6994e6193090488db0f7c9fca914ca36cdbe00ed",
+      "name": "hr_leave_movement"
+    }
+  ],
+  "exported_at": "2026-10-19T00:00:00Z",
+  "manifest": {
+    "required_roles": []
+  },
+  "pack_id": "letflow-hr",
+  "service_catalog_entries": [],
+  "variable_schemas": [],
+  "version": "0.13.0"
+}
