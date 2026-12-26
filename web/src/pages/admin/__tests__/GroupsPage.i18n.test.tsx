@@ -86,6 +86,8 @@ type User = ReturnType<typeof userEvent.setup>
 const ADMIN_GROUP = { id: 'g-admin', name: 'admins', display_name: 'Admins', description: null }
 // A group without a name: the screen falls back to the "unnamed group" text, and that text is translated too.
 const NAMELESS_GROUP = { id: '', name: '', display_name: '', description: null }
+// T-5122: a plain group (no built-in role) keeps Delete; the delete dialog below is opened on it.
+const PLAIN_GROUP = { id: 'g-plain', name: 'plain', display_name: 'Plain', description: null }
 const ROLES = [
   { id: 'r1', name: TENANT_ADMIN_ROLE, kind: 'platform_role', group_id: 'g-admin', is_system: true, permissions: [] },
 ]
@@ -97,7 +99,7 @@ function install() {
       ({ data, isLoading: false, isError: false, error: null, refetch: vi.fn() }) as unknown as UseQueryResult
     switch (queryKey[0]) {
       case 'groups':
-        return ok({ items: [ADMIN_GROUP, NAMELESS_GROUP], total: 2 })
+        return ok({ items: [ADMIN_GROUP, NAMELESS_GROUP, PLAIN_GROUP], total: 3 })
       case 'roles':
         return ok({ items: ROLES })
       case 'groupMembers':
@@ -170,7 +172,7 @@ async function closeMembersDialog(user: User, close: string, dialogName: string)
 
 /** Opens the delete dialog of the first group. */
 async function openDeleteDialog(user: User, dialogName: string) {
-  await user.click(screen.getAllByTestId('delete-group-g-admin')[0])
+  await user.click(screen.getAllByTestId('delete-group-g-plain')[0])
   await screen.findByRole('dialog', { name: dialogName })
 }
 
@@ -217,7 +219,7 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     await closeMembersDialog(user, GLOSSARY['action.close'].ru, m.manageMembersLabel)
     await openDeleteDialog(user, m.deleteGroup)
     expect(screen.getByText(m.deleteGroupTitle)).toBeInTheDocument()
-    expect(screen.getByText(m.deleteGroupText.replace('{name}', 'Admins'))).toBeInTheDocument()
+    expect(screen.getByText(m.deleteGroupText.replace('{name}', 'Plain'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: m.deleteGroup })).toBeInTheDocument()
     expectNoEnglish()
   })
@@ -286,7 +288,7 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     await closeMembersDialog(user, 'Close', 'Manage group members')
     await openDeleteDialog(user, 'Delete group')
     expect(screen.getByText('Delete group?')).toBeInTheDocument()
-    expect(screen.getByText('Delete Admins only if it is empty. This action cannot be undone.')).toBeInTheDocument()
+    expect(screen.getByText('Delete Plain only if it is empty. This action cannot be undone.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete group' })).toBeInTheDocument()
   })
 })
