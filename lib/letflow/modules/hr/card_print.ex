@@ -56,9 +56,12 @@ defmodule Letflow.Modules.Hr.CardPrint do
   company and its BIN and the signer are the card's as well. The print NEVER falls back to the
   contract document: a card whose contract is not in the register prints the form with empty
   contract terms, and a row that was posted before the register carried the terms prints its
-  number and its dates and no salary, no position, no probation and no place of work. The city
-  where the contract is made is NOT held by the platform (the contract kind of B1 has no such
-  field), so that cell of the layout prints blank: nothing is invented.
+  number and its dates and no salary, no position, no probation and no place of work. The place
+  where the contract is concluded is the optional `conclusion_place` of the register row and prints
+  blank when the row names none. The citizenship and the registration and residence addresses are the
+  card's. The facts the platform does not hold (the address and the bank details of the employer, the
+  electronic addresses of both parties and the bank details of the employee) print blank: nothing is
+  invented.
 
   The FILLED print of the PERSONAL SHEET is the card itself (the personal sheet is not a
   document with a state: it is the employee card filled step by step, `docs/bp/hr/entities.md`
@@ -390,9 +393,9 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "org_bin" => text(company["bin"]),
       "number" => contract_number(prefix, row),
       "contract_date" => date_words(terms["contract_date"]),
-      # The city where the contract is made is not held by the platform (the contract kind of
-      # B1 carries no such field), so the cell of the layout stays blank: nothing is invented.
-      "place" => "",
+      # The city where the contract is concluded is the optional `conclusion_place` of the register
+      # row (REQ-960 slice 2); a row that names none prints it blank: nothing is invented.
+      "place" => text(terms["conclusion_place"]),
       "kind" => kind_word(terms, lang),
       "employee" => full_name(card),
       "employee_position" => position,
@@ -412,6 +415,17 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "probation_months" => probation_months(terms),
       "probation_months_words" => count_words(probation_months_count(terms)),
       "work_place" => text(terms["work_place"]),
+      "citizenship" => dictionary_name(prefix, "countries", card["citizenship"], lang),
+      "registration_address" => text(card["registration_address"]),
+      "residence_address" => text(card["residence_address"]),
+      # The facts the platform holds nowhere (REQ-960 criterion 7): the company record carries the
+      # name and the BIN only and the card carries no bank detail or electronic address. They print
+      # BLANK here and are typed in the tenant's own copy of the form.
+      "employer_address" => "",
+      "employer_bank" => "",
+      "employer_email" => "",
+      "employee_email" => "",
+      "employee_bank" => "",
       "employer" => text(signer["name"]),
       "employer_position" => text(signer["title"]),
       # The clauses that state a TERM are printed only for a fixed-term row, and the clauses that

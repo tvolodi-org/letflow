@@ -280,6 +280,7 @@ export interface HrContractTerms {
   unit_id: string
   position_id: string
   work_place: string
+  conclusion_place: string
   salary: string
   probation_months: number
   probation_from: string
