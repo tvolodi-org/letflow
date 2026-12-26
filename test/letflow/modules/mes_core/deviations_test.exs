@@ -96,48 +96,57 @@ defmodule Letflow.Modules.MesCore.DeviationsTest do
              MesCore.raise_deviation(c.s, Ecto.UUID.generate(), %{}, o())
   end
 
-  test "D-03: a signature keeps signer, time and meaning; one per signer", c do
+  test "M9A-01 each of the four keys is accepted and stored as the key; one signature per signer still holds",
+       c do
     run!(c)
     d = dev!(c)
     me = Ecto.UUID.generate()
-    {:ok, s} = MesCore.sign(c.s, d["record_id"], %{"meaning" => " Reviewed "}, o(me))
+    {:ok, s} = MesCore.sign(c.s, d["record_id"], %{"meaning" => "prepared"}, o(me))
 
-    assert s["signer_id"] == me and s["meaning"] == "Reviewed" and
+    assert s["signer_id"] == me and s["meaning"] == "prepared" and
              s["deviation_id"] == d["record_id"]
 
     assert {:ok, _, _} = DateTime.from_iso8601(s["signed_at"])
 
     assert {:error, :already_signed} =
-             MesCore.sign(c.s, d["record_id"], %{"meaning" => "Again"}, o(me))
+             MesCore.sign(c.s, d["record_id"], %{"meaning" => "verified"}, o(me))
 
-    assert {:ok, _} = MesCore.sign(c.s, d["record_id"], %{"meaning" => "Approved"}, o())
+    for k <- ["verified", "approved", "released"] do
+      assert {:ok, %{"meaning" => ^k}} = MesCore.sign(c.s, d["record_id"], %{"meaning" => k}, o())
+    end
   end
 
-  test "D-04: the meaning is required text of at most 200 bytes", c do
+  test "M9A-02 Reviewed, ' approved ', APPROVED, empty, nil, a number, a 201-byte string: {:error, :meaning_invalid}, no signature row",
+       c do
     run!(c)
     d = dev!(c)
     sign = fn m -> MesCore.sign(c.s, d["record_id"], %{"meaning" => m}, o()) end
-    assert {:error, :meaning_invalid} = sign.(nil)
-    assert {:error, :meaning_invalid} = sign.("  ")
-    assert {:error, :meaning_invalid} = sign.(String.duplicate("m", 201))
-    assert {:ok, _} = sign.(String.duplicate("m", 200))
+
+    for m <- ["Reviewed", " approved ", "APPROVED", "", nil, 7, String.duplicate("m", 201)] do
+      assert {:error, :meaning_invalid} = sign.(m)
+    end
+
+    assert {:error, :not_signed} = MesCore.close_deviation(c.s, d["record_id"], o())
   end
 
   test "D-05: closing needs a signature; a closed deviation takes no more signatures", c do
     run!(c)
     d = dev!(c)
     assert {:error, :not_signed} = MesCore.close_deviation(c.s, d["record_id"], o())
-    {:ok, _} = MesCore.sign(c.s, d["record_id"], %{"meaning" => "Approved"}, o())
+    {:ok, _} = MesCore.sign(c.s, d["record_id"], %{"meaning" => "approved"}, o())
     assert {:ok, %{"status" => "closed"}} = MesCore.close_deviation(c.s, d["record_id"], o())
     assert {:error, :deviation_closed} = MesCore.close_deviation(c.s, d["record_id"], o())
 
     assert {:error, :deviation_closed} =
-             MesCore.sign(c.s, d["record_id"], %{"meaning" => "Late"}, o())
+             MesCore.sign(c.s, d["record_id"], %{"meaning" => "released"}, o())
   end
 
   test "D-06: a work order id is not a deviation id", c do
     run!(c)
-    assert {:error, :deviation_not_found} = MesCore.sign(c.s, c.w, %{"meaning" => "x"}, o())
+
+    assert {:error, :deviation_not_found} =
+             MesCore.sign(c.s, c.w, %{"meaning" => "approved"}, o())
+
     assert {:error, :deviation_not_found} = MesCore.close_deviation(c.s, c.w, o())
   end
 end

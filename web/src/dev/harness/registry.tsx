@@ -198,6 +198,7 @@ import { examPageTypeScreens } from './fixtures/examPageTypes'
 import { assetsPrintFallbackNoticeScreens } from './fixtures/assetsPrintFallbackNotice'
 import { orgEmptyPickerScreens, orgMissingHintScreens } from './orgFixtures'
 import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
+import { publicPagesScreens } from './fixtures/publicPages'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -601,6 +602,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...firstStepsScreens,
     ...entityListAndSolutionPackScreens,
     ...dateFieldScreens,
+    ...publicPagesScreens,
     ...orgCreateScreens,
     ...examBuilderScreens,
   ].map(s => [s.name, s]),
