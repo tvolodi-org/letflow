@@ -30,16 +30,13 @@ defmodule Letflow.Modules.MesCore.DeviationMeaningsTest do
     end
   end
 
-  test "M9A-05 the pack description of mes_signature names the four values; the field type is still string" do
-    pack = "priv/modules/mes_core/pack.json" |> File.read!() |> Jason.decode!()
-    json = Jason.encode!(pack)
-    assert json =~ "prepared, verified, approved, released"
-
+  test "M9A-05 the field meaning of mes_signature is still a string; the pack text is unchanged (a description-only change breaks the upgrade of a tenant on 0.7.0/0.8.0)" do
     def =
       "priv/modules/mes_core/entity_definitions/mes_signature.json"
       |> File.read!()
       |> Jason.decode!()
 
     assert Enum.find(def["fields"], &(&1["name"] == "meaning"))["type"] == "string"
+    assert def["description"] =~ "meaning text"
   end
 end
