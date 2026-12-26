@@ -1821,7 +1821,7 @@ After editing (BP-PLATFORM-41) the administrator checks the result before it goe
 
 **Status.**
 
-- implementation: `implemented` (requirement: REQ-943 (T-5161, the screen slice): the print of an own copy that no longer passes the check falls back to the standard layout, the answer names the layout and the state of the own copy in the two headers, and the web shows one warning (the shared print helper). REQ-919 slice 1 (T-4258): preview = the synthetic-sample .docx download (existing); the on-screen preview and the preview with a real document stay PLANNED (slice 2); PDF of an edited template is not offered and the screen says so. Slice 2 (planned, not in this row): the preview with a real posted document (owner decision, cross-module negative test).)
+- implementation: `implemented` (requirement: REQ-943 (T-5161, the screen slice): the print of an own copy that no longer passes the check falls back to the standard layout, the answer names the layout and the state of the own copy in the two headers, and the web shows one warning (the shared print helper). REQ-919 slice 1 (T-4258): preview = the synthetic-sample .docx download (existing); the on-screen preview and the preview with a real document stay PLANNED (slice 2); PDF of an edited template is not offered and the screen says so. Slice 2 (planned, not in this row): the preview with a real posted document (owner decision, cross-module negative test).; REQ-944 part 6 (T-5165): the print preview dialog names the layout the PDF uses when the company has a usable own template and warns on the Word save when the standard layout was printed instead)
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 

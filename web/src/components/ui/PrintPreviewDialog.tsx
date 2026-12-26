@@ -42,12 +42,11 @@ import { Select } from './Select'
 import { usePrintPreviewMessage } from './printPreviewMessages'
 import { useModalFocus } from './useModalFocus'
 import { useObjectUrl } from '@/hooks/useObjectUrl'
-import { UI_LOCALE_LABELS, type UiLocale } from '@/i18n/uiLocaleStore'
+import { UI_LOCALE_LABELS, getUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
 import { parseFilename } from '@/lib/parseFilename'
 import { saveBlob } from '@/lib/saveBlob'
 import { layoutNoticeText } from '@/hooks/printLayoutNotice'
 import { useToast } from '@/hooks/useToast'
-import { getUiLocale } from '@/i18n/uiLocaleStore'
 
 /** The formats a document can be printed in. */
 export type PrintFormat = 'pdf' | 'docx'
