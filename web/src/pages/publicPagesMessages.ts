@@ -13,9 +13,6 @@ export const publicPagesMessages: Record<UiLocale, Record<string, string>> = {
     'verify.invalid.title': 'Certificate not valid',
     'verify.invalid.body': 'This certificate could not be verified.',
     'verify.valid.title': 'Certificate valid',
-    'verify.candidate': 'Candidate',
-    'verify.exam': 'Exam',
-    'verify.score': 'Score',
     'verify.issuedOn': 'Issued on',
   },
   ru: {
@@ -26,9 +23,6 @@ export const publicPagesMessages: Record<UiLocale, Record<string, string>> = {
     'verify.invalid.title': 'Сертификат недействителен',
     'verify.invalid.body': 'Не удалось подтвердить этот сертификат.',
     'verify.valid.title': 'Сертификат действителен',
-    'verify.candidate': 'Кандидат',
-    'verify.exam': 'Экзамен',
-    'verify.score': 'Результат',
     'verify.issuedOn': 'Дата выдачи',
   },
   kk: {
@@ -39,9 +33,6 @@ export const publicPagesMessages: Record<UiLocale, Record<string, string>> = {
     'verify.invalid.title': 'Сертификат жарамсыз',
     'verify.invalid.body': 'Бұл сертификатты растау мүмкін болмады.',
     'verify.valid.title': 'Сертификат жарамды',
-    'verify.candidate': 'Үміткер',
-    'verify.exam': 'Емтихан',
-    'verify.score': 'Нәтиже',
     'verify.issuedOn': 'Берілген күні',
   },
 }

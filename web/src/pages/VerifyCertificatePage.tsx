@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { client } from '@/api/client'
+import { useGlossary } from '@/i18n/glossary'
 import { usePublicPageText } from './publicPagesMessages'
 
 /** VerifyCertificatePage — public, unauthenticated certificate check at /verify/:handle.
@@ -39,6 +40,7 @@ function accentColor(cert: CertificateProjection): string | undefined {
 export default function VerifyCertificatePage() {
   const { handle = '' } = useParams<{ handle: string }>()
   const t = usePublicPageText()
+  const g = useGlossary()
   const [state, setState] = useState<State>({ kind: 'loading' })
 
   useEffect(() => {
@@ -85,11 +87,11 @@ export default function VerifyCertificatePage() {
     >
       <h2>{t('verify.valid.title')}</h2>
       <dl>
-        <dt>{t('verify.candidate')}</dt>
+        <dt>{g['common.candidate']}</dt>
         <dd data-testid="verify-candidate-name">{cert.candidate_name}</dd>
-        <dt>{t('verify.exam')}</dt>
+        <dt>{g['common.exam']}</dt>
         <dd data-testid="verify-exam-title">{cert.exam_title}</dd>
-        <dt>{t('verify.score')}</dt>
+        <dt>{g['common.score']}</dt>
         <dd data-testid="verify-score">{cert.score_pct}%</dd>
         <dt>{t('verify.issuedOn')}</dt>
         <dd data-testid="verify-issued-on">{cert.issued_on}</dd>
