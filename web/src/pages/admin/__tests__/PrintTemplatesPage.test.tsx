@@ -43,6 +43,9 @@ import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { GLOSSARY } from '@/i18n/glossary'
 import { fillPrintTemplates, printTemplatesMessages } from '../printTemplatesMessages'
 import { renderWithAccess } from '@/auth/access/testing'
+import type { AccessState } from '@/auth/access/types'
+import { accessState } from '@/auth/access/fixtures'
+import { navMessages } from '@/components/layout/navMessages'
 
 const BASE = '/api/v1/documents/print-overrides'
 
@@ -126,6 +129,12 @@ function renderPage() {
   )
 }
 
+/** The layout editor sits behind the Advanced toggle, collapsed on every visit (T-5121). */
+async function openAdvanced() {
+  fireEvent.click(await screen.findByTestId('print-advanced-toggle'))
+  await screen.findByTestId('print-advanced-body')
+}
+
 async function openRow(id: string) {
   fireEvent.click(await screen.findByTestId(`override-row-${id}`))
   await screen.findByTestId('override-detail')
@@ -133,10 +142,17 @@ async function openRow(id: string) {
 
 const listGets = () => calls.filter((c) => c.method === 'GET' && c.url.split('?')[0] === BASE).length
 
+function withOfficialForms(): AccessState {
+  const base = accessState('tenantAdmin')
+  if (base.status !== 'ready') throw new Error('access fixture is not ready')
+  return { ...base, info: { ...base.info, permissions: [...base.info.permissions, 'OfficialFormTemplatesManage'] } }
+}
+
 describe('REQ-614 P1 list, open, save', () => {
   it('shows metadata only, opens a row, saves a new draft and refetches', async () => {
     renderPage()
     await screen.findByTestId('override-row-o-draft')
+    await openAdvanced()
     expect(screen.getByText('hash-o-draft')).toBeInTheDocument()
     expect(document.body.textContent).not.toContain('SECRET-LAYOUT-TEXT')
 
@@ -202,6 +218,7 @@ describe('REQ-614 E4/E5 transitions', () => {
 describe('REQ-614 V5 only print-overrides routes', () => {
   it('every fetched URL is a print-overrides route', async () => {
     renderPage()
+    await openAdvanced()
     await openRow('o-draft')
     await waitFor(() => expect(screen.getByTestId('editor-layout')).toBeInTheDocument())
     expect(calls.length).toBeGreaterThan(0)
@@ -212,6 +229,7 @@ describe('REQ-614 V5 only print-overrides routes', () => {
 describe('REQ-614 S1-S4 server errors', () => {
   async function saveWith(res: Response) {
     renderPage()
+    await openAdvanced()
     await openRow('o-draft')
     await waitFor(() => expect((screen.getByTestId('editor-layout') as HTMLTextAreaElement).value).toContain('SECRET'))
     override = (c) => (c.method === 'POST' ? res : undefined)
@@ -269,6 +287,8 @@ describe('T-1926 title and scope note in three languages', () => {
  *  table (draft, active, retired) are not here: they are the raw values of the server and part 5 of the audit
  *  (the status badge) owns them. */
 const OLD_ENGLISH = [
+  'Advanced',
+  'Official forms',
   'All',
   'Type key',
   'Locale',
@@ -323,6 +343,7 @@ describe('T-5109 the Print templates screen speaks the UI language', () => {
     useUiLocaleStore.getState().setLocaleTransient('ru')
     renderPage()
     await screen.findByTestId('override-row-o-draft')
+    await openAdvanced()
 
     // the defect of the audit: the screen was English on a ru screen.
     expectNoEnglish()
@@ -363,6 +384,7 @@ describe('T-5109 the Print templates screen speaks the UI language', () => {
     useUiLocaleStore.getState().setLocaleTransient('kk')
     renderPage()
     await screen.findByTestId('override-row-o-draft')
+    await openAdvanced()
 
     expectNoEnglish()
 
@@ -397,6 +419,7 @@ describe('T-5109 the Print templates screen speaks the UI language', () => {
     useUiLocaleStore.getState().setLocaleTransient('kk')
     renderPage()
     await screen.findByTestId('override-row-o-draft')
+    await openAdvanced()
 
     // the word of "valid" is "жарамды" (the wording the platform already uses);
     // "жаратыс" is not a word and the error was unreadable.
@@ -413,6 +436,7 @@ describe('T-5109 the Print templates screen speaks the UI language', () => {
     useUiLocaleStore.getState().setLocaleTransient('en')
     renderPage()
     await screen.findByTestId('override-row-o-draft')
+    await openAdvanced()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Print templates' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'All' })).toBeInTheDocument()
@@ -443,6 +467,7 @@ describe('T-5109 the Print templates screen speaks the UI language', () => {
   it('Save as new draft button keeps data-testid editor-save', async () => {
     useUiLocaleStore.getState().setLocaleTransient('ru')
     renderPage()
+    await openAdvanced()
     await screen.findByTestId('editor-save')
     const save = screen.getByTestId('editor-save')
     expect(save.tagName).toBe('BUTTON')
@@ -456,5 +481,88 @@ describe('T-5109 the Print templates screen speaks the UI language', () => {
       locale: 'default',
       layout: { layout_schema_version: 1, blocks: [] },
     })
+  })
+})
+
+describe('T-5121 the layout editor is behind an Advanced control', () => {
+  afterEach(() => useUiLocaleStore.getState().setLocaleTransient('en'))
+
+  it('collapsed by default: no editor in the document, the list and Activate/Retire stay', async () => {
+    renderPage()
+    await screen.findByTestId('override-row-o-draft')
+    const toggle = screen.getByTestId('print-advanced-toggle')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveAttribute('aria-controls', 'print-advanced-body')
+    expect(screen.queryByTestId('print-advanced-body')).toBeNull()
+    expect(screen.queryByTestId('editor-layout')).toBeNull()
+    expect(screen.queryByTestId('editor-type-key')).toBeNull()
+    expect(screen.queryByTestId('editor-save')).toBeNull()
+    await openRow('o-draft')
+    expect(screen.getByTestId('activate-btn')).toBeInTheDocument()
+    await openRow('o-active')
+    expect(screen.getByTestId('retire-btn')).toBeInTheDocument()
+    expect(screen.queryByTestId('editor-layout')).toBeNull()
+  })
+
+  it('the toggle opens and closes the editor and sets aria-expanded', async () => {
+    renderPage()
+    await screen.findByTestId('override-row-o-draft')
+    await openAdvanced()
+    const toggle = screen.getByTestId('print-advanced-toggle')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveTextContent('Hide advanced')
+    expect(screen.getByTestId('print-advanced-caution')).toHaveTextContent(printTemplatesMessages.en.advancedCaution)
+    expect(screen.getByTestId('editor-layout')).toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(screen.queryByTestId('editor-layout')).toBeNull()
+    expect(screen.getByTestId('print-advanced-toggle')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByTestId('print-advanced-toggle')).toHaveTextContent('Advanced')
+  })
+
+  it('the Official forms link is shown with OfficialFormTemplatesManage and absent without it', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const ui = (
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <PrintTemplatesPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const withIt = renderWithAccess(ui, withOfficialForms())
+    await screen.findByTestId('override-row-o-draft')
+    const link = screen.getByTestId('print-official-forms-link')
+    expect(link).toHaveAttribute('href', '/admin/official-forms')
+    expect(screen.getByTestId('print-official-forms-note')).toHaveTextContent(
+      'To change how a printed form looks, use Official forms.',
+    )
+    withIt.unmount()
+    renderWithAccess(ui, 'tenantAdmin')
+    await screen.findByTestId('override-row-o-draft')
+    expect(screen.queryByTestId('print-official-forms-link')).toBeNull()
+    expect(screen.getByTestId('print-official-forms-note')).toHaveTextContent(
+      'To change how a printed form looks, use Official forms.',
+    )
+  })
+
+  it.each(['ru', 'kk'] as const)('%s: the new texts are not English', async (lang) => {
+    useUiLocaleStore.getState().setLocaleTransient(lang)
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderWithAccess(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <PrintTemplatesPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+      withOfficialForms(),
+    )
+    await screen.findByTestId('override-row-o-draft')
+    expect(screen.getByTestId('print-advanced-toggle')).toHaveTextContent(GLOSSARY['action.advanced'][lang])
+    expect(screen.getByTestId('print-official-forms-note').textContent).not.toContain('Official forms')
+    expect(screen.getByTestId('print-official-forms-link')).toHaveTextContent(navMessages[lang].items['/admin/official-forms'])
+    expectNoEnglish()
+    await openAdvanced()
+    expect(screen.getByTestId('print-advanced-toggle')).toHaveTextContent(printTemplatesMessages[lang].advancedHide)
+    expect(screen.getByTestId('print-advanced-caution')).toHaveTextContent(printTemplatesMessages[lang].advancedCaution)
+    expectNoEnglish()
   })
 })
