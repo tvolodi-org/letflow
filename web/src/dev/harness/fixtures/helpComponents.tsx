@@ -1,0 +1,99 @@
+/** Harness fixtures of T-5196: the select placeholder of the form field factory and the three
+ *  help components (trigger, panel, staleness badge), so each can be captured in en, ru and kk.
+ *  Screens: field-factory-select, help-trigger-badges, help-panel-stale, help-panel-reviewed.
+ *  Invented data. The words come from the UI-language store the harness sets.
+ */
+import type { ReactElement } from 'react'
+import { DynamicFormRenderer } from '@/components/forms/DynamicFormRenderer'
+import { HelpTrigger } from '@/components/help/HelpTrigger'
+import { HelpPanel } from '@/components/help/HelpPanel'
+import { StalenessBadge } from '@/components/help/StalenessBadge'
+import type { ResolvedHelpContent } from '@/types/help'
+import type { FixtureRoute, HarnessScreen } from '../types'
+
+const FORM_SCHEMA = {
+  type: 'object',
+  properties: {
+    priority: { type: 'select', title: 'Priority', enum: ['low', 'normal', 'high'] },
+  },
+}
+
+const CONTENT: ResolvedHelpContent = {
+  id: 'help-t5196',
+  screenId: 'harness-help',
+  processDefinitionId: null,
+  title: 'Purchase requests',
+  body: 'Fill in the request and send it for approval.',
+  status: 'live',
+  confirmedAt: '2026-12-01T00:00:00Z',
+  confirmedForDefinitionVersion: null,
+  media: [],
+  scope: 'tenant',
+  stale: false,
+}
+
+const routes: FixtureRoute[] = [
+  {
+    match: (p, m) => p === '/api/v1/help/resolved' && m === 'GET',
+    reply: () => ({
+      status: 200,
+      body: {
+        id: CONTENT.id,
+        screen_id: CONTENT.screenId,
+        process_definition_id: null,
+        title: CONTENT.title,
+        body: CONTENT.body,
+        status: 'live',
+        confirmed_at: CONTENT.confirmedAt,
+        confirmed_for_definition_version: null,
+        media: [],
+        scope: 'tenant',
+        stale: true,
+      },
+    }),
+  },
+]
+
+function Shell({ children }: { children: ReactElement }): ReactElement {
+  return (
+    <div className="lf-main">
+      <main className="lf-content">{children}</main>
+    </div>
+  )
+}
+
+export const helpComponentScreens: HarnessScreen[] = [
+  {
+    name: 'field-factory-select',
+    routes: [],
+    render: () => (
+      <Shell>
+        <DynamicFormRenderer formSchema={FORM_SCHEMA} submitLabel="Send" onSubmit={async () => undefined} />
+      </Shell>
+    ),
+  },
+  {
+    name: 'help-trigger-badges',
+    routes,
+    render: () => (
+      <Shell>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+          <HelpTrigger screenId="harness-help" />
+          <StalenessBadge kind="stale" />
+          <StalenessBadge kind="reviewed" confirmedAt="2026-12-01T00:00:00Z" />
+          <StalenessBadge kind="reviewed" confirmedAt={null} />
+        </div>
+      </Shell>
+    ),
+  },
+  {
+    name: 'help-panel-stale',
+    routes: [],
+    render: () => <HelpPanel content={{ ...CONTENT, stale: true }} onClose={() => undefined} />,
+  },
+  {
+    name: 'help-panel-reviewed',
+    routes: [],
+    render: () => <HelpPanel content={CONTENT} onClose={() => undefined} />,
+  },
+]
