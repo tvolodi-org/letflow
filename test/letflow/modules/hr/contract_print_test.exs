@@ -1092,4 +1092,48 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert kk =~ "Қызметкердің қолы"
     refute kk =~ "{{"
   end
+
+  test "P15: a print from an ACTIVE tenant copy fills the placeholders of the new layout", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+
+    card =
+      card!(a.schema_name, org, %{
+        "registration_address" => "Invented Street 1",
+        "residence_address" => "Invented Street 2"
+      })
+
+    contract!(ctx, card, org)
+
+    for lang <- ["ru", "kk"] do
+      {:ok, row} =
+        Letflow.Documents.OfficialFormTemplates.copy_default(
+          a.schema_name,
+          "hr_contract",
+          lang,
+          o,
+          "KZ"
+        )
+
+      {:ok, _} =
+        Letflow.Documents.OfficialFormTemplates.activate(
+          a.schema_name,
+          row.id,
+          %{reason_code: "go_live"},
+          o
+        )
+    end
+
+    ru = docx_text(print(ctx, card, o).resp_body)
+    assert ru =~ "Адрес регистрации: Invented Street 1"
+    assert ru =~ "Адрес проживания: Invented Street 2"
+    assert ru =~ "Подпись работника"
+    refute ru =~ "{{"
+
+    kk = docx_text(print(ctx, card, o, %{"lang" => "kk"}).resp_body)
+    assert kk =~ "Тіркелген мекенжайы: Invented Street 1"
+    assert kk =~ "Қызметкердің қолы"
+    refute kk =~ "{{"
+  end
 end
