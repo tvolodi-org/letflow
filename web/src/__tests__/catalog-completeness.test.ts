@@ -153,6 +153,8 @@ import { feedbackMessages } from '@/components/ui/feedbackMessages'
 import { usersMessages } from '@/pages/admin/usersMessages'
 import { passwordResetMessages } from '@/pages/admin/passwordResetMessages'
 import { groupsMessages } from '@/pages/admin/groupsMessages'
+import { helpMessages } from '@/components/help/helpMessages'
+import { fieldFactoryMessages } from '@/components/forms/fieldFactoryMessages'
 import { entityListBrowserMessages } from '@/pages/entities/entityListBrowserMessages'
 import { solutionPackUpdateMessages } from '@/pages/solution-packs/solutionPackUpdateMessages'
 import { appearanceSettingsMessages } from '@/pages/admin/appearanceSettingsMessages'
@@ -854,6 +856,8 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     ['users', usersMessages],
     ['signIn', signInMessages],
     ['groups', groupsMessages],
+    ['help', helpMessages],
+    ['fieldFactory', fieldFactoryMessages],
     ['entityListBrowser', entityListBrowserMessages],
     ['solutionPackUpdate', solutionPackUpdateMessages],
     ['appearanceSettings', appearanceSettingsMessages],
@@ -962,6 +966,8 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['users', usersMessages],
       ['signIn', signInMessages],
       ['groups', groupsMessages],
+      ['help', helpMessages],
+      ['fieldFactory', fieldFactoryMessages],
       ['entityListBrowser', entityListBrowserMessages],
       ['solutionPackUpdate', solutionPackUpdateMessages],
       ['webhooks', webhooksMessages],

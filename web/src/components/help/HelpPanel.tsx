@@ -21,6 +21,8 @@ import { isHelpMediaImage } from '@/types/help'
 import { useModalFocus } from '@/components/ui/useModalFocus'
 import { HelpMarkdown } from './HelpMarkdown'
 import { StalenessBadge } from './StalenessBadge'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { helpMessages } from './helpMessages'
 
 export interface HelpPanelProps {
   content: ResolvedHelpContent
@@ -44,6 +46,7 @@ function isSafeImageSrc(url: string): boolean {
 
 export function HelpPanel(props: HelpPanelProps): React.ReactElement {
   const { content, onClose } = props
+  const locale = useUiLocale()
   const closeRef = useRef<HTMLButtonElement | null>(null)
   const boxRef = useRef<HTMLDivElement | null>(null)
 
@@ -95,7 +98,7 @@ export function HelpPanel(props: HelpPanelProps): React.ReactElement {
             ref={closeRef}
             type="button"
             data-testid="help-panel-close"
-            aria-label="Close help"
+            aria-label={helpMessages[locale].closeHelp}
             onClick={onClose}
             style={{
               background: 'none',
