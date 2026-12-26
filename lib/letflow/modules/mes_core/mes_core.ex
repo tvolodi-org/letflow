@@ -57,7 +57,8 @@ defmodule Letflow.Modules.MesCore do
 
   M9 part 2 (REQ-935, version 0.16.0): the routes `POST /work-orders/:id/deviations` (raise a deviation),
   `GET /deviations/:id` and `GET /work-orders/:id/deviations`, with the permissions `MesDeviationManage` and
-  `MesDeviationRead` (no `role_grants`; roles are plan task M10). No route writes a signature yet.
+  `MesDeviationRead` (no `role_grants`; roles are plan task M10). M9 part 3 (REQ-935, version 0.17.0): `POST /deviations/:id/signatures` and
+  `POST /deviations/:id/close`, both `MesDeviationManage` (no new permission).
 
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
@@ -86,7 +87,8 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.16.0",
+    version: "0.17.0",
+    # 0.17.0 (REQ-935 part 3, MES M9c) adds the sign and close routes of a deviation, both MesDeviationManage (class A: no type change).
     # 0.16.0 (REQ-935 part 2, MES M9b) adds MesDeviationRead, MesDeviationManage and the raise and read routes of a deviation (class A: no type change).
     # 0.13.0 (REQ-933, MES M8) adds MesBatchReportRead and the batch report route (class A: no type change).
     # 0.14.0 (REQ-934, MES M8b2) adds the print route of the batch report (same permission; class A: no type change).
@@ -144,6 +146,8 @@ defmodule Letflow.Modules.MesCore do
       {"GET", "/batches/:batch_id/report", :MesBatchReportRead},
       {"GET", "/batches/:batch_id/report/print", :MesBatchReportRead},
       {"POST", "/work-orders/:id/deviations", :MesDeviationManage},
+      {"POST", "/deviations/:id/signatures", :MesDeviationManage},
+      {"POST", "/deviations/:id/close", :MesDeviationManage},
       {"GET", "/deviations/:id", :MesDeviationRead},
       {"GET", "/work-orders/:id/deviations", :MesDeviationRead}
     ],

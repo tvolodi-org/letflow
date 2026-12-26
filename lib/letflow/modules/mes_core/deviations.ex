@@ -16,7 +16,7 @@ defmodule Letflow.Modules.MesCore.Deviations do
     acting user. One signature per signer; signatures are never updated.
   * `close_deviation/3`: `open -> closed`, only with at least one signature.
 
-  Same transaction, audit and `opts` as `Letflow.Modules.MesCore.WorkOrders`. No route and no permission yet.
+  Same transaction, audit and `opts` as `Letflow.Modules.MesCore.WorkOrders`. Routes: `POST /work-orders/:id/deviations`, `POST /deviations/:id/signatures`, `POST /deviations/:id/close` of `Letflow.Modules.MesCore.Router`.
   """
 
   alias Letflow.Modules.MesCore.Recipes
