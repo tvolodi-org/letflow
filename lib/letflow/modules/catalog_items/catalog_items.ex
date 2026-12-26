@@ -75,7 +75,7 @@ defmodule Letflow.Modules.CatalogItems do
   @impl true
   defmanifest(
     id: "catalog_items",
-    version: "0.7.0",
+    version: "0.8.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: [],
@@ -319,6 +319,9 @@ defmodule Letflow.Modules.CatalogItems do
       _ -> {:error, {:capture_invalid, "expiry"}}
     end
   end
+
+  @doc "Creates one item by hand (REQ-962); see `Letflow.Modules.CatalogItems.Items`."
+  defdelegate create_item(prefix, attrs, opts), to: Letflow.Modules.CatalogItems.Items
 
   @doc "Creates a lot of an active item (GH #3614 / REQ-664); see `Letflow.Modules.CatalogItems.Lots`."
   defdelegate create_lot(prefix, attrs, opts), to: Letflow.Modules.CatalogItems.Lots

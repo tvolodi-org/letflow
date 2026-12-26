@@ -923,7 +923,7 @@
     "id": "BP-MASTER-11",
     "area": "master",
     "title": "Security: permission matrix of the master data routes",
-    "description": "Who may do what in org, locations, catalog lots and codes, and who is refused. The administrator holds every write permission; the STOREKEEPER holds only CodesRead (scan lookup and label print, through the API and the mobile scan screen) and gets 403 on every write; roles without these permissions get 403 as well.",
+    "description": "Who may do what in org, locations, catalog items, catalog lots and codes, and who is refused. The administrator holds every write permission; the STOREKEEPER holds only CodesRead (scan lookup and label print, through the API and the mobile scan screen) and gets 403 on every write; roles without these permissions get 403 as well.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -931,7 +931,7 @@
       },
       {
         "role": "TENANT_ADMIN",
-        "permission": "OrgStructureWrite, OrgEmployeesWrite, LocationsWrite, CatalogLotsWrite, CodesWrite, CodesRead"
+        "permission": "OrgStructureWrite, OrgEmployeesWrite, LocationsWrite, CatalogItemsWrite, CatalogLotsWrite, CodesWrite, CodesRead"
       }
     ],
     "preconditions": [
@@ -950,7 +950,8 @@
         "route": [
           "POST /api/v1/modules/org/legal-entities",
           "POST /api/v1/modules/locations/nodes",
-          "POST /api/v1/modules/catalog_items/lots",
+          "POST /api/v1/modules/catalog_items/items",
+    "POST /api/v1/modules/catalog_items/lots",
           "POST /api/v1/modules/codes/receive"
         ],
         "code_refs": [
@@ -968,7 +969,7 @@
     "inputs": [],
     "outputs": [],
     "refusals": [
-      "STOREKEEPER on any write route of the four modules: 403",
+      "STOREKEEPER on any write route of the four modules (POST /api/v1/modules/catalog_items/items included, REQ-962): 403",
       "TENANT_AUDITOR, PROCESS_DESIGNER, PROCESS_OPERATOR, TASK_WORKER on a write route: 403 (Elixir tests router_test.exs H-cases)",
       "the scan lookup and the label print are open to the STOREKEEPER"
     ],
