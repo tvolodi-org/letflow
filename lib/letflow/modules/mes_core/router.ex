@@ -31,7 +31,16 @@ defmodule Letflow.Modules.MesCore.Router do
   | `GET /trace/backward/:lot_id` | `MesTraceRead` and `StockRead` | `Trace.backward/3` | 200 `lot`, `chain` |
   | `GET /trace/forward/:lot_id` | `MesTraceRead` and `StockRead` | `Trace.forward/3` | 200 `lot`, `movements` |
   | `GET /batches/:batch_id/report` | `MesBatchReportRead` | `BatchReport.read/2` | 200 the report map |
+  | `POST /work-orders/:id/deviations` (`category`, `description`) | `MesDeviationManage` | `Deviations.raise_deviation/4` | 201 |
+  | `GET /deviations/:id` | `MesDeviationRead` | the deviation and its `signatures` ordered by `signed_at` | 200 |
+  | `GET /work-orders/:id/deviations` | `MesDeviationRead` | the deviations of the order ordered by `deviation_no` | 200 `items` |
   | `GET /batches/:batch_id/report/print[?lang=ru\|kk\|en&format=pdf\|docx]` (M8b2, REQ-934) | `MesBatchReportRead` | `BatchReport.read/2`, `FormBatchReport.data/2`, `FormPrint.build/5 (tenant:)` | 200 `application/pdf` (or `.docx`) |
+
+  Deviations (M9 part 2, REQ-935): `deviation_no`, `status`, `raised_by` and `raised_at` are set by the writer only;
+  a body key outside `category` and `description` is 422 `field_not_allowed`. 409: `order_not_in_progress`.
+  422: `category_invalid` (field `category`), `description_invalid` (field `description`). A work order or
+  deviation id of another type or company, malformed or unknown, is the uniform 404. No route writes a
+  signature in this slice.
 
   Batch report (M8): no body, no Idempotency-Key, no write; query parameters are ignored. An unknown,
   malformed or foreign batch is the uniform 404.
@@ -100,6 +109,7 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Documents.PrintHeaders
   alias Letflow.Modules.MesCore.BatchMovements
   alias Letflow.Modules.MesCore.BatchReport
+  alias Letflow.Modules.MesCore.Deviations
   alias Letflow.Modules.MesCore.FormBatchReport
   alias Letflow.Modules.MesCore.Qc
   alias Letflow.Modules.MesCore.Recipes
@@ -113,6 +123,8 @@ defmodule Letflow.Modules.MesCore.Router do
   @line "mes_recipe_line"
   @order "mes_work_order"
   @batch "mes_batch_record"
+  @deviation "mes_deviation"
+  @signature "mes_signature"
   @sample "mes_qc_sample"
   @result "mes_qc_result"
   @max_key 200
@@ -126,6 +138,7 @@ defmodule Letflow.Modules.MesCore.Router do
     :responsible_not_found,
     :batch_not_found,
     :sample_not_found,
+    :deviation_not_found,
     :not_found
   ]
   @conflict [
@@ -166,7 +179,9 @@ defmodule Letflow.Modules.MesCore.Router do
     unit_invalid: "unit",
     limit_invalid: "limit_min",
     decision_invalid: "decision",
-    note_invalid: "note"
+    note_invalid: "note",
+    category_invalid: "category",
+    description_invalid: "description"
   }
 
   authz_post "/recipes", :MesRecipeManage do
@@ -376,6 +391,46 @@ defmodule Letflow.Modules.MesCore.Router do
     else
       {:invalid, reason} -> RouterKit.unprocessable(conn, reason, %{})
       {:error, _} -> Response.not_found(conn)
+    end
+  end
+
+  authz_post "/work-orders/:id/deviations", :MesDeviationManage do
+    write(conn, ["category", "description"], 201, fn prefix, body, opts ->
+      Deviations.raise_deviation(prefix, conn.params["id"], body, opts)
+    end)
+  end
+
+  authz_get "/deviations/:id", :MesDeviationRead do
+    prefix = prefix!(conn)
+
+    with {:ok, did} <- Recipes.fetch(prefix, conn.params["id"], @deviation, :deviation_not_found),
+         {:ok, dev} <- ReadApi.lookup(prefix, did, [@deviation]) do
+      sigs =
+        prefix
+        |> Recipes.rows(@signature, "deviation_id", did)
+        |> Enum.map(fn {_id, fv} ->
+          Map.take(fv, ["signer_id", "meaning", "signed_at"])
+        end)
+        |> Enum.sort_by(& &1["signed_at"])
+
+      Response.ok(conn, Map.put(dev, "signatures", sigs))
+    else
+      _ -> Response.not_found(conn)
+    end
+  end
+
+  authz_get "/work-orders/:id/deviations", :MesDeviationRead do
+    prefix = prefix!(conn)
+
+    case Recipes.fetch(prefix, conn.params["id"], @order, :order_not_found) do
+      {:ok, oid} ->
+        items =
+          prefix |> Recipes.rows(@deviation, "work_order_id", oid) |> as_records("deviation_no")
+
+        Response.ok(conn, %{"items" => items})
+
+      {:error, _} ->
+        Response.not_found(conn)
     end
   end
 
