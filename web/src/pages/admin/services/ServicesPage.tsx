@@ -206,7 +206,7 @@ export default function ServicesPage() {
             id: 'actions',
             header: m.colActions,
             accessor: (row: ServiceRecord) => (
-              <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+              <div className="lf-svc-actions">
                 <Button variant="secondary" size="sm" onClick={() => deferClickState(() => openEditScope(row))}>
                   {m.editScope}
                 </Button>
