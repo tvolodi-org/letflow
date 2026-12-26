@@ -54,10 +54,39 @@ defmodule Letflow.Documents.FormTemplate.StarterTest do
       {:ok, k} = Keys.for_form(form)
       texts = tree(starter) |> Xml.named("w:t") |> Enum.map(&Xml.text/1)
 
-      for {_, {:catalog, key}} <- k.sources, lang <- ~w(ru kk) do
-        refute FormPrint.catalog()[key][lang] in texts
-      end
+      for {key, lang} <- wording_pairs(k), do: refute(wording(key, lang) in texts)
     end
+  end
+
+  # A catalog value that is itself a bare data placeholder (hr_contract.req_employer_name is
+  # "{{org_name}}") is not wording: the starter legitimately carries that same data key.
+  defp wording(key, lang) do
+    text = FormPrint.catalog()[key][lang]
+    if is_binary(text) and not (text =~ ~r/\A\{\{[a-z_.0-9]+\}\}\z/), do: text
+  end
+
+  defp wording_pairs(k) do
+    for {_, {:catalog, key}} <- k.sources,
+        lang <- ~w(ru kk),
+        wording(key, lang) != nil,
+        do: {key, lang}
+  end
+
+  test "ST3b the wording check still covers catalog text and skips only bare placeholders" do
+    counts =
+      for form <- FormPrint.forms() do
+        {:ok, k} = Keys.for_form(form)
+        all = for {_, {:catalog, key}} <- k.sources, _lang <- ~w(ru kk), do: key
+        {length(all), length(wording_pairs(k))}
+      end
+
+    total = counts |> Enum.map(&elem(&1, 0)) |> Enum.sum()
+    checked = counts |> Enum.map(&elem(&1, 1)) |> Enum.sum()
+    assert checked > 0
+    assert checked <= total
+    # the placeholder-valued entries are the only ones skipped
+    assert total - checked < div(total, 10)
+    IO.puts("ST3b counts: catalog refs=#{total} checked=#{checked}")
   end
 
   test "ST4 da2 span heading remains one four-column cell" do
