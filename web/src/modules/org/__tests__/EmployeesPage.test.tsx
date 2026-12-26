@@ -456,6 +456,7 @@ describe('W4 W5 edit transfer retire', () => {
     await screen.findByText('Emp E1')
     pick('Emp E1')
     expect(screen.getByLabelText('Personnel number')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Personnel number')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Ann Smith' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))

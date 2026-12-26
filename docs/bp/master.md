@@ -110,7 +110,7 @@ The tenant administrator builds the organisation as a tree of units (department,
 
 ## BP-MASTER-03 -- Maintain positions and employees
 
-The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (optionally with a position and the login user), changes their data, transfers an employee to another unit and position, and retires them. Each of the two lists has a search field that filters the rows already loaded by name or code. The empty lists of the two screens say that there is no position or no employee yet. The pickers of the unit, of the position and of the user say what is missing and link to the screen that creates it. The create forms say under the code (and under the org unit of a position), before saving, that it cannot be changed after saving.
+The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (optionally with a position and the login user), changes their data, transfers an employee to another unit and position, and retires them. Each of the two lists has a search field that filters the rows already loaded by name or code. The empty lists of the two screens say that there is no position or no employee yet. The pickers of the unit, of the position and of the user say what is missing and link to the screen that creates it. The create forms say under the code (under the personnel number of an employee, and under the org unit of a position), before saving, that it cannot be changed after saving.
 
 **Actors and their permissions.**
 

@@ -181,6 +181,8 @@ describe('W1 writes', () => {
     await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
     pick('Pos P1')
     expect(screen.getByLabelText('Code')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    expect(screen.getByLabelText('Org unit')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
