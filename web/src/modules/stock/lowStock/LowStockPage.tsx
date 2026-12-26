@@ -1,7 +1,7 @@
 /** LowStockPage — BP-STOCK-56 part 2 (NEW-STK-01b, D-269). The set minimums per (item, place) with the rows below their
  *  minimum marked; a StockPost holder sets, replaces and deletes a minimum in the detail panel. The page query draws its
  *  states itself (DataTable skeleton, RegisterError) instead of a QueryStateBoundary wrapper, as the register screens do.
- *  A 404 (scoped reader) is the "not available to you" info banner of RegisterError, never a raw error. */
+ *  A 404 (scoped reader) is the "not found" info banner of RegisterError, never a raw error. */
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'

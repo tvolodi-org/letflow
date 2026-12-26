@@ -22,6 +22,9 @@ import {
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useGlossary } from '@/i18n/glossary'
 import { printTemplatesMessages } from './printTemplatesMessages'
+import { Link } from 'react-router-dom'
+import { P, useAccess } from '@/auth/access'
+import { navMessages } from '@/components/layout/navMessages'
 import { PrintLayoutEditor } from '@/components/admin/PrintLayoutEditor'
 
 const th: React.CSSProperties = { textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }
@@ -31,7 +34,8 @@ type Transition = 'activate' | 'retire'
 
 export default function PrintTemplatesPage(): React.ReactElement {
   const qc = useQueryClient()
-  const msg = printTemplatesMessages[useUiLocale()]
+  const locale = useUiLocale()
+  const msg = printTemplatesMessages[locale]
   const words = useGlossary()
   const tenantKeys = useTenantScopedQueryKeys()
   const [typeKeyFilter, setTypeKeyFilter] = useState('')
@@ -41,6 +45,9 @@ export default function PrintTemplatesPage(): React.ReactElement {
   const [reasonCode, setReasonCode] = useState('')
   const [reasonError, setReasonError] = useState(false)
   const [errorLines, setErrorLines] = useState<string[]>([])
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const mayOfficialForms = useAccess().can(P.OfficialFormTemplatesManage)
+  const officialFormsName = navMessages[locale].items['/admin/official-forms']
 
   const filters = { type_key: typeKeyFilter.trim(), locale: localeFilter }
   const listQuery = useQuery({
@@ -217,17 +224,53 @@ export default function PrintTemplatesPage(): React.ReactElement {
           </div>
         )}
 
-        <PrintLayoutEditor
-          key={detail && openId !== null ? detail.id : 'new'}
-          initial={
-            detail && openId !== null
-              ? { type_key: detail.type_key, locale: detail.locale, layoutText: JSON.stringify(detail.layout, null, 2) }
-              : undefined
-          }
-          onSave={(body) => saveMutation.mutate(body)}
-          saving={saveMutation.isPending}
-          errorLines={errorLines}
-        />
+        <p data-testid="print-official-forms-note" style={{ margin: 0 }}>
+          {msg.useOfficialForms.split('{name}').flatMap((part, n) =>
+            n === 0
+              ? [part]
+              : [
+                  mayOfficialForms ? (
+                    <Link key="official-forms" to="/admin/official-forms" data-testid="print-official-forms-link">
+                      {officialFormsName}
+                    </Link>
+                  ) : (
+                    officialFormsName
+                  ),
+                  part,
+                ],
+          )}
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
+          <div>
+            <Button
+              variant="ghost"
+              data-testid="print-advanced-toggle"
+              aria-expanded={advancedOpen}
+              aria-controls="print-advanced-body"
+              onClick={() => setAdvancedOpen((v) => !v)}
+            >
+              {advancedOpen ? msg.advancedHide : words['action.advanced']}
+            </Button>
+          </div>
+          {advancedOpen && (
+            <div id="print-advanced-body" data-testid="print-advanced-body" style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
+              <p data-testid="print-advanced-caution" style={{ margin: 0 }}>
+                {msg.advancedCaution}
+              </p>
+              <PrintLayoutEditor
+                key={detail && openId !== null ? detail.id : 'new'}
+                initial={
+                  detail && openId !== null
+                    ? { type_key: detail.type_key, locale: detail.locale, layoutText: JSON.stringify(detail.layout, null, 2) }
+                    : undefined
+                }
+                onSave={(body) => saveMutation.mutate(body)}
+                saving={saveMutation.isPending}
+                errorLines={errorLines}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </PageLayout>
   )
