@@ -416,15 +416,9 @@ gone. The only English word the editor still shows is the technical term of its 
           bound.` (line 306)
 - `web/src/pages/admin/onboarding/RegisterTenantPage.tsx::The realm and the first administrator of this tenant are created by the process; its progress and step log are shown after you register.` (line 380)
 
-### `web/src/pages/VerifyCertificatePage.tsx` — 7 literal(s) — route `//verify/:handle`
+### `web/src/pages/VerifyCertificatePage.tsx` — 0 literal(s)
 
-- `web/src/pages/VerifyCertificatePage.tsx::Candidate` (line 86)
-- `web/src/pages/VerifyCertificatePage.tsx::Certificate not valid` (line 73)
-- `web/src/pages/VerifyCertificatePage.tsx::Certificate valid` (line 84)
-- `web/src/pages/VerifyCertificatePage.tsx::Exam` (line 88)
-- `web/src/pages/VerifyCertificatePage.tsx::Issued on` (line 92)
-- `web/src/pages/VerifyCertificatePage.tsx::Score` (line 90)
-- `web/src/pages/VerifyCertificatePage.tsx::This certificate could not be verified.` (line 74)
+Translated after the pass (T-5195, 2026-12-26): the page takes its texts from `web/src/pages/publicPagesMessages.ts` (en, ru, kk) and the words Candidate, Exam and Score from the glossary (`web/src/i18n/glossary.ts`), so the 7 literal(s) this pass found here are gone.
 
 ### `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx` — 0 literal(s)
 
@@ -539,10 +533,9 @@ Translated after the pass (T-5194, 2026-12-25): the fallback surface of the comp
 from `web/src/components/ui/feedbackMessages.ts` (en, ru, kk) and the word of the Refresh button from
 the glossary (`web/src/i18n/glossary.ts`), so the two literals this pass found here are gone.
 
-### `web/src/pages/NotFoundPage.tsx` — 2 literal(s) — route `/*`
+### `web/src/pages/NotFoundPage.tsx` — 0 literal(s)
 
-- `web/src/pages/NotFoundPage.tsx::Page not found` (line 7)
-- `web/src/pages/NotFoundPage.tsx::The page you requested does not exist or requires a module that is not installed.` (line 8)
+Translated after the pass (T-5195, 2026-12-26): the page takes its texts from `web/src/pages/publicPagesMessages.ts` (en, ru, kk), so the 2 literal(s) this pass found here are gone.
 
 ### `web/src/components/canvas/NodePalette.tsx` — 1 literal(s) (a shared component of 2 pages)
 
@@ -556,25 +549,25 @@ the glossary (`web/src/i18n/glossary.ts`), so the two literals this pass found h
 
 - `web/src/components/entities/EntityFilterBuilder.tsx::Add filter` (line 195)
 
-### `web/src/components/forms/FieldFactory.tsx` — 1 literal(s) (a shared component of 20 pages)
+### `web/src/components/forms/FieldFactory.tsx` — 0 literal(s)
 
-- `web/src/components/forms/FieldFactory.tsx::Select option` (line 246)
+Translated after the pass (T-5196, 2026-12-27): the blank option of the select reads the glossary row `form.selectOption` (`web/src/i18n/glossary.ts`), so the 1 literal this pass found here is gone.
 
 ### `web/src/components/forms/widgets/richTextLite.tsx` — 1 literal(s) (no page imports it)
 
 - `web/src/components/forms/widgets/richTextLite.tsx::Formatting` (line 113)
 
-### `web/src/components/help/HelpPanel.tsx` — 1 literal(s) (a shared component of 16 pages)
+### `web/src/components/help/HelpPanel.tsx` — 0 literal(s)
 
-- `web/src/components/help/HelpPanel.tsx::Close help` (line 98)
+Translated after the pass (T-5196, 2026-12-27): the close control reads the glossary row `help.closeHelp`, so the 1 literal this pass found here is gone.
 
-### `web/src/components/help/HelpTrigger.tsx` — 1 literal(s) (a shared component of 16 pages)
+### `web/src/components/help/HelpTrigger.tsx` — 0 literal(s)
 
-- `web/src/components/help/HelpTrigger.tsx::Help` (line 42)
+Translated after the pass (T-5196, 2026-12-27): the button reads the glossary row `common.help`, so the 1 literal this pass found here is gone.
 
-### `web/src/components/help/StalenessBadge.tsx` — 1 literal(s) (a shared component of 16 pages)
+### `web/src/components/help/StalenessBadge.tsx` — 0 literal(s)
 
-- `web/src/components/help/StalenessBadge.tsx::This help content may be outdated` (line 41)
+Translated after the pass (T-5196, 2026-12-27): the badge texts come from `web/src/components/help/helpMessages.ts` (en, ru, kk), so the 1 literal this pass found here is gone.
 
 ### `web/src/components/layout/AppShell.tsx` — 1 literal(s) (no page imports it)
 
@@ -591,9 +584,9 @@ found here is gone.
 Translated after the pass (T-5194, 2026-12-25): the refusal of a malformed value comes from
 `web/src/components/ui/uiMessages.ts` (en, ru, kk), so the literal this pass found here is gone.
 
-### `web/src/pages/OidcCallbackPage.tsx` — 1 literal(s) — route `//auth/callback`
+### `web/src/pages/OidcCallbackPage.tsx` — 0 literal(s)
 
-- `web/src/pages/OidcCallbackPage.tsx::Completing sign-in...` (line 114)
+Translated after the pass (T-5195, 2026-12-26): the page takes its text from `web/src/pages/publicPagesMessages.ts` (en, ru, kk), so the 1 literal(s) this pass found here are gone.
 
 ### `web/src/pages/admin/MetricsPage.tsx` — 1 literal(s) — route `/admin/metrics`
 

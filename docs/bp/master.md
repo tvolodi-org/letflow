@@ -16,12 +16,12 @@ The area `master` has 21 process(es): 17 implemented, 3 partial, 1 planned. Exec
 | BP-MASTER-03 | Maintain positions and employees | The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (o... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-04 | Maintain the location tree | The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-05 | Link org units to locations | The tenant administrator says which places an org unit works at, so that a unit's people see only their places. | TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-MASTER-06 | Load the catalog (units, items, counterparties) from a file | Items, units of measure and counterparties are not typed in on a screen: the tenant administrator loads them from a CSV or Excel file wit... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MASTER-06 | Load the catalog (units, items, counterparties) from a file | Units of measure and counterparties are not typed in on a screen, and an item can be added by hand one at a time (the New item form of th... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-07 | Load org units, locations and codes from a file | To seed a new tenant the administrator loads units, location nodes, code tags and code assignments with the same generic import, in depen... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-08 | Maintain lots of an item | The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, co... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-09 | Receive, assign, release and retire a code | Barcodes, QR codes and RFID tags are first received into the tenant (a batch of values with a kind), then assigned to one place, item or... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-MASTER-10 | Print code labels | A tenant administrator picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
-| BP-MASTER-11 | Security: permission matrix of the master data routes | Who may do what in org, locations, catalog lots and codes, and who is refused. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MASTER-11 | Security: permission matrix of the master data routes | Who may do what in org, locations, catalog items, catalog lots and codes, and who is refused. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-12 | Security: another tenant's data is never reachable (uniform 404) | A token of tenant A used on an id that belongs to tenant B, on every master route that takes an id, answers the same 404 as an id that do... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-13 | Security: crafted write requests are refused and change nothing | Bodies that no screen sends: an unknown key or a tenant id, no idempotency key, a bad option, an unknown id, the same idempotency key wit... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-14 | Security: token, host and old-address lookups | A call with no credential, a wrong or expired token, a token of another tenant never reaches a master route's handler. | TENANT_ADMIN | partial | direct | yes | yes | see report |
@@ -217,7 +217,7 @@ The tenant administrator says which places an org unit works at, so that a unit'
 
 ## BP-MASTER-06 -- Load the catalog (units, items, counterparties) from a file
 
-Items, units of measure and counterparties are not typed in on a screen: the tenant administrator loads them from a CSV or Excel file with the generic import (one row per record, an external reference for each), as a trial run first and then for real. A row that names an unknown unit or place is refused and writes nothing; re-loading the file updates the same records. The Items screen then shows the result, read only, and it links to the import from its header and from its empty list.
+Units of measure and counterparties are not typed in on a screen, and an item can be added by hand one at a time (the New item form of the Items screen, for a holder of CatalogItemsWrite); the tenant administrator loads them from a CSV or Excel file with the generic import (one row per record, an external reference for each), as a trial run first and then for real. A row that names an unknown unit or place is refused and writes nothing; re-loading the file updates the same records. The Items screen then shows the result (a saved item is read only: a change to it comes through the import) and it links to the import from its header and from its empty list.
 
 **Actors and their permissions.**
 
@@ -228,7 +228,7 @@ Items, units of measure and counterparties are not typed in on a screen: the ten
 1. **TENANT_ADMIN**: screen `ItemsPage`, `admin/catalog/items`, call `POST /api/v1/entities/records/:entity_type/import`, function `catalog_items:import_row`, `Letflow.Modules.CatalogItems.import_row`
    Result: catalog_uom, catalog_item and catalog_counterparty rows created or updated by external reference, one audit entry per changed row
 2. **TENANT_ADMIN**: screen `ItemsPage`
-   Result: the administrator and the storekeeper (both hold StockRead, the guard of the Items screen) read the items on the Items screen (a query, no write route)
+   Result: the administrator and the storekeeper (both hold StockRead, the guard of the Items screen) read the items on the Items screen (a query); the holder of CatalogItemsWrite adds one item from the New item form, which posts POST /api/v1/modules/catalog_items/items (REQ-962, REQ-963), and the new item is selected in the list
 
 **Refusals.**
 
@@ -384,21 +384,21 @@ A tenant administrator picks up to 1000 received codes on the Codes screen and p
 
 ## BP-MASTER-11 -- Security: permission matrix of the master data routes
 
-Who may do what in org, locations, catalog lots and codes, and who is refused. The administrator holds every write permission; the STOREKEEPER holds only CodesRead (scan lookup and label print, through the API and the mobile scan screen) and gets 403 on every write; roles without these permissions get 403 as well.
+Who may do what in org, locations, catalog items, catalog lots and codes, and who is refused. The administrator holds every write permission; the STOREKEEPER holds only CodesRead (scan lookup and label print, through the API and the mobile scan screen) and gets 403 on every write; roles without these permissions get 403 as well.
 
 **Actors and their permissions.**
 
 - `STOREKEEPER` -- CodesRead
-- `TENANT_ADMIN` -- OrgStructureWrite, OrgEmployeesWrite, LocationsWrite, CatalogLotsWrite, CodesWrite, CodesRead
+- `TENANT_ADMIN` -- OrgStructureWrite, OrgEmployeesWrite, LocationsWrite, CatalogItemsWrite, CatalogLotsWrite, CodesWrite, CodesRead
 
 **Steps.**
 
-1. **STOREKEEPER**: call `POST /api/v1/modules/org/legal-entities`, `POST /api/v1/modules/locations/nodes`, `POST /api/v1/modules/catalog_items/lots`, `POST /api/v1/modules/codes/receive`, function `Letflow.Modules.Org.Router`, `Letflow.Modules.Locations.Router`, `Letflow.Modules.CatalogItems.Router`, `Letflow.Modules.Codes.Router`
+1. **STOREKEEPER**: call `POST /api/v1/modules/org/legal-entities`, `POST /api/v1/modules/locations/nodes`, `POST /api/v1/modules/catalog_items/items`, `POST /api/v1/modules/catalog_items/lots`, `POST /api/v1/modules/codes/receive`, function `Letflow.Modules.Org.Router`, `Letflow.Modules.Locations.Router`, `Letflow.Modules.CatalogItems.Router`, `Letflow.Modules.Codes.Router`
    Result: every write route refused with 403 and nothing written; the two reads of the role are allowed
 
 **Refusals.**
 
-- STOREKEEPER on any write route of the four modules: 403
+- STOREKEEPER on any write route of the four modules (POST /api/v1/modules/catalog_items/items included, REQ-962): 403
 - TENANT_AUDITOR, PROCESS_DESIGNER, PROCESS_OPERATOR, TASK_WORKER on a write route: 403 (Elixir tests router_test.exs H-cases)
 - the scan lookup and the label print are open to the STOREKEEPER
 

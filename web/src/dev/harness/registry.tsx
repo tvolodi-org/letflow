@@ -137,6 +137,7 @@ import { definitionListFilterScreens } from './fixtures/definitionListFilter'
 import { instanceReplayScreens } from './fixtures/instanceReplay'
 import { instanceDetailScreens } from './fixtures/instanceDetail'
 import { dateFieldScreens } from './fixtures/dateFields'
+import { helpComponentScreens } from './fixtures/helpComponents'
 import { examBuilderScreens } from './fixtures/examBuilder'
 import { waitingSinceScreens } from './fixtures/waitingSince'
 import { orgEmployees, orgEmployeesNoMatch, orgEmployeesSearch, orgLegal, orgListScreens, orgPositions, orgQueryRoutes, orgSites, orgUnits, orgUnitsNewChild, orgUnitsMissingRefs, orgUnitsRefsUnpicked, orgUnitsCreate404, orgCreateScreens } from './orgFixtures'
@@ -198,6 +199,7 @@ import { examPageTypeScreens } from './fixtures/examPageTypes'
 import { assetsPrintFallbackNoticeScreens } from './fixtures/assetsPrintFallbackNotice'
 import { orgEmptyPickerScreens, orgMissingHintScreens } from './orgFixtures'
 import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
+import { publicPagesScreens } from './fixtures/publicPages'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -601,7 +603,9 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...firstStepsScreens,
     ...entityListAndSolutionPackScreens,
     ...dateFieldScreens,
+    ...publicPagesScreens,
     ...orgCreateScreens,
     ...examBuilderScreens,
+    ...helpComponentScreens,
   ].map(s => [s.name, s]),
 )

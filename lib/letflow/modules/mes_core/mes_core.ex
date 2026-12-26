@@ -55,6 +55,10 @@ defmodule Letflow.Modules.MesCore do
   `Letflow.Modules.MesCore.BatchReport.read/2`, with the permission `MesBatchReportRead` (no `role_grants`).
   No screen, no write, no migration.
 
+  M9 part 2 (REQ-935, version 0.16.0): the routes `POST /work-orders/:id/deviations` (raise a deviation),
+  `GET /deviations/:id` and `GET /work-orders/:id/deviations`, with the permissions `MesDeviationManage` and
+  `MesDeviationRead` (no `role_grants`; roles are plan task M10). No route writes a signature yet.
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -82,9 +86,11 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.14.0",
+    version: "0.16.0",
+    # 0.16.0 (REQ-935 part 2, MES M9b) adds MesDeviationRead, MesDeviationManage and the raise and read routes of a deviation (class A: no type change).
     # 0.13.0 (REQ-933, MES M8) adds MesBatchReportRead and the batch report route (class A: no type change).
     # 0.14.0 (REQ-934, MES M8b2) adds the print route of the batch report (same permission; class A: no type change).
+    # 0.15.0 (REQ-935 part 1, MES M9a) closes the signature meaning to four keys (prepared, verified, approved, released); class A: no type change.
     # 0.12.0 (REQ-932, MES M7) adds MesTraceRead and the two lot trace routes (class A: no type change).
     # 0.11.0 (REQ-931 part 2, MES M6) adds the decide route (MesQcManage and CatalogLotQuality; class A: no type change).
     # 0.10.0 (REQ-931 part 1, MES M6) adds MesQcRead, MesQcManage and the QC sample and result routes (class A: no type change).
@@ -105,7 +111,9 @@ defmodule Letflow.Modules.MesCore do
       :MesQcRead,
       :MesQcManage,
       :MesTraceRead,
-      :MesBatchReportRead
+      :MesBatchReportRead,
+      :MesDeviationRead,
+      :MesDeviationManage
     ],
     role_grants: %{},
     required_roles: [],
@@ -134,7 +142,10 @@ defmodule Letflow.Modules.MesCore do
       {"GET", "/trace/backward/:lot_id", :MesTraceRead},
       {"GET", "/trace/forward/:lot_id", :MesTraceRead},
       {"GET", "/batches/:batch_id/report", :MesBatchReportRead},
-      {"GET", "/batches/:batch_id/report/print", :MesBatchReportRead}
+      {"GET", "/batches/:batch_id/report/print", :MesBatchReportRead},
+      {"POST", "/work-orders/:id/deviations", :MesDeviationManage},
+      {"GET", "/deviations/:id", :MesDeviationRead},
+      {"GET", "/work-orders/:id/deviations", :MesDeviationRead}
     ],
     manages_entity_types: [
       "mes_recipe",

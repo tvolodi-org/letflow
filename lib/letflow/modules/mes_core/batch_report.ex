@@ -6,8 +6,8 @@ defmodule Letflow.Modules.MesCore.BatchReport do
   production record review; ISO 9001 clause 7.5 documented information; ISA-88 batch report). Core content:
   the batch header, the work order, the recipe version it ran under, the QC samples with their result lines
   and decisions, and the deviations with their signatures. Customisation points: the layout and the company
-  header are a print form definition (not built here), and the meaning texts and deviation classes are the
-  tenant's own (M9).
+  header are a print form definition (not built here), and the signature meanings are the module's own (four
+  keys, `Letflow.Modules.MesCore.Deviations.meanings/0`) and the deviation classes are the tenant's own (M9).
 
   * `read/2`: the report of one batch record of the tenant prefix, or `{:error, :batch_not_found}`. Every
     row is read through the tenant prefix, so another tenant's batch is not found (INV-1, INV-5).
@@ -15,6 +15,8 @@ defmodule Letflow.Modules.MesCore.BatchReport do
 
   Content that is NOT in the report yet: consumed and produced stock lines (M4 postings, not joined here) and
   the e-signature identity proofing (a GMP-like signature object only, see MES M9).
+
+  The four list builders are public (`@doc false`) so the lot certificate (`Certificate`, REQ-937) reuses them.
 
   Read only. The route is `GET /batches/:batch_id/report` of `Letflow.Modules.MesCore.Router`, behind the
   permission `MesBatchReportRead` (REQ-933).
@@ -85,7 +87,8 @@ defmodule Letflow.Modules.MesCore.BatchReport do
     }
   end
 
-  defp qc_samples(samples, results) do
+  @doc false
+  def qc_samples(samples, results) do
     samples
     |> Enum.sort_by(fn {_, fv} -> fv["sample_no"] || 0 end)
     |> Enum.map(fn {sid, fv} ->
@@ -114,7 +117,8 @@ defmodule Letflow.Modules.MesCore.BatchReport do
     end)
   end
 
-  defp deviations(devs) do
+  @doc false
+  def deviations(devs) do
     devs
     |> Enum.sort_by(fn {_dev, fv} -> fv["deviation_no"] || 0 end)
     |> Enum.map(fn {dev, fv} ->
@@ -132,11 +136,13 @@ defmodule Letflow.Modules.MesCore.BatchReport do
     end)
   end
 
-  defp results_of(prefix, samples) do
+  @doc false
+  def results_of(prefix, samples) do
     Map.new(samples, fn {sid, _} -> {sid, Recipes.rows(prefix, @result, "sample_id", sid)} end)
   end
 
-  defp devs_of(prefix, devs) do
+  @doc false
+  def devs_of(prefix, devs) do
     Enum.map(devs, fn {did, fv} ->
       {%{id: did, sigs: Recipes.rows(prefix, @sig, "deviation_id", did)}, fv}
     end)

@@ -20,7 +20,7 @@ import { useReferenceLabels } from '@/lib/references'
 import { REFERENCE_MESSAGES } from '@/lib/references/referenceMessages'
 import { classifyError } from '@/utils/classifyError'
 import { useItemBalances, useItemMovements } from '../CatalogItemsShell'
-import { STOCK_READ_ATOM } from '../catalogItemsPermissions'
+import { CATALOG_ITEMS_WRITE, STOCK_READ_ATOM } from '../catalogItemsPermissions'
 import type { ItemMovementRow } from '../catalogItemsStock.api'
 import { causeKey, type ItemRow } from './itemsModel'
 
@@ -179,7 +179,7 @@ export function ItemDetails(props: { item: ItemRow; initialCodesDialog?: "new" |
         }
       />
       <p className="lf-muted" data-testid="registry-reason">
-        {t('viewOnly')}{' '}
+        {t(access.can(CATALOG_ITEMS_WRITE) ? 'viewOnly' : 'viewOnlyNoCreate')}{' '}
         <Link className="lf-link" to="/admin/import" data-testid="registry-import-link">
           {t('importLink')}
         </Link>

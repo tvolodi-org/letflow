@@ -26,6 +26,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 import { loginMessages } from '@/i18n/loginMessages'
+import { publicPagesMessages } from '@/pages/publicPagesMessages'
 import { signupMessages } from '@/i18n/signupMessages'
 import { entitiesMessages } from '@/i18n/entitiesMessages'
 import { solutionOverridesMessages } from '@/i18n/solutionOverridesMessages'
@@ -152,6 +153,7 @@ import { feedbackMessages } from '@/components/ui/feedbackMessages'
 import { usersMessages } from '@/pages/admin/usersMessages'
 import { passwordResetMessages } from '@/pages/admin/passwordResetMessages'
 import { groupsMessages } from '@/pages/admin/groupsMessages'
+import { helpMessages } from '@/components/help/helpMessages'
 import { entityListBrowserMessages } from '@/pages/entities/entityListBrowserMessages'
 import { solutionPackUpdateMessages } from '@/pages/solution-packs/solutionPackUpdateMessages'
 import { appearanceSettingsMessages } from '@/pages/admin/appearanceSettingsMessages'
@@ -568,6 +570,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('login', loginMessages)
   })
 
+  it('publicPagesMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('publicPages', publicPagesMessages)
+  })
+
   it('signupMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('signup', signupMessages)
   })
@@ -849,6 +855,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     ['users', usersMessages],
     ['signIn', signInMessages],
     ['groups', groupsMessages],
+    ['help', helpMessages],
     ['entityListBrowser', entityListBrowserMessages],
     ['solutionPackUpdate', solutionPackUpdateMessages],
     ['appearanceSettings', appearanceSettingsMessages],
@@ -903,6 +910,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
   it('kk is not a copy of ru (T-1357): every catalog', () => {
     const flat: Array<[string, Record<Locale, unknown>]> = [
       ['login', loginMessages],
+      ['publicPages', publicPagesMessages],
       ['signup', signupMessages],
       ['entities', entitiesMessages],
       ['solutionOverrides', solutionOverridesMessages],
@@ -956,7 +964,8 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['users', usersMessages],
       ['signIn', signInMessages],
       ['groups', groupsMessages],
-      ['entityListBrowser', entityListBrowserMessages],
+      ['help', helpMessages],
+        ['entityListBrowser', entityListBrowserMessages],
       ['solutionPackUpdate', solutionPackUpdateMessages],
       ['webhooks', webhooksMessages],
       ['tokens', tokensMessages],

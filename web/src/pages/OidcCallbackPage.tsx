@@ -14,6 +14,7 @@ import { meApi } from '@/api/me'
 import { resolveOwnTenantDisplayName } from '@/auth/tenantDisplayName'
 import { canManageTenants } from '@/auth/access'
 import { isSafeRestorePath } from '@/auth/safeRestorePath'
+import { usePublicPageText } from './publicPagesMessages'
 
 /**
  * Module-level guard: prevent double-invocation of signinRedirectCallback().
@@ -29,6 +30,7 @@ import { isSafeRestorePath } from '@/auth/safeRestorePath'
 let _callbackStarted = false
 
 export default function OidcCallbackPage() {
+  const t = usePublicPageText()
   const { setSession } = useAuth()
   const navigate = useNavigate()
   const [refused, setRefused] = useState(false)
@@ -111,7 +113,7 @@ export default function OidcCallbackPage() {
 
   return (
     <div data-testid="page-oidc-callback">
-      <span data-testid="oidc-callback-status">Completing sign-in...</span>
+      <span data-testid="oidc-callback-status">{t('oidc.completing')}</span>
     </div>
   )
 }

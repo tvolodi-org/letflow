@@ -15,12 +15,16 @@
 
 import type React from 'react'
 import { formatDate } from '@/i18n/format'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { helpMessages } from './helpMessages'
 
 export type StalenessBadgeProps =
   | { kind: 'stale' }
   | { kind: 'reviewed'; confirmedAt: string | null }
 
 export function StalenessBadge(props: StalenessBadgeProps): React.ReactElement {
+  const locale = useUiLocale()
+  const words = helpMessages[locale]
   if (props.kind === 'stale') {
     return (
       <span
@@ -38,7 +42,7 @@ export function StalenessBadge(props: StalenessBadgeProps): React.ReactElement {
           fontSize: 'var(--text-xs)',
         }}
       >
-        This help content may be outdated
+        {words.outdated}
       </span>
     )
   }
@@ -57,7 +61,7 @@ export function StalenessBadge(props: StalenessBadgeProps): React.ReactElement {
         fontSize: 'var(--text-xs)',
       }}
     >
-      {confirmedAt ? `Last reviewed ${formatDate(confirmedAt)}` : 'Not yet reviewed'}
+      {confirmedAt ? words.lastReviewed.replace('{date}', formatDate(confirmedAt)) : words.notReviewed}
     </span>
   )
 }

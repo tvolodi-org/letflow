@@ -37,6 +37,7 @@ defmodule Letflow.Modules.PrivateHelpersScanTest do
     modules/mes_core/batch_report_print_routes_test.exs
     modules/mes_core/qc_routes_test.exs
     modules/mes_core/qc_decide_routes_test.exs
+    modules/mes_core/deviation_routes_test.exs
     modules/mes_core/recipes_routes_test.exs
     modules/mes_core/trace_routes_test.exs
     modules/mes_core/work_orders_routes_test.exs

@@ -67,6 +67,9 @@ the short allowlist of that test with a reason — a loanword that is written th
 | status.cancelled | CANCELLED | Отменено | Болдырылмады |
 | status.error | ERROR | Ошибка | Қате |
 | status.pending | PENDING | Ожидает | Күтілуде |
+| common.candidate | Candidate | Кандидат | Үміткер |
+| common.exam | Exam | Экзамен | Емтихан |
+| common.score | Score | Результат | Нәтиже |
 | admin.group | Group | Группа | Топ |
 | admin.groups | Groups | Группы | Топтар |
 | admin.member | Member | Участник | Мүше |
@@ -85,6 +88,9 @@ the short allowlist of that test with a reason — a loanword that is written th
 | admin.typeKey | Type key | Ключ типа | Тип түіні |
 | admin.moduleId | Module id | Идентификатор модуля | Модуль идентификаторы |
 | admin.reasonOptional | Reason (optional) | Причина (необязательно) | Себебі (міндетті емес) |
+| common.help | Help | Справка | Анықтама |
+| help.closeHelp | Close help | Закрыть справку | Анықтаманы жабу |
+| form.selectOption | Select option | Выберите значение | Мәнді таңдаңыз |
 
 ## How a screen uses a word
 

@@ -10,6 +10,7 @@ import { IntlProvider } from 'react-intl'
 import { PrintAction, type PrintDocument } from '../PrintPreviewDialog'
 import { printPreviewMessages } from '../printPreviewMessages'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
+import { clearAllToasts, getToastSnapshot } from '@/hooks/useToast'
 
 expect.extend(jestDomMatchers)
 
@@ -521,5 +522,92 @@ describe('PrintPreviewDialog — the catalogue of the component', () => {
     }
     expect(Object.keys(printPreviewMessages.en).sort()).toEqual(Object.keys(printPreviewMessages.ru).sort())
     expect(Object.keys(printPreviewMessages.en).sort()).toEqual(Object.keys(printPreviewMessages.kk).sort())
+  })
+})
+
+/** A document whose PDF answer carries the own-template header and whose Word answer carries the layout. */
+function headed(own: string | null, layout: string | null, calls?: string[]): PrintDocument {
+  return doc({
+    id: 'contract',
+    name: 'Labour contract',
+    fetch: async (format, locale) => {
+      calls?.push(`${format}-${locale}`)
+      const h = new Headers()
+      if (format === 'pdf' && own != null) h.set('x-letflow-own-template', own)
+      if (format === 'docx' && layout != null) h.set('x-letflow-template-layout', layout)
+      return { blob: new Blob([format]), contentDisposition: HEADERS[format], headers: h }
+    },
+  })
+}
+
+const LINE = 'print-preview-own-template-line'
+
+describe('PrintAction — the own-template line (REQ-944 part 6)', () => {
+  beforeEach(() => clearAllToasts())
+
+  it('L1 PDF answer with own-template usable: the line is shown above the preview', async () => {
+    const user = userEvent.setup()
+    renderAction({ documents: [headed('usable', null)] })
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    expect((await screen.findByTestId(LINE)).textContent).toBe(
+      'This PDF is the standard layout; your own template is in the Word file.',
+    )
+  })
+
+  it('L2 none, outdated, unknown and a missing header: no line', async () => {
+    for (const own of ['none', 'outdated', 'unknown', null]) {
+      const user = userEvent.setup()
+      const { unmount } = renderAction({ documents: [headed(own, null)] })
+      await openMenu(user)
+      await user.click(screen.getByTestId('print-action-contract'))
+      await screen.findByTestId('print-action-preview')
+      expect(screen.queryByTestId(LINE)).toBeNull()
+      unmount()
+    }
+  })
+
+  it('L3 a language change that re-reads the preview with a different state changes the line', async () => {
+    const user = userEvent.setup()
+    const d = doc({
+      id: 'contract',
+      name: 'Labour contract',
+      fetch: async (_f, locale) => {
+        const h = new Headers({ 'x-letflow-own-template': locale === 'ru' ? 'usable' : 'none' })
+        return { blob: new Blob([locale]), contentDisposition: null, headers: h }
+      },
+    })
+    renderAction({ documents: [d] })
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    await screen.findByTestId(LINE)
+    await user.selectOptions(screen.getByRole('combobox'), 'kk')
+    await waitFor(() => expect(screen.queryByTestId(LINE)).toBeNull())
+  })
+
+  it('L4 Save Word with layout header standard-fallback: file saved under its own name and one warning toast; with own or standard: no toast', async () => {
+    for (const [layout, toasts] of [['standard-fallback', 1], ['own', 0], ['standard', 0], [null, 0]] as const) {
+      clearAllToasts()
+      downloads = []
+      const user = userEvent.setup()
+      const { unmount } = renderAction({ documents: [headed('none', layout)] })
+      await openMenu(user)
+      await user.click(screen.getByTestId('print-action-contract'))
+      await screen.findByTestId('print-action-preview')
+      await user.click(screen.getByTestId('print-action-save-word'))
+      await waitFor(() => expect(downloads).toEqual(['hiring-application.docx']))
+      expect(getToastSnapshot()).toHaveLength(toasts)
+      unmount()
+    }
+  })
+
+  it('L5 the line in en, ru and kk, kk differs from ru', () => {
+    expect(printPreviewMessages.en['printPreview.ownTemplateLine']).toBe(
+      'This PDF is the standard layout; your own template is in the Word file.',
+    )
+    expect(printPreviewMessages.ru['printPreview.ownTemplateLine']).toContain('стандартный макет')
+    expect(printPreviewMessages.kk['printPreview.ownTemplateLine']).not.toBe(
+      printPreviewMessages.ru['printPreview.ownTemplateLine'],
+    )
   })
 })

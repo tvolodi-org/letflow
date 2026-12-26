@@ -458,3 +458,34 @@ New `kk` texts for the native check: the seventeen new rows of `feedbackMessages
 |---|---|---|---|
 | `action.refresh` | Refresh | Обновить | Жаңарту |
 | `common.field` | Field | Поле | Өріс |
+
+## Kazakh machine drafts added by T-5195 (the Not-found page, the OIDC callback page and the certificate check page, GUI audit F31)
+
+New `kk` texts for the native check: the eight rows of `publicPagesMessages.kk` (`web/src/pages/publicPagesMessages.ts`) and the three new glossary rows `common.candidate`, `common.exam` and `common.score` (`web/src/i18n/glossary.ts`). The English texts are unchanged.
+
+| Key | English | Russian | Kazakh (machine draft) |
+|---|---|---|---|
+| `notFound.title` | Page not found | Страница не найдена | Бет табылмады |
+| `notFound.body` | The page you requested does not exist or requires a module that is not installed. | Запрошенная страница не существует или требует модуль, который не установлен. | Сұралған бет жоқ немесе орнатылмаған модульді қажет етеді. |
+| `oidc.completing` | Completing sign-in... | Завершаем вход... | Кіру аяқталуда... |
+| `verify.checking` | Checking certificate… | Проверяем сертификат… | Сертификат тексерілуде… |
+| `verify.invalid.title` | Certificate not valid | Сертификат недействителен | Сертификат жарамсыз |
+| `verify.invalid.body` | This certificate could not be verified. | Не удалось подтвердить этот сертификат. | Бұл сертификатты растау мүмкін болмады. |
+| `verify.valid.title` | Certificate valid | Сертификат действителен | Сертификат жарамды |
+| `verify.issuedOn` | Issued on | Дата выдачи | Берілген күні |
+| `common.candidate` (glossary) | Candidate | Кандидат | Үміткер |
+| `common.exam` (glossary) | Exam | Экзамен | Емтихан |
+| `common.score` (glossary) | Score | Результат | Нәтиже |
+
+## Kazakh machine drafts added by T-5196 (the form field factory and the help components, GUI audit F31)
+
+New `kk` texts for the native check: three rows of `helpMessages.kk` (`web/src/components/help/helpMessages.ts`) and the three new glossary rows `common.help`, `help.closeHelp` and `form.selectOption` (`web/src/i18n/glossary.ts`). The English texts are unchanged.
+
+| Key | English | Russian | Kazakh (machine draft) |
+|---|---|---|---|
+| `help.outdated` | This help content may be outdated | Эта справка может быть устаревшей | Бұл анықтама ескірген болуы мүмкін |
+| `help.lastReviewed` | Last reviewed {date} | Проверено: {date} | Соңғы тексеру: {date} |
+| `help.notReviewed` | Not yet reviewed | Ещё не проверено | Әлі тексерілмеген |
+| `common.help` (glossary) | Help | Справка | Анықтама |
+| `help.closeHelp` (glossary) | Close help | Закрыть справку | Анықтаманы жабу |
+| `form.selectOption` (glossary) | Select option | Выберите значение | Мәнді таңдаңыз |
