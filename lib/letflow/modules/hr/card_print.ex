@@ -56,9 +56,12 @@ defmodule Letflow.Modules.Hr.CardPrint do
   company and its BIN and the signer are the card's as well. The print NEVER falls back to the
   contract document: a card whose contract is not in the register prints the form with empty
   contract terms, and a row that was posted before the register carried the terms prints its
-  number and its dates and no salary, no position, no probation and no place of work. The city
-  where the contract is made is NOT held by the platform (the contract kind of B1 has no such
-  field), so that cell of the layout prints blank: nothing is invented.
+  number and its dates and no salary, no position, no probation and no place of work. The place
+  where the contract is concluded is the optional `conclusion_place` of the register row and prints
+  blank when the row names none. The citizenship and the registration and residence addresses are the
+  card's. The facts the platform does not hold (the address and the bank details of the employer, the
+  electronic addresses of both parties and the bank details of the employee) print blank: nothing is
+  invented.
 
   The FILLED print of the PERSONAL SHEET is the card itself (the personal sheet is not a
   document with a state: it is the employee card filled step by step, `docs/bp/hr/entities.md`

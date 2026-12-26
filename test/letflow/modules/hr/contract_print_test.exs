@@ -952,8 +952,7 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
     assert data["place"] == "Astana"
 
-    # the source is the register row: a change of the row changes the fact, a change of the
-    # contract document does not
+    # the source is the register row: a change of the row changes the fact
     rewrite!(a.schema_name, @register, row, %{"conclusion_place" => "Shymkent"})
     {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
     assert data["place"] == "Shymkent"
@@ -966,6 +965,52 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     rewrite!(a.schema_name, @register, row, %{"conclusion_place" => ""})
     {:ok, _form, data2} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
     assert data2["place"] == ""
+  end
+
+  test "P12: the citizenship and the two addresses come from the card; a card without them prints blank",
+       ctx do
+    %{a: a} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+
+    card =
+      card!(a.schema_name, org, %{
+        "citizenship" => "KZ",
+        "registration_address" => "Invented Street 1",
+        "residence_address" => "Invented Street 2"
+      })
+
+    contract!(ctx, card, org)
+
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data["citizenship"] == "Казахстан"
+    assert data["registration_address"] == "Invented Street 1"
+    assert data["residence_address"] == "Invented Street 2"
+
+    {:ok, _form, data_kk} = CardPrint.data("hr_contract", a.schema_name, card, "kk")
+    assert data_kk["citizenship"] == "Қазақстан"
+
+    # the source is the card: a change of the card changes the facts, and the two addresses are not swapped
+    rewrite!(a.schema_name, "hr_employee_card", card, %{
+      "registration_address" => "Invented Street 3",
+      "residence_address" => "Invented Street 4"
+    })
+
+    {:ok, _form, data2} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert data2["registration_address"] == "Invented Street 3"
+    assert data2["residence_address"] == "Invented Street 4"
+
+    rewrite!(a.schema_name, "hr_employee_card", card, %{
+      "citizenship" => "",
+      "registration_address" => "",
+      "residence_address" => ""
+    })
+
+    {:ok, _form, data3} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+
+    for key <- ~w(citizenship registration_address residence_address) do
+      assert data3[key] == "", key
+    end
   end
 
   # The records of the tenant (the print of a card document writes none).
