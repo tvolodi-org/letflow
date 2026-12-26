@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { AccessState } from '@/auth/access/types'
 import { fakeServer, queryBodies, rec, renderLocations, writeCalls } from './locationsTestKit'
 
 expect.extend(jestDomMatchers)
@@ -122,5 +123,37 @@ describe('L4 selection, list and the dirty-form guard', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Leave' }))
     await waitFor(() => expect((screen.getByLabelText('Location to link') as HTMLSelectElement).value).toBe(''))
     expect(screen.getByText('Unit one')).toBeInTheDocument()
+  })
+})
+
+describe('L5 the departments and the places come first (REQ-959)', () => {
+  const both: AccessState = {
+    status: 'ready',
+    info: { roles: [], platform_tenant: false, permissions: ['LocationsWrite', 'OrgStructureWrite'] },
+  }
+
+  it('says so with two links when there is no org unit, for a person who may create both', async () => {
+    fakeServer(clientMock, { org_unit: [], location_node: DATA.location_node, location_org_unit_link: [] })
+    renderLocations('/admin/locations/links', both)
+    const box = await screen.findByTestId('links-prerequisite')
+    expect(within(box).getByText('The departments and the places come first.')).toBeInTheDocument()
+    expect(within(box).getByRole('link', { name: 'Create an org unit' })).toHaveAttribute('href', '/admin/org/units')
+    expect(within(box).getByRole('link', { name: 'Create a place' })).toHaveAttribute('href', '/admin/locations')
+    // the tools row (the mode tabs) stays drawn
+    expect(screen.getAllByRole('tab').length).toBe(2)
+  })
+
+  it('says so when there is no place, and draws only the link the person may follow', async () => {
+    fakeServer(clientMock, { org_unit: DATA.org_unit, location_node: [], location_org_unit_link: [] })
+    renderLocations('/admin/locations/links') // LocationsWrite only
+    const box = await screen.findByTestId('links-prerequisite')
+    expect(within(box).getByText('The departments and the places come first.')).toBeInTheDocument() // the text never changes with the role
+    expect(within(box).queryByRole('link', { name: 'Create an org unit' })).toBeNull()
+    expect(within(box).getByRole('link', { name: 'Create a place' })).toBeInTheDocument()
+  })
+
+  it('draws no prerequisite state when both lists hold a record', async () => {
+    await openPage()
+    expect(screen.queryByTestId('links-prerequisite')).toBeNull()
   })
 })

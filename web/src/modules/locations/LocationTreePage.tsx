@@ -431,6 +431,7 @@ function LocationTreeInner({ initialSelectedId, initialTab, initialCodesDialog }
       ) : null}
       {nodes.length === 0 && !panelOpen ? (
         <EmptyState
+          kind="none"
           title={t('locations.tree.emptyTitle')}
           text={t('locations.tree.emptyText')}
           action={

@@ -151,7 +151,7 @@ The tenant administrator records the posts of each unit and the people who hold 
 
 ## BP-MASTER-04 -- Maintain the location tree
 
-The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired.
+The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action.
 
 **Actors and their permissions.**
 
@@ -186,7 +186,7 @@ The tenant administrator builds the tree of places goods and assets are kept at 
 
 ## BP-MASTER-05 -- Link org units to locations
 
-The tenant administrator says which places an org unit works at, so that a unit's people see only their places. A link is created, or reactivated if it was removed, and removed (made inactive; never deleted).
+The tenant administrator says which places an org unit works at, so that a unit's people see only their places. A link is created, or reactivated if it was removed, and removed (made inactive; never deleted). The empty list of the screen of the links says that the departments and the places come first and offers the two links that create them (an org unit and a place), each only to a person who may create it.
 
 **Actors and their permissions.**
 
