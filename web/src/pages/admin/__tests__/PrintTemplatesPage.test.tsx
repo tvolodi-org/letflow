@@ -141,6 +141,12 @@ async function openRow(id: string) {
 
 const listGets = () => calls.filter((c) => c.method === 'GET' && c.url.split('?')[0] === BASE).length
 
+function withOfficialForms() {
+  const base = accessState('tenantAdmin')
+  if (base.status !== 'ready') throw new Error('access fixture is not ready')
+  return { ...base, info: { ...base.info, permissions: [...base.info.permissions, 'OfficialFormTemplatesManage'] } } as typeof base
+}
+
 describe('REQ-614 P1 list, open, save', () => {
   it('shows metadata only, opens a row, saves a new draft and refetches', async () => {
     renderPage()
@@ -521,11 +527,7 @@ describe('T-5121 the layout editor is behind an Advanced control', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    const base = accessState('tenantAdmin')
-    const withIt = renderWithAccess(ui, {
-      ...base,
-      info: { ...base.info, permissions: [...base.info.permissions, 'OfficialFormTemplatesManage'] },
-    } as typeof base)
+    const withIt = renderWithAccess(ui, withOfficialForms())
     await screen.findByTestId('override-row-o-draft')
     const link = screen.getByTestId('print-official-forms-link')
     expect(link).toHaveAttribute('href', '/admin/official-forms')
@@ -544,14 +546,13 @@ describe('T-5121 the layout editor is behind an Advanced control', () => {
   it.each(['ru', 'kk'] as const)('%s: the new texts are not English', async (lang) => {
     useUiLocaleStore.getState().setLocaleTransient(lang)
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const base = accessState('tenantAdmin')
     renderWithAccess(
       <QueryClientProvider client={qc}>
         <MemoryRouter>
           <PrintTemplatesPage />
         </MemoryRouter>
       </QueryClientProvider>,
-      { ...base, info: { ...base.info, permissions: [...base.info.permissions, 'OfficialFormTemplatesManage'] } } as typeof base,
+      withOfficialForms(),
     )
     await screen.findByTestId('override-row-o-draft')
     expect(screen.getByTestId('print-advanced-toggle')).toHaveTextContent(GLOSSARY['action.advanced'][lang])
