@@ -50,6 +50,7 @@ defmodule Letflow.Modules.MesCore do
   `GET /trace/forward/:lot_id` (`Letflow.Modules.MesCore.Trace`), with the permission `MesTraceRead` (no
   `role_grants`; the read also needs `StockRead`). No screen, no write, no migration.
 
+  M8b2 (REQ-934 part 2, version 0.14.0): `GET /batches/:batch_id/report/print`, the print of the report, same permission.
   M8 part 1 (REQ-933, version 0.13.0): one read route, `GET /batches/:batch_id/report`, over
   `Letflow.Modules.MesCore.BatchReport.read/2`, with the permission `MesBatchReportRead` (no `role_grants`).
   No screen, no write, no migration.
@@ -81,8 +82,9 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.13.0",
+    version: "0.14.0",
     # 0.13.0 (REQ-933, MES M8) adds MesBatchReportRead and the batch report route (class A: no type change).
+    # 0.14.0 (REQ-934, MES M8b2) adds the print route of the batch report (same permission; class A: no type change).
     # 0.12.0 (REQ-932, MES M7) adds MesTraceRead and the two lot trace routes (class A: no type change).
     # 0.11.0 (REQ-931 part 2, MES M6) adds the decide route (MesQcManage and CatalogLotQuality; class A: no type change).
     # 0.10.0 (REQ-931 part 1, MES M6) adds MesQcRead, MesQcManage and the QC sample and result routes (class A: no type change).
@@ -131,7 +133,8 @@ defmodule Letflow.Modules.MesCore do
       {"GET", "/samples/:sample_id", :MesQcRead},
       {"GET", "/trace/backward/:lot_id", :MesTraceRead},
       {"GET", "/trace/forward/:lot_id", :MesTraceRead},
-      {"GET", "/batches/:batch_id/report", :MesBatchReportRead}
+      {"GET", "/batches/:batch_id/report", :MesBatchReportRead},
+      {"GET", "/batches/:batch_id/report/print", :MesBatchReportRead}
     ],
     manages_entity_types: [
       "mes_recipe",
