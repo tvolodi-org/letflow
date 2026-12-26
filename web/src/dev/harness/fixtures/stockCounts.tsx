@@ -111,6 +111,7 @@ const PARTIAL = { ...ORDERS[0], chair_employee_id: '', location_ids: [], planned
 
 export const stockCountScreens: HarnessScreen[] = [
   { name: 'stock-counts', initialPath: '/admin/stock/counts/c1', routePattern: '/admin/stock/counts/:id', routes, render: () => withAuth(<CountsPage />) },
+  { name: 'stock-count-notfound', initialPath: '/admin/stock/counts/c9', routePattern: '/admin/stock/counts/:id', routes: [{ match: (path, method) => /\/counts\/c9$/.test(path) && method === 'GET', reply: () => ({ status: 404, body: { type: 'about:blank', title: 'x', status: 404 } }) }, ...routes], render: () => withAuth(<CountsPage />) },
   { name: 'stock-count-sheet', initialPath: '/admin/stock/counts/c2', routePattern: '/admin/stock/counts/:id', routes, render: () => withAuth(<CountsPage />) },
   { name: 'stock-count-form-errors', routes, render: () => withAuth(<FormAfterFailedSave />) },
   { name: 'stock-count-form-partial', routes, render: () => withAuth(<FormAfterFailedSave order={PARTIAL} />) },
