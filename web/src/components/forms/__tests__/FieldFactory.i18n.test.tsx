@@ -1,19 +1,32 @@
 // @vitest-environment jsdom
-/** T-5196 (GUI audit F31): the select placeholder option of the field factory speaks the UI language. */
-import { cleanup } from '@testing-library/react'
+/** T-5196 (GUI audit F31): the blank option of the field factory select speaks the UI language. */
+import { cleanup, render, screen } from '@testing-library/react'
+import { useForm, type FieldValues } from 'react-hook-form'
 import { afterEach, describe, expect, it } from 'vitest'
-import { getUiLocale, useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
-import { fieldFactoryMessages } from '../fieldFactoryMessages'
+import { GLOSSARY } from '@/i18n/glossary'
+import { useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
+import type { TaskFormField } from '@/types/forms'
+import { renderFormField } from '../FieldFactory'
+
+const OLD_ENGLISH = ['Select option']
+const FIELD: TaskFormField = { name: 'priority', required: false, type: 'select', title: 'Priority', enum: ['low', 'high'] }
+
+function Host() {
+  const { register, control } = useForm<FieldValues>()
+  return <>{renderFormField('priority', FIELD, undefined, undefined, register('priority'), undefined, control)}</>
+}
 
 afterEach(cleanup)
-describe('FieldFactory messages', () => {
-  it.each(['ru', 'kk'] as const)('%s: not the English literal', (l: UiLocale) => {
+describe('FieldFactory select placeholder', () => {
+  it.each(['ru', 'kk'] as const)('%s: the glossary word, no English literal', (l: UiLocale) => {
     useUiLocaleStore.getState().setLocaleTransient(l)
-    expect(getUiLocale()).toBe(l)
-    expect(fieldFactoryMessages[getUiLocale()].selectOption).not.toBe('Select option')
+    render(<Host />)
+    expect(screen.getByRole('option', { name: GLOSSARY['form.selectOption'][l] })).toBeTruthy()
+    for (const t of OLD_ENGLISH) expect(document.body.textContent).not.toContain(t)
   })
-  it('en: unchanged', () => {
+  it('en: unchanged text', () => {
     useUiLocaleStore.getState().setLocaleTransient('en')
-    expect(fieldFactoryMessages[getUiLocale()].selectOption).toBe('Select option')
+    render(<Host />)
+    expect(screen.getByRole('option', { name: 'Select option' })).toBeTruthy()
   })
 })

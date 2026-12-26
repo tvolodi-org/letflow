@@ -20,9 +20,8 @@ import type React from 'react'
 import { useState } from 'react'
 import { HelpCircle } from 'lucide-react'
 import { useHelpContent } from '@/hooks/useHelpContent'
-import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { HelpPanel } from './HelpPanel'
-import { helpMessages } from './helpMessages'
+import { useGlossary } from '@/i18n/glossary'
 
 export interface HelpTriggerProps {
   screenId: string
@@ -31,7 +30,7 @@ export interface HelpTriggerProps {
 
 export function HelpTrigger(props: HelpTriggerProps): React.ReactElement | null {
   const { screenId, processDefinitionId } = props
-  const locale = useUiLocale()
+  const words = useGlossary()
   const [open, setOpen] = useState(false)
   const result = useHelpContent(screenId, processDefinitionId)
 
@@ -42,7 +41,7 @@ export function HelpTrigger(props: HelpTriggerProps): React.ReactElement | null 
       <button
         type="button"
         data-testid="help-trigger"
-        aria-label={helpMessages[locale].help}
+        aria-label={words['common.help']}
         onClick={() => setOpen(true)}
         style={{
           display: 'inline-flex',

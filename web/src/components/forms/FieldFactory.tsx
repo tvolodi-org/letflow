@@ -22,7 +22,7 @@ import type { TaskFormField } from '@/types/forms'
 import { fieldRegistry, type FieldTypeRenderer } from './fieldRegistry'
 import { DateFormField, type DateFormFieldKind } from './DateFormField'
 import { getUiLocale } from '@/i18n/uiLocaleStore'
-import { fieldFactoryMessages } from './fieldFactoryMessages'
+import { GLOSSARY } from '@/i18n/glossary'
 import { hintId, errorId, joinHintIds } from './ariaHints'
 
 export function renderFormField(
@@ -267,7 +267,7 @@ export function renderFormField(
           aria-errormessage={ariaErrorMessage}
           style={{ ...commonStyles, ...errorStyles }}
         >
-          <option value="">{fieldFactoryMessages[getUiLocale()].selectOption}</option>
+          <option value="">{GLOSSARY['form.selectOption'][getUiLocale()]}</option>
           {fieldDef.enum.map((option: string | number) => (
             <option key={option} value={option}>
               {option}
