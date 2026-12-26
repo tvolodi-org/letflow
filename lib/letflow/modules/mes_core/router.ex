@@ -38,7 +38,10 @@ defmodule Letflow.Modules.MesCore.Router do
 
   Batch report print (M8b2): `lang` default `ru`, `format` default `pdf`; no body, no Idempotency-Key, no write;
   the tenant comes from the token only. An unknown, malformed or foreign batch is the uniform 404. 422:
-  `invalid_lang`, `invalid_format`, `print_unsupported_character`, `form_template_outdated`.
+  `invalid_lang`, `invalid_format`, `print_unsupported_character`. The two headers of REQ-943
+  (`x-letflow-template-layout`, `x-letflow-own-template`; `FormPrint.build_marked/5`, as the stock prints): a docx
+  print of a company copy that no longer passes the check answers 200 with the standard layout (`standard-fallback`,
+  `outdated`; REQ-943 supersedes the 422 `form_template_outdated` of REQ-934); a copy that cannot be checked is a 500.
 
   Trace (M7): a read of the stock ledger through `Letflow.Ledger.authorize/3` (the caller needs `StockRead`
   too; a refusal of that authorization is the uniform 404, as the stock reads answer). No body, no
@@ -94,6 +97,7 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Api.ModuleGuard
   alias Letflow.Api.Response
   alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.PrintHeaders
   alias Letflow.Modules.MesCore.BatchMovements
   alias Letflow.Modules.MesCore.BatchReport
   alias Letflow.Modules.MesCore.FormBatchReport
@@ -349,24 +353,22 @@ defmodule Letflow.Modules.MesCore.Router do
     with {:ok, lang} <- print_lang(query["lang"]),
          {:ok, format} <- print_format(query["format"]),
          {:ok, report} <- BatchReport.read(prefix!(conn), conn.params["batch_id"]) do
-      case FormPrint.build(
+      case FormPrint.build_marked(
              FormBatchReport.form(),
              FormBatchReport.data(report, lang),
              Atom.to_string(lang),
              format,
-             tenant: prefix!(conn)
+             tenant: prefix!(conn),
+             actor_id: actor_id(conn)
            ) do
-        {:ok, bin} ->
-          send_print(conn, bin, format, report)
+        {:ok, bin, marks} ->
+          send_print(conn, bin, format, report, marks)
 
         {:error, :unsupported_glyph} ->
           RouterKit.unprocessable(conn, "print_unsupported_character", %{})
 
         {:error, :lang_not_supported} ->
           RouterKit.unprocessable(conn, "invalid_lang", %{})
-
-        {:error, :form_template_unavailable} ->
-          RouterKit.unprocessable(conn, "form_template_outdated", %{})
 
         {:error, _} ->
           Response.internal_error(conn)
@@ -402,7 +404,7 @@ defmodule Letflow.Modules.MesCore.Router do
   defp print_format("docx"), do: {:ok, :docx}
   defp print_format(_), do: {:invalid, "invalid_format"}
 
-  defp send_print(conn, bin, format, report) do
+  defp send_print(conn, bin, format, report, marks) do
     {type, ext} =
       case format do
         :pdf ->
@@ -421,8 +423,12 @@ defmodule Letflow.Modules.MesCore.Router do
     |> Plug.Conn.put_resp_content_type(type, nil)
     |> Plug.Conn.put_resp_header("content-disposition", ~s(attachment; filename="#{name}"))
     |> Plug.Conn.put_resp_header("cache-control", "no-store")
+    |> PrintHeaders.put(marks)
     |> Plug.Conn.send_resp(200, bin)
   end
+
+  # The caller of the print: the actor of the fallback row of an outdated company copy (REQ-943).
+  defp actor_id(conn), do: conn.assigns |> Map.get(:auth_context, %{}) |> Map.get(:user_id)
 
   # The ledger read authorization decides first; its refusal and an unknown lot are the same 404.
   defp trace(conn, fun) do

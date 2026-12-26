@@ -42,6 +42,113 @@ defmodule Letflow.Modules.MesCore.FormBatchReportTest do
     assert FormBatchReport.form() == "mes_batch_report"
   end
 
+  test "P1 every field of the report reaches the layout: whole map by equality, every layout key present" do
+    r =
+      report(
+        [
+          %{
+            "sample_no" => 2,
+            "status" => "decided",
+            "decided_by" => "dby",
+            "decided_at" => "dat",
+            "decision_note" => "note",
+            "results" => [
+              %{
+                "line_no" => 1,
+                "parameter" => "pH",
+                "value" => "7",
+                "limit_min" => "6",
+                "limit_max" => "8",
+                "unit" => "u",
+                "in_limits" => true
+              }
+            ]
+          }
+        ],
+        [
+          %{
+            "deviation_no" => 4,
+            "category" => "cat",
+            "description" => "desc",
+            "status" => "open",
+            "signatures" => [%{"signer_id" => "s", "meaning" => "m", "signed_at" => "sat"}]
+          }
+        ]
+      )
+
+    d = FormBatchReport.data(r, :en)
+
+    assert d == %{
+             "batch_no" => "3",
+             "lot_code" => "L1",
+             "batch_quantity" => "10",
+             "recorded_by" => "u",
+             "recorded_at" => "t",
+             "work_order_number" => "WO-1",
+             "work_order_status" => "in_progress",
+             "work_order_quantity" => "10",
+             "work_order_uom_id" => "x",
+             "work_order_product_item_id" => "y",
+             "recipe_version_no" => "1",
+             "recipe_version_status" => "approved",
+             "recipe_version_approved_by" => "a",
+             "recipe_version_approved_at" => "b",
+             "qc_samples" => [
+               %{
+                 "sample_no" => "2",
+                 "status" => "decided",
+                 "decided_by" => "dby",
+                 "decided_at" => "dat",
+                 "decision_note" => "note"
+               }
+             ],
+             "qc_results" => [
+               %{
+                 "sample_no" => "2",
+                 "line_no" => "1",
+                 "parameter" => "pH",
+                 "value" => "7",
+                 "limit_min" => "6",
+                 "limit_max" => "8",
+                 "unit" => "u",
+                 "in_limits" => "true"
+               }
+             ],
+             "deviations" => [
+               %{
+                 "deviation_no" => "4",
+                 "category" => "cat",
+                 "description" => "desc",
+                 "status" => "open"
+               }
+             ],
+             "signatures" => [
+               %{
+                 "deviation_no" => "4",
+                 "signer_id" => "s",
+                 "meaning" => "m",
+                 "signed_at" => "sat"
+               }
+             ]
+           }
+
+    {:ok, layout} = Letflow.Documents.FormPrint.layout(FormBatchReport.form())
+
+    for block <- layout["blocks"] do
+      case block do
+        %{"type" => "boxed_pairs", "cells" => cells} ->
+          for %{"key" => k} <- cells, do: assert(Map.has_key?(d, k), "missing #{k}")
+
+        %{"type" => "table", "rows" => rows, "columns" => cols} ->
+          [row] = d[rows]
+          for %{"key" => k} <- cols, do: assert(Map.has_key?(row, k), "#{rows}: missing #{k}")
+
+        _ ->
+          :ok
+      end
+    end
+  end
+
   test "P1 results and signatures are flattened with the number of their parent" do
     r =
       report(

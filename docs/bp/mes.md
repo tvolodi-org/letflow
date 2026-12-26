@@ -313,7 +313,7 @@ A QA releaser or an auditor reads the executed batch record as one document: the
 
 **Gaps.**
 
-- OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1)-(4) of the earlier gap (print layout, print route, languages, read route) are closed except the stock lines.
+- OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1) and (2) of the earlier gap (print layout, print route) are closed; parts (3) and (4) remain open, as listed above.
 
 ## BP-MES-09 -- Hold a lot in quarantine until quality releases or rejects it (MES-L1)
 
@@ -759,7 +759,7 @@ A QA releaser or an auditor prints the executed batch record over one route of m
 **Refusals.**
 
 - unknown, foreign or malformed batch: uniform 404
-- 422 invalid_lang, invalid_format, print_unsupported_character, form_template_outdated
+- 422 invalid_lang, invalid_format, print_unsupported_character; the REQ-943 headers x-letflow-template-layout and x-letflow-own-template (an outdated company docx copy prints the standard layout, 200; a copy that cannot be checked is 500)
 - STOREKEEPER, TENANT_AUDITOR and a token without MesBatchReportRead: 403
 - no credential: 401
 

@@ -74,18 +74,51 @@ defmodule Letflow.Modules.MesCore.BatchReportPrintRoutesTest do
   describe "print" do
     setup :world!
 
-    test "P2 route: 200 application/pdf for ru, kk, en; docx 200", %{a: a} do
+    test "P2 route: 200 application/pdf for ru, kk, en; docx 200; the headers of REQ-943", %{a: a} do
       for q <- ["", "?lang=ru", "?lang=kk", "?lang=en"] do
         conn = print(a, q)
         assert conn.status == 200, "#{q}: #{conn.status}"
         assert ctype(conn) =~ "application/pdf"
         assert String.starts_with?(conn.resp_body, "%PDF")
+        assert get_resp_header(conn, "x-letflow-template-layout") == ["standard"]
+        assert get_resp_header(conn, "x-letflow-own-template") == ["none"]
       end
 
       conn = print(a, "?format=docx")
       assert conn.status == 200
       assert ctype(conn) =~ "wordprocessingml"
       assert String.starts_with?(conn.resp_body, "PK")
+      assert get_resp_header(conn, "x-letflow-template-layout") == ["standard"]
+      assert get_resp_header(conn, "x-letflow-own-template") == ["none"]
+    end
+
+    test "P2 each language prints its own title; only the kk print carries the draft notice", %{
+      a: a
+    } do
+      kk_notice = "Машиналық аударма, тексеруді қажет етеді"
+      ru_notice = "Машинный перевод, требует проверки носителем языка"
+
+      text = fn q ->
+        conn = print(a, q <> "format=docx")
+        assert conn.status == 200
+        {:ok, files} = :zip.unzip(conn.resp_body, [:memory])
+        {_, xml} = Enum.find(files, fn {n, _} -> to_string(n) == "word/document.xml" end)
+        xml
+      end
+
+      kk = text.("?lang=kk&")
+      ru = text.("?lang=ru&")
+      en = text.("?lang=en&")
+      none = text.("?")
+
+      assert kk =~ "Партия бойынша есеп" and kk =~ kk_notice
+      refute ru =~ kk_notice
+      assert ru =~ "Отчёт о партии"
+      assert en =~ "Batch report"
+      refute en =~ kk_notice
+      refute en =~ ru_notice
+      assert none =~ "Отчёт о партии"
+      refute kk =~ "Batch report"
     end
 
     test "P3 lang xx 422 invalid_lang; format xlsx 422 invalid_format", %{a: a} do
@@ -141,9 +174,13 @@ defmodule Letflow.Modules.MesCore.BatchReportPrintRoutesTest do
     end
 
     test "P5 no write: audit and ledger counts unchanged", %{a: a} do
-      assert print(a).status == 200
+      # The first request of a token writes one audit row of its own (a measured 92 -> 93 on the first print
+      # and on the first read alike), so a read of the JSON report is the warm-up and the snapshot follows it.
+      assert call("/batches/#{a.batch}/report", a.tok_a).status == 200
       before = counts(a)
-      assert print(a, "?lang=kk").status == 200
+      assert print(a).status == 200
+      assert counts(a) == before
+      assert print(a, "?lang=kk&format=docx").status == 200
       assert counts(a) == before
     end
   end
