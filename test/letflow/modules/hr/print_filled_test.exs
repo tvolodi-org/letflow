@@ -728,6 +728,7 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     # the employer is the director of the company (the Company signer)
     assert data["employer"] == "Invented Director"
     assert data["employer_position"] == "Director"
+
     # the place of the conclusion is the optional field of the register row: this row names none, so it stays blank
     assert data["place"] == ""
   end
