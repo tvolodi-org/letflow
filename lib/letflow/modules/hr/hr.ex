@@ -110,6 +110,14 @@ defmodule Letflow.Modules.Hr do
   that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
   a module whose version moves when no narrowing row matches it.
 
+  ## REQ-960 slice 2 (T-5263), version 0.14.0
+
+  The labour contract (`hr_contract`) and its register row (`hr_contract_register`) gain ONE optional
+  string field, `conclusion_place` (the place where the contract is concluded, the city of the header
+  of the printed contract). Class A, additive: no data step, no row is rewritten. `min_data_version`
+  moves with it, because a write that carries the field is validated against the tenant's ACTIVE
+  definition.
+
   ## REQ-941 part 1 (T-5145), version 0.13.0
 
   The labour contract register row (`hr_contract_register`) gains the optional terms of the contract
@@ -203,9 +211,9 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.13.0",
+    version: "0.14.0",
     min_upgradable_from: "0.1.0",
-    min_data_version: "0.13.0",
+    min_data_version: "0.14.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
     permissions: [],

@@ -76,6 +76,10 @@
       "type": "string"
     },
     {
+      "name": "conclusion_place",
+      "type": "string"
+    },
+    {
       "name": "source",
       "type": "enum",
       "enum_values": [
