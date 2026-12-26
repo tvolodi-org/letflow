@@ -21,7 +21,7 @@ The area `master` has 21 process(es): 17 implemented, 3 partial, 1 planned. Exec
 | BP-MASTER-08 | Maintain lots of an item | The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, co... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-09 | Receive, assign, release and retire a code | Barcodes, QR codes and RFID tags are first received into the tenant (a batch of values with a kind), then assigned to one place, item or... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-MASTER-10 | Print code labels | A tenant administrator picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
-| BP-MASTER-11 | Security: permission matrix of the master data routes | Who may do what in org, locations, catalog lots and codes, and who is refused. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MASTER-11 | Security: permission matrix of the master data routes | Who may do what in org, locations, catalog items, catalog lots and codes, and who is refused. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-12 | Security: another tenant's data is never reachable (uniform 404) | A token of tenant A used on an id that belongs to tenant B, on every master route that takes an id, answers the same 404 as an id that do... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-13 | Security: crafted write requests are refused and change nothing | Bodies that no screen sends: an unknown key or a tenant id, no idempotency key, a bad option, an unknown id, the same idempotency key wit... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-14 | Security: token, host and old-address lookups | A call with no credential, a wrong or expired token, a token of another tenant never reaches a master route's handler. | TENANT_ADMIN | partial | direct | yes | yes | see report |
@@ -384,21 +384,21 @@ A tenant administrator picks up to 1000 received codes on the Codes screen and p
 
 ## BP-MASTER-11 -- Security: permission matrix of the master data routes
 
-Who may do what in org, locations, catalog lots and codes, and who is refused. The administrator holds every write permission; the STOREKEEPER holds only CodesRead (scan lookup and label print, through the API and the mobile scan screen) and gets 403 on every write; roles without these permissions get 403 as well.
+Who may do what in org, locations, catalog items, catalog lots and codes, and who is refused. The administrator holds every write permission; the STOREKEEPER holds only CodesRead (scan lookup and label print, through the API and the mobile scan screen) and gets 403 on every write; roles without these permissions get 403 as well.
 
 **Actors and their permissions.**
 
 - `STOREKEEPER` -- CodesRead
-- `TENANT_ADMIN` -- OrgStructureWrite, OrgEmployeesWrite, LocationsWrite, CatalogLotsWrite, CodesWrite, CodesRead
+- `TENANT_ADMIN` -- OrgStructureWrite, OrgEmployeesWrite, LocationsWrite, CatalogItemsWrite, CatalogLotsWrite, CodesWrite, CodesRead
 
 **Steps.**
 
-1. **STOREKEEPER**: call `POST /api/v1/modules/org/legal-entities`, `POST /api/v1/modules/locations/nodes`, `POST /api/v1/modules/catalog_items/lots`, `POST /api/v1/modules/codes/receive`, function `Letflow.Modules.Org.Router`, `Letflow.Modules.Locations.Router`, `Letflow.Modules.CatalogItems.Router`, `Letflow.Modules.Codes.Router`
+1. **STOREKEEPER**: call `POST /api/v1/modules/org/legal-entities`, `POST /api/v1/modules/locations/nodes`, `POST /api/v1/modules/catalog_items/items`, `POST /api/v1/modules/catalog_items/lots`, `POST /api/v1/modules/codes/receive`, function `Letflow.Modules.Org.Router`, `Letflow.Modules.Locations.Router`, `Letflow.Modules.CatalogItems.Router`, `Letflow.Modules.Codes.Router`
    Result: every write route refused with 403 and nothing written; the two reads of the role are allowed
 
 **Refusals.**
 
-- STOREKEEPER on any write route of the four modules: 403
+- STOREKEEPER on any write route of the four modules (POST /api/v1/modules/catalog_items/items included, REQ-962): 403
 - TENANT_AUDITOR, PROCESS_DESIGNER, PROCESS_OPERATOR, TASK_WORKER on a write route: 403 (Elixir tests router_test.exs H-cases)
 - the scan lookup and the label print are open to the STOREKEEPER
 

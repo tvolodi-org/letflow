@@ -63,6 +63,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/exam/session.ex" => 5,
     "lib/letflow/modules/exam/snapshot.ex" => 1,
     "lib/letflow/modules/catalog_items/lots.ex" => 2,
+    # REQ-962: create_item writes the one catalog item under the module Owner
+    "lib/letflow/modules/catalog_items/items.ex" => 1,
     # REQ-850: the code_tag import function creates one code per new row
     "lib/letflow/modules/codes/import.ex" => 1,
     "lib/letflow/modules/codes/writes.ex" => 2,
