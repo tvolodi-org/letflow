@@ -1,0 +1,84 @@
+{
+  "id": "BP-PLATFORM-35-company-country-ui",
+  "bp_entry": "BP-PLATFORM-35",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/pages/admin/companySettingsMessages.ts",
+  "description": "REQ-943 part 7 (SR-22): the tenant administrator opens the company settings and reads the country of the company, set at creation, as a read-only line with its code and a hint; no control of the country exists on the screen; saving the company name leaves the country as it was. The cleanup puts the name back. The country code of the company is the one the settings answer carries (KZ for a company that never set it).",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "country_code"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "country_code": "KZ"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "C0",
+      "actor": "tenant_admin",
+      "says": "Keep the company name of the run start, to put it back at the end.",
+      "do": { "api": "GET", "path": "/api/v1/tenant/settings" },
+      "expect": { "status": 200 },
+      "save": { "original_name": "$.app_name" }
+    },
+    {
+      "id": "C1",
+      "actor": "tenant_admin",
+      "says": "The company settings show the country line: the code and the hint that it is set at creation.",
+      "ui": [
+        { "open": "/admin/appearance" },
+        { "expect_text": "Страна" },
+        { "expect_text": "${country_code}" },
+        { "expect_text": "Задана при создании организации. Здесь её изменить нельзя." },
+        { "screenshot": "company-country-line" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "C2",
+      "actor": "tenant_admin",
+      "says": "Saving the company name keeps the country: the line still shows the same code.",
+      "ui": [
+        { "fill": { "Название организации (от 1 до 100 символов)": "UAT ${run_id}" } },
+        { "click": "Сохранить" },
+        { "expect_text": "Название организации и часовой пояс сохранены." },
+        { "expect_text": "${country_code}" },
+        { "screenshot": "country-after-save" }
+      ]
+    },
+    {
+      "id": "C3",
+      "actor": "tenant_admin",
+      "says": "The settings answer still carries the same country.",
+      "do": { "api": "GET", "path": "/api/v1/tenant/settings" },
+      "expect": { "status": 200, "json": { "$.country": "${country_code}" } }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "tenant_admin",
+      "says": "Always: the company name goes back.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": { "app_name": "${original_name}" }
+      },
+      "expect": { "status": 200 }
+    }
+  ]
+}
