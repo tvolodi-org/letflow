@@ -62,6 +62,9 @@ export type GlossaryKey =
   | 'admin.typeKey'
   | 'admin.moduleId'
   | 'admin.reasonOptional'
+  | 'common.help'
+  | 'help.closeHelp'
+  | 'form.selectOption'
 
 /** The words of the glossary, one row per term and one language per cell. */
 export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
@@ -133,6 +136,14 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   // The optional reason of a write (T-5192): the install form of a module, the deactivate dialog of
   // a user and the maintenance plan all ask for it with the same words.
   'admin.reasonOptional': { en: 'Reason (optional)', ru: 'Причина (необязательно)', kk: 'Себебі (міндетті емес)' },
+  // The help affordance (T-5196): the help button of a screen. The core, assets and stock help catalogues carry
+  // the same word for their "Help" link.
+  'common.help': { en: 'Help', ru: 'Справка', kk: 'Анықтама' },
+  // The close control of the help panel (T-5196). A row of its own: the Kazakh verb goes last, so the phrase
+  // is not composed from `action.close` and `common.help`.
+  'help.closeHelp': { en: 'Close help', ru: 'Закрыть справку', kk: 'Анықтаманы жабу' },
+  // The blank option of a select field of the form field factory (T-5196).
+  'form.selectOption': { en: 'Select option', ru: 'Выберите значение', kk: 'Мәнді таңдаңыз' },
 }
 
 /** The words of the glossary in the current UI language (the pattern of `useUiMessages`). */

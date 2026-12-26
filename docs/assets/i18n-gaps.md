@@ -476,3 +476,16 @@ New `kk` texts for the native check: the eight rows of `publicPagesMessages.kk` 
 | `common.candidate` (glossary) | Candidate | Кандидат | Үміткер |
 | `common.exam` (glossary) | Exam | Экзамен | Емтихан |
 | `common.score` (glossary) | Score | Результат | Нәтиже |
+
+## Kazakh machine drafts added by T-5196 (the form field factory and the help components, GUI audit F31)
+
+New `kk` texts for the native check: three rows of `helpMessages.kk` (`web/src/components/help/helpMessages.ts`) and the three new glossary rows `common.help`, `help.closeHelp` and `form.selectOption` (`web/src/i18n/glossary.ts`). The English texts are unchanged.
+
+| Key | English | Russian | Kazakh (machine draft) |
+|---|---|---|---|
+| `help.outdated` | This help content may be outdated | Эта справка может быть устаревшей | Бұл анықтама ескірген болуы мүмкін |
+| `help.lastReviewed` | Last reviewed {date} | Проверено: {date} | Соңғы тексеру: {date} |
+| `help.notReviewed` | Not yet reviewed | Ещё не проверено | Әлі тексерілмеген |
+| `common.help` (glossary) | Help | Справка | Анықтама |
+| `help.closeHelp` (glossary) | Close help | Закрыть справку | Анықтаманы жабу |
+| `form.selectOption` (glossary) | Select option | Выберите значение | Мәнді таңдаңыз |

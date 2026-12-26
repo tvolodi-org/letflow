@@ -21,6 +21,7 @@ import { useState } from 'react'
 import { HelpCircle } from 'lucide-react'
 import { useHelpContent } from '@/hooks/useHelpContent'
 import { HelpPanel } from './HelpPanel'
+import { useGlossary } from '@/i18n/glossary'
 
 export interface HelpTriggerProps {
   screenId: string
@@ -29,6 +30,7 @@ export interface HelpTriggerProps {
 
 export function HelpTrigger(props: HelpTriggerProps): React.ReactElement | null {
   const { screenId, processDefinitionId } = props
+  const words = useGlossary()
   const [open, setOpen] = useState(false)
   const result = useHelpContent(screenId, processDefinitionId)
 
@@ -39,7 +41,7 @@ export function HelpTrigger(props: HelpTriggerProps): React.ReactElement | null 
       <button
         type="button"
         data-testid="help-trigger"
-        aria-label="Help"
+        aria-label={words['common.help']}
         onClick={() => setOpen(true)}
         style={{
           display: 'inline-flex',

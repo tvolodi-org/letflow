@@ -103,10 +103,10 @@ const AUTH = {
   isAuthenticated: true,
 } as unknown as AuthContextValue
 
-function screen(selected: boolean, itemId: string = SELECTED, filters: { search?: string; tracking?: 'lot' } = {}): ReactElement {
+function screen(selected: boolean, itemId: string = SELECTED, filters: { search?: string; tracking?: 'lot' } = {}, write = false): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
-      <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'EntitiesRecordsImportAnyType'] } }}>
+      <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'EntitiesRecordsImportAnyType', ...(write ? ['CatalogItemsWrite'] : [])] } }}>
         <LayoutPrefsProvider>
           <div className="lf-main">
             <main className="lf-content lf-content--fluid">
@@ -137,6 +137,17 @@ const ERROR_ROUTES: FixtureRoute[] = catalogItemsDataRoutes.map((r) => ({
   reply: () => ({ status: 500, body: { type: 'about:blank', title: 'Fixture error', status: 500 } }),
 }))
 
+/** The routes of a tenant that has no unit of measure: the unit picker of the create form shows its empty state. */
+const noUnitRoutes: FixtureRoute[] = catalogItemsDataRoutes.map((r, i) =>
+  i !== 0 ? r : {
+    ...r,
+    reply: (state, path, body) => {
+      const b = (body ?? {}) as { entity_type?: string }
+      return b.entity_type === 'catalog_uom' ? { status: 200, body: { items: [], next_cursor: null } } : r.reply(state, path, body)
+    },
+  },
+)
+
 /** A stored layout (what the preferences route answers): list pane 45 %, code column 24 %. */
 const SEED_REMEMBERED = {
   v: 1,
@@ -160,4 +171,10 @@ export const catalogItemsScreens: HarnessScreen[] = [
   // the record is open too, so the picture holds the loading state of the RECORD pane as well
   { name: 'catalog-items-loading', routes: [...prefRoutes(null), ...PENDING_ROUTES], render: () => screen(true) },
   { name: 'catalog-items-error', routes: [...prefRoutes(null), ...ERROR_ROUTES], render: () => screen(false) },
+  // REQ-963: the holder of CatalogItemsWrite sees the New item button; the form opens in the pane (`?new=1`)
+  { name: 'catalog-items-create-button', routes: [...prefRoutes(null), ...catalogItemsDataRoutes], render: () => screen(false, SELECTED, {}, true) },
+  { name: 'catalog-items-create-form', initialPath: '/?new=1', routes: [...prefRoutes(null), ...catalogItemsDataRoutes], render: () => screen(false, SELECTED, {}, true) },
+  // REQ-963 gui review: the record pane of a holder (says an item can be added here) and the form of a tenant with no unit
+  { name: 'catalog-items-detail-holder', routes: [...prefRoutes(null), ...catalogItemsDataRoutes], render: () => screen(true, SELECTED, {}, true) },
+  { name: 'catalog-items-create-nounit', initialPath: '/?new=1', routes: [...prefRoutes(null), ...noUnitRoutes], render: () => screen(false, SELECTED, {}, true) },
 ]

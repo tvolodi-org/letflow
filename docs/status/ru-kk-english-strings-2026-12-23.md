@@ -549,25 +549,25 @@ Translated after the pass (T-5195, 2026-12-26): the page takes its texts from `w
 
 - `web/src/components/entities/EntityFilterBuilder.tsx::Add filter` (line 195)
 
-### `web/src/components/forms/FieldFactory.tsx` — 1 literal(s) (a shared component of 20 pages)
+### `web/src/components/forms/FieldFactory.tsx` — 0 literal(s)
 
-- `web/src/components/forms/FieldFactory.tsx::Select option` (line 246)
+Translated after the pass (T-5196, 2026-12-27): the blank option of the select reads the glossary row `form.selectOption` (`web/src/i18n/glossary.ts`), so the 1 literal this pass found here is gone.
 
 ### `web/src/components/forms/widgets/richTextLite.tsx` — 1 literal(s) (no page imports it)
 
 - `web/src/components/forms/widgets/richTextLite.tsx::Formatting` (line 113)
 
-### `web/src/components/help/HelpPanel.tsx` — 1 literal(s) (a shared component of 16 pages)
+### `web/src/components/help/HelpPanel.tsx` — 0 literal(s)
 
-- `web/src/components/help/HelpPanel.tsx::Close help` (line 98)
+Translated after the pass (T-5196, 2026-12-27): the close control reads the glossary row `help.closeHelp`, so the 1 literal this pass found here is gone.
 
-### `web/src/components/help/HelpTrigger.tsx` — 1 literal(s) (a shared component of 16 pages)
+### `web/src/components/help/HelpTrigger.tsx` — 0 literal(s)
 
-- `web/src/components/help/HelpTrigger.tsx::Help` (line 42)
+Translated after the pass (T-5196, 2026-12-27): the button reads the glossary row `common.help`, so the 1 literal this pass found here is gone.
 
-### `web/src/components/help/StalenessBadge.tsx` — 1 literal(s) (a shared component of 16 pages)
+### `web/src/components/help/StalenessBadge.tsx` — 0 literal(s)
 
-- `web/src/components/help/StalenessBadge.tsx::This help content may be outdated` (line 41)
+Translated after the pass (T-5196, 2026-12-27): the badge texts come from `web/src/components/help/helpMessages.ts` (en, ru, kk), so the 1 literal this pass found here is gone.
 
 ### `web/src/components/layout/AppShell.tsx` — 1 literal(s) (no page imports it)
 

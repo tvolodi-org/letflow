@@ -528,7 +528,7 @@
     "id": "BP-MASTER-06",
     "area": "master",
     "title": "Load the catalog (units, items, counterparties) from a file",
-    "description": "Items, units of measure and counterparties are not typed in on a screen: the tenant administrator loads them from a CSV or Excel file with the generic import (one row per record, an external reference for each), as a trial run first and then for real. A row that names an unknown unit or place is refused and writes nothing; re-loading the file updates the same records. The Items screen then shows the result, read only, and it links to the import from its header and from its empty list.",
+    "description": "Units of measure and counterparties are not typed in on a screen, and an item can be added by hand one at a time (the New item form of the Items screen, for a holder of CatalogItemsWrite); the tenant administrator loads them from a CSV or Excel file with the generic import (one row per record, an external reference for each), as a trial run first and then for real. A row that names an unknown unit or place is refused and writes nothing; re-loading the file updates the same records. The Items screen then shows the result (a saved item is read only: a change to it comes through the import) and it links to the import from its header and from its empty list.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -566,9 +566,11 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "web/src/modules/catalog_items/catalogItemsRoutes.tsx::admin/catalog/items -> ItemsPage"
+          "web/src/modules/catalog_items/catalogItemsRoutes.tsx::admin/catalog/items -> ItemsPage",
+          "web/src/modules/catalog_items/items/ItemCreateForm.tsx",
+          "lib/letflow/modules/catalog_items/router.ex::POST /api/v1/modules/catalog_items/items"
         ],
-        "result": "the administrator and the storekeeper (both hold StockRead, the guard of the Items screen) read the items on the Items screen (a query, no write route)"
+        "result": "the administrator and the storekeeper (both hold StockRead, the guard of the Items screen) read the items on the Items screen (a query); the holder of CatalogItemsWrite adds one item from the New item form, which posts POST /api/v1/modules/catalog_items/items (REQ-962, REQ-963), and the new item is selected in the list"
       }
     ],
     "inputs": [
