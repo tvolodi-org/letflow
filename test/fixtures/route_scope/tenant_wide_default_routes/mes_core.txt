@@ -1,6 +1,7 @@
 GET /modules/mes_core/batches/:batch_id/report MesBatchReportRead
 GET /modules/mes_core/batches/:batch_id/report/print MesBatchReportRead
 GET /modules/mes_core/batches/:batch_id/samples MesQcRead
+GET /modules/mes_core/deviations/:id MesDeviationRead
 GET /modules/mes_core/recipes MesRecipeRead
 GET /modules/mes_core/recipes/:id MesRecipeRead
 GET /modules/mes_core/recipes/:id/versions/:version_id MesRecipeRead
@@ -10,6 +11,7 @@ GET /modules/mes_core/trace/forward/:lot_id MesTraceRead
 GET /modules/mes_core/work-orders MesWorkOrderRead
 GET /modules/mes_core/work-orders/:id MesWorkOrderRead
 GET /modules/mes_core/work-orders/:id/batch-movements MesWorkOrderRead
+GET /modules/mes_core/work-orders/:id/deviations MesDeviationRead
 POST /modules/mes_core/batches/:batch_id/samples MesQcManage
 POST /modules/mes_core/recipes MesRecipeManage
 POST /modules/mes_core/recipes/:id/versions MesRecipeManage
@@ -20,5 +22,6 @@ POST /modules/mes_core/samples/:sample_id/results MesQcManage
 POST /modules/mes_core/work-orders MesWorkOrderManage
 POST /modules/mes_core/work-orders/:id/batches MesWorkOrderManage
 POST /modules/mes_core/work-orders/:id/consume MesBatchPost
+POST /modules/mes_core/work-orders/:id/deviations MesDeviationManage
 POST /modules/mes_core/work-orders/:id/produce MesBatchPost
 POST /modules/mes_core/work-orders/:id/transition MesWorkOrderManage
