@@ -43,6 +43,7 @@ import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { GLOSSARY } from '@/i18n/glossary'
 import { fillPrintTemplates, printTemplatesMessages } from '../printTemplatesMessages'
 import { renderWithAccess } from '@/auth/access/testing'
+import type { AccessState } from '@/auth/access/types'
 import { accessState } from '@/auth/access/fixtures'
 import { navMessages } from '@/components/layout/navMessages'
 
@@ -141,10 +142,10 @@ async function openRow(id: string) {
 
 const listGets = () => calls.filter((c) => c.method === 'GET' && c.url.split('?')[0] === BASE).length
 
-function withOfficialForms() {
+function withOfficialForms(): AccessState {
   const base = accessState('tenantAdmin')
   if (base.status !== 'ready') throw new Error('access fixture is not ready')
-  return { ...base, info: { ...base.info, permissions: [...base.info.permissions, 'OfficialFormTemplatesManage'] } } as typeof base
+  return { ...base, info: { ...base.info, permissions: [...base.info.permissions, 'OfficialFormTemplatesManage'] } }
 }
 
 describe('REQ-614 P1 list, open, save', () => {
