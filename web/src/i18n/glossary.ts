@@ -29,6 +29,7 @@ export type GlossaryKey =
   | 'action.add'
   | 'action.retry'
   | 'action.refresh'
+  | 'action.advanced'
   | 'common.yes'
   | 'common.no'
   | 'common.field'
@@ -77,6 +78,7 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   'action.retry': { en: 'Retry', ru: 'Повторить', kk: 'Қайталау' },
   // The button that loads the current version of a record again (T-5194): the stale-version surface.
   'action.refresh': { en: 'Refresh', ru: 'Обновить', kk: 'Жаңарту' },
+  'action.advanced': { en: 'Advanced', ru: 'Дополнительно', kk: 'Қосымша' },
   // The answer to a boolean cell of a table (T-5193): the list browser shows a boolean field as
   // yes or no, and the catalogues that already carried the pair (`entities.crud.boolean.yes`,
   // `timeCodes.yes`, `hr.card.flag.yes`) use these words. The platform keeps one word per term.

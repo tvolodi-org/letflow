@@ -127,7 +127,7 @@ describe('L9 refusals', () => {
   it('a 404 on the list is the info banner, not a raw error, without Retry', async () => {
     clientMock.get.mockRejectedValue(refusal(404))
     renderStock(PATH, withPost)
-    expect(await screen.findByText('This view is not available to you.')).toBeInTheDocument()
+    expect(await screen.findByText('Not found. The record may have been deleted, or the link is old.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
   it('a 404 on Save shows the form message', async () => {
@@ -136,7 +136,7 @@ describe('L9 refusals', () => {
     fireEvent.click(await screen.findByText('B-8 — Bolt M8'))
     fireEvent.change(await screen.findByLabelText('Minimum'), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('This item or place is not available to you.')).toBeInTheDocument()
+    expect(await screen.findByText('Item or place not found. It may have been deleted, or the link is old.')).toBeInTheDocument()
   })
   it('L10 a 422 minimum_invalid shows next to the field; master_inactive in a banner; a bad number sends nothing', async () => {
     clientMock.put.mockRejectedValueOnce(refusal(422, 'minimum_invalid')).mockRejectedValueOnce(refusal(422, 'master_inactive'))
