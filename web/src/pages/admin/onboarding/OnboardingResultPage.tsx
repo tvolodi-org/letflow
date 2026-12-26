@@ -404,7 +404,7 @@ function CompletedView({ record, fallbackId, onBack, onRecordChange }: Completed
           <label htmlFor="bind_realm_id" style={{ display: 'block', fontWeight: 600, fontSize: '.87rem', marginBottom: '.3rem' }}>
             {m.realmIdLabel}
           </label>
-          <div style={{ display: 'flex', gap: '.5rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem' }}>
             <input
               id="bind_realm_id"
               value={realmInput}
@@ -414,7 +414,8 @@ function CompletedView({ record, fallbackId, onBack, onRecordChange }: Completed
               }}
               autoComplete="off"
               style={{
-                flex: 1,
+                flex: '1 1 12rem',
+                minWidth: 0,
                 padding: '.45rem .65rem',
                 border: `1px solid ${bindError ? 'var(--border-error)' : 'var(--border-default)'}`,
                 borderRadius: 'var(--radius-sm)',

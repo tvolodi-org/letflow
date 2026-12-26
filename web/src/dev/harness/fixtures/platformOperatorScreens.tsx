@@ -7,6 +7,7 @@ import { accessState } from '@/auth/access/fixtures'
 import ServicesPage from '@/pages/admin/services/ServicesPage'
 import OnboardingProgressPage from '@/pages/admin/onboarding/OnboardingProgressPage'
 import OnboardingResultPage from '@/pages/admin/onboarding/OnboardingResultPage'
+import { useEffect } from 'react'
 import type { UserSession } from '@/types/api'
 import type { HarnessScreen } from '../types'
 
@@ -31,6 +32,42 @@ const wrap = (el: React.ReactElement) => (
     <AccessStateProvider state={accessState('platformAdmin')}>{el}</AccessStateProvider>
   </AuthContext.Provider>
 )
+
+/** Clicks the nth button of the screen once the service rows have rendered, so a dialog is open for the capture.
+ *  Index 0 is Register; 1..4 are Edit scope, Publish, Retire, Delete of the first row (language independent). */
+function OpenDialog({ index }: { index: number }) {
+  useEffect(() => {
+    let tries = 0
+    const timer = window.setInterval(() => {
+      const buttons = Array.from(document.querySelectorAll('button'))
+      tries += 1
+      if (buttons.length > 4 || tries > 100) {
+        window.clearInterval(timer)
+        buttons[index]?.click()
+      }
+    }, 50)
+    return () => window.clearInterval(timer)
+  }, [index])
+  return <ServicesPage />
+}
+
+const servicesRoutes = [
+  {
+    match: (p: string, m: string) => m === 'GET' && p === '/api/v1/admin/services',
+    reply: () => ({
+      status: 200,
+      body: { items: [service('geocoder'), service('mailer', { scope: 'tenant', owner_tenant_id: 'steppe-foods', required_auth: 'oauth2' })], next_cursor: null },
+    }),
+  },
+]
+
+const dialogScreen = (name: string, index: number): HarnessScreen => ({
+  name,
+  initialPath: '/admin/services',
+  routePattern: '/admin/services',
+  routes: servicesRoutes,
+  render: () => wrap(<OpenDialog index={index} />),
+})
 
 export const platformOperatorScreens: HarnessScreen[] = [
   {
@@ -69,4 +106,9 @@ export const platformOperatorScreens: HarnessScreen[] = [
     routes: [],
     render: () => wrap(<OnboardingResultPage />),
   },
+  dialogScreen('platform-services-register', 0),
+  dialogScreen('platform-services-edit-scope', 1),
+  dialogScreen('platform-services-publish', 2),
+  dialogScreen('platform-services-retire', 3),
+  dialogScreen('platform-services-delete', 4),
 ]

@@ -248,12 +248,12 @@ export default function ServicesPage() {
         )}
       </div>
 
-      <div style={{ display: 'flex', gap: '.65rem', marginBottom: '1rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', marginBottom: '1rem' }}>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={m.searchPlaceholder}
-          style={{ padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', flex: '1 1 200px' }}
+          style={{ padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', flex: '1 1 200px', minWidth: 0 }}
         />
         <select
           value={scope}
@@ -272,18 +272,20 @@ export default function ServicesPage() {
         columns={[{ widthPercent: 20 }, { widthPercent: 10 }, { widthPercent: 30 }, { widthPercent: 15 }, { widthPercent: 12 }, { widthPercent: 13 }]}
       >
       {!listQuery.isLoading && !listQuery.isError && (
-        <DataTable
-          columns={columns}
-          data={filteredItems}
-          emptyMessage={m.empty}
-        />
+        <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
+          <DataTable
+            columns={columns}
+            data={filteredItems}
+            emptyMessage={m.empty}
+          />
+        </div>
       )}
       </QueryStateBoundary>
 
       {/* CUSTOM: Register service modal (platform-admin only) */}
       {showCreate && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '480px', maxHeight: '90vh', overflowY: 'auto' }}>
+          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '480px', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box', maxHeight: '90vh', overflowY: 'auto' }}>
             <h3 style={{ margin: '0 0 1rem' }}>{m.registerTitle}</h3>
             <form ref={createFormRef} onSubmit={handleCreateSubmit}>
               {([
@@ -357,7 +359,7 @@ export default function ServicesPage() {
       {/* CUSTOM: Edit scope modal (platform-admin only) */}
       {editTarget && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px' }}>
+          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box' }}>
             <h3 style={{ margin: '0 0 1rem' }}>{fillServices(m.editScopeTitle, { id: editTarget.service_id })}</h3>
             <form ref={editFormRef} onSubmit={handleEditScopeSubmit}>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
@@ -395,7 +397,7 @@ export default function ServicesPage() {
       {/* CUSTOM: Delete confirmation modal (platform-admin only) */}
       {deleteTarget && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px' }}>
+          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box' }}>
             <h3 style={{ margin: '0 0 .75rem' }}>{m.removeTitle}</h3>
             <p style={{ margin: '0 0 1rem', fontSize: '.9rem', color: 'var(--text-secondary)' }}>
               {m.removeText.split('{id}')[0]}<strong>{deleteTarget}</strong>{m.removeText.split('{id}')[1]}
@@ -423,7 +425,7 @@ export default function ServicesPage() {
       {/* CUSTOM: REQ-432 — Publish new version modal (platform-admin only) */}
       {publishTarget && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <div data-testid="publish-version-dialog" style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '480px', maxHeight: '90vh', overflowY: 'auto' }}>
+          <div data-testid="publish-version-dialog" style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '480px', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box', maxHeight: '90vh', overflowY: 'auto' }}>
             <h3 style={{ margin: '0 0 1rem' }}>{fillServices(m.publishTitle, { id: publishTarget.service_id })}</h3>
             <form ref={publishFormRef} onSubmit={handlePublishSubmit}>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
@@ -499,7 +501,7 @@ export default function ServicesPage() {
       {/* CUSTOM: REQ-432 — Retire confirmation modal (platform-admin only) */}
       {retireTarget && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <div data-testid="retire-confirm-dialog" style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px' }}>
+          <div data-testid="retire-confirm-dialog" style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box' }}>
             <h3 style={{ margin: '0 0 .75rem' }}>{m.retireTitle}</h3>
             <p style={{ margin: '0 0 1rem', fontSize: '.9rem', color: 'var(--text-secondary)' }}>
               {m.retireText.split('{id}')[0]}<strong>{retireTarget}</strong>{m.retireText.split('{id}')[1]}
