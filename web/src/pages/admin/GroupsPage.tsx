@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useModalFocus } from '@/components/ui/useModalFocus'
-import { P, TENANT_ADMIN_ROLE, useAccess } from '@/auth/access'
+import { P, ROLES, TENANT_ADMIN_ROLE, useAccess } from '@/auth/access'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { groupsApi, rolesApi, usersApi } from '@/api/identity'
 import { roleLabel } from '@/auth/access'
@@ -37,6 +37,11 @@ function groupTitle(group: GroupRow, unnamed: string): string {
 
 function rolesOfGroup(roles: Role[], id: string): Role[] {
   return roles.filter((r) => r.kind === 'platform_role' && r.group_id != null && r.group_id === id)
+}
+
+// A group that gives a built-in role (by NAME: a tenant-defined role is bound with kind 'platform_role' too).
+function givesBuiltInRole(roles: Role[], id: string): boolean {
+  return rolesOfGroup(roles, id).some((r) => (ROLES as readonly string[]).includes(r.name))
 }
 
 function userId(user: User): string {
@@ -301,12 +306,12 @@ export default function GroupsPage() {
                 Delete shown for all groups — backend enforces deletion constraints */}
             {/* T-5122 (GUI audit F27): a group that gives a built-in role is never deleted by the
                 server (bound to a role, 409), so it gets no Delete. Roles unknown: fail closed. */}
-            {canManage && rolesData && rolesOfGroup(roles, groupId(g)).length > 0 && (
-              <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }} data-testid={`builtin-group-${groupId(g)}`} title={gm.builtInHint} aria-label={gm.builtInHint}>
+            {canManage && rolesData && givesBuiltInRole(roles, g.id) && (
+              <span className="lf-muted" style={{ fontSize: 'var(--text-sm)' }} data-testid={`builtin-group-${g.id}`} title={gm.builtInHint} aria-label={gm.builtInHint}>
                 {gm.builtIn}
               </span>
             )}
-            {canManage && rolesData && rolesOfGroup(roles, groupId(g)).length === 0 && (
+            {canManage && rolesData && !givesBuiltInRole(roles, g.id) && (
               <Button variant="danger" size="sm" data-testid={`delete-group-${g.id}`} onClick={() => openDeleteGroup(g)}>
                 {words['action.delete']}
               </Button>

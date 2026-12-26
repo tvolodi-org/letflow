@@ -51,7 +51,7 @@ const G = (id: string) => ({ id, name: id, display_name: id, description: null }
 const GROUPS = [G('g-admin'), G('g-plain'), G('g-custom')]
 const ROLES = [
   { id: 'r1', name: TENANT_ADMIN_ROLE, kind: 'platform_role', group_id: 'g-admin', is_system: true, permissions: [] },
-  { id: 'r2', name: 'hr clerk', kind: 'custom', group_id: 'g-custom', is_system: false, permissions: [] },
+  { id: 'r2', name: 'HR_CLERK', kind: 'platform_role', group_id: 'g-custom', is_system: false, permissions: [] },
 ]
 
 function install(rolesState: 'ok' | 'loading') {
