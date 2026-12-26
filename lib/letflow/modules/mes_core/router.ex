@@ -32,6 +32,8 @@ defmodule Letflow.Modules.MesCore.Router do
   | `GET /trace/forward/:lot_id` | `MesTraceRead` and `StockRead` | `Trace.forward/3` | 200 `lot`, `movements` |
   | `GET /batches/:batch_id/report` | `MesBatchReportRead` | `BatchReport.read/2` | 200 the report map |
   | `POST /work-orders/:id/deviations` (`category`, `description`) | `MesDeviationManage` | `Deviations.raise_deviation/4` | 201 |
+  | `POST /deviations/:id/signatures` (`meaning`: `prepared`, `verified`, `approved`, `released`) | `MesDeviationManage` | `Deviations.sign/4` | 201 `signer_id`, `meaning`, `signed_at`, `deviation_id` |
+  | `POST /deviations/:id/close` (no body field) | `MesDeviationManage` | `Deviations.close_deviation/3` | 200 `status` closed |
   | `GET /deviations/:id` | `MesDeviationRead` | the deviation and its `signatures` ordered by `signed_at` | 200 |
   | `GET /work-orders/:id/deviations` | `MesDeviationRead` | the deviations of the order ordered by `deviation_no` | 200 `items` |
   | `GET /batches/:batch_id/report/print[?lang=ru\|kk\|en&format=pdf\|docx]` (M8b2, REQ-934) | `MesBatchReportRead` | `BatchReport.read/2`, `FormBatchReport.data/2`, `FormPrint.build/5 (tenant:)` | 200 `application/pdf` (or `.docx`) |
@@ -39,8 +41,10 @@ defmodule Letflow.Modules.MesCore.Router do
   Deviations (M9 part 2, REQ-935): `deviation_no`, `status`, `raised_by` and `raised_at` are set by the writer only;
   a body key outside `category` and `description` is 422 `field_not_allowed`. 409: `order_not_in_progress`.
   422: `category_invalid` (field `category`), `description_invalid` (field `description`). A work order or
-  deviation id of another type or company, malformed or unknown, is the uniform 404. No route writes a
-  signature in this slice.
+  deviation id of another type or company, malformed or unknown, is the uniform 404.
+  Sign and close (M9 part 3, REQ-935): the signer is the acting user, never a body key; a body key outside
+  `meaning` is 422 `field_not_allowed` and a close body with any key too. 409: `already_signed` (the same signer
+  twice), `deviation_closed`, `not_signed` (close without a signature). 422: `meaning_invalid` (field `meaning`).
 
   Batch report (M8): no body, no Idempotency-Key, no write; query parameters are ignored. An unknown,
   malformed or foreign batch is the uniform 404.
@@ -154,6 +158,9 @@ defmodule Letflow.Modules.MesCore.Router do
     :item_inactive,
     :order_not_sampleable,
     :sample_decided,
+    :not_signed,
+    :already_signed,
+    :deviation_closed,
     :no_results,
     :results_out_of_limits,
     :transition_not_allowed,
@@ -181,7 +188,8 @@ defmodule Letflow.Modules.MesCore.Router do
     decision_invalid: "decision",
     note_invalid: "note",
     category_invalid: "category",
-    description_invalid: "description"
+    description_invalid: "description",
+    meaning_invalid: "meaning"
   }
 
   authz_post "/recipes", :MesRecipeManage do
@@ -397,6 +405,18 @@ defmodule Letflow.Modules.MesCore.Router do
   authz_post "/work-orders/:id/deviations", :MesDeviationManage do
     write(conn, ["category", "description"], 201, fn prefix, body, opts ->
       Deviations.raise_deviation(prefix, conn.params["id"], body, opts)
+    end)
+  end
+
+  authz_post "/deviations/:id/signatures", :MesDeviationManage do
+    write(conn, ["meaning"], 201, fn prefix, body, opts ->
+      Deviations.sign(prefix, conn.params["id"], body, opts)
+    end)
+  end
+
+  authz_post "/deviations/:id/close", :MesDeviationManage do
+    write(conn, [], 200, fn prefix, _body, opts ->
+      Deviations.close_deviation(prefix, conn.params["id"], opts)
     end)
   end
 
