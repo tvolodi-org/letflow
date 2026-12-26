@@ -197,4 +197,31 @@ export const printPreviewScreens: HarnessScreen[] = [
         </div>,
       ),
   },
+  {
+    // The PDF answer says the company has a usable own template: the line above the preview (REQ-944 part 6).
+    name: 'print-action-own-template',
+    routes: [],
+    render: () =>
+      screen(
+        <div className="lf-form__actions">
+          <PrintAction
+            label="Print"
+            testId="print-action"
+            documents={[
+              doc('hr_contract', 'Labour contract', {
+                fetch: async (_format, locale) => ({
+                  blob: new Blob([PDF], { type: 'application/pdf' }),
+                  contentDisposition: `attachment; filename="hr_contract-${locale}.pdf"`,
+                  headers: new Headers({ 'x-letflow-own-template': 'usable' }),
+                }),
+              }),
+            ]}
+            defaultLocale="ru"
+            initialOpen
+          />
+          <ChooseDocument testId="print-action" documentId="hr_contract" />
+          <FrameLoaded />
+        </div>,
+      ),
+  },
 ]
