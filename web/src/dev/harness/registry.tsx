@@ -195,6 +195,7 @@ import { maintenanceMetersScreens } from './fixtures/maintenanceMeters'
 import { pageTypeColumnScreens } from './fixtures/pageTypeColumns'
 import { corePageTypeScreens } from './fixtures/corePageTypes'
 import { examPageTypeScreens } from './fixtures/examPageTypes'
+import { assetsPrintFallbackNoticeScreens } from './fixtures/assetsPrintFallbackNotice'
 import { orgEmptyPickerScreens, orgMissingHintScreens } from './orgFixtures'
 import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
 
@@ -596,6 +597,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...orgEmptyPickerScreens,
     ...orgMissingHintScreens,
     ...stockEmptyPickersScreens,
+    ...assetsPrintFallbackNoticeScreens,
     ...firstStepsScreens,
     ...entityListAndSolutionPackScreens,
     ...dateFieldScreens,
