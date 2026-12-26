@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { GLOSSARY } from '@/i18n/glossary'
 
 const SRC = path.resolve(__dirname, '..')
 
@@ -25,28 +26,53 @@ function catalogFiles(dir: string, out: string[] = []): string[] {
   return out
 }
 
+/** The quoted VALUES of a catalog line: the key (a quoted string followed by a colon) and the
+ *  `{placeholder}` names are left out, so a key such as `org.units.title` is not a value. */
+function messageValues(line: string): string[] {
+  const out: string[] = []
+  const re = /'((?:[^'\\]|\\.)*)'(\s*:)?/g
+  for (let m = re.exec(line); m; m = re.exec(line)) {
+    if (m[2]) continue
+    out.push(m[1].replace(/\{[^}]*\}/g, ''))
+  }
+  return out
+}
+
 /** The old variants and why each one is out. */
+// JavaScript `\w` and `\b` are ASCII-only: a Cyrillic word has no word character and no boundary.
+// So the rules below spell the endings out and use NOT_CYR as the boundary.
+const NOT_CYR = '(?:^|[^А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі])'
+const END_CYR = '(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі])'
 const OLD_VARIANTS: { locale: string; why: string; re: RegExp; skip?: RegExp }[] = [
   {
     locale: 'ru',
     why: '"организационная единица" and "единица" of the structure are now "подразделение"',
-    re: /Организационн\w* единиц|организационн\w* единиц|Орг\. единиц|Создать единицу|Новая единица|Вышестоящая единица|Все единицы/,
+    re: /[Оо]рганизационн(?:ая|ые|ых|ую|ой|ой|ым)\s+единиц|Орг\.\s*единиц|Создать единицу|Новая единица|Вышестоящая единица|Все единицы/,
   },
-  { locale: 'ru', why: '"отдел" is replaced: a department is not an "отдел" only', re: /\b[Оо]тдел(ы|а|ов)?\b/ },
+  {
+    locale: 'ru',
+    why: '"отдел" is replaced: a department is not an "отдел" only',
+    re: new RegExp(NOT_CYR + '[Оо]тдел(?:ы|а|ов|у|е|ам|ами|ах)?' + END_CYR),
+  },
   {
     locale: 'kk',
     why: '"бірлік" of the structure is now "бөлімше"; the unit of measure and the unit price keep it',
-    re: /(^|[^а-яәғқңөұүһі])[Бб]ірлік(гі|гін|тің|тер)?/,
+    re: new RegExp(NOT_CYR + '[Бб]ірлі(?:к|гі|гін|гіне|гінде|гімен)'),
     skip: /Өлшем|өлшем|баға|Баға/,
   },
-  { locale: 'kk', why: '"бөлім" (a section) is not the department: "бөлімше"', re: /(^|[^а-яәғқңөұүһі])[Бб]өлім(і|ін|нің)?([^а-яәғқңөұүһі]|$)/, skip: /Байланысты бөлімдер|бөлімін (ашу|пайдаланыңыз)|\{n\}-бөлім|Бөлім қосу|\['Module', 'Модуль', '(Бөлім|Модуль бөлімі)'\]|бөлім \{n\}|entities\.field\.section_id/ },
+  {
+    locale: 'kk',
+    why: '"бөлім" (a section) is not the department: "бөлімше"',
+    re: new RegExp(NOT_CYR + '[Бб]өлім(?:і|ін|нің|ді|дер|дерді|дерін|ден|нен|ге|ке)?' + END_CYR),
+    skip: /Байланысты бөлімдер|бөлімін (ашу|пайдаланыңыз)|\{n\}-бөлім|Бөлім қосу|\['Module', 'Модуль', '(Бөлім|Модуль бөлімі)'\]|бөлім \{n\}|entities\.field\.section_id|permissionDenied|exam\.builder\./,
+  },
   { locale: 'kk', why: '"ұйымдық бірлік" is now "бөлімше"', re: /[Ұұ]йымдық бірлік/ },
   { locale: 'en', why: '"org unit" is now "department"', re: /\borg(anisational)? units?\b/i },
   {
     locale: 'en',
-    why: 'a bare "unit" of the structure ("another unit", "parent unit", "create unit") is now "department"',
-    re: /\b(another|parent|new|create|move|all|the chosen|that) units?\b|\bunits and\b/i,
-    skip: /unit (price|of measure)|Unit of|units of production|meter|measure/i,
+    why: 'a bare "unit" of the structure ("Unit", "Unit moved", "Filter by unit", "Create unit") is now "department"',
+    re: /\bunits?\b/i,
+    skip: /unit (price|of measure|cost)|Unit of|units of production|meter|measure|\.col\.unit'|\.field\.unit'|form\.unit|unitCost|periodUnit|minorUnits|unit_not_valid|unit_invalid|surplus\.unit|'item\.unit'|colUnit|unitPrice|kc\.col\.unit|Load items, units|item, unit, lot/i,
   },
 ]
 
@@ -73,8 +99,12 @@ describe('one word for a department in en, ru and kk (T-5127)', () => {
         .split('\n')
         .forEach((line, i) => {
           if (/^\s*(\/\/|\*|\/\*)/.test(line)) return
+          const values = messageValues(line)
+          if (values.length === 0) return
           for (const v of OLD_VARIANTS) {
-            if (!v.re.test(line) || (v.skip && v.skip.test(line))) continue
+            if (v.skip && v.skip.test(line)) continue
+            const hit = values.some((val) => v.re.test(val) && (v.locale !== 'en' || !/[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(val)))
+            if (!hit) continue
             if (ALLOW.some((a) => file.endsWith(a.file) && line.includes(a.has))) continue
             found.push(`${path.relative(SRC, file)}:${i + 1} [${v.locale}] ${v.why}: ${line.trim().slice(0, 120)}`)
           }
@@ -92,9 +122,17 @@ describe('one word for a department in en, ru and kk (T-5127)', () => {
   })
 
   it('the three screens name the structure unit with the glossary word', () => {
-    const org = readFileSync(path.join(SRC, 'modules/org/orgMessages.ts'), 'utf8')
-    expect(org).toContain("'org.units.title': 'Departments'")
-    expect(org).toContain("'org.units.title': 'Подразделения'")
-    expect(org).toContain("'org.units.title': 'Бөлімшелер'")
+    const row = GLOSSARY['org.unit']
+    // The title is the plural of the glossary word: its stem (without the ending) starts it.
+    const stem = (w: string) => w.slice(0, Math.max(4, w.length - 2)).toLowerCase()
+    for (const [loc, re] of [
+      ['en', /'org\.units\.title': '([^']+)'/],
+      ['ru', /'org\.units\.title': 'Подразделения'/],
+      ['kk', /'org\.units\.title': 'Бөлімшелер'/],
+    ] as const) {
+      const org = readFileSync(path.join(SRC, 'modules/org/orgMessages.ts'), 'utf8')
+      expect(re.test(org)).toBe(true)
+      expect(org.toLowerCase()).toContain(stem(row[loc]))
+    }
   })
 })

@@ -489,3 +489,18 @@ New `kk` texts for the native check: three rows of `helpMessages.kk` (`web/src/c
 | `common.help` (glossary) | Help | Справка | Анықтама |
 | `help.closeHelp` (glossary) | Close help | Закрыть справку | Анықтаманы жабу |
 | `form.selectOption` (glossary) | Select option | Выберите значение | Мәнді таңдаңыз |
+
+## Kazakh machine drafts added by T-5127 (ONE word for a department, GUI audit run 2, N24)
+
+The structure unit (`org_unit`) is "бөлімше" (plural "бөлімшелер") in every `kk` text of the web catalogs. The old variants "бірлік" in the structure sense, "ұйымдық бірлік" and "бөлім" for the department are replaced, with the case ending of each sentence kept. "Өлшем бірлігі" and "Бірлік бағасы" (the unit of measure, the unit price) are NOT changed. All of it is a machine draft for the native check.
+
+| Key | English | Russian | Kazakh (machine draft) |
+|---|---|---|---|
+| `org.unit` (glossary) | department | подразделение | бөлімше |
+| `org.units.title` | Departments | Подразделения | Бөлімшелер |
+| `org.units.create` | Create department | Создать подразделение | Бөлімше жасау |
+| `org.units.moveTitle` | Move {name} | Переместить {name} | {name} бөлімшені көшіру |
+| `hr.card.chooseUnit` | Choose a department… | Выберите подразделение… | Бөлімшені таңдаңыз… |
+| `stock.doc.error.sides_equal` (last sentence) | Change the department, place or responsible. | Измените подразделение, место или ответственного. | Бөлімшені, орынды немесе жауаптыны өзгертіңіз. |
+
+The other changed `kk` values follow the same swap in `orgMessages.ts`, `hrMessages.ts`, `hrTransferMessages.ts`, `locationsMessages.ts`, `procurementMessages.ts`, `importMessages.ts` and the stock and assets catalogs; `git diff origin/main -- web/src` lists each one.

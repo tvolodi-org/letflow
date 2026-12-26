@@ -542,7 +542,7 @@ export const docKk: Record<string, string> = {
   'stock.doc.field.receivedOnReal': 'Нақты алынған күні',
   'stock.doc.side.from': 'Қайдан',
   'stock.doc.side.to': 'Қайда',
-  'stock.doc.error.sides_equal': '«Қайдан» және «Қайда» тараптары бірдей. Бөлімді, орынды немесе жауаптыны өзгертіңіз.',
+  'stock.doc.error.sides_equal': '«Қайдан» және «Қайда» тараптары бірдей. Бөлімшені, орынды немесе жауаптыны өзгертіңіз.',
   'stock.doc.state.draft': 'Жоба',
   'stock.doc.state.issued': 'Шығарылған',
   'stock.doc.state.posted': 'Өткізілген',
