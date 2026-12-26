@@ -186,6 +186,10 @@ defmodule Letflow.Modules.MesCore.DeviationSignRoutesTest do
       assert %{"reason" => "meaning_invalid", "field" => "meaning"} = json(conn)
     end
 
+    nontext = sign(a, d, %{"meaning" => 7}, a.admin2)
+    assert nontext.status == 422
+    assert %{"reason" => "field_invalid", "field" => "meaning"} = json(nontext)
+
     dup = sign(a, d, %{"meaning" => "approved"})
     assert dup.status == 409 and json(dup)["reason"] == "already_signed"
     assert sign(a, d, %{"meaning" => "approved"}, a.admin2).status == 201
@@ -245,8 +249,11 @@ defmodule Letflow.Modules.MesCore.DeviationSignRoutesTest do
     replay = sign(a, d, %{"meaning" => "prepared"}, nil, key)
 
     # the same signer already signed, so the writer answers already_signed before the key is looked at
-    assert replay.status == 409 and
-             json(replay)["reason"] in ["already_signed", "idempotency_key_reuse"]
+    assert replay.status == 409 and json(replay)["reason"] == "already_signed"
+
+    # a second signer who has not signed yet reaches the key lookup: the key is spent
+    reuse = sign(a, d, %{"meaning" => "verified"}, a.admin2, key)
+    assert reuse.status == 409 and json(reuse)["reason"] == "idempotency_key_reuse"
 
     assert count(a, "mes_signature") == 1 and audit_count(a, "mes_signature.signed") == 1
 
@@ -325,7 +332,7 @@ defmodule Letflow.Modules.MesCore.DeviationSignRoutesTest do
       |> put_req_header("idempotency-key", Ecto.UUID.generate())
       |> then(&Letflow.Router.call(&1, Letflow.Router.init([])))
 
-    assert unknown.status in [401, 404]
+    assert unknown.status == 401
   end
 
   test "AC7 the batch report of the order shows the deviation with its signature", c do

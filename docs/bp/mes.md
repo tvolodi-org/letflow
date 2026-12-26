@@ -809,7 +809,7 @@ A TENANT_ADMIN records a deviation (category process, material, equipment or oth
 - order not in progress: 409 order_not_in_progress, nothing written
 - 422 category_invalid (field category), description_invalid (field description); a crafted deviation_no, status, raised_by or raised_at: 422 field_not_allowed
 - unknown, foreign, malformed or other-type id: uniform 404
-- missing or over-long Idempotency-Key: 400; a replayed key: 409 idempotency_key_reuse
+- missing or over-long Idempotency-Key: 400; a replayed key on the raise route: 409 idempotency_key_reuse (a replay of a sign by the same signer: 409 already_signed; a replay of a close: 409 deviation_closed)
 - STOREKEEPER, TENANT_AUDITOR and a token without the permission: 403; no credential: 401
 - sign: meaning other than the four keys 422 meaning_invalid (field meaning); the same signer twice 409 already_signed (a second signer is accepted); a closed deviation 409 deviation_closed; a crafted signer_id, signed_at, deviation_id or status 422 field_not_allowed
 - close: no signature 409 not_signed; closed already 409 deviation_closed; any body key 422 field_not_allowed
