@@ -59,7 +59,7 @@ steps:
 - step: 2
   actor: admin
   action: >-
-    The administrator opens Org units, presses "Create unit" and creates one org unit (code, name, legal company, the site of step 1). The administrator records the org unit code.
+    The administrator opens Departments, presses "Create department" and creates one org unit (code, name, legal company, the site of step 1). The administrator records the org unit code.
   via: ui
 - step: 3
   actor: admin
@@ -69,7 +69,7 @@ steps:
 - step: 4
   actor: admin
   action: >-
-    The administrator opens Location links, chooses the mode "By org unit", chooses the org unit of step 2, chooses the location of step 3 in "Location to link" and presses the link button.
+    The administrator opens Location links, chooses the mode "By department", chooses the department of step 2, chooses the location of step 3 in "Location to link" and presses the link button.
   via: ui
 - step: 5
   actor: admin
