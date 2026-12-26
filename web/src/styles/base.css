@@ -678,6 +678,12 @@ samp {
 .lf-toolbar__search { flex: 1 1 16rem; }
 .lf-toolbar__search .lf-field { min-width: 10rem; }
 
+/* A not-found banner's link back to the list: at narrow width the ListDetail back row above the pane already does that job (one back control, T-5126). */
+@container lfhost (max-width: 900px) {
+  .lf-reg[data-detail="open"] .lf-not-found-back,
+  .lf-doc[data-detail="open"] .lf-not-found-back { display: none; }
+}
+
 /* T-5120 (GUI audit F15): the filters of the Audit log page. Every filter of the row is a shared control
    with a visible label, so the controls of the row share their top edge (the rule of the shared filter bar,
    T-5111). The label of the range is one line in en and ru and two in kk (the kk label carries the
