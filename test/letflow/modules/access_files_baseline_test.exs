@@ -208,8 +208,9 @@ defmodule Letflow.Modules.AccessFilesBaselineTest do
     {"POST", "/employees/:id/transfer", :OrgEmployeesWrite},
     {"POST", "/employees/:id/retire", :OrgEmployeesWrite}
   ]
-  @catalog_items_permissions ~w(CatalogLotsWrite CatalogConversionRead CatalogLotQuality)a
+  @catalog_items_permissions ~w(CatalogItemsWrite CatalogLotsWrite CatalogConversionRead CatalogLotQuality)a
   @catalog_items_routes [
+    {"POST", "/items", :CatalogItemsWrite},
     {"POST", "/lots", :CatalogLotsWrite},
     {"PATCH", "/lots/:id", :CatalogLotsWrite},
     {"POST", "/lots/:id/retire", :CatalogLotsWrite},

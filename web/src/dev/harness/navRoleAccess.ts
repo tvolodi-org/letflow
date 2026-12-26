@@ -4,7 +4,7 @@
 import { ACCESS_FIXTURES } from '@/auth/access/fixtures'
 
 export const MODULE_ATOMS_TENANT_ADMIN = [
-  'ApprovalRoutesManage', 'ApprovalRulesManage', 'AssetsApprove', 'AssetsCardWrite', 'AssetsCountOrder', 'AssetsCountRecord', 'AssetsPost', 'AssetsRead', 'AssetsReconcile', 'AssetsReverse', 'AssetsWithdraw', 'CatalogConversionRead', 'CatalogLotQuality', 'CatalogLotsWrite', 'CodesRead', 'CodesWrite', 'CurrenciesManage',
+  'ApprovalRoutesManage', 'ApprovalRulesManage', 'AssetsApprove', 'AssetsCardWrite', 'AssetsCountOrder', 'AssetsCountRecord', 'AssetsPost', 'AssetsRead', 'AssetsReconcile', 'AssetsReverse', 'AssetsWithdraw', 'CatalogConversionRead', 'CatalogItemsWrite', 'CatalogLotQuality', 'CatalogLotsWrite', 'CodesRead', 'CodesWrite', 'CurrenciesManage',
   'DataExport', 'DocumentHold', 'DocumentsRetentionManage', 'EntitiesExtensionsManage', 'EntitiesRecordsImportAnyType', 'EntitiesViewsManage', 'ExamGradingRead', 'ExamGradingWrite',
   'IntegrationMappingsManage', 'LabelsManage', 'LedgerSettingsManage', 'LocationsWrite', 'MaintenanceMeterReadingEnter', 'MaintenanceOrderManage', 'MaintenancePlanManage', 'MaintenanceRead', 'MaintenanceRequestCreate', 'MesBatchPost', 'MesBatchReportRead', 'MesQcManage', 'MesQcRead', 'MesRecipeManage', 'MesRecipeRead', 'MesTraceRead', 'MesWorkOrderManage', 'MesWorkOrderRead', 'NotificationTemplatesManage', 'NumberSequencesManage',
   'OfficialFormTemplatesManage', 'OrgEmployeesWrite', 'OrgStructureWrite', 'PhotosAdd', 'PhotosDelete', 'ProcurementLineRecord', 'ProcurementRequestDecide', 'ProcurementRequestRead',
