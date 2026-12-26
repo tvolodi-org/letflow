@@ -48,7 +48,7 @@ const en: Topics = {
       'Remove a filter chip, or press "Clear filters", to see all balances again.',
     ],
     refusals: [
-      { title: 'A balance you expect is missing', body: 'You see only the departments you have access to. Ask the administrator if you need another unit.' },
+      { title: 'A balance you expect is missing', body: 'You see only the departments you have access to. Ask the administrator if you need another department.' },
       { title: 'The data could not be loaded', body: 'Press "Retry". If it keeps failing, tell the administrator.' },
       { title: 'A number looks different from a document', body: 'Balances count only issued documents. A draft or a reversed document does not change them.' },
     ],
@@ -62,7 +62,7 @@ const en: Topics = {
       'Remove a filter chip, or press "Clear filters", to see the whole journal.',
     ],
     refusals: [
-      { title: 'A movement you expect is missing', body: 'You see only the rows of departments you have access to. Ask the administrator if you need another unit.' },
+      { title: 'A movement you expect is missing', body: 'You see only the rows of departments you have access to. Ask the administrator if you need another department.' },
       { title: 'A reversed document shows two rows', body: 'A reversal is a new entry that cancels the first one. Both stay in the journal.' },
       { title: 'The data could not be loaded', body: 'Press "Retry". If it keeps failing, tell the administrator.' },
     ],

@@ -35,7 +35,7 @@ const en: Topics = {
       'Choose an earlier date to see the balances as they were then; export the table to Excel if needed.',
     ],
     refusals: [
-      { title: 'A balance you expect is missing', body: 'You see only the departments you have access to. Ask the administrator if you need another unit.' },
+      { title: 'A balance you expect is missing', body: 'You see only the departments you have access to. Ask the administrator if you need another department.' },
       { title: 'This view is not available to you', body: 'Your access does not include this view. Ask the administrator.' },
       { title: 'The date cannot be in the future', body: 'Balances are shown as of today or an earlier date.' },
     ],
@@ -49,7 +49,7 @@ const en: Topics = {
       'Remove a filter chip, or press "Clear filters", to see the whole journal.',
     ],
     refusals: [
-      { title: 'A movement you expect is missing', body: 'You see only the movements of departments you may see. Ask the administrator if you need another unit.' },
+      { title: 'A movement you expect is missing', body: 'You see only the movements of departments you may see. Ask the administrator if you need another department.' },
       { title: 'A reversed document shows two rows', body: 'A reversal is a new entry that cancels the first one. Both stay in the journal.' },
       { title: 'This view is not available to you', body: 'Your access does not include this view. Ask the administrator.' },
     ],
