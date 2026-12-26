@@ -21,6 +21,8 @@ import type { Control, FieldValues, UseFormRegisterReturn } from 'react-hook-for
 import type { TaskFormField } from '@/types/forms'
 import { fieldRegistry, type FieldTypeRenderer } from './fieldRegistry'
 import { DateFormField, type DateFormFieldKind } from './DateFormField'
+import { getUiLocale } from '@/i18n/uiLocaleStore'
+import { GLOSSARY } from '@/i18n/glossary'
 import { hintId, errorId, joinHintIds } from './ariaHints'
 
 export function renderFormField(
@@ -265,7 +267,7 @@ export function renderFormField(
           aria-errormessage={ariaErrorMessage}
           style={{ ...commonStyles, ...errorStyles }}
         >
-          <option value="">Select option</option>
+          <option value="">{GLOSSARY['form.selectOption'][getUiLocale()]}</option>
           {fieldDef.enum.map((option: string | number) => (
             <option key={option} value={option}>
               {option}

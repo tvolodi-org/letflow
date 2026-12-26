@@ -89,6 +89,9 @@ the short allowlist of that test with a reason — a loanword that is written th
 | admin.moduleId | Module id | Идентификатор модуля | Модуль идентификаторы |
 | admin.reasonOptional | Reason (optional) | Причина (необязательно) | Себебі (міндетті емес) |
 | org.unit | department | подразделение | бөлімше |
+| common.help | Help | Справка | Анықтама |
+| help.closeHelp | Close help | Закрыть справку | Анықтаманы жабу |
+| form.selectOption | Select option | Выберите значение | Мәнді таңдаңыз |
 
 ## How a screen uses a word
 

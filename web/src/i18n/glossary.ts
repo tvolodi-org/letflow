@@ -63,6 +63,9 @@ export type GlossaryKey =
   | 'admin.moduleId'
   | 'admin.reasonOptional'
   | 'org.unit'
+  | 'common.help'
+  | 'help.closeHelp'
+  | 'form.selectOption'
 
 /** The words of the glossary, one row per term and one language per cell. */
 export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
@@ -137,6 +140,14 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   // The unit of the company structure (T-5127, `org_unit`): one word per language on every screen. The unit
   // of measure is another term and keeps its own words ("Ед. изм.", "Өлшем бірлігі").
   'org.unit': { en: 'department', ru: 'подразделение', kk: 'бөлімше' },
+  // The help affordance (T-5196): the help button of a screen. The core, assets and stock help catalogues carry
+  // the same word for their "Help" link.
+  'common.help': { en: 'Help', ru: 'Справка', kk: 'Анықтама' },
+  // The close control of the help panel (T-5196). A row of its own: the Kazakh verb goes last, so the phrase
+  // is not composed from `action.close` and `common.help`.
+  'help.closeHelp': { en: 'Close help', ru: 'Закрыть справку', kk: 'Анықтаманы жабу' },
+  // The blank option of a select field of the form field factory (T-5196).
+  'form.selectOption': { en: 'Select option', ru: 'Выберите значение', kk: 'Мәнді таңдаңыз' },
 }
 
 /** The words of the glossary in the current UI language (the pattern of `useUiMessages`). */
