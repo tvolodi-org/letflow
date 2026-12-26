@@ -38,6 +38,7 @@ const routes: FixtureRoute[] = [
         tenant_id: 'harness-tenant',
         app_name: 'Steppe Supply LLP',
         timezone: 'Asia/Almaty',
+        country: 'KZ',
         'stock.conclusion_warning_days': 30,
         // The company warns Dmitry. He is not on the first page of the list, so the card reads
         // his own record to name him. The `empty` state of the harness has nobody to warn.
