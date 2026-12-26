@@ -1534,6 +1534,8 @@ A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant sett
    Result: BUILT (T-4218): set country KZ (the only pack today); a code with no pack is 422 and the setting stays; one tenant_settings.updated audit line per change
 3. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
    Result: BUILT (T-4218): set the country back to null (cleanup), it reads KZ again
+4. **TENANT_ADMIN**: screen `web/src/pages/admin/CompanyNameTimezone.tsx`, `web/src/pages/admin/companySettingsMessages.ts::companySettingsMessages`, call `GET /api/v1/tenant/settings`
+   Result: BUILT (REQ-943 part 7, SR-22): the company settings screen shows the country of the company as a read-only line with its code and a hint that it is set when the company is created; the screen offers no control to change it (changing the country stays an API fact); saving the name sends app_name and timezone only
 
 **Refusals.**
 
@@ -1553,7 +1555,7 @@ A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant sett
 **Status.**
 
 - implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
-- UAT: walkthrough test/uat/processes/BP-PLATFORM-35-country-setting.json runnable (check_processes green); QA run after the merge
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-35-country-setting.json runnable (check_processes green); QA run after the merge; the country line on the company settings screen: test/uat/browser/BP-PLATFORM-35-company-country-ui.json
 - security: no
 
 ## BP-PLATFORM-36 -- Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms
