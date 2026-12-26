@@ -167,7 +167,7 @@ export const groupsT1610Screens: HarnessScreen[] = [
   {
     name: 'groups-delete',
     routes: members([]),
-    render: () => <Driver steps={[openDelete('g-admin'), () => deleteDialogReady()]} />,
+    render: () => <Driver steps={[openDelete('g-ops'), () => deleteDialogReady()]} />,
   },
   {
     name: 'groups-lastadmin',
