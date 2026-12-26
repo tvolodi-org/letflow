@@ -11,6 +11,9 @@ import { HelpPanel } from '@/components/help/HelpPanel'
 import { StalenessBadge } from '@/components/help/StalenessBadge'
 import type { ResolvedHelpContent } from '@/types/help'
 import type { TaskFormField } from '@/types/forms'
+import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
 const SELECT_FIELD: TaskFormField = { name: 'priority', required: false, type: 'select', title: 'Priority', enum: ['low', 'normal', 'high'] }
@@ -56,11 +59,25 @@ const routes: FixtureRoute[] = [
   },
 ]
 
+const AUTH = {
+  session: { token: 'h.e30.s', tenant_id: 'harness-tenant' } as unknown as UserSession,
+  isAuthenticated: true,
+} as unknown as AuthContextValue
+
+const ACCESS = {
+  status: 'ready' as const,
+  info: { roles: [], platform_tenant: false, user_id: 'u-harness', permissions: [] },
+}
+
 function Shell({ children }: { children: ReactElement }): ReactElement {
   return (
-    <div className="lf-main">
-      <main className="lf-content">{children}</main>
-    </div>
+    <AuthContext.Provider value={AUTH}>
+      <AccessStateProvider state={ACCESS}>
+        <div className="lf-main">
+          <main className="lf-content">{children}</main>
+        </div>
+      </AccessStateProvider>
+    </AuthContext.Provider>
   )
 }
 
