@@ -15,6 +15,8 @@ import { useFormMessages } from './formMessages'
 export interface FieldProps {
   label: string
   hint?: string
+  /** The value cannot be changed after saving: says so under the control, before and after saving. */
+  permanent?: boolean
   error?: string
   optional?: boolean
   width?: 's' | 'm' | 'l'
@@ -34,7 +36,7 @@ export interface FieldProps {
 }
 
 export function Field(props: FieldProps): React.ReactElement {
-  const { label, hint, error, optional, width, readOnly, disabled, leadingIcon, mono, hideLabel, trailing, children } = props
+  const { label, hint, permanent, error, optional, width, readOnly, disabled, leadingIcon, mono, hideLabel, trailing, children } = props
   const group = props.group ?? false
   const msgs = useFormMessages(props.locale)
   const autoId = useId()
@@ -43,7 +45,7 @@ export function Field(props: FieldProps): React.ReactElement {
   const labelId = `${id}-label`
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
-  const describedBy = [childProps['aria-describedby'], error ? errorId : hint ? hintId : undefined]
+  const describedBy = [childProps['aria-describedby'], error ? errorId : hint || permanent ? hintId : undefined]
     .filter(Boolean)
     .join(' ')
 
@@ -100,8 +102,10 @@ export function Field(props: FieldProps): React.ReactElement {
           <AlertCircle className="lf-icon" aria-hidden="true" />
           {error}
         </span>
-      ) : hint ? (
+      ) : hint || permanent ? (
         <span className="lf-hint" id={hintId}>
+          {permanent ? msgs.permanent : null}
+          {permanent && hint ? ' ' : null}
           {hint}
         </span>
       ) : null}

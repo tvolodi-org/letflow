@@ -271,7 +271,7 @@ function LegalForm(props: {
             readOnly={!isNew || props.readOnly}
             mono
             width="s"
-            hint={isNew ? undefined : t('org.common.codeHint')}
+            permanent
             onChange={(v) => setForm({ ...form, code: v })}
           />
           <OrgTextField

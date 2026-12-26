@@ -1,6 +1,6 @@
 /** Harness fixtures of the locations screens (task T-1172, style S3). Invented data only. The query route answers
  *  by entity type and honours the `active` and equality filters the screens send; `empty` answers no rows. */
-import type { ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import LocationLinksPage from '@/modules/locations/LocationLinksPage'
 import LocationTreePage from '@/modules/locations/LocationTreePage'
@@ -82,7 +82,28 @@ function withAuth(page: ReactElement): ReactElement {
   )
 }
 
+/** Clicks the create action once it is on screen: the create form shows the permanent-value line (T-5125). */
+function OpenCreate() {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    const tick = () => {
+      const b = document.querySelector<HTMLElement>('[data-testid="loc-create"]')
+      if (b) b.click()
+      else if (tries++ < 120) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return null
+}
+
 export const locationsScreens: HarnessScreen[] = [
+  {
+    name: 'locations-create',
+    routes,
+    render: () => withAuth(<><LocationTreePage /><OpenCreate /></>),
+  },
   { name: 'locations', routes, render: () => withAuth(<LocationTreePage />) },
   { name: 'locations-detail', routes, render: () => withAuth(<LocationTreePage initialSelectedId="n-a" />) },
   { name: 'location-links', routes, render: () => withAuth(<LocationLinksPage initialUnitId="u-wh" />) },

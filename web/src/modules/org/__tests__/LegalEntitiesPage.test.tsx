@@ -50,6 +50,7 @@ describe('W1 writes', () => {
     const listCalls = () => queryBodies(clientMock, 'org_legal_entity').length
 
     fireEvent.click(screen.getByTestId('org-create'))
+    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'LE9' } })
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New LLP' } })
     fireEvent.change(screen.getByLabelText('BIN'), { target: { value: '111111111111' } })
@@ -67,6 +68,7 @@ describe('W1 writes', () => {
     // the record opens in the detail panel (no modal): click its row
     fireEvent.click(screen.getByText('Alpha LLP'))
     expect(screen.getByLabelText('Code')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Alpha 2' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
