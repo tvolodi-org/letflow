@@ -6,8 +6,8 @@ defmodule Letflow.Modules.MesCore.BatchReport do
   production record review; ISO 9001 clause 7.5 documented information; ISA-88 batch report). Core content:
   the batch header, the work order, the recipe version it ran under, the QC samples with their result lines
   and decisions, and the deviations with their signatures. Customisation points: the layout and the company
-  header are a print form definition (not built here), and the meaning texts and deviation classes are the
-  tenant's own (M9).
+  header are a print form definition (not built here), and the signature meanings are the module's own (four
+  keys, `Letflow.Modules.MesCore.Deviations.meanings/0`) and the deviation classes are the tenant's own (M9).
 
   * `read/2`: the report of one batch record of the tenant prefix, or `{:error, :batch_not_found}`. Every
     row is read through the tenant prefix, so another tenant's batch is not found (INV-1, INV-5).

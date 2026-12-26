@@ -570,7 +570,7 @@
             "type": "unique"
           }
         ],
-        "description": "MES M9. An electronic signature on a deviation: who (signer_id), when (signed_at) and the meaning text the signer read and accepted (for example Reviewed, Approved), as a signature manifestation needs (21 CFR Part 11.50, EU GMP Annex 11). Written once and never changed; one signature per signer and deviation. deviation_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "description": "MES M9. An electronic signature on a deviation: who (signer_id), when (signed_at) and the meaning of the signature, one of four keys: prepared, verified, approved, released (the field stays a string; the texts are the module's own), as a signature manifestation needs (21 CFR Part 11.50, EU GMP Annex 11). Written once and never changed; one signature per signer and deviation. deviation_id is promoted to a uuid column with ON DELETE RESTRICT.",
         "display_name": "Signature",
         "fields": [
           {
@@ -779,5 +779,5 @@
   "pack_id": "letflow-mes-core",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.14.0"
+  "version": "0.15.0"
 }
