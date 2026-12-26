@@ -5,8 +5,9 @@
  *  carries into the next record, and a switch away from one asks first (dirty-form guard). The list stays mounted. Departments are read through the generic query route
  *  (no org module code is imported). A 403 on the department read is an error state of the page. */
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useIntl } from 'react-intl'
+import { useAccess } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Dialog } from '@/components/ui/Dialog'
@@ -21,6 +22,7 @@ import { ACTIVE_TRUE, DELETED_FALSE, locationsApi, type LinkBody } from './locat
 import { LocationsIntlProvider } from './LocationsIntlProvider'
 import { LocationsErrorAlert, LocationsShell, labelOf, useLocationRows } from './LocationsShell'
 import { LINK, LOCATION_NODE, ORG_UNIT, isActive, textOf, treeOptions } from './locationsModel'
+import { LOCATIONS_WRITE, ORG_STRUCTURE_WRITE } from './locationsPermissions'
 import { useLocationsWrite } from './useLocationsWrite'
 
 type Cmd = { op: 'link' | 'unlink'; body: LinkBody }
@@ -57,11 +59,27 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
     { sortField: mode === 'unit' ? 'location_id' : 'org_unit_id', enabled: chosen !== '' },
   )
   const write = useLocationsWrite<Cmd>(run)
+  const access = useAccess()
 
   const unitRows = units.data ?? []
   const locationRows = locations.data ?? []
   const linkRows = chosen !== '' ? (links.data ?? []) : []
   const dash = t('locations.common.dash')
+  // The departments and the places come first: with none of either (once both lists are read) the list
+  // pane says so and links to the two screens that create them, each only for a person who may (REQ-959).
+  const noPrerequisite = units.data !== undefined && locations.data !== undefined && (unitRows.length === 0 || locationRows.length === 0)
+  const prerequisiteLinks = [
+    access.can(ORG_STRUCTURE_WRITE) && (
+      <Link key="units" to="/admin/org/units">
+        {t('locations.links.createUnit')}
+      </Link>
+    ),
+    access.can(LOCATIONS_WRITE) && (
+      <Link key="places" to="/admin/locations">
+        {t('locations.links.createPlace')}
+      </Link>
+    ),
+  ].filter(Boolean)
 
   // the other end of every link of the chosen end
   const otherKey = mode === 'unit' ? 'location_id' : 'org_unit_id'
@@ -170,7 +188,7 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
         detailOpen={detail !== null}
         onClose={() => request(mode, '')}
         escapeCloses={!dirty}
-        empty={<EmptyState title={t(mode === 'unit' ? 'locations.links.chooseUnitHint' : 'locations.links.chooseLocationHint')} />}
+        empty={noPrerequisite ? <></> : <EmptyState title={t(mode === 'unit' ? 'locations.links.chooseUnitHint' : 'locations.links.chooseLocationHint')} />}
         tools={
           <Tabs
             aria-label={t('locations.links.modeLabel')}
@@ -183,6 +201,14 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
           />
         }
         list={
+          noPrerequisite ? (
+            <EmptyState
+              kind="prerequisite"
+              title={t('locations.links.prereqTitle')}
+              action={prerequisiteLinks.length > 0 ? <>{prerequisiteLinks}</> : undefined}
+              data-testid="links-prerequisite"
+            />
+          ) : (
           <DataTable
             columns={listColumns}
             data={endRows}
@@ -191,6 +217,7 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
             onRowClick={(r) => request(mode, r.record_id)}
             emptyMessage={t('locations.links.nothingToPick')}
           />
+          )
         }
         detail={detail}
       />
