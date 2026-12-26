@@ -125,4 +125,23 @@ defmodule Letflow.WordsTest do
       assert {:error, :invalid_word} = Words.gender_form(:male, "гражданин", 42)
     end
   end
+
+  describe "Kazakh words (REQ-960 slice 3)" do
+    test "K1 numbers" do
+      assert {:ok, "нөл"} = Words.amount_in_words_kk(0)
+      assert {:ok, "үш"} = Words.amount_in_words_kk(3)
+      assert {:ok, "он бір"} = Words.amount_in_words_kk(11)
+      assert {:ok, "жүз елу мың"} = Words.amount_in_words_kk(150_000)
+      assert {:ok, "екі жүз қырық бес"} = Words.amount_in_words_kk(245)
+      assert {:ok, "бір миллион екі мың жеті"} = Words.amount_in_words_kk(1_002_007)
+      assert {:error, :invalid_amount} = Words.amount_in_words_kk(-1)
+      assert {:error, :invalid_amount} = Words.amount_in_words_kk(1.5)
+    end
+
+    test "K2 a date" do
+      assert {:ok, "2026 жылғы 02 ақпан"} = Words.date_in_words_kk(~D[2026-02-02])
+      assert {:ok, "2026 жылғы 31 желтоқсан"} = Words.date_in_words_kk(~D[2026-12-31])
+      assert {:error, :invalid_date} = Words.date_in_words_kk("2026-02-02")
+    end
+  end
 end
