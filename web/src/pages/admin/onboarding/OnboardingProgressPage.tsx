@@ -26,11 +26,17 @@ import {
   type OnboardingFormValues,
   type OnboardingRecord,
 } from '@/api/onboarding'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { useGlossary } from '@/i18n/glossary'
+import { onboardingMessages } from './onboardingMessages'
 
 const DEFAULT_POLL_MS = 10_000
 
 export default function OnboardingProgressPage() {
   const access = useAccess()
+  const uiLocale = useUiLocale()
+  const m = onboardingMessages[uiLocale]
+  const words = useGlossary(uiLocale)
   const { onboardingId } = useParams<{ onboardingId: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -131,22 +137,22 @@ export default function OnboardingProgressPage() {
   return (
     <div style={{ padding: '2rem', maxWidth: '520px' }}>
       <PageTypeDeclaration type="form" />
-      <h2 style={{ margin: '0 0 1.5rem 0' }}>Onboarding in Progress</h2>
+      <h2 style={{ margin: '0 0 1.5rem 0' }}>{m.progressTitle}</h2>
 
       {!errorBanner && (
         <>
           <div
             role="status"
-            aria-label="Onboarding in progress"
+            aria-label={m.progressLabel}
             style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}
           >
             <Spinner />
             <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>
-              Setting up tenant — this may take a moment…
+              {m.progressSetup}
             </span>
           </div>
           <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-xs)' }}>
-            Onboarding ID: <code>{onboardingId}</code>
+            {m.onboardingId} <code>{onboardingId}</code>
           </p>
         </>
       )}
@@ -165,10 +171,10 @@ export default function OnboardingProgressPage() {
           }}
         >
           <p style={{ margin: '0 0 .75rem 0' }}>
-            Unable to check onboarding status. The service may be temporarily unavailable.
+            {m.statusUnavailable}
           </p>
           <Button variant="primary" size="sm" onClick={handleRetry}>
-            Retry
+            {words['action.retry']}
           </Button>
         </div>
       )}

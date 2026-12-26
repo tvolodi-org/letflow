@@ -78,7 +78,7 @@ The area `platform` has 64 process(es): 42 implemented, 15 partial, 7 planned. E
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
-The platform operator starts the registration process of the platform tenant from the menu entry, fills its start form (the first task of the instance) and the process creates the tenant, its schema, its realm and its first administrator; the operator then lists all tenants, opens one and edits its settings. Only the operator of the platform tenant may do this; no tenant carve-out for its own record. The menu entry and the start form come with the register-tenant definition v4 and its successor v5 (v4 with descriptions), which the platform seed writes only when LETFLOW_SEED_REGISTER_TENANT_V4=true (off by default, T-3302).
+The platform operator starts the registration process of the platform tenant from the menu entry, fills its start form (the first task of the instance) and the process creates the tenant, its schema, its realm and its first administrator; the operator then lists all tenants, opens one and edits its settings. Only the operator of the platform tenant may do this; no tenant carve-out for its own record. The menu entry and the start form come with the register-tenant definition v4 and its successor v5 (v4 with descriptions), which the platform seed writes only when LETFLOW_SEED_REGISTER_TENANT_V4=true (off by default, T-3302). The registration screens (register, progress and result) are available in en, ru and kk, with their shared words taken from docs/glossary-ui.md.
 
 **Actors and their permissions.**
 
@@ -288,7 +288,7 @@ The operator reads a tenant's script policy and flips the platform kill switch o
 
 ## BP-PLATFORM-05 -- Onboard a company (register, bind identity realm, pending administrators)
 
-The operator registers a company with a slug, display name and host (optionally an identity realm and the first administrator's e-mail). The tenant is created as migrating, its schema is provisioned, the host is recorded, the realm bound; a pending administrator grant waits for the first login and may be listed or revoked. The operator follows progress and result on screens.
+The operator registers a company with a slug, display name and host (optionally an identity realm and the first administrator's e-mail). The tenant is created as migrating, its schema is provisioned, the host is recorded, the realm bound; a pending administrator grant waits for the first login and may be listed or revoked. The operator follows progress and result on screens. The onboarding screens (register, progress and result) are available in en, ru and kk, with their shared words taken from docs/glossary-ui.md.
 
 **Actors and their permissions.**
 
@@ -562,7 +562,7 @@ Anyone (no login) can ask whether the build is up and which commit runs, and whe
 
 ## BP-PLATFORM-11 -- Maintain the global service catalogue (register, rescope, publish version, retire, delete)
 
-The operator lists every service of the global catalogue, registers a service, changes its scope or owner, publishes a new version, retires it, or deletes it. The catalogue is global: every tenant's entries are visible here, by design, so the whole surface is platform scope. The tenant-facing catalogue is a separate, tenant-filtered route.
+The operator lists every service of the global catalogue, registers a service, changes its scope or owner, publishes a new version, retires it, or deletes it. The catalogue is global: every tenant's entries are visible here, by design, so the whole surface is platform scope. The tenant-facing catalogue is a separate, tenant-filtered route. The Services screen is available in en, ru and kk, with its shared words taken from docs/glossary-ui.md.
 
 **Actors and their permissions.**
 

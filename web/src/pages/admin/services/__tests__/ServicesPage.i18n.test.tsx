@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+/** T-5202 (GUI audit F31): ServicesPage reads its texts from servicesMessages.ts and the glossary, so no
+ *  English literal of ServicesPage.tsx is on the screen in ru or kk. */
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { screen, cleanup, fireEvent, act } from '@testing-library/react'
+expect.extend(jestDomMatchers)
+
+vi.mock('@/auth/AuthContext', () => ({
+  useAuth: vi.fn(() => ({ session: { roles: ['platform-admin'], token: 't' } })),
+}))
+vi.mock('@/api/useTenantScopedQueryKeys', () => ({
+  useTenantScopedQueryKeys: vi.fn(() => ({ admin: { services: () => ['services'] } })),
+}))
+
+const SERVICE = {
+  service_id: 'svc-1', endpoint_url: 'https://example.test/svc', request_schema: '{}', response_schema: '{}',
+  required_auth: 'none', timeout_ms: 5000, max_retries: 0, scope: 'global', owner_tenant_id: null,
+  created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+}
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: () => ({ data: { items: [SERVICE], next_cursor: null }, isLoading: false, isError: false, error: null, refetch: vi.fn() }),
+  useMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}))
+
+import ServicesPage from '../ServicesPage'
+import { renderWithAccess } from '@/auth/access/testing'
+import { servicesMessages } from '../servicesMessages'
+import { useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
+
+// The English literals ServicesPage.tsx carried before T-5202.
+const OLD_ENGLISH = [
+  'Services', '+ Register service', 'Service ID', 'Owner tenant', 'Actions', 'Edit scope',
+  'Publish new version', 'Retire', 'Delete', 'Tenant-scoped', 'Global',
+]
+const DIALOG_ENGLISH = ['Register service', 'Global (all tenants)', 'Owner tenant ID', 'Auth method', 'Request schema', 'Response schema', 'Cancel', 'Register']
+
+function renderIn(locale: UiLocale) {
+  useUiLocaleStore.getState().setLocaleTransient(locale)
+  return renderWithAccess(<ServicesPage />, 'platformAdmin')
+}
+async function open(label: string) {
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+}
+
+afterEach(() => {
+  cleanup()
+  useUiLocaleStore.getState().setLocaleTransient('en')
+})
+
+describe('ServicesPage i18n (T-5202)', () => {
+  it('en: unchanged text', () => {
+    renderIn('en')
+    expect(screen.getByRole('heading', { name: 'Services' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+ Register service' })).toBeInTheDocument()
+    expect(screen.getByText('Owner tenant')).toBeInTheDocument()
+  })
+
+  it.each(['ru', 'kk'] as const)('%s: no English literal on the list or in the register dialog', async (locale) => {
+    const { container } = renderIn(locale)
+    for (const t of OLD_ENGLISH) expect(screen.queryByText(t), `${locale}: ${t}`).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit scope' })).toBeNull()
+    await open(servicesMessages[locale].registerButton)
+    for (const t of DIALOG_ENGLISH) expect(screen.queryByText(t), `${locale}: ${t}`).toBeNull()
+    expect(container.ownerDocument.body.textContent).not.toMatch(/Failed to|Registering/)
+  })
+})
