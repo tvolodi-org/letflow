@@ -36,7 +36,7 @@ defmodule Letflow.Modules.Hr.Hiring do
   @contract_register "hr_contract_register"
   @contract_terms ~w(position_id unit_id salary probation_months probation_from probation_to probation_reason work_place)
   @copied ~w(position_id unit_id start_date salary probation_from probation_to)
-  @contract_fields ~w(kind contract_date start_date end_date position_id unit_id work_place salary
+  @contract_fields ~w(kind contract_date start_date end_date position_id unit_id work_place conclusion_place salary
                      probation_months probation_from probation_to probation_reason)
 
   @doc """

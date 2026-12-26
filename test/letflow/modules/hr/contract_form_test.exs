@@ -534,6 +534,31 @@ defmodule Letflow.Modules.Hr.ContractFormTest do
     assert length(audits(a.schema_name)) == 2
   end
 
+  test "C15 the place of the conclusion is saved, rewrites the row, is read back; unknown keys stay refused",
+       %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = candidate!(a.schema_name, org)
+
+    assert post(a, card, o, form(org, %{"conclusion_place" => "Astana"})).status == 201
+
+    assert [%{fv: %{"conclusion_place" => "Astana"}}] =
+             rows(a.schema_name, "hr_contract_register")
+
+    assert post(a, card, o, form(org, %{"conclusion_place" => "Shymkent"})).status == 200
+
+    assert [%{fv: %{"conclusion_place" => "Shymkent"}}] =
+             rows(a.schema_name, "hr_contract_register")
+
+    assert length(audits(a.schema_name)) == 2
+
+    body = hr_call(a, :get, "/employees/#{card}/contracts", o) |> body_of()
+    assert body["contract"]["conclusion_place"] == "Shymkent"
+
+    conn = post(a, card, o, form(org, %{"conclusion_city" => "x"}))
+    assert conn.status == 422
+    assert %{"reason" => "field_not_allowed", "field" => "conclusion_city"} = named(conn)
+  end
+
   test "C11 the read: empty, then the saved contract; it writes nothing", %{a: a, o: o} do
     org = org!(a.schema_name)
     card = candidate!(a.schema_name, org)

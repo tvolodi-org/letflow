@@ -58,6 +58,7 @@ const TERMS = {
   unit_id: 'unit-1',
   position_id: 'pos-1',
   work_place: 'Almaty',
+  conclusion_place: 'Astana',
   salary: '150000',
   probation_months: 3,
   probation_from: '2026-01-15',

@@ -69,6 +69,7 @@ const SAVED_CONTRACT = {
     unit_id: 'u-1',
     position_id: 'p-1',
     work_place: 'Almaty',
+    conclusion_place: 'Astana',
     salary: '150000',
     probation_months: 3,
     probation_from: '2026-01-15',
@@ -233,6 +234,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
       'hr-contract-probation-months',
       'hr-contract-probation-reason',
       'hr-contract-work-place',
+      'hr-contract-conclusion-place',
       'hr-contract-term',
       'hr-contract-working-time',
       'hr-contract-number',
@@ -351,6 +353,17 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     // The status of the card follows the contract: both keys are invalidated.
     expect(invalidated).toContainEqual({ queryKey: hrQueryKeys.employeeContract('tid-hr', 'card-1') })
     expect(invalidated).toContainEqual({ queryKey: hrQueryKeys.employee('tid-hr', 'card-1') })
+  })
+
+  it('C3b the place of the conclusion is shown, typed and sent with the save', async () => {
+    fakeServer(SAVED_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" />)
+    await waitFor(() => expect(input('hr-contract-conclusion-place').value).toBe('Astana'))
+
+    fireEvent.change(input('hr-contract-conclusion-place'), { target: { value: 'Shymkent' } })
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(CONTRACTS, expect.anything()))
+    expect(lastBody().conclusion_place).toBe('Shymkent')
   })
 
   it('C4 a card that changes starts the form again', async () => {
@@ -538,6 +551,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
         'start_date',
         'unit_id',
         'work_place',
+        'conclusion_place',
         'position_id',
       ].sort(),
     )
@@ -549,6 +563,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
       unit_id: 'u-1',
       position_id: 'p-1',
       work_place: '',
+      conclusion_place: '',
       salary: '150000',
       probation_months: 3,
       probation_from: '2026-01-15',
