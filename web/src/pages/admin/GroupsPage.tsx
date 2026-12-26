@@ -299,7 +299,14 @@ export default function GroupsPage() {
             )}
             {/* ISS-0811: is_system and member_count never sent by group_map/1;
                 Delete shown for all groups — backend enforces deletion constraints */}
-            {canManage && (
+            {/* T-5122 (GUI audit F27): a group that gives a built-in role is never deleted by the
+                server (bound to a role, 409), so it gets no Delete. Roles unknown: fail closed. */}
+            {canManage && rolesData && rolesOfGroup(roles, groupId(g)).length > 0 && (
+              <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }} data-testid={`builtin-group-${groupId(g)}`} title={gm.builtInHint} aria-label={gm.builtInHint}>
+                {gm.builtIn}
+              </span>
+            )}
+            {canManage && rolesData && rolesOfGroup(roles, groupId(g)).length === 0 && (
               <Button variant="danger" size="sm" data-testid={`delete-group-${g.id}`} onClick={() => openDeleteGroup(g)}>
                 {words['action.delete']}
               </Button>
