@@ -205,7 +205,7 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
             <EmptyState
               kind="prerequisite"
               title={t('locations.links.prereqTitle')}
-              action={prerequisiteLinks.length > 0 ? <span className="lf-row">{prerequisiteLinks}</span> : undefined}
+              action={prerequisiteLinks.length > 0 ? <>{prerequisiteLinks}</> : undefined}
               data-testid="links-prerequisite"
             />
           ) : (
