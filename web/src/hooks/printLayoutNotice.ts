@@ -1,0 +1,24 @@
+/** printLayoutNotice — the notice of the shared print helper (REQ-943 criterion 5). The answer of a print of
+ *  an official form names the layout it carries in the header `x-letflow-template-layout` (the two headers of
+ *  REQ-943 criterion 2; lib/letflow/documents/print_headers.ex), and the value 'standard-fallback' means that
+ *  the STANDARD layout was printed INSTEAD of the company's own copy.
+ *
+ *  The helper reads that value ALONE: it never shows a name or a text of a template (0089 D5), and it shows
+ *  nothing for any other answer -- 'own' (the file is the company's own copy), 'standard' (a company with no
+ *  copy of its own, and every PDF), no header at all (an answer that is not a print of a form) or a header of
+ *  a print that is not an official form. */
+import { printMessage } from '@/i18n/printMessages'
+import { type UiLocale } from '@/i18n/uiLocaleStore'
+
+/** The header of the print answer that names the layout the answer carries. */
+export const TEMPLATE_LAYOUT_HEADER = 'x-letflow-template-layout'
+
+/** The value of that header that means the standard layout was printed instead of the own copy. */
+export const STANDARD_FALLBACK = 'standard-fallback'
+
+/** The text of the notice in the given language, or null when the answer carries no fallback. */
+export function layoutNoticeText(headers: Headers | undefined, locale: UiLocale): string | null {
+  if (headers === undefined) return null
+  if (headers.get(TEMPLATE_LAYOUT_HEADER) !== STANDARD_FALLBACK) return null
+  return printMessage('print.template.fallback.standard', locale)
+}
