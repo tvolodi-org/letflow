@@ -206,7 +206,7 @@ One row per literal. The file that holds the literal is named, and the line of i
 - `web/src/pages/admin/services/ServicesPage.tsx::Active definitions referencing` (line 395)
 - `web/src/pages/admin/services/ServicesPage.tsx::All` (line 257)
 - `web/src/pages/admin/services/ServicesPage.tsx::Auth method` (line 304, 459)
-- `web/src/pages/admin/services/ServicesPage.tsx::Cancel` (line 336, 374, 403)
+- the word "Cancel" in `web/src/pages/admin/services/ServicesPage.tsx` (line 336, 374, 403)
 - `web/src/pages/admin/services/ServicesPage.tsx::Delete` (line 220)
 - `web/src/pages/admin/services/ServicesPage.tsx::Edit scope` (line 205)
 - `web/src/pages/admin/services/ServicesPage.tsx::Endpoint URL` (line 428)
