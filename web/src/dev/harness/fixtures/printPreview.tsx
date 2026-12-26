@@ -4,6 +4,7 @@
 import { useEffect, type ReactElement } from 'react'
 import { IntlProvider } from 'react-intl'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { ToastContainer } from '@/components/ui/Toast'
 import { PrintAction, type PrintDocument } from '@/components/ui/PrintPreviewDialog'
 import type { HarnessScreen } from '../types'
 
@@ -60,6 +61,20 @@ function ChooseDocument({ testId, documentId }: { testId: string; documentId: st
   useEffect(() => {
     document.querySelector<HTMLElement>(`[data-testid="${testId}-${documentId}"]`)?.click()
   }, [testId, documentId])
+  return null
+}
+
+/** Clicks "Save Word" once the preview is on the screen, so the capture shows the warning toast. */
+function ClickSaveWord({ testId }: { testId: string }): null {
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const button = document.querySelector<HTMLElement>(`[data-testid="${testId}-save-word"]`)
+      if (button === null) return
+      clearInterval(timer)
+      button.click()
+    }, 30)
+    return () => clearInterval(timer)
+  }, [testId])
   return null
 }
 
@@ -221,6 +236,40 @@ export const printPreviewScreens: HarnessScreen[] = [
           />
           <ChooseDocument testId="print-action" documentId="hr_contract" />
           <FrameLoaded />
+        </div>,
+      ),
+  },
+  {
+    // The Word answer says the standard layout was printed instead of the company's own template: the
+    // warning toast after the save (REQ-944 part 6).
+    name: 'print-action-word-fallback',
+    routes: [],
+    render: () =>
+      screen(
+        <div className="lf-form__actions">
+          <PrintAction
+            label="Print"
+            testId="print-action"
+            documents={[
+              doc('hr_contract', 'Labour contract', {
+                fetch: async (format, locale) => ({
+                  blob: new Blob([PDF], { type: 'application/pdf' }),
+                  contentDisposition: `attachment; filename="hr_contract-${locale}.${format === 'pdf' ? 'pdf' : 'docx'}"`,
+                  headers: new Headers(
+                    format === 'pdf'
+                      ? { 'x-letflow-own-template': 'usable' }
+                      : { 'x-letflow-template-layout': 'standard-fallback' },
+                  ),
+                }),
+              }),
+            ]}
+            defaultLocale="ru"
+            initialOpen
+          />
+          <ChooseDocument testId="print-action" documentId="hr_contract" />
+          <FrameLoaded />
+          <ClickSaveWord testId="print-action" />
+          <ToastContainer />
         </div>,
       ),
   },
