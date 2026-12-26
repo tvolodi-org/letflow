@@ -46,7 +46,7 @@ export const lowEn: Record<string, string> = {
   'stock.low.err.field': 'The item, the place or the minimum is not valid.',
   'stock.low.err.inactive': 'The item or the place is not active.',
   'stock.low.err.tooMany': 'The limit of minimums is reached. Delete one first.',
-  'stock.low.err.notFound': 'This item or place is not available to you.',
+  'stock.low.err.notFound': 'Item or place not found. It may have been deleted, or the link is old.',
   'stock.low.err.forbidden': 'You may not change minimums.',
   'stock.low.err.generic': 'The minimum could not be saved. Try again.',
 }
@@ -96,7 +96,7 @@ export const lowRu: Record<string, string> = {
   'stock.low.err.field': 'Товар, место или минимум указаны неверно.',
   'stock.low.err.inactive': 'Товар или место не активны.',
   'stock.low.err.tooMany': 'Достигнут предел числа минимумов. Сначала удалите один.',
-  'stock.low.err.notFound': 'Этот товар или место вам недоступны.',
+  'stock.low.err.notFound': 'Товар или место не найдены. Возможно, они удалены или ссылка устарела.',
   'stock.low.err.forbidden': 'У вас нет права менять минимумы.',
   'stock.low.err.generic': 'Не удалось сохранить минимум. Повторите попытку.',
 }
@@ -146,7 +146,7 @@ export const lowKk: Record<string, string> = {
   'stock.low.err.field': 'Тауар, орын немесе минимум дұрыс емес.',
   'stock.low.err.inactive': 'Тауар немесе орын белсенді емес.',
   'stock.low.err.tooMany': 'Минимумдар саны шегіне жетті. Алдымен біреуін жойыңыз.',
-  'stock.low.err.notFound': 'Бұл тауар немесе орын сізге қолжетімді емес.',
+  'stock.low.err.notFound': 'Тауар немесе орын табылмады. Ол жойылған болуы мүмкін немесе сілтеме ескірген.',
   'stock.low.err.forbidden': 'Минимумдарды өзгертуге рұқсатыңыз жоқ.',
   'stock.low.err.generic': 'Минимумды сақтау мүмкін болмады. Қайталап көріңіз.',
 }
