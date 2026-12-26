@@ -16,8 +16,14 @@ function Place({ seed, picked }: { seed?: Seed; picked?: string }) {
   const [v, setV] = useState(picked ?? '')
   return (
     <section style={{ maxWidth: 560, padding: 16 }}>
-      <Select label={intl.formatMessage({ id: 'stock.col.location' })} value={v} onChange={setV} options={OPTIONS} placeholder="-" />
-      <FieldMic target="location" options={OPTIONS} onPick={setV} seed={seed} />
+      <FieldMic target="location" field={intl.formatMessage({ id: 'stock.col.location' })} options={OPTIONS} onPick={setV} seed={seed}>
+        {(mic) => (
+          <>
+            <Select label={intl.formatMessage({ id: 'stock.col.location' })} value={v} onChange={setV} options={OPTIONS} placeholder="-" trailing={mic.button} />
+            {mic.block}
+          </>
+        )}
+      </FieldMic>
     </section>
   )
 }
@@ -25,8 +31,14 @@ function Note({ text, seed, max = 500 }: { text: string; seed?: { msg?: string; 
   const [v, setV] = useState(text)
   return (
     <section style={{ maxWidth: 560, padding: 16 }}>
-      <Field label="Примечание" optional><textarea rows={2} value={v} onChange={(e) => setV(e.target.value)} /></Field>
-      <NoteMic value={v} max={max} onChange={setV} seed={seed} />
+      <NoteMic field="Примечание" value={v} max={max} onChange={setV} seed={seed}>
+        {(mic) => (
+          <>
+            <Field label="Примечание" optional trailing={<span className="lf-trail">{mic.button}</span>}><textarea rows={2} value={v} onChange={(e) => setV(e.target.value)} /></Field>
+            {mic.block}
+          </>
+        )}
+      </NoteMic>
     </section>
   )
 }
