@@ -8,21 +8,13 @@
  * (the pattern of entities-i18n-grep.test.ts): it walks web/src and fails with `file:line` for every raw date input
  * that is still there.
  *
- * The files that still carry one are on RAW_DATE_ALLOWLIST with the reason (the part that migrates them: t3c the
- * exam builder — t3b, the process and entity forms and the instance history, has migrated its files, so they are off
- * the list). The list is emptied by those parts; a file that is migrated and stays on the list is a stale entry and
- * fails the check below.
+ * No file is exempt: the allowlist that held the files still to migrate is gone (the exam builder was the last).
  */
 import { describe, it, expect } from 'vitest'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 const SRC_ROOT = path.resolve(__dirname, '..')
-
-/** The files that still carry a raw date input, and the part that migrates it. */
-export const RAW_DATE_ALLOWLIST: Record<string, string> = {
-  'modules/exam/ExamBuilderPage.tsx': 'migrated by t3c',
-}
 
 /** The kinds a browser input can take for a date or a time. */
 const RAW_KINDS = ['date', 'time', 'datetime-local'] as const
@@ -81,23 +73,8 @@ describe('rule 10 — no raw date input in web/src', () => {
     expect(sourceFiles(SRC_ROOT).length).toBeGreaterThan(100)
   })
 
-  it('every raw date input is on the allowlist, with the reason that names the part that migrates it', () => {
-    const offenders = scanTree().filter((hit) => {
-      const file = hit.slice(0, hit.lastIndexOf(':'))
-      return !(file in RAW_DATE_ALLOWLIST)
-    })
-    expect(offenders).toEqual([])
-  })
-
-  it('the allowlist carries no stale entry: every file on it still has a raw input', () => {
-    const stale = Object.entries(RAW_DATE_ALLOWLIST)
-      .filter(([rel]) => !existsSync(path.join(SRC_ROOT, rel)) || scanText(readFileSync(path.join(SRC_ROOT, rel), 'utf-8')).length === 0)
-      .map(([rel]) => rel)
-    expect(stale).toEqual([])
-  })
-
-  it('every file on the allowlist names the part that migrates it', () => {
-    for (const reason of Object.values(RAW_DATE_ALLOWLIST)) expect(reason).toMatch(/^migrated by t3[bc]$/)
+  it('no file carries a raw date input: the allowlist is empty', () => {
+    expect(scanTree()).toEqual([])
   })
 })
 
