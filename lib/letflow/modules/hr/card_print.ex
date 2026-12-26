@@ -84,8 +84,9 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   import Letflow.Modules.Hr.PrintValues,
     only: [
-      count_words: 1,
+      count_words: 2,
       date_words: 1,
+      date_words: 2,
       days_text: 1,
       days_words: 1,
       full_name: 1,
@@ -93,7 +94,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       no_pay_clause?: 1,
       position_of: 2,
       salary_text: 1,
-      salary_words: 1,
+      salary_words: 2,
       text: 1,
       type_name: 2,
       unit_of: 2,
@@ -392,7 +393,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "org_name" => text(company["name"]),
       "org_bin" => text(company["bin"]),
       "number" => contract_number(prefix, row),
-      "contract_date" => date_words(terms["contract_date"]),
+      "contract_date" => date_words(terms["contract_date"], lang),
       # The city where the contract is concluded is the optional `conclusion_place` of the register
       # row (REQ-960 slice 2); a row that names none prints it blank: nothing is invented.
       "place" => text(terms["conclusion_place"]),
@@ -406,14 +407,14 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "id_doc_number" => text(card["id_doc_number"]),
       "id_doc_issuer" =>
         dictionary_name(prefix, "state_organizations", card["id_doc_issuer"], lang),
-      "id_doc_issue_date" => date_words(card["id_doc_issue_date"]),
-      "start_date" => date_words(terms["start_date"]),
-      "end_date" => date_words(terms["end_date"]),
+      "id_doc_issue_date" => date_words(card["id_doc_issue_date"], lang),
+      "start_date" => date_words(terms["start_date"], lang),
+      "end_date" => date_words(terms["end_date"], lang),
       "salary" => salary_text(terms["salary"]),
-      "salary_words" => salary_words(terms["salary"]),
-      "probation" => probation(terms),
+      "salary_words" => salary_words(terms["salary"], lang),
+      "probation" => probation(terms, lang),
       "probation_months" => probation_months(terms),
-      "probation_months_words" => count_words(probation_months_count(terms)),
+      "probation_months_words" => count_words(probation_months_count(terms), lang),
       "work_place" => text(terms["work_place"]),
       "citizenship" => dictionary_name(prefix, "countries", card["citizenship"], lang),
       "registration_address" => text(card["registration_address"]),
@@ -498,10 +499,10 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   defp kind_word(_contract, _lang), do: ""
 
-  # The probation of the contract: the two dates in Russian words.
-  defp probation(contract) do
+  # The probation of the contract: the two dates in the words of the print language.
+  defp probation(contract, lang) do
     [contract["probation_from"], contract["probation_to"]]
-    |> Enum.map(&date_words/1)
+    |> Enum.map(&date_words(&1, lang))
     |> Enum.reject(&(&1 == ""))
     |> Enum.join(" - ")
   end
