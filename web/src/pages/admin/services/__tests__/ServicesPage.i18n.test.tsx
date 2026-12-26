@@ -65,5 +65,12 @@ describe('ServicesPage i18n (T-5202)', () => {
     await open(servicesMessages[locale].registerButton)
     for (const t of DIALOG_ENGLISH) expect(screen.queryByText(t), `${locale}: ${t}`).toBeNull()
     expect(container.ownerDocument.body.textContent).not.toMatch(/Failed to|Registering/)
+    // Every moved literal: the English column of the catalogue itself is the list (53 rows, none retyped by hand).
+    const body = (container.ownerDocument.body.textContent ?? '').replaceAll('OAuth2', '') // the protocol name stays English
+    const en = servicesMessages.en as Record<string, string>
+    for (const [key, text] of Object.entries(en)) {
+      if (text.includes('{') || text === (servicesMessages[locale] as Record<string, string>)[key]) continue
+      expect(body, `${locale}: ${key} = ${text}`).not.toContain(text)
+    }
   })
 })

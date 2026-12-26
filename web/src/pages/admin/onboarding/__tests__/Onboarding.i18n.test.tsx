@@ -15,6 +15,7 @@ vi.mock('@/api/client', () => ({ client: { post: vi.fn(), get: vi.fn() } }))
 import RegisterTenantPage from '../RegisterTenantPage'
 import OnboardingProgressPage from '../OnboardingProgressPage'
 import OnboardingResultPage from '../OnboardingResultPage'
+import { onboardingMessages } from '../onboardingMessages'
 import { renderWithAccess } from '@/auth/access/testing'
 import { useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
 
@@ -49,8 +50,13 @@ function page(path: string, element: React.ReactElement, state?: unknown) {
     'platformAdmin',
   )
 }
+// The text of the screen AND its aria-labels (textContent does not see an attribute).
+function screenText(): string {
+  const labels = Array.from(document.querySelectorAll('[aria-label]')).map((e) => e.getAttribute('aria-label'))
+  return [document.body.textContent ?? '', ...labels].join('\n')
+}
 function expectNoEnglish(list: string[], locale: string) {
-  const text = document.body.textContent ?? ''
+  const text = screenText()
   for (const t of list) expect(text.includes(t), `${locale}: "${t}" is still English on the screen`).toBe(false)
 }
 
@@ -91,6 +97,23 @@ describe('onboarding screens i18n (T-5202)', () => {
     page('/admin/onboarding/ob-1/result', <OnboardingResultPage />, { record: RECORD })
     expectNoEnglish(RESULT_ENGLISH, locale)
     expect(screen.queryByRole('button', { name: 'Back to Admin' })).toBeNull()
+  })
+
+  it.each(['ru', 'kk'] as const)('%s: no English value of the catalogue is on any of the three screens', (locale) => {
+    setLocale(locale)
+    const en = onboardingMessages.en as Record<string, string>
+    const loc = onboardingMessages[locale] as Record<string, string>
+    const own = Object.entries(en).filter(([k, t]) => !t.includes('{') && t !== loc[k])
+    for (const [path, el, state] of [
+      ['/admin/onboarding/new', <RegisterTenantPage />, undefined],
+      ['/admin/onboarding/ob-1/progress', <OnboardingProgressPage />, undefined],
+      ['/admin/onboarding/ob-1/result', <OnboardingResultPage />, { record: RECORD }],
+    ] as [string, React.ReactElement, unknown][]) {
+      page(path, el, state)
+      const text = screenText()
+      for (const [key, t] of own) expect(text.includes(t), `${locale}: ${key} = "${t}" on ${path}`).toBe(false)
+      cleanup()
+    }
   })
 
   it.each(['ru', 'kk'] as const)('%s: OnboardingResultPage restore-failed state has no English literal', (locale) => {

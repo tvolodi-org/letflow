@@ -1,7 +1,7 @@
 /** Texts of the Services page (platform operator), per UI language. Local on purpose: the page has no IntlProvider.
  *  The words the platform shares (Save, Cancel, Delete, Version) are NOT here: the page reads them from the
  *  glossary (web/src/i18n/glossary.ts). One row per text: [en, ru, kk]. The kk texts are machine drafts until the
- *  owner's native check (GUI audit F31, T-5202). */
+ *  owner's native check (docs/assets/i18n-gaps.md, section T-5202). */
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 
 const ROWS = {

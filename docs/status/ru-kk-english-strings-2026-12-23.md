@@ -201,19 +201,9 @@ One row per literal. The file that holds the literal is named, and the line of i
 - `web/src/components/webhooks/WebhookSubscriptionDetailPanel.tsx::Recent delivery attempts for the selected subscription.` (line 74)
 - … and 20 more literal(s) in the same screen
 
-### `web/src/pages/admin/services/ServicesPage.tsx` — 29 literal(s) — route `/admin/services`
+### `web/src/pages/admin/services/ServicesPage.tsx` — 0 literal(s) — route `/admin/services`
 
-- `web/src/pages/admin/services/ServicesPage.tsx::Active definitions referencing` (line 395)
-- `web/src/pages/admin/services/ServicesPage.tsx::All` (line 257)
-- `web/src/pages/admin/services/ServicesPage.tsx::Auth method` (line 304, 459)
-- the word "Cancel" in `web/src/pages/admin/services/ServicesPage.tsx` (line 336, 374, 403)
-- `web/src/pages/admin/services/ServicesPage.tsx::Delete` (line 220)
-- `web/src/pages/admin/services/ServicesPage.tsx::Edit scope` (line 205)
-- `web/src/pages/admin/services/ServicesPage.tsx::Endpoint URL` (line 428)
-- `web/src/pages/admin/services/ServicesPage.tsx::Failed to delete service. It may be referenced by active definitions.` (line 399)
-- `web/src/pages/admin/services/ServicesPage.tsx::Failed to register service.` (line 332)
-- `web/src/pages/admin/services/ServicesPage.tsx::Failed to update scope.` (line 370)
-- … and 19 more literal(s) in the same screen
+Translated after the pass (T-5202, 2026-12-27): the screen takes its own texts from `web/src/pages/admin/services/servicesMessages.ts` (en, ru, kk) and the shared words (Save, Cancel, Delete, Version, Retry) from the glossary (`web/src/i18n/glossary.ts`), so the 29 literal(s) this pass found here are gone. The only English word the screen still shows is the protocol name "OAuth2", which is language-neutral by nature.
 
 ### `web/src/pages/dlq/DlqItemsPage.tsx` — 29 literal(s)
 
@@ -257,19 +247,9 @@ One row per literal. The file that holds the literal is named, and the line of i
 - `web/src/components/canvas/PropertyPanel.tsx::Interface (inputs/outputs contract)` (line 481)
 - … and 11 more literal(s) in the same screen
 
-### `web/src/pages/admin/onboarding/OnboardingResultPage.tsx` — 19 literal(s) — route `/admin/onboarding/:onboardingId/result`
+### `web/src/pages/admin/onboarding/OnboardingResultPage.tsx` — 0 literal(s) — route `/admin/onboarding/:onboardingId/result`
 
-- `web/src/pages/admin/onboarding/OnboardingResultPage.tsx::Administrator` (line 314, 315)
-- `web/src/pages/admin/onboarding/OnboardingResultPage.tsx::Back to Admin` (line 442)
-- `web/src/pages/admin/onboarding/OnboardingResultPage.tsx::Bind an identity realm` (line 375)
-- `web/src/pages/admin/onboarding/OnboardingResultPage.tsx::Bind realm` (line 374, 407)
-- `web/src/pages/admin/onboarding/OnboardingResultPage.tsx::Could not restore onboarding state` (line 123)
-- `web/src/pages/admin/onboarding/OnboardingResultPage.tsx::Details you entered that were not used:` (line 338)
-- `web/src/pages/admin/onboarding/OnboardingResultPage.tsx::Fields not used by the server` (line 361)
-- `web/src/pages/admin/onboarding/OnboardingResultPage.tsx::Grant ID:` (line 332)
-- `web/src/pages/admin/onboarding/OnboardingResultPage.tsx::Hostname` (line 283)
-- `web/src/pages/admin/onboarding/OnboardingResultPage.tsx::Ignored fields` (line 360)
-- … and 9 more literal(s) in the same screen
+Translated after the pass (T-5202, 2026-12-27): the screen takes its own texts from `web/src/pages/admin/onboarding/onboardingMessages.ts` (en, ru, kk) and the shared words (Save, Cancel, Delete, Version, Retry) from the glossary (`web/src/i18n/glossary.ts`), so the 19 literal(s) this pass found here are gone.
 
 ### `web/src/pages/definitions/DefinitionEditorPage.tsx` — 19 literal(s) — route `/definitions/new`
 
@@ -404,17 +384,9 @@ gone. The only English word the editor still shows is the technical term of its 
 - `web/src/pages/admin/event-retention/EventRetentionPage.tsx::Retired partition` (line 141)
 - `web/src/pages/admin/event-retention/EventRetentionPage.tsx::Tenant` (line 139)
 
-### `web/src/pages/admin/onboarding/RegisterTenantRoute.tsx` — 8 literal(s) — route `/admin/onboarding/new`
+### `web/src/pages/admin/onboarding/RegisterTenantRoute.tsx` — 0 literal(s) — route `/admin/onboarding/new`
 
-- `web/src/pages/admin/onboarding/RegisterTenantPage.tsx::Admin Email (optional)` (line 312)
-- `web/src/pages/admin/onboarding/RegisterTenantPage.tsx::Display Name` (line 289)
-- `web/src/pages/admin/onboarding/RegisterTenantPage.tsx::Hostname` (line 335)
-- `web/src/pages/admin/onboarding/RegisterTenantPage.tsx::Identity Realm ID (optional)` (line 348)
-- `web/src/pages/admin/onboarding/RegisterTenantPage.tsx::Register Tenant` (line 254)
-- `web/src/pages/admin/onboarding/RegisterTenantPage.tsx::Slug` (line 276)
-- `web/src/pages/admin/onboarding/RegisterTenantPage.tsx::The administrator e-mail is optional. The tenant cannot be logged into until a realm is
-          bound.` (line 306)
-- `web/src/pages/admin/onboarding/RegisterTenantPage.tsx::The realm and the first administrator of this tenant are created by the process; its progress and step log are shown after you register.` (line 380)
+Translated after the pass (T-5202, 2026-12-27): the screen takes its own texts from `web/src/pages/admin/onboarding/onboardingMessages.ts` (en, ru, kk) and the shared words (Save, Cancel, Delete, Version, Retry) from the glossary (`web/src/i18n/glossary.ts`), so the 8 literal(s) this pass found here are gone.
 
 ### `web/src/pages/VerifyCertificatePage.tsx` — 0 literal(s)
 
@@ -474,13 +446,9 @@ from `web/src/pages/solution-packs/solutionPackUpdateMessages.ts` (en, ru, kk), 
 pass found here are gone. The words of the overrides report
 (`web/src/i18n/solutionOverridesMessages.ts`) were already translated and are unchanged.
 
-### `web/src/pages/admin/onboarding/OnboardingProgressPage.tsx` — 5 literal(s) — route `/admin/onboarding/:onboardingId/progress`
+### `web/src/pages/admin/onboarding/OnboardingProgressPage.tsx` — 0 literal(s) — route `/admin/onboarding/:onboardingId/progress`
 
-- `web/src/pages/admin/onboarding/OnboardingProgressPage.tsx::Onboarding ID:` (line 135)
-- `web/src/pages/admin/onboarding/OnboardingProgressPage.tsx::Onboarding in Progress` (line 120)
-- `web/src/pages/admin/onboarding/OnboardingProgressPage.tsx::Onboarding in progress` (line 126)
-- `web/src/pages/admin/onboarding/OnboardingProgressPage.tsx::Retry` (line 157)
-- `web/src/pages/admin/onboarding/OnboardingProgressPage.tsx::Unable to check onboarding status. The service may be temporarily unavailable.` (line 154)
+Translated after the pass (T-5202, 2026-12-27): the screen takes its own texts from `web/src/pages/admin/onboarding/onboardingMessages.ts` (en, ru, kk) and the shared words (Save, Cancel, Delete, Version, Retry) from the glossary (`web/src/i18n/glossary.ts`), so the 5 literal(s) this pass found here are gone.
 
 ### `web/src/components/canvas/ConditionDialog.tsx` — 4 literal(s) (a shared component of 2 pages)
 
@@ -649,6 +617,10 @@ well, and are listed here so that nothing is lost:
 | T-5107 (Groups) | `web/src/pages/admin/GroupsPage.tsx` | 1 | 14 |
 | T-5109 (Print templates, translated 2026-12-24) | `web/src/pages/admin/PrintTemplatesPage.tsx` | 0 | 0 |
 | T-5108 (Webhooks) | `web/src/pages/dlq/WebhooksPage.tsx` | 0 | 30 |
+| T-5202 (translated 2026-12-27) | `web/src/pages/admin/services/ServicesPage.tsx` | 0 | 0 |
+| T-5202 (translated 2026-12-27) | `web/src/pages/admin/onboarding/OnboardingResultPage.tsx` | 0 | 0 |
+| T-5202 (translated 2026-12-27) | `web/src/pages/admin/onboarding/OnboardingProgressPage.tsx` | 0 | 0 |
+| T-5202 (translated 2026-12-27) | `web/src/pages/admin/onboarding/RegisterTenantRoute.tsx` | 0 | 0 |
 
 ## The screens on the shared glossary
 

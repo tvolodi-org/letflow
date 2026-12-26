@@ -1,7 +1,7 @@
 /** Texts of the onboarding screens (register, progress, result) of the platform operator, per UI language.
  *  Local on purpose: the pages have no IntlProvider. The words the platform shares (Retry) are read
  *  from the glossary (web/src/i18n/glossary.ts). One row per text: [en, ru, kk]. The kk texts are machine drafts
- *  until the owner's native check (GUI audit F31, T-5202). */
+ *  until the owner's native check (docs/assets/i18n-gaps.md, section T-5202). */
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 
 const ROWS = {
