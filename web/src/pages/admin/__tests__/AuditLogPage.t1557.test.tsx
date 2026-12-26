@@ -148,4 +148,14 @@ describe('T-1557 AuditLogPage', () => {
     }
     expect(auditMessages.ru['audit.title']).toBe('Журнал аудита')
   })
+
+  // T-5120: the date range is typed in the shared date field, in the format of the UI language — no text of
+  // the screen asks for an ISO8601 instant any more (GUI audit F15).
+  it('W4 no text of the catalog names the ISO8601 format', () => {
+    for (const locale of ['en', 'ru', 'kk'] as const) {
+      for (const [id, text] of Object.entries(auditMessages[locale])) {
+        expect(`${id}: ${text}`, id).not.toMatch(/ISO8601|ISO 8601/i)
+      }
+    }
+  })
 })

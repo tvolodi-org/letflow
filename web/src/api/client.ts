@@ -426,8 +426,9 @@ export const client = {
     const { blob, contentType } = await client.postFile(path, body)
     return { blob, contentType }
   },
-  /** postBlob() for a file the server names: also returns the `Content-Disposition` header. */
-  async postFile(path: string, body: unknown): Promise<{ blob: Blob; contentType: string; contentDisposition: string | null }> {
+  /** postBlob() for a file the server names: also returns the `Content-Disposition` header and the headers
+   *  of the answer (REQ-943: a print answer names the layout it carries in `x-letflow-template-layout`). */
+  async postFile(path: string, body: unknown): Promise<{ blob: Blob; contentType: string; contentDisposition: string | null; headers: Headers }> {
     const response = await authedFetch(
       `${BASE_URL}${path}`,
       { method: 'POST', body: JSON.stringify(body) },
@@ -436,7 +437,12 @@ export const client = {
     await throwOnErrorResponse(response)
     const blob = await response.blob()
     const contentType = response.headers.get('Content-Type') ?? blob.type ?? 'application/octet-stream'
-    return { blob, contentType, contentDisposition: response.headers.get('Content-Disposition') }
+    return {
+      blob,
+      contentType,
+      contentDisposition: response.headers.get('Content-Disposition'),
+      headers: response.headers,
+    }
   },
   postWithHeaders<T>(path: string, body: unknown, extraHeaders: Record<string, string>): Promise<T> {
     return request<T>(path, {
