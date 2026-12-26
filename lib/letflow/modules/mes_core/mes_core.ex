@@ -82,9 +82,10 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.14.0",
+    version: "0.15.0",
     # 0.13.0 (REQ-933, MES M8) adds MesBatchReportRead and the batch report route (class A: no type change).
     # 0.14.0 (REQ-934, MES M8b2) adds the print route of the batch report (same permission; class A: no type change).
+    # 0.15.0 (REQ-935 part 1, MES M9a) closes the signature meaning to four keys (prepared, verified, approved, released); class A: no type change.
     # 0.12.0 (REQ-932, MES M7) adds MesTraceRead and the two lot trace routes (class A: no type change).
     # 0.11.0 (REQ-931 part 2, MES M6) adds the decide route (MesQcManage and CatalogLotQuality; class A: no type change).
     # 0.10.0 (REQ-931 part 1, MES M6) adds MesQcRead, MesQcManage and the QC sample and result routes (class A: no type change).
