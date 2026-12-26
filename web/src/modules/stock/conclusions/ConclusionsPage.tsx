@@ -149,7 +149,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
       </>
     ) : null
   } else if (selectedId !== undefined && view.isError) {
-    detail = <RegisterError error={view.error} onRetry={() => void view.refetch()} />
+    detail = <RegisterError error={view.error} onRetry={() => void view.refetch()} back={{ to: '/admin/stock/conclusions', label: intl.formatMessage({ id: 'stock.doc.back' }) }} />
   } else if (selectedId !== undefined && view.isPending) {
     detail = <QueryStateBoundary state="loading">{null}</QueryStateBoundary>
   } else if (selectedId !== undefined && c) {

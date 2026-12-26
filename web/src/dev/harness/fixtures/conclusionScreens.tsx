@@ -126,4 +126,5 @@ export const conclusionScreens: HarnessScreen[] = [
   screen('loading', [{ ...api([]), pending: true }]),
   screen('error', [api([], 0, 500)]),
   screen('no-access', [api([], 0, 404)]),
+  screen('not-found-record', [{ match: (p, m) => p === '/api/v1/modules/stock/conclusions/c17' && m === 'GET', reply: () => ({ status: 404, body: { type: 'about:blank', title: 'x', status: 404 } }) }, api(ROWS)], '/c17'),
 ]

@@ -152,6 +152,7 @@ export const stockDocumentsScreens: HarnessScreen[] = [
   { name: 'stock-documents', routes, render: () => withAuth(<DocumentsPage />) },
   { name: 'stock-documents-search-empty', routes, render: () => withAuth(<WithSearch><DocumentsPage /></WithSearch>) },
   { name: 'stock-document-posted', routes, initialPath: '/doc-posted', routePattern: '/:id', render: () => withAuth(<DocumentPage />) },
+  { name: 'stock-document-notfound', routes, initialPath: '/doc-gone', routePattern: '/:id', render: () => withAuth(<DocumentPage />) },
   { name: 'stock-document-draft', routes, initialPath: '/doc-draft', routePattern: '/:id', render: () => withAuth(<DocumentPage />) },
   { name: 'stock-document-draft-post', routes, initialPath: '/doc-draft-post', routePattern: '/:id', render: () => withAuth(<DocumentPage />) },
   { name: 'stock-document-draft-edit', routes, initialPath: '/doc-draft', routePattern: '/:id', render: () => withAuth(<OpenInEdit><DocumentPage /></OpenInEdit>) },
