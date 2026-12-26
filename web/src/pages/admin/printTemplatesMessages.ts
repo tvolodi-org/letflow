@@ -49,6 +49,12 @@ export interface PrintTemplatesMessages {
   previewHiddenWhenEmpty: string
   /** The notice of a layout the preview cannot draw. */
   previewCannotPreview: string
+  /** The toggle of the advanced part when it is open (the closed label is the glossary word Advanced). */
+  advancedHide: string
+  /** The sentence that sends an office user to Official forms. {name} is the name of that screen (the menu label). */
+  useOfficialForms: string
+  /** The caution above the layout editor. */
+  advancedCaution: string
 }
 
 export const printTemplatesMessages: Record<UiLocale, PrintTemplatesMessages> = {
@@ -80,6 +86,10 @@ export const printTemplatesMessages: Record<UiLocale, PrintTemplatesMessages> = 
     previewUnsupportedBlock: 'Unsupported block (index {index})',
     previewHiddenWhenEmpty: ' (hidden when empty)',
     previewCannotPreview: 'Layout cannot be previewed: expected an object with a blocks list',
+    advancedHide: 'Hide advanced',
+    useOfficialForms: 'To change how a printed form looks, use {name}.',
+    advancedCaution:
+      'For technical staff. A wrong layout can break printing; it is saved as a new draft and is not used until activated.',
   },
   ru: {
     title: 'Шаблоны печати',
@@ -109,6 +119,10 @@ export const printTemplatesMessages: Record<UiLocale, PrintTemplatesMessages> = 
     previewUnsupportedBlock: 'Неподдерживаемый блок (индекс {index})',
     previewHiddenWhenEmpty: ' (скрыто, если пусто)',
     previewCannotPreview: 'Макет нельзя показать: ожидался объект со списком blocks',
+    advancedHide: 'Скрыть дополнительное',
+    useOfficialForms: 'Чтобы изменить вид печатной формы, используйте «{name}».',
+    advancedCaution:
+      'Для технических специалистов. Неверная раскладка может нарушить печать; она сохраняется как новый черновик и не используется, пока не активирована.',
   },
   kk: {
     title: 'Басып шығару үлгілері',
@@ -138,6 +152,10 @@ export const printTemplatesMessages: Record<UiLocale, PrintTemplatesMessages> = 
     previewUnsupportedBlock: 'Қолдаулы емес блок (индекс {index})',
     previewHiddenWhenEmpty: ' (бос болса жасырын)',
     previewCannotPreview: 'Беттесуді көрсету мүмкін емес: blocks тізімі бар объект күтілді',
+    advancedHide: 'Қосымшаны жасыру',
+    useOfficialForms: 'Баспа нысанының түрін өзгерту үшін «{name}» бөлімін пайдаланыңыз.',
+    advancedCaution:
+      'Техникалық мамандарға арналған. Қате макет баспаны бұзуы мүмкін; ол жаңа жоба ретінде сақталады және іске қосылмайынша қолданылмайды.',
   },
 }
 

@@ -55,6 +55,7 @@ the short allowlist of that test with a reason — a loanword that is written th
 | action.add | Add | Добавить | Қосу |
 | action.retry | Retry | Повторить | Қайталау |
 | action.refresh | Refresh | Обновить | Жаңарту |
+| action.advanced | Advanced | Дополнительно | Қосымша |
 | common.yes | Yes | Да | Иә |
 | common.no | No | Нет | Жоқ |
 | common.field | Field | Поле | Өріс |
