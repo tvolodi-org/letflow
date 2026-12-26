@@ -87,6 +87,11 @@ export function CompanyNameTimezone() {
               options={zoneNames(currentZone).map((z) => ({ value: z, label: z }))}
               data-testid="company-timezone-select"
             />
+            <div data-testid="company-country-line">
+              <span className="lf-hint">{m.countryLabel}: </span>
+              <span className="lf-mono" data-testid="company-country-value">{settings.data?.country}</span>
+              <p className="lf-hint">{m.countryHint}</p>
+            </div>
             <FormActions
               saving={save.isPending}
               primary={

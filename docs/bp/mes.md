@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 18 process(es): 15 implemented, 2 partial, 1 planned. Executed by: 18 direct, 0 definition.
+The area `mes` has 19 process(es): 16 implemented, 2 partial, 1 planned. Executed by: 19 direct, 0 definition.
 
 ## The processes of the area
 
@@ -29,6 +29,7 @@ The area `mes` has 18 process(es): 15 implemented, 2 partial, 1 planned. Execute
 | BP-MES-16 | QC sample, result lines and decision of a batch over routes (MES-M6) | A QC analyst draws a sample of a batch record, records result lines on it and reads the samples of the batch or one sample with its lines... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-17 | Trace a lot backward and forward over the stock ledger (MES-M7) | A quality user or an auditor asks where a lot came from and where it went, over two read routes of mes_core keyed by a lot. | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-18 | Read the batch report of one batch record over one route (MES-M8 part 1) | A QA releaser or an auditor reads the executed batch record as one document over one read route of mes_core: the batch header, the work o... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MES-19 | Print the batch report as one document (MES-M8 part 2) | A QA releaser or an auditor prints the executed batch record over one route of mes_core on the platform print engine (FormPrint) and the... | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -284,7 +285,7 @@ A QC analyst draws a sample of a batch record, records result lines (parameter, 
 
 ## BP-MES-08 -- Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8)
 
-A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran under, every QC sample with its result lines and decision, and every deviation with its signatures. Practice: 21 CFR 211.188 and 211.192 production record review, ISO 9001 clause 7.5 documented information, ISA-88 batch report. Customization points: the layout and the company header are the print form definition (not built yet); the meaning texts and deviation classes are the tenant's own. Consumed and produced stock lines are not in the report yet (MES-M4 postings are not joined). The read route and the permission MesBatchReportRead exist (BP-MES-18); no print form yet.
+A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran under, every QC sample with its result lines and decision, and every deviation with its signatures. Practice: 21 CFR 211.188 and 211.192 production record review, ISO 9001 clause 7.5 documented information, ISA-88 batch report. Customization points: the layout and the company header are the print form definition (built, BP-MES-19); the meaning texts and deviation classes are the tenant's own. Consumed and produced stock lines are not in the report yet (MES-M4 postings are not joined). The read route and the permission MesBatchReportRead exist (BP-MES-18); the print form and print route exist (BP-MES-19).
 
 **Actors and their permissions.**
 
@@ -312,7 +313,7 @@ A QA releaser or an auditor reads the executed batch record as one document: the
 
 **Gaps.**
 
-- OPEN PARTS: (1) no print layout and no print route: a print form in the official registry (priv/print_forms) needs a fingerprint and key rules that only the official MinFin forms carry, so the renderer is a separate decision; (2) the page is en/ru/kk in the backlog row, but the print engine supports ru and kk only; (3) consumed and produced stock lines (MES-M4) are not in the report; (4) no screen (the permission MesBatchReportRead and the read route exist, BP-MES-18).
+- OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1) and (2) of the earlier gap (print layout, print route) are closed; parts (3) and (4) remain open, as listed above.
 
 ## BP-MES-09 -- Hold a lot in quarantine until quality releases or rejects it (MES-L1)
 
@@ -742,11 +743,50 @@ A QA releaser or an auditor reads the executed batch record as one document over
 
 - No screen. The print form and print route are BP-MES-19 (REQ-934). Consumed and produced stock lines are not in the report. The deviation section stays empty until the M9 routes write deviations. The roles that hold MesBatchReportRead are plan task M10.
 
+## BP-MES-19 -- Print the batch report as one document (MES-M8 part 2)
+
+A QA releaser or an auditor prints the executed batch record over one route of mes_core on the platform print engine (FormPrint) and the shipped form mes_batch_report. The mapper FormBatchReport.data/2 is pure; an empty QC or deviation section prints as an empty table, never as a pass word. ru, kk and en; the kk wording is a machine draft and carries the draft notice. Status: implemented (REQ-934).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- MesBatchReportRead (no new permission; no role_grants)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `priv/print_forms/mes_batch_report.json`, call `GET /api/v1/modules/mes_core/batches/:batch_id/report/print`, function `MesCore.BatchReport.read/2`, `MesCore.FormBatchReport.data/2`
+   Result: 200 application/pdf (or docx) of the report; lang ru|kk|en default ru, format pdf|docx default pdf; no body, no write, no Idempotency-Key
+
+**Refusals.**
+
+- unknown, foreign or malformed batch: uniform 404
+- 422 invalid_lang, invalid_format, print_unsupported_character; the REQ-943 headers x-letflow-template-layout and x-letflow-own-template (an outdated company docx copy prints the standard layout, 200; a copy that cannot be checked is 500)
+- STOREKEEPER, TENANT_AUDITOR and a token without MesBatchReportRead: 403
+- no credential: 401
+
+**Tests.**
+
+- `test/letflow/modules/mes_core/batch_report_print_routes_test.exs`
+- `test/letflow/modules/mes_core/form_batch_report_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-934)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- The consumed and produced stock lines are not printed; the e-signature is not built (plan section 13 item 3); kk is a machine draft; no screen or menu entry.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 16 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15, BP-MES-16, BP-MES-17, BP-MES-18
+- 17 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15, BP-MES-16, BP-MES-17, BP-MES-18, BP-MES-19
 - 3 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-08
