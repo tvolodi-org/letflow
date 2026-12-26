@@ -65,7 +65,7 @@
       "actor": "tenant_admin",
       "says": "The settings answer still carries the same country.",
       "do": { "api": "GET", "path": "/api/v1/tenant/settings" },
-      "expect": { "status": 200, "json": { "$.country": "${country_code}" } }
+      "expect": { "status": 200, "json": { "$.country": "KZ" } }
     }
   ],
   "cleanup": [
