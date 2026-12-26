@@ -98,6 +98,10 @@ button { font: inherit; color: inherit; }
 .lf-control:focus-within { border-color: var(--current); box-shadow: 0 0 0 1px var(--current); }
 .lf-control input, .lf-control select, .lf-control textarea { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--ink); font: var(--type-control); padding: 8px var(--space-3); outline: none; appearance: none; }
 .lf-control select { padding-right: 34px; cursor: pointer; text-overflow: ellipsis; }
+.lf-control:has(> .lf-trail) select { padding-right: calc(34px + var(--control-h)); }
+.lf-trail { position: absolute; top: 0; right: 34px; width: var(--control-h); height: var(--control-h); display: flex; }
+.lf-trail .lf-btn { --h: var(--control-h); width: 100%; min-height: 0; height: 100%; border: 0; border-radius: 0; background: transparent; }
+.lf-control textarea ~ .lf-trail { position: static; flex: none; align-self: flex-start; }
 .lf-control select option { background: var(--paper-raised); color: var(--ink); }
 .lf-control textarea { resize: vertical; min-height: 88px; }
 .lf-control ::placeholder { color: var(--ink-faint); opacity: 1; font-family: var(--font-sans); }
