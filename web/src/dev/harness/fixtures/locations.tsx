@@ -1,6 +1,8 @@
 /** Harness fixtures of the locations screens (task T-1172, style S3). Invented data only. The query route answers
  *  by entity type and honours the `active` and equality filters the screens send; `empty` answers no rows. */
 import { useEffect, type ReactElement } from 'react'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import type { AccessState } from '@/auth/access/types'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import LocationLinksPage from '@/modules/locations/LocationLinksPage'
 import LocationTreePage from '@/modules/locations/LocationTreePage'
@@ -82,6 +84,12 @@ function withAuth(page: ReactElement): ReactElement {
   )
 }
 
+/** A session that may create the missing org unit and place: the empty state then shows the two links (REQ-959). */
+const WRITER: AccessState = {
+  status: 'ready',
+  info: { roles: [], platform_tenant: false, permissions: ['LocationsWrite', 'OrgStructureWrite'] },
+}
+
 /** Clicks the create action once it is on screen: the create form shows the permanent-value line (T-5125). */
 function OpenCreate() {
   useEffect(() => {
@@ -106,6 +114,11 @@ export const locationsScreens: HarnessScreen[] = [
   },
   { name: 'locations', routes, render: () => withAuth(<LocationTreePage />) },
   { name: 'locations-detail', routes, render: () => withAuth(<LocationTreePage initialSelectedId="n-a" />) },
+  {
+    name: 'location-links-writer',
+    routes,
+    render: () => <AccessStateProvider state={WRITER}>{withAuth(<LocationLinksPage />)}</AccessStateProvider>,
+  },
   { name: 'location-links', routes, render: () => withAuth(<LocationLinksPage initialUnitId="u-wh" />) },
 ]
 
