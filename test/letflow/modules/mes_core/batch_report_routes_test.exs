@@ -114,8 +114,8 @@ defmodule Letflow.Modules.MesCore.BatchReportRoutesTest do
         opts()
       )
 
-    {:ok, _} = MesCore.sign(c.schema, d1["record_id"], %{"meaning" => "Reviewed"}, opts())
-    {:ok, _} = MesCore.sign(c.schema, d1["record_id"], %{"meaning" => "Approved"}, opts())
+    {:ok, _} = MesCore.sign(c.schema, d1["record_id"], %{"meaning" => "prepared"}, opts())
+    {:ok, _} = MesCore.sign(c.schema, d1["record_id"], %{"meaning" => "approved"}, opts())
     :ok
   end
 
@@ -158,7 +158,7 @@ defmodule Letflow.Modules.MesCore.BatchReportRoutesTest do
       assert Enum.sort(Map.keys(dev1)) ==
                ["category", "description", "deviation_no", "signatures", "status"]
 
-      assert Enum.map(dev1["signatures"], & &1["meaning"]) == ["Reviewed", "Approved"]
+      assert Enum.map(dev1["signatures"], & &1["meaning"]) == ["prepared", "approved"]
       assert Enum.sort(Map.keys(hd(dev1["signatures"]))) == ["meaning", "signed_at", "signer_id"]
       assert dev2["signatures"] == []
     end

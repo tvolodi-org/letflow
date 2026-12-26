@@ -110,7 +110,7 @@ defmodule Letflow.Modules.MesCore.BatchReportTest do
         o()
       )
 
-    {:ok, _} = MesCore.sign(c.s, d["record_id"], %{"meaning" => "Reviewed"}, o(actor))
+    {:ok, _} = MesCore.sign(c.s, d["record_id"], %{"meaning" => "prepared"}, o(actor))
 
     assert {:ok, r} = BatchReport.read(c.s, b)
     assert r["batch"]["batch_no"] == 1 and r["batch"]["lot_code"] == "L-1"
@@ -128,7 +128,7 @@ defmodule Letflow.Modules.MesCore.BatchReportTest do
 
     [dev] = r["deviations"]
     assert dev["deviation_no"] == 1 and dev["category"] == "equipment"
-    assert [%{"signer_id" => ^actor, "meaning" => "Reviewed"}] = dev["signatures"]
+    assert [%{"signer_id" => ^actor, "meaning" => "prepared"}] = dev["signatures"]
   end
 
   test "B-02: a batch with no QC sample has an empty QC section (not a pass)", c do

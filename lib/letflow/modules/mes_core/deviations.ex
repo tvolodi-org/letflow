@@ -4,13 +4,15 @@ defmodule Letflow.Modules.MesCore.Deviations do
 
   Practice followed: ISO 9001 clause 8.7 (nonconforming outputs are identified and recorded), ISA-88 batch
   exceptions, and for the signature 21 CFR Part 11.50 / EU GMP Annex 11 (a signature carries the signer, the
-  time and its meaning). Customisation points: the meaning texts are free text of the call (a tenant's
-  process or screen offers its own list), and who may raise or sign is the permission of the route that
-  later calls these functions.
+  time and its meaning), ICH Q7 and 21 CFR Part 11.70 (the signature is linked to the record it signs).
+  The meaning of a signature is a closed set of four keys (`meanings/0`: prepared, verified, approved,
+  released), each with one en, ru and kk text owned by this module; the stored value is the key. Deviation
+  classes stay the tenant's own, and who may raise or sign is the permission of the route that later calls
+  these functions.
 
   * `raise_deviation/4`: a deviation on a work order that is `in_progress`; `deviation_no` from 1 per order,
     `category` (process, material, equipment, other), `description` text. Status `open`.
-  * `sign/4`: a signature on an open deviation: `meaning` text (1..200 bytes) and the signer, which is the
+  * `sign/4`: a signature on an open deviation: `meaning` exactly one of the four keys and the signer, which is the
     acting user. One signature per signer; signatures are never updated.
   * `close_deviation/3`: `open -> closed`, only with at least one signature.
 
@@ -24,6 +26,35 @@ defmodule Letflow.Modules.MesCore.Deviations do
   @dev "mes_deviation"
   @sig "mes_signature"
   @categories ["process", "material", "equipment", "other"]
+
+  # One text per language for each meaning; the sentence a signature manifestation shows next to the name
+  # and the time. The kk texts are a machine draft, to be confirmed by a Kazakh speaker.
+  @meanings %{
+    "prepared" => %{
+      "en" => "Prepared this record",
+      "ru" => "Подготовил(а) эту запись",
+      "kk" => "Бұл жазбаны дайындады"
+    },
+    "verified" => %{
+      "en" => "Verified this record",
+      "ru" => "Проверил(а) эту запись",
+      "kk" => "Бұл жазбаны тексерді"
+    },
+    "approved" => %{
+      "en" => "Approved this record",
+      "ru" => "Утвердил(а) эту запись",
+      "kk" => "Бұл жазбаны бекітті"
+    },
+    "released" => %{
+      "en" => "Released on the basis of this record",
+      "ru" => "Выпустил(а) на основании этой записи",
+      "kk" => "Осы жазба негізінде шығарды"
+    }
+  }
+
+  @doc "The closed set of signature meanings: key => %{\"en\", \"ru\", \"kk\"} text."
+  @spec meanings() :: %{String.t() => %{String.t() => String.t()}}
+  def meanings, do: @meanings
 
   @spec raise_deviation(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
   def raise_deviation(prefix, order_id, attrs, opts) when is_binary(prefix) and is_map(attrs) do
@@ -56,7 +87,7 @@ defmodule Letflow.Modules.MesCore.Deviations do
     Recipes.run(prefix, opts, "sign/4", fn actor, idem ->
       with {:ok, did} <- Recipes.fetch(prefix, deviation_id, @dev, :deviation_not_found),
            {:ok, %{"status" => "open"}} <- get(prefix, did),
-           {:ok, meaning} <- text(attrs["meaning"], 200, :meaning_invalid),
+           {:ok, meaning} <- meaning(attrs["meaning"]),
            :ok <- not_signed(prefix, did, actor) do
         fv = %{
           "deviation_id" => did,
@@ -117,6 +148,9 @@ defmodule Letflow.Modules.MesCore.Deviations do
        do: {:error, :already_signed},
        else: :ok
   end
+
+  defp meaning(m) when is_binary(m) and is_map_key(@meanings, m), do: {:ok, m}
+  defp meaning(_), do: {:error, :meaning_invalid}
 
   defp category(c) when c in @categories, do: {:ok, c}
   defp category(_), do: {:error, :category_invalid}
