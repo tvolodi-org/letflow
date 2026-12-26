@@ -364,12 +364,12 @@ describe('W availability window in the shared date-time field (GUI audit F23)', 
   const type = (id: string, value: string) => fireEvent.change(byId(id), { target: { value } })
   afterEach(() => useUiLocaleStore.getState().setLocaleTransient('en'))
 
-  it('W1 ru shows the stored moment as DD-MM-YYYY HH:mm', async () => {
+  it('W1 ru shows the stored moment as DD-MM-YYYY HH:mm in the tenant zone (UTC+05:00)', async () => {
     data.exam[0] = rec(EXAM, { ...(data.exam[0] as { field_values: object }).field_values, available_from: '2026-12-30T09:30:00Z' })
     useUiLocaleStore.getState().setLocaleTransient('ru')
     await open()
     expect(byId('eb-exam-from-date').value).toBe('30-12-2026')
-    expect(byId('eb-exam-from-time').value).toBe('09:30')
+    expect(byId('eb-exam-from-time').value).toBe('14:30')
     expect(document.querySelector('input[type="datetime-local"]')).toBeNull()
   })
 
@@ -377,12 +377,12 @@ describe('W availability window in the shared date-time field (GUI audit F23)', 
     await open()
     type('eb-exam-from-date', '2026-12-30')
     click('exam-builder-save')
-    const message = await screen.findByText(/Available from \(UTC\):/)
+    const message = await screen.findByText(/Available from \(optional\):/)
     expect(message).toBeInTheDocument()
     expect(writeCalls()).toEqual([])
   })
 
-  it('W3 a valid window is saved as before and until must follow from', async () => {
+  it('W3 a valid window is typed in the tenant zone, saved as its UTC instant, and until must follow from', async () => {
     await open()
     type('eb-exam-from-date', '2026-12-30')
     type('eb-exam-from-time', '09:30')
@@ -396,7 +396,7 @@ describe('W availability window in the shared date-time field (GUI audit F23)', 
     await screen.findByTestId('exam-builder-saved')
     const put = writeCalls().find((w) => w[0] === 'PUT') as unknown[]
     const body = put[2] as { field_values: Record<string, string> }
-    expect(body.field_values.available_from).toBe('2026-12-30T09:30:00.000Z')
-    expect(body.field_values.available_until).toBe('2026-12-30T10:00:00.000Z')
+    expect(body.field_values.available_from).toBe('2026-12-30T04:30:00.000Z')
+    expect(body.field_values.available_until).toBe('2026-12-30T05:00:00.000Z')
   })
 })

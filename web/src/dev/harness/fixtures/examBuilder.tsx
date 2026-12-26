@@ -22,8 +22,8 @@ const EXAM = {
     time_limit_minutes: 60,
     passing_score_pct: 70,
     max_attempts: 2,
-    available_from: '2026-12-30T09:30',
-    available_until: '2027-01-15T18:00',
+    available_from: '2026-12-30T04:30:00Z',
+    available_until: '2027-01-15T13:00:00Z',
     shuffle_questions: false,
     shuffle_options: false,
     show_answers: 'never',
@@ -36,6 +36,10 @@ const EXAM = {
 }
 
 const routes: FixtureRoute[] = [
+  {
+    match: (path, method) => path === '/api/v1/modules/exam/assignments' && method === 'GET',
+    reply: () => ({ status: 200, body: { items: [], truncated: false } }),
+  },
   {
     match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
     reply: (_state, _path, body) => {

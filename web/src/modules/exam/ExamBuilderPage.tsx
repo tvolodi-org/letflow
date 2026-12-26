@@ -434,7 +434,6 @@ function ExamBuilderPageInner() {
                     data-testid="exam-builder-exam-available_from"
                     label={intl.formatMessage({ id: 'exam.builder.field.available_from' })}
                     value={state.exam.available_from}
-                    optional
                     showErrors={showDateErrors}
                     error={err(examKey('available_from'))}
                     onProblem={setFromProblem}
@@ -445,7 +444,6 @@ function ExamBuilderPageInner() {
                     data-testid="exam-builder-exam-available_until"
                     label={intl.formatMessage({ id: 'exam.builder.field.available_until' })}
                     value={state.exam.available_until}
-                    optional
                     showErrors={showDateErrors}
                     error={err(examKey('available_until'))}
                     onProblem={setUntilProblem}

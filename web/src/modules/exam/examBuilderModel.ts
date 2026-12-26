@@ -85,10 +85,22 @@ function localizedFrom(value: unknown): LocalizedInput {
   return out
 }
 
-/** `2026-10-01T10:00:00Z` -> `2026-10-01T10:00` (the value of a datetime-local input, read as UTC). */
+/** The tenant zone is Asia/Almaty: UTC+05:00 all year, no DST (the same offset the assignments panel sends). */
+export const TENANT_UTC_OFFSET = '+05:00'
+const TENANT_OFFSET_MS = 5 * 60 * 60 * 1000
+
+/** `2026-10-01T10:00:00Z` -> `2026-10-01T15:00` (the stored instant as the wall clock of the tenant zone). */
 function toInputDateTime(value: unknown): string {
   const text = str(value)
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text) ? text.slice(0, 16) : ''
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) return ''
+  const ms = Date.parse(text)
+  if (Number.isNaN(ms)) return text.slice(0, 16)
+  return new Date(ms + TENANT_OFFSET_MS).toISOString().slice(0, 16)
+}
+
+/** `2026-10-01T15:00` typed in the tenant zone -> the ISO instant (`2026-10-01T10:00:00.000Z`). */
+function tenantWallClockToIso(value: string): string {
+  return new Date(`${value}:00${TENANT_UTC_OFFSET}`).toISOString()
 }
 
 function sortOrderOf(record: EntityRecord): number {
@@ -227,7 +239,7 @@ export function validate(state: BuilderState): Record<string, FieldIssue> {
   if (!(SHOW_ANSWERS as readonly string[]).includes(e.show_answers)) errors[examKey('show_answers')] = { id: 'exam.builder.error.required' }
   if (!(TAB_SWITCH as readonly string[]).includes(e.on_tab_switch)) errors[examKey('on_tab_switch')] = { id: 'exam.builder.error.required' }
   for (const field of ['available_from', 'available_until'] as const) {
-    if (e[field] !== '' && Number.isNaN(Date.parse(`${e[field]}:00Z`))) {
+    if (e[field] !== '' && Number.isNaN(Date.parse(`${e[field]}:00${TENANT_UTC_OFFSET}`))) {
       errors[examKey(field)] = { id: 'exam.builder.error.dateInvalid' }
     }
   }
@@ -310,8 +322,8 @@ export function examBody(exam: ExamForm): Record<string, unknown> {
     certificate_enabled: exam.certificate_enabled,
   }
   if (hasText(exam.description)) body['description'] = localizedBody(exam.description)
-  if (exam.available_from !== '') body['available_from'] = new Date(`${exam.available_from}:00Z`).toISOString()
-  if (exam.available_until !== '') body['available_until'] = new Date(`${exam.available_until}:00Z`).toISOString()
+  if (exam.available_from !== '') body['available_from'] = tenantWallClockToIso(exam.available_from)
+  if (exam.available_until !== '') body['available_until'] = tenantWallClockToIso(exam.available_until)
   return body
 }
 
