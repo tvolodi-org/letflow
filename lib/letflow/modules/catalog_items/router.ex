@@ -8,6 +8,7 @@ defmodule Letflow.Modules.CatalogItems.Router do
   | Route | Permission | Delegate | Ok |
   |---|---|---|---|
   | `POST /lots`, `PATCH /lots/:id`, `POST /lots/:id/retire` | `CatalogLotsWrite` | `create_lot/3`, `update_lot/4`, `retire_lot/3` | 201 / 200 / 200 |
+  | `POST /items` | `CatalogItemsWrite` | `create_item/3` | 201 |
   | `POST /lots/:id/quality` | `CatalogLotQuality` | `set_lot_quality/4` | 200 |
 
   `GET /convert?amount=&from=&to=[&item_id=]` (`CatalogConversionRead`, MES U3) converts through
@@ -33,7 +34,12 @@ defmodule Letflow.Modules.CatalogItems.Router do
   alias Letflow.Modules.CatalogItems.ConvertRead
   alias Letflow.Modules.RouterKit
 
-  @not_found [:lot_not_found, :item_not_found, :not_found]
+  @not_found [:lot_not_found, :item_not_found, :uom_not_found, :location_not_found, :not_found]
+
+  # REQ-962: one item made by hand; the writer owns the allow-list of the body.
+  authz_post "/items", :CatalogItemsWrite do
+    create(conn, &CatalogItems.create_item/3)
+  end
 
   authz_post "/lots", :CatalogLotsWrite do
     create(conn, &CatalogItems.create_lot/3)

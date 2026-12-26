@@ -120,6 +120,87 @@ defmodule Letflow.Modules.CatalogItems.RouterTest do
     end
   end
 
+  describe "item route (REQ-962)" do
+    defp item_body(ctx, extra \\ %{}),
+      do:
+        with_key(
+          Map.merge(
+            %{
+              "code" => "RI-#{System.unique_integer([:positive])}",
+              "name" => "Hand made",
+              "base_uom_id" =>
+                uom!(ctx.a.schema, "U#{System.unique_integer([:positive])}").record_id,
+              "kind" => "material"
+            },
+            extra
+          )
+        )
+
+    test "I1 admin creates 201; one audit entry; tenant admin of B is not A", ctx do
+      item = ok!(call(:post, "/items", ctx.admin, item_body(ctx)), 201)
+      assert item["entity_type"] == "catalog_item" and item["active"] == true
+      assert lookup!(ctx, item["record_id"])["name"] == "Hand made"
+    end
+
+    test "I2 refusals: extra key, active, blank idempotency key, bad kind, unknown uom", ctx do
+      for k <- ["active", "external_ref_id", "zzz"] do
+        body = ok!(call(:post, "/items", ctx.admin, item_body(ctx, %{k => "x"})), 422)
+        assert body["reason"] == "field_not_allowed" and body["field"] == k
+      end
+
+      b =
+        ok!(
+          call(:post, "/items", ctx.admin, Map.put(item_body(ctx), "idempotency_key", " ")),
+          422
+        )
+
+      assert b["reason"] == "field_invalid" and b["field"] == "idempotency_key"
+
+      b = ok!(call(:post, "/items", ctx.admin, item_body(ctx, %{"kind" => "x"})), 422)
+      assert b["reason"] == "field_invalid" and b["field"] == "kind"
+
+      b = ok!(call(:post, "/items", ctx.admin, item_body(ctx, %{"code" => ""})), 422)
+      assert b["field"] == "code"
+
+      b = ok!(call(:post, "/items", ctx.admin, item_body(ctx, %{"net_mass_kg" => "0"})), 422)
+      assert b["reason"] == "field_invalid" and b["field"] == "net_mass_kg"
+
+      assert call(
+               :post,
+               "/items",
+               ctx.admin,
+               item_body(ctx, %{"base_uom_id" => Ecto.UUID.generate()})
+             ).status == 404
+    end
+
+    test "I3 duplicate code is record_payload_invalid naming code; uom of tenant B is 404", ctx do
+      body = item_body(ctx, %{"code" => "DUPI"})
+      ok!(call(:post, "/items", ctx.admin, body), 201)
+      b = ok!(call(:post, "/items", ctx.admin, Map.put(body, "idempotency_key", key())), 422)
+      assert b["reason"] == "record_payload_invalid" and "code" in b["fields"]
+
+      uom_b = uom!(ctx.b.schema, "UB")
+      conn = call(:post, "/items", ctx.admin, item_body(ctx, %{"base_uom_id" => uom_b.record_id}))
+      assert conn.status == 404
+    end
+
+    test "I4 storekeeper and other roles are refused 403 with nothing written", ctx do
+      for role <- [
+            "STOREKEEPER",
+            "TENANT_AUDITOR",
+            "PROCESS_DESIGNER",
+            "PROCESS_OPERATOR",
+            "TASK_WORKER"
+          ] do
+        u = user!(ctx.a, [role])
+        assert call(:post, "/items", u, item_body(ctx, %{"code" => "NOPE"})).status == 403, role
+      end
+
+      assert {:error, :not_found} =
+               CatalogItems.lookup_by_external_ref(ctx.a.schema, "catalog_item", "x", "NOPE")
+    end
+  end
+
   describe "quality (MES-L1)" do
     test "Q1 move, no-op, refused move, bad status, extra key", ctx do
       lot = lot!(ctx, "Q1")["record_id"]

@@ -109,6 +109,8 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   @hr_signers "lib/letflow/modules/hr/signers.ex"
   # REQ-664: the catalog lot writers (create/update/retire) write under the catalog_items Owner.
   @catalog_lots "lib/letflow/modules/catalog_items/lots.ex"
+  # REQ-962: the catalog item writer (create_item) writes under the catalog_items Owner.
+  @catalog_items "lib/letflow/modules/catalog_items/items.ex"
   # REQ-663: the code writers write under the codes Owner.
   @codes_import "lib/letflow/modules/codes/import.ex"
   @codes_writes "lib/letflow/modules/codes/writes.ex"
@@ -165,6 +167,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                        @assets_counts,
                        @assets_currency_migration,
                        @assets_documents,
+                       @catalog_items,
                        @catalog_lots,
                        @codes_import,
                        @codes_writes
@@ -796,6 +799,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                  @assets_currency_migration,
                  @assets_documents,
                  @catalog_import,
+                 @catalog_items,
                  @catalog_lots,
                  @codes_import,
                  @codes_writes
