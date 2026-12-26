@@ -84,7 +84,7 @@ export const docEn: Record<string, string> = {
   'stock.doc.field.receivedOnReal': 'Real receipt date',
   'stock.doc.side.from': 'From',
   'stock.doc.side.to': 'To',
-  'stock.doc.error.sides_equal': 'The From and To sides are the same. Change the org unit, the location or the responsible.',
+  'stock.doc.error.sides_equal': 'The From and To sides are the same. Change the department, the location or the responsible.',
   'stock.doc.state.draft': 'Draft',
   'stock.doc.state.issued': 'Issued',
   'stock.doc.state.posted': 'Posted',
@@ -168,17 +168,17 @@ export const docEn: Record<string, string> = {
   'stock.doc.searchNone': 'Nothing found',
   'stock.doc.pick': 'Choose',
   'stock.doc.pickNone': 'None',
-  'stock.doc.orgUnitFixed': 'The org unit of a draft cannot change.',
-  'stock.doc.default.orgUnit': 'Choose the org unit.',
-  'stock.doc.default.noOrgUnit': 'There is no active org unit to choose.',
+  'stock.doc.orgUnitFixed': 'The department of a draft cannot change.',
+  'stock.doc.default.orgUnit': 'Choose the department.',
+  'stock.doc.default.noOrgUnit': 'There is no active department to choose.',
   'stock.doc.default.location': 'Choose the location.',
   'stock.doc.default.notLinked': 'Your account is not linked to an employee: choose one.',
   'stock.doc.default.responsible': 'Choose the responsible.',
   'stock.doc.default.listError': 'The list could not be read: {error}',
-  // REQ-959: the empty state of a picker of the document form (the org unit, the place, the responsible):
+  // REQ-959: the empty state of a picker of the document form (the department, the place, the responsible):
   // what is missing, why the document needs it and the link to the screen that creates it.
-  'stock.doc.picker.orgUnitReason': 'A stock document names the org unit it moves in.',
-  'stock.doc.picker.createOrgUnit': 'Create an org unit',
+  'stock.doc.picker.orgUnitReason': 'A stock document names the department it moves in.',
+  'stock.doc.picker.createOrgUnit': 'Create a department',
   'stock.doc.picker.noPlace': 'There is no active place to choose.',
   'stock.doc.picker.noPlaceReason': 'A stock document names the place the goods move in.',
   'stock.doc.picker.createPlace': 'Create a place',
@@ -206,7 +206,7 @@ export const docEn: Record<string, string> = {
   'stock.doc.error.price_invalid': 'The price or value must be a decimal number.',
   'stock.doc.error.reason_invalid': 'The reason is not valid.',
   'stock.doc.error.document_not_draft': 'The document is no longer a draft. Reload it.',
-  'stock.doc.error.not_linked': 'A chosen record is not linked to the org unit.',
+  'stock.doc.error.not_linked': 'A chosen record is not linked to the department.',
   'stock.doc.error.employee_not_active': 'The employee is not active.',
   'stock.doc.error.counterparty_not_active': 'The counterparty is not active.',
   'stock.doc.error.unit_not_valid': 'The unit must be the item\'s base unit.',
@@ -405,7 +405,7 @@ export const docRu: Record<string, string> = {
   'stock.doc.default.notLinked': 'Ваша учётная запись не связана с сотрудником: выберите сотрудника.',
   'stock.doc.default.responsible': 'Выберите ответственного.',
   'stock.doc.default.listError': 'Не удалось прочитать список: {error}',
-  // REQ-959: the empty state of a picker of the document form (the org unit, the place, the responsible).
+  // REQ-959: the empty state of a picker of the document form (the department, the place, the responsible).
   'stock.doc.picker.orgUnitReason': 'Складской документ указывает подразделение, в котором он движется.',
   'stock.doc.picker.createOrgUnit': 'Создать подразделение',
   'stock.doc.picker.noPlace': 'Нет действующего места хранения.',
@@ -634,7 +634,7 @@ export const docKk: Record<string, string> = {
   'stock.doc.default.notLinked': 'Тіркелгіңіз қызметкермен байланыстырылмаған: қызметкерді таңдаңыз.',
   'stock.doc.default.responsible': 'Жауапты адамды таңдаңыз.',
   'stock.doc.default.listError': 'Тізімді оқу мүмкін болмады: {error}',
-  // REQ-959: the empty state of a picker of the document form (the org unit, the place, the responsible).
+  // REQ-959: the empty state of a picker of the document form (the department, the place, the responsible).
   'stock.doc.picker.orgUnitReason': 'Қойма құжаты өзгерген бөлімшені көрсетеді.',
   'stock.doc.picker.createOrgUnit': 'Бөлімше құру',
   'stock.doc.picker.noPlace': 'Таңдайтын белсенді орын жоқ.',

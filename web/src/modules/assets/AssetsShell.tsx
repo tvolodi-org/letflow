@@ -47,7 +47,7 @@ export interface AssetRows {
   queries: QueryLike[]
 }
 
-/** The cards matching the server-side filters (kind, org unit, retired) and the search text. No search: pages of
+/** The cards matching the server-side filters (kind, department, retired) and the search text. No search: pages of
  *  100 with "Load more". A search term: one server-side search (number and name), first page of each (T-1793).
  *  A filter change keeps the old rows on screen until the new ones arrive. */
 export function useAssetRows(filters: CardFilters, search = ''): AssetRows {
@@ -103,7 +103,7 @@ export function useAssetRows(filters: CardFilters, search = ''): AssetRows {
   }
 }
 
-/** All org units (retired ones too, so a card of a retired unit still shows the unit's name). */
+/** All departments (retired ones too, so a card of a retired unit still shows the unit's name). */
 export function useOrgUnitRows(): UseQueryResult<EntityRecord[]> {
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''

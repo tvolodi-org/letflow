@@ -143,7 +143,7 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     documentHeading: 'Document', documentUnavailable: 'Document not available', noDocument: 'This task has no document', openDocument: 'Open in the documents list', linesHeading: 'Lines',
     colItem: 'Item', colUnit: 'Unit', colLot: 'Lot', colQuantity: 'Quantity',
     definition: 'Process', correlation: 'Correlation key', created: 'Created', number: 'Number', kind: 'Kind', state: 'State', states: { draft: 'Draft', issued: 'Issued', posted: 'Posted', reversed: 'Reversed', cancelled: 'Cancelled' },
-    orgUnit: 'Org unit', location: 'Location', from: 'From', to: 'To', totalQuantity: 'Total quantity', responsible: 'Material responsible', totalLines: 'Lines', fromTo: 'From {from} to {to}', note: 'Note', plannedPeriod: 'Planned period',
+    orgUnit: 'Department', location: 'Location', from: 'From', to: 'To', totalQuantity: 'Total quantity', responsible: 'Material responsible', totalLines: 'Lines', fromTo: 'From {from} to {to}', note: 'Note', plannedPeriod: 'Planned period',
     taskForm: 'Task form', reviewedOne: 'Reviewed document: ', reviewedMany: 'Reviewed documents: ',
     sod: {
       approve: 'A different person must approve this document.',

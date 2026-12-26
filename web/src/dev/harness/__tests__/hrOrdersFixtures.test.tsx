@@ -136,7 +136,7 @@ describe('the harness screens of the transfer order', () => {
 
   it('the pickers of the transfer show the load error with its retry when the org structure cannot be read', async () => {
     renderHarness('hr-order-transfer-units-unavailable')
-    const banner = await screen.findByText('The units of the company could not be read.', undefined, WAIT)
+    const banner = await screen.findByText('The departments of the company could not be read.', undefined, WAIT)
     expect(banner.closest('[role="alert"]')).toBeTruthy()
     // the banner of the units and the banner of the positions, each with its own retry
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBe(2), WAIT)

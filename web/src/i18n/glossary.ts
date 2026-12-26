@@ -59,6 +59,7 @@ export type GlossaryKey =
   | 'admin.typeKey'
   | 'admin.moduleId'
   | 'admin.reasonOptional'
+  | 'org.unit'
 
 /** The words of the glossary, one row per term and one language per cell. */
 export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
@@ -125,6 +126,9 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   // The optional reason of a write (T-5192): the install form of a module, the deactivate dialog of
   // a user and the maintenance plan all ask for it with the same words.
   'admin.reasonOptional': { en: 'Reason (optional)', ru: 'Причина (необязательно)', kk: 'Себебі (міндетті емес)' },
+  // The unit of the company structure (T-5127, `org_unit`): one word per language on every screen. The unit
+  // of measure is another term and keeps its own words ("Ед. изм.", "Өлшем бірлігі").
+  'org.unit': { en: 'department', ru: 'подразделение', kk: 'бөлімше' },
 }
 
 /** The words of the glossary in the current UI language (the pattern of `useUiMessages`). */

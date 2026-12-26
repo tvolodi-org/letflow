@@ -193,7 +193,7 @@ function fillGoodForm(kind = 'fixed_term', endDate: string | null = '2027-01-15'
   if (kind === 'fixed_term' && endDate !== null) {
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: endDate } })
   }
-  fireEvent.change(select('Org unit'), { target: { value: 'u-1' } })
+  fireEvent.change(select('Department'), { target: { value: 'u-1' } })
   fireEvent.change(select('Position'), { target: { value: 'p-1' } })
   fireEvent.change(input('hr-contract-salary'), { target: { value: '150000' } })
   fireEvent.change(input('hr-contract-probation-reason'), { target: { value: 'No probation for the new hire' } })

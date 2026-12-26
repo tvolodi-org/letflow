@@ -57,7 +57,7 @@ afterEach(() => {
 })
 
 describe('P1 list and states', () => {
-  it('shows the active cards with number, name, kind, org unit name and a status pill', async () => {
+  it('shows the active cards with number, name, kind, department name and a status pill', async () => {
     fakeServer(clientMock, DATA)
     renderAssets(PATH)
     expect(await screen.findByText('FA-1')).toBeInTheDocument()
@@ -101,7 +101,7 @@ describe('P1 list and states', () => {
 })
 
 describe('P2 filters', () => {
-  it('sends kind and org unit as server filters, drops the active filter with Show retired, clears', async () => {
+  it('sends kind and department as server filters, drops the active filter with Show retired, clears', async () => {
     fakeServer(clientMock, DATA)
     renderAssets(PATH)
     await screen.findByText('FA-1')

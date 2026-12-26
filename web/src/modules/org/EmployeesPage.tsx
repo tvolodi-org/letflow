@@ -1,4 +1,4 @@
-/** EmployeesPage — GH 3608 / REQ-670, style S2. Employees of the org units: the list (optionally of one unit) on the
+/** EmployeesPage — GH 3608 / REQ-670, style S2. Employees of the departments: the list (optionally of one unit) on the
  *  left, the record in the detail panel on the right (create, edit name and user link, retire); the transfer to a unit
  *  and position is a short single-answer dialog. The user picker reads the tenant's users; without UsersManage that call
  *  is refused and the picker degrades to a note. Styling only: the writes and their rules are unchanged. */
@@ -76,7 +76,7 @@ function EmployeesInner() {
   const toast = useToast()
   const canWrite = useAccess().can(ORG_EMPLOYEES_WRITE)
   // REQ-959: the empty pickers link to the screen that creates the missing record, and only for a
-  // person who may create it: an org unit (OrgStructureWrite), a position (OrgEmployeesWrite) and
+  // person who may create it: a department (OrgStructureWrite), a position (OrgEmployeesWrite) and
   // a user account (UsersGroupsRolesManage).
   const canCreateUnit = useAccess().can(ORG_STRUCTURE_WRITE)
   const canReadUsers = useAccess().can(P.UsersGroupsRolesManage)
@@ -351,7 +351,7 @@ function EmployeeForm(props: {
   /** The query the positions come from: its state decides whether the empty state is drawn. */
   positionsList: UseQueryResult<EntityRecord[]>
   presetUnit: string
-  /** The person may create an org unit: the empty picker links to the screen that creates it. */
+  /** The person may create a department: the empty picker links to the screen that creates it. */
   canCreateUnit: boolean
   /** The person may create a position: the empty picker links to the screen that creates it. */
   canCreatePosition: boolean
@@ -383,16 +383,16 @@ function EmployeeForm(props: {
     if (form.user_id !== '' && !found.some((o) => o.value === form.user_id)) found.unshift({ value: form.user_id, label: form.user_id })
     return found
   })()
-  // REQ-959: an employee needs an org unit. While it is missing the Save is blocked, and the field
+  // REQ-959: an employee needs a department. While it is missing the Save is blocked, and the field
   // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
   // The position and the user account are optional: they block nothing.
   const unitOptionsOf = unitOptions(props.units.filter(isActive))
-  // The org unit the form holds: one the picker can offer. The filter may name a retired unit, and a
+  // The department the form holds: one the picker can offer. The filter may name a retired unit, and a
   // retired unit is not among the options: the picker shows the placeholder, so nothing is chosen.
   const unitAvailable = unitOptionsOf.some((o) => o.value === form.org_unit_id)
   const unitListReady = !props.unitsList.isPending && props.unitsList.error === null
   const chosenUnit = unitAvailable ? form.org_unit_id : ''
-  // The Save is blocked while no live org unit is held. A unit that the list has not answered yet is
+  // The Save is blocked while no live department is held. A unit that the list has not answered yet is
   // kept: the preset may be a live one, so it is not dropped before the list is ready.
   const missingUnit = isNew && !props.readOnly && (form.org_unit_id === '' || (unitListReady && !unitAvailable))
   const positionOptions = positionsOfUnit(props.positions, chosenUnit).map(positionOption)

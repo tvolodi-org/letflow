@@ -28,14 +28,14 @@ const en: Topics = {
   },
   balances: {
     title: 'Help: stock balances',
-    purpose: 'How much of each item lies at each org unit, location, responsible employee and lot now. Information only; nothing is changed here.',
+    purpose: 'How much of each item lies at each department, location, responsible employee and lot now. Information only; nothing is changed here.',
     tasks: [
-      'Use the filters to find an item, org unit, location or lot.',
+      'Use the filters to find an item, department, location or lot.',
       'Pick "Show the history of this balance" on a row to see the movements behind it.',
       'Choose an earlier date to see the balances as they were then; export the table to Excel if needed.',
     ],
     refusals: [
-      { title: 'A balance you expect is missing', body: 'You see only the org units you have access to. Ask the administrator if you need another unit.' },
+      { title: 'A balance you expect is missing', body: 'You see only the departments you have access to. Ask the administrator if you need another unit.' },
       { title: 'This view is not available to you', body: 'Your access does not include this view. Ask the administrator.' },
       { title: 'The date cannot be in the future', body: 'Balances are shown as of today or an earlier date.' },
     ],
@@ -44,12 +44,12 @@ const en: Topics = {
     title: 'Help: stock movements',
     purpose: 'The journal of all posted stock changes, one row per entry. It shows what moved, where, when and with which document.',
     tasks: [
-      'Narrow the journal with the filters: item, org unit, location, period.',
+      'Narrow the journal with the filters: item, department, location, period.',
       'Pick a row to see its details and the document behind it.',
       'Remove a filter chip, or press "Clear filters", to see the whole journal.',
     ],
     refusals: [
-      { title: 'A movement you expect is missing', body: 'You see only the movements of org units you may see. Ask the administrator if you need another unit.' },
+      { title: 'A movement you expect is missing', body: 'You see only the movements of departments you may see. Ask the administrator if you need another unit.' },
       { title: 'A reversed document shows two rows', body: 'A reversal is a new entry that cancels the first one. Both stay in the journal.' },
       { title: 'This view is not available to you', body: 'Your access does not include this view. Ask the administrator.' },
     ],

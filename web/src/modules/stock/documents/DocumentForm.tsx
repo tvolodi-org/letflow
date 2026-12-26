@@ -106,7 +106,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
     if (respTouched.current || respDefault === null || isOpening(form.kind) || respValue !== '') return
     setForm((f) => (isTwoSide(f.kind) ? { ...f, from: { ...f.from, responsibleId: respDefault } } : { ...f, responsibleId: respDefault }))
   }, [respDefault, form.kind, respValue])
-  // T-3577 (replaces the "exactly one" rule of T-3533): the org unit is the last used one, else the first active one, on
+  // T-3577 (replaces the "exactly one" rule of T-3533): the department is the last used one, else the first active one, on
   // both sides of a two-side kind, once and never over a choice of the user. A saved draft is left as it is.
   const orgTouched = useRef(doc !== undefined)
   const orgDefault = listed(orgUnits, last.orgUnitId) ?? orgUnits[0]?.value ?? null
@@ -141,7 +141,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
     const eventDay = p.eventTime?.slice(0, 10)
     setForm((f) => ({ ...f, ...p, ...(eventDay && f.kind === 'receipt' && !receivedTouched.current ? { receivedOn: eventDay } : {}) }))
   }
-  // Hand over (REQ-723, owner may change at GATE B): the To org unit and location start as the From ones until To is touched.
+  // Hand over (REQ-723, owner may change at GATE B): the To department and location start as the From ones until To is touched.
   const patchSide = (side: 'from' | 'to', p: Partial<SideForm>) =>
     setForm((f) => {
       if (side === 'from' && p.responsibleId !== undefined) respTouched.current = true

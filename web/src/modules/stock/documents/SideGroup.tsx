@@ -1,4 +1,4 @@
-/** SideGroup — GH 3853 / REQ-723. One side (From or To) of a transfer, hand over or return: org unit, location and
+/** SideGroup — GH 3853 / REQ-723. One side (From or To) of a transfer, hand over or return: department, location and
  *  responsible in a labelled group. A refusal that names the whole side (not_linked, employee_not_active) shows under
  *  the legend. The option lists come from the form, which loads each picker once for both groups. */
 import { useIntl } from 'react-intl'
@@ -24,7 +24,7 @@ export interface SideGroupProps {
   orgUnits: SelectOption[]
   locations: SelectOption[]
   employees: SelectOption[]
-  /** Edit mode: this side's org unit is the document's org unit and cannot change. */
+  /** Edit mode: this side's department is the document's department and cannot change. */
   orgUnitFixed?: boolean
   /** T-3577: why a field is empty (or why its list could not be read). */
   hints?: Partial<Record<keyof SideForm, string>>

@@ -1,6 +1,6 @@
 /** AssetCardsPage — T-1333 / C13. The asset card list on the left, the chosen card on the right (ListDetail; owner
  *  rule 2026-11-03: viewing and editing one record happens in the detail panel, not in a modal). Filters: kind and
- *  org unit go to the server, the text search runs on the server (number and name), the list is paged, "Show retired" lifts the active filter.
+ *  department go to the server, the text search runs on the server (number and name), the list is paged, "Show retired" lifts the active filter.
  *  Create and edit use the panel; retire is a short single-answer action, so it is a ConfirmDialog. A retired card
  *  is read-only. There is no "responsible" filter: the card holds no responsible person (the register does, C14). */
 import { useMemo, useState } from 'react'
@@ -210,7 +210,7 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
       label: t('assets.col.name'),
       sortable: true,
       sortValue: (c) => textOf(c, 'name'),
-      // kind and org unit sit under the name: five columns do not fit the list column
+      // kind and department sit under the name: five columns do not fit the list column
       render: (c) => (
         <>
           <div className="lf-card-name">

@@ -85,6 +85,7 @@ the short allowlist of that test with a reason — a loanword that is written th
 | admin.typeKey | Type key | Ключ типа | Тип түіні |
 | admin.moduleId | Module id | Идентификатор модуля | Модуль идентификаторы |
 | admin.reasonOptional | Reason (optional) | Причина (необязательно) | Себебі (міндетті емес) |
+| org.unit | department | подразделение | бөлімше |
 
 ## How a screen uses a word
 

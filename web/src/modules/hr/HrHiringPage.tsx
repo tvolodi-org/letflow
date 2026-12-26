@@ -129,7 +129,7 @@ function DeductionsStep({
   )
 }
 
-/** The text of a field of a record of another module (the org unit and the position). */
+/** The text of a field of a record of another module (the department and the position). */
 function textOf(record: EntityRecord, key: string): string {
   const value = record.field_values[key]
   return typeof value === 'string' ? value : ''
@@ -221,7 +221,7 @@ function ApplicationForm({
   const [personnelError, setPersonnelError] = useState<string | null>(null)
   const [sameName, setSameName] = useState(false)
 
-  /** The org units and the positions of the company: the card of the candidate belongs to a unit. */
+  /** The departments and the positions of the company: the card of the candidate belongs to a unit. */
   const refs = useQuery({
     queryKey: keys.orgRefs(),
     queryFn: async () => {

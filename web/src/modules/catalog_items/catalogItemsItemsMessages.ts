@@ -65,7 +65,7 @@ const en: Record<string, string> = {
   'catalog_items.items.related.error': 'The stock could not be loaded.',
   'catalog_items.items.related.loading': 'Loading stock',
   'catalog_items.items.rel.location': 'Location',
-  'catalog_items.items.rel.orgUnit': 'Org unit',
+  'catalog_items.items.rel.orgUnit': 'Department',
   'catalog_items.items.rel.lot': 'Lot',
   'catalog_items.items.rel.quantity': 'Quantity',
   'catalog_items.items.history.empty': 'No stock movements yet.',

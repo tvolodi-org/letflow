@@ -50,7 +50,7 @@ const PATH = '/admin/assets/cards'
 const balanceCalls = () => clientMock.get.mock.calls.filter(([p]) => String(p).endsWith('/balances'))
 
 describe('card holder section', () => {
-  it('W3 reads the balance rows of the card and shows org unit, location, responsible and user as names', async () => {
+  it('W3 reads the balance rows of the card and shows department, location, responsible and user as names', async () => {
     fakeServer(clientMock, DATA)
     clientMock.get.mockResolvedValue({ rows: [ROW], next_cursor: null })
     renderAssets(PATH, withRead)

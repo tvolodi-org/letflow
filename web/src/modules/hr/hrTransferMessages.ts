@@ -9,20 +9,20 @@
  *  native check. */
 const en: Record<string, string> = {
   'hr.transfer.section': 'Transfer',
-  'hr.transfer.field.newUnit': 'New unit',
+  'hr.transfer.field.newUnit': 'New department',
   'hr.transfer.field.newPosition': 'New position',
   'hr.transfer.field.fromDate': 'The date the move begins',
-  'hr.transfer.chooseUnit': 'Choose a unit',
+  'hr.transfer.chooseUnit': 'Choose a department',
   'hr.transfer.noPosition': 'No position',
-  'hr.transfer.unitsUnavailable': 'The units of the company could not be read.',
+  'hr.transfer.unitsUnavailable': 'The departments of the company could not be read.',
   'hr.transfer.positionsUnavailable': 'The positions of the company could not be read.',
-  'hr.transfer.unitsTruncated': 'The list of the units is cut: it shows a part of the units of the company.',
+  'hr.transfer.unitsTruncated': 'The list of the departments is cut: it shows a part of the departments of the company.',
   'hr.transfer.positionsTruncated':
     'The list of the positions is cut: it shows a part of the positions of the company.',
   'hr.transfer.dateRequired': 'Write the date the move begins.',
-  'hr.order.refusal.unit_inactive': 'That unit is retired.',
+  'hr.order.refusal.unit_inactive': 'That department is retired.',
   'hr.order.refusal.position_inactive': 'That position is retired.',
-  'hr.order.refusal.position_not_in_unit': 'That position belongs to another unit.',
+  'hr.order.refusal.position_not_in_unit': 'That position belongs to another department.',
   'hr.order.refusal.transfer_no_change':
     'The transfer changes nothing: the employee is already in that unit and in that position.',
 }
@@ -48,22 +48,22 @@ const ru: Record<string, string> = {
 
 const kk: Record<string, string> = {
   'hr.transfer.section': 'Ауыстыру',
-  'hr.transfer.field.newUnit': 'Жаңа бөлім',
+  'hr.transfer.field.newUnit': 'Жаңа бөлімше',
   'hr.transfer.field.newPosition': 'Жаңа лауазым',
   'hr.transfer.field.fromDate': 'Ауыстырудың басталу күні',
-  'hr.transfer.chooseUnit': 'Бөлім таңдаңыз',
+  'hr.transfer.chooseUnit': 'Бөлімше таңдаңыз',
   'hr.transfer.noPosition': 'Лауазымсыз',
-  'hr.transfer.unitsUnavailable': 'Компанияның бөлімдерін оқу мүмкін болмады.',
+  'hr.transfer.unitsUnavailable': 'Компанияның бөлімшелерін оқу мүмкін болмады.',
   'hr.transfer.positionsUnavailable': 'Компанияның лауазымдарын оқу мүмкін болмады.',
-  'hr.transfer.unitsTruncated': 'Бөлімдер тізімі қысқартылған: компанияның бөлімдерінің бір бөлігі көрсетілген.',
+  'hr.transfer.unitsTruncated': 'Бөлімшелер тізімі қысқартылған: компанияның бөлімшелерінің бір бөлігі көрсетілген.',
   'hr.transfer.positionsTruncated':
     'Лауазымдар тізімі қысқартылған: компанияның лауазымдарының бір бөлігі көрсетілген.',
   'hr.transfer.dateRequired': 'Ауыстырудың басталу күнін жазыңыз.',
-  'hr.order.refusal.unit_inactive': 'Бұл бөлім таратылған.',
+  'hr.order.refusal.unit_inactive': 'Бұл бөлімше таратылған.',
   'hr.order.refusal.position_inactive': 'Бұл лауазым таратылған.',
-  'hr.order.refusal.position_not_in_unit': 'Бұл лауазым басқа бөлімге жатады.',
+  'hr.order.refusal.position_not_in_unit': 'Бұл лауазым басқа бөлімшеге жатады.',
   'hr.order.refusal.transfer_no_change':
-    'Ауыстыру ештеңе өзгертпейді: қызметкер осы бөлімде осы лауазымда тұр.',
+    'Ауыстыру ештеңе өзгертпейді: қызметкер осы бөлімшеде осы лауазымда тұр.',
 }
 
 export const hrTransferMessages = { en, ru, kk }
