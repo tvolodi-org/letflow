@@ -99,7 +99,7 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   'status.error': { en: 'ERROR', ru: 'Ошибка', kk: 'Қате' },
   'status.pending': { en: 'PENDING', ru: 'Ожидает', kk: 'Күтілуде' },
   // The three words of the certificate check page (T-5195): other catalogues already carry them
-  // with these translations (the CANDIDATE role, the exam field, the exam result column).
+  // with these translations (the candidate term, the exam field, the exam result column).
   'common.candidate': { en: 'Candidate', ru: 'Кандидат', kk: 'Үміткер' },
   'common.exam': { en: 'Exam', ru: 'Экзамен', kk: 'Емтихан' },
   'common.score': { en: 'Score', ru: 'Результат', kk: 'Нәтиже' },
