@@ -536,6 +536,7 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
 
     conn = print(ctx, card, o)
     assert conn.status == 200, conn.resp_body
+
     # the requisites carry the word "№" of the identity document: the number of the contract is "№" and a digit
     refute docx_text(conn.resp_body) =~ ~r/№\s*\d/u
   end
