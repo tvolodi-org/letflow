@@ -824,7 +824,7 @@ The administrator reads and changes the negative-balance switch of each ledger r
 
 ## BP-TENANT-ADMIN-23 -- Read the audit log
 
-The administrator or auditor reads who did what in the company: a filtered, cursor-paged list from the hash-chained audit table, with before and after state where captured.
+The administrator or auditor reads who did what in the company: a filtered, cursor-paged list from the hash-chained audit table, with before and after state where captured. The range of the filter is typed in the shared date field, in the format of the language of the screen (DD-MM-YYYY in ru and kk, YYYY-MM-DD in en), and the screen asks the server for the two instants of the picked days.
 
 **Actors and their permissions.**
 

@@ -13,14 +13,14 @@ const UI: Record<string, Triple> = {
   'audit.filter.type': ['Object type', 'Тип объекта', 'Объект түрі'],
   'audit.filter.anyType': ['Any object', 'Любой объект', 'Кез келген объект'],
   'audit.filter.objectId': ['Object id', 'Id объекта', 'Объект id'],
-  'audit.filter.from': ['From (ISO8601)', 'С (ISO8601)', 'Бастап (ISO8601)'],
-  'audit.filter.to': ['To (ISO8601)', 'По (ISO8601)', 'Дейін (ISO8601)'],
-  'audit.filter.pageSize': ['{n} / page', '{n} на странице', 'Бетте {n}'],
-  'audit.filter.invalid': [
-    'Please enter valid ISO8601 date filters and ensure from ≤ to.',
-    'Введите корректные даты ISO8601; «с» не должно быть позже «по».',
-    'ISO8601 күндерін дұрыс енгізіңіз; «бастап» «дейін» мәнінен кеш болмауы керек.',
+  'audit.filter.fromLabel': ['From date', 'С даты', 'Басталу күні'],
+  'audit.filter.toLabel': ['To date', 'По дату', 'Аяқталу күні'],
+  'audit.filter.rangeError': [
+    'To date is before From date',
+    'Дата «по» раньше даты «с»',
+    'Аяқталу күні басталу күнінен ерте',
   ],
+  'audit.filter.pageSize': ['{n} / page', '{n} на странице', 'Бетте {n}'],
   'audit.empty': [
     'No audit entries matched the selected filters.',
     'Нет записей аудита по выбранным фильтрам.',

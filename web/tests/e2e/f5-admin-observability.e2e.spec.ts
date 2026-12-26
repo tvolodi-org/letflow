@@ -178,12 +178,13 @@ test.describe('F5 admin observability UI (ADM-UI-09..11)', () => {
       await expect(page.getByRole('heading', { name: 'Audit Log' })).toBeVisible({ timeout: 10_000 })
 
       // Validate time-range filter semantics without forcing a backend error path.
-      await page.getByPlaceholder('From (ISO8601)').fill('2026-05-31T12:00:00Z')
-      await page.getByPlaceholder('To (ISO8601)').fill('2026-05-30T12:00:00Z')
-      await expect(page.getByText('Please enter valid ISO8601 date filters and ensure from ≤ to.')).toBeVisible({ timeout: 10_000 })
-      await page.getByPlaceholder('From (ISO8601)').fill('')
-      await page.getByPlaceholder('To (ISO8601)').fill('')
-      await expect(page.getByText('Please enter valid ISO8601 date filters and ensure from ≤ to.')).toHaveCount(0)
+      // T-5120: the range is typed in the shared date field, so the fields carry days, not ISO instants.
+      await page.getByRole('combobox', { name: 'From date' }).fill('2026-05-31')
+      await page.getByRole('combobox', { name: 'To date' }).fill('2026-05-30')
+      await expect(page.getByText('To date is before From date')).toBeVisible({ timeout: 10_000 })
+      await page.getByRole('combobox', { name: 'From date' }).fill('')
+      await page.getByRole('combobox', { name: 'To date' }).fill('')
+      await expect(page.getByText('To date is before From date')).toHaveCount(0)
 
       const firstRow = page.locator('tbody tr').first()
       await expect(firstRow).toBeVisible({ timeout: 15_000 })

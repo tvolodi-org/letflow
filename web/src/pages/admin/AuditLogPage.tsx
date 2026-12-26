@@ -1,13 +1,17 @@
 import { Fragment, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Navigate } from 'react-router-dom'
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, keepPreviousData, type UseQueryResult } from '@tanstack/react-query'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { usersApi } from '@/api/identity'
 import { AuditIntlProvider } from '@/i18n/AuditIntlProvider'
 import { auditApi, type AuditEntry, type AuditLogFilters } from '@/api/audit'
 import type { CursorPage } from '@/types/api'
 import { JsonDiffView } from '@/components/ui/JsonDiffView'
+import { DateField } from '@/components/ui/DateField'
+import { Field } from '@/components/ui/Field'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Select } from '@/components/ui/Select'
 import { P, useAccess, AccessPending } from '@/auth/access'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Button } from '@/components/ui/Button'
@@ -15,6 +19,9 @@ import { PaginationControls } from '@/components/ui/PaginationControls'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
 import { formatDateTime } from '@/i18n/format'
+import { useGlossary } from '@/i18n/glossary'
+import { useTenantSettings } from '@/hooks/useTenantSettings'
+import { auditFromInstant, auditToInstant, auditZone } from './auditRange'
 
 // NOTE: this table keeps native <table> markup rather than DataTable
 // (REQ-274) because each row supports an inline expand-to-diff affordance
@@ -25,10 +32,9 @@ import { formatDateTime } from '@/i18n/format'
 // is unknown, so hasNextPage drives the Next button per PaginationControls'
 // own documented cursor-pagination case).
 
-function isValidIsoDate(value?: string): boolean {
-  if (!value) return true
-  return !Number.isNaN(Date.parse(value))
-}
+// The range of the filter is two DAYS (the shared date field gives the day in the UI language's format);
+// the server wants instants, so the screen turns the days into the instants of the tenant time zone
+// (`auditRange.ts`).
 
 function isFilterRangeValid(from?: string, to?: string): boolean {
   if (!from || !to) return true
@@ -48,8 +54,6 @@ const OBJECT_TYPES = [
   'document', 'ledger_entry', 'user', 'group', 'group_member', 'role_binding', 'token', 'task', 'instance', 'definition',
 ] as const
 
-const inputStyle = { padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' } as const
-
 export default function AuditLogPage() {
   return (
     <AuditIntlProvider>
@@ -63,6 +67,7 @@ function AuditLogPageInner() {
   const adminKeys = useTenantScopedQueryKeys().admin
   const access = useAccess()
   const isAllowed = access.can(P.AuditRead)
+  const glossary = useGlossary()
 
   const [actor, setActor] = useState('')
   const [resourceType, setResourceType] = useState('')
@@ -71,26 +76,47 @@ function AuditLogPageInner() {
   const [exportState, setExportState] = useState<'idle' | 'truncated' | 'failed'>('idle')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  /** What the two fields say about their text: a day that is not typed yet (the field shows the reason). */
+  const [fromProblem, setFromProblem] = useState<string | null>(null)
+  const [toProblem, setToProblem] = useState<string | null>(null)
+  /** The last day each field held that WAS a day: the list is filtered by it while a day is being typed, so
+   *  the page it shows is the last good one and not an older one. */
+  const [fromDay, setFromDay] = useState('')
+  const [toDay, setToDay] = useState('')
   const [cursorStack, setCursorStack] = useState<string[]>([])
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({})
   const [pageSize, setPageSize] = useState<number>(25)
+
+  // The zone the days of the filter are placed in: the tenant's own, the platform's default when the tenant
+  // has set none (the same default the server makes).
+  const zone = auditZone(useTenantSettings().data?.timezone)
+
+  // The day the list is filtered by: while a day is being typed, the last day that WAS one (the field holds
+  // '' for a text that is not a day yet, and the list keeps the page it has).
+  const fromBound = fromProblem ? fromDay : from
+  const toBound = toProblem ? toDay : to
 
   const cursor = cursorStack[cursorStack.length - 1]
   const filters = useMemo<AuditLogFilters>(() => ({
     actor: actor || undefined,
     resource_type: resourceType || undefined,
     resource_id: resourceId.trim() || undefined,
-    from: from || undefined,
-    to: to || undefined,
+    // The server reads the bounds as instants: the day the person picked is the day of the tenant zone.
+    from: fromBound === '' ? undefined : (auditFromInstant(fromBound, zone) ?? undefined),
+    to: toBound === '' ? undefined : (auditToInstant(toBound, zone) ?? undefined),
     cursor,
     page_size: pageSize,
-  }), [actor, resourceType, resourceId, from, to, cursor, pageSize])
+  }), [actor, resourceType, resourceId, fromBound, toBound, zone, cursor, pageSize])
 
-  const validFilters = isValidIsoDate(from) && isValidIsoDate(to) && isFilterRangeValid(from, to)
+  // A half-typed day is not a day: the field says so itself and the list keeps the page it has. A range that
+  // runs backwards is refused on the To field. Nothing is asked of the server while either holds.
+  const rangeOk = isFilterRangeValid(from, to)
+  const validFilters = fromProblem === null && toProblem === null && rangeOk
   const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     queryKey: adminKeys.audit(filters),
     queryFn: () => auditApi.list(filters),
     enabled: validFilters,
+    placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   })
 
@@ -156,64 +182,62 @@ function AuditLogPageInner() {
         <div role="alert" style={{ marginBottom: '1rem', color: 'var(--danger)' }}>{intl.formatMessage({ id: 'audit.export.failed' })}</div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '.65rem', marginBottom: '1rem' }}>
-        <select
-          aria-label={intl.formatMessage({ id: 'audit.filter.user' })}
-          value={actor}
-          onChange={(e) => { setActor(e.target.value); setCursorStack([]) }}
-          style={inputStyle}
-        >
-          <option value="">{intl.formatMessage({ id: 'audit.filter.anyUser' })}</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>{u.display_name || u.username}</option>
-          ))}
-        </select>
-        <select
-          aria-label={intl.formatMessage({ id: 'audit.filter.type' })}
-          value={resourceType}
-          onChange={(e) => { setResourceType(e.target.value); setCursorStack([]) }}
-          style={inputStyle}
-        >
-          <option value="">{intl.formatMessage({ id: 'audit.filter.anyType' })}</option>
-          {OBJECT_TYPES.map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
-        <input
-          value={resourceId}
-          onChange={(e) => { setResourceId(e.target.value); setCursorStack([]) }}
-          placeholder={intl.formatMessage({ id: 'audit.filter.objectId' })}
-          aria-label={intl.formatMessage({ id: 'audit.filter.objectId' })}
-          style={inputStyle}
-        />
-        <input
-          value={from}
-          onChange={(e) => { setFrom(e.target.value); setCursorStack([]) }}
-          placeholder={intl.formatMessage({ id: 'audit.filter.from' })}
-          style={inputStyle}
-        />
-        <input
-          value={to}
-          onChange={(e) => { setTo(e.target.value); setCursorStack([]) }}
-          placeholder={intl.formatMessage({ id: 'audit.filter.to' })}
-          style={inputStyle}
-        />
-        <select
-          value={pageSize}
-          onChange={(e) => { setPageSize(Number(e.target.value)); setCursorStack([]) }}
-          style={inputStyle}
-        >
-          {[25, 50, 100].map((n) => (
-            <option key={n} value={n}>{intl.formatMessage({ id: 'audit.filter.pageSize' }, { n })}</option>
-          ))}
-        </select>
+      {/* The filters of the log stand in the shared toolbar: every one of them is a shared control with a
+          visible label, so the controls of the row share their top edge and stand at one height (the rule of
+          the shared filter bar, T-5111). The range of the log is two DAYS, typed in the shared date field: the
+          person writes the day in the format of the UI language (DD-MM-YYYY in ru and kk), not an ISO instant
+          from memory (GUI audit F15). The field gives the day back as ISO and says by itself what is wrong
+          with a half-typed one. */}
+      <div className="audit-filters" style={{ marginBottom: '1rem' }}>
+        <FilterBar>
+          <Select
+            label={intl.formatMessage({ id: 'audit.filter.user' })}
+            value={actor}
+            onChange={(v) => { setActor(v); setCursorStack([]) }}
+            options={users.map((u) => ({ value: u.id, label: u.display_name || u.username }))}
+            placeholder={intl.formatMessage({ id: 'audit.filter.anyUser' })}
+            width="s"
+          />
+          <Select
+            label={intl.formatMessage({ id: 'audit.filter.type' })}
+            value={resourceType}
+            onChange={(v) => { setResourceType(v); setCursorStack([]) }}
+            options={OBJECT_TYPES.map((t) => ({ value: t, label: t }))}
+            placeholder={intl.formatMessage({ id: 'audit.filter.anyType' })}
+            width="s"
+          />
+          <Field label={intl.formatMessage({ id: 'audit.filter.objectId' })} width="s">
+            <input
+              value={resourceId}
+              onChange={(e) => { setResourceId(e.target.value); setCursorStack([]) }}
+            />
+          </Field>
+          <DateField
+            label={intl.formatMessage({ id: 'audit.filter.fromLabel' })}
+            value={from}
+            onChange={(v) => { setFrom(v); if (v !== '') setFromDay(v); setCursorStack([]) }}
+            onProblem={(p) => { setFromProblem(p); if (p === null) setFromDay('') }}
+            optional
+            data-testid="audit-filter-from"
+          />
+          <DateField
+            label={intl.formatMessage({ id: 'audit.filter.toLabel' })}
+            value={to}
+            onChange={(v) => { setTo(v); if (v !== '') setToDay(v); setCursorStack([]) }}
+            onProblem={(p) => { setToProblem(p); if (p === null) setToDay('') }}
+            error={!rangeOk ? intl.formatMessage({ id: 'audit.filter.rangeError' }) : undefined}
+            optional
+            data-testid="audit-filter-to"
+          />
+          <Select
+            label={glossary['pager.itemsPerPage']}
+            value={String(pageSize)}
+            onChange={(v) => { setPageSize(Number(v)); setCursorStack([]) }}
+            options={[25, 50, 100].map((n) => ({ value: String(n), label: intl.formatMessage({ id: 'audit.filter.pageSize' }, { n }) }))}
+            width="s"
+          />
+        </FilterBar>
       </div>
-
-      {!validFilters && (
-        <div style={{ marginBottom: '1rem', padding: '.75rem .9rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-warning-border)', background: 'var(--color-warning-tint)', color: 'var(--color-warning-text)' }}>
-          {intl.formatMessage({ id: 'audit.filter.invalid' })}
-        </div>
-      )}
 
       <QueryStateBoundary
         state={rendererState}
