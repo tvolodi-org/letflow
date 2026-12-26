@@ -69,6 +69,7 @@ describe('T2 T3 create', () => {
   it('compose mode sends address_pattern and segment and no address key', async () => {
     await openPage()
     fireEvent.click(screen.getByTestId('loc-create'))
+    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'N1' } })
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New' } })
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'shelf' } })
@@ -138,6 +139,7 @@ describe('T5 edit and retire', () => {
     const before = queryBodies(clientMock, 'location_node').length
     selectRow('A1')
     expect((screen.getByLabelText('Code') as HTMLInputElement).readOnly).toBe(true)
+    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } })
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: '' } })
     fireEvent.click(screen.getByTestId('loc-save'))

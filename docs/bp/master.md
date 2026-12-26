@@ -35,7 +35,7 @@ The area `master` has 21 process(es): 17 implemented, 3 partial, 1 planned. Exec
 
 ## BP-MASTER-01 -- Maintain legal entities and sites
 
-The tenant administrator keeps the list of the company's legal entities (a code, a name, a 12-digit BIN) and sites (a place the company works at, belonging to a legal entity): adds, renames or corrects, and retires them. A retired entity or site is hidden from new work but never deleted. Each of the two lists has a search field that filters the rows already loaded by name or code. The empty list of the two screens says that there is no legal company or no site yet and offers the create action.
+The tenant administrator keeps the list of the company's legal entities (a code, a name, a 12-digit BIN) and sites (a place the company works at, belonging to a legal entity): adds, renames or corrects, and retires them. A retired entity or site is hidden from new work but never deleted. Each of the two lists has a search field that filters the rows already loaded by name or code. The empty list of the two screens says that there is no legal company or no site yet and offers the create action. The create form says under the code, before saving, that the code cannot be changed after saving.
 
 **Actors and their permissions.**
 
@@ -75,7 +75,7 @@ The tenant administrator keeps the list of the company's legal entities (a code,
 
 ## BP-MASTER-02 -- Maintain the org unit tree
 
-The tenant administrator builds the organisation as a tree of units (department, shop, team): adds a unit under a legal entity and a site, optionally under a parent unit, renames or re-assigns it, moves it under another parent, and retires it. The tree has a search field that filters the rows already loaded by name or code; the ancestors of a match stay and are open. The empty list of the screen of the units says that there is no org unit yet, and the form of a unit keeps the pattern of the banner that links to the screen that creates the missing company or site.
+The tenant administrator builds the organisation as a tree of units (department, shop, team): adds a unit under a legal entity and a site, optionally under a parent unit, renames or re-assigns it, moves it under another parent, and retires it. The tree has a search field that filters the rows already loaded by name or code; the ancestors of a match stay and are open. The empty list of the screen of the units says that there is no org unit yet, and the form of a unit keeps the pattern of the banner that links to the screen that creates the missing company or site. The create form says under the code, before saving, that the code cannot be changed after saving.
 
 **Actors and their permissions.**
 
@@ -110,7 +110,7 @@ The tenant administrator builds the organisation as a tree of units (department,
 
 ## BP-MASTER-03 -- Maintain positions and employees
 
-The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (optionally with a position and the login user), changes their data, transfers an employee to another unit and position, and retires them. Each of the two lists has a search field that filters the rows already loaded by name or code. The empty lists of the two screens say that there is no position or no employee yet. The pickers of the unit, of the position and of the user say what is missing and link to the screen that creates it.
+The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (optionally with a position and the login user), changes their data, transfers an employee to another unit and position, and retires them. Each of the two lists has a search field that filters the rows already loaded by name or code. The empty lists of the two screens say that there is no position or no employee yet. The pickers of the unit, of the position and of the user say what is missing and link to the screen that creates it. The create forms say under the code (under the personnel number of an employee, and under the org unit of a position), before saving, that it cannot be changed after saving.
 
 **Actors and their permissions.**
 
@@ -151,7 +151,7 @@ The tenant administrator records the posts of each unit and the people who hold 
 
 ## BP-MASTER-04 -- Maintain the location tree
 
-The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action.
+The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action. The create form says under the code, before saving, that the code cannot be changed after saving.
 
 **Actors and their permissions.**
 

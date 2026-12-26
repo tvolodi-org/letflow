@@ -45,6 +45,7 @@ describe('L3 tree', () => {
     expect(screen.getByTestId('detail-header')).toHaveTextContent('Unit A / Unit A1')
     // the code is set once
     expect(within(form).getByLabelText('Code')).toHaveAttribute('readonly')
+    expect(within(form).getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
   })
 
   it('collapses a branch with the keyboard (Left) and shows retired units only after the switch', async () => {
@@ -108,6 +109,7 @@ describe('W3 writes', () => {
     await screen.findByText('Unit A')
 
     fireEvent.click(screen.getByTestId('org-create'))
+    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'R' } })
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Root' } })
     fireEvent.change(screen.getByLabelText('Legal company'), { target: { value: 'le-1' } })
