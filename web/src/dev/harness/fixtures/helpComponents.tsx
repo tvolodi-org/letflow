@@ -4,18 +4,20 @@
  *  Invented data. The words come from the UI-language store the harness sets.
  */
 import type { ReactElement } from 'react'
-import { DynamicFormRenderer } from '@/components/forms/DynamicFormRenderer'
+import { useForm, type FieldValues } from 'react-hook-form'
+import { renderFormField } from '@/components/forms/FieldFactory'
 import { HelpTrigger } from '@/components/help/HelpTrigger'
 import { HelpPanel } from '@/components/help/HelpPanel'
 import { StalenessBadge } from '@/components/help/StalenessBadge'
 import type { ResolvedHelpContent } from '@/types/help'
+import type { TaskFormField } from '@/types/forms'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
-const FORM_SCHEMA = {
-  type: 'object',
-  properties: {
-    priority: { type: 'select', title: 'Priority', enum: ['low', 'normal', 'high'] },
-  },
+const SELECT_FIELD: TaskFormField = { name: 'priority', required: false, type: 'select', title: 'Priority', enum: ['low', 'normal', 'high'] }
+
+function SelectForm(): ReactElement {
+  const { register, control } = useForm<FieldValues>()
+  return <>{renderFormField('priority', SELECT_FIELD, undefined, undefined, register('priority'), undefined, control)}</>
 }
 
 const CONTENT: ResolvedHelpContent = {
@@ -68,7 +70,7 @@ export const helpComponentScreens: HarnessScreen[] = [
     routes: [],
     render: () => (
       <Shell>
-        <DynamicFormRenderer formSchema={FORM_SCHEMA} submitLabel="Send" onSubmit={async () => undefined} />
+        <SelectForm />
       </Shell>
     ),
   },
