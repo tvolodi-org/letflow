@@ -152,6 +152,25 @@ describe('L5 the departments and the places come first (REQ-959)', () => {
     expect(within(box).getByRole('link', { name: 'Create a place' })).toBeInTheDocument()
   })
 
+  it('draws one empty state only: the right pane keeps its choose hint out of the prerequisite state', async () => {
+    fakeServer(clientMock, { org_unit: [], location_node: DATA.location_node, location_org_unit_link: [] })
+    renderLocations('/admin/locations/links', both)
+    await screen.findByTestId('links-prerequisite')
+    expect(screen.queryByText('Choose a location to see its org units.')).toBeNull()
+    expect(screen.queryByText('Choose an org unit to see its locations.')).toBeNull()
+  })
+
+  it('keeps the list when the only places are retired: the pane lists them, so the list is not empty', async () => {
+    fakeServer(clientMock, {
+      org_unit: DATA.org_unit,
+      location_node: [rec('l-3', 'location_node', { code: 'L3', name: 'Loc three', active: false })],
+      location_org_unit_link: [],
+    })
+    renderLocations('/admin/locations/links', both)
+    await screen.findByText('Unit one')
+    expect(screen.queryByTestId('links-prerequisite')).toBeNull()
+  })
+
   it('draws no prerequisite state when both lists hold a record', async () => {
     await openPage()
     expect(screen.queryByTestId('links-prerequisite')).toBeNull()

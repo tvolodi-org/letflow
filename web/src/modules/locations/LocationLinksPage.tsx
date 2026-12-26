@@ -67,7 +67,7 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
   const dash = t('locations.common.dash')
   // The departments and the places come first: with none of either (once both lists are read) the list
   // pane says so and links to the two screens that create them, each only for a person who may (REQ-959).
-  const noPrerequisite = units.data !== undefined && locations.data !== undefined && (unitRows.length === 0 || !locationRows.some(isActive))
+  const noPrerequisite = units.data !== undefined && locations.data !== undefined && (unitRows.length === 0 || locationRows.length === 0)
   const prerequisiteLinks = [
     access.can(ORG_STRUCTURE_WRITE) && (
       <Link key="units" to="/admin/org/units">
@@ -188,7 +188,7 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
         detailOpen={detail !== null}
         onClose={() => request(mode, '')}
         escapeCloses={!dirty}
-        empty={<EmptyState title={t(mode === 'unit' ? 'locations.links.chooseUnitHint' : 'locations.links.chooseLocationHint')} />}
+        empty={noPrerequisite ? <></> : <EmptyState title={t(mode === 'unit' ? 'locations.links.chooseUnitHint' : 'locations.links.chooseLocationHint')} />}
         tools={
           <Tabs
             aria-label={t('locations.links.modeLabel')}

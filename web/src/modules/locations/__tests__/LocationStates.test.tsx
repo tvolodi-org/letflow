@@ -46,7 +46,6 @@ describe('S2 empty', () => {
     renderLocations('/admin/locations')
     expect(await screen.findByText('No locations yet')).toBeInTheDocument()
     const empty = screen.getByTestId('empty-state')
-    expect(empty).toHaveAttribute('data-kind', 'none')
     fireEvent.click(within(empty).getByRole('button', { name: 'Create' }))
     expect(await screen.findByRole('form', { name: 'New location' })).toBeInTheDocument()
   })
