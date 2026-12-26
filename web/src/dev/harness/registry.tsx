@@ -139,7 +139,7 @@ import { instanceDetailScreens } from './fixtures/instanceDetail'
 import { dateFieldScreens } from './fixtures/dateFields'
 import { examBuilderScreens } from './fixtures/examBuilder'
 import { waitingSinceScreens } from './fixtures/waitingSince'
-import { orgEmployees, orgEmployeesNoMatch, orgEmployeesSearch, orgLegal, orgListScreens, orgPositions, orgQueryRoutes, orgSites, orgUnits, orgUnitsNewChild, orgUnitsMissingRefs, orgUnitsRefsUnpicked, orgUnitsCreate404 } from './orgFixtures'
+import { orgEmployees, orgEmployeesNoMatch, orgEmployeesSearch, orgLegal, orgListScreens, orgPositions, orgQueryRoutes, orgSites, orgUnits, orgUnitsNewChild, orgUnitsMissingRefs, orgUnitsRefsUnpicked, orgUnitsCreate404, orgCreateScreens } from './orgFixtures'
 import { listDetailNarrowScreens } from './fixtures/listDetailNarrow'
 import { listDetailSlice2Screens } from './fixtures/listDetailSlice2'
 import { listDetailSlice3Screens } from './fixtures/listDetailSlice3'
@@ -603,6 +603,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...entityListAndSolutionPackScreens,
     ...dateFieldScreens,
     ...publicPagesScreens,
+    ...orgCreateScreens,
     ...examBuilderScreens,
   ].map(s => [s.name, s]),
 )
