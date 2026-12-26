@@ -59,19 +59,28 @@ defmodule Letflow.Modules.Hr.PrintValues do
   date.
   """
   @spec date_words(term()) :: String.t()
-  def date_words(value) when is_binary(value) do
+  def date_words(value), do: date_words(value, "ru")
+
+  @doc """
+  The date of a form in the words of the print language (`ru` or `kk`): a Kazakh print carries
+  no Russian word ("2026 жылғы 02 ақпан"). Any other language reads as Russian.
+  """
+  @spec date_words(term(), String.t()) :: String.t()
+  def date_words(value, lang) when is_binary(value) do
     case Date.from_iso8601(value) do
       {:ok, day} ->
         # `date_in_words/1` answers `{:ok, _}` for every date (its error branch is for a value
         # that is not a date), so the word is the second element of the answer.
-        elem(Words.date_in_words(day), 1)
+        if lang == "kk",
+          do: elem(Words.date_in_words_kk(day), 1),
+          else: elem(Words.date_in_words(day), 1)
 
       _ ->
         ""
     end
   end
 
-  def date_words(_value), do: ""
+  def date_words(_value, _lang), do: ""
 
   @doc """
   The salary as the FIGURES of a form: the stored amount as a plain text.
@@ -99,7 +108,14 @@ defmodule Letflow.Modules.Hr.PrintValues do
   fraction of a tenge.
   """
   @spec salary_words(term()) :: String.t()
-  def salary_words(value) do
+  def salary_words(value), do: salary_words(value, "ru")
+
+  @doc """
+  The salary in the words of the print language (`ru` or `kk`): the Kazakh print carries the
+  Kazakh numerals and the Kazakh word of the tiyn part ("теңге ... тиын"), no Russian word.
+  """
+  @spec salary_words(term(), String.t()) :: String.t()
+  def salary_words(value, lang) do
     case decimal(value) do
       nil ->
         ""
@@ -107,8 +123,8 @@ defmodule Letflow.Modules.Hr.PrintValues do
       amount ->
         case whole_and_tiyn(amount) do
           {:ok, whole, tiyn} ->
-            case Words.amount_in_words(whole) do
-              {:ok, words} -> words_with_tiyn(words, tiyn)
+            case number_in_words(whole, lang) do
+              {:ok, words} -> words_with_tiyn(words, tiyn, lang)
               {:error, _} -> ""
             end
 
@@ -133,11 +149,15 @@ defmodule Letflow.Modules.Hr.PrintValues do
 
   # The words of the amount: the whole tenge in words and the tiyn in digits. A whole amount has
   # no tiyn, so it carries the words of the tenge alone.
-  defp words_with_tiyn(words, 0), do: words
+  defp words_with_tiyn(words, 0, _lang), do: words
 
-  defp words_with_tiyn(words, tiyn) do
-    words <> " тенге " <> String.pad_leading(Integer.to_string(tiyn), 2, "0") <> " тиын"
+  defp words_with_tiyn(words, tiyn, lang) do
+    currency = if lang == "kk", do: " теңге ", else: " тенге "
+    words <> currency <> String.pad_leading(Integer.to_string(tiyn), 2, "0") <> " тиын"
   end
+
+  defp number_in_words(number, "kk"), do: Words.amount_in_words_kk(number)
+  defp number_in_words(number, _lang), do: Words.amount_in_words(number)
 
   defp decimal(%Decimal{} = value), do: value
   defp decimal(value) when is_integer(value), do: Decimal.new(value)
@@ -203,14 +223,18 @@ defmodule Letflow.Modules.Hr.PrintValues do
   own copy carries it. A count the platform holds no number for prints blank: nothing is invented.
   """
   @spec count_words(term()) :: String.t()
-  def count_words(count) when is_integer(count) do
-    case Words.amount_in_words(count) do
+  def count_words(count), do: count_words(count, "ru")
+
+  @doc "A whole number in the words of the print language (`ru` or `kk`)."
+  @spec count_words(term(), String.t()) :: String.t()
+  def count_words(count, lang) when is_integer(count) do
+    case number_in_words(count, lang) do
       {:ok, words} -> words
       {:error, _} -> ""
     end
   end
 
-  def count_words(_count), do: ""
+  def count_words(_count, _lang), do: ""
 
   @doc "The position of the employee of a card; blank when the platform holds none."
   @spec position_of(String.t(), map()) :: String.t()

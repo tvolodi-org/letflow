@@ -536,7 +536,8 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
 
     conn = print(ctx, card, o)
     assert conn.status == 200, conn.resp_body
-    refute docx_text(conn.resp_body) =~ "№"
+    # the requisites carry the word "№" of the identity document: the number of the contract is "№" and a digit
+    refute docx_text(conn.resp_body) =~ ~r/№\s*\d/u
   end
 
   test "P3: a card without a register row prints empty terms and no number", ctx do
@@ -583,7 +584,7 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert text =~ "Testov Aman Qyzmet"
     refute text =~ "150000"
     refute text =~ "Almaty"
-    refute text =~ "№"
+    refute text =~ ~r/№\s*\d/u
 
     # the clauses that depend on the contract: a card without a register row has no contract
     # that carries a term or a probation, so it prints the BLANK form of the file: every clause
@@ -1019,5 +1020,75 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
       from(r in Latest, select: count(r.record_id)),
       prefix: schema
     )
+  end
+
+  test "P13: the Kazakh print carries Kazakh words for the dates, the salary and the probation",
+       ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    contract!(ctx, card, org)
+
+    {:ok, _form, ru} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    {:ok, _form, kk} = CardPrint.data("hr_contract", a.schema_name, card, "kk")
+
+    # the Russian print keeps its words
+    assert ru["salary_words"] == "сто пятьдесят тысяч"
+    assert ru["probation_months_words"] == "три"
+    assert ru["probation"] =~ "марта 2026 года"
+
+    # the Kazakh print: the salary, the probation count and the dates are Kazakh words
+    assert kk["salary_words"] == "жүз елу мың"
+    assert kk["probation_months_words"] == "үш"
+    assert kk["probation"] == "2026 жылғы 15 наурыз - 2026 жылғы 15 маусым"
+    assert kk["contract_date"] =~ ~r/^\d{4} жылғы \d{2} \S+$/
+
+    # no Russian month word, no Russian year word and no Russian number word in a Kazakh value
+    for key <- ~w(contract_date start_date end_date id_doc_issue_date probation salary_words
+                  probation_months_words) do
+      refute kk[key] =~
+               ~r/(года|марта|июня|января|февраля|апреля|мая|июля|августа|сентября|октября|ноября|декабря|тысяч|сто|три)/u,
+             key
+    end
+
+    conn = print(ctx, card, o, %{"lang" => "kk"})
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+    assert text =~ "2026 жылғы 15 наурыз"
+    assert text =~ "жүз елу мың"
+    assert text =~ "(үш) ай"
+    refute text =~ "тысяч"
+  end
+
+  test "P14: the print carries the requisites of the two parties and the two signatures", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+
+    card =
+      card!(a.schema_name, org, %{
+        "registration_address" => "Invented Street 1",
+        "residence_address" => "Invented Street 2"
+      })
+
+    contract!(ctx, card, org)
+
+    ru = docx_text(print(ctx, card, o).resp_body)
+    assert ru =~ "Работодатель:"
+    assert ru =~ "Юридический адрес:"
+    assert ru =~ "Адрес регистрации: Invented Street 1"
+    assert ru =~ "Адрес проживания: Invented Street 2"
+    assert ru =~ "Банковские реквизиты:"
+    assert ru =~ "Подпись работника"
+    assert ru =~ "Подпись работодателя"
+    refute ru =~ "{{"
+
+    kk = docx_text(print(ctx, card, o, %{"lang" => "kk"}).resp_body)
+    assert kk =~ "Жұмыс беруші:"
+    assert kk =~ "Заңды мекен-жайы:"
+    assert kk =~ "Тіркелген мекенжайы: Invented Street 1"
+    assert kk =~ "Қызметкердің қолы"
+    refute kk =~ "{{"
   end
 end
