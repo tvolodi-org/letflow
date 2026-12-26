@@ -103,7 +103,7 @@ const en: Record<string, string> = {
   'locations.links.listPane': 'Departments and locations',
   'locations.links.nothingToPick': 'Nothing to choose from yet.',
   'locations.links.prereqTitle': 'The departments and the places come first.',
-  'locations.links.createUnit': 'Create an org unit',
+  'locations.links.createUnit': 'Create a department',
   'locations.links.createPlace': 'Create a place',
   'locations.links.discardTitle': 'Leave without linking?',
   'locations.links.discardText': 'You chose an end to link but did not press Link. Leaving drops that choice.',
