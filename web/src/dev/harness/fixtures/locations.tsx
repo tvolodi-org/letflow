@@ -104,6 +104,8 @@ function OpenCreate() {
     return () => cancelAnimationFrame(frame)
   }, [])
   return null
+}
+
 export const locationsScreens: HarnessScreen[] = [
   {
     name: 'locations-create',
