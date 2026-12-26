@@ -399,7 +399,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     orgUnitsMissingRefs,
     orgUnitsRefsUnpicked,
     orgUnitsCreate404,
-    ...orgCreateScreens,
     orgPositions,
     orgEmployees,
     ...orgListScreens,
@@ -601,5 +600,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...firstStepsScreens,
     ...entityListAndSolutionPackScreens,
     ...dateFieldScreens,
+    ...orgCreateScreens,
   ].map(s => [s.name, s]),
 )

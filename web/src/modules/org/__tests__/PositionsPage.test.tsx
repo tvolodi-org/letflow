@@ -97,7 +97,7 @@ describe('REQ-959 empty picker of the unit', () => {
     fireEvent.click(await screen.findByTestId('org-empty-create'))
     await screen.findByLabelText('Org unit')
     expect(screen.getByTestId('org-save')).toBeDisabled()
-    expect(screen.getByText(orgMessages.en['org.positions.refMissing'], { exact: false })).toBeInTheDocument()
+    expect(screen.getByLabelText('Org unit')).toHaveAccessibleDescription(`Cannot be changed after saving ${orgMessages.en['org.positions.refMissing']}`)
     // a unit to pick: the empty picker is not drawn
     expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
   })
@@ -149,7 +149,7 @@ describe('REQ-959 empty picker of the unit', () => {
     expect((picker as HTMLSelectElement).value).toBe('')
     // the Save is blocked and the field says why
     expect(screen.getByTestId('org-save')).toBeDisabled()
-    expect(screen.getByText(orgMessages.en['org.positions.refMissing'], { exact: false })).toBeInTheDocument()
+    expect(screen.getByLabelText('Org unit')).toHaveAccessibleDescription(`Cannot be changed after saving ${orgMessages.en['org.positions.refMissing']}`)
   })
 })
 

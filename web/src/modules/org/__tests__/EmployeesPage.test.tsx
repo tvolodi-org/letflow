@@ -238,6 +238,7 @@ describe('REQ-959 empty pickers of the unit, the position and the user', () => {
     renderOrg(PATH, withBothAtoms)
     fireEvent.click(await screen.findByTestId('org-empty-create'))
     await screen.findByLabelText('Org unit')
+    expect(screen.getByLabelText('Personnel number')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     // the unit is not picked: the Save is blocked and the field says why
     expect(screen.getByTestId('org-save')).toBeDisabled()
     expect(screen.getByText(orgMessages.en['org.employees.refMissing'])).toBeInTheDocument()

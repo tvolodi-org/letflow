@@ -137,6 +137,7 @@ describe('W2 writes', () => {
     fireEvent.click(screen.getByTestId('org-create'))
     const picker = screen.getByLabelText('Legal company') as HTMLSelectElement
     expect([...picker.options].map((o) => o.textContent)).toEqual(['Choose...', 'Alpha LLP'])
+    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'S9' } })
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'North' } })
     fireEvent.change(picker, { target: { value: 'le-1' } })
@@ -149,6 +150,7 @@ describe('W2 writes', () => {
 
     await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
     fireEvent.click(screen.getByText('Main site'))
+    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Main 2' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
