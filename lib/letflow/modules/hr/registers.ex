@@ -132,6 +132,7 @@ defmodule Letflow.Modules.Hr.Registers do
       "probation_to" => values["probation_to"],
       "probation_reason" => values["probation_reason"],
       "work_place" => values["work_place"],
+      "conclusion_place" => values["conclusion_place"],
       "source" => values["source"]
     }
   end

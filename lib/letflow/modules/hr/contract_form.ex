@@ -35,9 +35,9 @@ defmodule Letflow.Modules.Hr.ContractForm do
   @register "hr_contract_register"
   @assignment "hr_assignment"
 
-  @form_keys ~w(kind contract_date start_date end_date position_id unit_id work_place salary
+  @form_keys ~w(kind contract_date start_date end_date position_id unit_id work_place conclusion_place salary
                 probation_months probation_from probation_to probation_reason)
-  @terms ~w(position_id unit_id salary probation_months probation_from probation_to probation_reason work_place)
+  @terms ~w(position_id unit_id salary probation_months probation_from probation_to probation_reason work_place conclusion_place)
   @dates ~w(kind contract_date start_date end_date)
 
   @doc "The contract of the card `card_id`, its register number and its assignment row. Writes nothing."
