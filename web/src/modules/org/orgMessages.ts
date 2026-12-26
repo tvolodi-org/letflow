@@ -414,7 +414,7 @@ const kk: Record<string, string> = {
   'org.units.refMissingError': 'Бөлімше сақталмады: заңды тұлға, алаң немесе жоғары тұрған бөлімше жоқ (немесе жойылған). Бар болғандарын таңдаңыз.',
   'org.units.addChild': 'Ішкі бөлімше қосу',
   'org.units.move': 'Көшіру',
-  'org.units.moveTitle': '{name} бірлігін көшіру',
+  'org.units.moveTitle': '{name} бөлімшені көшіру',
   'org.units.moveTarget': 'Жаңа ата-ана',
   'org.units.moveRoot': 'Түбір',
   'org.units.choose': 'Таңдаңыз...',

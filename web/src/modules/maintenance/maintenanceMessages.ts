@@ -960,7 +960,7 @@ const kk: Record<string, string> = {
 
   'maintenance.error.asset_card_not_found': 'Мұндай жабдық табылмады.',
   'maintenance.error.asset_card_inactive': 'Жабдық есептен шығарылған. Ішкі жабдықты таңдаңыз.',
-  'maintenance.error.asset_card_no_org_unit': 'Жабдықтың бөлімі толтырылмаған. Әкімшіге толтыруды сұраңыз.',
+  'maintenance.error.asset_card_no_org_unit': 'Жабдықта бөлімше жоқ. Әкімшіге толтыруды сұраңыз.',
   'maintenance.error.description_required': 'Ақауды сипаттаңыз.',
   'maintenance.error.description_too_long': 'Сипаттама тым ұзын: ең көбі {max} таңба.',
   'maintenance.error.invalid_urgency': 'Асықарулықты тізімнен таңдаңыз.',

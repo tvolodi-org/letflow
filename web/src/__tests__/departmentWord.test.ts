@@ -36,15 +36,17 @@ const OLD_VARIANTS: { locale: string; why: string; re: RegExp; skip?: RegExp }[]
   {
     locale: 'kk',
     why: '"бірлік" of the structure is now "бөлімше"; the unit of measure and the unit price keep it',
-    re: /(^|[^а-яәғқңөұүһі])[Бб]ірлік/,
+    re: /(^|[^а-яәғқңөұүһі])[Бб]ірлік(гі|гін|тің|тер)?/,
     skip: /Өлшем|өлшем|баға|Баға/,
   },
+  { locale: 'kk', why: '"бөлім" (a section) is not the department: "бөлімше"', re: /(^|[^а-яәғқңөұүһі])[Бб]өлім(і|ін|нің)?([^а-яәғқңөұүһі]|$)/, skip: /Байланысты бөлімдер|бөлімін (ашу|пайдаланыңыз)|\{n\}-бөлім|Бөлім қосу|\['Module', 'Модуль', '(Бөлім|Модуль бөлімі)'\]|бөлім \{n\}|entities\.field\.section_id/ },
   { locale: 'kk', why: '"ұйымдық бірлік" is now "бөлімше"', re: /[Ұұ]йымдық бірлік/ },
   { locale: 'en', why: '"org unit" is now "department"', re: /\borg(anisational)? units?\b/i },
   {
     locale: 'en',
     why: 'a bare "unit" of the structure ("another unit", "parent unit", "create unit") is now "department"',
-    re: /\b(another|parent|new|create|move|all) units?\b/i,
+    re: /\b(another|parent|new|create|move|all|the chosen|that) units?\b|\bunits and\b/i,
+    skip: /unit (price|of measure)|Unit of|units of production|meter|measure/i,
   },
 ]
 

@@ -396,7 +396,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
 
     await screen.findByTestId('hr-contract-form')
     expect(await screen.findByTestId('hr-contract-org-limited')).toHaveTextContent(
-      'Only the first 1 units and 1 positions of the company are listed here.',
+      'Only the first 1 departments and 1 positions of the company are listed here.',
     )
   })
 

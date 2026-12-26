@@ -830,7 +830,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     const position = await screen.findByLabelText(/^Position/)
     expect(position.getAttribute('aria-invalid')).toBe('true')
     expect(
-      await screen.findByText('That position does not belong to the chosen unit.'),
+      await screen.findByText('That position does not belong to the chosen department.'),
     ).toBeInTheDocument()
   })
 

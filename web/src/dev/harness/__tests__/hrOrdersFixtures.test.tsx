@@ -150,7 +150,7 @@ describe('the harness screens of the transfer order', () => {
     await pressTheSaveOfAFilledOrder()
     expect(
       await screen.findByText(
-        'The transfer changes nothing: the employee is already in that unit and in that position.',
+        'The transfer changes nothing: the employee is already in that department and in that position.',
         undefined,
         WAIT,
       ),

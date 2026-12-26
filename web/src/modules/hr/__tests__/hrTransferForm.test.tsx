@@ -180,7 +180,7 @@ describe('the form of the transfer order (the gap analysis P-10, BP-HR-81)', () 
     fireEvent.click(save)
     expect(
       await screen.findByText(
-        'The transfer changes nothing: the employee is already in that unit and in that position.',
+        'The transfer changes nothing: the employee is already in that department and in that position.',
       ),
     ).toBeInTheDocument()
   })

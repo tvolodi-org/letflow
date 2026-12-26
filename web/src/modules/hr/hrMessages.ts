@@ -251,9 +251,9 @@ const en: Record<string, string> = {
   'hr.employees.documents.truncated': 'Only the first {count} documents are shown.',
   'hr.employees.warning.sameFullName': 'Another card of this company has the same full name.',
   'hr.employees.options.truncated':
-    'Only the first {units} units and {positions} positions of the company are listed here.',
+    'Only the first {units} departments and {positions} positions of the company are listed here.',
   'hr.employees.options.unavailable':
-    'The units and the positions of this company cannot be read, so the card cannot name them.',
+    'The departments and the positions of this company cannot be read, so the card cannot name them.',
   'hr.employees.refusal.forbidden': 'You may not change the employee cards of this company.',
   'hr.employees.refusal.field_invalid': 'This value is not accepted.',
   'hr.employees.refusal.field_not_allowed': 'This field cannot be changed here.',
@@ -266,7 +266,7 @@ const en: Record<string, string> = {
   'hr.employees.refusal.position_not_found': 'That position was not found. Choose it again.',
   'hr.employees.refusal.position_inactive': 'That position is retired. Choose an active position.',
   'hr.employees.refusal.position_not_in_unit':
-    'That position does not belong to the chosen unit.',
+    'That position does not belong to the chosen department.',
   'hr.employees.refusal.duplicate_code': 'This personnel number is taken. Choose another one.',
   'hr.employees.refusal.create.not_found': 'The department or the position was not found. Choose them again.',
   'hr.card.gender.female': 'Female',

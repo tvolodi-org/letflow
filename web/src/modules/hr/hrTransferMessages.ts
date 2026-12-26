@@ -24,7 +24,7 @@ const en: Record<string, string> = {
   'hr.order.refusal.position_inactive': 'That position is retired.',
   'hr.order.refusal.position_not_in_unit': 'That position belongs to another department.',
   'hr.order.refusal.transfer_no_change':
-    'The transfer changes nothing: the employee is already in that unit and in that position.',
+    'The transfer changes nothing: the employee is already in that department and in that position.',
 }
 
 const ru: Record<string, string> = {
