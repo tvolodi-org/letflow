@@ -16,6 +16,8 @@ defmodule Letflow.Modules.MesCore.BatchReport do
   Content that is NOT in the report yet: consumed and produced stock lines (M4 postings, not joined here) and
   the e-signature identity proofing (a GMP-like signature object only, see MES M9).
 
+  The four list builders are public (`@doc false`) so the lot certificate (`Certificate`, REQ-937) reuses them.
+
   Read only. The route is `GET /batches/:batch_id/report` of `Letflow.Modules.MesCore.Router`, behind the
   permission `MesBatchReportRead` (REQ-933).
   """
@@ -85,7 +87,8 @@ defmodule Letflow.Modules.MesCore.BatchReport do
     }
   end
 
-  defp qc_samples(samples, results) do
+  @doc false
+  def qc_samples(samples, results) do
     samples
     |> Enum.sort_by(fn {_, fv} -> fv["sample_no"] || 0 end)
     |> Enum.map(fn {sid, fv} ->
@@ -114,7 +117,8 @@ defmodule Letflow.Modules.MesCore.BatchReport do
     end)
   end
 
-  defp deviations(devs) do
+  @doc false
+  def deviations(devs) do
     devs
     |> Enum.sort_by(fn {_dev, fv} -> fv["deviation_no"] || 0 end)
     |> Enum.map(fn {dev, fv} ->
@@ -132,11 +136,13 @@ defmodule Letflow.Modules.MesCore.BatchReport do
     end)
   end
 
-  defp results_of(prefix, samples) do
+  @doc false
+  def results_of(prefix, samples) do
     Map.new(samples, fn {sid, _} -> {sid, Recipes.rows(prefix, @result, "sample_id", sid)} end)
   end
 
-  defp devs_of(prefix, devs) do
+  @doc false
+  def devs_of(prefix, devs) do
     Enum.map(devs, fn {did, fv} ->
       {%{id: did, sigs: Recipes.rows(prefix, @sig, "deviation_id", did)}, fv}
     end)
