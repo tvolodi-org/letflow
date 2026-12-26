@@ -7,6 +7,8 @@ export interface CompanySettingsCatalog {
   nameLabel: string
   nameError: string
   zoneLabel: string
+  countryLabel: string
+  countryHint: string
   save: string
   saved: string
   saveError: string
@@ -20,6 +22,8 @@ export const companySettingsMessages: Record<UiLocale, CompanySettingsCatalog> =
     nameLabel: 'Company name (1 to 100 characters)',
     nameError: 'Enter a company name of 1 to 100 characters.',
     zoneLabel: 'Time zone',
+    countryLabel: 'Country',
+    countryHint: 'Set when the company was created. It cannot be changed here.',
     save: 'Save',
     saved: 'Company name and time zone saved.',
     saveError: 'Could not save the company name and time zone.',
@@ -31,6 +35,8 @@ export const companySettingsMessages: Record<UiLocale, CompanySettingsCatalog> =
     nameLabel: 'Название организации (от 1 до 100 символов)',
     nameError: 'Введите название организации длиной от 1 до 100 символов.',
     zoneLabel: 'Часовой пояс',
+    countryLabel: 'Страна',
+    countryHint: 'Задана при создании организации. Здесь её изменить нельзя.',
     save: 'Сохранить',
     saved: 'Название организации и часовой пояс сохранены.',
     saveError: 'Не удалось сохранить название организации и часовой пояс.',
@@ -42,6 +48,8 @@ export const companySettingsMessages: Record<UiLocale, CompanySettingsCatalog> =
     nameLabel: 'Ұйым атауы (1-ден 100 таңбаға дейін)',
     nameError: 'Ұйым атауын 1-ден 100 таңбаға дейін енгізіңіз.',
     zoneLabel: 'Уақыт белдеуі',
+    countryLabel: 'Ел',
+    countryHint: 'Ұйым құрылғанда белгіленген. Мұнда өзгертуге болмайды.',
     save: 'Сақтау',
     saved: 'Ұйым атауы мен уақыт белдеуі сақталды.',
     saveError: 'Ұйым атауы мен уақыт белдеуін сақтау мүмкін болмады.',

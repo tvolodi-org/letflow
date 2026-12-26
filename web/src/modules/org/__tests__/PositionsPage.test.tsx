@@ -97,7 +97,7 @@ describe('REQ-959 empty picker of the unit', () => {
     fireEvent.click(await screen.findByTestId('org-empty-create'))
     await screen.findByLabelText('Org unit')
     expect(screen.getByTestId('org-save')).toBeDisabled()
-    expect(screen.getByText(orgMessages.en['org.positions.refMissing'])).toBeInTheDocument()
+    expect(screen.getByLabelText('Org unit')).toHaveAccessibleDescription(`Cannot be changed after saving ${orgMessages.en['org.positions.refMissing']}`)
     // a unit to pick: the empty picker is not drawn
     expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
   })
@@ -149,11 +149,19 @@ describe('REQ-959 empty picker of the unit', () => {
     expect((picker as HTMLSelectElement).value).toBe('')
     // the Save is blocked and the field says why
     expect(screen.getByTestId('org-save')).toBeDisabled()
-    expect(screen.getByText(orgMessages.en['org.positions.refMissing'])).toBeInTheDocument()
+    expect(screen.getByLabelText('Org unit')).toHaveAccessibleDescription(`Cannot be changed after saving ${orgMessages.en['org.positions.refMissing']}`)
   })
 })
 
 describe('W1 writes', () => {
+  it('the create form says before saving that the code cannot be changed (OrgListShell.tsx, PositionsPage.tsx)', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Pos P1')
+    fireEvent.click(screen.getByTestId('org-create'))
+    expect(screen.getAllByText('Cannot be changed after saving', { exact: false }).length).toBeGreaterThanOrEqual(2)
+  })
+
   it('creates, edits the name and retires with exactly the route keys', async () => {
     fakeServer(clientMock, DATA)
     renderOrg(PATH, withEmployeesAtom)
@@ -173,6 +181,8 @@ describe('W1 writes', () => {
     await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
     pick('Pos P1')
     expect(screen.getByLabelText('Code')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    expect(screen.getByLabelText('Org unit')).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))

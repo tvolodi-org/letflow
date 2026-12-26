@@ -85,6 +85,10 @@ function installQueryMock() {
         isLoading: false, isError: false, error: null, refetch: vi.fn(),
       } as unknown as UseQueryResult
     }
+    // T-5122: the roles are known (none): the group gives no built-in role, so Delete is drawn.
+    if (Array.isArray(queryKey) && queryKey[0] === 'roles') {
+      return { data: { items: [] }, isLoading: false, isError: false, error: null } as unknown as UseQueryResult
+    }
     return { data: undefined, isLoading: false, isError: false, error: null } as unknown as UseQueryResult
   })
 }

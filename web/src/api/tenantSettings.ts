@@ -39,6 +39,8 @@ export interface TenantSettingsAnswer {
   tenant_id: string
   app_name: string | null
   timezone: string
+  /** REQ-943 part 7 — the country code of the company: read-only, set when the company is created. */
+  country: string
   'stock.conclusion_warning_days': number
   'stock.conclusion_warning_user_ids': string[]
   /** T-4820 — the module settings that moved from the module row; null = never set at tenant level. */

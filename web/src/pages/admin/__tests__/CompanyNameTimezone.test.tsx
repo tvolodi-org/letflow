@@ -32,7 +32,7 @@ function renderIt() {
 
 beforeEach(() => {
   for (const m of [...Object.values(clientMock), ...Object.values(toastMock)]) m.mockReset()
-  clientMock.get.mockResolvedValue({ tenant_id: 't', app_name: 'Old Co', timezone: 'Asia/Almaty' })
+  clientMock.get.mockResolvedValue({ tenant_id: 't', app_name: 'Old Co', timezone: 'Asia/Almaty', country: 'KZ' })
 })
 afterEach(() => cleanup())
 
@@ -75,5 +75,51 @@ describe('company name and time zone', () => {
     const keys = Object.keys(companySettingsMessages.en).sort()
     expect(Object.keys(companySettingsMessages.ru).sort()).toEqual(keys)
     expect(Object.keys(companySettingsMessages.kk).sort()).toEqual(keys)
+  })
+
+  it('C1 the line shows the country code of the answer (KZ) with the label', async () => {
+    renderIt()
+    expect(await screen.findByTestId('company-country-value')).toHaveTextContent('KZ')
+    expect(screen.getByTestId('company-country-line')).toHaveTextContent(companySettingsMessages.en.countryLabel)
+    expect(screen.getByTestId('company-country-line')).toHaveTextContent(companySettingsMessages.en.countryHint)
+  })
+
+  it('C2 no control of the country: the only select is the time zone', async () => {
+    renderIt()
+    const line = await screen.findByTestId('company-country-line')
+    expect(line.querySelectorAll('input, select, button, [role="combobox"]').length).toBe(0)
+    expect(screen.getAllByRole('combobox').length).toBe(1)
+    expect(screen.getByTestId('company-timezone-select')).toBeInTheDocument()
+  })
+
+  it('C3 saving the name sends exactly app_name and timezone, never a country', async () => {
+    clientMock.patch.mockResolvedValue({ tenant_id: 't', settings: {} })
+    renderIt()
+    fireEvent.change(await screen.findByTestId('company-name-input'), { target: { value: 'New Co' } })
+    fireEvent.click(screen.getByTestId('company-settings-save'))
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalled())
+    expect(Object.keys(clientMock.patch.mock.calls[0][1] as object).sort()).toEqual(['app_name', 'timezone'])
+  })
+
+  it('C4 the line is absent while loading and on the load error', async () => {
+    clientMock.get.mockReturnValue(new Promise(() => {}))
+    const first = renderIt()
+    expect(screen.queryByTestId('company-country-line')).toBeNull()
+    first.unmount()
+    clientMock.get.mockRejectedValue({ message: 'x' })
+    renderIt()
+    await waitFor(() => expect(screen.queryByTestId('company-name-input')).toBeNull())
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByTestId('company-country-line')).toBeNull()
+  })
+
+  it('C5 the texts in en, ru and kk', () => {
+    const { en, ru, kk } = companySettingsMessages
+    expect(en.countryLabel).toBe('Country')
+    expect(ru.countryLabel).toBe('Страна')
+    expect(kk.countryLabel).toBe('Ел')
+    expect(kk.countryHint).not.toBe(ru.countryHint)
+    expect(kk.countryLabel).not.toBe(ru.countryLabel)
+    expect(ru.countryHint).toContain('при создании')
   })
 })

@@ -3610,6 +3610,22 @@
           "lib/letflow/identity/tenant.ex"
         ],
         "result": "BUILT (T-4218): set the country back to null (cleanup), it reads KZ again"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "web/src/pages/admin/CompanyNameTimezone.tsx",
+          "web/src/pages/admin/companySettingsMessages.ts::companySettingsMessages"
+        ],
+        "functions": [],
+        "route": [
+          "GET /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "web/src/pages/admin/CompanyNameTimezone.tsx",
+          "web/src/api/tenantSettings.ts"
+        ],
+        "result": "BUILT (REQ-943 part 7, SR-22): the company settings screen shows the country of the company as a read-only line with its code and a hint that it is set when the company is created; the screen offers no control to change it (changing the country stays an API fact); saving the name sends app_name and timezone only"
       }
     ],
     "inputs": [
@@ -3629,10 +3645,10 @@
       "test/letflow/routers/country_pack_routes_test.exs"
     ],
     "scenario": "test/uat/processes/BP-PLATFORM-35-country-setting.json",
-    "uat": "walkthrough test/uat/processes/BP-PLATFORM-35-country-setting.json runnable (check_processes green); QA run after the merge",
+    "uat": "walkthrough test/uat/processes/BP-PLATFORM-35-country-setting.json runnable (check_processes green); QA run after the merge; the country line on the company settings screen: test/uat/browser/BP-PLATFORM-35-company-country-ui.json",
     "status": "implemented",
     "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)",
-    "browser_scenario": "no"
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-35-company-country-ui.json (REQ-943 part 7: the read-only country line of the company settings, no control, the name saved and the country unchanged)"
   },
   {
     "id": "BP-PLATFORM-36",
