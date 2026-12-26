@@ -836,6 +836,10 @@
             "type": "string"
           },
           {
+            "name": "conclusion_place",
+            "type": "string"
+          },
+          {
             "decimal_precision": 14,
             "decimal_scale": 2,
             "name": "salary",
@@ -869,7 +873,7 @@
       },
       "display_name": "HR Labour Contract",
       "entity_definition_id": "cd9dc6db-f92e-b9bd-b0d0-24e498ea8e24",
-      "logical_shape_version": "9c2339bf054c47dbc28e5a76ad0ef29049f7c164772142ed72a39d36204aede6",
+      "logical_shape_version": "e0f7ac8b768a8e887a81535f24ed61c6b89d811a902ba70ea7bc4d16ec407716",
       "name": "hr_contract"
     },
     {
@@ -950,6 +954,10 @@
             "type": "string"
           },
           {
+            "name": "conclusion_place",
+            "type": "string"
+          },
+          {
             "enum_values": [
               "hiring",
               "card"
@@ -969,7 +977,7 @@
       },
       "display_name": "HR Contract Register",
       "entity_definition_id": "c4529878-d08d-1ffe-e85b-40e1e97d8284",
-      "logical_shape_version": "11f1da1ffe2f5cfbb91a7dfd29138782c254609ad7f2aa20c51764fbc4fedf64",
+      "logical_shape_version": "16ed84ea3555383c771fd3eecbacbb0ae96f8dfbf12a25a4eb4c1ac9a1ae0fd8",
       "name": "hr_contract_register"
     },
     {
@@ -1290,5 +1298,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.13.0"
+  "version": "0.14.0"
 }
