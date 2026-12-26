@@ -55,6 +55,7 @@ interface ContractFields {
   unitId: string
   positionId: string
   workPlace: string
+  conclusionPlace: string
   salary: string
   months: string
   from: string
@@ -70,6 +71,7 @@ const EMPTY_FIELDS: ContractFields = {
   unitId: '',
   positionId: '',
   workPlace: '',
+  conclusionPlace: '',
   salary: '',
   months: '',
   from: '',
@@ -87,6 +89,7 @@ const SERVER_FIELD: Record<string, keyof ContractFields> = {
   unit_id: 'unitId',
   position_id: 'positionId',
   work_place: 'workPlace',
+  conclusion_place: 'conclusionPlace',
   salary: 'salary',
   probation_months: 'months',
   probation_from: 'from',
@@ -104,6 +107,7 @@ const FIELD_LABEL: Record<keyof ContractFields, string> = {
   unitId: 'hr.hiring.contract.unit',
   positionId: 'hr.hiring.contract.position',
   workPlace: 'hr.hiring.contract.workPlace',
+  conclusionPlace: 'hr.hiring.contract.conclusionPlace',
   salary: 'hr.hiring.contract.salary',
   months: 'hr.hiring.contract.probationMonths',
   from: 'hr.hiring.contract.probationFrom',
@@ -184,6 +188,7 @@ function fromContract(contract: Partial<HrContractTerms> & { state?: string }): 
     unitId: contract.unit_id ?? '',
     positionId: contract.position_id ?? '',
     workPlace: contract.work_place ?? '',
+    conclusionPlace: contract.conclusion_place ?? '',
     salary: contract.salary === undefined ? '' : String(contract.salary),
     // A contract without a probation carries the months 0: the form shows no probation.
     months: months > 0 ? String(months) : '',
@@ -204,6 +209,7 @@ function bodyOf(fields: ContractFields): HrContractTerms {
     unit_id: fields.unitId,
     position_id: fields.positionId,
     work_place: fields.workPlace,
+    conclusion_place: fields.conclusionPlace,
     salary: fields.salary.trim(),
     probation_months: hasProbation ? Number(fields.months) : 0,
     probation_from: hasProbation ? fields.from : '',
@@ -686,6 +692,19 @@ function HrContractForm({
                 onChange={e => setField('workPlace', e.target.value)}
                 disabled={readOnly}
                 data-testid="hr-contract-work-place"
+              />
+            </Field>
+            <Field
+              label={t('hr.hiring.contract.conclusionPlace')}
+              error={errors.conclusionPlace}
+              width="m"
+            >
+              <input
+                id="hr-contract-conclusion-place"
+                value={fields.conclusionPlace}
+                onChange={e => setField('conclusionPlace', e.target.value)}
+                disabled={readOnly}
+                data-testid="hr-contract-conclusion-place"
               />
             </Field>
           </FormRow>
