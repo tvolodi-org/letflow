@@ -147,6 +147,112 @@ defmodule Letflow.Words do
 
   def date_in_words(_date), do: {:error, :invalid_date}
 
+  @kk_ones %{
+    1 => "бір",
+    2 => "екі",
+    3 => "үш",
+    4 => "төрт",
+    5 => "бес",
+    6 => "алты",
+    7 => "жеті",
+    8 => "сегіз",
+    9 => "тоғыз"
+  }
+
+  @kk_tens %{
+    1 => "он",
+    2 => "жиырма",
+    3 => "отыз",
+    4 => "қырық",
+    5 => "елу",
+    6 => "алпыс",
+    7 => "жетпіс",
+    8 => "сексен",
+    9 => "тоқсан"
+  }
+
+  @kk_months [
+    "қаңтар",
+    "ақпан",
+    "наурыз",
+    "сәуір",
+    "мамыр",
+    "маусым",
+    "шілде",
+    "тамыз",
+    "қыркүйек",
+    "қазан",
+    "қараша",
+    "желтоқсан"
+  ]
+
+  @kk_scales [
+    {1_000_000_000_000_000, "квадриллион"},
+    {1_000_000_000_000, "триллион"},
+    {1_000_000_000, "миллиард"},
+    {1_000_000, "миллион"},
+    {1_000, "мың"}
+  ]
+
+  @doc """
+  The Kazakh words of a whole amount: `150_000` gives "бір жүз елу мың". Kazakh numerals do not
+  decline with the gender or the number of the noun, so the words are one string. The same
+  refusals as `amount_in_words/1`: a fraction, a negative number, a float or a number above
+  #{@max_amount} answer `{:error, :invalid_amount}`.
+  """
+  @spec amount_in_words_kk(integer() | Decimal.t()) :: {:ok, String.t()} | {:error, reason()}
+  def amount_in_words_kk(amount) do
+    case whole_amount(amount) do
+      {:ok, 0} -> {:ok, "нөл"}
+      {:ok, whole} when whole <= @max_amount -> {:ok, kk_number(whole)}
+      _ -> {:error, :invalid_amount}
+    end
+  end
+
+  @doc """
+  The Kazakh words of a date: `~D[2026-02-02]` gives "2026 жылғы 02 ақпан" (the order of a
+  Kazakh date: the year, the day, the month). Only a `Date` is accepted.
+  """
+  @spec date_in_words_kk(Date.t()) :: {:ok, String.t()} | {:error, reason()}
+  def date_in_words_kk(%Date{} = date) do
+    day = date.day |> Integer.to_string() |> String.pad_leading(2, "0")
+    {:ok, "#{date.year} жылғы #{day} #{Enum.at(@kk_months, date.month - 1)}"}
+  end
+
+  def date_in_words_kk(_date), do: {:error, :invalid_date}
+
+  defp kk_number(number) do
+    {parts, rest} =
+      Enum.reduce(@kk_scales, {[], number}, fn {value, word}, {acc, rest} ->
+        count = div(rest, value)
+
+        if count > 0,
+          do: {acc ++ [kk_group(count), word], rem(rest, value)},
+          else: {acc, rest}
+      end)
+
+    (parts ++ if(rest > 0, do: [kk_group(rest)], else: []))
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.join(" ")
+  end
+
+  # A group of up to three digits: the hundreds, the tens and the units.
+  defp kk_group(group) do
+    hundreds = div(group, 100)
+    tens = div(rem(group, 100), 10)
+    ones = rem(group, 10)
+
+    [
+      if(hundreds > 0,
+        do: if(hundreds == 1, do: "", else: Map.fetch!(@kk_ones, hundreds) <> " ") <> "жүз"
+      ),
+      if(tens > 0, do: Map.fetch!(@kk_tens, tens)),
+      if(ones > 0, do: Map.fetch!(@kk_ones, ones))
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" ")
+  end
+
   @doc """
   The form of a word for a gender: the masculine form or the feminine one.
 
