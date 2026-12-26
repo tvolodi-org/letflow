@@ -1070,7 +1070,7 @@ Lists each security process kind the owner named (D-170) with its status and, wh
 
 ## BP-PLATFORM-23 -- Check a certificate by its public handle (no login)
 
-Anyone holding the one-time public handle of an issued certificate (printed or sent by the exam application, BP-EXAM) opens the public page /verify/<handle> without signing in and sees whether the certificate is valid. The page lives in the core web router outside the login; the exam application only issues the handle.
+Anyone holding the one-time public handle of an issued certificate (printed or sent by the exam application, BP-EXAM) opens the public page /verify/<handle> without signing in and sees whether the certificate is valid. The page lives in the core web router outside the login; the exam application only issues the handle. The page is available in en, ru and kk, with its words from docs/glossary-ui.md and web/src/pages/publicPagesMessages.ts.
 
 **Actors and their permissions.**
 
