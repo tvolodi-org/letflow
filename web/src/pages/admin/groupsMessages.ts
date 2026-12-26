@@ -26,6 +26,8 @@ export interface GroupsMessages {
   removeAnyway: string
   removeRefused: string
   deleteRefused: string
+  builtIn: string
+  builtInHint: string
   // T-5107: the texts the page still carried in English (GUI audit F31).
   nameHeader: string
   displayNameHeader: string
@@ -76,6 +78,8 @@ export const groupsMessages: Record<UiLocale, GroupsMessages> = {
     removeAnyway: 'Remove anyway',
     removeRefused: 'The system refused: the company must keep at least one administrator.',
     deleteRefused: 'The system refused to delete this group: it is bound to a role or holds the last administrator.',
+    builtIn: 'Built-in',
+    builtInHint: 'Built-in group: it cannot be deleted',
     nameHeader: 'Name',
     displayNameHeader: 'Display name',
     descriptionHeader: 'Description',
@@ -119,6 +123,8 @@ export const groupsMessages: Record<UiLocale, GroupsMessages> = {
     removeAnyway: 'Всё равно удалить',
     removeRefused: 'Система отказала: в компании должен остаться хотя бы один администратор.',
     deleteRefused: 'Система отказалась удалить группу: она связана с ролью или содержит последнего администратора.',
+    builtIn: 'Встроенная',
+    builtInHint: 'Встроенная группа: её нельзя удалить',
     nameHeader: 'Название',
     displayNameHeader: 'Отображаемое имя',
     descriptionHeader: 'Описание',
@@ -162,6 +168,8 @@ export const groupsMessages: Record<UiLocale, GroupsMessages> = {
     removeAnyway: 'Бәрібір алып тастау',
     removeRefused: 'Жүйе бас тартты: компанияда кемінде бір әкімші қалуы керек.',
     deleteRefused: 'Жүйе топты жоюдан бас тартты: ол рөлмен байланысты немесе соңғы әкімшіні қамтиды.',
+    builtIn: 'Кірістірілген',
+    builtInHint: 'Кірістірілген топ: оны жою мүмкін емес',
     nameHeader: 'Атауы',
     displayNameHeader: 'Көрсетілетін аты',
     descriptionHeader: 'Сипаттама',

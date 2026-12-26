@@ -304,7 +304,7 @@ A tenant administrator marks an identity-provider service account as a service p
 
 ## BP-TENANT-ADMIN-08 -- Manage groups and their members
 
-The administrator makes groups, adds and removes members, and deletes an unused group. Groups carry role bindings. The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).
+The administrator makes groups, adds and removes members, and deletes an unused group. Groups carry role bindings. A built-in group (one that gives a built-in role) shows `Built-in` and has no Delete button; the server refuses its deletion anyway (members, or a role binding: 409 'group is bound to a role'). The screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md).
 
 **Actors and their permissions.**
 
