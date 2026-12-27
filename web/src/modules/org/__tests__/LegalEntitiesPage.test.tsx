@@ -2,8 +2,8 @@
 /** L1, W1 — GH 3609 / REQ-669: the legal companies screen (list, switch, create, edit, retire). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { fakeServer, queryBodies, rec, renderOrg, writeCalls } from './orgTestKit'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fakeServer, problem, queryBodies, rec, renderOrg, writeCalls } from './orgTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -94,5 +94,44 @@ describe('W1 writes', () => {
     fireEvent.click(screen.getByTestId('org-save'))
     expect(await screen.findByText('The BIN must be 12 digits.')).toBeInTheDocument()
     expect(writeCalls(clientMock)).toHaveLength(0)
+  })
+})
+
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields and never leaves the Save inert', async () => {
+    fakeServer(clientMock, { org_legal_entity: [] })
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const form = screen.getByRole('form')
+    // the server refuses a legal company without a code, a name and a BIN: the three carry the mark
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^BIN/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Code/).closest('.lf-field')?.querySelector('.lf-label__req')).toHaveAttribute('aria-hidden', 'true')
+    // no field of this form is optional, so no field says it
+    expect(within(form).queryByText('optional')).toBeNull()
+    // the Save is not disabled on an empty form, and a press on it writes nothing
+    expect(screen.getByTestId('org-save')).not.toBeDisabled()
+    fireEvent.click(screen.getByTestId('org-save'))
+    expect(writeCalls(clientMock)).toHaveLength(0)
+    // the focus is on the first wrong field and its error names it
+    expect(document.activeElement).toBe(within(form).getByLabelText(/^Code/))
+    expect(within(form).getByText('Code: enter a value')).toBeInTheDocument()
+  })
+
+  it('a field the server refused carries an error that names the field', async () => {
+    fakeServer(clientMock, { org_legal_entity: [] }, () => {
+      throw problem(422, { reason: 'field_invalid', field: 'name' })
+    })
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByTestId('org-create'))
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'LE9' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New LLP' } })
+    fireEvent.change(screen.getByLabelText(/^BIN/), { target: { value: '111111111111' } })
+    fireEvent.click(screen.getByTestId('org-save'))
+    expect(await screen.findByText('Name: A value is not valid.')).toBeInTheDocument()
+    // the banner of the write keeps the generic word: it speaks about the write, not about one field
+    expect(screen.getByRole('alert')).toHaveTextContent('A value is not valid.')
   })
 })

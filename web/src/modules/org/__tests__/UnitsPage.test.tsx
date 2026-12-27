@@ -289,3 +289,22 @@ describe('T-4554 a create answered 404', () => {
     expect(screen.queryByText(/no longer exists/)).not.toBeInTheDocument()
   })
 })
+
+
+describe('REQ-961 required fields', () => {
+  it('marks the four required fields and names the one optional field', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/units')
+    await screen.findByText('Unit A')
+    fireEvent.click(screen.getByTestId('org-create'))
+    const form = screen.getByRole('form')
+    // four required fields and one optional one: the form holds more required than optional fields,
+    // so the optional field says it (the parent unit)
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Legal company/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Site/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Parent unit/)).not.toHaveAttribute('aria-required')
+    expect(within(form).getByText('optional')).toBeInTheDocument()
+  })
+})

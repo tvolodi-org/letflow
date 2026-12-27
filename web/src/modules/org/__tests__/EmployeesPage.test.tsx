@@ -562,3 +562,23 @@ describe('E1 E2 E3 refusals', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.error.forbidden'])
   })
 })
+
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields and names the two optional ones', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withAllAtoms)
+    await screen.findByText('Emp E1')
+    fireEvent.click(screen.getByTestId('org-create'))
+    const form = screen.getByRole('form')
+    // the server refuses an employee without a code, a full name and an org unit
+    expect(within(form).getByLabelText(/^Personnel number/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Full name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Org unit/)).toHaveAttribute('aria-required', 'true')
+    // the position and the user account are optional, and the form holds more required than optional
+    // fields, so they say it
+    expect(within(form).getByLabelText(/^Position/)).not.toHaveAttribute('aria-required')
+    expect(within(form).getByLabelText(/^User account/)).not.toHaveAttribute('aria-required')
+    expect(within(form).getAllByText('optional')).toHaveLength(2)
+  })
+})

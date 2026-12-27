@@ -123,6 +123,8 @@ describe('E2 generic answers', () => {
     fireEvent.click(screen.getAllByRole('button', { name: en['locations.common.create'] })[0]!)
     fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'L9' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Nine' } })
+    // REQ-961: the server is asked only when the required fields hold a value (the kind is one of them)
+    fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'zone' } })
     fireEvent.click(screen.getByTestId('loc-save'))
     expect(await screen.findByRole('alert')).toHaveTextContent(uiMessages.en.moduleNotInstalled.replace('{module}', 'locations'))
     expect(screen.getByLabelText(/^Name/)).toHaveValue('Nine')

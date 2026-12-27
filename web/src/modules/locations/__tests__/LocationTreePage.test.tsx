@@ -2,8 +2,8 @@
 /** T1–T6 — GH 3607 / REQ-671: the location tree screen. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { fakeServer, queryBodies, rec, renderLocations, writeCalls } from './locationsTestKit'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fakeServer, problem, queryBodies, rec, renderLocations, writeCalls } from './locationsTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -169,5 +169,47 @@ describe('T6 kinds', () => {
     const list = document.getElementById('locations-kinds') as HTMLDataListElement
     expect([...list.options].map((o) => o.value)).toEqual(['bin', 'zone'])
     expect(screen.getByLabelText(/^Kind/)).toHaveAttribute('list', 'locations-kinds')
+  })
+})
+
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields and draws the summary of the long form', async () => {
+    await openPage()
+    fireEvent.click(screen.getByTestId('loc-create'))
+    const form = screen.getByRole('form')
+    // the server refuses a node without a kind, a code and a name
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Kind/)).toHaveAttribute('aria-required', 'true')
+    // the form holds more optional fields than required ones, so no field of it says 'optional'
+    expect(within(form).queryByText('optional')).toBeNull()
+    // the Save is not disabled, and a press on it writes nothing
+    expect(screen.getByTestId('loc-save')).not.toBeDisabled()
+    fireEvent.click(screen.getByTestId('loc-save'))
+    expect(writeCalls(clientMock)).toHaveLength(0)
+    // the summary stands at the top of the form with one entry per wrong field
+    const summary = await screen.findByTestId('form-error-summary')
+    expect(summary).toHaveTextContent('Fix 3 fields to save')
+    expect(within(summary).getByText('Code: enter a value')).toBeInTheDocument()
+    // the focus is on the first wrong field and its error names it
+    const code = within(form).getByLabelText(/^Code/)
+    expect(document.activeElement).toBe(code)
+    const describedBy = code.getAttribute('aria-describedby')
+    expect(document.getElementById(describedBy ?? '')?.textContent).toContain('Code: enter a value')
+  })
+
+  it('a field the server refused carries an error that names the field', async () => {
+    fakeServer(clientMock, DATA, () => {
+      throw problem(422, { reason: 'field_invalid', field: 'node_kind' })
+    })
+    renderLocations('/admin/locations')
+    await screen.findByTitle('A')
+    fireEvent.click(screen.getByTestId('loc-create'))
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'N1' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New' } })
+    fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'shelf' } })
+    fireEvent.click(screen.getByTestId('loc-save'))
+    expect(await screen.findByText(/^Kind: /)).toBeInTheDocument()
   })
 })
