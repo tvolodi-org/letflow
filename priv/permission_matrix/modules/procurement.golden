@@ -2,9 +2,9 @@
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: procurement@0.1.0
-# roles: 9
+# roles: 13
 # permissions: 4
-# rows: 36
+# rows: 52
 # columns: role permission allowed owner via
 AGENT_RUNNER ProcurementLineRecord false module:procurement -
 AGENT_RUNNER ProcurementRequestDecide false module:procurement -
@@ -14,6 +14,22 @@ CANDIDATE ProcurementLineRecord false module:procurement -
 CANDIDATE ProcurementRequestDecide false module:procurement -
 CANDIDATE ProcurementRequestRead false module:procurement -
 CANDIDATE ProcurementRequestWrite false module:procurement -
+MES_OPERATOR ProcurementLineRecord false module:procurement -
+MES_OPERATOR ProcurementRequestDecide false module:procurement -
+MES_OPERATOR ProcurementRequestRead false module:procurement -
+MES_OPERATOR ProcurementRequestWrite false module:procurement -
+MES_QA_RELEASER ProcurementLineRecord false module:procurement -
+MES_QA_RELEASER ProcurementRequestDecide false module:procurement -
+MES_QA_RELEASER ProcurementRequestRead false module:procurement -
+MES_QA_RELEASER ProcurementRequestWrite false module:procurement -
+MES_QC_ANALYST ProcurementLineRecord false module:procurement -
+MES_QC_ANALYST ProcurementRequestDecide false module:procurement -
+MES_QC_ANALYST ProcurementRequestRead false module:procurement -
+MES_QC_ANALYST ProcurementRequestWrite false module:procurement -
+MES_SHIFT_LEAD ProcurementLineRecord false module:procurement -
+MES_SHIFT_LEAD ProcurementRequestDecide false module:procurement -
+MES_SHIFT_LEAD ProcurementRequestRead false module:procurement -
+MES_SHIFT_LEAD ProcurementRequestWrite false module:procurement -
 PLATFORM_ADMIN ProcurementLineRecord true module:procurement core
 PLATFORM_ADMIN ProcurementRequestDecide true module:procurement core
 PLATFORM_ADMIN ProcurementRequestRead true module:procurement core

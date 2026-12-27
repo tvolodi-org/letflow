@@ -286,11 +286,11 @@ defmodule Letflow.Identity.RoleScopeGrantsWritersTest do
                TenantOnboarding.provision_and_migrate(tenant.id)
 
       expected = rows_match_bindings!(s)
-      assert length(expected) == 8
+      assert length(expected) == 12
       assert length(expected) == length(RoleRegistry.seedable_role_names(s))
       assert_t9_zero!(s)
 
-      # A second seed keeps the same 7 rows (same ids).
+      # A second seed keeps the same rows (same ids).
       before_ids = grant_ids(s)
       assert {:ok, _} = RoleRegistry.seed_default_platform_role_groups(prefix: s)
       assert grant_ids(s) == before_ids
@@ -333,7 +333,7 @@ defmodule Letflow.Identity.RoleScopeGrantsWritersTest do
       assert bare.tenant_id in seeded
 
       for s <- [bare.schema_name, gap.schema_name] do
-        assert length(rows_match_bindings!(s)) == 8
+        assert length(rows_match_bindings!(s)) == 12
         assert_t9_zero!(s)
       end
 
