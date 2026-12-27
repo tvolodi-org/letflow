@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** T-1442 N1-N6 — collapsible side nav: toggle, labels in en/ru/kk, icons + title, remembered state, splitter, clamp. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, cleanup, act } from '@testing-library/react'
+import { render, screen, cleanup, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
@@ -114,11 +114,16 @@ describe('AppShell side nav', { timeout: 30_000 }, () => {
     expect(screen.getByTestId('sidenav-toggle')).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('N4d R3.5 Sign out, Reset layout, the theme switch and the name stay in the footer', async () => {
+  it('N4d R3.5 the name alone stays in the footer (REQ-957: the personal actions of the shell moved into the menu of the person)', async () => {
     await renderShell()
-    for (const id of ['logout-button', 'reset-layout-all', 'user-display-name', 'user-roles']) {
-      expect((await screen.findByTestId(id)).closest('.lf-sidenav__foot'), id).not.toBeNull()
-    }
+    const foot = (await screen.findByTestId('user-display-name')).closest('.lf-sidenav__foot')
+    expect(foot).not.toBeNull()
+    // The footer holds the display name and nothing else: no button (Sign out, Reset layout, the theme
+    // switch) and no second line (the role line, which is the line of the header of the menu of the person).
+    expect(foot!.children).toHaveLength(1)
+    expect(foot!.firstElementChild).toBe(screen.getByTestId('user-display-name'))
+    expect(foot!.querySelectorAll('button')).toHaveLength(0)
+    expect(within(foot as HTMLElement).getByTestId('user-display-name')).toBeInTheDocument()
   })
 
   describe('under 900 px', () => {
@@ -200,15 +205,15 @@ describe('AppShell side nav', { timeout: 30_000 }, () => {
     expect(await screen.findByTestId('sidenav-toggle')).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('N4b collapsed: Sign out is an icon with a label, expanded it shows the text', async () => {
+  it('N4b collapsed: the rail carries the avatar button of the menu of the person (REQ-957)', async () => {
     const { container } = await renderShell()
-    const out = await screen.findByTestId('logout-button')
-    expect(out).toHaveTextContent('Sign out')
     await userEvent.click(screen.getByTestId('sidenav-toggle'))
     expect(app(container)).toHaveAttribute('data-nav', 'collapsed')
-    expect(out).toHaveTextContent('')
-    expect(out).toHaveAttribute('aria-label', 'Sign out')
-    expect(out.querySelector('svg')).toBeTruthy()
+    const foot = (await screen.findByTestId('sidenav')).querySelector('.lf-sidenav__foot') as HTMLElement
+    const rail = within(foot).getByTestId('user-menu-rail-trigger')
+    expect(rail).toHaveTextContent('TU')
+    expect(rail).toHaveAccessibleName('Account menu: Test User')
+    expect(foot.querySelectorAll('button')).toHaveLength(1)
   })
 
   it('N5the splitter on the nav edge is a separator with the 200-360 px range and the translated label', async () => {
@@ -237,13 +242,14 @@ describe('AppShell side nav', { timeout: 30_000 }, () => {
     expect(w).toBe(420)
   })
 
-  it('T5 the Reset layout entry in the nav foot clears the stored layout', async () => {
+  it('T5 the Reset layout entry of the menu of the person clears the stored layout (REQ-957)', async () => {
     localStorage.setItem('lf.prefs.ui.layout.v1.anon', JSON.stringify({ v: 1, shell: { sidenav: { collapsed: true } }, screens: { s: { collapsed: { list: [0] } } } }))
     const { resetDefaultLayoutStore } = await import('@/hooks/useLayoutPrefs')
     resetDefaultLayoutStore()
     const { container } = await renderShell()
     expect(app(container)).toHaveAttribute('data-nav', 'collapsed')
-    const btn = await screen.findByTestId('reset-layout-all')
+    await userEvent.click(await screen.findByTestId('user-menu-trigger'))
+    const btn = await screen.findByTestId('user-menu-reset-layout')
     expect(btn).toHaveAttribute('title')
     act(() => void btn.click())
     expect(localStorage.getItem('lf.prefs.ui.layout.v1.anon')).toBeNull()

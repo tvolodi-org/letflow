@@ -113,13 +113,13 @@ describe('REQ-412 AC4 — exam module nav items', () => {
 
   it('with installed_modules:[], the candidate fixture does not see the /exam nav item', async () => {
     await renderAppShellAt('candidate', [])
-    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument())
     expect(screen.queryByText('Exams')).not.toBeInTheDocument()
   })
 
   it('with installed_modules:[], the process operator fixture does not see the /admin/questions nav item', async () => {
     await renderAppShellAt('operator', [])
-    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument())
     expect(screen.queryByText('Question Bank')).not.toBeInTheDocument()
   })
 })
