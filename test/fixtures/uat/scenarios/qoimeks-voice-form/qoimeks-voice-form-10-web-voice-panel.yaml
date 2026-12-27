@@ -11,7 +11,7 @@
 # 5. Executable: HTTP steps with the runner's own client and browser steps with the runner's own script; no step depends on pipeline_test.
 # 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials in the writer session); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
 # MANUAL WALK IN A BROWSER (a person walks these steps in a desktop browser on the tenant host, because a browser tab cannot be made to refuse the microphone on purpose and the run has no speech provider):
-#   W1. Open a new receipt in the web form and read the panel in the document bar: the title «Голосовой ввод», the status line «Готово: нажмите «Говорить»», the language «Язык» with «Русский» and «Казахский», and the button «Говорить».
+#   W1. Open a new receipt in the web form and read the panel in the document bar: the title «Голос», the status line «Готово», the language «Язык» with «Русский» and «Казахский», and the button «Говорить».
 #   W2. Refuse the microphone when the browser asks for it and read the status line and the button: the line says «Микрофон не разрешён» and offers «Попробовать снова».
 #   W3. Allow the microphone, say «приход краска-0364 15 штук на RA12» and stop: the line «Я услышал» shows the phrase, the panel says «Форма заполнена. Проверьте и сохраните.» and the form holds one line with the item 0364 and the place RA12; nothing is saved until Save is pressed.
 ---
@@ -81,8 +81,8 @@ expected_outcomes:
   verification:
     method: gui_screen
     detail: >-
-      On the browser walk W1 the panel shows the title «Голосовой ввод», the status line «Готово: нажмите «Говорить»»,
-      the language «Язык» with «Русский» and «Казахский», and the button «Говорить». The hint that linked to the phone
+      On the browser walk W1 the panel shows the title «Голос», the status line «Готово»,
+      (after pressing «Опции») the language «Язык» with «Русский» and «Казахский», and the button «Говорить». The hint that linked to the phone
       app is not on the screen any more. The runner's own browser script takes a screenshot of the form.
     evidence: The screenshot of the form.
   on_fail:
