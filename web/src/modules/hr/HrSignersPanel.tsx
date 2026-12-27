@@ -6,6 +6,12 @@
  *  the open period of that company the day before; the server does both in one write
  *  (`Letflow.Modules.Hr.Signers`, row B5).
  *
+ *  Since REQ-948 (T-5311) the officer also CORRECTS a period: opening a row of the table puts the form in
+ *  the edit mode, and the change carries the name, the title and the END of the period (the start of a
+ *  period never changes, so it is shown but not editable). A period that an order of the company names is
+ *  not changed: a printed order is a snapshot, and the server refuses the change with
+ *  `signer_period_in_use`.
+ *
  *  It is a PANEL and not a screen of its own (owner rule of 15 Dec 2026): the Company signer is a setting
  *  of the company, so it hangs on the legal-entity record as its tab `Signers`. The host screen (the org
  *  module) shows the tab only when the `hr` module is installed and the caller holds `HrAccess`; the panel
@@ -16,7 +22,7 @@
  *  caller without it, so the panel never shows data it may not show.
  *
  *  States: loading, load error with a retry, the periods of the company, the empty state (this company
- *  has no signer yet), the form, the refusal of the save and the saved period.
+ *  has no signer yet), the form (add and edit), the refusal of the save and the saved period.
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -30,16 +36,19 @@ import { Field } from '@/components/ui/Field'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { useToast } from '@/hooks/useToast'
 import type { RendererState } from '@/utils/classifyError'
-import { hrApi } from './hr.api'
+import { hrApi, type HrSignerPeriod } from './hr.api'
 import { HrIntlProvider } from './hrMessages'
 
-/** The refusal the server names in the problem detail (`signer_period_overlap`, `field_invalid`, ...). */
-function refusalId(err: unknown): string {
+/** The refusal the server names in the problem detail (`signer_period_overlap`, `field_invalid`, ...).
+ *  The 404 of the two calls is not the same word: the add refuses a company that is not a company of this
+ *  tenant, the change refuses an id that is not a period of this tenant. */
+function refusalId(err: unknown, notFound: string): string {
   const e = err as { status?: number; details?: { detail?: string } } | null | undefined
   if (e?.status === 403) return 'hr.signers.refusal.forbidden'
-  if (e?.status === 404) return 'hr.signers.refusal.company'
+  if (e?.status === 404) return notFound
   const detail = e?.details?.detail
   if (detail === 'signer_period_overlap') return 'hr.signers.refusal.overlap'
+  if (detail === 'signer_period_in_use') return 'hr.signers.refusal.in_use'
   if (detail === 'legal_entity_not_found' || detail === 'legal_entity_inactive') {
     return 'hr.signers.refusal.company'
   }
@@ -54,9 +63,12 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
   const keys = useHrQueryKeys()
   const queryClient = useQueryClient()
 
+  // The period the officer is changing; `null` is the add mode.
+  const [editing, setEditing] = useState<HrSignerPeriod | null>(null)
   const [name, setName] = useState('')
   const [title, setTitle] = useState('')
   const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
 
   // The periods of THIS company: the key carries the company, so another company of the tenant never
   // shows the periods of the company picked before.
@@ -65,6 +77,14 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
     queryFn: () => hrApi.signers(recordId),
     retry: false,
   })
+
+  const clear = () => {
+    setEditing(null)
+    setName('')
+    setTitle('')
+    setFrom('')
+    setTo('')
+  }
 
   const save = useMutation({
     mutationFn: () =>
@@ -75,22 +95,53 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
         valid_from: from,
       }),
     onSuccess: () => {
-      setName('')
-      setTitle('')
-      setFrom('')
+      clear()
       toast.success(t('hr.signers.saved'))
       void queryClient.invalidateQueries({ queryKey: keys.signers(recordId) })
     },
   })
 
+  // The change of a period: the name, the title and the end of it. The company and the start of the
+  // period never change, so the body carries three keys only.
+  const change = useMutation({
+    mutationFn: (id: string) =>
+      hrApi.updateSigner(id, { name: name.trim(), title: title.trim(), valid_to: to }),
+    onSuccess: () => {
+      // A saved change leaves the form in the add mode, as the add does today: the fields are cleared.
+      // The table shows the changed period (the list is read again).
+      clear()
+      void queryClient.invalidateQueries({ queryKey: keys.signers(recordId) })
+    },
+  })
+
+  // Opening a row of the table puts the form in the edit mode: the fields carry the values of that
+  // period. The start of the period is shown but not editable (the server refuses it).
+  const openPeriod = (period: HrSignerPeriod) => {
+    setEditing(period)
+    setName(period.name)
+    setTitle(period.title)
+    setFrom(period.valid_from)
+    setTo(period.valid_to ?? '')
+    save.reset()
+    change.reset()
+  }
+
   // The fields that are still empty. The save is disabled while one of them is, and the hint under
   // the button names them (a disabled button says why it is disabled); the button points at the hint
-  // so that the reason reaches the assistive tech as well.
-  const missing = [
-    name.trim() === '' ? t('hr.signers.field.name') : null,
-    title.trim() === '' ? t('hr.signers.field.title') : null,
-    from === '' ? t('hr.signers.field.from') : null,
-  ].filter((field): field is string => field !== null)
+  // so that the reason reaches the assistive tech as well. The end of the period may be empty: an
+  // empty end opens the period again.
+  const missing = (
+    editing
+      ? [
+          name.trim() === '' ? t('hr.signers.field.name') : null,
+          title.trim() === '' ? t('hr.signers.field.title') : null,
+        ]
+      : [
+          name.trim() === '' ? t('hr.signers.field.name') : null,
+          title.trim() === '' ? t('hr.signers.field.title') : null,
+          from === '' ? t('hr.signers.field.from') : null,
+        ]
+  ).filter((field): field is string => field !== null)
   const complete = missing.length === 0
 
   const status = (periods.error as { status?: number } | null | undefined)?.status
@@ -130,6 +181,9 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
             <DataTable
               data={periods.data?.items ?? []}
               getRowId={(row) => row.record_id}
+              selectedId={editing?.record_id ?? null}
+              onRowClick={(row) => openPeriod(row)}
+              rowProps={(row) => ({ 'data-testid': `hr-signer-row-${row.record_id}` })}
               emptyMessage={t('hr.signers.empty.title')}
               emptyText={t('hr.signers.empty.text')}
               columns={[
@@ -156,11 +210,16 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
       <section className="lf-card" aria-labelledby="hr-signers-new-title">
         <div className="lf-card__head">
           <h3 className="lf-card__title" id="hr-signers-new-title">
-            {t('hr.signers.new.title')}
+            {editing ? t('hr.signers.edit.title') : t('hr.signers.new.title')}
           </h3>
         </div>
         <div className="lf-card__body lf-form">
-          {save.isError && <Banner tone="danger">{t(refusalId(save.error))}</Banner>}
+          {save.isError && (
+            <Banner tone="danger">{t(refusalId(save.error, 'hr.signers.refusal.company'))}</Banner>
+          )}
+          {change.isError && (
+            <Banner tone="danger">{t(refusalId(change.error, 'hr.signers.refusal.notfound'))}</Banner>
+          )}
           <Field label={t('hr.signers.field.name')} width="m">
             <input
               name="name"
@@ -179,23 +238,68 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
               data-testid="hr-signer-title"
             />
           </Field>
-          <DateField
-            label={t('hr.signers.field.from')}
-            value={from}
-            onChange={setFrom}
-            data-testid="hr-signer-from"
-          />
+          {editing ? (
+            <>
+              {/* The start of the period never changes: it is shown so that the officer sees WHICH
+                  period he is changing, and it cannot be changed. */}
+              <DateField
+                label={t('hr.signers.field.from')}
+                value={editing.valid_from}
+                onChange={() => undefined}
+                disabled
+                data-testid="hr-signer-from"
+              />
+              <DateField
+                label={t('hr.signers.column.to')}
+                value={to}
+                onChange={setTo}
+                data-testid="hr-signer-to"
+              />
+            </>
+          ) : (
+            <DateField
+              label={t('hr.signers.field.from')}
+              value={from}
+              onChange={setFrom}
+              data-testid="hr-signer-from"
+            />
+          )}
           <div className="lf-btn-row">
-            <Button
-              variant="primary"
-              onClick={() => save.mutate()}
-              loading={save.isPending}
-              disabled={!complete}
-              aria-describedby={complete ? undefined : 'hr-signer-save-hint'}
-              data-testid="hr-signer-save"
-            >
-              {t('hr.signers.save')}
-            </Button>
+            {editing ? (
+              <>
+                <Button
+                  variant="primary"
+                  onClick={() => change.mutate(editing.record_id)}
+                  loading={change.isPending}
+                  disabled={!complete}
+                  aria-describedby={complete ? undefined : 'hr-signer-save-hint'}
+                  data-testid="hr-signer-save"
+                >
+                  {t('hr.signers.edit.save')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    clear()
+                    change.reset()
+                  }}
+                  data-testid="hr-signer-cancel"
+                >
+                  {t('hr.signers.edit.cancel')}
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="primary"
+                onClick={() => save.mutate()}
+                loading={save.isPending}
+                disabled={!complete}
+                aria-describedby={complete ? undefined : 'hr-signer-save-hint'}
+                data-testid="hr-signer-save"
+              >
+                {t('hr.signers.save')}
+              </Button>
+            )}
             {!complete && (
               <span className="lf-hint" id="hr-signer-save-hint">
                 {t('hr.signers.hint.incomplete', { fields: missing.join(', ') })}

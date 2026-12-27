@@ -18,6 +18,12 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /signers` (query `legal_entity_id`, optional) | `:HrAccess` | 200 `{"items": [...]}` |
   | `POST /signers` (body `legal_entity_id`, `name`, `title`, `valid_from`) | `:HrAccess` | 201 the new period; 422 `signer_period_overlap`, `legal_entity_inactive`, `field_invalid`, `field_not_allowed`; 404 `legal_entity_not_found` |
 
+  T-5311 (REQ-948) adds the change of a period of the company of the caller:
+
+  | Route | Permission | Ok |
+  |---|---|---|
+  | `PATCH /signers/:id` (body `name`, `title`, `valid_to`) | `:HrAccess` | 200 the changed period; 422 `signer_period_overlap`, `signer_period_in_use`, `field_invalid`, `field_not_allowed`; 404 for an id that is not a period of this tenant |
+
   T-4434 (H3 B5) adds the tax-deduction ticks of the card:
 
   | Route | Ok |
@@ -393,6 +399,15 @@ defmodule Letflow.Modules.Hr.Router do
       :error ->
         Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
     end
+  end
+
+  # T-5311 (REQ-948): the change of a period of the company of the caller -- the name, the title and
+  # the end of the period. The company and the start of a period never change. A period that an
+  # order of the company names is not changed: a printed order is a snapshot (422
+  # `signer_period_in_use`).
+  authz_patch "/signers/:id", :HrAccess, scope: :tenant_wide do
+    result = Signers.update(prefix(conn), conn.params["id"], params(conn), opts(conn))
+    RouterKit.render(conn, result, 200, "hr", @not_found)
   end
 
   authz_get "/orders", :HrAccess, scope: :tenant_wide do

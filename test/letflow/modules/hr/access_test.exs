@@ -36,6 +36,7 @@ defmodule Letflow.Modules.Hr.AccessTest do
     {"POST", "/employees/:id/leave-balance/corrections", :HrAccess},
     {"GET", "/signers", :HrAccess},
     {"POST", "/signers", :HrAccess},
+    {"PATCH", "/signers/:id", :HrAccess},
     {"GET", "/orders", :HrAccess},
     {"POST", "/orders", :HrAccess},
     {"GET", "/orders/print-empty", :HrAccess},

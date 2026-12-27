@@ -35,9 +35,17 @@ const PERIOD = {
   valid_to: null,
 }
 
-/** The fake server: the periods of the company and the write that names a signer.
- *  `fail.signers` makes the read of the periods fail. */
-function fakeServer(items: unknown[] = [PERIOD], onPost?: (body: unknown) => unknown, fail: { signers?: unknown } = {}) {
+/** A period that is closed: the officer changes its title or its end. */
+const CLOSED_PERIOD = { ...PERIOD, valid_to: '2026-05-31' }
+
+/** The fake server: the periods of the company, the write that names a signer and the change of a
+ *  period. `fail.signers` makes the read of the periods fail. */
+function fakeServer(
+  items: unknown[] = [PERIOD],
+  onPost?: (body: unknown) => unknown,
+  fail: { signers?: unknown } = {},
+  onPatch?: (body: unknown) => unknown,
+) {
   clientMock.get.mockImplementation(async (path: string) => {
     if (path === SIGNERS_PATH) {
       if (fail.signers) throw fail.signers
@@ -47,6 +55,10 @@ function fakeServer(items: unknown[] = [PERIOD], onPost?: (body: unknown) => unk
   })
   clientMock.post.mockImplementation(async (path: string, body: unknown) => {
     if (path === SIGNERS_PATH) return onPost ? onPost(body) : PERIOD
+    return {}
+  })
+  clientMock.patch.mockImplementation(async (path: string, body: unknown) => {
+    if (path.startsWith(`${SIGNERS_PATH}/`)) return onPatch ? onPatch(body) : CLOSED_PERIOD
     return {}
   })
 }
@@ -82,6 +94,7 @@ async function nameASigner(date = '2026-03-01') {
 beforeEach(() => {
   clientMock.get.mockReset()
   clientMock.post.mockReset()
+  clientMock.patch.mockReset()
 })
 afterEach(() => cleanup())
 
@@ -240,6 +253,101 @@ describe('W3 the Company signer panel', () => {
 
     expect(
       await screen.findByText('One of the fields is not valid. Check the name, the title and the date.'),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('W3 the change of a period (REQ-948)', () => {
+  it('opens a row of the table and carries the values of that period into the form', async () => {
+    fakeServer([CLOSED_PERIOD])
+    renderPanel()
+
+    fireEvent.click(await screen.findByText('Invented Director'))
+
+    // the form is in the edit mode and carries the values of that period
+    expect(await screen.findByText('Change the signer period')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-signer-name')).toHaveValue('Invented Director')
+    expect(screen.getByTestId('hr-signer-title')).toHaveValue('Director')
+    // the end of the period is editable; the start of it never changes, so it is shown and locked
+    expect(screen.getByLabelText('Valid to')).toHaveValue('2026-05-31')
+    expect(screen.getByLabelText('Valid from')).toBeDisabled()
+  })
+
+  it('changes the title of the period and shows the changed period', async () => {
+    fakeServer([CLOSED_PERIOD])
+    renderPanel()
+    fireEvent.click(await screen.findByText('Invented Director'))
+
+    fireEvent.change(screen.getByTestId('hr-signer-title'), { target: { value: 'Chief Director' } })
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(1))
+    const [path, body] = clientMock.patch.mock.calls[0]
+    expect(path).toBe(`${SIGNERS_PATH}/s-1`)
+    // the body carries the name, the title and the end of the period; the company and the start of
+    // the period never change, so the server refuses them
+    expect(body).toEqual({ name: 'Invented Director', title: 'Chief Director', valid_to: '2026-05-31' })
+
+    // a saved change leaves the form in the add mode and the fields are cleared
+    expect(await screen.findByText('New signer from a date')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-signer-name')).toHaveValue('')
+    expect(screen.getByTestId('hr-signer-title')).toHaveValue('')
+  })
+
+  it('leaves the edit mode with the Cancel control', async () => {
+    fakeServer([CLOSED_PERIOD])
+    renderPanel()
+    fireEvent.click(await screen.findByText('Invented Director'))
+    await screen.findByText('Change the signer period')
+
+    fireEvent.click(screen.getByTestId('hr-signer-cancel'))
+
+    expect(await screen.findByText('New signer from a date')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-signer-name')).toHaveValue('')
+    expect(clientMock.patch).not.toHaveBeenCalled()
+  })
+
+  it('shows the refusal of a period that an order of the company uses', async () => {
+    fakeServer([CLOSED_PERIOD], undefined, {}, () => {
+      throw problem(422, 'signer_period_in_use')
+    })
+    renderPanel()
+    fireEvent.click(await screen.findByText('Invented Director'))
+
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+
+    expect(
+      await screen.findByText('That period is used by an order of this company. Nothing was changed.'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the refusal of an id that is not a period of this tenant', async () => {
+    fakeServer([CLOSED_PERIOD], undefined, {}, () => {
+      throw problem(404, 'not_found')
+    })
+    renderPanel()
+    fireEvent.click(await screen.findByText('Invented Director'))
+
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+
+    expect(
+      await screen.findByText('That period is not a period of this tenant.'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the refusal of an overlapping period of the change in the words of the module', async () => {
+    fakeServer([CLOSED_PERIOD], undefined, {}, () => {
+      throw problem(422, 'signer_period_overlap')
+    })
+    renderPanel()
+    fireEvent.click(await screen.findByText('Invented Director'))
+
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+
+    expect(
+      await screen.findByText(
+        'The periods of one company may not overlap. Choose a date after the period that is open.',
+      ),
     ).toBeInTheDocument()
   })
 })

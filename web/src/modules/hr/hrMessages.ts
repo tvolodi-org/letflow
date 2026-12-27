@@ -38,6 +38,12 @@ const en: Record<string, string> = {
   'hr.signers.refusal.fields': 'One of the fields is not valid. Check the name, the title and the date.',
   'hr.signers.refusal.forbidden': 'You may not keep the company signer of this tenant.',
   'hr.signers.refusal.failed': 'The signer could not be saved. Nothing was changed.',
+  'hr.signers.edit.title': 'Change the signer period',
+  'hr.signers.edit.save': 'Save the change',
+  'hr.signers.edit.cancel': 'Cancel',
+  'hr.signers.refusal.in_use':
+    'That period is used by an order of this company. Nothing was changed.',
+  'hr.signers.refusal.notfound': 'That period is not a period of this tenant.',
 
   // -- the employee cards (build row W2, BP-HR-03) --
   'hr.employees.eyebrow': 'HR',
@@ -866,6 +872,12 @@ const ru: Record<string, string> = {
   'hr.signers.refusal.fields': 'Одно из полей заполнено неверно. Проверьте имя, должность и дату.',
   'hr.signers.refusal.forbidden': 'Вы не можете вести подписанта компании в этом тенанте.',
   'hr.signers.refusal.failed': 'Не удалось сохранить подписанта. Ничего не изменено.',
+  'hr.signers.edit.title': 'Изменить период подписанта',
+  'hr.signers.edit.save': 'Сохранить изменение',
+  'hr.signers.edit.cancel': 'Отмена',
+  'hr.signers.refusal.in_use':
+    'Этот период используется в приказе этой компании. Ничего не изменено.',
+  'hr.signers.refusal.notfound': 'Этот период не является периодом подписанта этого тенанта.',
 
   // -- карточки сотрудников (строка сборки W2, BP-HR-03) --
   'hr.employees.eyebrow': 'HR',
@@ -1683,6 +1695,12 @@ const kk: Record<string, string> = {
   'hr.signers.refusal.fields': 'Бір өріс дұрыс толтырылмаған. Атын, лауазымын және күнін тексеріңіз.',
   'hr.signers.refusal.forbidden': 'Сіз осы тенантта компанияның қолын жүргізе алмайсыз.',
   'hr.signers.refusal.failed': 'Қолды сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
+  'hr.signers.edit.title': 'Қол кезеңін өзгерту',
+  'hr.signers.edit.save': 'Өзгерісті сақтау',
+  'hr.signers.edit.cancel': 'Бас тарту',
+  'hr.signers.refusal.in_use':
+    'Бұл кезең компанияның бұйрығында қолданылған. Ештеңе өзгерген жоқ.',
+  'hr.signers.refusal.notfound': 'Бұл кезең осы тенанттың қол кезеңі емес.',
 
   // -- қызметкерлердің карточкалары (жинау жолы W2, BP-HR-03) --
   'hr.employees.eyebrow': 'HR',
