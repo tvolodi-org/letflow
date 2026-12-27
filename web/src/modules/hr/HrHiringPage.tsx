@@ -4,12 +4,19 @@
  *  It is the PANEL of the hirings list, not a page of its own (the rule 2a of the design system: one record
  *  is read and written in the pane of the list; the owner rule of 15 Dec 2026: no separate page for a
  *  hiring). The forms of the steps live inside the panel too: the application form of step 1, the labour
- *  contract of step 2 and the tax-deduction ticks of step 4 (the probation block is on the employee card).
+ *  contract of step 2, the tax-deduction ticks of step 4 and the personal sheet of the candidate of step 5
+ *  (the personal sheet is the card itself, so the form of the card is the form of the step; the probation
+ *  block is on the employee card).
  *
  *  The open step is done with one action: the form of the step (1, 2 and 4), or, for a step without a form
  *  here (3 and 5), the button that completes the step (the server refuses when the evidence of the step is
  *  missing). A step may also be marked not needed with a typed reason (A-3); the hiring order
  *  refuses it, because a hiring without it is not a hiring.
+ *
+ *  The personal sheet of step 5 is the one exception: the form of the step writes the card of the candidate
+ *  (the route of the card screen) and the button of the step closes the hiring, because the server asks for
+ *  no proof of this step (REQ-953, the open point 1 of its entry: the step does not close only on a written
+ *  personal sheet).
  *
  *  The card of the candidate is never shown here: it belongs to the employee card screen, and this slice
  *  builds only the hiring. No masking, no encryption, no reveal action, no read log (D-277, postponed).
@@ -33,7 +40,8 @@ import { fetchAllRecords } from '@/lib/entities/fetchAllRecords'
 import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
 import { hrApi, type HrContractApproved, type HrHiring, type HrHiringStep } from './hr.api'
 import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
-import { hrEmployeesApi } from './hrEmployees.api'
+import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
+import { hrEmployeesApi, hrRefusal, hrRefusalId, hrFieldRefusalId, type HrCard } from './hrEmployees.api'
 
 /** The states of a hiring and the tone of their pill. */
 const TONES: Record<string, StatusTone> = {
@@ -124,6 +132,182 @@ function DeductionsStep({
           onSaved={onSaved}
           onDirtyChange={onDirtyChange}
         />
+      )}
+    </QueryStateBoundary>
+  )
+}
+
+/** The value of a field of the personal sheet as the card carries it: a value the card does not carry is an
+ *  empty field, and a flag the card does not carry is an unticked one. */
+function sheetValue(card: HrCard | undefined, field: HrFieldSpec): string | boolean {
+  const raw = (card as unknown as Record<string, unknown> | undefined)?.[field.key]
+  if (field.kind === 'bool') return raw === true
+  if (raw === undefined || raw === null) return ''
+  return String(raw)
+}
+
+/** The values of the whole sheet, in the order of the fields of the card. */
+function sheetValues(card: HrCard | undefined): HrEmployeeValues {
+  const next: HrEmployeeValues = {}
+  for (const field of HR_CARD_FIELDS) next[field.key] = sheetValue(card, field)
+  return next
+}
+
+/** Two values of the sheet are the same when they carry the same text or the same flag. */
+function sameValue(a: string | boolean | undefined, b: string | boolean | undefined): boolean {
+  return String(a ?? '') === String(b ?? '')
+}
+
+/** The personal sheet of the candidate (step 5, BP-HR-31; REQ-953): the nineteen fields of the card in the
+ *  order of the sheet, prefilled with the values the card carries.
+ *
+ *  The form is the component of the card (`HrEmployeeForm`), not a second copy of the nineteen fields: the
+ *  officer fills the same form he fills on the card screen, and the sheet is written through the route of
+ *  the card (`PATCH /api/v1/modules/hr/employees/:id`). The step itself is closed with the button of the
+ *  step (the server asks for no proof of this step, `Letflow.Modules.Hr.HiringProcess.evidence/5`), so a
+ *  sheet that is not written does not keep the hiring open.
+ *
+ *  The refusal of the server stands under the field that caused it (the pattern of the card form: the errors
+ *  map of the form); a refusal that names no field of the form (the org keys of the card, a read-only card,
+ *  a missing permission) stands in the banner of the section. */
+function PersonalSheetStep({
+  hiring,
+  onDirtyChange,
+}: {
+  hiring: HrHiring
+  onDirtyChange?: (dirty: boolean) => void
+}) {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const queryClient = useQueryClient()
+  const keys = useHrQueryKeys()
+  const toast = useToast()
+  const cardId = hiring.employee_id ?? ''
+
+  const card = useQuery({
+    queryKey: keys.employee(cardId),
+    queryFn: () => hrEmployeesApi.read(cardId),
+    enabled: cardId !== '',
+    retry: false,
+    refetchOnMount: 'always',
+  })
+
+  // A cached card may be older than the sheet: the form waits for a successful read of this mount (the form
+  // of the statement of the tax deductions waits the same way).
+  const fresh = useFreshCardRead(card)
+
+  /** The values the form was filled with, and the values the officer typed since. */
+  const [seed, setSeed] = useState<HrEmployeeValues>({})
+  const [values, setValues] = useState<HrEmployeeValues>({})
+  const [seen, setSeen] = useState<HrCard | undefined>(undefined)
+
+  /** What the officer has typed and not sent: the pane of the list keeps the Escape key while it does. */
+  const dirty = HR_CARD_FIELDS.some(field => !sameValue(values[field.key], seed[field.key]))
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
+
+  // A newer card (a refetch after a save) fills a form the officer has not touched; a touched one keeps
+  // what was typed.
+  const current = fresh ? card.data : undefined
+  if (current !== undefined && current !== seen) {
+    setSeen(current)
+    if (!dirty) {
+      const next = sheetValues(current)
+      setSeed(next)
+      setValues(next)
+    }
+  }
+
+  const change = (key: string, value: string | boolean): void => {
+    setValues(previous => ({ ...previous, [key]: value }))
+  }
+
+  const save = useMutation({
+    mutationFn: () => {
+      // The body of the write is the fields the officer changed: the server keeps every other field of the
+      // card as it is (`Letflow.Modules.Hr.Cards.update/4` merges the body into the stored card).
+      const attrs: Record<string, unknown> = {}
+      for (const field of HR_CARD_FIELDS) {
+        const value = values[field.key]
+        if (sameValue(value, seed[field.key])) continue
+        attrs[field.key] = value
+      }
+      return hrEmployeesApi.update(cardId, attrs)
+    },
+    onSuccess: answer => {
+      toast.success(t('hr.hiring.personalSheet.saved'))
+      // The warning of the same names (A-31) is a warning, not a refusal.
+      if ((answer.warnings ?? []).includes('same_full_name')) {
+        toast.warning(t('hr.employees.warning.sameFullName'))
+      }
+      // What was sent is what the card carries now.
+      setSeed(values)
+      void queryClient.invalidateQueries({ queryKey: keys.employee(cardId) })
+      void queryClient.invalidateQueries({ queryKey: keys.employeeHistory(cardId) })
+      void queryClient.invalidateQueries({ queryKey: keys.employeesAll() })
+    },
+  })
+
+  /** The refusal of the server under the field it names, when the form carries that field. */
+  const refusal = hrRefusal(save.error)
+  const errors: Record<string, string> = {}
+  if (refusal.field && HR_CARD_FIELDS.some(field => field.key === refusal.field)) {
+    errors[refusal.field] = t(hrFieldRefusalId(save.error))
+  }
+  /** A refusal that names no field of the form stands in the banner: the reason of the server, when it names
+   *  one the officer can act on, and the sentence of the refused save. */
+  const specific = hrRefusalId(save.error)
+  const refused =
+    save.isError && Object.keys(errors).length === 0
+      ? [t('hr.hiring.personalSheet.refused'), specific === 'hr.employees.refusal.failed' ? '' : t(specific)]
+          .filter(Boolean)
+          .join(' ')
+      : null
+
+  if (cardId === '') {
+    return <Banner tone="danger">{t('hr.employees.notFound')}</Banner>
+  }
+
+  if (card.isError && !fresh) {
+    const status = (card.error as { status?: number } | null | undefined)?.status
+    return (
+      <Banner
+        tone="danger"
+        action={
+          status === 404 ? undefined : (
+            <Button variant="secondary" size="sm" onClick={() => void card.refetch()}>
+              {intl.formatMessage({ id: 'hr.hirings.retry' })}
+            </Button>
+          )
+        }
+      >
+        {status === 404
+          ? intl.formatMessage({ id: 'hr.employees.notFound' })
+          : intl.formatMessage({ id: 'hr.employees.loadError' })}
+      </Banner>
+    )
+  }
+
+  const loaded = fresh ? card.data : undefined
+  return (
+    <QueryStateBoundary state={loaded ? 'success' : 'loading'}>
+      {loaded && (
+        <FormSection title={t('hr.hiring.personalSheet.title')}>
+          <HrEmployeeForm values={values} onChange={change} errors={errors} disabled={save.isPending} />
+          {refused && <Banner tone="danger">{refused}</Banner>}
+          <div className="lf-btn-row">
+            <Button
+              variant="primary"
+              onClick={() => save.mutate()}
+              loading={save.isPending}
+              data-testid="hr-hiring-personal-sheet-save"
+            >
+              {t('hr.hiring.personalSheet.save')}
+            </Button>
+          </div>
+        </FormSection>
       )}
     </QueryStateBoundary>
   )
@@ -933,6 +1117,14 @@ export default function HrHiringPage({
                     onSaved={() => void hiring.refetch()}
                     onDirtyChange={setFormDirty}
                   />
+                </div>
+              </section>
+            )}
+
+            {openStep === 'personal_sheet' && (
+              <section className="lf-card">
+                <div className="lf-card__body lf-form">
+                  <PersonalSheetStep hiring={loaded} onDirtyChange={setFormDirty} />
                 </div>
               </section>
             )}
