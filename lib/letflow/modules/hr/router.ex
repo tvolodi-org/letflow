@@ -298,7 +298,8 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, bin, marks} <-
            FormPrint.build_marked(form, data, lang, format,
              tenant: prefix(conn),
-             actor_id: conn.assigns.auth_context.user_id
+             actor_id: conn.assigns.auth_context.user_id,
+             localize: &localized(CardPrint.data(query["form"], prefix(conn), id, &1, &1), data)
            ) do
       send_form(conn, bin, format, form, marks)
     else
@@ -453,7 +454,12 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, bin, marks} <-
            FormPrint.build_marked(form, data, lang, format,
              tenant: prefix(conn),
-             actor_id: conn.assigns.auth_context.user_id
+             actor_id: conn.assigns.auth_context.user_id,
+             localize:
+               &localized(
+                 OrderPrint.register_data(prefix(conn), orders, filters, &1, truncated),
+                 data
+               )
            ) do
       send_form(conn, bin, format, "register_" <> series, marks)
     else
@@ -621,7 +627,8 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, bin, marks} <-
            FormPrint.build_marked(form, data, lang, format,
              tenant: prefix(conn),
-             actor_id: conn.assigns.auth_context.user_id
+             actor_id: conn.assigns.auth_context.user_id,
+             localize: &localized(OrderPrint.data(prefix(conn), order, &1, &1), data)
            ),
          {:ok, _printed} <- Orders.print(prefix(conn), id, opts(conn)) do
       send_form(conn, bin, format, file_stem(data), marks)
@@ -680,7 +687,8 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, bin, marks} <-
            FormPrint.build_marked(form, data, lang, format,
              tenant: prefix(conn),
-             actor_id: conn.assigns.auth_context.user_id
+             actor_id: conn.assigns.auth_context.user_id,
+             localize: &localized(SignatureOrders.print(prefix(conn), id, &1, &1), data)
            ),
          :ok <-
            SignatureOrders.log_print(
@@ -952,7 +960,8 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, bin, marks} <-
            FormPrint.build_marked(form, data, lang, format,
              tenant: prefix(conn),
-             actor_id: conn.assigns.auth_context.user_id
+             actor_id: conn.assigns.auth_context.user_id,
+             localize: &localized(CalendarPrint.data(prefix(conn), query["year"], &1), data)
            ),
          :ok <-
            CalendarPrint.log_print(
@@ -977,7 +986,8 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, bin, marks} <-
            FormPrint.build_marked(form, data, lang, format,
              tenant: prefix(conn),
-             actor_id: conn.assigns.auth_context.user_id
+             actor_id: conn.assigns.auth_context.user_id,
+             localize: &localized(CalendarPrint.empty_data(prefix(conn), query["year"], &1), data)
            ) do
       send_form(conn, bin, format, "hr_working_calendar_empty", marks)
     else
@@ -1253,6 +1263,13 @@ defmodule Letflow.Modules.Hr.Router do
   defp print_format("pdf"), do: {:ok, :pdf}
   defp print_format("docx"), do: {:ok, :docx}
   defp print_format(_), do: {:error, {:invalid, "invalid_format"}}
+
+  # The data of one print read again in another language, for the `name.kk` and `name.ru` marks
+  # of a company's own template (0089, owner direction of 27 Dec 2026). The same source, the same
+  # tenant and caller; if it cannot be read again, the data of the print serves.
+  defp localized({:ok, _form, data}, _printed), do: data
+  defp localized({:ok, _form, data, _order}, _printed), do: data
+  defp localized(_, printed), do: printed
 
   defp print_lang(nil), do: {:ok, "ru"}
   defp print_lang(lang) when lang in ["ru", "kk"], do: {:ok, lang}

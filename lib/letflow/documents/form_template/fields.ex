@@ -1,13 +1,13 @@
 defmodule Letflow.Documents.FormTemplate.Fields do
   @moduledoc """
   The list of names a company may type into its copy of an official form template
-  (BP-PLATFORM-41, T-4258): the field picker of the print-template editor.
+  (BP-PLATFORM-41, T-4258): the field picker of the print-template editor. Each name comes with
+  its `.kk` and `.ru` forms (owner direction of 27 Dec 2026).
 
-  Pure and tenant-free: the NAMES come only from `Keys.for_form/1`, the same source
-  `Check.run/2` uses, so the list cannot drift from what the upload accepts. The captions are
-  platform text (the shipped layout and message catalog), never tenant data. `tenant.logo` is
-  left out: the filler always prints it blank, so listing it would promise a logo that never
-  prints. The vocabulary itself is not widened here.
+  Pure and tenant-free: the NAMES come only from `Keys.for_form/1`, the same source the upload
+  warns by, so the list cannot drift. The captions are platform text (the shipped layout and
+  message catalog), never tenant data. `tenant.logo` is left out: the filler always prints it
+  blank, so listing it would promise a logo that never prints.
   """
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.FormTemplate.Keys
@@ -26,22 +26,21 @@ defmodule Letflow.Documents.FormTemplate.Fields do
 
       groups =
         [
-          group(:company, nil, Enum.filter(data, &(&1 in @company)), :at_least_once, captions)
+          group(:company, nil, Enum.filter(data, &(&1 in @company)), captions)
         ] ++
-          [group(:document, nil, document_names(data, keys), :at_least_once, captions)] ++
+          [group(:document, nil, document_names(data, keys), captions)] ++
           Enum.map(keys.tables, fn t ->
-            group(:table, t.index, Enum.filter(data, &(&1 in t.lines)), :at_least_once, captions)
+            group(:table, t.index, Enum.filter(data, &(&1 in t.lines)), captions)
           end) ++
           Enum.map(keys.tables, fn t ->
             names = Enum.filter(data, &(&1 in Enum.map(t.totals, fn {n, _} -> n end)))
-            group(:total, t.index, names, :at_least_once, captions)
+            group(:total, t.index, names, captions)
           end) ++
           [
             group(
               :signature,
               nil,
               Enum.filter(data, &String.starts_with?(&1, "sig.")),
-              :at_least_once,
               captions
             ),
             legal_group(keys, messages)
@@ -60,19 +59,11 @@ defmodule Letflow.Documents.FormTemplate.Fields do
     end)
   end
 
-  defp group(kind, table, names, required, captions) do
+  defp group(kind, table, names, captions) do
     %{
       group: kind,
       table: table,
-      entries:
-        Enum.map(names, fn n ->
-          %{
-            name: n,
-            placeholder: "{{" <> n <> "}}",
-            caption: Map.get(captions, n),
-            required: required
-          }
-        end)
+      entries: Enum.map(names, &entry(&1, Map.get(captions, &1)))
     }
   end
 
@@ -81,16 +72,20 @@ defmodule Letflow.Documents.FormTemplate.Fields do
       group: :legal,
       table: nil,
       entries:
-        Enum.map(keys.legal, fn n ->
-          %{
-            name: n,
-            placeholder: "{{" <> n <> "}}",
-            caption: legal_caption(Map.get(keys.sources, n), messages),
-            required: :once
-          }
-        end)
+        Enum.map(keys.legal, &entry(&1, legal_caption(Map.get(keys.sources, &1), messages)))
     }
   end
+
+  defp entry(name, caption) do
+    %{
+      name: name,
+      placeholder: placeholder(name),
+      localized: Enum.map(Keys.suffixes(), &placeholder(name <> "." <> &1)),
+      caption: caption
+    }
+  end
+
+  defp placeholder(name), do: "{{" <> name <> "}}"
 
   defp legal_caption({:catalog, id}, messages), do: caption_of(id, messages)
   defp legal_caption({:text, s}, _) when is_binary(s), do: %{ru: s, kk: s}

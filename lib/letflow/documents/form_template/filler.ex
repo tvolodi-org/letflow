@@ -5,14 +5,73 @@ defmodule Letflow.Documents.FormTemplate.Filler do
   rather than also using Docx.escape/1 (0089 D2 would double-escape).
   Empty fields/signatures use Pdf.blank/0; empty table/total cells stay empty to
   match the platform DOCX, a second deliberate deviation from 0089 D2.
+
+  The template is the company's own (owner direction of 27 Dec 2026): a name may stand any
+  number of times, in the body, a header or a footer; a name the form does not know prints
+  blank. Every name is also offered as `name.kk` and `name.ru`, the value in that language:
+  the platform's wording comes from the catalog, and the data from `opts[:localize]`, a
+  function `lang -> data` of the same source that built `data` (without it, `data` serves
+  every language). A table row holding line names of a repeat is copied once per line.
   """
-  alias Letflow.Documents.FormPrint
-  alias Letflow.Documents.FormTemplate.{Package, Xml}
+  alias Letflow.Documents.{FormPrint, FormTemplate}
+  alias Letflow.Documents.FormTemplate.{Check, Keys, Package, Xml}
   @placeholder ~r/\{\{([a-z0-9_.]{1,64})\}\}/
+  # The bound of one filled document, in placeholders replaced (repeat rows counted per line):
+  # a safety bound of the output, like the size limits of the upload.
+  @max_replacements 50_000
 
   def fill(form, parts, keys, data, lang, opts) do
     {:ok, layout} = FormPrint.layout(form)
     catalog = Keyword.get(opts, :catalog, FormPrint.catalog())
+    base = values(layout, keys, data, lang, catalog)
+    used = parts |> Check.names() |> MapSet.new(&elem(&1, 0))
+
+    localized =
+      for code <- Keys.suffixes(),
+          Enum.any?(used, &String.ends_with?(&1, "." <> code)) do
+        localize = Keyword.get(opts, :localize)
+        own = if localize, do: localize.(code), else: data
+        {code, values(layout, keys, own, code, catalog)}
+      end
+
+    all =
+      Enum.reduce(localized, base.all, fn {code, v}, acc ->
+        Map.merge(suffixed(v.all, code), acc)
+      end)
+
+    rows =
+      Enum.reduce(localized, base.rows, fn {code, v}, acc ->
+        Map.merge(acc, v.rows, fn _key, mine, theirs ->
+          merge_lines(mine, Enum.map(theirs, &suffixed(&1, code)))
+        end)
+      end)
+
+    line_names =
+      for t <- keys.tables, name <- t.lines, suffix <- [""] ++ Keys.suffixes(), into: %{} do
+        {if(suffix == "", do: name, else: name <> "." <> suffix), rows_key(name)}
+      end
+
+    filled = Enum.filter(Map.keys(parts), &Check.filled_part?/1)
+
+    if Enum.sum(Enum.map(filled, &cost(parts[&1], line_names, rows))) > @max_replacements do
+      FormTemplate.error(:too_large)
+    else
+      parts =
+        Enum.reduce(filled, parts, fn name, acc ->
+          Map.update!(acc, name, &expand(&1, line_names, rows, all))
+        end)
+
+      tree = Map.fetch!(parts, "word/document.xml")
+
+      tree =
+        Enum.reduce(notices(base, localized, used), tree, fn text, acc -> notice(acc, text) end)
+
+      Package.write(Map.put(parts, "word/document.xml", tree))
+    end
+  end
+
+  # The values of one language: every single name, and the lines of each repeat.
+  defp values(layout, keys, data, lang, catalog) do
     values = FormPrint.template_data(layout, data, lang, catalog)
 
     legal =
@@ -38,18 +97,133 @@ defmodule Letflow.Documents.FormTemplate.Filler do
 
     all = Map.merge(legal, fields) |> Map.put(keys.logo, "")
 
-    all =
+    {all, rows} =
       Enum.zip(keys.tables, values.tables)
-      |> Enum.reduce(all, fn {t, v}, acc ->
-        Enum.reduce(t.totals, acc, fn {name, i}, a ->
-          Map.put(a, name, v.total[Enum.at(t.columns, i)["key"]])
-        end)
+      |> Enum.reduce({all, %{}}, fn {t, v}, {all, rows} ->
+        all =
+          Enum.reduce(t.totals, all, fn {name, i}, a ->
+            Map.put(a, name, v.total[Enum.at(t.columns, i)["key"]])
+          end)
+
+        lines =
+          for row <- v.rows do
+            Map.new(Enum.zip(t.lines, t.columns), fn {name, c} -> {name, row[c["key"]]} end)
+          end
+
+        # Two tables of a layout may split the columns of the same rows (ДА-1, ДА-2).
+        rows =
+          Map.update(rows, rows_key(hd(t.lines)), lines, &merge_lines(&1, lines))
+
+        {all, rows}
       end)
 
-    tree = expand(Map.fetch!(parts, "word/document.xml"), keys.tables, values.tables, all)
-    tree = if values.notice, do: notice(tree, values.notice), else: tree
-    Package.write(Map.put(parts, "word/document.xml", tree))
+    %{all: all, rows: rows, notice: values.notice}
   end
+
+  defp rows_key(line_name), do: line_name |> String.split(".") |> hd()
+
+  # Line `i` of `b` joins line `i` of `a`; the lines of `a` all stay when `b` is shorter.
+  defp merge_lines([], _), do: []
+  defp merge_lines(a, []), do: a
+  defp merge_lines([x | a], [y | b]), do: [Map.merge(x, y) | merge_lines(a, b)]
+
+  defp suffixed(map, code), do: Map.new(map, fn {k, v} -> {k <> "." <> code, v} end)
+
+  # The draft notice of the print language, and the Kazakh one when the template prints the
+  # platform's Kazakh wording in a print of another language: a draft wording never prints
+  # without its notice (0089 D2).
+  defp notices(base, localized, used) do
+    kk =
+      if Enum.any?(used, &(String.starts_with?(&1, "legal.") and String.ends_with?(&1, ".kk"))),
+        do: for({"kk", v} <- localized, do: v.notice),
+        else: []
+
+    Enum.uniq(Enum.reject([base.notice | kk], &is_nil/1))
+  end
+
+  # The names of the placeholders of the row's own cells (a nested table is its own rows).
+  defp row_repeats(row, line_names) do
+    row
+    |> own_texts()
+    |> Enum.flat_map(&Regex.scan(@placeholder, &1))
+    |> Enum.flat_map(fn [_, name] -> List.wrap(Map.get(line_names, name)) end)
+    |> Enum.uniq()
+  end
+
+  defp own_texts({"w:t", _, _} = node), do: [Xml.text(node)]
+  defp own_texts({"w:tbl", _, _}), do: []
+  defp own_texts({_, _, children}), do: Enum.flat_map(children, &own_texts/1)
+  defp own_texts(_text), do: []
+
+  defp line_count(repeats, rows),
+    do: repeats |> Enum.map(&length(Map.get(rows, &1, []))) |> Enum.max()
+
+  defp count(tree) do
+    tree
+    |> Xml.named("w:t")
+    |> Enum.reduce(0, fn t, acc -> acc + length(Regex.scan(@placeholder, Xml.text(t))) end)
+  end
+
+  defp cost({"w:tr", _, children} = row, line_names, rows) do
+    case row_repeats(row, line_names) do
+      [] -> Enum.sum(Enum.map(children, &cost(&1, line_names, rows)))
+      repeats -> count(row) * line_count(repeats, rows)
+    end
+  end
+
+  defp cost({"w:t", _, _} = node, _, _), do: length(Regex.scan(@placeholder, Xml.text(node)))
+
+  defp cost({_, _, children}, line_names, rows),
+    do: Enum.sum(Enum.map(children, &cost(&1, line_names, rows)))
+
+  defp cost(_text, _, _), do: 0
+
+  defp expand({n, a, children}, line_names, rows, all) do
+    children =
+      Enum.flat_map(children, fn
+        {"w:tr", _, _} = row ->
+          case row_repeats(row, line_names) do
+            [] ->
+              [expand(row, line_names, rows, all)]
+
+            repeats ->
+              for i <- 0..(line_count(repeats, rows) - 1)//1 do
+                line =
+                  Enum.reduce(repeats, %{}, fn key, acc ->
+                    Map.merge(acc, Enum.at(Map.get(rows, key, []), i) || %{})
+                  end)
+
+                substitute(row, Map.merge(all, line))
+              end
+          end
+
+        child when is_tuple(child) ->
+          [expand(child, line_names, rows, all)]
+
+        text ->
+          [text]
+      end)
+
+    replace({n, a, children}, all)
+  end
+
+  defp substitute(tree, values), do: Xml.map(tree, &replace(&1, values))
+
+  # A name with no value here (unknown to the form, or a line name outside its repeat) is blank.
+  defp replace({"w:t", attrs, _children} = node, values) do
+    text = Xml.text(node)
+
+    if Regex.match?(@placeholder, text) do
+      filled =
+        Regex.replace(@placeholder, text, fn _, name -> Map.get(values, name) || "" end)
+
+      {"w:t", List.keystore(attrs, "xml:space", 0, {"xml:space", "preserve"}), [filled]}
+    else
+      node
+    end
+  end
+
+  defp replace(node, _), do: node
 
   # The legal names of the TEXT blocks the data leaves out: a text block with `hide_if` is left out, label
   # and all, when the data holds `true` under that key (a clause of the labour contract that
@@ -66,55 +240,6 @@ defmodule Letflow.Documents.FormTemplate.Filler do
     end)
     |> MapSet.new()
   end
-
-  defp expand({n, a, children}, tables, values, all) do
-    children =
-      Enum.flat_map(children, fn
-        {"w:tr", _, _} = row ->
-          text = row |> Xml.named("w:t") |> Enum.map_join(&Xml.text/1)
-
-          index =
-            Enum.find_index(tables, fn t ->
-              Enum.any?(t.lines, &String.contains?(text, "{{#{&1}}}"))
-            end)
-
-          if is_nil(index) do
-            [expand(row, tables, values, all)]
-          else
-            t = Enum.at(tables, index)
-
-            for data <- Enum.at(values, index).rows do
-              line =
-                Map.new(Enum.zip(t.lines, t.columns), fn {name, c} -> {name, data[c["key"]]} end)
-
-              substitute(row, Map.merge(all, line))
-            end
-          end
-
-        child when is_tuple(child) ->
-          [expand(child, tables, values, all)]
-
-        text ->
-          [text]
-      end)
-
-    replace({n, a, children}, all)
-  end
-
-  defp substitute(tree, values), do: Xml.map(tree, &replace(&1, values))
-
-  defp replace({"w:t", attrs, _children} = node, values) do
-    text = Xml.text(node)
-
-    if Regex.match?(@placeholder, text) do
-      filled = Regex.replace(@placeholder, text, fn _, name -> Map.fetch!(values, name) end)
-      {"w:t", List.keystore(attrs, "xml:space", 0, {"xml:space", "preserve"}), [filled]}
-    else
-      node
-    end
-  end
-
-  defp replace(node, _), do: node
 
   defp notice(tree, text) do
     p = {"w:p", [], [{"w:r", [], [{"w:rPr", [], [{"w:i", [], []}]}, {"w:t", [], [text]}]}]}

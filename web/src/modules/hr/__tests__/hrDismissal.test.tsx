@@ -94,8 +94,19 @@ describe('the Dismiss button of the card', () => {
     clientMock.get.mockImplementation(async (path: string) =>
       path === `${BASE}/employees/card-1`
         ? { record_id: 'card-1', surname: 'Invented', name: 'Employee', status }
-        : path === `${BASE}/employees/card-1/leave-balance`
-          ? { balance: '3', movements: [] }
+        : // The read asks for the accrual lines of the months of service (REQ-954), and the answer
+          // of the route carries them: the sum, the movements, the day it is valid for, the earned
+          // days (null for a card with no assignment) and the accrual lines.
+          path === `${BASE}/employees/card-1/leave-balance?accrual=months`
+          ? {
+              employee_card_id: 'card-1',
+              balance: '3',
+              movements: [],
+              as_of: '2026-12-27',
+              earned: null,
+              recalculated_balance: '3',
+              accrual: [],
+            }
           : { items: [], next_cursor: null },
     )
     wrap(<HrEmployeeCardPage id="card-1" initialTab="leave" />)
