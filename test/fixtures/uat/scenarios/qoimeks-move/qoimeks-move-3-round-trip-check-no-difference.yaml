@@ -1,7 +1,7 @@
 # T-2266 code-reading pass (PM 2026-11-19), group qoimeks-move; every expectation below was read against origin/main 98848962e.
 # 1. Scope: scope qoimeks-qa2; tenant and realm qoimeks-qa2 exist (actors.yaml, T-2219); the group directory name is not the scope; run title UAT qoimeks-move.
 # 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER) downloads the workbook (StockRead); actor-qoimeks-qa2-admin (TENANT_ADMIN) loads and checks it, because the Excel load screen is admin-only here: web/src/modules/stock/stockRoutes.tsx guards admin/stock/workbook-import with StockQuickCount, BalancesPage.tsx shows the button "Load balances from Excel" only with StockQuickCount, and lib/letflow/modules/stock/stock.ex role_grants for STOREKEEPER does not hold it (task T-2239 may add it later; this scenario does not depend on that). Both actors are in actors.yaml for qoimeks-qa2; live logins are verified by acceptance from the credential source (no credential in any file); a missing credential blocks the outcome, never a PASS.
-# 3. Host and screens: https://qoimeks-qa2.letflow.qa.bizdala.com/?realm=qoimeks-qa2 answered HTTP 200 on 2026-11-19 (T-2190). Read at main: WorkbookImportPage.tsx (select "Org unit", drop zone, button "Check", tally Rows read / Changed / Unchanged / Remarks, button "Write balances from the file" enabled only when the check has at least one change, card "Previous loads"), workbookMessages.ts (every en, ru, kk text quoted below exists), StockWorkbookImport (lib/letflow/modules/stock/stock_workbook_import.ex) for the check rules.
+# 3. Host and screens: https://qoimeks-qa2.letflow.qa.bizdala.com/?realm=qoimeks-qa2 answered HTTP 200 on 2026-11-19 (T-2190). Read at main: WorkbookImportPage.tsx (select "Department", drop zone, button "Check", tally Rows read / Changed / Unchanged / Remarks, button "Write balances from the file" enabled only when the check has at least one change, card "Previous loads"), workbookMessages.ts (every en, ru, kk text quoted below exists), StockWorkbookImport (lib/letflow/modules/stock/stock_workbook_import.ex) for the check rules.
 # 4. Data: R (data rows), S (distinct articles with a non-zero quantity), N (rows with a negative quantity) and S_neg (distinct articles having such a row) are counted from the downloaded file at the start of the run. Every seeded balance carries a responsible employee and the org unit QOI-OU-1 (converter requires both), so by the check rule R7 (stock held per responsible is not touched) each stocked article is left out of the comparison. Four-eyes OFF for the opening approval and ON for the quick count is the tenant state: read, not changed. No write is done: the group does not load, approve or cancel (it would change the 603 opening balances); the write path is walked in group qoimeks-import.
 # 5. Executable: browser steps at 1440 px and 390 px, file drop of a file saved from disk, a small text file made by the run with exactly the bytes given in step 8. The write button's disabled state is read, never forced.
 # 6. Dry run: uat.sh preflight not run in this writing step (needs the acceptance credential source and a live host); static check run, see the task result. Acceptance runs preflight with title "UAT qoimeks-move".
@@ -94,7 +94,7 @@ steps:
 - step: 4
   actor: admin
   action: >-
-    The administrator chooses the org unit that holds the opening balances in the select "Org unit" and puts the saved,
+    The administrator chooses the org unit that holds the opening balances in the select "Department" and puts the saved,
     unchanged file into the file drop zone.
   via: ui
 - step: 5
@@ -140,7 +140,7 @@ expected_outcomes:
   verification:
     method: gui_screen
     detail: >-
-      Step 3 shows the title "Load balances from Excel", the select "Org unit", the drop zone, the button "Check", and a
+      Step 3 shows the title "Load balances from Excel", the select "Department", the drop zone, the button "Check", and a
       card "Previous loads" that lists loads or says "No loads yet."; no error banner. The run notes the entries for
       EO-004.
     evidence: >-

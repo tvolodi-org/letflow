@@ -1,4 +1,4 @@
-/** useHrOrgOptions — the org units and positions of the tenant, for the HR employee form (HR slice H1,
+/** useHrOrgOptions — the departments and positions of the tenant, for the HR employee form (HR slice H1,
  *  build row W2; BP-HR-03).
  *
  *  The card belongs to an org employee, so the create form names the unit and the position of that employee.

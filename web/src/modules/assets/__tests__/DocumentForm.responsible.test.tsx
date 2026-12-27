@@ -53,7 +53,7 @@ describe('T-1528 asset form proposes the linked employee', () => {
     await waitFor(() => expect(responsible().value).toBe('e2'))
     fireEvent.change(form().getByLabelText('Time, date'), { target: { value: '2026-11-04' } })
     fireEvent.change(form().getByLabelText('Time, time'), { target: { value: '10:00' } })
-    fireEvent.change(form().getByLabelText(/^Org unit/), { target: { value: 'u1' } })
+    fireEvent.change(form().getByLabelText(/^Department/), { target: { value: 'u1' } })
     fireEvent.change(form().getByLabelText(/^Location/), { target: { value: 'l1' } })
     fireEvent.click(await screen.findByRole('button', { name: 'Add line' }))
     const row = (await screen.findAllByTestId('line-editor-row'))[0]

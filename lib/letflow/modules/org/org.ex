@@ -161,7 +161,7 @@ defmodule Letflow.Modules.Org do
         order: 30,
         route: "/admin/org/units",
         permission: :OrgStructureWrite,
-        label: %{"en" => "Org units", "ru" => "Подразделения", "kk" => "Бөлімшелер"}
+        label: %{"en" => "Departments", "ru" => "Подразделения", "kk" => "Бөлімшелер"}
       },
       %{
         key: "org.positions",

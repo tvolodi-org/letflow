@@ -1,5 +1,5 @@
 /** AssetSideGroup — T-1469 / C14 part 2. One side (From or To) of a change or hand over: a labelled group of the fields it
- *  shows. `bare` renders the same fields without the group frame (the shared org unit and location of a change, and the
+ *  shows. `bare` renders the same fields without the group frame (the shared department and location of a change, and the
  *  single side of a commission or write off). A refusal that names the whole side shows under the legend. The option
  *  lists come from the form, which loads each picker once. */
 import { Fragment, type ReactNode } from 'react'
@@ -21,7 +21,7 @@ export interface AssetSideGroupProps {
   locations: SelectOption[]
   employees: SelectOption[]
   bare?: boolean
-  /** Edit mode: this side's org unit is the document's org unit and cannot change. */
+  /** Edit mode: this side's department is the document's department and cannot change. */
   orgUnitFixed?: boolean
 }
 

@@ -1,6 +1,6 @@
 /** taskParties — T-2019. From whom / to whom of a document, and the total of its lines, for the task row and the task
- *  panel (owner finding #13). Pure: the caller passes the reference-label function. A side is "org unit · location ·
- *  person"; a document with no second side (a receipt, an opening) has no "to" and shows only its own org unit/location. */
+ *  panel (owner finding #13). Pure: the caller passes the reference-label function. A side is "department · location ·
+ *  person"; a document with no second side (a receipt, an opening) has no "to" and shows only its own department/location. */
 import type { ReferenceType } from '@/lib/references/referenceLabel'
 import type { TaskDoc } from './useTaskDocument'
 

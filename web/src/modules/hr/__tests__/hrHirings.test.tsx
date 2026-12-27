@@ -563,7 +563,7 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-01-01' } })
-    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
     fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '3' } })
@@ -591,7 +591,7 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'fixed_term' } })
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
-    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
     fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
@@ -610,7 +610,7 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     // The date of the contract is written, the start date is not: the error under the start date must
     // name the start date (the rule 10 of the design system: every error names its field).
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
-    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
     fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
@@ -633,7 +633,7 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'open_ended' } })
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
-    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
     fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '3' } })
@@ -653,7 +653,7 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'open_ended' } })
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
-    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
     fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '6' } })
@@ -760,14 +760,14 @@ describe('B9 the org pickers of the contract form', () => {
       return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
     })
     expect(
-      await screen.findByText(/The units of this company cannot be read, so no contract can be saved here/),
+      await screen.findByText(/The departments of this company cannot be read, so no contract can be saved here/),
     ).toBeInTheDocument()
     expect(screen.queryByText(/The positions of this company cannot be read/)).not.toBeInTheDocument()
     expect(screen.getByTestId('hr-hiring-contract-submit')).toBeDisabled()
 
     down = false
     fireEvent.click(screen.getByTestId('hr-hiring-contract-org-retry'))
-    await waitFor(() => expect(screen.queryByText(/The units of this company cannot be read/)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText(/The departments of this company cannot be read/)).not.toBeInTheDocument())
     expect(screen.getByTestId('hr-hiring-contract-submit')).toBeEnabled()
   })
 

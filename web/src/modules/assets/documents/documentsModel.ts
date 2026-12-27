@@ -129,12 +129,12 @@ export interface SideView {
 }
 
 /** The from and to side of a document, from the header keys of its kind (mirrors `Kinds.sides/2`): change moves the
- *  responsible and the user inside one org unit and location; handover moves between two org units and locations;
+ *  responsible and the user inside one department and location; handover moves between two departments and locations;
  *  commission and writeoff have one side (the same on both). */
 export function sidesOf(doc: AssetDocument): { from: SideView; to: SideView } {
   switch (doc.kind) {
     case 'opening': {
-      // No sides: the place and the people are per line (0083 D3); only the org unit is on the header.
+      // No sides: the place and the people are per line (0083 D3); only the department is on the header.
       const none = { orgUnitId: doc.org_unit_id, locationId: null, responsibleId: null, userId: null }
       return { from: none, to: none }
     }

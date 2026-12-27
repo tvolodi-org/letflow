@@ -1,4 +1,4 @@
-/** UnitsPage — GH 3609 / REQ-669, style S1. The org unit tree: the TreeView on the left, the unit in the detail
+/** UnitsPage — GH 3609 / REQ-669, style S1. The department tree: the TreeView on the left, the unit in the detail
  *  panel on the right (create root or child, edit, move, retire). The tree is built here from all loaded units
  *  (`parent` is not a queried column). With the retired switch off only active rows are loaded, so an active child
  *  of a retired parent shows as a root; the move picker is built from the loaded active rows and the server's

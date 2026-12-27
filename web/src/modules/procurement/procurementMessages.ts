@@ -290,7 +290,7 @@ const kk: Record<string, string> = {
   'procurement.decided.return': 'Шешім қайтару деп жазылды.',
   'procurement.form.title': 'Жаңа сатып алу өтінімі',
   'procurement.form.lede': 'Жолдары бар жобаны жасап, оны бектуге жіберіңіз.',
-  'procurement.form.department': 'Бөлім',
+  'procurement.form.department': 'Бөлімше',
   'procurement.form.pick': 'Таңдаңыз…',
   'procurement.form.priority': 'Басымдық',
   'procurement.form.justification': 'Негіздеме',

@@ -161,7 +161,7 @@ describe('REQ-959 the empty states', () => {
     fakeServer(clientMock, EMPTY)
     renderOrg(path, withEmployeesAtom)
     await screen.findByTestId('org-empty')
-    expect(screen.getByLabelText('Filter by unit')).toBeInTheDocument()
+    expect(screen.getByLabelText('Filter by department')).toBeInTheDocument()
     expect(screen.getByTestId('org-search')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Show retired' })).toBeInTheDocument()
     expect(screen.getByTestId('org-count')).toBeInTheDocument()
@@ -172,14 +172,14 @@ describe('REQ-959 the empty states', () => {
     renderOrg(path, withEmployeesAtom)
     await screen.findByText(first)
     // a unit that holds no row of this list: the server applies the filter, so the list is empty
-    fireEvent.change(screen.getByLabelText('Filter by unit'), { target: { value: 'u-2' } })
+    fireEvent.change(screen.getByLabelText('Filter by department'), { target: { value: 'u-2' } })
     const noMatch = await screen.findByTestId('org-no-match')
     expect(noMatch).toHaveAttribute('data-kind', 'noMatch')
     expect(noMatch).toHaveTextContent('No record in "Unit U2".')
     // the screen never says that there is no row yet: rows exist outside the chosen unit
     expect(noMatch).not.toHaveTextContent(empty)
     // the filter area stays drawn: the unit filter and the Show retired checkbox
-    expect(screen.getByLabelText('Filter by unit')).toBeInTheDocument()
+    expect(screen.getByLabelText('Filter by department')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Show retired' })).toBeInTheDocument()
     // the action clears the filter, and the rows are back
     fireEvent.click(within(noMatch).getByRole('button', { name: 'Clear filter' }))

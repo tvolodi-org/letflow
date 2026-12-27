@@ -250,7 +250,7 @@ function QuickCountInner({ initialForm, initialResult, initialSubmitError, initi
   }
 
   function handleNewCount() {
-    // Keep location and org unit; reset everything else
+    // Keep location and department; reset everything else
     setForm((f) => ({ ...EMPTY_FORM, locationId: f.locationId, orgUnitId: f.orgUnitId }))
     setResult(null)
     setApprovedSuccessfully(false)
