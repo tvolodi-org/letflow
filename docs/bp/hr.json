@@ -1262,7 +1262,7 @@
     "id": "BP-HR-52",
     "area": "hr",
     "title": "Keep the leave balance register and correct it",
-    "description": "The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). BUILT: the register of the movements (taken, returned, compensation, correction), the read of the stored balance (the sum of the movements) and the correction route with R7 (T-4458); the computed accrual per working month and the recalculation of the balance on read (T-4593: GET /employees/:id/leave-balance returns as_of, earned and recalculated_balance, and with accrual=months one derived line per full month; nothing is stored). The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the display of the monthly accrual lines and of the recalculated balance in the register of the card; the tab shows the sum of the recorded movements, and the earned days are added in the balance shown on the application and on the order (the design row BP-PLATFORM-56 says the same). The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51). The compensation movement of an approved dismissal order and the write-back of its cancelling order are written the same way (H5-5, T-4698, see BP-HR-41).",
+    "description": "The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). BUILT: the register of the movements (taken, returned, compensation, correction), the read of the stored balance (the sum of the movements) and the correction route with R7 (T-4458); the computed accrual per working month and the recalculation of the balance on read (T-4593: GET /employees/:id/leave-balance returns as_of, earned and recalculated_balance, and with accrual=months one derived line per full month; nothing is stored). The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). BUILT (REQ-954, T-5331): the tab shows the whole balance of the employee -- it reads the balance with the query accrual=months and shows the recalculated balance (the earned days plus the sum of the recorded movements), the earned days, the day the balance is valid for and the accrual line of every full month of service (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/hrLeave.api.ts, web/src/modules/hr/hrMessages.ts); a card without an assignment has no earned days and no accrual line, so no earned-days line is drawn. The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51). The compensation movement of an approved dismissal order and the write-back of its cancelling order are written the same way (H5-5, T-4698, see BP-HR-41).",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1276,11 +1276,13 @@
       {
         "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
-          "the leave tab of the employee card: the balance movements list and the correction form"
+          "the leave tab of the employee card: the balance movements list and the correction form",
+          "the accrual lines of the months of service and the recalculated balance of the card"
         ],
         "functions": [
           "the register of the movements (taken, returned, compensation, correction)",
           "the plain read of the stored balance",
+          "the read with the accrual lines of the months of service and the recalculated balance",
           "the correction with refusal R7"
         ],
         "route": [
@@ -1309,11 +1311,11 @@
       "a caller without HrAccess is refused at the request edge; an id that is not a card of this tenant is the same 404 as an unknown one (INV-5, INV-10); nothing changes"
     ],
     "scenario": null,
-    "uat": "browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts); the full walk is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).",
-    "requirement": "no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276",
+    "uat": "browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card with the accrual lines of the months of service and the recalculated balance, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts); the full walk is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).",
+    "requirement": "REQ-954 (gh 6029, the display of the accrual lines and of the recalculated balance in the register of the card): docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276",
     "status": "partial",
     "executed_by": "direct",
-    "gap": "the walk is pending: the browser scenario is written and checked against the code, but it has not been played on QA yet (the operator adds it to the nightly set and the first nightly verdict goes to the PM, D-275). The row stays partial until that verdict is green (owner D-194/D-208, 20 Dec 2026). And the display of the monthly accrual lines and of the recalculated balance is not built: the register of the card shows the sum of the recorded movements only (the leave tab shows the sum of the recorded movements; the earned days are added in the balance shown on the application and on the order); the design says the card shows the accrual as one line per month on demand (docs/bp/hr/h5-vacation.md section 3).",
+    "gap": "the walk is pending: the browser scenario is written and checked against the code, but it has not been played on QA yet (the operator adds it to the nightly set and the first nightly verdict goes to the PM, D-275). The row stays partial until that verdict is green (owner D-194/D-208, 20 Dec 2026).",
     "tests": [
       "test/uat/browser/BP-HR-52-leave-ui.json (written; not played on QA yet)"
     ],

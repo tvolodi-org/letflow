@@ -2,24 +2,31 @@ defmodule Letflow.Documents.FormTemplate do
   @moduledoc """
   Pure company DOCX validation, starter generation and filling (decision 0089, S1/S2).
 
+  A company's template accepts ANY content (owner direction of 27 Dec 2026): no name is
+  required, a name may stand any number of times, and a name the form does not know is a
+  warning of the upload and prints blank. The refusals that remain are the file-safety rules of
+  D4. Every name is also offered as `name.kk` and `name.ru`.
+
   ZIP budgets apply to real inflated bytes. The sanitizer parses kept XML once;
-  the legal-field check reads that same tree. Package.write/1 is the only XML
+  the warnings read that same tree. Package.write/1 is the only XML
   writer and wraps every text child as `{:characters, text}` before Saxy encoding:
   plain binary children would otherwise become raw XML (0056 T10).
 
-  Only bare closed-list names are supported. Headers/footers, textboxes and
-  non-plain runs cannot contain placeholders. Refusals contain fixed codes and
-  structural positions, never company text or unknown names. Total values use required
-  `total.<table>.<key>` names. Storage and versions: `Letflow.Documents.OfficialFormTemplates` (S4a). Routes and permission:
+  Placeholders are bare names in the body (table cells included), headers, footers and text
+  boxes. Refusals contain fixed codes and structural positions, never company text.
+  Storage and versions: `Letflow.Documents.OfficialFormTemplates` (S4a). Routes and permission:
   S4b (`Letflow.Routers.Documents`); preview: `preview/4` and the S4c route; printing: `OfficialFormTemplates.print_docx/5` (S3).
   """
   alias __MODULE__.{Check, Keys, Package, Sanitizer}
 
+  # The most placeholders one template may hold: a bound of the size of a print, not a rule of
+  # its content.
+  @max_placeholders 5_000
+
   @codes ~w(unknown_form too_large infected scan_unavailable not_docx zip_too_many_entries
     zip_bad_entry zip_inflated_too_large zip_ratio forbidden_part image_type image_too_large
     macro_enabled xml_unreadable doctype external_relationship unsupported_reference
-    field_code tracked_change data_binding malformed_placeholder placeholder_not_plain
-    unknown_name missing_legal duplicate_legal missing_data repeat_row column_order total_place)a
+    field_code tracked_change data_binding)a
 
   @type refusal :: %{
           code: atom(),
@@ -43,25 +50,31 @@ defmodule Letflow.Documents.FormTemplate do
       image: 524_288,
       depth: 256,
       name: 64,
-      refusals: 100
+      refusals: 100,
+      placeholders: @max_placeholders
     }
   end
 
   @doc "Validates an upload and returns only rewritten, verified bytes and a structure summary."
   @spec check(String.t(), binary(), keyword()) :: {:ok, result()} | {:error, [refusal()]}
   def check(form, bytes, opts \\ []) do
-    with {:ok, clean, _keys} <- verify(form, bytes, opts),
+    with {:ok, clean, keys} <- verify(form, bytes, opts),
          {:ok, output} <- Package.write(clean.parts) do
       counts =
-        Enum.frequencies_by(clean.occurrences, fn o ->
-          if String.starts_with?(o.name, "legal."), do: :legal, else: :data
+        Enum.frequencies_by(clean.names, fn {name, _} ->
+          if String.starts_with?(name, "legal."), do: :legal, else: :data
         end)
+
+      summary =
+        clean.summary
+        |> Map.put(:placeholders, Map.merge(%{legal: 0, data: 0}, counts))
+        |> Map.put(:warnings, Check.warnings(clean.parts, clean.names, keys))
 
       {:ok,
        %{
          bytes: output,
          sha256: :crypto.hash(:sha256, output) |> Base.encode16(case: :lower),
-         summary: Map.put(clean.summary, :placeholders, Map.merge(%{legal: 0, data: 0}, counts))
+         summary: summary
        }}
     end
   end
@@ -76,7 +89,8 @@ defmodule Letflow.Documents.FormTemplate do
   `lang` is a language the FORM supports (`FormTemplate.Keys.languages/3`: the languages its own
   catalog texts exist in): the platform's own words come from the catalog in that language, the
   company's own text prints as typed, in every language. A language the form has no text for is
-  refused with `{:error, :lang_not_supported}` and no bytes.
+  refused with `{:error, :lang_not_supported}` and no bytes. `opts[:localize]` (`lang -> data`)
+  builds the values of `name.kk` and `name.ru` from the same source as `data`.
   """
   @spec fill(String.t(), binary(), map(), String.t(), keyword()) ::
           {:ok, binary()} | {:error, term()}
@@ -120,10 +134,15 @@ defmodule Letflow.Documents.FormTemplate do
                ),
              {:ok, parts} <- Package.read(bytes),
              {:ok, clean} <- Sanitizer.run(parts, opts),
-             :ok <- Check.run(clean.occurrences, keys) do
-          {:ok, clean, keys}
+             names = Check.names(clean.parts),
+             :ok <- bounded(names) do
+          {:ok, Map.put(clean, :names, names), keys}
         end
     end
+  end
+
+  defp bounded(names) do
+    if length(names) > @max_placeholders, do: error(:too_large), else: :ok
   end
 
   @doc false

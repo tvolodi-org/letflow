@@ -3,7 +3,7 @@ defmodule Letflow.Documents.FormTemplate.Sanitizer do
   Decision 0089 D4 allow-list, content checks and canonical package rewrite.
   The scanner runs on the compressed upload and each inflated kept part. It fails
   closed. The default scanner detects EICAR; it is not a general antivirus engine.
-  XML is parsed once; RunJoin rewrites that tree and Check consumes its occurrences.
+  XML is parsed once; RunJoin rewrites that tree and Check reads its placeholder names.
   """
   alias Letflow.Documents.FormTemplate, as: F
   alias F.{RunJoin, Xml}
@@ -41,8 +41,8 @@ defmodule Letflow.Documents.FormTemplate.Sanitizer do
          {:ok, trees} <- parse_parts(kept, opts),
          :ok <- docx(trees),
          {:ok, rewritten} <- rewrite(trees),
-         {:ok, joined, occurrences} <- RunJoin.run(rewritten) do
-      {:ok, %{parts: joined, occurrences: occurrences, summary: summary(joined, dropped)}}
+         {:ok, joined} <- RunJoin.run(rewritten) do
+      {:ok, %{parts: joined, summary: summary(joined, dropped)}}
     end
   rescue
     _ -> F.error(:xml_unreadable)

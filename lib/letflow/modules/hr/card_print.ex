@@ -85,10 +85,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
   import Letflow.Modules.Hr.PrintValues,
     only: [
       count_words: 2,
-      date_words: 1,
       date_words: 2,
       days_text: 1,
-      days_words: 1,
       full_name: 1,
       name_of: 3,
       no_pay_clause?: 1,
@@ -150,20 +148,23 @@ defmodule Letflow.Modules.Hr.CardPrint do
   `{:error, :invalid_form}` (422).
 
   `lang` is the language of the print ("ru" or "kk"): the wording of the citizen word comes from
-  the message catalog of that language.
+  the message catalog of that language. `words` is the language of the dates and numbers written
+  in words on the card documents other than the contract (the contract writes them in `lang`):
+  the plain print keeps the Russian words whatever `lang` is, and a company template's `name.kk`
+  / `name.ru` build the data with `words` set to that language.
   """
-  @spec data(term(), String.t(), term(), String.t()) ::
+  @spec data(term(), String.t(), term(), String.t(), String.t()) ::
           {:ok, String.t(), map()} | {:error, term()}
-  def data(form, prefix, id, lang \\ "ru") when is_binary(prefix) do
+  def data(form, prefix, id, lang \\ "ru", words \\ "ru") when is_binary(prefix) do
     with {:ok, card} <- card(prefix, id) do
       case form do
-        "hr_app_hire" -> {:ok, form, application(prefix, card)}
-        "hr_app_leave" -> {:ok, form, leave_application(prefix, card, lang)}
-        "hr_app_dismissal" -> {:ok, form, dismissal_application(prefix, card)}
-        "hr_notice_dismissal" -> {:ok, form, dismissal_notice(prefix, card)}
-        "hr_tax_ded" -> {:ok, form, statement(prefix, card, lang)}
+        "hr_app_hire" -> {:ok, form, application(prefix, card, words)}
+        "hr_app_leave" -> {:ok, form, leave_application(prefix, card, lang, words)}
+        "hr_app_dismissal" -> {:ok, form, dismissal_application(prefix, card, words)}
+        "hr_notice_dismissal" -> {:ok, form, dismissal_notice(prefix, card, words)}
+        "hr_tax_ded" -> {:ok, form, statement(prefix, card, lang, words)}
         "hr_contract" -> {:ok, form, contract(prefix, card, lang)}
-        "hr_pers_sheet" -> {:ok, form, personal_sheet(prefix, card, lang)}
+        "hr_pers_sheet" -> {:ok, form, personal_sheet(prefix, card, lang, words)}
         _ -> {:error, :invalid_form}
       end
     end
@@ -171,7 +172,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   # --- the hiring application -------------------------------------------------------------------
 
-  defp application(prefix, card) do
+  defp application(prefix, card, words) do
     application = application_of(prefix, card["record_id"])
     company = company(prefix, card)
     signer = signer(prefix, company, application["application_date"])
@@ -182,8 +183,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "employee" => full_name(card),
       "position" => name_of(prefix, application["wished_position_id"], @position),
       "unit" => name_of(prefix, application["wished_unit_id"], @unit),
-      "start_date" => date_words(application["wished_start_date"]),
-      "application_date" => date_words(application["application_date"]),
+      "start_date" => date_words(application["wished_start_date"], words),
+      "application_date" => date_words(application["application_date"], words),
       # The signature line of the applicant carries the name alone: the applicant does not hold
       # the wished position yet, so the position is not written under the line.
       "applicant" => full_name(card)
@@ -195,7 +196,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
   # The leave application of the card: the newest draft or approved one that is not deleted. Its count is not
   # stored on a draft, so the read is the one of the leave slice (`Leave.get/2`), which computes
   # the count of the days and names the holidays it did not count.
-  defp leave_application(prefix, card, lang) do
+  defp leave_application(prefix, card, lang, words) do
     application = leave_view(prefix, card["record_id"])
     company = company(prefix, card)
     signer = signer(prefix, company, application["application_date"])
@@ -208,14 +209,14 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "position" => position_of(prefix, card),
       "unit" => unit_of(prefix, card),
       "leave_type" => type_name(application["leave_type"], lang),
-      "date_from" => date_words(application["date_from"]),
-      "date_to" => date_words(application["date_to"]),
+      "date_from" => date_words(application["date_from"], words),
+      "date_to" => date_words(application["date_to"], words),
       "days" => days_text(days),
-      "days_words" => days_words(days),
+      "days_words" => count_words(days, words),
       "pay_month" => text(application["pay_month"]),
       "no_pay_clause" => no_pay_clause?(application["leave_type"]),
       "applicant" => full_name(card),
-      "application_date" => date_words(application["application_date"])
+      "application_date" => date_words(application["application_date"], words)
     }
   end
 
@@ -255,17 +256,17 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   # --- the basis documents of a dismissal (T-4453, H4-3) ----------------------------------------
 
-  defp dismissal_application(prefix, card) do
+  defp dismissal_application(prefix, card, words) do
     document = dismissal_document(prefix, card, "application")
 
     Map.merge(dismissal_common(prefix, card, document), %{
       "director" => text(signer_of(prefix, card, document)["name"]),
       "applicant" => full_name(card),
-      "application_date" => date_words(document["document_date"])
+      "application_date" => date_words(document["document_date"], words)
     })
   end
 
-  defp dismissal_notice(prefix, card) do
+  defp dismissal_notice(prefix, card, words) do
     document = dismissal_document(prefix, card, "notice")
     signer = signer_of(prefix, card, document)
 
@@ -277,7 +278,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
     Map.merge(dismissal_common(prefix, card, document), %{
       "number" => notice_number(prefix, document),
-      "notice_date" => date_words(document["document_date"]),
+      "notice_date" => date_words(document["document_date"], words),
       "postal_address" => text(document["postal_address"]),
       "personal_email" => text(document["personal_email"]),
       "subject" => text(document["title"]),
@@ -346,7 +347,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   # --- the tax-deduction statement ---------------------------------------------------------------
 
-  defp statement(prefix, card, lang) do
+  defp statement(prefix, card, lang, words) do
     company = company(prefix, card)
 
     %{
@@ -354,7 +355,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "org_bin" => text(company["bin"]),
       "employee" => full_name(card),
       "iin" => text(card["iin"]),
-      "statement_date" => date_words(card["tax_deduction_statement_date"]),
+      "statement_date" => date_words(card["tax_deduction_statement_date"], words),
       "citizen" => citizen(card, lang)
     }
     |> Map.merge(ticks(card))
@@ -512,7 +513,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
   # The personal sheet is the card itself (the entities page 1.8: it is not a document with a
   # state, it is the employee card filled step by step), so it carries the fields of the card and
   # the two names of the org structure.
-  defp personal_sheet(prefix, card, lang) do
+  defp personal_sheet(prefix, card, lang, words) do
     employee = employee_of(prefix, card["org_employee_id"])
 
     %{
@@ -521,14 +522,14 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "name" => text(card["name"]),
       "patronymic" => text(card["patronymic"]),
       "gender" => gender_word(card, lang),
-      "birth_date" => date_words(card["birth_date"]),
+      "birth_date" => date_words(card["birth_date"], words),
       "birth_place" => text(card["birth_place"]),
       "citizenship" => dictionary_name(prefix, "countries", card["citizenship"], lang),
       "id_doc_kind" => dictionary_name(prefix, "legal_document_types", card["id_doc_kind"], lang),
       "id_doc_number" => text(card["id_doc_number"]),
       "id_doc_issuer" =>
         dictionary_name(prefix, "state_organizations", card["id_doc_issuer"], lang),
-      "id_doc_issue_date" => date_words(card["id_doc_issue_date"]),
+      "id_doc_issue_date" => date_words(card["id_doc_issue_date"], words),
       "iin" => text(card["iin"]),
       "registration_address" => text(card["registration_address"]),
       "residence_address" => text(card["residence_address"]),

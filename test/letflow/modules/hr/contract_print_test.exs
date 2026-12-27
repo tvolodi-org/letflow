@@ -28,6 +28,7 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
   alias Letflow.Documents.FormPrint
   alias Letflow.Entities.EventTypes
   alias Letflow.Entities.ManagedTypes
+  alias Letflow.FormTemplateDocx, as: D
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
   alias Letflow.Identity.User
@@ -1135,5 +1136,198 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert kk =~ "Тіркелген мекенжайы: Invented Street 1"
     assert kk =~ "Қызметкердің қолы"
     refute kk =~ "{{"
+  end
+
+  # A two-column document of the company's own (a Word table), made of MADE-UP text: each name
+  # in Kazakh in the left column and in Russian in the right one.
+  defp two_columns(rows) do
+    cell = fn text -> "<w:tc><w:p><w:r><w:t>#{text}</w:t></w:r></w:p></w:tc>" end
+
+    table =
+      Enum.map_join(rows, fn {left, right} ->
+        "<w:tr>" <> cell.(left) <> cell.(right) <> "</w:tr>"
+      end)
+
+    D.valid("hr_contract")
+    |> D.edit("word/document.xml", fn _ ->
+      ~s(<w:document #{D.namespaces()}><w:body><w:tbl>#{table}</w:tbl><w:p/></w:body></w:document>)
+    end)
+    |> D.zip()
+  end
+
+  defp documents_call(t, path, user_id, body) do
+    conn(:post, path)
+    |> Map.put(:body_params, body)
+    |> Map.put(:query_params, %{})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:scoped_opts, prefix: t.schema_name)
+    |> assign(:trace_id, "t5344-trace")
+    |> Letflow.Routers.Documents.call(Letflow.Routers.Documents.init([]))
+  end
+
+  # Upload and activate through the routes; returns the upload answer.
+  defp own_template!(ctx, form, bytes, tmp) do
+    path = Path.join(tmp, "#{form}.docx")
+    File.write!(path, bytes)
+
+    file = %Plug.Upload{
+      path: path,
+      filename: "own.docx",
+      content_type: "application/octet-stream"
+    }
+
+    conn =
+      documents_call(ctx.a, "/official-form-templates", ctx.stranger, %{
+        "form" => form,
+        "locale" => "default",
+        "file" => file
+      })
+
+    assert conn.status == 201, conn.resp_body
+    answer = body_of(conn)
+
+    active =
+      documents_call(
+        ctx.a,
+        "/official-form-templates/#{answer["id"]}/activate",
+        ctx.stranger,
+        %{"reason_code" => "go_live"}
+      )
+
+    assert active.status == 200, active.resp_body
+    answer
+  end
+
+  # The texts of the table cells of a printed `.docx`, row by row.
+  defp table_cells(bin) do
+    {:ok, files} = :zip.unzip(bin, [:memory])
+    {_, xml} = Enum.find(files, fn {name, _} -> name == ~c"word/document.xml" end)
+
+    for [row] <- Regex.scan(~r/<w:tr[ >].*?<\/w:tr>|<w:tr>.*?<\/w:tr>/s, xml) do
+      for [cell] <- Regex.scan(~r/<w:tc>.*?<\/w:tc>/s, row) do
+        ~r/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/
+        |> Regex.scan(cell)
+        |> Enum.map_join(&List.last/1)
+      end
+    end
+  end
+
+  @tag :tmp_dir
+  test "T-5344: a company's own two-column contract template prints both languages", ctx do
+    %{a: a, o: o, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    contract!(ctx, card, org)
+
+    bytes =
+      two_columns([
+        {"Жалақы: {{salary_words.kk}}", "Оклад: {{salary_words.ru}}"},
+        {"Шарт түрі: {{kind.kk}}", "Вид договора: {{kind.ru}}"},
+        {"{{employee.kk}}", "{{employee.ru}}"},
+        {"{{made_up_name}}", "{{salary}}"}
+      ])
+
+    answer = own_template!(ctx, "hr_contract", bytes, tmp)
+    assert [%{"code" => "unknown_name", "name" => "made_up_name"}] = answer["summary"]["warnings"]
+
+    conn = print(ctx, card, o, %{"lang" => "ru"})
+    assert conn.status == 200, conn.resp_body
+    assert get_resp_header(conn, "x-letflow-own-template") == ["usable"]
+
+    assert [
+             ["Жалақы: " <> words_kk, "Оклад: сто пятьдесят тысяч"],
+             ["Шарт түрі: " <> kind_kk, "Вид договора: " <> kind_ru],
+             [employee_kk, employee_ru],
+             ["", "150000"]
+           ] = table_cells(conn.resp_body)
+
+    assert words_kk =~ "мың"
+    assert kind_kk != "" and kind_ru != "" and kind_kk != kind_ru
+    assert employee_kk =~ "Testov" and employee_ru =~ "Testov"
+  end
+
+  @tag :tmp_dir
+  test "T-5344: a second form (the hiring application) takes any template too", ctx do
+    %{a: a, o: o, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+
+    own_template!(
+      ctx,
+      "hr_app_hire",
+      two_columns([{"Өтініш: {{employee.kk}}", "Заявление: {{employee.ru}}"}]),
+      tmp
+    )
+
+    conn = print(ctx, card, o, %{"form" => "hr_app_hire", "lang" => "kk"})
+    assert conn.status == 200, conn.resp_body
+    assert [["Өтініш: " <> kk, "Заявление: " <> ru]] = table_cells(conn.resp_body)
+    assert kk =~ "Testov" and ru =~ "Testov"
+  end
+
+  @tag :tmp_dir
+  test "T-5344: a date of the hiring application is Kazakh under .kk and Russian under .ru",
+       ctx do
+    %{a: a, o: o, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+
+    put!(a.schema_name, "hr_hiring_application", %{
+      "employee_id" => card,
+      "wished_start_date" => "2026-03-15",
+      "application_date" => "2026-03-01",
+      "state" => "draft"
+    })
+
+    own_template!(
+      ctx,
+      "hr_app_hire",
+      two_columns([{"{{start_date.kk}}", "{{start_date.ru}}"}, {"{{start_date}}", ""}]),
+      tmp
+    )
+
+    conn = print(ctx, card, o, %{"form" => "hr_app_hire", "lang" => "kk"})
+    assert conn.status == 200, conn.resp_body
+
+    assert [["2026 жылғы 15 наурыз", "15 марта 2026 года"], ["15 марта 2026 года", ""]] =
+             table_cells(conn.resp_body)
+  end
+
+  @tag :tmp_dir
+  test "T-5344: the hiring order writes its dates and salary words in the asked language", ctx do
+    %{a: a, o: o, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    id = approved_hiring!(ctx, card, org)
+
+    own_template!(
+      ctx,
+      "hr_order_hire",
+      two_columns([
+        {"{{start_date.kk}}", "{{start_date.ru}}"},
+        {"{{salary_words.kk}}", "{{salary_words.ru}}"},
+        {"{{probation.kk}}", "{{probation.ru}}"},
+        {"{{salary_words}}", "{{start_date}}"}
+      ]),
+      tmp
+    )
+
+    conn = hr_call(a, :post, "/orders/#{id}/print", o, %{}, %{"format" => "docx", "lang" => "kk"})
+    assert conn.status == 200, conn.resp_body
+
+    assert [
+             [start_kk, start_ru],
+             [words_kk, "сто пятьдесят тысяч"],
+             [probation_kk, probation_ru],
+             ["сто пятьдесят тысяч", plain_start]
+           ] = table_cells(conn.resp_body)
+
+    assert start_kk =~ "жылғы" and start_ru =~ "года" and plain_start == start_ru
+    assert words_kk =~ "мың"
+    assert probation_kk =~ "жылғы" and probation_ru =~ "года"
   end
 end

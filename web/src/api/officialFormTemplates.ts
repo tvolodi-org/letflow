@@ -24,12 +24,21 @@ export interface OfficialFormTemplateMeta {
   reason_code: string | null
   inserted_at: string
   updated_at: string
+  /** Sent by the upload answer: what the print will leave blank or print as typed. */
+  summary?: { warnings?: TemplateWarning[] } | null
   /** The standard the copy was made from (REQ-944): 'unknown', or the 64-hex SHA-256 of the
    *  starter of the form as shipped. The tenant never supplies it. */
   standard_version: string
   /** True when the stored standard is known and differs from the standard as shipped today;
    *  false for 'unknown' (the platform cannot tell whether the standard moved). */
   standard_outdated: boolean
+}
+
+/** A warning of an upload: the template is stored, but a name of it prints blank or a mark prints as typed. */
+export interface TemplateWarning {
+  code: string
+  name: string | null
+  place: Record<string, unknown> | null
 }
 
 /** One refusal of the template check. Only closed-list names, never company text. */
@@ -50,7 +59,8 @@ export interface TemplateFieldEntry {
   name: string
   placeholder: string
   caption: { ru: string; kk: string } | null
-  required: 'once' | 'at_least_once'
+  /** The same name in Kazakh and in Russian: `{{name.kk}}`, `{{name.ru}}`. */
+  localized: string[]
 }
 export interface TemplateFieldGroup {
   group: 'company' | 'document' | 'table' | 'total' | 'signature' | 'legal'

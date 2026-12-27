@@ -111,6 +111,8 @@ A refusal names a rule code and a place (paragraph or table-cell index), never d
 proves presence and order, not visual placement; the preview (synthetic sample data only) and the structure report are
 the company's look at the result.
 
+**Amendment (owner direction of 27 Dec 2026, T-5344).** Rules 1 to 5 above and the refusal by the closed key list of D2 are removed: an upload with any content that passes the sanitizer of D4 is stored, a name may occur any number of times in the body, a header or a footer, and every language-dependent value is also offered as `name.kk` and `name.ru`. A name the form does not know is a warning of the upload answer and prints blank, a table row holding line names is still repeated per line when the template has one, and no stored or later print is refused for a missing or unknown name (D4, the permissions, the routes and the data a template may read are unchanged).
+
 ### D4. Sanitizer: one parse, a re-written package, allow-list only
 
 **Decision.** The upload is parsed once; the sanitizer writes a **new** package from allowed parts only, and those

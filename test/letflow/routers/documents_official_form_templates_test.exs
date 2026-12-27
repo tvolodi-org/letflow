@@ -297,8 +297,7 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
       assert conn.status == 422
       assert json(conn)["detail"] == ~s(a file part named "file" is required)
 
-      {:ok, keys} = FormTemplate.Keys.for_form("z2")
-      bad = D.valid("z2") |> D.remove(hd(keys.data)) |> D.body(@sentinel) |> D.zip()
+      bad = D.valid("z2") |> D.body(@sentinel) |> D.refused() |> D.zip()
 
       conn =
         call(fx, :post, "", %{
@@ -309,7 +308,7 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
 
       assert conn.status == 422
       refusals = json(conn)["refusals"]
-      assert Enum.any?(refusals, &(&1["code"] == "missing_data"))
+      assert Enum.any?(refusals, &(&1["code"] == "tracked_change"))
 
       assert Enum.all?(
                refusals,
@@ -812,7 +811,7 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
       assert body["form"] == "z1"
       assert Enum.any?(body["groups"], &(&1["group"] == "legal"))
       entry = hd(hd(body["groups"])["entries"])
-      assert Map.keys(entry) |> Enum.sort() == ["caption", "name", "placeholder", "required"]
+      assert Map.keys(entry) |> Enum.sort() == ["caption", "localized", "name", "placeholder"]
     end
 
     test "F-R3 an unknown form answers 422 and echoes nothing", %{fx: fx} do
