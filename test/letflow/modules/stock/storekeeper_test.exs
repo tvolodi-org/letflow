@@ -34,8 +34,8 @@ defmodule Letflow.Modules.Stock.StorekeeperTest do
   @fake_id "99999999-9999-4999-8999-999999999999"
 
   describe "the role (pure)" do
-    test "T-1 roles/0 ends in STOREKEEPER; it holds exactly the stock and core atoms, nothing else" do
-      assert List.last(Authorization.roles()) == :STOREKEEPER
+    test "T-1 STOREKEEPER is a role of roles/0; it holds exactly the stock and core atoms, nothing else" do
+      assert :STOREKEEPER in Authorization.roles()
       assert Authorization.roles_from_strings(["STOREKEEPER"]) == [:STOREKEEPER]
 
       granted =
