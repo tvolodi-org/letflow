@@ -724,6 +724,12 @@ const en: Record<string, string> = {
   'hr.hiring.deductions.savedCard': 'The ticks are saved.',
   'hr.hiring.deductions.dateRequired': 'Write the date of the statement.',
 
+  // -- the personal sheet of the candidate (step 5, BP-HR-31; REQ-953) --
+  'hr.hiring.personalSheet.title': 'The personal sheet of the candidate',
+  'hr.hiring.personalSheet.save': 'Save the personal sheet',
+  'hr.hiring.personalSheet.saved': 'The personal sheet is saved.',
+  'hr.hiring.personalSheet.refused': 'The personal sheet is not saved: the server refused the change.',
+
   // -- the probation block of the card (build row B9; BP-HR-33) --
   'hr.employees.card.probation.title': 'Probation',
   'hr.employees.card.probation.endsOn': 'The probation ends on {date}.',
@@ -1544,6 +1550,12 @@ const ru: Record<string, string> = {
   'hr.hiring.deductions.savedCard': 'Отметки сохранены.',
   'hr.hiring.deductions.dateRequired': 'Укажите дату заявления.',
 
+  // -- личный листок кандидата (шаг 5, BP-HR-31; REQ-953) --
+  'hr.hiring.personalSheet.title': 'Личный листок кандидата',
+  'hr.hiring.personalSheet.save': 'Сохранить личный листок',
+  'hr.hiring.personalSheet.saved': 'Личный листок сохранён.',
+  'hr.hiring.personalSheet.refused': 'Личный листок не сохранён: сервер отклонил изменение.',
+
   // -- испытательный срок в карточке (задача B9; BP-HR-33) --
   'hr.employees.card.probation.title': 'Испытательный срок',
   'hr.employees.card.probation.endsOn': 'Испытательный срок заканчивается {date}.',
@@ -2359,6 +2371,12 @@ const kk: Record<string, string> = {
   'hr.hiring.deductions.saved': 'Белгілер сақталды, қадам орындалды.',
   'hr.hiring.deductions.savedCard': 'Белгілер сақталды.',
   'hr.hiring.deductions.dateRequired': 'Өтініш күнін жазыңыз.',
+
+  // -- үміткердің жеке парағы (5-қадам, BP-HR-31; REQ-953) --
+  'hr.hiring.personalSheet.title': 'Үміткердің жеке парағы',
+  'hr.hiring.personalSheet.save': 'Жеке парақты сақтау',
+  'hr.hiring.personalSheet.saved': 'Жеке парақ сақталды.',
+  'hr.hiring.personalSheet.refused': 'Жеке парақ сақталмады: сервер өзгерісті қабылдамады.',
 
   // -- карточкадағы сынақ мерзімі (B9 тапсырмасы; BP-HR-33) --
   'hr.employees.card.probation.title': 'Сынақ мерзімі',

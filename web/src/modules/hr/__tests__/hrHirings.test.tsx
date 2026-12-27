@@ -20,6 +20,8 @@ vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
 }))
 import { hrQueryKeys } from '../hrQueryKeys'
+import { HR_CARD_FIELDS } from '../HrEmployeeForm'
+import { hrMessages } from '../hrMessages'
 
 const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
@@ -94,12 +96,19 @@ const POSITION = { record_id: 'p-1', field_values: { code: 'HR-SPEC', name: 'HR 
 /** A second invented hiring: the list of the company carries more than one hiring. */
 const SECOND_HIRING = { ...OPEN_HIRING, id: 'h-2', started_at: '2026-12-14T08:00:00Z' }
 
-function problem(status: number, detail: string, reason?: string) {
+function problem(status: number, detail: string, reason?: string, field?: string) {
   return {
     status,
     message: 'x',
     code: String(status),
-    details: { type: 'about:blank', title: 'x', status, detail, ...(reason ? { reason } : {}) },
+    details: {
+      type: 'about:blank',
+      title: 'x',
+      status,
+      detail,
+      ...(reason ? { reason } : {}),
+      ...(field ? { field } : {}),
+    },
   }
 }
 
@@ -962,5 +971,193 @@ describe('P-13 the approval of the contract on the hiring panel', () => {
     renderPage('/admin/hr/hirings/h-6')
     expect(await screen.findByText('The contract of this hiring was not found.')).toBeInTheDocument()
     expect(await screen.findByTestId('hr-hiring-contract-approve')).toBeDisabled()
+  })
+})
+
+/** REQ-953 (BP-HR-31): the fifth step of the hiring carries the personal sheet of the candidate. The sheet
+ *  IS the card: the form of the card fills the step, and the step is closed with the button of the step
+ *  (the server asks for no proof of this step, `Letflow.Modules.Hr.HiringProcess.evidence/5`). */
+describe('REQ-953 the personal sheet of the hiring (step 5)', () => {
+  /** The card of the candidate: the nineteen fields of the personal sheet, in the order of the sheet. */
+  const CARD = {
+    record_id: 'c-1',
+    surname: 'Aibyn',
+    name: 'Aliya',
+    patronymic: 'Serikovna',
+    gender: 'female',
+    status: 'candidate',
+    birth_date: '1990-04-12',
+    birth_place: 'Atyrau',
+    citizenship: 'KZ',
+    id_doc_kind: 'passport',
+    id_doc_number: 'AB1234567',
+    id_doc_issuer: 'MVD',
+    id_doc_issue_date: '2015-04-12',
+    iin: '900101123456',
+    registration_address: 'Atyrau, Lenin street 1',
+    residence_address: 'Atyrau, Lenin street 1',
+    family_data: 'Married, one child',
+    education: 'higher',
+    pensioner: false,
+    disability: false,
+  }
+  /** The route of the completion of the step: it carries no body (the server refuses a body with keys). */
+  const COMPLETE = `${LIST}/h-4/steps/personal_sheet/complete`
+
+  /** The fake server of the panel of the sheet: the hiring of the step, the card of the candidate, the
+   *  answer of the write of the card and the answer of the completion of the step. */
+  function sheetServer(write?: () => unknown) {
+    fakeServer([SHEET_HIRING], SHEET_HIRING)
+    const get = clientMock.get.getMockImplementation() as (path: string) => Promise<unknown>
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === `${CANDIDATES}/c-1`) return CARD
+      // The four dictionaries of the card: the picker of a field of the sheet asks for the list of the
+      // dictionary and for the name of the code the card carries.
+      const parts = path.split('/')
+      if (parts[3] === 'dictionaries') {
+        if (parts.length === 5) return { items: [] }
+        return { code: parts[5], names: { en: parts[5] }, active: true }
+      }
+      return get(path)
+    })
+    clientMock.patch.mockImplementation(async () => (write ? write() : CARD))
+    clientMock.post.mockImplementation(async (path: string) =>
+      path === COMPLETE ? { ...SHEET_HIRING, state: 'closed', next_step: null } : SHEET_HIRING,
+    )
+  }
+
+  /** The officer changes the place of birth of the candidate and saves the sheet. */
+  function saveSheet(): void {
+    fireEvent.change(screen.getByLabelText(/^Place of birth/), {
+      target: { value: 'Atyrau, Saran street 12' },
+    })
+    fireEvent.click(screen.getByTestId('hr-hiring-personal-sheet-save'))
+  }
+
+  /** No call completed the step: a refused sheet leaves the hiring open. */
+  function noCompletion(): void {
+    expect(clientMock.post.mock.calls.map(([path]) => String(path))).not.toContain(COMPLETE)
+  }
+
+  it('shows the nineteen fields of the sheet with the values of the card', async () => {
+    sheetServer()
+    renderPage('/admin/hr/hirings/h-4')
+    await screen.findByTestId('hr-hiring-personal-sheet-save')
+
+    // The fields of the sheet, in the order of the card (`HR_CARD_FIELDS`): the form of the step is the
+    // form of the card, not a second copy of the nineteen fields.
+    const section = screen.getByText('The personal sheet of the candidate').closest('section') as HTMLElement
+    const labels = Array.from(section.querySelectorAll('label')).map(label =>
+      (label.textContent ?? '').replace('*', '').trim(),
+    )
+    expect(labels).toEqual(HR_CARD_FIELDS.map(field => hrMessages.en[`hr.card.field.${field.key}`]))
+
+    // The values of the card are in the fields.
+    expect(screen.getByLabelText(/^Surname/)).toHaveValue('Aibyn')
+    expect(screen.getByLabelText(/^Place of birth/)).toHaveValue('Atyrau')
+    expect(screen.getByLabelText(/^Date of birth/)).toHaveValue('1990-04-12')
+    expect(screen.getByLabelText(/^Gender/)).toHaveValue('female')
+    expect(screen.getByLabelText(/^Status/)).toHaveValue('candidate')
+    expect(screen.getByLabelText('Document number')).toHaveValue('AB1234567')
+    expect(screen.getByLabelText('IIN')).toHaveValue('900101123456')
+  })
+
+  it('saves the sheet through the route of the card and closes the step with the button of the step', async () => {
+    sheetServer()
+    renderPage('/admin/hr/hirings/h-4')
+    await screen.findByTestId('hr-hiring-personal-sheet-save')
+    saveSheet()
+
+    // The write of the sheet goes to the route of the card, with the fields the officer changed.
+    await waitFor(() =>
+      expect(clientMock.patch).toHaveBeenCalledWith(`${CANDIDATES}/c-1`, {
+        birth_place: 'Atyrau, Saran street 12',
+      }),
+    )
+    expect(await screen.findByText('The personal sheet is saved.')).toBeInTheDocument()
+
+    // The step is closed with the button of the step, and the call carries no body.
+    fireEvent.click(screen.getByTestId('hr-hiring-complete'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(COMPLETE, {}))
+  })
+
+  it('shows the refusal of a field under that field and closes the step nowhere', async () => {
+    // A value the server refuses (a date that is not a date): the refusal stands under the field that
+    // caused it, and the step stays open.
+    sheetServer(() => {
+      throw problem(422, 'request refused', 'field_invalid', 'birth_place')
+    })
+    renderPage('/admin/hr/hirings/h-4')
+    await screen.findByTestId('hr-hiring-personal-sheet-save')
+    saveSheet()
+
+    const field = screen.getByLabelText(/^Place of birth/)
+    await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'))
+    const described = field.getAttribute('aria-describedby')
+    expect(described).toBeTruthy()
+    expect(document.getElementById(described!)).toHaveTextContent('This value is not accepted.')
+    noCompletion()
+  })
+
+  it('shows the refusal of a key that is not a field of the form and closes the step nowhere', async () => {
+    // The org keys of the card (the unit, the position, the personnel number) belong to the org employee:
+    // they never change through this form, and the server names the key it refused.
+    sheetServer(() => {
+      throw problem(422, 'request refused', 'field_not_allowed', 'org_unit_id')
+    })
+    renderPage('/admin/hr/hirings/h-4')
+    await screen.findByTestId('hr-hiring-personal-sheet-save')
+    saveSheet()
+
+    expect(await screen.findByText(/This field cannot be changed here\./)).toBeInTheDocument()
+    expect(await screen.findByText(/The personal sheet is not saved/)).toBeInTheDocument()
+    noCompletion()
+  })
+
+  it('shows the refusal of a read-only card and closes the step nowhere', async () => {
+    // A dismissed card and an archived card are read-only (`Letflow.Modules.Hr.Cards.check_writable/1`).
+    sheetServer(() => {
+      throw problem(422, 'request refused', 'card_read_only')
+    })
+    renderPage('/admin/hr/hirings/h-4')
+    await screen.findByTestId('hr-hiring-personal-sheet-save')
+    saveSheet()
+
+    expect(await screen.findByText(/A dismissed card is read-only\./)).toBeInTheDocument()
+    noCompletion()
+  })
+
+  it('shows the refusal of a card of another tenant and closes the step nowhere', async () => {
+    sheetServer(() => {
+      throw problem(404, 'request refused')
+    })
+    renderPage('/admin/hr/hirings/h-4')
+    await screen.findByTestId('hr-hiring-personal-sheet-save')
+    saveSheet()
+
+    expect(await screen.findByText(/That employee card does not exist\./)).toBeInTheDocument()
+    noCompletion()
+  })
+
+  it('shows the refusal of a caller without the HR permission and closes the step nowhere', async () => {
+    sheetServer(() => {
+      throw problem(403, 'forbidden')
+    })
+    renderPage('/admin/hr/hirings/h-4')
+    await screen.findByTestId('hr-hiring-personal-sheet-save')
+    saveSheet()
+
+    expect(await screen.findByText(/You may not change the employee cards of this company\./)).toBeInTheDocument()
+    noCompletion()
+  })
+
+  it('refuses the panel of the hiring to a caller whose access list carries no HR permission', async () => {
+    // The permission walk: the form of the step is shown to a caller whose role carries the HR grant, and
+    // a caller without it is refused by the SPA (the route carries `RequirePermission`).
+    sheetServer()
+    renderPage('/admin/hr/hirings/h-4', [])
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(clientMock.patch).not.toHaveBeenCalled()
+    noCompletion()
   })
 })
