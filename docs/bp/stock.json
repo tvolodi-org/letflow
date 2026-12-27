@@ -4183,7 +4183,7 @@
     "id": "BP-STOCK-54",
     "area": "stock",
     "title": "Voice on the web document form and the home-screen voice entry",
-    "description": "Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx); the web recorder (recorder.ts) and the draft-to-form function (applyVoiceDraft.ts) are built but no web voice panel is mounted (grep VoicePanel in web/src: none; T-3669..T-3671 queued). The server route 'voice/transcribe' is NOT built: only the matcher voice_match.ex merged (router.ex has only /voice/draft and /voice/draft-text). The home-screen voice entry is design T-3633, not built.",
+    "description": "Partial: the web document form mounts the voice panel (VoicePanel, REQ-947) in the block of the top of the form (lf-doc__top), collapsed by default to the Speak button, the status line and the Options control; the microphone sits inside the box of each picker field (REQ-946). The routes POST /voice/draft, POST /voice/draft-text and POST /voice/transcribe are built (router.ex). States of the panel: ready, waiting for the microphone, listening, sending, understood, nothing understood, problem, microphone blocked. The entry point of the voice on the home screen is not built (design T-3633). BP-STOCK-47 (the panel of the mobile) and BP-STOCK-51 (the pause and the input mode, per device) are named only.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -4191,19 +4191,22 @@
       }
     ],
     "preconditions": [
-      "T-3669..T-3671, T-3633 and the transcribe route merged"
+      "The stock module is installed and the caller holds StockPost",
+      "The voice routes voice/draft, voice/draft-text and voice/transcribe are built",
+      "The browser grants the microphone (https page)"
     ],
     "inputs": [
       "audio",
       "phrase"
     ],
     "outputs": [
-      "voice fill on the web, a home-screen entry"
+      "the web form filled from the draft (kind, lines, places) or a field filled by its microphone",
+      "not built: a voice fill started from the home screen"
     ],
     "refusals": [
       "none specific"
     ],
-    "status": "planned",
+    "status": "partial",
     "tasks": [
       {
         "actor": "STOREKEEPER",
@@ -4214,15 +4217,16 @@
         "route": [],
         "code_refs": [
           "web/src/modules/stock/documents/DocumentForm.tsx",
+          "web/src/modules/stock/voice/VoicePanel.tsx",
           "web/src/modules/stock/voice/recorder.ts",
           "web/src/modules/stock/voice/applyVoiceDraft.ts",
           "lib/letflow/modules/stock/voice_match.ex"
         ],
-        "result": "only the hint and the helper functions exist"
+        "result": "the web form shows the collapsed voice panel (status, Speak, Options); Speak sends the phrase to voice/draft and the answer fills the form; each picker has its own microphone (voice/transcribe); the home-screen entry is not built"
       }
     ],
     "scenario": null,
-    "requirement": "no REQ entry on main yet: queued tasks T-3669..T-3671 (web voice panel), T-3633 (home-screen entry design); the transcribe route is the remainder of T-3567"
+    "requirement": "REQ-947 (the voice panel of the web form), REQ-946 (the microphone inside the field box); the home-screen entry is design T-3633, not built"
   },
   {
     "id": "BP-STOCK-55",
