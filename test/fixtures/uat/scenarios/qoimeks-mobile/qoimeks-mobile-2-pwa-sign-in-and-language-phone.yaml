@@ -27,7 +27,7 @@ tags: [qoimeks, mobile, pwa, sign_in, phone, i18n, ru, kk, en, refusal]
 
 description: >
   The storekeeper opens the PWA in a window 390 px wide (and again at 1440 px), types the company code "qoimeks-qa2" and presses Continue; the browser goes to the sign-in page of the company's identity provider,
-  the storekeeper signs in with their own account, and the browser returns to the PWA, which shows the tenant home screen with the entry "Stock" (the install hint and the language control EN, RU, KK are on this screen, not on the stock home). The storekeeper taps "Stock" and reaches the stock home with the title "Stock" and its entries (stock documents, counts). The address bar no longer holds the sign-in parameters.
+  the storekeeper signs in with their own account, and the browser returns to the PWA, which shows the tenant home screen with the entry "Stock" (the stock feature depends on the codes module, so the entry is there when the company has BOTH modules installed; the install hint and the language control EN, RU, KK are on this screen, not on the stock home). The storekeeper taps "Stock" and reaches the stock home with the title "Stock" and its entries (stock documents, counts). The address bar no longer holds the sign-in parameters.
   The storekeeper then switches the app language to Russian ("Склад") and Kazakh ("Қойма") and back to English with the language control of the tenant home screen (labels EN, RU, KK), and reads the "Stock" entry there and, after tapping it, the stock documents entry in each language.
   Two refusals are walked on their own: a company code that does not exist (the app says "Company not found" and goes no further), and the right company code with a wrong password (the sign-in page refuses and the PWA stays signed out).
   Last, the page is reloaded: with the "stay signed in" build flag off, the app signs in again by itself while the company's sign-in session lives, or asks for the sign-in page again; with the flag on it asks for a PIN, which this scenario does not enter.
@@ -64,7 +64,7 @@ steps:
   - step: 3
     actor: storekeeper
     action: >
-      Back in the PWA the storekeeper reads the page that opens (the tenant home screen with the entry "Stock" and, if the codes module is installed in the company, the entry "Scan a code"; the second one is the target behaviour after T-2239) and its address bar, then taps "Stock" and reads the stock home (entries "Counts" and "Stock documents").
+      Back in the PWA the storekeeper reads the page that opens (the tenant home screen with the entry "Stock" - shown when the company has the stock and the codes modules installed, the codes module being a dependency of the stock feature - and, if the codes module is installed in the company, the entry "Scan a code"; the second one is the target behaviour after T-2239) and its address bar, then taps "Stock" and reads the stock home (entries "Counts" and "Stock documents").
     via: ui
   - step: 4
     actor: storekeeper
@@ -110,7 +110,7 @@ expected_outcomes:
     description: The company code leads to the company's own sign-in page, and a correct sign-in returns to the PWA with the stock home.
     verification:
       method: gui_screen
-      detail: After step 1 the browser shows the sign-in page of the realm of the Qoimeks QA company (not another company's page and no error); after step 3 the PWA shows the tenant home screen with the entry "Stock" and, after tapping it, the stock home with the title "Stock" and the entries "Counts" and "Stock documents", with no error banner, and the address bar holds no "code=" or "state=" parameters. The text fits the 390 px width without sideways scrolling.
+      detail: After step 1 the browser shows the sign-in page of the realm of the Qoimeks QA company (not another company's page and no error); after step 3 the PWA shows the tenant home screen with the entry "Stock" and, after tapping it, the stock home with the title "Stock" and the entries "Counts" and "Stock documents", with no error banner, and the address bar holds no "code=" or "state=" parameters. The text fits the 390 px width without sideways scrolling. The entry "Stock" is there when the company has the stock and the codes modules installed (the codes module is a dependency of the stock feature). If the codes module is installed in the company and the entry is missing, report that product defect; if the codes module is not installed in the company, report the entry as BLOCKED-by-environment, never as passed.
       evidence: Screenshots of steps 1, 2 and 3 at 390 px, and of step 5 at 1440 px.
     on_fail:
       severity: BLOCKER
@@ -121,7 +121,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >-
-        Step 4 in Russian shows the entry "Склад" on the tenant home screen and, on the stock home, "Склад" and "Складские документы"; in Kazakh shows "Қойма" and "Қойма құжаттары"; in English shows "Stock" and "Stock documents". The stock home also lists the entry "Counts" ("Инвентаризации", "Түгендеулер"). Where the codes module is installed, the tenant home shows the entry "Scan a code" ("Сканировать код", "Кодты сканерлеу"); this entry is the target behaviour after T-2239 gives the storekeeper CodesRead (issue 4764): if it is missing, report that product defect, and if the codes module is not installed in the company report the entry as BLOCKED-by-environment, never as passed. No English words stay in the Russian or Kazakh screen except the language labels EN, RU, KK, and no text is shown as a raw key such as "stock.home.title".
+        Step 4 in Russian shows the entry "Склад" on the tenant home screen and, on the stock home, "Склад" and "Складские документы"; in Kazakh shows "Қойма" and "Қойма құжаттары"; in English shows "Stock" and "Stock documents". The stock home also lists the entry "Counts" ("Инвентаризации", "Түгендеулер"). The tenant home entry "Склад"/"Қойма"/"Stock" is there when the company has the stock and the codes modules installed (the codes module is a dependency of the stock feature): if the codes module is installed in the company and the entry is missing, report that product defect, and if the codes module is not installed in the company report the entry as BLOCKED-by-environment, never as passed. Where the codes module is installed, the tenant home shows the entry "Scan a code" ("Сканировать код", "Кодты сканерлеу"); this entry is the target behaviour after T-2239 gives the storekeeper CodesRead (issue 4764): if it is missing, report that product defect, and if the codes module is not installed in the company report the entry as BLOCKED-by-environment, never as passed. No English words stay in the Russian or Kazakh screen except the language labels EN, RU, KK, and no text is shown as a raw key such as "stock.home.title".
       evidence: Screenshots of step 4 in the three languages at 390 px.
     on_fail:
       severity: MAJOR
