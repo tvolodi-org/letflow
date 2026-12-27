@@ -5,7 +5,7 @@
  *  field, and the answer of the server that refuses one field of the write. Those states come from a
  *  press on Save, so the screen drives itself and holds the ready signal until the press is done.
  */
-import { useEffect, type ReactElement } from 'react'
+import { useEffect } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import type { AccessState } from '@/auth/access/types'
