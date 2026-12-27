@@ -45,7 +45,7 @@ describe('B1 query keys', () => {
     await screen.findByText('Bolt M8')
     await pick('Location', 'Shelf A')
     await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({ location: 'l1' }))
-    await pick('Org unit', 'Main store')
+    await pick('Department', 'Main store')
     await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({ location: 'l1', org_unit: 'u1' }))
     await pick('Responsible', 'Aigul B.')
     await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({ location: 'l1', org_unit: 'u1', responsible: 'e1' }))

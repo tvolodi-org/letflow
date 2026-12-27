@@ -3,7 +3,7 @@
  *  quantity with the received one.
  *
  *  The inspection records the damaged quantity of ONE issued receipt, one number per receipt line (0 included).
- *  Everything else (the org unit, the item, the unit, the lot, the received quantity) the server copies from the
+ *  Everything else (the department, the item, the unit, the lot, the received quantity) the server copies from the
  *  receipt, so the body carries only the receipt id, an optional note and the damaged quantity per line.
  *  The server (`Letflow.Modules.Stock.Documents.InspectionShape`) stays the authority; the checks here mirror it
  *  so the user is told early. */

@@ -39,7 +39,7 @@ async function fillHeader() {
   await form().findByRole('option', { name: 'Aigul B.' })
   fireEvent.change(form().getByLabelText('Event time, date'), { target: { value: '2026-11-04' } })
   fireEvent.change(form().getByLabelText('Event time, time'), { target: { value: '10:00' } })
-  pick('Org unit', 'u1')
+  pick('Department', 'u1')
   pick('Location', 'l1')
   pick('Responsible', 'e1')
 }
@@ -125,7 +125,7 @@ describe('C3-d edit', () => {
     renderStock(`${LIST}/d1`, withPost)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     await screen.findByTestId('document-form')
-    expect(form().getByLabelText('Org unit')).toBeDisabled()
+    expect(form().getByLabelText('Department')).toBeDisabled()
     fireEvent.click(within(screen.getAllByTestId('line-editor-row')[1]).getByRole('button', { name: /^Delete line/ }))
     save()
     await waitFor(() => expect(clientMock.put).toHaveBeenCalledTimes(1))

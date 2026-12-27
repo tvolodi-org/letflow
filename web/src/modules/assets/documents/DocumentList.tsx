@@ -1,5 +1,5 @@
 /** DocumentList — T-1334 / C14. The list pane of the asset document workspace (`lf-doc__list`): filters kind, state and
- *  org unit (the only keys the list route takes), one button per document (number, state, kind, date, org unit),
+ *  department (the only keys the list route takes), one button per document (number, state, kind, date, department),
  *  Load more, and the loading, empty and error states. The selected document is marked `aria-current`; a click opens
  *  it in the panel beside the list, which stays mounted. Times in the tenant time zone. Creating a document is the header's New
  *  menu (T-1953, page-header-actions.md R2), not a control of this pane. */

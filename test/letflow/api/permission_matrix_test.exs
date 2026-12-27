@@ -461,10 +461,18 @@ defmodule Letflow.Api.PermissionMatrixTest do
         rows = golden |> String.split("\n") |> Enum.filter(&String.contains?(&1, " #{atom} "))
         allowed = for row <- rows, String.contains?(row, " true "), do: hd(String.split(row, " "))
 
+        # REQ-936 part 4, D-290: the MES roles hold StockPost (operator) and StockRead (the other three).
+        mes =
+          case atom do
+            "StockPost" -> ["MES_OPERATOR"]
+            "StockRead" -> ["MES_QA_RELEASER", "MES_QC_ANALYST", "MES_SHIFT_LEAD"]
+            _ -> []
+          end
+
         expected =
           if atom in ["StockReconcile", "StockWorkbookApply", "StockApprove", "StockInspect"],
             do: ["PLATFORM_ADMIN", "TENANT_ADMIN"],
-            else: ["PLATFORM_ADMIN", "STOREKEEPER", "TENANT_ADMIN"]
+            else: Enum.sort(["PLATFORM_ADMIN", "STOREKEEPER", "TENANT_ADMIN"] ++ mes)
 
         assert Enum.sort(allowed) == expected
         assert length(rows) == 13
@@ -813,14 +821,19 @@ defmodule Letflow.Api.PermissionMatrixTest do
              }
     end
 
-    test "SW10: the shipped manifests declare exactly the signed D-161 and D-224 pairs and nothing else" do
+    test "SW10: the shipped manifests declare exactly the signed D-161, D-224 and D-290 pairs and nothing else" do
       declared =
         for manifest <- Catalog.all_manifests(),
             entry <- Map.get(manifest, :grants_widening, []),
             do: {manifest.id, entry}
 
       assert Enum.sort(declared) == [
+               {"catalog_items", {:MES_QA_RELEASER, :CatalogLotQuality, "0.9.0", "D-290"}},
                {"codes", {:STOREKEEPER, :CodesRead, "0.7.0", "D-161"}},
+               {"stock", {:MES_OPERATOR, :StockPost, "0.32.0", "D-290"}},
+               {"stock", {:MES_QA_RELEASER, :StockRead, "0.32.0", "D-290"}},
+               {"stock", {:MES_QC_ANALYST, :StockRead, "0.32.0", "D-290"}},
+               {"stock", {:MES_SHIFT_LEAD, :StockRead, "0.32.0", "D-290"}},
                {"stock", {:STOREKEEPER, :StockQuickCount, "0.22.0", "D-161"}},
                {"stock", {:STOREKEEPER, :StockWithdraw, "0.25.0", "D-224"}}
              ]
