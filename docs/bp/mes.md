@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 20 process(es): 17 implemented, 2 partial, 1 planned. Executed by: 20 direct, 0 definition.
+The area `mes` has 21 process(es): 18 implemented, 2 partial, 1 planned. Executed by: 21 direct, 0 definition.
 
 ## The processes of the area
 
@@ -17,7 +17,7 @@ The area `mes` has 20 process(es): 17 implemented, 2 partial, 1 planned. Execute
 | BP-MES-04 | Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet | Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A ag... | TENANT_ADMIN | planned | direct | no | yes | see report |
 | BP-MES-05 | Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written | Negative process (D-170). The tenant administrator asks for the upgrade plan and for the ensure-seeds repair of a module id that is in no... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MES-06 | Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1) | Engine process, no human actor (decision 0087). | engine | implemented | direct | no | no | see report |
-| BP-MES-07 | QC sample, result lines with limits, and the release / hold / reject decision of a batch (MES-M6) | A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is... | QC analyst, QA releaser | implemented | direct | no | no | see report |
+| BP-MES-07 | QC sample, result lines with limits, and the release / hold / reject decision of a batch (MES-M6) | A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is... | MES_QC_ANALYST, MES_QA_RELEASER | implemented | direct | no | no | see report |
 | BP-MES-08 | Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8) | A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran... | QA releaser, auditor | partial | direct | no | no | see report |
 | BP-MES-09 | Hold a lot in quarantine until quality releases or rejects it (MES-L1) | A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audi... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-10 | Refuse to move a lot that quality has not released: the composed posting guard, freeze first and then the lot rule, behind the stock setting lot_hold_enabled (MES-S2) | A stock posting is checked by ONE guard inside the posting transaction. | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | no | see report |
@@ -31,6 +31,7 @@ The area `mes` has 20 process(es): 17 implemented, 2 partial, 1 planned. Execute
 | BP-MES-18 | Read the batch report of one batch record over one route (MES-M8 part 1) | A QA releaser or an auditor reads the executed batch record as one document over one read route of mes_core: the batch header, the work o... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-19 | Print the batch report as one document (MES-M8 part 2) | A QA releaser or an auditor prints the executed batch record over one route of mes_core on the platform print engine (FormPrint) and the... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-20 | Raise, sign and close a deviation on a running work order (MES-M9 parts 2 and 3) | A TENANT_ADMIN records a deviation (category process, material, equipment or other, and a description) against a work order that is in pr... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MES-21 | The four roles of the plant (operator, shift lead, QC analyst, QA releaser) and their grants (MES-M10) | The platform roles MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST and MES_QA_RELEASER are bound to groups through the role registry and hol... | MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST, MES_QA_RELEASER | implemented | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -147,13 +148,13 @@ Negative processes required by D-170 for the MES data paths: crafted completion 
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesQcRead, MesQcManage, MesDeviationRead, MesDeviationManage (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN)
+- `TENANT_ADMIN` -- MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesQcRead, MesQcManage, MesDeviationRead, MesDeviationManage (the plant roles hold their own subset, BP-MES-21)
 
 **Refusals.**
 
 - crafted completion/start of a MES step: planned, 422 output_refused expected (needs M-tasks with write handlers)
 - cross-company read and write of the recipe, work order and batch movement routes: uniform 404 (router tests)
-- permission matrix per MES role (operator, shift lead, QC analyst, QA releaser): planned (plan task M10)
+- permission matrix per MES role (operator, shift lead, QC analyst, QA releaser) on every mes_core route: a role without the permission of the route is refused 403, as is a token with no role (router test test/letflow/modules/mes_core/mes_role_matrix_test.exs, REQ-936)
 - token and host lookup, upload types and limits, old-address access, voice/webhook inputs, approval and separation of duties: planned, no such function exists in mes_core
 
 **Runner scenario.**
@@ -246,8 +247,8 @@ A QC analyst draws a sample of a batch record, records result lines (parameter, 
 
 **Actors and their permissions.**
 
-- `QC analyst` -- MesQcManage (draw, record), MesQcRead (read)
-- `QA releaser` -- none yet (writer functions only)
+- `MES_QC_ANALYST` -- MesQcManage (draw, record), MesQcRead (read)
+- `MES_QA_RELEASER` -- MesQcManage and CatalogLotQuality (decide route)
 
 **Steps.**
 
@@ -282,7 +283,7 @@ A QC analyst draws a sample of a batch record, records result lines (parameter, 
 
 **Gaps.**
 
-- OPEN PARTS: (1) The decision moves the lot (REQ-931 part 2, BP-MES-16): release sets the lot released, hold quarantine, reject rejected through `Lots.set_lot_quality/4` in one transaction; a refused lot move rolls the decision back. Still open: the posting guard that refuses a held lot is BP-MES-10. (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question (caveat C3). (3) No screen yet: the MES roles are plan task M10.
+- OPEN PARTS: (1) The decision moves the lot (REQ-931 part 2, BP-MES-16): release sets the lot released, hold quarantine, reject rejected through `Lots.set_lot_quality/4` in one transaction; a refused lot move rolls the decision back. Still open: the posting guard that refuses a held lot is BP-MES-10. (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question (caveat C3). (3) No screen yet.
 
 ## BP-MES-08 -- Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8)
 
@@ -402,7 +403,7 @@ A stock posting is checked by ONE guard inside the posting transaction. The guar
 
 ## BP-MES-11 -- Recipe: create a recipe, make a version, add ingredient lines, approve the version (the approval freezes it), change by a new version (MES M2)
 
-A recipe belongs to one product (an active catalog item). Its versions are numbered from 1 and start as draft. A draft version takes ingredient lines (item, the item's base unit, a quantity above 0, a tolerance 0..100 percent; the tolerance is stored only, not enforced). Approving a draft version with at least one line freezes it: status approved, approver and time stored, and the earlier approved version of the recipe becomes superseded in the same transaction. A version that is approved or superseded refuses any new line and a second approve with 409 version_frozen; a change is a new version. Every write needs an Idempotency-Key header and writes one audit entry. Status: IMPLEMENTED (REQ-926, mes_core 0.6.0): routes in Letflow.Modules.MesCore.Router, permissions MesRecipeRead and MesRecipeManage (no role_grants; only TENANT_ADMIN and PLATFORM_ADMIN).
+A recipe belongs to one product (an active catalog item). Its versions are numbered from 1 and start as draft. A draft version takes ingredient lines (item, the item's base unit, a quantity above 0, a tolerance 0..100 percent; the tolerance is stored only, not enforced). Approving a draft version with at least one line freezes it: status approved, approver and time stored, and the earlier approved version of the recipe becomes superseded in the same transaction. A version that is approved or superseded refuses any new line and a second approve with 409 version_frozen; a change is a new version. Every write needs an Idempotency-Key header and writes one audit entry. Status: IMPLEMENTED (REQ-926, mes_core 0.6.0): routes in Letflow.Modules.MesCore.Router, permissions MesRecipeRead and MesRecipeManage (plant roles: BP-MES-21).
 
 **Actors and their permissions.**
 
@@ -454,7 +455,7 @@ A recipe belongs to one product (an active catalog item). Its versions are numbe
 
 ## BP-MES-12 -- Work order: make a work order from an approved recipe version, release it, run it, record batches, complete or cancel it (MES M3)
 
-A work order plans one run of an APPROVED recipe version: product from the recipe, quantity above 0 in the product's base unit, number WO-<year>-<6 digits> (the sequence restarts every calendar year, UTC), status draft. Flow: draft -> released, cancelled; released -> in_progress, cancelled; in_progress -> completed, cancelled; completed and cancelled are final. completed needs at least one batch record (409 no_batches). A batch record (batch_no from 1, lot_code, quantity, recorder and time) is written only on an in_progress order and is never updated or deleted. Every write needs an Idempotency-Key header and writes one audit entry. No posting to stock (M4a, M4b), no screen. Status: IMPLEMENTED (REQ-927, mes_core 0.7.0): routes in Letflow.Modules.MesCore.Router, permissions MesWorkOrderRead and MesWorkOrderManage (no role_grants; only TENANT_ADMIN and PLATFORM_ADMIN).
+A work order plans one run of an APPROVED recipe version: product from the recipe, quantity above 0 in the product's base unit, number WO-<year>-<6 digits> (the sequence restarts every calendar year, UTC), status draft. Flow: draft -> released, cancelled; released -> in_progress, cancelled; in_progress -> completed, cancelled; completed and cancelled are final. completed needs at least one batch record (409 no_batches). A batch record (batch_no from 1, lot_code, quantity, recorder and time) is written only on an in_progress order and is never updated or deleted. Every write needs an Idempotency-Key header and writes one audit entry. No posting to stock (M4a, M4b), no screen. Status: IMPLEMENTED (REQ-927, mes_core 0.7.0): routes in Letflow.Modules.MesCore.Router, permissions MesWorkOrderRead and MesWorkOrderManage (plant roles: BP-MES-21).
 
 **Actors and their permissions.**
 
@@ -616,7 +617,7 @@ When a tenant administrator installs mes_core, the install writes the stock sett
 
 **Gaps.**
 
-- UAT walkthrough planned; the MES roles are plan task M10. No screen.
+- UAT walkthrough planned. No screen.
 - COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.7 (control of nonconforming output) and EU GMP Part I chapter 5 (quarantine status); clause numbers as quoted by REQ-930, not verified here. CORE / TENANT CUSTOMIZATION: CORE = switched on once at install, never overwritten afterwards; TENANT = the administrator may set the setting back.
 
 ## BP-MES-16 -- QC sample, result lines and decision of a batch over routes (MES-M6)
@@ -625,7 +626,7 @@ A QC analyst draws a sample of a batch record, records result lines on it and re
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- MesQcManage, MesQcRead (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN; the QC analyst role is plan task M10)
+- `TENANT_ADMIN` -- MesQcManage, MesQcRead (TENANT_ADMIN, PLATFORM_ADMIN and the plant roles of BP-MES-21)
 
 **Steps.**
 
@@ -674,7 +675,7 @@ A quality user or an auditor asks where a lot came from and where it went, over 
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- MesTraceRead and StockRead (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN; the roles are plan task M10)
+- `TENANT_ADMIN` -- MesTraceRead and StockRead (TENANT_ADMIN, PLATFORM_ADMIN and the plant roles of BP-MES-21)
 
 **Steps.**
 
@@ -705,7 +706,7 @@ A quality user or an auditor asks where a lot came from and where it went, over 
 
 **Gaps.**
 
-- No screen. No cap on the number of movements of one lot. Whether to index related_document_id is plan section 13 item 5, not decided here. The chain is one level deep. The roles that hold MesTraceRead are plan task M10.
+- No screen. No cap on the number of movements of one lot. Whether to index related_document_id is plan section 13 item 5, not decided here. The chain is one level deep. The roles that hold MesTraceRead are those of BP-MES-21.
 
 ## BP-MES-18 -- Read the batch report of one batch record over one route (MES-M8 part 1)
 
@@ -713,7 +714,7 @@ A QA releaser or an auditor reads the executed batch record as one document over
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- MesBatchReportRead (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN; the roles are plan task M10)
+- `TENANT_ADMIN` -- MesBatchReportRead (TENANT_ADMIN, PLATFORM_ADMIN and the plant roles of BP-MES-21)
 
 **Steps.**
 
@@ -742,7 +743,7 @@ A QA releaser or an auditor reads the executed batch record as one document over
 
 **Gaps.**
 
-- No screen. The print form and print route are BP-MES-19 (REQ-934). Consumed and produced stock lines are not in the report. The deviation section stays empty until the M9 routes write deviations. The roles that hold MesBatchReportRead are plan task M10.
+- No screen. The print form and print route are BP-MES-19 (REQ-934). Consumed and produced stock lines are not in the report. The deviation section stays empty until the M9 routes write deviations. The roles that hold MesBatchReportRead are those of BP-MES-21.
 
 ## BP-MES-19 -- Print the batch report as one document (MES-M8 part 2)
 
@@ -750,7 +751,7 @@ A QA releaser or an auditor prints the executed batch record over one route of m
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- MesBatchReportRead (no new permission; no role_grants)
+- `TENANT_ADMIN` -- MesBatchReportRead (no new permission; the holders are those of BP-MES-18)
 
 **Steps.**
 
@@ -789,7 +790,7 @@ A TENANT_ADMIN records a deviation (category process, material, equipment or oth
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- MesDeviationManage (raise), MesDeviationRead (read) (no role_grants)
+- `TENANT_ADMIN` -- MesDeviationManage (raise), MesDeviationRead (read) (plant roles: BP-MES-21)
 
 **Steps.**
 
@@ -831,7 +832,55 @@ A TENANT_ADMIN records a deviation (category process, material, equipment or oth
 
 **Gaps.**
 
-- No screen; roles are plan task M10; no legal e-signature (plan section 13 item 3); who signs with which meaning is the owner's decision.
+- No screen; no legal e-signature (plan section 13 item 3); who signs with which meaning is the owner's decision.
+
+## BP-MES-21 -- The four roles of the plant (operator, shift lead, QC analyst, QA releaser) and their grants (MES-M10)
+
+The platform roles MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST and MES_QA_RELEASER are bound to groups through the role registry and hold the permissions their work needs: mes_core grants its own, stock grants StockPost and StockRead, catalog_items grants CatalogLotQuality. The two administrators keep every permission. The role x permission table is in docs/roles.md. Practice: ISO 9001 clauses 8.5 and 8.6, EU GMP Part I chapter 5, ISA-95. Customization points: which people are in the role groups is the tenant's own. Status: implemented (REQ-936).
+
+**Actors and their permissions.**
+
+- `MES_OPERATOR` -- MesRecipeRead, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesDeviationRead, MesDeviationManage, StockPost
+- `MES_SHIFT_LEAD` -- MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesQcRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, StockRead
+- `MES_QC_ANALYST` -- MesQcRead, MesQcManage, MesBatchReportRead, MesDeviationRead, MesTraceRead, StockRead
+- `MES_QA_RELEASER` -- MesQcRead, MesQcManage, MesWorkOrderRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, StockRead, CatalogLotQuality
+
+**Steps.**
+
+1. **MES_OPERATOR**.
+   Result: allowed on the routes whose permission the role holds, refused on every other mes_core route
+2. **MES_SHIFT_LEAD**.
+   Result: allowed on the routes whose permission the role holds, refused on every other mes_core route
+3. **MES_QC_ANALYST**.
+   Result: allowed on the routes whose permission the role holds, refused on every other mes_core route
+4. **MES_QA_RELEASER**.
+   Result: allowed on the routes whose permission the role holds, refused on every other mes_core route
+
+**Refusals.**
+
+- a mes_core route whose permission the role does not hold: 403
+- a trace read without the stock ledger read: uniform 404
+- a QC decision without CatalogLotQuality: 403, sample stays open
+- a token with none of the roles: 403 on every mes_core route
+
+**Tests.**
+
+- `test/letflow/modules/mes_core/mes_role_matrix_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-936)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- Existing tenants need Letflow.Identity.RoleBackfill.run/0 and infra has to create the four realm roles and groups (QA only; production waits for the owner's go, D-290). The four-eyes rule and the independence of the releaser stay open (plan caveat C3). Who signs a deviation with which meaning is the owner's decision.
+- COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.5 and 8.6, EU GMP Part I chapter 5, ISA-95 (as quoted by REQ-936, editions not verified here). CORE / TENANT CUSTOMIZATION: CORE = the four roles and their grants; TENANT = group membership.
 
 ## Orphans (docs/bp/orphans-mes.md)
 
@@ -839,5 +888,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 18 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15, BP-MES-16, BP-MES-17, BP-MES-18, BP-MES-19, BP-MES-20
+- 19 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15, BP-MES-16, BP-MES-17, BP-MES-18, BP-MES-19, BP-MES-20, BP-MES-21
 - 3 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-08
