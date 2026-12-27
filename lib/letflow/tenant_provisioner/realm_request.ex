@@ -5,7 +5,7 @@ defmodule Letflow.TenantProvisioner.RealmRequest do
 
   Letflow holds no identity-provider admin client (D1): this module only builds the JSON
   body; it does no I/O at call time. The template
-  (`priv/keycloak/provisioner/v3/tenant-realm.json`, the current version; v1 and v2 are frozen) is
+  (`priv/keycloak/provisioner/v4/tenant-realm.json`, the current version; v1, v2 and v3 are frozen) is
   read and decoded at compile time.
 
   What the builder fills in:
@@ -40,7 +40,7 @@ defmodule Letflow.TenantProvisioner.RealmRequest do
   alias Letflow.Identity.Tenant
   alias Letflow.TenantProvisioner.Request
 
-  @template_path Path.expand("../../../priv/keycloak/provisioner/v3/tenant-realm.json", __DIR__)
+  @template_path Path.expand("../../../priv/keycloak/provisioner/v4/tenant-realm.json", __DIR__)
   @external_resource @template_path
   @template @template_path |> File.read!() |> Jason.decode!()
 
@@ -60,7 +60,7 @@ defmodule Letflow.TenantProvisioner.RealmRequest do
   @mobile_client_id "letflow-mobile"
   @pwa_uri_regex ~r|\Ahttps://([a-z0-9]([a-z0-9.-]*[a-z0-9])?)(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?\z|
 
-  @doc "The decoded v3 template, with its placeholders (read-only; for tests)."
+  @doc "The decoded v4 template, with its placeholders (read-only; for tests)."
   @spec template() :: map()
   def template, do: @template
 
