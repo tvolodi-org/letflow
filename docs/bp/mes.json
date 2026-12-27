@@ -152,7 +152,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesQcRead, MesQcManage, MesDeviationRead, MesDeviationManage (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN)"
+        "permission": "MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesQcRead, MesQcManage, MesDeviationRead, MesDeviationManage (the plant roles hold their own subset, BP-MES-21)"
       }
     ],
     "preconditions": [
@@ -164,7 +164,7 @@
     "refusals": [
       "crafted completion/start of a MES step: planned, 422 output_refused expected (needs M-tasks with write handlers)",
       "cross-company read and write of the recipe, work order and batch movement routes: uniform 404 (router tests)",
-      "permission matrix per MES role (operator, shift lead, QC analyst, QA releaser): planned (plan task M10)",
+      "permission matrix per MES role (operator, shift lead, QC analyst, QA releaser) on every mes_core route: a role without the permission of the route is refused 403, as is a token with no role (router test test/letflow/modules/mes_core/mes_role_matrix_test.exs, REQ-936)",
       "token and host lookup, upload types and limits, old-address access, voice/webhook inputs, approval and separation of duties: planned, no such function exists in mes_core"
     ],
     "scenario": null,
@@ -282,12 +282,12 @@
     "description": "A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is marked in or out of limits), and a QA releaser decides: release (needs at least one line and every line in limits), hold (a note is required; a held sample can later be released or rejected) or reject (a note is required, final). Practice: ISO 9001 clause 8.6 release of products and 8.7 nonconforming outputs, certificate-of-analysis style limits. Customization points: parameter names, units and limits are the caller's data (a tenant's specification list in a later screen); drawing and recording are the permission MesQcManage (BP-MES-16); the decision route needs MesQcManage and CatalogLotQuality (BP-MES-16). No screen yet.",
     "actors": [
       {
-        "role": "QC analyst",
+        "role": "MES_QC_ANALYST",
         "permission": "MesQcManage (draw, record), MesQcRead (read)"
       },
       {
-        "role": "QA releaser",
-        "permission": "none yet (writer functions only)"
+        "role": "MES_QA_RELEASER",
+        "permission": "MesQcManage and CatalogLotQuality (decide route)"
       }
     ],
     "preconditions": [
@@ -355,7 +355,7 @@
     "scenario": null,
     "status": "implemented",
     "partial_reason": "Not scripted: no screen reaches the writers and the decision has no route yet; the writers are covered by test/letflow/modules/mes_core/qc_test.exs, the draw, record and read routes by test/letflow/modules/mes_core/qc_routes_test.exs.",
-    "gap": "OPEN PARTS: (1) The decision moves the lot (REQ-931 part 2, BP-MES-16): release sets the lot released, hold quarantine, reject rejected through `Lots.set_lot_quality/4` in one transaction; a refused lot move rolls the decision back. Still open: the posting guard that refuses a held lot is BP-MES-10. (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question (caveat C3). (3) No screen yet: the MES roles are plan task M10."
+    "gap": "OPEN PARTS: (1) The decision moves the lot (REQ-931 part 2, BP-MES-16): release sets the lot released, hold quarantine, reject rejected through `Lots.set_lot_quality/4` in one transaction; a refused lot move rolls the decision back. Still open: the posting guard that refuses a held lot is BP-MES-10. (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question (caveat C3). (3) No screen yet."
   },
   {
     "id": "BP-MES-08",
@@ -582,7 +582,7 @@
     "id": "BP-MES-11",
     "area": "mes",
     "title": "Recipe: create a recipe, make a version, add ingredient lines, approve the version (the approval freezes it), change by a new version (MES M2)",
-    "description": "A recipe belongs to one product (an active catalog item). Its versions are numbered from 1 and start as draft. A draft version takes ingredient lines (item, the item's base unit, a quantity above 0, a tolerance 0..100 percent; the tolerance is stored only, not enforced). Approving a draft version with at least one line freezes it: status approved, approver and time stored, and the earlier approved version of the recipe becomes superseded in the same transaction. A version that is approved or superseded refuses any new line and a second approve with 409 version_frozen; a change is a new version. Every write needs an Idempotency-Key header and writes one audit entry. Status: IMPLEMENTED (REQ-926, mes_core 0.6.0): routes in Letflow.Modules.MesCore.Router, permissions MesRecipeRead and MesRecipeManage (no role_grants; only TENANT_ADMIN and PLATFORM_ADMIN).",
+    "description": "A recipe belongs to one product (an active catalog item). Its versions are numbered from 1 and start as draft. A draft version takes ingredient lines (item, the item's base unit, a quantity above 0, a tolerance 0..100 percent; the tolerance is stored only, not enforced). Approving a draft version with at least one line freezes it: status approved, approver and time stored, and the earlier approved version of the recipe becomes superseded in the same transaction. A version that is approved or superseded refuses any new line and a second approve with 409 version_frozen; a change is a new version. Every write needs an Idempotency-Key header and writes one audit entry. Status: IMPLEMENTED (REQ-926, mes_core 0.6.0): routes in Letflow.Modules.MesCore.Router, permissions MesRecipeRead and MesRecipeManage (plant roles: BP-MES-21).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -718,7 +718,7 @@
     "id": "BP-MES-12",
     "area": "mes",
     "title": "Work order: make a work order from an approved recipe version, release it, run it, record batches, complete or cancel it (MES M3)",
-    "description": "A work order plans one run of an APPROVED recipe version: product from the recipe, quantity above 0 in the product's base unit, number WO-<year>-<6 digits> (the sequence restarts every calendar year, UTC), status draft. Flow: draft -> released, cancelled; released -> in_progress, cancelled; in_progress -> completed, cancelled; completed and cancelled are final. completed needs at least one batch record (409 no_batches). A batch record (batch_no from 1, lot_code, quantity, recorder and time) is written only on an in_progress order and is never updated or deleted. Every write needs an Idempotency-Key header and writes one audit entry. No posting to stock (M4a, M4b), no screen. Status: IMPLEMENTED (REQ-927, mes_core 0.7.0): routes in Letflow.Modules.MesCore.Router, permissions MesWorkOrderRead and MesWorkOrderManage (no role_grants; only TENANT_ADMIN and PLATFORM_ADMIN).",
+    "description": "A work order plans one run of an APPROVED recipe version: product from the recipe, quantity above 0 in the product's base unit, number WO-<year>-<6 digits> (the sequence restarts every calendar year, UTC), status draft. Flow: draft -> released, cancelled; released -> in_progress, cancelled; in_progress -> completed, cancelled; completed and cancelled are final. completed needs at least one batch record (409 no_batches). A batch record (batch_no from 1, lot_code, quantity, recorder and time) is written only on an in_progress order and is never updated or deleted. Every write needs an Idempotency-Key header and writes one audit entry. No posting to stock (M4a, M4b), no screen. Status: IMPLEMENTED (REQ-927, mes_core 0.7.0): routes in Letflow.Modules.MesCore.Router, permissions MesWorkOrderRead and MesWorkOrderManage (plant roles: BP-MES-21).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1012,7 +1012,7 @@
     "scenario": null,
     "status": "implemented",
     "requirement": "REQ-930",
-    "gap": "UAT walkthrough planned; the MES roles are plan task M10. No screen.",
+    "gap": "UAT walkthrough planned. No screen.",
     "note": "COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.7 (control of nonconforming output) and EU GMP Part I chapter 5 (quarantine status); clause numbers as quoted by REQ-930, not verified here. CORE / TENANT CUSTOMIZATION: CORE = switched on once at install, never overwritten afterwards; TENANT = the administrator may set the setting back.",
     "code_refs": [
       "lib/letflow/modules/mes_core/mes_core.ex",
@@ -1027,7 +1027,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "MesQcManage, MesQcRead (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN; the QC analyst role is plan task M10)"
+        "permission": "MesQcManage, MesQcRead (TENANT_ADMIN, PLATFORM_ADMIN and the plant roles of BP-MES-21)"
       }
     ],
     "preconditions": [
@@ -1137,7 +1137,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "MesTraceRead and StockRead (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN; the roles are plan task M10)"
+        "permission": "MesTraceRead and StockRead (TENANT_ADMIN, PLATFORM_ADMIN and the plant roles of BP-MES-21)"
       }
     ],
     "preconditions": [
@@ -1193,7 +1193,7 @@
     "partial_reason": "",
     "requirement": "REQ-932",
     "note": "",
-    "gap": "No screen. No cap on the number of movements of one lot. Whether to index related_document_id is plan section 13 item 5, not decided here. The chain is one level deep. The roles that hold MesTraceRead are plan task M10.",
+    "gap": "No screen. No cap on the number of movements of one lot. Whether to index related_document_id is plan section 13 item 5, not decided here. The chain is one level deep. The roles that hold MesTraceRead are those of BP-MES-21.",
     "code_refs": [
       "lib/letflow/modules/mes_core/trace.ex",
       "lib/letflow/modules/mes_core/router.ex"
@@ -1207,7 +1207,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "MesBatchReportRead (no role_grants: TENANT_ADMIN and PLATFORM_ADMIN; the roles are plan task M10)"
+        "permission": "MesBatchReportRead (TENANT_ADMIN, PLATFORM_ADMIN and the plant roles of BP-MES-21)"
       }
     ],
     "preconditions": [
@@ -1246,7 +1246,7 @@
     "partial_reason": "",
     "requirement": "REQ-933",
     "note": "",
-    "gap": "No screen. The print form and print route are BP-MES-19 (REQ-934). Consumed and produced stock lines are not in the report. The deviation section stays empty until the M9 routes write deviations. The roles that hold MesBatchReportRead are plan task M10.",
+    "gap": "No screen. The print form and print route are BP-MES-19 (REQ-934). Consumed and produced stock lines are not in the report. The deviation section stays empty until the M9 routes write deviations. The roles that hold MesBatchReportRead are those of BP-MES-21.",
     "code_refs": [
       "lib/letflow/modules/mes_core/router.ex",
       "lib/letflow/modules/mes_core/batch_report.ex"
@@ -1260,7 +1260,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "MesBatchReportRead (no new permission; no role_grants)"
+        "permission": "MesBatchReportRead (no new permission; the holders are those of BP-MES-18)"
       }
     ],
     "preconditions": [
@@ -1320,7 +1320,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "MesDeviationManage (raise), MesDeviationRead (read) (no role_grants)"
+        "permission": "MesDeviationManage (raise), MesDeviationRead (read) (plant roles: BP-MES-21)"
       }
     ],
     "preconditions": [
@@ -1415,12 +1415,113 @@
     "status": "implemented",
     "requirement": "REQ-935",
     "note": "",
-    "gap": "No screen; roles are plan task M10; no legal e-signature (plan section 13 item 3); who signs with which meaning is the owner's decision.",
+    "gap": "No screen; no legal e-signature (plan section 13 item 3); who signs with which meaning is the owner's decision.",
     "code_refs": [
       "lib/letflow/modules/mes_core/router.ex",
       "lib/letflow/modules/mes_core/deviations.ex",
       "test/letflow/modules/mes_core/deviation_routes_test.exs",
       "test/letflow/modules/mes_core/deviation_sign_routes_test.exs"
+    ]
+  },
+  {
+    "id": "BP-MES-21",
+    "area": "mes",
+    "title": "The four roles of the plant (operator, shift lead, QC analyst, QA releaser) and their grants (MES-M10)",
+    "description": "The platform roles MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST and MES_QA_RELEASER are bound to groups through the role registry and hold the permissions their work needs: mes_core grants its own, stock grants StockPost and StockRead, catalog_items grants CatalogLotQuality. The two administrators keep every permission. The role x permission table is in docs/roles.md. Practice: ISO 9001 clauses 8.5 and 8.6, EU GMP Part I chapter 5, ISA-95. Customization points: which people are in the role groups is the tenant's own. Status: implemented (REQ-936).",
+    "actors": [
+      {
+        "role": "MES_OPERATOR",
+        "permission": "MesRecipeRead, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesDeviationRead, MesDeviationManage, StockPost"
+      },
+      {
+        "role": "MES_SHIFT_LEAD",
+        "permission": "MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesQcRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, StockRead"
+      },
+      {
+        "role": "MES_QC_ANALYST",
+        "permission": "MesQcRead, MesQcManage, MesBatchReportRead, MesDeviationRead, MesTraceRead, StockRead"
+      },
+      {
+        "role": "MES_QA_RELEASER",
+        "permission": "MesQcRead, MesQcManage, MesWorkOrderRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, StockRead, CatalogLotQuality"
+      }
+    ],
+    "preconditions": [
+      "mes_core 0.18.0, stock 0.32.0 and catalog_items 0.9.0 are installed",
+      "the tenant has the four role bindings and its realm the four realm roles"
+    ],
+    "tasks": [
+      {
+        "actor": "MES_OPERATOR",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/modules/mes_core/mes_core.ex",
+          "test/letflow/modules/mes_core/mes_role_matrix_test.exs"
+        ],
+        "result": "allowed on the routes whose permission the role holds, refused on every other mes_core route"
+      },
+      {
+        "actor": "MES_SHIFT_LEAD",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/modules/mes_core/mes_core.ex",
+          "test/letflow/modules/mes_core/mes_role_matrix_test.exs"
+        ],
+        "result": "allowed on the routes whose permission the role holds, refused on every other mes_core route"
+      },
+      {
+        "actor": "MES_QC_ANALYST",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/modules/mes_core/mes_core.ex",
+          "test/letflow/modules/mes_core/mes_role_matrix_test.exs"
+        ],
+        "result": "allowed on the routes whose permission the role holds, refused on every other mes_core route"
+      },
+      {
+        "actor": "MES_QA_RELEASER",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/modules/mes_core/mes_core.ex",
+          "test/letflow/modules/mes_core/mes_role_matrix_test.exs"
+        ],
+        "result": "allowed on the routes whose permission the role holds, refused on every other mes_core route"
+      }
+    ],
+    "inputs": [
+      "the roles of the signed-in principal"
+    ],
+    "outputs": [
+      "allowed or refused per route"
+    ],
+    "refusals": [
+      "a mes_core route whose permission the role does not hold: 403",
+      "a trace read without the stock ledger read: uniform 404",
+      "a QC decision without CatalogLotQuality: 403, sample stays open",
+      "a token with none of the roles: 403 on every mes_core route"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "partial_reason": "Not scripted: no screen; covered by the router tests in test/letflow/modules/mes_core/mes_role_matrix_test.exs.",
+    "requirement": "REQ-936",
+    "gap": "Existing tenants need Letflow.Identity.RoleBackfill.run/0 and infra has to create the four realm roles and groups (QA only; production waits for the owner's go, D-290). The four-eyes rule and the independence of the releaser stay open (plan caveat C3). Who signs a deviation with which meaning is the owner's decision.",
+    "note": "COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.5 and 8.6, EU GMP Part I chapter 5, ISA-95 (as quoted by REQ-936, editions not verified here). CORE / TENANT CUSTOMIZATION: CORE = the four roles and their grants; TENANT = group membership.",
+    "code_refs": [
+      "lib/letflow/modules/mes_core/mes_core.ex",
+      "lib/letflow/modules/stock/stock.ex",
+      "lib/letflow/modules/catalog_items/catalog_items.ex",
+      "lib/letflow/api/authorization.ex",
+      "test/letflow/modules/mes_core/mes_role_matrix_test.exs",
+      "test/letflow/modules/stock/mes_role_grants_test.exs",
+      "test/letflow/modules/catalog_items/mes_role_grants_test.exs"
     ]
   }
 ]
