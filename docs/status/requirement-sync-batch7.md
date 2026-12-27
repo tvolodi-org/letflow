@@ -8,7 +8,7 @@ part 1: the eight entries of the assets and stock work that batch 4 left out
 not name": REQ-742 to REQ-746 and REQ-753 to REQ-756).
 
 - Tree read: the trunk of the product, merged into the task branch at
-  `origin/main` = `0083c8870` (2026-12-27); `git rev-list --count HEAD..origin/main`
+  `origin/main` = `fd072c800` (2026-12-27); `git rev-list --count HEAD..origin/main`
   = 0 at the start of the round. Every path named below was read in that tree
   (the merges that brought it in added requirement entries to
   `docs/requirements.yaml` and changed no other path of the tree).
@@ -144,9 +144,9 @@ Run in the worktree of this task, on the merged tree:
 
 | Check | Command | Verdict |
 |---|---|---|
-| Requirements registration | `mix letflow.check_requirements_registration` | PASS - 892 entries = 892 registered + 0 deferred + 0 neither + 0 unclassified |
+| Requirements registration | `mix letflow.check_requirements_registration` | PASS - 893 entries = 893 registered + 0 deferred + 0 neither + 0 unclassified |
 | Requirement id collision | `mix letflow.check_req_id_collision` | PASS - no REQ-NNN id collision with origin/main |
-| Deferral staleness | `mix letflow.check_deferral_staleness` | PASS - 0 deferred of 892 entries; 0 stale |
+| Deferral staleness | `mix letflow.check_deferral_staleness` | PASS - 0 deferred of 893 entries; 0 stale |
 | Deferral guard test | `bash "$TEAM_ROOT/project/scripts/lf.sh" test test/mix/tasks/letflow_check_deferral_staleness_test.exs` | PASS - `lf.sh test: PASS (exit 0)` |
 | Map coverage | `python3 -I -B scripts/uat/check_catalog.py --root .` | PASS - `check_catalog: PASS` |
 | Citations | `python3 -I -B scripts/doc_citations.py --root .` | PASS - `doc_citations: OK` (723 pages, 0 claims that do not hold) |
@@ -159,6 +159,11 @@ The file itself was parsed by the three requirements lints after the edit, and
 the map checker and the citation checker read the whole tree after it. This
 page holds no `path:LINE` citation, so the citation rule of the task (write
 `path::NAME` or a file path, never `path:LINE`) is met by every path it names.
+
+The entry count of the table above moves with the trunk: every requirement a
+sibling task registers adds one entry to `docs/requirements.yaml`. The number
+is the one the run printed at the revision named in the header, and a merge
+that brings a later requirement entry in changes no path this page names.
 
 ## Counts
 
@@ -178,12 +183,12 @@ output: batch entries: 8 | synced comments: 3
   done: 3
   in_progress: 0
   pending: 5
-file entries total: 892
+file entries total: 893
 ```
 
 ## What the reviewer can check
 
-- Every path the table names was read on the tree of `origin/main` = `0083c8870`.
+- Every path the table names was read on the tree of `origin/main` = `fd072c800`.
   The paths that do not exist on the tree are named by the entries and were
   never created - they are the finding of the rows that name them, not a
   citation of an artifact: `test/fixtures/voice/audio/` (the directory),
