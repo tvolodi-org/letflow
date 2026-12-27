@@ -762,7 +762,7 @@ the code that holds it; paths are cited without line numbers.
 7. **The binding gap is detected, not prevented.** The posting command is built at issue and carried in the instance
    variables; a changed variable posts but the document reads `posting_check` "mismatch" (decision 0078 D5, until
    L7). The handler never reads, so the refusal `asset_already_in_register` is a check at issue only.
-8. **Post-retry and cancel exist, and write no ledger row.** A lost start of the posting instance after issue leaves an
+8. **Post-retry and cancel exist, and write no ledger row (REQ-752).** A lost start of the posting instance after issue leaves an
    issued document with no task; `POST /documents/:id/post` (`AssetsPost`) restarts it (409 `posting_pending`,
    `document_posted` or `document_cancelled` otherwise), and `POST /documents/:id/cancel` (`AssetsReverse`, never
    grantable) cancels a reversed document or an issued one with no posting and no pending task (409 `document_posted`
