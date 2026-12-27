@@ -98,7 +98,6 @@ export function UserMenu({
     if (!open || focusOnOpen == null) return
     const els = itemEls()
     if (els.length > 0) els[focusOnOpen === 'first' ? 0 : els.length - 1].focus()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, focusOnOpen])
 
   // A mousedown outside the menu closes it.
