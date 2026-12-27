@@ -1,13 +1,17 @@
+Code.require_file("../stock/count_print_probe.exs", __DIR__)
+
 defmodule Letflow.Modules.Assets.CountSheetPrintTest do
   @moduledoc "T-1932 (REQ-821, asset count K6) design tests P1, P2: the plain count sheet PDF."
 
   use ExUnit.Case, async: true
 
   alias Letflow.Modules.Assets.CountSheetPrint
+  alias Letflow.Modules.Stock.CountPrintTest.PdfProbe
 
   @chair "33333333-3333-4333-8333-333333333333"
   @member "44444444-4444-4444-8444-444444444444"
   @resp "55555555-5555-4555-8555-555555555555"
+  @unit "11111111-1111-4111-8111-111111111111"
 
   defp line(no) do
     %{
@@ -28,6 +32,7 @@ defmodule Letflow.Modules.Assets.CountSheetPrintTest do
       number_label: "ACS-1",
       issued_at: "2026-11-05T20:00:00Z",
       content: %{
+        "org_unit_id" => @unit,
         "chair_employee_id" => @chair,
         "member_employee_ids" => [@chair, @member],
         "cut_off_at" => "2026-11-05T20:00:00Z",
@@ -45,6 +50,8 @@ defmodule Letflow.Modules.Assets.CountSheetPrintTest do
         @resp => %{full_name: "Resp One", code: "E3"}
       },
       positions: %{@chair => "Head"},
+      org_units: %{@unit => %{code: "U1", name: "Main store"}},
+      legal_entities: %{@unit => %{name: "Acme LLP", bin: "123456789012"}},
       card_currency: %{}
     }
   end
@@ -75,5 +82,16 @@ defmodule Letflow.Modules.Assets.CountSheetPrintTest do
     end
 
     assert {:ok, <<"%PDF", _::binary>>} = CountSheetPrint.build(issued(0), names(), :ru)
+  end
+
+  test "P3: the en sheet names the department with the word of the glossary" do
+    {:ok, pdf} = CountSheetPrint.build(issued(1), names(), :en)
+    texts = PdfProbe.items(pdf)
+
+    row = Enum.find(texts, &String.contains?(&1, "U1 Main store"))
+
+    assert row, "the sheet does not print the department of the count order"
+    assert row =~ "Department"
+    refute Enum.any?(texts, &String.contains?(&1, "Org unit"))
   end
 end
