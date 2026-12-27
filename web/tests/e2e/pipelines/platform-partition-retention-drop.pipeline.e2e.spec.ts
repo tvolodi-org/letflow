@@ -184,7 +184,7 @@ test.describe('Pipeline: platform-partition-retention-drop (PW-06)', () => {
       // visible and interactive, not hidden behind a full-page blocking
       // overlay tied to the retirement's own duration.
       await expect(page.getByTestId('user-display-name')).toBeVisible({ timeout: 5_000 })
-      await expect(page.getByTestId('logout-button')).toBeEnabled({ timeout: 5_000 })
+      await expect(page.getByTestId('user-menu-trigger')).toBeEnabled({ timeout: 5_000 })
       await expect(page.getByTestId('retention-summary-card')).toBeVisible()
 
       await shot(page, 'platform-partition-retention-drop', '02-retiring')
