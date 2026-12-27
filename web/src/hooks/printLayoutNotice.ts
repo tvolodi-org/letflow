@@ -22,3 +22,12 @@ export function layoutNoticeText(headers: Headers | undefined, locale: UiLocale)
   if (headers.get(TEMPLATE_LAYOUT_HEADER) !== STANDARD_FALLBACK) return null
   return printMessage('print.template.fallback.standard', locale)
 }
+
+/** The code of a refused PDF: the company has its own template for this form and language, so the form
+ *  prints as Word only. A route answers it as the problem detail or as its `reason`. */
+export const PDF_OWN_TEMPLATE = 'pdf_own_template'
+
+export function isPdfOwnTemplate(err: unknown): boolean {
+  const details = (err as { details?: { detail?: unknown; reason?: unknown } } | null | undefined)?.details
+  return details?.detail === PDF_OWN_TEMPLATE || details?.reason === PDF_OWN_TEMPLATE
+}
