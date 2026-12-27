@@ -17,6 +17,14 @@ screen changed. The decision note for this task is `docs/uat/ba-decisions/T-1906
 > those three one-sided kinds, so the route without a `form=` answers their plain act again (the
 > three kinds keep their official forms З-1, З-2, З-6 as well). The two-sided acts (a transfer, a
 > hand over, a return) still print through the platform print engine of T-4733.
+>
+> **Update (REQ-776, GH #3997, 2026-12-28).** The commission of the STOCK write-off is built: the
+> write-off document holds the number and the date of the head's order, the chair and the members
+> (one row per member), and at issue every one of them must be an active employee. The rows of this
+> audit that say the write-off commission is not built are out of date in that half: the DATA is
+> stored on the document now (module stock 0.33.0). The PRINT of З-6 still shows the commission
+> block blank - the print was not part of that change - and the asset write-off commission
+> (REQ-777) and the price and the VAT rate of an issue line (REQ-778) are still not built.
 
 ## Summary in plain English
 
