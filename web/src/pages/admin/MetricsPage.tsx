@@ -16,6 +16,10 @@ const MESSAGES = {
     unavailable: 'Metrics are not available on this deployment: the /metrics endpoint did not return Prometheus text.',
     unavailableTag: 'Not available',
     none: 'No metrics are currently exposed.',
+    noSamples: 'No samples for this metric family.',
+    colSample: 'Sample',
+    colLabels: 'Labels',
+    colValue: 'Value',
   },
   ru: {
     title: 'Метрики',
@@ -23,6 +27,10 @@ const MESSAGES = {
     unavailable: 'Метрики недоступны в этой установке: endpoint /metrics вернул не текст Prometheus.',
     unavailableTag: 'Недоступно',
     none: 'Сейчас метрики не публикуются.',
+    noSamples: 'Для этого семейства метрик нет значений.',
+    colSample: 'Измерение',
+    colLabels: 'Метки',
+    colValue: 'Значение',
   },
   kk: {
     title: 'Метрикалар',
@@ -30,14 +38,19 @@ const MESSAGES = {
     unavailable: 'Бұл орнатуда метрикалар қолжетімсіз: /metrics endpoint Prometheus мәтінін қайтармады.',
     unavailableTag: 'Қолжетімсіз',
     none: 'Қазір метрикалар жарияланбаған.',
+    noSamples: 'Бұл метрикалар тобы үшін мәндер жоқ.',
+    colSample: 'Өлшем',
+    colLabels: 'Белгілер',
+    colValue: 'Мәні',
   },
 } as const
 
-const SAMPLE_COLUMNS: DataTableColumn<PrometheusMetricSample>[] = [
-  { id: 'name', header: 'Sample', accessor: (sample) => <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)' }}>{sample.name}</span> },
+function sampleColumns(m: { colSample: string; colLabels: string; colValue: string }): DataTableColumn<PrometheusMetricSample>[] {
+  return [
+  { id: 'name', header: m.colSample, accessor: (sample) => <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)' }}>{sample.name}</span> },
   {
     id: 'labels',
-    header: 'Labels',
+    header: m.colLabels,
     accessor: (sample) => (
       <span style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)' }}>
         {Object.entries(sample.labels).length > 0
@@ -46,8 +59,9 @@ const SAMPLE_COLUMNS: DataTableColumn<PrometheusMetricSample>[] = [
       </span>
     ),
   },
-  { id: 'value', header: 'Value', accessor: (sample) => <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{sample.value}</span> },
-]
+  { id: 'value', header: m.colValue, accessor: (sample) => <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{sample.value}</span> },
+  ]
+}
 
 export function usePrometheusMetrics(): UseQueryResult<PrometheusMetricFamily[]> {
   return useQuery({
@@ -113,9 +127,9 @@ export default function MetricsPage() {
 
           <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
             <DataTable
-              columns={SAMPLE_COLUMNS}
+              columns={sampleColumns(m)}
               data={family.samples}
-              emptyMessage="No samples for this metric family."
+              emptyMessage={m.noSamples}
             />
           </div>
         </section>

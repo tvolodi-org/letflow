@@ -20,6 +20,8 @@ import { Button } from '@/components/ui/Button'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useToast } from '@/hooks/useToast'
+import { useGlossary } from '@/i18n/glossary'
+import { fillText, useEditTenantMessages } from '../platformScreensMessages'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 
 // ── Styles ─────────────────────────────────────────────────────────────────────
@@ -65,6 +67,8 @@ export default function EditTenantPage() {
   const { slug } = useParams<{ slug: string }>()
   const qc = useQueryClient()
   const toast = useToast()
+  const m = useEditTenantMessages()
+  const words = useGlossary()
   const formRef = useRef<HTMLFormElement>(null)
 
   const [displayName, setDisplayName] = useState('')
@@ -102,17 +106,17 @@ export default function EditTenantPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.admin.tenants() })
       qc.invalidateQueries({ queryKey: queryKeys.admin.tenantDetail(slug ?? '') })
-      toast.success('Saved')
+      toast.success(m.saved)
       setTimeout(() => navigate('/admin/tenants'), 800)
     },
     onError: (err: unknown) => {
       const status = (err as { status?: number })?.status
       if (status === 422) {
-        setErrorBanner('Cannot update immutable fields. Only display_name, hostname, and redirect_uris may be changed.')
+        setErrorBanner(m.immutable)
       } else if (status === 502) {
-        setWarningBanner('Tenant saved locally, but identity provider sync failed. Check Keycloak connectivity.')
+        setWarningBanner(m.idpSyncFailed)
       } else {
-        setErrorBanner('An unexpected error occurred. Please try again.')
+        setErrorBanner(m.unexpected)
       }
     },
   })
@@ -125,14 +129,14 @@ export default function EditTenantPage() {
       setStatusError(null)
       qc.invalidateQueries({ queryKey: queryKeys.admin.tenants() })
       qc.invalidateQueries({ queryKey: queryKeys.admin.tenantDetail(slug ?? '') })
-      toast.success(isActive ? 'Tenant deactivated' : 'Tenant reactivated')
+      toast.success(isActive ? m.deactivated : m.reactivated)
     },
     onError: (err: unknown) => {
       const status = (err as { status?: number })?.status
       setStatusError(
         status === 409
-          ? 'The platform tenant cannot be deactivated.'
-          : 'Could not change the tenant status. Please try again.',
+          ? m.platformNoDeactivate
+          : m.statusFailed,
       )
     },
   })
@@ -159,7 +163,7 @@ export default function EditTenantPage() {
     return (
       <>
         <PageTypeDeclaration type="form" />
-        <p style={{ padding: '1.5rem', color: 'var(--color-error)' }}>Invalid tenant slug.</p>
+        <p style={{ padding: '1.5rem', color: 'var(--color-error)' }}>{m.invalidSlug}</p>
       </>
     )
   }
@@ -203,7 +207,7 @@ export default function EditTenantPage() {
     }
 
     if (Object.keys(body).length === 0) {
-      toast.warning('No changes to save.')
+      toast.warning(m.noChanges)
       return
     }
 
@@ -215,11 +219,11 @@ export default function EditTenantPage() {
       <PageTypeDeclaration type="form" />
       <span style={{ display: 'inline-block', marginBottom: '1rem' }}>
         <Button variant="secondary" size="sm" onClick={() => navigate('/admin/tenants')}>
-          ← Back to tenants
+          {m.back}
         </Button>
       </span>
 
-      <h2 style={{ margin: '0 0 1.25rem' }}>Edit Tenant</h2>
+      <h2 style={{ margin: '0 0 1.25rem' }}>{m.title}</h2>
 
       <QueryStateBoundary
         state={rendererState}
@@ -266,18 +270,18 @@ export default function EditTenantPage() {
 
       {/* Read-only fields */}
       <div style={fieldGroupStyle}>
-        <label style={labelStyle}>Slug</label>
+        <label style={labelStyle}>{m.slug}</label>
         <span data-testid="edit-tenant-slug" style={readOnlyValueStyle}>{original.slug}</span>
       </div>
 
       <div style={fieldGroupStyle}>
-        <label style={labelStyle}>Status</label>
+        <label style={labelStyle}>{m.status}</label>
         <StatusPill
           tone={isActive ? 'success' : 'neutral'}
           glyph={isActive ? 'dot' : 'ring'}
           data-testid="edit-tenant-status"
         >
-          {isActive ? 'active' : 'inactive'}
+          {isActive ? m.active : m.inactive}
         </StatusPill>
         <span data-testid="edit-tenant-status-action" className="lf-status-row__action">
           <Button
@@ -285,18 +289,18 @@ export default function EditTenantPage() {
             size="sm"
             onClick={() => { setStatusError(null); setConfirmStatusChange(true) }}
           >
-            {isActive ? 'Deactivate' : 'Reactivate'}
+            {isActive ? m.deactivate : m.reactivate}
           </Button>
         </span>
       </div>
 
       <ConfirmDialog
         open={confirmStatusChange}
-        title={isActive ? 'Deactivate tenant?' : 'Reactivate tenant?'}
+        title={isActive ? m.deactivateTitle : m.reactivateTitle}
         body={isActive
-          ? `Users of ${original.slug} will no longer be able to sign in until it is reactivated.`
-          : `Users of ${original.slug} will be able to sign in again.`}
-        confirmText={isActive ? 'Deactivate' : 'Reactivate'}
+          ? fillText(m.deactivateBody, { slug: original.slug })
+          : fillText(m.reactivateBody, { slug: original.slug })}
+        confirmText={isActive ? m.deactivate : m.reactivate}
         confirmVariant={isActive ? 'danger' : 'primary'}
         isLoading={changeStatus.isPending}
         error={statusError}
@@ -305,14 +309,14 @@ export default function EditTenantPage() {
       />
 
       <div style={fieldGroupStyle}>
-        <label style={labelStyle}>IDP Realm ID</label>
+        <label style={labelStyle}>{m.idpRealm}</label>
         <span data-testid="edit-tenant-realm" style={readOnlyValueStyle}>{original.idp_realm_id}</span>
       </div>
 
       <form ref={formRef} onSubmit={(e) => { void handleSave(e) }} noValidate>
         {/* display_name */}
         <div style={fieldGroupStyle}>
-          <label style={labelStyle} htmlFor="display_name">Display name</label>
+          <label style={labelStyle} htmlFor="display_name">{m.displayName}</label>
           <input
             id="display_name"
             data-testid="edit-tenant-display-name"
@@ -324,7 +328,7 @@ export default function EditTenantPage() {
 
         {/* hostname */}
         <div style={fieldGroupStyle}>
-          <label style={labelStyle} htmlFor="hostname">Hostname</label>
+          <label style={labelStyle} htmlFor="hostname">{m.hostname}</label>
           <input
             id="hostname"
             data-testid="edit-tenant-hostname"
@@ -337,7 +341,7 @@ export default function EditTenantPage() {
 
         {/* redirect_uris — multi-value input (same pattern as RegisterTenantPage) */}
         <div style={fieldGroupStyle}>
-          <label style={labelStyle}>Redirect URIs</label>
+          <label style={labelStyle}>{m.redirectUris}</label>
           {redirectUris.map((uri, idx) => (
             <div key={idx} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
               <input
@@ -350,14 +354,14 @@ export default function EditTenantPage() {
               {redirectUris.length > 1 && (
                 <span data-testid={`edit-tenant-remove-uri-${idx}`}>
                   <Button variant="danger" size="sm" onClick={() => removeRedirectUri(idx)}>
-                    Remove
+                    {m.remove}
                   </Button>
                 </span>
               )}
             </div>
           ))}
           <Button variant="secondary" size="sm" onClick={addRedirectUri}>
-            + Add URI
+            {m.addUri}
           </Button>
         </div>
 
@@ -369,11 +373,11 @@ export default function EditTenantPage() {
               loading={patchTenant.isPending}
               onClick={() => formRef.current?.requestSubmit()}
             >
-              {patchTenant.isPending ? 'Saving…' : 'Save'}
+              {patchTenant.isPending ? m.saving : words['action.save']}
             </Button>
           </span>
           <Button variant="secondary" size="md" onClick={() => navigate('/admin/tenants')}>
-            Cancel
+            {words['action.cancel']}
           </Button>
         </div>
       </form>

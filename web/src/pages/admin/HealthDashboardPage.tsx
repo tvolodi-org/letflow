@@ -42,6 +42,13 @@ export function useAdminBackupStatus(): UseQueryResult<BackupStatus> {
 
 const HEALTH_MESSAGES = {
   en: {
+    title: 'Health',
+    updated: 'Updated {time}',
+    refreshing: 'Refreshing…',
+    refreshNow: 'Refresh now',
+    live: 'LIVE',
+    unreachable: 'UNREACHABLE',
+    livenessCaption: 'Backend liveness (GET /health)',
     liveDo: 'The server answers. If users still report problems, open Metrics.',
     downDo: 'The server does not answer. Check that the service is running, then tell the platform operator.',
     readyTitle: 'Readiness by part',
@@ -74,6 +81,13 @@ const HEALTH_MESSAGES = {
     backupAge: 'at {when}',
   },
   ru: {
+    title: 'Состояние системы',
+    updated: 'Обновлено {time}',
+    refreshing: 'Обновление…',
+    refreshNow: 'Обновить сейчас',
+    live: 'РАБОТАЕТ',
+    unreachable: 'НЕДОСТУПЕН',
+    livenessCaption: 'Доступность сервера (GET /health)',
     liveDo: 'Сервер отвечает. Если пользователи всё же жалуются на проблемы, откройте «Метрики».',
     downDo: 'Сервер не отвечает. Проверьте, что сервис запущен, затем сообщите оператору платформы.',
     readyTitle: 'Готовность по частям',
@@ -106,6 +120,13 @@ const HEALTH_MESSAGES = {
     backupAge: 'в {when}',
   },
   kk: {
+    title: 'Жүйе күйі',
+    updated: 'Жаңартылды {time}',
+    refreshing: 'Жаңартылуда…',
+    refreshNow: 'Қазір жаңарту',
+    live: 'ЖҰМЫС ІСТЕП ТҰР',
+    unreachable: 'ҚОЛЖЕТІМСІЗ',
+    livenessCaption: 'Сервердің қолжетімділігі (GET /health)',
     liveDo: 'Сервер жауап беріп тұр. Пайдаланушылар әлі де мәселе туралы айтса, «Метрикалар» бетін ашыңыз.',
     downDo: 'Сервер жауап бермейді. Қызметтің іске қосылғанын тексеріңіз, содан кейін платформа операторына хабарлаңыз.',
     readyTitle: 'Бөліктер бойынша дайындық',
@@ -230,22 +251,22 @@ export default function HealthDashboardPage() {
   }
 
   const rendererState: RendererState = isLoading ? 'loading' : isError ? classifyError(error) : 'success'
-  const livenessLabel = isLive ? 'LIVE' : 'UNREACHABLE'
+  const livenessLabel = isLive ? hm.live : hm.unreachable
   const livenessColor = isLive ? 'var(--color-success-dark)' : 'var(--color-error-dark)'
 
   return (
     <div style={{ padding: '1.5rem' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '1rem', marginBottom: '1.25rem' }}>
-        <h2 style={{ margin: 0 }}>Health</h2>
+        <h2 style={{ margin: 0 }}>{hm.title}</h2>
         {dataUpdatedAt > 0 && (
           <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
-            Updated {formatTime(dataUpdatedAt)}
+            {hm.updated.replace('{time}', formatTime(dataUpdatedAt))}
           </span>
         )}
-        {isFetching && <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-info-dark)' }}>Refreshing…</span>}
+        {isFetching && <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-info-dark)' }}>{hm.refreshing}</span>}
         <span style={{ marginLeft: 'auto' }}>
           <Button variant="secondary" size="sm" onClick={() => { void refetch() }}>
-            Refresh now
+            {hm.refreshNow}
           </Button>
         </span>
       </div>
@@ -258,7 +279,7 @@ export default function HealthDashboardPage() {
           >
             {livenessLabel}
           </span>
-          <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>Backend liveness (GET /health)</span>
+          <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>{hm.livenessCaption}</span>
         </div>
 
         <p data-testid="liveness-action" className="lf-health__do">

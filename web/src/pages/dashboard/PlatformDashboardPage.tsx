@@ -6,6 +6,7 @@ import { queryKeys } from '@/api/queryKeys'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import type { ApiError } from '@/types/api'
+import { usePlatformDashboardMessages } from '../admin/platformScreensMessages'
 
 /**
  * PlatformDashboardPage (REQ-369) -- platform-wide landing page for
@@ -20,6 +21,7 @@ import type { ApiError } from '@/types/api'
  * fixed separately), so no deploy was ever triggered for it directly.
  */
 export default function PlatformDashboardPage(): JSX.Element {
+  const m = usePlatformDashboardMessages()
   const tenantsQuery = useQuery<TenantListResponse, ApiError>({
     queryKey: queryKeys.admin.tenants({}),
     queryFn: () => tenantsApi.list(),
@@ -46,7 +48,7 @@ export default function PlatformDashboardPage(): JSX.Element {
         data-testid="platform-dashboard-heading"
         style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '1.5rem' }}
       >
-        Platform Overview
+        {m.title}
       </h1>
 
       <QueryStateBoundary state={rendererState} onRetry={() => { void tenantsQuery.refetch() }}>
@@ -63,7 +65,7 @@ export default function PlatformDashboardPage(): JSX.Element {
           }}
         >
           <div style={{ fontSize: '.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '.75rem' }}>
-            Tenants
+            {m.tenants}
           </div>
           <div style={{ fontSize: '2.25rem', fontWeight: 700, color: 'var(--color-info)' }}>
             {String(tenantsQuery.data?.count ?? 0)}
@@ -72,14 +74,14 @@ export default function PlatformDashboardPage(): JSX.Element {
       </QueryStateBoundary>
 
       <div style={{ fontSize: '.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '.75rem' }}>
-        Platform Admin Links
+        {m.linksTitle}
       </div>
       <nav data-testid="platform-quick-links" style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }}>
-        <Link to="/admin/tenants">Tenants</Link>
-        <Link to="/admin/services">Services</Link>
-        <Link to="/admin/health">Health</Link>
-        <Link to="/admin/metrics">Metrics</Link>
-        <Link to="/admin/users">Users</Link>
+        <Link to="/admin/tenants">{m.tenants}</Link>
+        <Link to="/admin/services">{m.services}</Link>
+        <Link to="/admin/health">{m.health}</Link>
+        <Link to="/admin/metrics">{m.metrics}</Link>
+        <Link to="/admin/users">{m.users}</Link>
       </nav>
     </div>
   )
