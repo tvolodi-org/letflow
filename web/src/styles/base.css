@@ -708,3 +708,26 @@ samp {
 @media (max-width: 899px) {
   .lf-svc-actions { flex-direction: column; align-items: stretch; }
 }
+
+/* REQ-957: the menu of the person of the shell. The rules of a NEW component of the web application live here
+   and not in the generated components.css: that file is the released copy of the design system (D-080) and
+   web/tests/unit/designSystemCopy.test.ts holds the two copies byte for byte equal. The item of the menu
+   reuses the class of the item of the language switcher of today (.lf-lang__item, min-height: 40px), so the
+   rule of the height of an item of this menu stands beside it. */
+.lf-usermenu { display: grid; gap: 2px; min-width: 260px; }
+.lf-usermenu__header { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3) var(--space-3); border-bottom: 1px solid var(--line); }
+.lf-usermenu__name { font: var(--type-heading-3); color: var(--ink); overflow-wrap: anywhere; }
+.lf-usermenu__line { font: var(--type-caption); color: var(--ink-muted); overflow-wrap: anywhere; }
+.lf-usermenu__group { display: grid; gap: 2px; }
+.lf-usermenu__group-name { padding: var(--space-2) var(--space-3) 0; font: var(--type-label); color: var(--ink-faint); }
+.lf-usermenu__item { min-height: 40px; }
+.lf-usermenu__trail { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: end; }
+.lf-usermenu__trigger { max-width: 220px; }
+.lf-usermenu__trigger-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-usermenu__rail { width: var(--control-h); min-width: var(--control-h); padding: 0; font: 600 13px/1 var(--font-sans); }
+/* On a phone the menu of the person is a full-width list under the top bar, and every item of it (the groups
+   included) is at least 48 px high. */
+@media (max-width: 640px) {
+  .lf-usermenu { min-width: 0; width: 100%; }
+  .lf-usermenu__item { min-height: 48px; }
+}

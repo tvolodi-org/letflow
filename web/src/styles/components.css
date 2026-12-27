@@ -306,18 +306,6 @@ th[aria-sort="ascending"] .lf-sort .lf-icon, th[aria-sort="descending"] .lf-sort
 .lf-lang__item[aria-current="true"] { background: var(--current-tint); }
 .lf-lang__code { color: var(--ink-faint); font: var(--type-mono-s); }
 .lf-lang__item .lf-icon { color: var(--current); }
-/* ---------- The menu of the person of the shell (REQ-957) ---------- */
-.lf-usermenu { display: grid; gap: 2px; min-width: 260px; }
-.lf-usermenu__header { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3) var(--space-3); border-bottom: 1px solid var(--line); }
-.lf-usermenu__name { font: var(--type-heading-3); color: var(--ink); overflow-wrap: anywhere; }
-.lf-usermenu__line { font: var(--type-caption); color: var(--ink-muted); overflow-wrap: anywhere; }
-.lf-usermenu__group { display: grid; gap: 2px; }
-.lf-usermenu__group-name { padding: var(--space-2) var(--space-3) 0; font: var(--type-label); color: var(--ink-faint); }
-.lf-usermenu__item { min-height: 40px; }
-.lf-usermenu__trail { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: end; }
-.lf-usermenu__trigger { max-width: 220px; }
-.lf-usermenu__trigger-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lf-usermenu__rail { width: var(--control-h); min-width: var(--control-h); padding: 0; font: 600 13px/1 var(--font-sans); }
 .lf-seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-raised); }
 .lf-seg a, .lf-seg button { display: inline-grid; place-items: center; min-width: 36px; height: 28px; padding: 0 var(--space-2); border: 0; border-radius: 6px; background: none; color: var(--ink-muted); font: 500 12px/16px var(--font-mono); text-decoration: none; text-transform: uppercase; cursor: pointer; }
 .lf-seg [aria-current="true"], .lf-seg [aria-pressed="true"] { background: var(--current-tint); color: var(--current); }
@@ -1067,10 +1055,6 @@ th:hover > .lf-colhandle::after, .lf-colhandle:focus-visible::after, .lf-colhand
 }
 @media (max-width: 640px) {
   :root { --control-h: 44px; --control-h-s: 36px; }
-  /* REQ-957: on a phone the menu of the person is a full-width list under the top bar, and every
-     item of it (the groups included) is at least 48 px high. */
-  .lf-usermenu { min-width: 0; width: 100%; }
-  .lf-usermenu__item { min-height: 48px; }
   .lf-control input, .lf-control select, .lf-control textarea { font: var(--type-body); }
   .lf-pagehead__title { font-size: 26px; line-height: 32px; }
   .lf-pagehead__actions, .lf-pagehead__actions .lf-btn { width: 100%; }
