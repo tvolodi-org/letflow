@@ -29,6 +29,7 @@ function Host({ kind = 'receipt', typedRef }: { kind?: string; typedRef?: FormSt
   return <MemoryRouter><IntlProvider locale="ru" messages={msgs}><VoicePanel kind={kind} form={form} onForm={setForm} catalog={catalog} /></IntlProvider></MemoryRouter>
 }
 const send = async (text = 'x') => {
+  if (!screen.queryByTestId('voice-typed')) fireEvent.click(screen.getByTestId('voice-options'))
   fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: text } })
   fireEvent.click(screen.getByTestId('voice-typed-send'))
   await act(async () => {})
@@ -49,7 +50,7 @@ describe('voice panel piece 2', () => {
   })
   it('typed submit and language are disabled while listening', async () => {
     setup(); rec.start.mockResolvedValue({ stop: vi.fn(), cancel: vi.fn() }); render(<Host />)
-    fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByTestId('voice-options')); fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'x' } })
     fireEvent.click(screen.getByTestId('voice-speak')); await act(async () => {})
     expect(screen.getByTestId('voice-typed-send')).toBeDisabled()
     expect(screen.getByTestId('voice-lang-kk')).toBeDisabled()
@@ -93,13 +94,13 @@ describe('voice panel piece 2', () => {
     expect(current.lines[0]!.itemId).toBe(''); expect(screen.getByTestId('voice-status')).toHaveTextContent('не разобрана')
   })
   it('the example follows the form kind and the phrase language', () => {
-    setup(); render(<Host kind="issue" />)
+    setup(); render(<Host kind="issue" />); fireEvent.click(screen.getByTestId('voice-options'))
     expect(screen.getByTestId('voice-hint')).toHaveTextContent('со места RA12')
     fireEvent.click(screen.getByTestId('voice-lang-kk'))
     expect(screen.getByTestId('voice-hint')).toHaveTextContent('RA12 орнынан')
   })
   it.each([['receipt', 'место RA12, позиция краска-0364 15 штук'], ['write_off', 'позиция краска-0364 2 штуки'], ['count', 'место RA12, позиция краска-0364']])('the %s hint has an example without the kind word', (kind, text) => {
-    setup(); render(<Host kind={kind} />)
+    setup(); render(<Host kind={kind} />); fireEvent.click(screen.getByTestId('voice-options'))
     const hint = screen.getByTestId('voice-hint')
     expect(hint).toHaveTextContent(text); expect(hint).not.toHaveTextContent(/приход|расход|списание|пересчёт/)
     expect(screen.queryByTestId('voice-help-link')).not.toBeInTheDocument()
@@ -122,7 +123,7 @@ describe('voice panel piece 2', () => {
   })
   it('microphone error does not touch the typed phrase', async () => {
     setup(); rec.start.mockRejectedValue(new MicError('unavailable')); render(<Host />)
-    fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'keep' } })
+    fireEvent.click(screen.getByTestId('voice-options')); fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'keep' } })
     fireEvent.click(screen.getByTestId('voice-speak')); await act(async () => {})
     expect(screen.getByTestId('voice-typed')).toHaveValue('keep')
   })

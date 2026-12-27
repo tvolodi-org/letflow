@@ -8,18 +8,26 @@ import { emptyForm, type DocKind } from '@/modules/stock/documents/documentsMode
 import type { HarnessScreen } from '../types'
 
 /** save: the panel hears the typed phrase 'сохрани' and shows Сохранено (true) or the refusal (false). */
-function Host({ kind, blocked, save }: { kind: DocKind; blocked: boolean; save?: boolean }): ReactElement {
+function Host({ kind, blocked, save, open }: { kind: DocKind; blocked: boolean; save?: boolean; open?: boolean }): ReactElement {
   const [form, setForm] = useState(() => emptyForm(kind))
+  useEffect(() => {
+    if (!open) return
+    const id = window.setTimeout(() => document.querySelector<HTMLButtonElement>('[data-testid="voice-options"]')?.click(), 0)
+    return () => window.clearTimeout(id)
+  }, [open])
   useEffect(() => {
     if (save === undefined) return
     const id = window.setTimeout(() => {
+      document.querySelector<HTMLButtonElement>('[data-testid="voice-options"]')?.click()
+    }, 0)
+    const id2 = window.setTimeout(() => {
       const input = document.querySelector<HTMLInputElement>('[data-testid="voice-typed"]')
       if (!input) return
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'сохрани документ')
       input.dispatchEvent(new Event('input', { bubbles: true }))
       window.setTimeout(() => document.querySelector<HTMLButtonElement>('[data-testid="voice-typed-send"]')?.click(), 30)
-    }, 0)
-    return () => window.clearTimeout(id)
+    }, 40)
+    return () => { window.clearTimeout(id); window.clearTimeout(id2) }
   }, [save])
   if (blocked) {
     Object.defineProperty(navigator, 'permissions', {
@@ -40,13 +48,15 @@ const saveRoute = {
   match: (p: string) => p.endsWith('/voice/draft-text'),
   reply: () => ({ status: 200, body: { kind: 'receipt', items: [], transcript: 'сохрани документ', command: 'save' } }),
 }
-const screen = (name: string, kind: DocKind, blocked = false, save?: boolean): HarnessScreen => ({
-  name, routes: save === undefined ? [] : [saveRoute], render: () => <Host kind={kind} blocked={blocked} save={save} />,
+const screen = (name: string, kind: DocKind, blocked = false, save?: boolean, open = false): HarnessScreen => ({
+  name, routes: save === undefined ? [] : [saveRoute], render: () => <Host kind={kind} blocked={blocked} save={save} open={open} />,
 })
 
 export const stockVoicePanelScreens: HarnessScreen[] = [
-  screen('stock-voice-hint-receipt', 'receipt'),
-  screen('stock-voice-hint-issue', 'issue'),
+  screen('stock-voice-collapsed', 'receipt'),
+  screen('stock-voice-options-open', 'receipt', false, undefined, true),
+  screen('stock-voice-hint-receipt', 'receipt', false, undefined, true),
+  screen('stock-voice-hint-issue', 'issue', false, undefined, true),
   screen('stock-voice-blocked', 'receipt', true),
   screen('stock-voice-save-done', 'receipt', false, true),
   screen('stock-voice-save-failed', 'receipt', false, false),
