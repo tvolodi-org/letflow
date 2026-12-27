@@ -127,7 +127,8 @@ export const documentsApi = {
   /** REQ-726: dry check of a draft opening balance, nothing is written. */
   check: (id: string) => client.post<CheckResult>(`${BASE}/${encodeURIComponent(id)}/check`),
   /** REQ-738: the PDF of a transfer, hand over or return; the language is the UI language. */
-  print: (id: string, lang: UiLocale) => client.getBlob(`${BASE}/${encodeURIComponent(id)}/print`, { lang }),
+  /** The plain act, a PDF; `format: 'docx'` is its Word file (the company's own template refuses the PDF). */
+  print: (id: string, lang: UiLocale, format?: 'docx') => client.getBlob(`${BASE}/${encodeURIComponent(id)}/print`, { lang, format }),
   /** T-1434: the official Z-2 issue note; T-1417: Z-5 (internal movement invoice of a transfer); T-1912: Z-1 (receipt order); .docx or .pdf, ru or kk. */
   printForm: (id: string, form: DocumentFormId, format: 'docx' | 'pdf', lang: 'ru' | 'kk') =>
     client.getBlob(`${BASE}/${encodeURIComponent(id)}/print`, { form, format, lang }),

@@ -15,7 +15,9 @@
  *  open. The print action prints the FRAME of the preview (`contentWindow.print()`), not the page of the
  *  application behind the scrim, and it waits for the frame to have loaded. A document whose formats are the
  *  Word format alone has no preview (a browser cannot show a .docx): the dialog offers the save of the Word
- *  file, says in one line that the form prints as Word only, and has no print action.
+ *  file, says in one line that the form prints as Word only, and has no print action. A preview refused with
+ *  `pdf_own_template` (the company has its own template for this form in the chosen language) shows the same
+ *  state with its own line: it is not an error, and a change of the language asks again.
  *
  *  The component holds NO permission and offers nothing outside `documents`: the caller decides which
  *  documents the screen has and what the refusals of the server say (`errorId`, `onError`). Its own words
@@ -45,7 +47,9 @@ import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { UI_LOCALE_LABELS, getUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
 import { parseFilename } from '@/lib/parseFilename'
 import { saveBlob } from '@/lib/saveBlob'
-import { layoutNoticeText } from '@/hooks/printLayoutNotice'
+import { isPdfOwnTemplate, layoutNoticeText } from '@/hooks/printLayoutNotice'
+import { printMessage } from '@/i18n/printMessages'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useToast } from '@/hooks/useToast'
 
 /** The formats a document can be printed in. */
@@ -67,16 +71,13 @@ export interface PrintDocument {
   fetch: (format: PrintFormat, locale: string) => Promise<PrintAnswer>
 }
 
-/** The answer of a print read. `headers` is optional: the PDF answer carries `x-letflow-own-template`
- *  and the Word answer `x-letflow-template-layout` (REQ-944 criterion 5). */
+/** The answer of a print read. `headers` is optional: the Word answer carries
+ *  `x-letflow-template-layout` (REQ-943 criterion 5). */
 export interface PrintAnswer {
   blob: Blob
   contentDisposition: string | null
   headers?: Headers
 }
-
-/** The header of the PDF answer that says whether the company has a usable own template. */
-const OWN_TEMPLATE_HEADER = 'x-letflow-own-template'
 
 export interface PrintActionProps {
   /** The text of the trigger and the accessible name of the menu. */
@@ -126,6 +127,9 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   // two refusals: one does not clear the other, and the loading line belongs to the preview alone.
   const [previewRefused, setPreviewRefused] = useState(false)
   const [saveRefused, setSaveRefused] = useState(false)
+  // True when the PDF of this document and language is refused because the company has its own template.
+  const [ownTemplate, setOwnTemplate] = useState(false)
+  const uiLocale = useUiLocale()
   const [saving, setSaving] = useState(false)
   // The number of the read of the preview: the retry of a refused preview asks for another one.
   const [attempt, setAttempt] = useState(0)
@@ -143,7 +147,9 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   onErrorRef.current = onError
 
   const blocked = Boolean(blockedReasonId)
-  const hasPdf = selected?.formats.includes('pdf') ?? false
+  // What the dialog shows of the PDF: a document without one, or a PDF refused for the own template,
+  // is the Word only state.
+  const hasPdf = (selected?.formats.includes('pdf') ?? false) && !ownTemplate
   const hasDocx = selected?.formats.includes('docx') ?? false
   const previewUrl = useObjectUrl(preview?.blob ?? null)
 
@@ -174,6 +180,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   // is read, and its object URL is revoked with it.
   useEffect(() => {
     if (!selected) return
+    setOwnTemplate(false)
     if (!selected.formats.includes('pdf')) {
       setPreview(null)
       setPreviewRefused(false)
@@ -191,6 +198,10 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
       },
       (err) => {
         if (cancelled) return
+        if (isPdfOwnTemplate(err)) {
+          setOwnTemplate(true)
+          return
+        }
         setPreviewRefused(true)
         onErrorRef.current?.(err)
       },
@@ -203,6 +214,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const close = (): void => {
     setSelected(null)
     setPreview(null)
+    setOwnTemplate(false)
     setPreviewRefused(false)
     setSaveRefused(false)
   }
@@ -218,6 +230,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const pick = (doc: PrintDocument): void => {
     setOpen(false)
     setTerm('')
+    setOwnTemplate(false)
     setPreviewRefused(false)
     setSaveRefused(false)
     // The opener of the dialog is the trigger: the focus comes back to it when the dialog closes.
@@ -304,9 +317,6 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
     const target = back != null && dialog.current?.contains(back) ? back : (dialog.current ?? null)
     target?.focus()
   }
-
-  // The line above the preview: only when the PDF answer says the own template is usable.
-  const ownTemplateLine = preview?.headers?.get(OWN_TEMPLATE_HEADER) === 'usable'
 
   const errorText =
     previewRefused || saveRefused ? (errorId ? intl.formatMessage({ id: errorId }) : msg('loadError')) : null
@@ -442,14 +452,13 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
                 value={locale}
                 onChange={setLocale}
               />
-              {!hasPdf && <p data-testid={`${testId}-word-only`}>{msg('wordOnly')}</p>}
+              {!hasPdf && (
+                <p data-testid={`${testId}-word-only`}>
+                  {ownTemplate ? printMessage('print.template.wordOnly', uiLocale) : msg('wordOnly')}
+                </p>
+              )}
               {hasPdf && !previewRefused && (preview == null || !frameReady) && (
                 <p data-testid={`${testId}-loading`}>{msg('loading')}</p>
-              )}
-              {hasPdf && ownTemplateLine && (
-                <p className="lf-hint" data-testid="print-preview-own-template-line">
-                  {msg('ownTemplateLine')}
-                </p>
               )}
               {hasPdf && previewUrl != null && (
                 <iframe
@@ -475,7 +484,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
               )}
               {hasDocx && (
                 <Button
-                  variant="secondary"
+                  variant={hasPdf ? 'secondary' : 'primary'}
                   onClick={() => void saveWord()}
                   loading={saving}
                   data-testid={`${testId}-save-word`}

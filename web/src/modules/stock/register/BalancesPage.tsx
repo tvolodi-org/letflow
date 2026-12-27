@@ -152,20 +152,18 @@ function BalancesInner({ initialSelectedId = null }: { initialSelectedId?: strin
   const first = pages[0]
   const cardReady = filters.sku !== '' && filters.location !== ''
   const cardError = (err: unknown) => ((err as { status?: unknown } | null)?.status === 404 ? 'stock.balances.cardEmpty' : printErrorMessageId(err))
-  const onCard = (format: 'pdf' | 'docx') =>
-    void card.run(
-      `form-z3-${format}`,
-      () =>
-        stockApi.stockCard({
-          sku: filters.sku,
-          location: filters.location,
-          ...(filters.lot !== '' ? { lot: filters.lot } : {}),
-          format,
-          lang: officialFormLang(getUiLocale()),
-        }),
-      `stock-card_Z-3.${format}`,
-      cardError,
-    )
+  const onCard = (format: 'pdf' | 'docx') => {
+    const lang = officialFormLang(getUiLocale())
+    const read = (as: 'pdf' | 'docx') => () =>
+      stockApi.stockCard({
+        sku: filters.sku,
+        location: filters.location,
+        ...(filters.lot !== '' ? { lot: filters.lot } : {}),
+        format: as,
+        lang,
+      })
+    void card.run(`form-z3-${format}`, read(format), `stock-card_Z-3.${format}`, cardError, format === 'pdf' ? { fetch: read('docx'), fallbackName: 'stock-card_Z-3.docx' } : undefined)
+  }
   const sheetError = (err: unknown) => ((err as { status?: unknown } | null)?.status === 404 ? 'stock.balances.sheetEmpty' : printErrorMessageId(err))
   // The tenant's today (the zone the balances read states), the day the server checks the period against.
   const tenantToday = tenantTodayIso(first?.timezone)
@@ -173,12 +171,9 @@ function BalancesInner({ initialSelectedId = null }: { initialSelectedId?: strin
   const onSheet = (from: string, to: string, format: OfficialFormFormat) => {
     setSheetFormat(null)
     setSheetSent({ from, to })
-    void card.run(
-      `form-z7-${format}`,
-      () => stockApi.stockSheet({ location: filters.location, from, to, format, lang: officialFormLang(getUiLocale()) }),
-      `stock-sheet_Z-7.${format}`,
-      sheetError,
-    )
+    const lang = officialFormLang(getUiLocale())
+    const read = (as: OfficialFormFormat) => () => stockApi.stockSheet({ location: filters.location, from, to, format: as, lang })
+    void card.run(`form-z7-${format}`, read(format), `stock-sheet_Z-7.${format}`, sheetError, format === 'pdf' ? { fetch: read('docx'), fallbackName: 'stock-sheet_Z-7.docx' } : undefined)
   }
   const selectedRow = selected === null ? null : (rows.find((r) => rowId(r) === selected) ?? null)
 
@@ -236,6 +231,7 @@ function BalancesInner({ initialSelectedId = null }: { initialSelectedId?: strin
             <OfficialFormMenu
               forms={['z3', 'z7']}
               busyKey={card.busyKey}
+              wordOnly={card.wordOnly}
               disabledForms={{
                 ...(cardReady ? {} : { z3: 'stock.balances.cardHint' }),
                 ...(filters.location !== '' ? {} : { z7: 'stock.balances.sheetHint' }),

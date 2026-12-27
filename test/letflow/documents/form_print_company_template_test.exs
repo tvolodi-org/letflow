@@ -2,7 +2,8 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
   @moduledoc """
   T-1985 / decision 0089 D5 + D6, slice S3: `FormPrint.build/5` with `tenant:` prints the docx from the
   company's active template, falls back to the standard layout on an outdated copy (REQ-943), keeps the
-  PDF the platform layout. IDs P1-P10 of the design, P11-P12 of REQ-943.
+  PDF the platform layout
+  or refuses it while the copy is usable (T-5368). IDs P1-P10 of the design, P11-P12 of REQ-943.
   """
 
   use Letflow.DataCase, async: false
@@ -149,9 +150,17 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
     refute text(bin) =~ "{{"
   end
 
-  test "P6 the PDF never uses the bytes of a copy", ctx do
+  test "P6 a usable own copy refuses the PDF of its language only; an outdated copy does not", ctx do
     active!(ctx.schema, "ru", "SKIN-T1985")
-    assert FormPrint.build("z2", data(), "ru", :pdf, tenant: ctx.schema) == standard(:pdf)
+
+    assert FormPrint.build_marked("z2", data(), "ru", :pdf, tenant: ctx.schema) ==
+             {:error, :pdf_own_template}
+
+    assert {:ok, docx} = FormPrint.build("z2", data(), "ru", :docx, tenant: ctx.schema)
+    assert text(docx) =~ "SKIN-T1985"
+
+    assert FormPrint.build("z2", data(), "kk", :pdf, tenant: ctx.schema) ==
+             FormPrint.build("z2", data(), "kk", :pdf)
 
     %{schema_name: other, tenant_id: tid} = provisioned_tenant!("t1985-pdf")
     insert_outdated!(%{schema: other, tenant_id: tid}, "ru", "active")
@@ -207,7 +216,9 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
 
     active!(ctx.schema, "ru", "SKIN-T1985")
     assert marks(ctx, :docx) == %{layout: "own", own: "usable"}
-    assert marks(ctx, :pdf) == %{layout: "standard", own: "usable"}
+    assert {:error, :pdf_own_template} =
+             FormPrint.build_marked("z2", data(), "ru", :pdf, tenant: ctx.schema)
+
     assert marks(ctx, :pdf, scanner: Unavailable) == %{layout: "standard", own: "unknown"}
 
     %{schema_name: other, tenant_id: tid} = provisioned_tenant!("t5153-marks")
@@ -221,14 +232,13 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
     assert marks(other_ctx, :pdf) == %{layout: "standard", own: "outdated"}
   end
 
-  test "P12 the PDF bytes of a tenant with an active copy equal those of a tenant with none",
-       ctx do
-    %{schema_name: without} = provisioned_tenant!("t5153-pdf")
-    active!(ctx.schema, "ru", "SKIN-T1985")
+  test "P12 a `default` copy refuses the PDF of both languages", ctx do
+    active!(ctx.schema, "default", "SKIN-T5368")
 
-    assert {:ok, with_copy} = FormPrint.build("z2", data(), "ru", :pdf, tenant: ctx.schema)
-    assert {:ok, no_copy} = FormPrint.build("z2", data(), "ru", :pdf, tenant: without)
-    assert with_copy == no_copy
+    for lang <- ["ru", "kk"] do
+      assert FormPrint.build("z2", data(), lang, :pdf, tenant: ctx.schema) ==
+               {:error, :pdf_own_template}
+    end
   end
 
   test "P13 a PDF print of a character with no glyph is a typed refusal, not a crash", ctx do
