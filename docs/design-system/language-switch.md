@@ -14,8 +14,8 @@ There is no `uz`.
 - The tenant `default_locale` tier stays unused, and there is no per-user profile setting yet (later work).
 - The switcher of the shell is the group `Language` of the menu of the person (REQ-957,
   `web/src/components/layout/UserMenu.tsx`): the three locales with the check on the current one, and the choice is
-  saved under the key of the shell (`lf-locale`, the key of the store), as it is today. The per-user key of the
-  component (`letflow.locale.<userKey>`) stays unused by the shell. The component `LanguageSwitcher`
+  saved under the key of the store (`lf-locale`), as the switcher of the top bar saved it before. The per-user key of
+  the component (`letflow.locale.<userKey>`) stays unused by the shell. The component `LanguageSwitcher`
   (`web/src/components/ui/`) is the switcher of the earlier top bar; the shell does not draw it any more. Choosing a
   language re-renders every area at once, without reload.
 - Areas that read the store: `OrgIntlProvider`, `LocationsIntlProvider`, `CodesIntlProvider`,
