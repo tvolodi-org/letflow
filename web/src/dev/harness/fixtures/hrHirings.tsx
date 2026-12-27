@@ -9,6 +9,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { RequirePermission } from '@/auth/access'
 import HrHiringsPage from '@/modules/hr/HrHiringsPage'
 import type { UserSession } from '@/types/api'
+import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
 /** An invented hiring whose first step is open, and one that is closed. */
@@ -159,8 +160,8 @@ const hiringRoute: FixtureRoute = {
   reply: (_state, path) => ({
     status: 200,
     body:
-      [OPEN_HIRING, CONTRACT_HIRING, CLOSED_HIRING, DEDUCTIONS_HIRING, CANCELLED_HIRING].find((h) =>
-        path.endsWith(h.id),
+      [OPEN_HIRING, CONTRACT_HIRING, CLOSED_HIRING, DEDUCTIONS_HIRING, CANCELLED_HIRING, SHEET_HIRING].find(
+        (h) => path.endsWith(h.id),
       ) ?? OPEN_HIRING,
   }),
 }
@@ -198,6 +199,55 @@ const failingEntitiesRoute: FixtureRoute = {
 const cardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/c-1' && method === 'GET',
   reply: () => ({ status: 200, body: { record_id: 'c-1' } }),
+}
+/** The card of the candidate of the personal sheet (REQ-953): the sheet IS the card, so the form of step 5
+ *  opens with the values the card carries. */
+const sheetCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/c-1' && method === 'GET',
+  reply: () => ({ status: 200, body: SHEET_CARD }),
+}
+/** The write of the sheet refused by the server: a value the server refuses (a date that is not a date).
+ *  The refusal names the field it refused, so the form stands it under that field (the rule 3 of the
+ *  design system: a write error stands next to the field the officer wrote in). */
+const sheetWriteRefusedRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/c-1' && method === 'PATCH',
+  reply: () => ({
+    status: 422,
+    body: {
+      type: 'about:blank',
+      title: 'Request refused',
+      status: 422,
+      detail: 'request refused',
+      reason: 'field_invalid',
+      field: 'birth_place',
+    },
+  }),
+}
+/** The four platform dictionaries the card uses (T-5085): the picker of a field of the sheet asks for the
+ *  list of the dictionary and for the name of the code the card carries. Invented values (D-261). */
+const dictionaryRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/dictionaries/') && method === 'GET',
+  reply: (_state, path) => {
+    const parts = path.split('/')
+    const code = parts[5]
+    const names = DICTIONARY_NAMES[code ?? ''] ?? { en: code ?? '', ru: code ?? '', kk: code ?? '' }
+    const item = code
+      ? { dictionary: parts[4] ?? '', code, names, origin: 'system', active: true, sort: 10, version: 1 }
+      : null
+    return { status: 200, body: item ? item : { items: [] } }
+  },
+}
+/** The names of the codes of the four dictionaries the sheet shows: the card stores the code, the picker
+ *  shows the name of the code in the language of the screen. */
+const DICTIONARY_NAMES: Record<string, { en: string; ru: string; kk: string }> = {
+  KZ: { en: 'Kazakhstan', ru: 'Казахстан', kk: 'Қазақстан' },
+  passport: { en: 'Passport of a citizen', ru: 'Удостоверение личности', kk: 'Азаматтан беру құжаты' },
+  mia: {
+    en: 'Ministry of Internal Affairs',
+    ru: 'Министерство внутренних дел',
+    kk: 'Ішкі мәселелер министрлігі',
+  },
+  higher: { en: 'Higher', ru: 'Высшее', kk: 'Жоғары' },
 }
 /** The card of the candidate the application form creates. */
 const candidateRoute: FixtureRoute = {
@@ -278,6 +328,67 @@ function TypeInTestIds({
   return children
 }
 
+/** Harness only: writes into the fields with these NAMES (the form of the card writes the name of the
+ *  field into its input), then clicks the elements with these test ids. A shot can neither type nor click,
+ *  and the click must come after the write (the save of the sheet sends what the officer typed), so the
+ *  two are done here in one pass: the write, then a few ticks of waiting for the form to take the value,
+ *  then the click.
+ *
+ *  The screen drives itself, so it holds the ready signal until the click has been answered and the
+ *  screen has drawn the result (the same rule as `PressTestId` of the employee screens): without the
+ *  hold, the shot is taken before the click. */
+function TypeInNamesThenClick({
+  names,
+  values,
+  ids,
+  children,
+}: {
+  names: string[]
+  values: string[]
+  ids: string[]
+  children: ReactElement
+}): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let typed = 0
+    let waited = 0
+    let clicked = 0
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
+    const t = window.setInterval(() => {
+      if (typed < names.length) {
+        const el = document.querySelector<HTMLInputElement>(`input[name="${names[typed]}"]`)
+        if (el) {
+          setter?.call(el, values[typed])
+          el.dispatchEvent(new Event('input', { bubbles: true }))
+          typed += 1
+        }
+        return
+      }
+      // The form takes the value a tick later: the click must not come before it.
+      if (waited < 4) {
+        waited += 1
+        return
+      }
+      const el = document.querySelector<HTMLElement>(`[data-testid="${ids[clicked]}"]`)
+      if (el) {
+        el.click()
+        clicked += 1
+        if (clicked >= ids.length) {
+          window.clearInterval(t)
+          // The refusal of the server is answered and drawn before the shot is taken.
+          window.setTimeout(release, 500)
+        }
+      }
+    }, 30)
+    return () => {
+      window.clearInterval(t)
+      release()
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return children
+}
+
 export const hrHiringsScreens: HarnessScreen[] = [
   {
     name: 'hr-hirings',
@@ -343,6 +454,37 @@ export const hrHiringsScreens: HarnessScreen[] = [
     name: 'hr-hiring-deductions-step',
     routes: [listRoute(HIRINGS), hiringRoute, cardRoute, entitiesRoute, candidateRoute],
     render: () => page(<HrHiringsPage hiringId="h-4" />),
+  },
+  {
+    // The fifth step is open: the panel shows the personal sheet of the candidate (REQ-953). The sheet IS
+    // the card, so the form opens with the values the card carries.
+    name: 'hr-hiring-personal-sheet-step',
+    routes: [listRoute(HIRINGS), hiringRoute, sheetCardRoute, dictionaryRoute, entitiesRoute, candidateRoute],
+    render: () => page(<HrHiringsPage hiringId="h-6" />),
+  },
+  {
+    // The save of the sheet is refused by the server: the refusal stands under the field that caused it
+    // (the rule 3 of the design system: a write error stands next to the field the officer wrote in).
+    name: 'hr-hiring-personal-sheet-refusal',
+    routes: [
+      listRoute(HIRINGS),
+      hiringRoute,
+      sheetCardRoute,
+      dictionaryRoute,
+      sheetWriteRefusedRoute,
+      entitiesRoute,
+      candidateRoute,
+    ],
+    render: () =>
+      page(
+        <TypeInNamesThenClick
+          names={['birth_place']}
+          values={['Atyrau, Saran street 12']}
+          ids={['hr-hiring-personal-sheet-save']}
+        >
+          <HrHiringsPage hiringId="h-6" />
+        </TypeInNamesThenClick>,
+      ),
   },
   {
     name: 'hr-hiring-not-needed',
