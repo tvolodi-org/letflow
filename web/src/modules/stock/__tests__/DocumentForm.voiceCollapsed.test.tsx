@@ -214,7 +214,7 @@ describe('the collapsed voice panel', () => {
 
 describe('the short voice strings (REQ-947 part 3)', () => {
   it('FIXED the three strings are the new ones in ru and kk, kk differs from ru, en is unchanged', () => {
-    expect([voiceRu['stock.voice.title'], voiceRu['stock.voice.status.ready'], voiceRu['stock.voice.options']]).toEqual(['Голос', 'Готово', 'Опции'])
+    expect([voiceRu['stock.voice.title'], voiceRu['stock.voice.status.ready'], voiceRu['stock.voice.options']]).toEqual(['Голос', 'Готово: говорите', 'Опции'])
     expect([voiceKk['stock.voice.title'], voiceKk['stock.voice.status.ready'], voiceKk['stock.voice.options']]).toEqual(['Дауыс', 'Дайын: сөйлеңіз', 'Баптау'])
     for (const k of ['stock.voice.title', 'stock.voice.status.ready', 'stock.voice.options'] as const) expect(voiceKk[k]).not.toBe(voiceRu[k])
     expect([voiceEn['stock.voice.title'], voiceEn['stock.voice.status.ready'], voiceEn['stock.voice.options']]).toEqual(['Voice input', 'Ready: press Speak', 'Options'])

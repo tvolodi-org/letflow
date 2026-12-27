@@ -124,7 +124,7 @@ export const voiceEn: Record<string, string> = {
 }
 export const voiceRu: Record<string, string> = {
   'stock.voice.title': 'Голос',
-  'stock.voice.status.ready': 'Готово',
+  'stock.voice.status.ready': 'Готово: говорите',
   'stock.voice.status.waiting': 'Ждём микрофон: нажмите «Разрешить» в вопросе браузера',
   'stock.voice.status.listening': 'Слушаю...',
   'stock.voice.status.sending': 'Отправляю...',

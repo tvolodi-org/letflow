@@ -21,7 +21,7 @@ async function measure(page: Page, screen: string, lang: 'en' | 'ru' | 'kk') {
   return page.evaluate(() => {
     const h = (s: string) => document.querySelector(s)?.getBoundingClientRect()
     const head = h('header.lf-pagehead')
-    const fields = [...document.querySelectorAll('.lf-field')].map((e) => e.getBoundingClientRect())
+    const fields = [...document.querySelectorAll('[data-testid="document-form"] .lf-field')].map((e) => e.getBoundingClientRect())
     const first = fields.find((r) => head && r.top >= head.bottom)
     return {
       row: h('.lf-voice-panel')?.height ?? -1,
@@ -48,7 +48,9 @@ for (const { width, height } of SIZES) {
         expect(rc.bar).toBe(66)
         expect(diff).toBeLessThanOrEqual(68)
       } else {
-        expect(rc.firstField).toBeLessThanOrEqual({ en: 323, ru: 375, kk: 357 }[lang])
+        // PM target of the slice: ru and kk equal to en (the hard gates 323/375/357 pass on the unmodified tree)
+        expect(rc.row).toBeLessThanOrEqual(64)
+        expect(rc.firstField).toBeLessThanOrEqual(323)
       }
     })
   }
