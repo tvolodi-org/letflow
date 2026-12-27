@@ -606,8 +606,26 @@ export const hrEmployeeScreens: HarnessScreen[] = [
       dismissedCardRoute,
       orgUnitRoute,
       {
+        // The read asks for the accrual lines of the months of service (REQ-954): the answer of the
+        // route carries the sum, the movements, the day it is valid for, the earned days and the
+        // accrual lines. A dismissed card keeps the register of its months of service.
         match: (path, method) => path === '/api/v1/modules/hr/employees/card-dismissed/leave-balance' && method === 'GET',
-        reply: () => ({ status: 200, body: { balance: '3', movements: [] } }),
+        reply: () => ({
+          status: 200,
+          body: {
+            employee_card_id: 'card-dismissed',
+            balance: '3.00',
+            movements: [],
+            as_of: '2026-12-27',
+            earned: '4.50',
+            recalculated_balance: '7.50',
+            accrual: [
+              { date: '2026-10-01', days: '1.50' },
+              { date: '2026-11-01', days: '1.50' },
+              { date: '2026-12-01', days: '1.50' },
+            ],
+          },
+        }),
       },
     ],
     render: () => page(<HrEmployeesPage employeeId="card-dismissed" initialTab="leave" />),

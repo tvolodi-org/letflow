@@ -42,13 +42,39 @@ export interface LeaveMovement {
   reason?: string
 }
 
+/** One derived line of the accrual: a full month of employment and the days it earned. */
+export interface LeaveAccrualLine {
+  date: string
+  days: string
+}
+
+/**
+ * The answer of the balance read: the stored sum of the movements, the movements themselves
+ * and the recalculation of the balance. The earned days and the accrual lines are computed
+ * by the server on the read (nothing is stored): a card with no assignment has no earned
+ * days (`earned` is null) and no accrual line.
+ */
 export interface LeaveBalance {
+  employee_card_id: string
   balance: string
   movements: LeaveMovement[]
+  /** The day the balance is valid for (the day the read asked for). */
+  as_of: string
+  /** The days earned by the service; null for a card with no assignment. */
+  earned: string | null
+  /** The earned days plus the sum of the recorded movements. */
+  recalculated_balance: string
+  /**
+   * One line per full month of employment (the read asks for them with `accrual=months`). The key is
+   * absent when the server does not know the query: the tab then shows no line instead of dying on it.
+   */
+  accrual?: LeaveAccrualLine[]
 }
 
 export const hrLeaveApi = {
-  balance: (cardId: string) => client.get<LeaveBalance>(`${BASE}/employees/${seg(cardId)}/leave-balance`),
+  /** The balance of a card with the accrual line of every full month of its service. */
+  balance: (cardId: string) =>
+    client.get<LeaveBalance>(`${BASE}/employees/${seg(cardId)}/leave-balance?accrual=months`),
   correct: (cardId: string, body: { days: string; reason: string }) =>
     client.post<LeaveMovement>(`${BASE}/employees/${seg(cardId)}/leave-balance/corrections`, body),
   createApplication: (body: Record<string, unknown>) => client.post<LeaveApplication>(`${BASE}/leave-applications`, body),

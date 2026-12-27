@@ -1,13 +1,12 @@
 defmodule Letflow.CompanyTemplateFixture do
   @moduledoc """
   T-1985: company official-form templates for router tests. `active!/4` goes through the context
-  (upload and activate); `outdated!/4` stores, raw, an active row that misses one data name, as a
-  later release would leave it (the context refuses to store it).
+  (upload and activate); `outdated!/4` stores, raw, an active row the check refuses (a tracked
+  change), as a later release with a stricter safety rule would leave it.
   """
 
   import Letflow.DocumentSqlFixture, only: [exec!: 2, table: 2]
 
-  alias Letflow.Documents.FormTemplate
   alias Letflow.Documents.OfficialFormTemplates, as: OFT
   alias Letflow.FormTemplateDocx, as: D
 
@@ -24,14 +23,20 @@ defmodule Letflow.CompanyTemplateFixture do
     row
   end
 
-  @doc "An active row of `form`/`locale` whose bytes miss a data name. Returns the row id."
-  def outdated!(schema, tenant_id, form, locale) do
-    {:ok, keys} = FormTemplate.Keys.for_form(form)
+  @doc "A template of `form` with `xml` as its body, uploaded and activated."
+  def active_body!(schema, form, locale, xml) do
+    bytes = D.valid(form) |> D.body(xml) |> D.zip()
+    {:ok, row} = OFT.upload(schema, %{form: form, locale: locale, bytes: bytes}, @actor)
+    {:ok, row} = OFT.activate(schema, row.id, %{reason_code: "go_live"}, @actor)
+    row
+  end
 
+  @doc "An active row of `form`/`locale` whose bytes the check refuses. Returns the row id."
+  def outdated!(schema, tenant_id, form, locale) do
     bytes =
       D.valid(form)
       |> D.body("<w:p>" <> D.run(@marker) <> "</w:p>")
-      |> D.remove(hd(keys.data))
+      |> D.refused()
       |> D.zip()
 
     id = Ecto.UUID.generate()

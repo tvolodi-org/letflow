@@ -1049,7 +1049,8 @@ defmodule Letflow.Modules.Assets.Router do
            {:ok, bin, marks} <-
              FormPrint.build_marked(form, mapper.(issued, names, lang), lang, format,
                tenant: prefix,
-               actor_id: actor_id(conn)
+               actor_id: actor_id(conn),
+               localize: &mapper.(issued, names, &1)
              ) do
         {type, ext} = form_type(format)
         send_binary(conn, bin, type, form_file_name(issued.number_label, suffix, ext), marks)
@@ -1072,7 +1073,8 @@ defmodule Letflow.Modules.Assets.Router do
            {:ok, bin, marks} <-
              FormPrint.build_marked("da2", FormDa2.data(card, names, lang), lang, format,
                tenant: prefix,
-               actor_id: actor_id(conn)
+               actor_id: actor_id(conn),
+               localize: &FormDa2.data(card, names, &1)
              ) do
         {type, ext} = form_type(format)
 

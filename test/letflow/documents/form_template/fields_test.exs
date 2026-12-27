@@ -29,7 +29,7 @@ defmodule Letflow.Documents.FormTemplate.FieldsTest do
     assert Enum.any?(groups, &(&1.group == :table and &1.table == 1))
     assert Enum.any?(groups, &(&1.group == :total))
     legal = Enum.find(groups, &(&1.group == :legal))
-    assert Enum.all?(legal.entries, &(&1.required == :once))
+    assert Enum.all?(legal.entries, &(&1.localized == ["{{#{&1.name}.kk}}", "{{#{&1.name}.ru}}"]))
     company_entry = hd(company.entries)
     assert company_entry.placeholder == "{{org_name}}"
   end

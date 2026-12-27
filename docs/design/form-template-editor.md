@@ -1,5 +1,9 @@
 # Official form templates: fixed legal fields, a tenant's own docx, the first step
 
+Owner direction of 27 Dec 2026 (T-5344): the content checks this note describes (required legal and data names, the
+closed list as a refusal, the header and repeat rows, the signatures) are removed; see the amendment in
+`docs/migration/decisions/0089-official-form-company-templates.md`. The file-safety rules stand.
+
 Task T-1966 (2026-11-14, design check, docs only, QA only). The business decision note
 for UAT is `docs/uat/ba-decisions/T-1966.md`. Marks: **V** = verified in the file named, on origin/main `cbe12af93`;
 **M** = measured in this task (command in the appendix); **G** = guess or proposal; **A** = UAT assumption, to be

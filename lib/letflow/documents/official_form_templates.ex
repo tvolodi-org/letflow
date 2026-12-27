@@ -320,7 +320,8 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   not caught). Each refusal writes one warning line with codes, ids and numbers only, never a
   template name, text or byte. A print that does not fall back writes no audit row; a fallback
   writes one per template per UTC day (see the moduledoc). `opts`: `:actor_id` (the user id of the
-  caller, the actor of that row), `:scanner`, `:catalog` (test seams), `:now` (test seam: the
+  caller, the actor of that row), `:localize` (`lang -> data`, for `name.kk` / `name.ru`),
+  `:scanner`, `:catalog` (test seams), `:now` (test seam: the
   clock that decides the UTC day).
 
   A language the form has no catalog text for is refused with `{:error, :lang_not_supported}`
@@ -343,7 +344,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
                row.content,
                data,
                lang,
-               Keyword.take(opts, [:scanner, :catalog])
+               Keyword.take(opts, [:scanner, :catalog, :localize])
              ) do
           {:ok, bin} ->
             {:ok, bin}
