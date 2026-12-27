@@ -1,5 +1,6 @@
 // D3s: the stock module is declared, routed only when installed, and
-// reachable from the tenant home only then.
+// reachable from the tenant home only when the installed list holds stock
+// AND codes (its depends_on).
 import 'dart:convert';
 import 'dart:io';
 
@@ -53,7 +54,13 @@ void main() {
     expect(paths, [kCodesScanPath]);
   });
 
-  Future<void> pumpHome(WidgetTester tester, List<InstalledModule> mods) async {
+  /// The tenant home under a router, so a tap on an entry can be followed.
+  /// [withStockRoutes] adds the real stock route table of the feature.
+  Future<void> pumpHome(
+    WidgetTester tester,
+    List<InstalledModule> mods, {
+    bool withStockRoutes = false,
+  }) async {
     final repo = InMemoryDefinitionCacheRepository();
     final controller = DefinitionHomeController(
       repository: repo,
@@ -62,30 +69,56 @@ void main() {
         client: FakeHttpGateway(),
       ),
     );
+    final router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        GoRoute(
+          path: '/home',
+          builder: (context, state) => const TenantHomeScreen(),
+        ),
+        if (withStockRoutes) ...buildRouteTable(const [_stock, _codes]),
+      ],
+    );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           definitionHomeControllerProvider.overrideWith((ref) => controller),
           installedModulesProvider.overrideWithValue(mods),
         ],
-        child: const MaterialApp(home: TenantHomeScreen()),
+        child: MaterialApp.router(routerConfig: router),
       ),
     );
   }
 
-  testWidgets('S1d: home shows the stock entry when installed', (tester) async {
-    await pumpHome(tester, const [_stock]);
+  testWidgets('S1d: home shows the stock entry when stock and codes are '
+      'installed', (tester) async {
+    await pumpHome(tester, const [_stock, _codes]);
     expect(find.byKey(const Key('tenant-home-stock-entry')), findsOneWidget);
   });
 
-  testWidgets('S1e: home hides the stock entry when not installed', (
+  testWidgets('S1e: home hides the stock entry when only codes is installed', (
     tester,
   ) async {
     await pumpHome(tester, const [_codes]);
     expect(find.byKey(const Key('tenant-home-stock-entry')), findsNothing);
   });
 
-  testWidgets('S1f: stock screen shows the empty state', (tester) async {
+  testWidgets('S1f: home hides the stock entry when only stock is installed', (
+    tester,
+  ) async {
+    await pumpHome(tester, const [_stock]);
+    expect(find.byKey(const Key('tenant-home-stock-entry')), findsNothing);
+  });
+
+  testWidgets('S1g: tapping the stock entry opens /stock', (tester) async {
+    await pumpHome(tester, const [_stock, _codes], withStockRoutes: true);
+    await tester.tap(find.byKey(const Key('tenant-home-stock-entry')));
+    await tester.pumpAndSettle();
+    expect(find.text('Page Not Found'), findsNothing);
+    expect(find.byKey(const Key('stock-home-screen')), findsOneWidget);
+  });
+
+  testWidgets('S1h: stock screen shows the empty state', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: StockHomeScreen()));
     expect(find.byKey(const Key('stock-home-empty')), findsOneWidget);
     expect(
