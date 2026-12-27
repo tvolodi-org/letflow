@@ -139,10 +139,13 @@ defmodule Letflow.Modules.MesCore.WorkOrdersRoutesTest do
     )
   end
 
-  test "AC1: both atoms declared and named by route policies, no role grants" do
+  test "AC1: both atoms declared and named by route policies, granted to plant roles" do
     m = Letflow.Modules.MesCore.manifest()
     assert [:MesWorkOrderManage, :MesWorkOrderRead] -- m.permissions == []
-    assert m.role_grants == %{}
+
+    # REQ-936 part 5: operator and shift lead write (the whole table is in mes_role_matrix_test.exs).
+    assert Enum.sort(for {r, ps} <- m.role_grants, :MesWorkOrderManage in ps, do: r) ==
+             [:MES_OPERATOR, :MES_SHIFT_LEAD]
 
     named = Enum.uniq(for {_, _, p} <- m.route_policies, do: p)
     assert [:MesWorkOrderManage, :MesWorkOrderRead] -- named == []

@@ -164,7 +164,7 @@ test('REQ133-AC5: no JWT token in localStorage or sessionStorage after OIDC logi
   await performOidcLogin(page, 'admin-user', 'admin-pass', 'AC5')
 
   // Wait for AppShell to fully load
-  await expect(page.getByTestId('logout-button')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('user-menu-trigger')).toBeVisible({ timeout: 10_000 })
   await shot(page, 'AC5-authenticated')
 
   // Inspect localStorage — must have no JWT-shaped value (no dots-separated base64 token)

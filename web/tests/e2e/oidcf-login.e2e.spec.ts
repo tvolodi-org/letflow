@@ -184,7 +184,8 @@ test.describe('OIDC-F-02 — Full OIDC auth flow', () => {
     await expect(page).toHaveURL('/')
 
     // Assert the AppShell is rendered — user is authenticated
-    await expect(page.getByTestId('logout-button')).toBeVisible()
+    // REQ-957: the trigger of the menu of the person is the last control of the top bar.
+    await expect(page.getByTestId('user-menu-trigger')).toBeVisible()
     await expect(page.getByTestId('user-display-name')).toBeVisible()
 
     // user-display-name should be non-empty (populated from JWT display_name / preferred_username)
@@ -231,7 +232,7 @@ test.describe('OIDC-F-04 — OIDC logout', () => {
     await performOidcLogin(page, 'admin-user', 'admin-pass', 'TC05-setup')
 
     // Confirm we are authenticated
-    await expect(page.getByTestId('logout-button')).toBeVisible()
+    await expect(page.getByTestId('user-menu-trigger')).toBeVisible()
     await shot(page, 'TC05-01-authenticated-before-logout')
 
     // Capture the end-session request before it completes
@@ -240,7 +241,8 @@ test.describe('OIDC-F-04 — OIDC logout', () => {
         (req) => req.url().includes('realms/bpm-default/protocol/openid-connect/logout'),
         { timeout: 10_000 },
       ),
-      page.getByTestId('logout-button').click(),
+      page.getByTestId('user-menu-trigger').click(),
+      page.getByTestId('user-menu-sign-out').click(),
     ])
 
     // Assert the captured request targets Keycloak end-session endpoint

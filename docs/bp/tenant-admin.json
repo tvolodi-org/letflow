@@ -1762,7 +1762,7 @@
     "id": "BP-TENANT-ADMIN-25",
     "area": "tenant-admin",
     "title": "My settings and problem reports",
-    "description": "A person sets their own preferences (language, layout) and reports a problem; they see their own reports.",
+    "description": "A person sets their own preferences (language, layout) and reports a problem; they see their own reports. REQ-957: the shell has ONE menu of the person -- the trigger in the top bar, and the avatar of the collapsed rail -- and its items My settings and My reports open the two screens of this row; the header of the menu names the person, the role and the organisation.",
     "actors": [
       {
         "role": "any user of the company",
@@ -1782,7 +1782,8 @@
         "route": "GET /api/v1/me/preferences",
         "code_refs": [
           "lib/letflow/routers/me.ex::GET /api/v1/me/preferences",
-          "web/src/router.tsx::me/settings -> MySettingsPage"
+          "web/src/router.tsx::me/settings -> MySettingsPage",
+          "web/src/components/layout/UserMenu.tsx"
         ],
         "result": "preferences are read"
       },
@@ -1795,7 +1796,8 @@
         "route": "PUT /api/v1/me/preferences",
         "code_refs": [
           "lib/letflow/routers/me.ex::PUT /api/v1/me/preferences",
-          "web/src/router.tsx::me/settings -> MySettingsPage"
+          "web/src/router.tsx::me/settings -> MySettingsPage",
+          "web/src/components/layout/UserMenu.tsx"
         ],
         "result": "preferences are saved"
       },
@@ -1808,7 +1810,8 @@
         "route": "POST /api/v1/me/problem-reports",
         "code_refs": [
           "lib/letflow/routers/me.ex::POST /api/v1/me/problem-reports",
-          "web/src/router.tsx::me/problem-reports -> MyProblemReportsPage"
+          "web/src/router.tsx::me/problem-reports -> MyProblemReportsPage",
+          "web/src/components/layout/UserMenu.tsx"
         ],
         "result": "a problem report is sent"
       },
@@ -1821,7 +1824,8 @@
         "route": "GET /api/v1/me/problem-reports",
         "code_refs": [
           "lib/letflow/routers/me.ex::GET /api/v1/me/problem-reports",
-          "web/src/router.tsx::me/problem-reports -> MyProblemReportsPage"
+          "web/src/router.tsx::me/problem-reports -> MyProblemReportsPage",
+          "web/src/components/layout/UserMenu.tsx"
         ],
         "result": "own reports are listed"
       }
