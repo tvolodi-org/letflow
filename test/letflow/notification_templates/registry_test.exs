@@ -1,5 +1,9 @@
 defmodule Letflow.NotificationTemplates.RegistryTest do
-  @moduledoc "REQ-563 / GH #3199: R1 the registry key set and allow-list, N1 no secret-looking name."
+  @moduledoc """
+  REQ-563 / GH #3199: R1 the registry key set and allow-list, N1 no secret-looking name.
+  REQ-815 / GH #4340: R4..R7 the six registered mail templates in the three languages of the
+  platform, the language part of the locale and the moduledoc that states the rule.
+  """
 
   use ExUnit.Case, async: true
   @moduletag :unit
@@ -8,6 +12,20 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
   alias Letflow.NotificationTemplates.Registry
 
   @deny ~w(password token secret key api credential session sec)
+
+  # REQ-815: the six registered mail templates that ship their own ru and kk texts.
+  @translated ~w(task_assigned exam_assigned asset_expiry_reminder exam_reminder password_reset_hint exam_result)
+
+  # The keys that shipped their own texts before REQ-815 (T-3027, T-4606).
+  @translated_before ~w(problem_report_handled stock_conclusion_expiry)
+
+  defp placeholders_in(text) do
+    ~r/\{([a-z_]+)\}/
+    |> Regex.scan(text)
+    |> Enum.map(fn [_whole, name] -> name end)
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
 
   test "RG1 the ten keys have the exact allow-lists" do
     assert Registry.keys() ==
@@ -126,6 +144,81 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
                  "stock_conclusion_expiry",
                  Registry.default("stock_conclusion_expiry", :body, locale)
                )
+    end
+  end
+
+  describe "REQ-815 the six registered mail templates in three languages" do
+    test "R4 every key that ships the three languages answers a ru and a kk text of its own" do
+      for key <- @translated, field <- [:subject, :body] do
+        en = Registry.default(key, field, "en")
+        ru = Registry.default(key, field, "ru")
+        kk = Registry.default(key, field, "kk")
+
+        for text <- [en, ru, kk] do
+          assert text != "", "#{key} #{field}"
+
+          checked =
+            if field == :subject,
+              do: NotificationTemplates.validate_subject(key, text),
+              else: NotificationTemplates.validate_body(key, text)
+
+          assert {:ok, _} = checked, "#{key} #{field}"
+        end
+
+        refute ru == en, "#{key} #{field}"
+        refute kk == en, "#{key} #{field}"
+        refute kk == ru, "#{key} #{field}"
+      end
+    end
+
+    test "R5 the ru and the kk text carry exactly the placeholders of the English text" do
+      for key <- @translated, field <- [:subject, :body] do
+        en = placeholders_in(Registry.default(key, field, "en"))
+        ru = placeholders_in(Registry.default(key, field, "ru"))
+        kk = placeholders_in(Registry.default(key, field, "kk"))
+
+        assert ru == en, "#{key} #{field}"
+        assert kk == en, "#{key} #{field}"
+
+        for name <- en do
+          assert name in Registry.placeholders(key), "#{key} #{field} #{name}"
+        end
+      end
+    end
+
+    test "R6 the part of the locale before the first - selects the text" do
+      for key <- Registry.keys(), field <- [:subject, :body] do
+        # a language the key does not translate answers the English text
+        for locale <- ["de", "uz", "en-GB", nil] do
+          assert Registry.default(key, field, locale) == Registry.default(key, field, "en"),
+                 "#{key} #{field} #{inspect(locale)}"
+        end
+
+        # the two-arity call is the English text
+        assert Registry.default(key, field) == Registry.default(key, field, "en")
+      end
+
+      # a key that ships a ru and a kk text answers it for the language of the locale
+      for key <- @translated ++ @translated_before, field <- [:subject, :body] do
+        assert Registry.default(key, field, "ru-KZ") == Registry.default(key, field, "ru")
+        assert Registry.default(key, field, "kk-KZ") == Registry.default(key, field, "kk")
+      end
+    end
+
+    test "R7 the moduledoc states the languages, the rule and the reader check" do
+      {:docs_v1, _, :elixir, _, %{"en" => moduledoc}, _, _} =
+        Code.fetch_docs(Letflow.NotificationTemplates.Registry)
+
+      refute moduledoc =~ "locale-independent"
+
+      assert moduledoc =~ ~r/part of the locale before the first "-"/
+
+      for language <- ~w(ru kk en) do
+        assert moduledoc =~ language
+      end
+
+      assert moduledoc =~ "MACHINE DRAFT"
+      assert moduledoc =~ "reader"
     end
   end
 end

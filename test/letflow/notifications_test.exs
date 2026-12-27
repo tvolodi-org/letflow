@@ -15,6 +15,7 @@ defmodule Letflow.NotificationsTest do
   alias Letflow.LoginDiscovery.Notifier.Noop
   alias Letflow.LoginDiscoveryNotifierDouble, as: Double
   alias Letflow.NotificationTemplates
+  alias Letflow.NotificationTemplates.Registry
   alias Letflow.Notifications
   alias Letflow.Notifications.Delivery
   alias Letflow.Repo
@@ -112,6 +113,36 @@ defmodule Letflow.NotificationsTest do
       assert {:ok, _} = assign!(fx, unassigned_task(fx), user)
       assert_receive {:deliver_message, _msg}, 2000
       assert [%{locale: "en", status: "sent", reason: nil}] = await_rows(fx.schema_name)
+    end
+
+    # REQ-815 (GH #4340): the assignment mail of a tenant whose language is Kazakh carries the
+    # Kazakh default text of the key; a tenant without a default locale carries the English one.
+    test "N20 a kk tenant gets the Kazakh default text of the assignment mail", %{fx: fx} do
+      :ok = set_settings!(fx, %{"default_locale" => "kk"})
+      user = RSG.user!(fx.schema_name)
+      task = unassigned_task(fx)
+      assert {:ok, %EngineTask{}} = assign!(fx, task, user)
+
+      expected =
+        NotificationTemplates.render(
+          "task_assigned",
+          Registry.default("task_assigned", :subject, "kk"),
+          %{"task_name" => task.node_name}
+        )
+
+      assert_receive {:deliver_message, msg}, 2000
+      assert msg.subject == expected
+      assert [%{locale: "kk", status: "sent"}] = await_rows(fx.schema_name)
+    end
+
+    test "N21 a tenant without default_locale gets the English default text", %{fx: fx} do
+      user = RSG.user!(fx.schema_name)
+      task = unassigned_task(fx)
+      assert {:ok, %EngineTask{}} = assign!(fx, task, user)
+
+      assert_receive {:deliver_message, msg}, 2000
+      assert msg.subject == "Task assigned: Review"
+      assert [%{locale: "en", status: "sent"}] = await_rows(fx.schema_name)
     end
 
     test "N4 values reach the message", %{fx: fx} do
