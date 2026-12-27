@@ -91,6 +91,9 @@ defmodule Letflow.Identity.RoleBackfill do
   transaction (`backfill_tenant/2`). If the reset or its audit fails, the seed rolls back with
   it, so the tenant is never left seeded-but-unreset: a re-run classifies it `:seeded` again and
   completes it. Nothing is recorded per tenant outside that transaction.
+
+  REQ-967: `bind_roles/2` is the same per-tenant step for ONE tenant and a NAMED list of roles
+  (a module's own backfill), where `run/1` sweeps every tenant for every seedable role.
   """
 
   import Ecto.Query
@@ -156,6 +159,59 @@ defmodule Letflow.Identity.RoleBackfill do
       |> finalize()
     end)
   end
+
+  @doc """
+  REQ-967 criteria 1 and 3: the backfill of a NAMED list of platform roles for the ONE tenant of
+  `opts[:prefix]`. One transaction: `RoleRegistry.bind_platform_roles/2` (its refusals and its
+  `role_binding.created` audit apply), and, only when a name had no binding before this call,
+  the reset of `role_claims_synced_at` of every user of that tenant, audited as
+  `role_claims_sync.reset` exactly as `run/1` does it, so the next login reads the IdP claim
+  again (a revocation in force is still withheld, GH 2558). A call that binds nothing changes no
+  row. The actor and trace id of the audit rows come from `opts[:audit_context]`.
+
+  The tenant is the prefix and nothing else (INV-1, INV-6): no tenant id is taken from a caller.
+  Returns `{:ok, %{bound: names, markers_reset: count, skipped_enforced: names}}`, `bound` being
+  the names this call bound.
+  """
+  @spec bind_roles(
+          names :: [String.t()],
+          opts :: [prefix: String.t(), audit_context: AuditContext.t()]
+        ) ::
+          {:ok,
+           %{
+             bound: [String.t()],
+             markers_reset: non_neg_integer(),
+             skipped_enforced: [String.t()]
+           }}
+          | {:error, term()}
+  def bind_roles(names, opts) when is_list(names) do
+    prefix = Keyword.fetch!(opts, :prefix)
+
+    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix) do
+      Repo.transaction(
+        fn ->
+          held = held_platform_role_names(prefix)
+
+          with {:ok, %{skipped_enforced: skipped}} <-
+                 RoleRegistry.bind_platform_roles(names, opts),
+               bound = Enum.reject(Enum.uniq(names), &(&1 in held)),
+               {:ok, reset_count} <- reset_when_bound(bound, prefix, tenant_id, opts) do
+            %{bound: bound, markers_reset: reset_count, skipped_enforced: skipped}
+          else
+            {:error, reason} -> Repo.rollback(reason)
+          end
+        end,
+        prefix: prefix
+      )
+    end
+  rescue
+    exception -> {:error, {:unexpected_exception, exception}}
+  end
+
+  defp reset_when_bound([], _schema_name, _tenant_id, _opts), do: {:ok, 0}
+
+  defp reset_when_bound(_bound, schema_name, tenant_id, opts),
+    do: reset_role_claims_sync_markers(schema_name, tenant_id, AuditContext.from_opts(opts))
 
   @doc """
   T-0934: read-only detection. For every registered tenant (or `opts[:registrations]`), the
@@ -295,7 +351,9 @@ defmodule Letflow.Identity.RoleBackfill do
       end)
 
     if missing? do
-      with {:ok, reset_count} <- reset_role_claims_sync_markers(schema_name, tenant_id) do
+      ctx = AuditContext.from_opts([])
+
+      with {:ok, reset_count} <- reset_role_claims_sync_markers(schema_name, tenant_id, ctx) do
         {:ok, %{status: :seeded, markers_reset: reset_count, skipped: skipped}}
       end
     else
@@ -322,9 +380,12 @@ defmodule Letflow.Identity.RoleBackfill do
   # GH 2572: runs inside backfill_tenant/2's transaction, not its own. An `{:error, _}` return
   # is rolled back by the caller; a raise (a non-raising audit failure is returned, a raising one
   # is not) propagates the same way. Either way the markers and the seed are unchanged.
-  @spec reset_role_claims_sync_markers(schema_name :: String.t(), tenant_id :: Ecto.UUID.t()) ::
-          {:ok, non_neg_integer()} | {:error, {:audit_failed, term()}}
-  defp reset_role_claims_sync_markers(schema_name, tenant_id) do
+  @spec reset_role_claims_sync_markers(
+          schema_name :: String.t(),
+          tenant_id :: Ecto.UUID.t(),
+          ctx :: AuditContext.t()
+        ) :: {:ok, non_neg_integer()} | {:error, {:audit_failed, term()}}
+  defp reset_role_claims_sync_markers(schema_name, tenant_id, ctx) do
     with_marker =
       from(u in User,
         where: not is_nil(u.role_claims_synced_at),
@@ -349,11 +410,11 @@ defmodule Letflow.Identity.RoleBackfill do
       |> Enum.sort()
 
     attrs = %{
-      actor_id: nil,
+      actor_id: ctx.actor_id,
       action: "role_claims_sync.reset",
       resource_type: "tenant",
       resource_id: tenant_id,
-      trace_id: AuditContext.current_trace_id(),
+      trace_id: ctx.trace_id,
       before_state: %{"users_with_marker" => with_marker, "count" => length(with_marker)},
       after_state: %{
         "reset_user_ids" => reset_ids,
