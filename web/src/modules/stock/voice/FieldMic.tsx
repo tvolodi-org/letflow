@@ -1,7 +1,7 @@
 /** T-3568 (SR-8 A10, A11): a microphone beside one field of the document form. One phrase = one code or one name.
  *  A selection is made by itself only on one exact code match; otherwise numbered large buttons (tap one or say its
  *  number). The note microphone ADDS the dictated text and never runs a command. Nothing is saved until Save. */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { Mic, Square } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -57,16 +57,27 @@ function useListen(target: VoiceTarget, onHeard: (h: Heard) => void, seedError: 
   return { phase, error, listen }
 }
 
-function MicButton({ phase, listen, testId }: { phase: Phase; listen: () => void; testId: string }) {
+/** The two halves of a microphone: the BUTTON goes into the `trailing` slot of the field (inside its box) and the
+ *  BLOCK (error, status, candidates, undo) goes under the field and draws nothing when there is nothing to say. */
+export interface MicParts { button: ReactNode; block: ReactNode }
+
+function MicButton({ phase, listen, testId, field }: { phase: Phase; listen: () => void; testId: string; field?: string }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id: `stock.voice.${id}` })
   const Icon = phase === 'listening' ? Square : Mic
-  return <Button variant="secondary" size="lg" disabled={phase === 'sending'} loading={phase === 'sending'} onClick={listen} aria-label={t(phase === 'listening' ? 'field.stop' : 'field.speak')} {...tid(testId)}><Icon className="lf-icon" aria-hidden="true" /></Button>
+  const name = phase === 'listening' ? t('field.stop') : field ? intl.formatMessage({ id: 'stock.voice.field.speakFor' }, { field }) : t('field.speak')
+  return <Button variant="secondary" size="lg" iconOnly label={name} icon={<Icon className="lf-icon" aria-hidden="true" />} disabled={phase === 'sending'} loading={phase === 'sending'} onClick={listen} {...tid(testId)} />
+}
+
+/** Alone (no render function) the button sits inside the wrapper, as before; with `children` the caller places the halves. */
+function place(children: ((mic: MicParts) => ReactNode) | undefined, testId: string, button: ReactNode, rest: ReactNode, hasRest: boolean): ReactNode {
+  if (children) return <>{children({ button, block: hasRest ? <div className="lf-field-mic lf-field-mic--block" {...tid(testId)}>{rest}</div> : null })}</>
+  return <div className="lf-field-mic" {...tid(testId)}>{button}{rest}</div>
 }
 
 /** `seed` is the starting state of the panel: only the screen harness sets it (the screenshots of states that need a real microphone). */
-interface SelectProps { target: Exclude<VoiceTarget, 'note'>; options: { value: string; label: string }[]; onPick: (id: string) => void; seed?: { msg?: string; choices?: VoiceCandidate[]; error?: string } }
-export function FieldMic({ target, options, onPick, seed }: SelectProps) {
+interface SelectProps { target: Exclude<VoiceTarget, 'note'>; /** The label of the field: names the button. */ field?: string; children?: (mic: MicParts) => ReactNode; options: { value: string; label: string }[]; onPick: (id: string) => void; seed?: { msg?: string; choices?: VoiceCandidate[]; error?: string } }
+export function FieldMic({ target, options, onPick, seed, field, children }: SelectProps) {
   const intl = useIntl()
   const t = (id: string, v?: Record<string, string>) => intl.formatMessage({ id: `stock.voice.${id}` }, v)
   const [msg, setMsg] = useState<string | null>(seed?.msg ?? null)
@@ -85,9 +96,9 @@ export function FieldMic({ target, options, onPick, seed }: SelectProps) {
     setChoices(h.candidates)
     setMsg(h.candidates.length > 0 ? null : `${t('field.heard', { text: h.transcript })} ${t('field.none')}`)
   }, seed?.error ?? null)
-  return (
-    <div className="lf-field-mic" {...tid(`field-mic-${target}`)}>
-      <MicButton phase={phase} listen={() => void listen()} testId={`field-mic-${target}-btn`} />
+  const button = <MicButton phase={phase} listen={() => void listen()} testId={`field-mic-${target}-btn`} field={field} />
+  const rest = (
+    <>
       {error && <p role="alert">{t(error)}</p>}
       {msg && <p role="status" {...tid('field-mic-msg')}>{msg}</p>}
       {choices.length > 0 && (
@@ -97,13 +108,14 @@ export function FieldMic({ target, options, onPick, seed }: SelectProps) {
           <p className="lf-hint">{t('field.longer')}</p>
         </div>
       )}
-    </div>
+    </>
   )
+  return <>{place(children, `field-mic-${target}`, button, rest, Boolean(error || msg || choices.length > 0))}</>
 }
 
-interface NoteProps { value: string; max: number; onChange: (next: string) => void; seed?: { msg?: string; added?: string[] } }
+interface NoteProps { field?: string; children?: (mic: MicParts) => ReactNode; value: string; max: number; onChange: (next: string) => void; seed?: { msg?: string; added?: string[] } }
 /** The dictated text goes after the existing text; Undo removes the last piece only while the note still ends with it. */
-export function NoteMic({ value, max, onChange, seed }: NoteProps) {
+export function NoteMic({ value, max, onChange, seed, field, children }: NoteProps) {
   const intl = useIntl()
   const t = (id: string, v?: Record<string, string | number>) => intl.formatMessage({ id: `stock.voice.${id}` }, v)
   const [msg, setMsg] = useState<string | null>(seed?.msg ?? null)
@@ -124,12 +136,13 @@ export function NoteMic({ value, max, onChange, seed }: NoteProps) {
     if (value.endsWith(last)) onChange(value.slice(0, value.length - last.length))
     setAdded(added.slice(0, -1)); setMsg(null)
   }
-  return (
-    <div className="lf-field-mic" {...tid('field-mic-note')}>
-      <MicButton phase={phase} listen={() => void listen()} testId="field-mic-note-btn" />
+  const button = <MicButton phase={phase} listen={() => void listen()} testId="field-mic-note-btn" field={field} />
+  const rest = (
+    <>
       {last !== undefined && <Button variant="secondary" size="lg" onClick={undo} {...tid('field-mic-note-undo')}>{t('note.undo')}</Button>}
       {error && <p role="alert">{t(error)}</p>}
       {msg && <p role="status" {...tid('field-mic-msg')}>{msg}</p>}
-    </div>
+    </>
   )
+  return <>{place(children, 'field-mic-note', button, rest, Boolean(last !== undefined || error || msg))}</>
 }
