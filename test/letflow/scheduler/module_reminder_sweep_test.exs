@@ -47,7 +47,11 @@ defmodule Letflow.Scheduler.ModuleReminderSweepTest do
 
   defmodule RaisingReminder do
     @moduledoc false
-    def remind(_prefix, _now), do: raise("reminder boom")
+
+    def remind(prefix, now) do
+      send(self(), {:raised, prefix, now})
+      raise "reminder boom"
+    end
   end
 
   setup do
@@ -189,7 +193,7 @@ defmodule Letflow.Scheduler.ModuleReminderSweepTest do
     # a module whose row is soft uninstalled is not asked about either
     Repo.update_all(
       from(t in TenantModule, where: t.module_id == "assets"),
-      set: [status: :uninstalled],
+      [set: [status: :uninstalled]],
       prefix: s
     )
 
@@ -201,10 +205,15 @@ defmodule Letflow.Scheduler.ModuleReminderSweepTest do
     schema: s
   } do
     other = Fx.installed_tenant!("c12-hookb").schema_name
+    now = @now
 
     resolver = fn
-      "assets" -> {:ok, {RaisingReminder, :remind}}
-      _module_id -> {:error, :not_found}
+      "assets" ->
+        {:ok, {RaisingReminder, :remind}}
+
+      other_module_id ->
+        send(self(), {:asked, other_module_id})
+        {:error, :not_found}
     end
 
     log =
@@ -213,8 +222,12 @@ defmodule Letflow.Scheduler.ModuleReminderSweepTest do
         assert :ok = ModuleReminderSweep.run(other, @now, reminder_function: resolver)
       end)
 
+    # the failure is logged, and the sweep went on: the modules after the raising one were still
+    # asked, and the next tenant was swept too
     assert log =~ "module reminder function failed"
-    assert log =~ "reminder boom"
+    assert_received {:raised, ^s, ^now}
+    assert_received {:raised, ^other, ^now}
+    assert_received {:asked, "catalog_items"}
   end
 
   test "H-5: the sweep runs at most once per hour" do

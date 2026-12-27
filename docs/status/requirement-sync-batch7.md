@@ -106,7 +106,14 @@ not name": REQ-742 to REQ-746 and REQ-753 to REQ-756).
   `Letflow.Scheduler.ModuleReminderSweep` are nowhere in the tree; the sweep
   that exists is `lib/letflow/modules/assets/reminders.ex`, wired into
   `lib/letflow/scheduler/poller.ex` directly. The reminder itself is built and
-  proved (`test/letflow/modules/assets/reminders_test.exs`).
+  proved (`test/letflow/modules/assets/reminders_test.exs`). The generic hook
+  was built after this page was read (task T-5336, 2026-12-27): the manifest
+  key `reminder_function`
+  (`lib/letflow/modules/assets/assets.ex`), the resolver
+  `Letflow.Modules.Catalog.reminder_function/1` and the per-tenant sweep
+  `Letflow.Scheduler.ModuleReminderSweep` are in the tree now, and the Poller
+  runs that sweep instead of the assets module directly; the reminder itself
+  is unchanged.
 - **REQ-755** — `pending`: merged: `aa5075030` (PR #3975); not built: two items
   of criterion 2. The row of the card list
   (`web/src/modules/assets/AssetCardsPage.tsx`) shows the inventory number,

@@ -620,6 +620,8 @@ defmodule Letflow.Modules.Catalog do
               "the module is neither the declaring module nor a module under its namespace"
             )
 
+            {:error, :not_found}
+
           not Code.ensure_loaded?(module) or not function_exported?(module, function, 2) ->
             skip_reminder_function(
               manifest.id,
@@ -627,6 +629,8 @@ defmodule Letflow.Modules.Catalog do
               function,
               "the function is not exported with arity 2"
             )
+
+            {:error, :not_found}
 
           true ->
             {:ok, {module, function}}
