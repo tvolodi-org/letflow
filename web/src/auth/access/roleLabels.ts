@@ -55,6 +55,26 @@ export const ROLE_LABELS: Record<Role, Record<UiLocale, RoleText>> = {
     ru: { name: 'Кладовщик', description: 'Складские документы, инвентаризации, остатки и движения; без администрирования.' },
     kk: { name: 'Қоймашы', description: 'Қойма құжаттары, түгендеу, қалдықтар мен қозғалыстар; әкімшілік құқықсыз.' },
   },
+  MES_OPERATOR: {
+    en: { name: 'operator', description: 'Works on the shop floor; holds no core permission, its rights are the manufacturing module grants.' },
+    ru: { name: 'оператор', description: 'Работает в цехе; не имеет прав ядра, его права задаются правами модуля производства.' },
+    kk: { name: 'оператор', description: 'Цехта жұмыс істейді; ядро рұқсаттары жоқ, құқықтары өндіріс модулінің рұқсаттарымен беріледі.' },
+  },
+  MES_SHIFT_LEAD: {
+    en: { name: 'shift lead', description: 'Leads a production shift; holds no core permission, its rights are the manufacturing module grants.' },
+    ru: { name: 'начальник смены', description: 'Руководит производственной сменой; не имеет прав ядра, его права задаются правами модуля производства.' },
+    kk: { name: 'ауысым бастығы', description: 'Өндірістік ауысымды басқарады; ядро рұқсаттары жоқ, құқықтары өндіріс модулінің рұқсаттарымен беріледі.' },
+  },
+  MES_QC_ANALYST: {
+    en: { name: 'QC analyst', description: 'Takes and records quality control samples; holds no core permission, its rights are the manufacturing module grants.' },
+    ru: { name: 'аналитик контроля качества', description: 'Отбирает пробы и записывает результаты контроля качества; не имеет прав ядра, его права задаются правами модуля производства.' },
+    kk: { name: 'сапаны бақылау талдаушысы', description: 'Сапаны бақылау сынамаларын алады және нәтижесін жазады; ядро рұқсаттары жоқ, құқықтары өндіріс модулінің рұқсаттарымен беріледі.' },
+  },
+  MES_QA_RELEASER: {
+    en: { name: 'QA releaser', description: 'Decides the release of a lot; holds no core permission, its rights are the manufacturing module grants.' },
+    ru: { name: 'ответственный за выпуск партии', description: 'Принимает решение о выпуске партии; не имеет прав ядра, его права задаются правами модуля производства.' },
+    kk: { name: 'партияны шығаруға жауапты', description: 'Партияны шығару туралы шешім қабылдайды; ядро рұқсаттары жоқ, құқықтары өндіріс модулінің рұқсаттарымен беріледі.' },
+  },
 }
 
 function builtIn(name: string): Role | null {

@@ -15,6 +15,9 @@ defmodule Letflow.Scripts.CheckRealmRolesTest do
   @demo_dir Path.expand("../../docs/runbooks/demo-realm", __DIR__)
 
   @required ~w(AGENT_RUNNER CANDIDATE PLATFORM_ADMIN PROCESS_DESIGNER PROCESS_OPERATOR STOREKEEPER TASK_WORKER TENANT_ADMIN TENANT_AUDITOR)
+  # REQ-936 part 1: the four plant roles exist in roles/0 and the platform realm; the script, the
+  # runbook and the tenant realm template learn them in the later M10 tasks (not in scope here).
+  @mes_roles ~w(MES_OPERATOR MES_QA_RELEASER MES_QC_ANALYST MES_SHIFT_LEAD)
   @template Path.expand("../../priv/keycloak/realms/bpm-default.json", __DIR__)
 
   defp run(args), do: System.cmd("python3", ["-I", "-B", @script | args], stderr_to_stdout: true)
@@ -50,7 +53,7 @@ defmodule Letflow.Scripts.CheckRealmRolesTest do
     {out, code} = run([copy])
     assert code == 1
     assert out =~ "missing realm roles: STOREKEEPER"
-    assert realm_names(@template) |> Enum.sort() == Enum.sort(@required)
+    assert realm_names(@template) |> Enum.sort() == Enum.sort(@required ++ @mes_roles)
   end
 
   test "a realm without STOREKEEPER fails and names it" do
@@ -72,7 +75,7 @@ defmodule Letflow.Scripts.CheckRealmRolesTest do
   end
 
   test "the required list is the built-in role set, and the runbook names each" do
-    builtin = Authorization.roles() |> Enum.map(&Atom.to_string/1)
+    builtin = Authorization.roles() |> Enum.map(&Atom.to_string/1) |> Kernel.--(@mes_roles)
     assert Enum.sort(@required) == Enum.sort(builtin)
 
     runbook = File.read!(@runbook)

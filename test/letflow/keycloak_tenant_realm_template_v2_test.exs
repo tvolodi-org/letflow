@@ -152,14 +152,12 @@ defmodule Letflow.KeycloakTenantRealmTemplateV2Test do
       assert Enum.sort(placeholders) == ["__REALM_ID__", "__TENANT_HOST__", "__TENANT_SLUG__"]
     end
 
-    test "V2-roles the realm roles are the closed role list minus PLATFORM_ADMIN" do
+    test "V2-roles the realm roles are v2's own frozen list (the eight names of the closed set before decision 0095)" do
       names = template() |> get_in(["roles", "realm"]) |> Enum.map(& &1["name"]) |> Enum.sort()
 
+      # v2 is frozen: roles/0 grew by four MES roles (decision 0095), v3 and later carry them.
       expected =
-        Letflow.Api.Authorization.roles()
-        |> Enum.map(&Atom.to_string/1)
-        |> Kernel.--(["PLATFORM_ADMIN"])
-        |> Enum.sort()
+        ~w(AGENT_RUNNER CANDIDATE PROCESS_DESIGNER PROCESS_OPERATOR STOREKEEPER TASK_WORKER TENANT_ADMIN TENANT_AUDITOR)
 
       assert "STOREKEEPER" in names
       assert names == expected
