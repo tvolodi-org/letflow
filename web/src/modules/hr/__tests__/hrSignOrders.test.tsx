@@ -170,7 +170,7 @@ describe('the panel of the order draws what the answer carries (REQ-950)', () =>
     const fields = await screen.findByTestId('hr-sign-order-fields')
     // a kind without lines still shows the names of its employees (criterion 1: every kind)
     expect(screen.getByTestId('hr-sign-order-employees')).toHaveTextContent('Aidar B.')
-    expect(within(fields).getByText('New unit')).toBeInTheDocument()
+    expect(within(fields).getByText('New department')).toBeInTheDocument()
     expect(within(fields).getByText('Производство')).toBeInTheDocument()
     expect(within(fields).getByText('New position')).toBeInTheDocument()
     expect(within(fields).getByText('Инженер')).toBeInTheDocument()

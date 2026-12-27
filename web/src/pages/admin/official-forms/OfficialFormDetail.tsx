@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { X } from 'lucide-react'
-import type { OfficialFormTemplateMeta, TemplateAction, TemplateLocale, TemplateRefusal } from '@/api/officialFormTemplates'
+import type { OfficialFormTemplateMeta, TemplateAction, TemplateLocale, TemplateRefusal, TemplateWarning } from '@/api/officialFormTemplates'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
@@ -48,6 +48,8 @@ export interface UploadResult {
   ok: boolean
   refusals: TemplateRefusal[] | null
   errorKey: string | null
+  /** The warnings of an accepted template: names that print blank, marks that print as typed. */
+  warnings?: TemplateWarning[]
 }
 
 interface Props {
@@ -88,6 +90,7 @@ export function OfficialFormDetail(props: Props) {
   const [uploadLocale, setUploadLocale] = useState<TemplateLocale>('default')
   const [uploading, setUploading] = useState(false)
   const [result, setResult] = useState<UploadResult | null>(null)
+  const [accepted, setAccepted] = useState<{ form: string; warnings: TemplateWarning[] } | null>(null)
   const [copyOpen, setCopyOpen] = useState(props.initialCopyOpen ?? false)
   const [copying, setCopying] = useState(false)
   const [copyError, setCopyError] = useState<string | null>(props.initialCopyError ?? null)
@@ -99,11 +102,13 @@ export function OfficialFormDetail(props: Props) {
   const submit = async (f: File) => {
     setUploading(true)
     setResult(null)
+    setAccepted(null)
     const r = await onUpload(uploadLocale, f)
     setUploading(false)
     if (r.ok) {
       setOpen(false)
       setFile(null)
+      if (r.warnings?.length) setAccepted({ form, warnings: r.warnings })
     } else {
       setResult(r)
     }
@@ -320,6 +325,23 @@ export function OfficialFormDetail(props: Props) {
         {!ownTemplate && (
           <Banner tone="info">
             <span data-testid="official-forms-platform-rendered">{t('officialForms.notice.platformRendered')}</span>
+          </Banner>
+        )}
+        {accepted?.form === form && (
+          <Banner tone="warning" title={t('officialForms.warning.lead')}>
+            <ul data-testid="official-forms-warnings">
+              {accepted.warnings.map((w, i) => (
+                <li key={i} data-testid="official-forms-warning">
+                  {t(`officialForms.warning.${w.code}`)}
+                  {w.name && (
+                    <>
+                      {' '}
+                      <span className="mono">{`{{${w.name}}}`}</span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
           </Banner>
         )}
         <FormSection title={t('officialForms.section.current')}>

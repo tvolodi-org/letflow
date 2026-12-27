@@ -193,7 +193,7 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
       const row = await upload.mutateAsync({ form, locale, file })
       toast.success(t('officialForms.toast.accepted', { n: row.version_no }))
       sel.saved({ kind: 'edit' })
-      return { ok: true, refusals: null, errorKey: null }
+      return { ok: true, refusals: null, errorKey: null, warnings: row.summary?.warnings }
     } catch (err) {
       const refusals = refusalsOf(err)
       return { ok: false, refusals, errorKey: refusals ? null : uploadErrorKey(err) }
@@ -321,6 +321,7 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
               data={[...OFFICIAL_TEMPLATE_FORMS]}
               isLoading={list.isLoading}
               getRowId={(f) => f.id}
+              rowProps={(f) => ({ 'data-testid': `official-form-row-${f.id}` })}
               selectedId={sel.selectedId}
               onRowClick={(f) => sel.select(f.id)}
               emptyMessage={t('officialForms.pick')}

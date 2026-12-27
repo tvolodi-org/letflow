@@ -79,6 +79,34 @@ defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
     assert header(conn, PrintHeaders.own_header()) == "usable"
   end
 
+  test "R7 T-5344 name.kk and name.ru of a catalogue word differ on the stock route", ctx do
+    body =
+      ctx.ma
+      |> D.body(nil, %{
+        "kind" => "write_off",
+        "reason_code" => "damaged",
+        "lines" => [
+          %{"catalog_item_id" => ctx.ma.item, "catalog_uom_id" => ctx.ma.uom, "quantity" => "1"}
+        ]
+      })
+      |> Map.delete("counterparty_id")
+
+    doc = P.issue!(ctx, body)
+
+    C.active_body!(
+      ctx.schema,
+      "z6",
+      "default",
+      "<w:tbl><w:tr><w:tc><w:p>" <>
+        Letflow.FormTemplateDocx.run("kk={{lines.reason.kk}};ru={{lines.reason.ru}}") <>
+        "</w:p></w:tc></w:tr></w:tbl>"
+    )
+
+    conn = print(ctx, doc["id"], "form=z6&format=docx&lang=ru")
+    assert conn.status == 200, conn.resp_body
+    assert docx_text(conn) =~ "kk=Зақымдалған;ru=Повреждено"
+  end
+
   test "R2 the PDF stays the platform layout", ctx do
     C.active!(ctx.schema, "z2", "ru")
     conn = print(ctx, issued(ctx)["id"], "form=z2&format=pdf&lang=ru")

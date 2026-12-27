@@ -122,7 +122,9 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
   test "AC1: the manifest declares both permissions, each named by a route policy" do
     m = Letflow.Modules.MesCore.manifest()
     assert [:MesRecipeManage, :MesRecipeRead] -- m.permissions == []
-    assert m.role_grants == %{}
+
+    # REQ-936 part 5: the plant roles hold them now (the whole table is in mes_role_matrix_test.exs).
+    assert for({r, ps} <- m.role_grants, :MesRecipeManage in ps, do: r) == [:MES_SHIFT_LEAD]
 
     assert [:MesRecipeManage, :MesRecipeRead] --
              Enum.uniq(for {_, _, p} <- m.route_policies, do: p) == []
