@@ -14,7 +14,6 @@ defmodule Letflow.Routers.NotificationTemplatesTest do
 
   alias Letflow.Audit.Entry
   alias Letflow.NotificationTemplates
-  alias Letflow.NotificationTemplates.Registry
   alias Letflow.NotificationTemplates.Template
   alias Letflow.TenantFixture
 
@@ -294,19 +293,19 @@ defmodule Letflow.Routers.NotificationTemplatesTest do
     # REQ-815 (GH #4340): the preview of a tenant that stored nothing answers the default text
     # of the language of the locale ("ru-KZ" gives the "ru" text); a stored row still wins.
     test "V8 the preview answers the default text of the language of the locale", %{t: t} do
-      for {locale, lang} <- [
-            {"ru", "ru"},
-            {"kk", "kk"},
-            {"ru-KZ", "ru"},
-            {"kk-KZ", "kk"},
-            {"de", "en"}
+      # the TEXT, not the call that produces it: on origin/main the six keys carry no
+      # translation and every locale answers the English subject, so this test is red without
+      # the change.
+      for {locale, subject} <- [
+            {"ru", "Задача назначена: Check"},
+            {"kk", "Тапсырма тағайындалды: Check"},
+            {"ru-KZ", "Задача назначена: Check"},
+            {"kk-KZ", "Тапсырма тағайындалды: Check"},
+            {"de", "Task assigned: Check"}
           ] do
-        expected =
-          NotificationTemplates.render(@key, Registry.default(@key, :subject, lang), @values)
-
         assert {200, body} = preview(t, @key, %{"locale" => locale, "values" => @values})
         assert body["source"] == "default", locale
-        assert body["subject"] == expected, locale
+        assert body["subject"] == subject, locale
       end
 
       # a stored row of the tenant still wins for its own locale
@@ -318,9 +317,7 @@ defmodule Letflow.Routers.NotificationTemplatesTest do
       # a stored "ru" row is not used for a "ru-KZ" recipient (the REQ-563 rule)
       assert {200, body} = preview(t, @key, %{"locale" => "ru-KZ", "values" => @values})
       assert body["source"] == "default"
-
-      assert body["subject"] ==
-               NotificationTemplates.render(@key, Registry.default(@key, :subject, "ru"), @values)
+      assert body["subject"] == "Задача назначена: Check"
     end
   end
 

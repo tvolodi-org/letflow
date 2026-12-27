@@ -15,7 +15,6 @@ defmodule Letflow.NotificationsTest do
   alias Letflow.LoginDiscovery.Notifier.Noop
   alias Letflow.LoginDiscoveryNotifierDouble, as: Double
   alias Letflow.NotificationTemplates
-  alias Letflow.NotificationTemplates.Registry
   alias Letflow.Notifications
   alias Letflow.Notifications.Delivery
   alias Letflow.Repo
@@ -123,15 +122,13 @@ defmodule Letflow.NotificationsTest do
       task = unassigned_task(fx)
       assert {:ok, %EngineTask{}} = assign!(fx, task, user)
 
-      expected =
-        NotificationTemplates.render(
-          "task_assigned",
-          Registry.default("task_assigned", :subject, "kk"),
-          %{"task_name" => task.node_name}
-        )
-
       assert_receive {:deliver_message, msg}, 2000
-      assert msg.subject == expected
+      # the TEXT, not the call that produces it: on origin/main the six keys carry no
+      # translation, so the tenant gets the English subject and this test is red without the
+      # change.
+      assert msg.subject == "Тапсырма тағайындалды: Review"
+      assert msg.body =~ "тапсырмасы тағайындалды"
+      refute msg.subject == "Task assigned: Review"
       assert [%{locale: "kk", status: "sent"}] = await_rows(fx.schema_name)
     end
 

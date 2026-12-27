@@ -203,6 +203,22 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
         assert Registry.default(key, field, "ru-KZ") == Registry.default(key, field, "ru")
         assert Registry.default(key, field, "kk-KZ") == Registry.default(key, field, "kk")
       end
+
+      # the rule on the TEXT, not on the call that produces it: on origin/main the six keys
+      # carry no translation, so every locale answers the English subject and these
+      # assertions are red without the change.
+      assert Registry.default("task_assigned", :subject, "ru") == "Задача назначена: {task_name}"
+      assert Registry.default("task_assigned", :subject, "kk") == "Тапсырма тағайындалды: {task_name}"
+
+      assert Registry.default("task_assigned", :subject, "ru-KZ") == "Задача назначена: {task_name}"
+
+      assert Registry.default("task_assigned", :subject, "kk-KZ") ==
+               "Тапсырма тағайындалды: {task_name}"
+
+      for locale <- ["de", "uz", "en-GB", nil] do
+        assert Registry.default("task_assigned", :subject, locale) == "Task assigned: {task_name}",
+               inspect(locale)
+      end
     end
 
     test "R7 the moduledoc states the languages, the rule and the reader check" do
