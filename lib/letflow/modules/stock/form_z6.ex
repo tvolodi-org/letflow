@@ -16,7 +16,8 @@ defmodule Letflow.Modules.Stock.FormZ6 do
   Left out of the map, so it prints blank (mapping doc `docs/assets/kz-forms-mapping.md`): the approver and the
   approval date (G4), the basis (G7), per line date of acquisition and service life (G13), price and sum (G5; a
   write-off line stores no price), every "in words" line of the back side (G10), the commission decision, the
-  scrap table rows, the commission chair and members (G14, REQ-776, not built yet) and the position of the
+  scrap table rows, the commission chair and members (G14: REQ-776 stores them on the write-off document, the
+  print does not show them yet) and the position of the
   responsible person (G4).
   """
 

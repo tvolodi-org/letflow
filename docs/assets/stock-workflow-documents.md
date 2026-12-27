@@ -56,7 +56,8 @@ Each document is two module-managed record types of the stock module (slice L4):
   (`lib/letflow/design/gh2654-decimal-exact-strings.md` D1, D3, D5).
 * Type names (proposal): `stock_receipt` / `stock_receipt_line`, `stock_issue` / `stock_issue_line`,
   `stock_transfer` / `stock_transfer_line`, `stock_handover` / `stock_handover_line`, `stock_return` /
-  `stock_return_line`, `stock_writeoff` / `stock_writeoff_line`.
+  `stock_return_line`, `stock_writeoff` / `stock_writeoff_line`, and the child type of the commission of a
+  write-off `stock_writeoff_commission_member` (REQ-776, GH #3997).
 
 ### 1.4 Header fields common to all six documents
 
@@ -231,6 +232,15 @@ Line fields: common only. Cause `return`: zero_sum_by_slot_1, reason_required fa
 Header fields (beyond 1.4): `location_id` (yes, location_node), `responsible_id` (yes, org_employee),
 `reason_code` (enum lost, damaged, used_up, other; yes), `reason_text` (string; required when `reason_code`
 is other). No price or value field.
+
+REQ-776 (GH #3997): the commission of the act of write-off (form Z-6) adds three optional header fields:
+`commission_order_number` (string; the number of the head's order), `commission_order_date` (date; the
+date of that order) and `commission_chair_id` (string; the record id of the chair, yes org_employee). When
+any of the three is given, all three are; a write-off without a commission carries none of them.
+
+The members of the commission are **not** a header field: the body key `commission_member_ids` (a list of
+employee record ids) is kept in the versioned document and stored as one row of the child type
+`stock_writeoff_commission_member` per member (`header_id`, `employee_id`, `org_unit_id`).
 
 | Cause | Sign rule | reason_required | Legs per line |
 |---|---|---|---|

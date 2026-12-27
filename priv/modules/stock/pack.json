@@ -1604,7 +1604,7 @@
     },
     {
       "definition_json": {
-        "description": "GH #3746 / REQ-715, docs/assets/stock-workflow-documents.md. The header of a stock write-off document. Same shape as the stock_receipt header without counterparty_id, supplier_document_ref and received_on. document_id is the id of the versioned document of Letflow.Documents (decision 0056) that carries the state, the gap-free number and the issued time. org_unit_id is the issuing org unit (queried; the scope column of decision 0076 R7). event_time is the time of the movement, ISO 8601 with offset, stored in UTC. location_id and responsible_id are record ids of modules locations and org (no foreign key; the module checks them at issue). Written only by module stock; after issue nothing of the header changes.",
+        "description": "GH #3746 / REQ-715, docs/assets/stock-workflow-documents.md. The header of a stock write-off document. Same shape as the stock_receipt header without counterparty_id, supplier_document_ref and received_on. document_id is the id of the versioned document of Letflow.Documents (decision 0056) that carries the state, the gap-free number and the issued time. org_unit_id is the issuing org unit (queried; the scope column of decision 0076 R7). event_time is the time of the movement, ISO 8601 with offset, stored in UTC. location_id and responsible_id are record ids of modules locations and org (no foreign key; the module checks them at issue). REQ-776 / GH #3997 adds the commission of the act of write-off (form Z-6): commission_order_number (the number of the head's order, 1..100 characters), commission_order_date (the date of that order, YYYY-MM-DD) and commission_chair_id (the record id of the chair); the members are the rows of the child type stock_writeoff_commission_member. The three keys are optional; when any of them is given all three are. Written only by module stock; after issue nothing of the header changes.",
         "display_name": "Stock write-off (header)",
         "fields": [
           {
@@ -1653,6 +1653,18 @@
           {
             "name": "reason_text",
             "type": "string"
+          },
+          {
+            "name": "commission_order_number",
+            "type": "string"
+          },
+          {
+            "name": "commission_order_date",
+            "type": "date"
+          },
+          {
+            "name": "commission_chair_id",
+            "type": "string"
           }
         ],
         "indexes": [
@@ -1667,7 +1679,7 @@
       },
       "display_name": "Stock write-off (header)",
       "entity_definition_id": "2b3e0f57-1325-e841-afe9-e906778368f2",
-      "logical_shape_version": "9d360d67740cc8dee054211092ceb233281f6af9e9d319e4b4ce26e8ffe26dac",
+      "logical_shape_version": "d468de47d0ebf8da08645811eb00d365dfce8e5f8d24296c6924f312a745ea23",
       "name": "stock_writeoff"
     },
     {
@@ -1736,6 +1748,52 @@
       "entity_definition_id": "cf6b30d6-ddc4-688a-180e-150cdd1f9280",
       "logical_shape_version": "b5cdf9b4eb93ebf68303f8facead0f119c87db2b50d8615adf0889041d9ae749",
       "name": "stock_writeoff_line"
+    },
+    {
+      "definition_json": {
+        "description": "REQ-776 / GH #3997. One member (not the chair) of the commission of a stock write-off. header_id is the record_id of the stock_writeoff header (not the document id); the foreign_keys entry fk_stock_writeoff_commission_member_header_id promotes it to a uuid column with ON DELETE RESTRICT (inert on the soft-delete path). org_unit_id is the header's value copied by the module (queried; the scope column of decision 0076 R7). employee_id is the record id of an org employee (no foreign key; the module checks the employee is active at issue). Written only by module stock; after issue nothing of a member row changes.",
+        "display_name": "Stock write-off commission member",
+        "fields": [
+          {
+            "name": "header_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "org_unit_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "header_id",
+            "name": "fk_stock_writeoff_commission_member_header_id",
+            "references_entity": "stock_writeoff"
+          }
+        ],
+        "indexes": [
+          {
+            "fields": [
+              "header_id"
+            ],
+            "name": "idx_stock_writeoff_commission_member_header_id"
+          }
+        ],
+        "name": "stock_writeoff_commission_member"
+      },
+      "display_name": "Stock write-off commission member",
+      "entity_definition_id": "abb4e583-0a16-815c-1837-06b9c0514813",
+      "logical_shape_version": "5825d252b0674f0406a8860df4bb6fa3d9d7d13042cade37962a47658dd086b1",
+      "name": "stock_writeoff_commission_member"
     },
     {
       "definition_json": {
