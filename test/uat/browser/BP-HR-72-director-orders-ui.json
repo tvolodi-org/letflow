@@ -268,11 +268,13 @@
     {
       "id": "U13",
       "actor": "director",
-      "says": "Open the approved order: the fields its print carries, and nothing of the card of the employee.",
+      "says": "Open the approved order: the fields its print carries, and nothing of the card of the employee. The names of the employees and the lines of the order are there too: the amount of the line of the run and the short name of the employee of the line (it begins with the surname the card of the run carries).",
       "ui": [
         { "open": "/admin/hr/orders/${approved_id}" },
         { "expect_visible": "Основание" },
         { "expect_visible": "Причина" },
+        { "expect_visible": "1500.50" },
+        { "expect_visible": "Уат-HR72-${run_id}" },
         { "expect_not_text": "Утвердить" },
         { "expect_not_text": "Новый приказ" }
       ],

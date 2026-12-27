@@ -357,7 +357,22 @@ const signOneRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/orders-for-signature/') && method === 'GET',
   reply: () => ({
     status: 200,
-    body: { id: 'o-1', kind: 'bonus', state: 'approved', title: 'Quarterly bonus', number: 'HR-2026-03-К', order_date: '2026-12-01', basis: 'Plan of the quarter' },
+    body: {
+      id: 'o-1',
+      kind: 'bonus',
+      state: 'approved',
+      title: 'Quarterly bonus',
+      number: 'HR-2026-03-К',
+      order_date: '2026-12-01',
+      basis: 'Plan of the quarter',
+      // REQ-950: the answer of the sign-read route carries the names of the employees as ONE
+      // string and the lines of the order as rows.
+      employees: 'Aidar B., Saule K.',
+      lines: [
+        { no: '1', employee: 'Aidar B.', amount: '1500.50' },
+        { no: '2', employee: 'Saule K.', amount: '2500.00' },
+      ],
+    },
   }),
 }
 const signEmptyRoute: FixtureRoute = {

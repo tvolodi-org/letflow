@@ -6,7 +6,15 @@
  *  filter "Waiting for signature" is ON, and the order opens in the detail pane with the printed fields the
  *  server returns and NOTHING else of the card. The one action is Print (`POST .../print`: the state of the
  *  order stays). No create, edit, approve, execute, close, cancel or delete control renders at all.
- *  A refusal of the server is the 404 of a record that does not exist: the ordinary not-found state. */
+ *  A refusal of the server is the 404 of a record that does not exist: the ordinary not-found state.
+ *
+ *  REQ-950 (T-5329): the panel draws what the answer of the sign-read route carries — the names of the
+ *  employees (the server sends them as ONE string), the lines of the order (a table under the fields: the
+ *  number of the line, the short name of the employee and the amount), the days of a weekend work (a table
+ *  of the date and the hours of every day) and EVERY key of the kind of the order the answer carries (the
+ *  transfer, the cancellation, the weekend work, the overtime, the business trip, the dismissal and the
+ *  hiring). A key the answer does not carry is not drawn, and an order of a kind without lines shows no
+ *  table of lines at all. */
 import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -58,12 +66,119 @@ const FIELDS = [
   'signer_position',
 ]
 
+/** The fields of the KIND of the order (REQ-950, T-5329): every key the print of that kind builds
+ *  (`lib/letflow/modules/hr/order_print.ex::data/3`), group by group. The answer carries the keys
+ *  of the kind of the order it is, so a key the answer does not carry is not drawn.
+ *
+ *  The two keys the answer carries as ROWS are not here: the lines of the order and the days of a
+ *  weekend work are tables under the fields. */
+const KIND_FIELDS = [
+  // the hiring order
+  'salary_words',
+  'acquaintance',
+  // the dismissal order
+  'contract_number',
+  'contract_date',
+  'compensation_days',
+  'compensation_days_words',
+  'compensation_amount',
+  'compensation_amount_words',
+  'basis_date',
+  'basis_number',
+  // the cancelling order
+  'cancels_number',
+  'cancels_date',
+  // the weekend work
+  'consent',
+  'pay_note',
+  // the overtime order
+  'work_date',
+  'work_hours',
+  'pay_multiplier',
+  // the business trip
+  'destination',
+  'purpose',
+  'trip_from',
+  'trip_to',
+  'trip_days',
+  'daily_rate',
+  'expense_lines',
+  // the transfer order
+  'new_unit',
+  'new_position',
+  'from_date',
+]
+
 const printLang = (): PrintLang => (getUiLocale() === 'kk' ? 'kk' : 'ru')
 
 function scalar(v: unknown): string | null {
   if (typeof v === 'string') return v === '' ? null : v
   if (typeof v === 'number') return String(v)
   return null
+}
+
+/** The names of the employees of the order: the server sends them as ONE string (the short names
+ *  joined with a comma, `lib/letflow/modules/hr/order_print.ex::data/3`), so the panel draws that
+ *  string as it is. A list of names is joined the same way. */
+function employeeNames(value: unknown): string | null {
+  if (typeof value === 'string') return value === '' ? null : value
+  if (Array.isArray(value)) {
+    const names = value.map(scalar).filter((name): name is string => name != null)
+    return names.length > 0 ? names.join(', ') : null
+  }
+  return null
+}
+
+/** One row of the lines of the order: the number of the line, the short name of the employee of
+ *  the line and the amount of the line, as the server sends them. */
+interface SignLine {
+  no: string
+  employee: string
+  amount: string
+}
+
+/** The lines of the order (a bonus order): the answer carries them as a list of rows. */
+function signLines(value: unknown): SignLine[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((row, index) => {
+    if (typeof row !== 'object' || row === null) return []
+    const line = row as Record<string, unknown>
+    return [
+      {
+        no: text(line.no, String(index + 1)),
+        employee: text(line.employee, ''),
+        amount: text(line.amount, ''),
+      },
+    ]
+  })
+}
+
+/** One row of the days of a weekend work: the number of the day, the date and the hours. */
+interface SignDay {
+  no: string
+  date: string
+  hours: string
+}
+
+/** The days of a weekend work: the answer carries them as a list of rows. */
+function signDays(value: unknown): SignDay[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((row, index) => {
+    if (typeof row !== 'object' || row === null) return []
+    const day = row as Record<string, unknown>
+    return [
+      {
+        no: text(day.no, String(index + 1)),
+        date: text(day.date, ''),
+        hours: text(day.hours, ''),
+      },
+    ]
+  })
+}
+
+/** A text of the answer, or the fallback when the answer holds none. */
+function text(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value !== '' ? value : fallback
 }
 
 function SignOrderPanel({ id }: { id: string }) {
@@ -81,6 +196,22 @@ function SignOrderPanel({ id }: { id: string }) {
   const status = (order.error as { status?: number } | null | undefined)?.status
   // Every refusal of the server is the plain 404 of a record that does not exist.
   const notFound = order.isError && (status === 404 || status === 403 || status === 401)
+  // The names of the employees (the server sends them as one string), the lines of the order and
+  // the days of a weekend work (the answer carries them as rows).
+  const names = loaded ? employeeNames(loaded.employees) : null
+  const lines = loaded ? signLines(loaded.lines) : []
+  const days = loaded ? signDays(loaded.dates) : []
+
+  const field = (key: string) => {
+    const value = loaded ? scalar(loaded[key]) : null
+    if (value == null) return null
+    return (
+      <Fragment key={key}>
+        <dt>{t(`hr.sign.field.${key}`)}</dt>
+        <dd>{value}</dd>
+      </Fragment>
+    )
+  }
 
   return (
     <>
@@ -118,30 +249,91 @@ function SignOrderPanel({ id }: { id: string }) {
         {order.isError && !notFound && <Banner tone="danger">{t('hr.order.loadError')}</Banner>}
         {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
         {loaded && (
-          <dl className="lf-dl" data-testid="hr-sign-order-fields">
-            {typeof loaded.title === 'string' && loaded.title !== '' && (
-              <>
-                <dt>{t('hr.sign.field.title')}</dt>
-                <dd>{loaded.title}</dd>
-              </>
+          <>
+            <dl className="lf-dl" data-testid="hr-sign-order-fields">
+              {typeof loaded.title === 'string' && loaded.title !== '' && (
+                <>
+                  <dt>{t('hr.sign.field.title')}</dt>
+                  <dd>{loaded.title}</dd>
+                </>
+              )}
+              {FIELDS.map((key) => field(key))}
+              {names !== null && (
+                <>
+                  <dt>{t('hr.sign.field.employees')}</dt>
+                  <dd data-testid="hr-sign-order-employees">{names}</dd>
+                </>
+              )}
+              {KIND_FIELDS.map((key) => field(key))}
+            </dl>
+            {days.length > 0 && (
+              <section className="lf-card" aria-labelledby="hr-sign-order-days-title" data-testid="hr-sign-order-days">
+                <div className="lf-card__head">
+                  <h3 className="lf-card__title" id="hr-sign-order-days-title">
+                    {t('hr.sign.field.dates')}
+                  </h3>
+                </div>
+                <div className="lf-card__body">
+                  <DataTable
+                    data={days}
+                    getRowId={(row) => row.no}
+                    emptyMessage={t('hr.sign.field.dates_empty')}
+                    columns={[
+                      {
+                        key: 'no',
+                        label: '',
+                        mono: true,
+                        // the number of a day is the position of the row in this table: it carries
+                        // no word of its own
+                        hideStackLabel: true,
+                        render: (row) => row.no,
+                      },
+                      { key: 'date', label: t('hr.sign.field.date'), mono: true, render: (row) => row.date },
+                      { key: 'hours', label: t('hr.sign.field.hours'), mono: true, render: (row) => row.hours },
+                    ]}
+                  />
+                </div>
+              </section>
             )}
-            {FIELDS.map((key) => {
-              const value = scalar(loaded[key])
-              if (value == null) return null
-              return (
-                <Fragment key={key}>
-                  <dt>{t(`hr.sign.field.${key}`)}</dt>
-                  <dd>{value}</dd>
-                </Fragment>
-              )
-            })}
-            {Array.isArray(loaded.employees) && loaded.employees.some((e) => scalar(e) != null) && (
-              <>
-                <dt>{t('hr.sign.field.employees')}</dt>
-                <dd>{(loaded.employees as unknown[]).map(scalar).filter(Boolean).join(', ')}</dd>
-              </>
+            {lines.length > 0 && (
+              <section className="lf-card" aria-labelledby="hr-sign-order-lines-title" data-testid="hr-sign-order-lines">
+                <div className="lf-card__head">
+                  <h3 className="lf-card__title" id="hr-sign-order-lines-title">
+                    {t('hr.sign.field.lines')}
+                  </h3>
+                </div>
+                <div className="lf-card__body">
+                  <DataTable
+                    data={lines}
+                    getRowId={(row) => row.no}
+                    emptyMessage={t('hr.sign.field.lines_empty')}
+                    columns={[
+                      {
+                        key: 'no',
+                        label: '',
+                        mono: true,
+                        // the number of a line is the position of the row in this table: it carries
+                        // no word of its own
+                        hideStackLabel: true,
+                        render: (row) => row.no,
+                      },
+                      {
+                        key: 'employee',
+                        label: t('hr.sign.field.line_employee'),
+                        render: (row) => row.employee,
+                      },
+                      {
+                        key: 'amount',
+                        label: t('hr.sign.field.line_amount'),
+                        mono: true,
+                        render: (row) => row.amount,
+                      },
+                    ]}
+                  />
+                </div>
+              </section>
             )}
-          </dl>
+          </>
         )}
       </QueryStateBoundary>
     </>
