@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** T-1804 P6/P7 — the stock document form says so when a picker list was cut at the cap, and stays quiet otherwise.
- *  REQ-959 — the three empty pickers of the stock document form (the org unit, the place, the responsible) say
+ *  REQ-959 — the three empty pickers of the stock document form (the department, the place, the responsible) say
  *  what is missing, why the document needs it and link to the screen that creates it; the link is drawn only for
  *  a person who may create the record, and the text never changes with the role. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -73,9 +73,9 @@ describe('REQ-959 the empty pickers of the stock document form', () => {
     renderStock(NEW, withWriters)
     const states = await screen.findAllByTestId('select-empty-state')
     expect(states).toHaveLength(3)
-    expect(states[0]).toHaveTextContent('There is no active org unit to choose.')
-    expect(states[0]).toHaveTextContent('A stock document names the org unit it moves in.')
-    expect(within(states[0]).getByRole('link', { name: 'Create an org unit' })).toHaveAttribute('href', '/admin/org/units')
+    expect(states[0]).toHaveTextContent('There is no active department to choose.')
+    expect(states[0]).toHaveTextContent('A stock document names the department it moves in.')
+    expect(within(states[0]).getByRole('link', { name: 'Create a department' })).toHaveAttribute('href', '/admin/org/units')
     expect(states[1]).toHaveTextContent('There is no active place to choose.')
     expect(states[1]).toHaveTextContent('A stock document names the place the goods move in.')
     expect(within(states[1]).getByRole('link', { name: 'Create a place' })).toHaveAttribute('href', '/admin/locations')
@@ -107,14 +107,14 @@ describe('REQ-959 the empty pickers of the stock document form', () => {
     renderStock(`${NEW}?kind=transfer`, withWriters)
     const states = await screen.findAllByTestId('select-empty-state')
     expect(states.length).toBeGreaterThan(0)
-    expect(states[0]).toHaveTextContent('There is no active org unit to choose.')
-    expect(within(states[0]).getByRole('link', { name: 'Create an org unit' })).toHaveAttribute('href', '/admin/org/units')
+    expect(states[0]).toHaveTextContent('There is no active department to choose.')
+    expect(within(states[0]).getByRole('link', { name: 'Create a department' })).toHaveAttribute('href', '/admin/org/units')
   })
 
   it('the words of the three pickers are the ones of the requirement in en, ru and kk', () => {
-    expect(stockMessages.en['stock.doc.default.noOrgUnit']).toBe('There is no active org unit to choose.')
-    expect(stockMessages.en['stock.doc.picker.orgUnitReason']).toBe('A stock document names the org unit it moves in.')
-    expect(stockMessages.en['stock.doc.picker.createOrgUnit']).toBe('Create an org unit')
+    expect(stockMessages.en['stock.doc.default.noOrgUnit']).toBe('There is no active department to choose.')
+    expect(stockMessages.en['stock.doc.picker.orgUnitReason']).toBe('A stock document names the department it moves in.')
+    expect(stockMessages.en['stock.doc.picker.createOrgUnit']).toBe('Create a department')
     expect(stockMessages.en['stock.doc.picker.noPlace']).toBe('There is no active place to choose.')
     expect(stockMessages.en['stock.doc.picker.noPlaceReason']).toBe('A stock document names the place the goods move in.')
     expect(stockMessages.en['stock.doc.picker.createPlace']).toBe('Create a place')

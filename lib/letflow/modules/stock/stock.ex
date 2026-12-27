@@ -476,7 +476,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.31.0",
+    version: "0.32.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
@@ -491,13 +491,23 @@ defmodule Letflow.Modules.Stock do
         :StockCountRecord,
         :StockQuickCount,
         :StockWithdraw
-      ]
+      ],
+      # REQ-936 part 4, D-290: the MES roles. The operator posts (every stock write StockPost guards, accepted by D-290);
+      # the shift lead, QC analyst and QA releaser read the ledger and the trace.
+      MES_OPERATOR: [:StockPost],
+      MES_SHIFT_LEAD: [:StockRead],
+      MES_QC_ANALYST: [:StockRead],
+      MES_QA_RELEASER: [:StockRead]
     },
     # Decision 0055 D7 amendment: the signed widenings of a baseline role, T-2239 / D-161 and, in this
     # version, T-3459 / D-224 (the storekeeper, who prepares the requests, withdraws their own).
     grants_widening: [
       {:STOREKEEPER, :StockQuickCount, "0.22.0", "D-161"},
-      {:STOREKEEPER, :StockWithdraw, "0.25.0", "D-224"}
+      {:STOREKEEPER, :StockWithdraw, "0.25.0", "D-224"},
+      {:MES_OPERATOR, :StockPost, "0.32.0", "D-290"},
+      {:MES_SHIFT_LEAD, :StockRead, "0.32.0", "D-290"},
+      {:MES_QC_ANALYST, :StockRead, "0.32.0", "D-290"},
+      {:MES_QA_RELEASER, :StockRead, "0.32.0", "D-290"}
     ],
     required_roles: [],
     settings_schema: %{

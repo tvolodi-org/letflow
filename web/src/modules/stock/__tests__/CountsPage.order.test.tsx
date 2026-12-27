@@ -39,14 +39,14 @@ function controlOf(form: HTMLElement, label: string): HTMLElement {
 }
 
 describe('O1 list', () => {
-  it('shows number, org unit, kind, planned start and status', async () => {
+  it('shows number, department, kind, planned start and status', async () => {
     fakeCounts(clientMock)
     renderCounts(LIST)
     const row = (await screen.findByText('CNT-0001')).closest('tr')!
     for (const text of ['Nov 10, 2026 09:00', 'Draft']) {
       await waitFor(() => expect(within(row).getByText(text)).toBeInTheDocument())
     }
-    // the org unit and the kind share the muted second line of the Number cell (R7, wide list); the chair is in the detail
+    // the department and the kind share the muted second line of the Number cell (R7, wide list); the chair is in the detail
     await waitFor(() => expect(row).toHaveTextContent('Main store · Full'))
   })
 })
@@ -71,7 +71,7 @@ describe('O3 create', () => {
     await userEvent.click(await screen.findByTestId('count-new'))
     const form = await screen.findByTestId('count-order-form')
     await waitFor(() => expect(within(form).getByRole('option', { name: 'Main store' })).toBeInTheDocument())
-    await userEvent.selectOptions(within(form).getByLabelText('Org unit'), 'u1')
+    await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
     await userEvent.selectOptions(within(form).getByLabelText('Kind'), 'selective')
     setDateTime(form, 'Planned start', '2026-11-10', '09:00')
     setDateTime(form, 'Planned end', '2026-11-11', '18:30')
@@ -91,7 +91,7 @@ describe('O3 create', () => {
     renderCounts(LIST)
     await userEvent.click(await screen.findByTestId('count-new'))
     await userEvent.click(await screen.findByTestId('count-save'))
-    expect(await screen.findByText('Fill in the org unit, times, chair and at least one location root.')).toBeInTheDocument()
+    expect(await screen.findByText('Fill in the department, times, chair and at least one location root.')).toBeInTheDocument()
     expect(writes(clientMock)).toEqual([])
   })
 })
@@ -185,7 +185,7 @@ async function openForm() {
   return form
 }
 async function fill(form: HTMLElement, skip: string[] = [], start = { date: '2026-11-10', time: '09:00' }) {
-  if (!skip.includes('org_unit_id')) await userEvent.selectOptions(within(form).getByLabelText('Org unit'), 'u1')
+  if (!skip.includes('org_unit_id')) await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
   if (!skip.includes('planned_start')) setDateTime(form, 'Planned start', start.date, start.time)
   if (!skip.includes('planned_end')) setDateTime(form, 'Planned end', '2026-11-11', '18:30')
   if (!skip.includes('chair_employee_id')) await userEvent.selectOptions(within(form).getByLabelText('Chair of the commission'), 'e1')
@@ -203,13 +203,13 @@ describe('O9 owner case (T-1382)', () => {
       org_unit_id: 'u1', kind: 'full', planned_start: '2026-11-10T09:00:00+05:00', planned_end: '2026-11-11T18:30:00+05:00',
       chair_employee_id: 'e1', member_employee_ids: ['e2'], location_ids: ['l1'], note: null, freeze_locations: false,
     }])
-    expect(screen.queryByText(/Fill in the org unit/)).toBeNull()
+    expect(screen.queryByText(/Fill in the department/)).toBeNull()
   })
 })
 
 describe('O10 each missing field is named', () => {
   it.each([
-    ['org_unit_id', 'Org unit', 'This field is required: choose an org unit.'],
+    ['org_unit_id', 'Department', 'This field is required: choose a department.'],
     ['planned_start', 'Planned start', 'Enter a valid planned start (date and time).'],
     ['planned_end', 'Planned end', 'Enter a valid planned end (date and time).'],
     ['chair_employee_id', 'Chair of the commission', 'Choose the chair of the commission.'],
@@ -306,9 +306,9 @@ describe('O12 error clears when fixed', () => {
     const form = await openForm()
     await fill(form, ['org_unit_id'])
     await userEvent.click(screen.getByTestId('count-save'))
-    await within(form).findByText('This field is required: choose an org unit.')
-    await userEvent.selectOptions(within(form).getByLabelText('Org unit'), 'u1')
-    expect(within(form).queryByText('This field is required: choose an org unit.')).toBeNull()
+    await within(form).findByText('This field is required: choose a department.')
+    await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
+    expect(within(form).queryByText('This field is required: choose a department.')).toBeNull()
     await userEvent.click(screen.getByTestId('count-save'))
     await waitFor(() => expect(writes(clientMock)).toHaveLength(1))
   })

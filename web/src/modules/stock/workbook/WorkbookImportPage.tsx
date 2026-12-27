@@ -70,7 +70,7 @@ function WorkbookImportInner({ harness }: { harness?: WorkbookImportHarnessProps
   const [orgUnitId, setOrgUnitId] = useState(harness?.orgUnitId ?? '')
   const [file, setFile] = useState<File | null>(null)
 
-  // The org unit and file at the time of the last successful check (tracks whether the form matches the check).
+  // The department and file at the time of the last successful check (tracks whether the form matches the check).
   const [checkedOrgUnitId, setCheckedOrgUnitId] = useState('')
   const [checkedFile, setCheckedFile] = useState<File | null>(null)
 

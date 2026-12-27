@@ -345,6 +345,10 @@ defmodule Letflow.Modules.Assets do
       "additionalProperties" => false
     },
     route_policies: [],
+    # REQ-754 criterion 2: the generic reminder hook. The platform calls this function
+    # `function(prefix, now)` for every tenant the module is installed and active in; the
+    # module keeps its own flag and install check inside it.
+    reminder_function: {Letflow.Modules.Assets.Reminders, :sweep},
     manages_entity_types: [
       "assets_card",
       "assets_commission",

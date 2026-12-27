@@ -84,7 +84,7 @@ const en: Topics = {
   },
   longLists: {
     title: 'Help: long lists and the "showing the first" notice',
-    purpose: 'Screens with many records (asset cards, codes, items, locations, org units, stock documents) load them in parts. When a list is longer than the screen loads, a notice says how many records are shown.',
+    purpose: 'Screens with many records (asset cards, codes, items, locations, departments, stock documents) load them in parts. When a list is longer than the screen loads, a notice says how many records are shown.',
     tasks: [
       'Press "Load more" under the list to bring the next part, until the record you need appears.',
       'Narrow the list with the filters, or type more of the number or name in the search, instead of scrolling a long list.',
@@ -93,7 +93,7 @@ const en: Topics = {
     refusals: [
       { title: 'A notice says "Showing the first ..."', body: 'The list is longer than what is shown. Nothing is lost: use "Load more", the filters or the search to reach the other records.' },
       { title: 'A record is not in the picker', body: 'A picker holds up to 10 000 records of a kind. When a list is longer, the screen says so and the rest cannot be chosen there. If there is no notice, ask the administrator whether you may see the record.' },
-      { title: 'The search finds fewer records than I expect', body: 'You see only the org units you may access, and a search shows its first matches only. Type more of the number or name to narrow it.' },
+      { title: 'The search finds fewer records than I expect', body: 'You see only the departments you may access, and a search shows its first matches only. Type more of the number or name to narrow it.' },
     ],
   },
 }

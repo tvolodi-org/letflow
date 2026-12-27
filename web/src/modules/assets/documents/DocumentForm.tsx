@@ -3,7 +3,7 @@
  *  Checks before sending mirror the server so the user is told early; the server stays the authority and its refusals
  *  are shown next to the named field or line, else in a banner. The lines are the LE1/LE2 editor (AssetLinesEditor).
  *  Assumptions (owner may change at GATE B): event time is entered in the tenant time zone (Asia/Almaty until the tenant
- *  setting exists); pickers list active records, first 200; the org unit of a saved draft cannot change (the server
+ *  setting exists); pickers list active records, first 200; the department of a saved draft cannot change (the server
  *  refuses it on replace). */
 import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -80,7 +80,7 @@ export function DocumentForm({ kind = 'commission', doc, onDone, onCancel, title
   const employees = usePickerOptions('org_employee')
   const cards = usePickerOptions('assets_card')
   const patch = (p: Partial<FormState>) => setForm((f) => ({ ...f, ...p }))
-  // Hand over: the To org unit and location start as the From ones until To is touched.
+  // Hand over: the To department and location start as the From ones until To is touched.
   const toTouched = useRef(edit)
   // T-1528: the signed-in user's linked employee is proposed as the From responsible (never the To side), once, until
   // the user touches the field.

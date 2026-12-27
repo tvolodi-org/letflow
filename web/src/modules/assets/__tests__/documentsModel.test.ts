@@ -117,7 +117,7 @@ describe('O-R1 opening reasons', () => {
 })
 
 describe('O-K2 opening sides and reverse', () => {
-  it('sidesOf an opening has the org unit and no place or people; Reverse stays open for it', () => {
+  it('sidesOf an opening has the department and no place or people; Reverse stays open for it', () => {
     const doc = { id: 'd', kind: 'opening', state: 'posted', number: 'AOP-1', event_time: null, org_unit_id: 'u', lines: [] } as AssetDocument
     expect(sidesOf(doc).from).toEqual({ orgUnitId: 'u', locationId: null, responsibleId: null, userId: null })
     expect(actionsFor('posted', can('AssetsReverse'), 'opening').reverse).toBe(true)
@@ -126,7 +126,7 @@ describe('O-K2 opening sides and reverse', () => {
 })
 
 describe('T-2008 not_linked text', () => {
-  it('says the location is not linked to the org unit and what to do, in en, ru and kk; never "person"', () => {
+  it('says the location is not linked to the department and what to do, in en, ru and kk; never "person"', () => {
     const id = documentErrorMessageId({ status: 422, details: { reason: 'not_linked', line_no: 1, field: 'location_id' } })
     expect(id).toBe('assets.doc.error.not_linked')
     const en = assetsMessages.en[id] as string

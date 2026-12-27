@@ -86,16 +86,16 @@ describe('org harness screens', () => {
       .getAllByTestId('select-empty-state')
       .map((e) => e.textContent ?? '')
       .join(' ')
-    expect(texts).toContain('An employee belongs to an org unit.')
+    expect(texts).toContain('An employee belongs to a department.')
     expect(texts).toContain('There is no user to link.')
-    // no org unit is chosen: the position picker says nothing about the positions of a unit
-    expect(texts).not.toContain('There is no position in this org unit yet.')
+    // no department is chosen: the position picker says nothing about the positions of a unit
+    expect(texts).not.toContain('There is no position in this department yet.')
   })
 
-  it('the employee form with a chosen org unit says what is missing in the position picker', async () => {
+  it('the employee form with a chosen department says what is missing in the position picker', async () => {
     renderHarness('org-employees-empty-position')
     const empty = await screen.findByTestId('select-empty-state')
-    expect(empty.textContent).toContain('There is no position in this org unit yet.')
+    expect(empty.textContent).toContain('There is no position in this department yet.')
     expect(empty.textContent).toContain('A position is optional.')
     expect(empty.querySelector('a')?.getAttribute('href')).toBe('/admin/org/positions')
   })

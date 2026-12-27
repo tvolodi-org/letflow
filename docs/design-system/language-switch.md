@@ -68,7 +68,7 @@ The ru and kk words below are a machine draft. Routes without a word keep the en
 | `/admin/codes` | Codes | Коды | Кодтар |
 | `/admin/org/legal-entities` | Legal companies | Юридические лица | Заңды тұлғалар |
 | `/admin/org/sites` | Sites | Площадки | Алаңдар |
-| `/admin/org/units` | Org units | Подразделения | Бөлімшелер |
+| `/admin/org/units` | Departments | Подразделения | Бөлімшелер |
 | `/admin/org/positions` | Positions | Должности | Лауазымдар |
 | `/admin/locations` | Locations | Места хранения | Орындар |
 | `/admin/locations/links` | Location links | Связи мест | Орын байланыстары |
