@@ -146,16 +146,16 @@ defmodule Letflow.Modules.Assets.PostRoutesTest do
           ["STOREKEEPER"]
         ] do
       token = S.token(ctx, :a, roles, sub: "r-#{hd(roles)}")
-      conn = post(token, id)
-      assert conn.status in [403, 404], "post #{inspect(roles)}: #{conn.status} #{conn.resp_body}"
-      assert cancel(token, id).status in [403, 404], "cancel #{inspect(roles)}"
+      assert D.status!(post(token, id), 403)["title"] == "Forbidden", "post #{inspect(roles)}"
+      assert D.status!(cancel(token, id), 403)["title"] == "Forbidden", "cancel #{inspect(roles)}"
     end
 
     grant_overlay!(ctx, ["AssetsRead", "AssetsPost"])
     sk = S.token(ctx, :a, ["STOREKEEPER"], sub: "sk-overlay")
-    assert cancel(sk, id).status in [403, 404]
-    assert post(sk, id).status != 403
-    assert D.get!(ctx, id)["state"] == "issued"
+    assert D.status!(cancel(sk, id), 403)["title"] == "Forbidden"
+    assert D.pending_task(ctx, id, "post") == nil
+    assert post(sk, id) |> D.status!(200) |> Map.fetch!("state") == "issued"
+    assert D.pending_task(ctx, id, "post") != nil
   end
 
   test "PR-7 tenant B gets 404 on A's document and A is unchanged", ctx do

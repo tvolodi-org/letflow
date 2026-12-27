@@ -791,7 +791,7 @@ the code that holds it; paths are cited without line numbers.
    (the org unit is checked at issue); `asset_card_id` of a line is derived on read from the asset entry; the stored
    field stays empty; `posting_check` needs `StockRead` (else `null`) and detects a forged `posting` variable as
    `mismatch`. `POST /documents/:id/reverse` of a posted change of kind answers 409 `posting_inconsistent` (the pair
-   reversal is part 3B); there is no cancel or retry route. A change of kind issued on QA under assets 0.8.0 has no
+   reversal is part 3B). `POST /documents/:id/post` (`AssetsPost`) restarts the posting of an issued document whose start was lost (409 `posting_pending`, `document_posted`, `document_cancelled`, `document_not_issued`) and `POST /documents/:id/cancel` (`AssetsReverse`, never grantable) cancels a reversed document or an issued one with no posting (409 `document_posted`, `posting_pending`); neither writes a ledger row. A change of kind issued on QA under assets 0.8.0 has no
    instance and the next issue answers 409 `definition_not_active` until the module is reinstalled: redraft it.
    Module `assets` needs `catalog_items` and `stock` installed. Two issued documents with the same inventory
    number are not told apart until the card is created (the unique constraint settles it).
