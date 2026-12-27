@@ -632,7 +632,7 @@ edition (8.1) and its signers are read from the Kazakh text.
 
 The commission of a stock write-off (З-6 / Қ-6) is no longer a gap: REQ-776 built it on the write-off
 document (the order of the head, its date, the chair and the members; 8.3). The print of Z-6 does not
-show the commission yet (section 7.1), so the form itself is still incomplete.
+show the commission yet (section 7.2), so the form itself is still incomplete.
 
 Not registered, with the reason: the IIN (8.2: covered by the existing `bin` and `tax_id`); the head, accountant
 and cashier lines (8.3: outside decision (c), blank lines by hand); VAT on ДА-1 (8.4: no inter-organisation sale in
