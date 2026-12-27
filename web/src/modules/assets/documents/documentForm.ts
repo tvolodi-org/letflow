@@ -2,7 +2,7 @@
  *  a save (they mirror the server so the user is told early; the server stays the authority), the request body for
  *  create (POST) and replace (PUT: the whole header and the whole line list), and where a refusal is shown.
  *  A side holds the four values of a kind's place and people; commission and write off use `from` only, change shares
- *  the org unit and location of `from`, hand over has two full sides (`Kinds.sides/2`). */
+ *  the department and location of `from`, hand over has two full sides (`Kinds.sides/2`). */
 import { ASSETS_TIME_ZONE } from '../register/registerModel'
 import type { AssetDocument } from './assetDocuments.api'
 import {
@@ -161,7 +161,7 @@ export function validateForm(f: FormState, cardOf?: (id: string) => LineCard | u
   const errors: Record<string, string> = {}
   const required = 'assets.doc.error.field_required'
   if (f.kind === 'opening') {
-    // Header: org unit, optional note and external pair. No event time: the posting time is the event time (0083 D1).
+    // Header: department, optional note and external pair. No event time: the posting time is the event time (0083 D1).
     if (f.from.orgUnitId === '') errors['side.from.orgUnitId'] = required
     if (f.note.length > TEXT_MAX) errors['header.note'] = 'assets.doc.error.textTooLong'
     if (f.opLines.length < 1 || f.opLines.length > MAX_LINES) errors['lines'] = 'assets.doc.error.lines_count'
@@ -169,7 +169,7 @@ export function validateForm(f: FormState, cardOf?: (id: string) => LineCard | u
   }
   if (zonedLocalToIso(f.eventTime) === null) errors['header.eventTime'] = 'assets.doc.error.eventTimeRequired'
   if (f.kind === 'kind_change') {
-    // Header: org unit, event time, optional reason text and note; the people and places are per line.
+    // Header: department, event time, optional reason text and note; the people and places are per line.
     if (f.from.orgUnitId === '') errors['side.from.orgUnitId'] = required
     if (f.reasonText.length > TEXT_MAX) errors['header.reasonText'] = 'assets.doc.error.textTooLong'
     if (f.note.length > TEXT_MAX) errors['header.note'] = 'assets.doc.error.textTooLong'

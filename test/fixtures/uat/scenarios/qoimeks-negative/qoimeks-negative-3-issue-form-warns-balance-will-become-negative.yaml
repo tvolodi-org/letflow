@@ -5,9 +5,9 @@
 #   web/src/modules/stock/documents/documentsMessages.ts (texts: en "The balance will become negative", ru "Остаток станет отрицательным", kk "Қалдық теріс болады"; kinds Issue / Расход, Receipt / Приход);
 #   web/src/modules/stock/documents/negativeBalance.ts (kinds that warn: issue, write off, transfer, hand over, return; the lowering side only;
 #     the warning compares the line against the on-hand balance of the exact key: item, location, org unit, responsible, lot and the item's base unit; a missing row counts as 0; an empty responsible or lot is a real filter that means "none");
-#   web/src/modules/stock/documents/documentsModel.ts validateForm (an issue header requires org unit, location and responsible); web/src/modules/stock/documents/DocumentForm.tsx (header pickers "Org unit", "Location", "Responsible"; "New document", "Back to the list", "Save draft");
+#   web/src/modules/stock/documents/documentsModel.ts validateForm (an issue header requires org unit, location and responsible); web/src/modules/stock/documents/DocumentForm.tsx (header pickers "Department", "Location", "Responsible"; "New document", "Back to the list", "Save draft");
 #   web/src/modules/stock/documents/DocumentsWorkspace.tsx (the form is rendered with a fresh state per kind: switching the kind of a started document throws the typed data away, so each kind in this walk gets its own new document);
-#   web/src/modules/stock/register/BalancesPage.tsx (a balance row shows the columns Item, Location, Org unit, Responsible, Lot, Unit, Quantity).
+#   web/src/modules/stock/register/BalancesPage.tsx (a balance row shows the columns Item, Location, Department, Responsible, Lot, Unit, Quantity).
 # The warning is not an error: Save stays available. The scenario never saves, so it creates no record and needs no cleanup. Each form is left with "Back to the list" and the browser asks nothing.
 # Fix of #4699: steps 5 to 7 of version 1 switched the kind of one started form; as the kind switch resets the form, those steps read an empty form. The Receipt is now filled on its own fresh document, and the Issue is re-entered on a fresh document before the language and phone reads.
 # Fix of #4700: steps 1 to 2 of version 1 pinned only item, place and quantity, so a different responsible, lot or unit than the Balances row made the warning compare against a balance of 0. Step 1 now notes org unit, responsible, lot and unit from the chosen row, and step 2 copies all of them.
@@ -45,7 +45,7 @@ preconditions:
   - description: At least one item has a positive balance on the Balances screen.
     check: system_seeded
     detail: >
-      Take the first positive row seen whose Responsible is filled; if none exists, report BLOCKED. Note from that one row the item, the place (the Location column), the org unit (the Org unit column),
+      Take the first positive row seen whose Responsible is filled; if none exists, report BLOCKED. Note from that one row the item, the place (the Location column), the org unit (the Department column),
       the responsible (the Responsible column), the lot (the Lot column; prefer a row whose Lot reads empty, and note "none" when it does), the unit (the Unit column) and the
       quantity, called Q. The warning compares the line against the balance of exactly this item, place, org unit, responsible, lot and unit; the lot and the responsible of the
       form must be the noted ones, otherwise the balance read is 0 and EO-001 fails falsely.
@@ -75,7 +75,7 @@ steps:
     actor: storekeeper
     action: >
       The storekeeper opens Stock documents, presses "New document", chooses the kind Issue, fills the header with the noted place (the Location field), the noted org unit
-      (the Org unit field) and the noted responsible (the Responsible field), and adds one line with the noted item and a quantity of Q plus 1; when a lot was noted, the lot
+      (the Department field) and the noted responsible (the Responsible field), and adds one line with the noted item and a quantity of Q plus 1; when a lot was noted, the lot
       is picked on the line; when "none" was noted, the lot stays empty. The unit of the line is the item's base unit, taken by the form itself.
     via: ui
   - step: 3

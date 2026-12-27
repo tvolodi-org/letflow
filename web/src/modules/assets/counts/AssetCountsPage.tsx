@@ -73,7 +73,7 @@ function CountsInner() {
     {
       key: 'number',
       label: t('assets.count.col.number'),
-      // The org unit, the kinds and the planned start ride on muted lines under the number, so the list is two columns.
+      // The department, the kinds and the planned start ride on muted lines under the number, so the list is two columns.
       render: (r) => (
         <>
           <span className="mono">{r.number ?? dash}</span>

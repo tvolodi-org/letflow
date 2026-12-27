@@ -1,5 +1,5 @@
 /** DocumentView — T-1334 / C14. One asset document in the panel beside the list (header card and lines card on the
- *  platform document form): number, event time, the org unit, location and people of the kind's sides, the reason of a
+ *  platform document form): number, event time, the department, location and people of the kind's sides, the reason of a
  *  write off, the posting group, the lines (asset and quantity) and the banners (posting mismatch, waiting for the post
  *  task). Read-only; the actions are `DocumentActions`. A draft has an Edit action that swaps the view for the draft form
  *  (T-1469). Escape closes the document (not while a dialog is open, and not while the form is open). */
@@ -157,7 +157,7 @@ export function DocumentView({ id, onBack, cardIds }: { id: string; onBack: () =
     targetKind: (l) => (l.target_kind ? t(`assets.doc.kc.target.${l.target_kind}`) : dash),
     inventoryNumber: (l) => l.inventory_number || dash,
     assetName: (l) => l.asset_name || dash,
-    // A blank asset org unit was defaulted to the header unit by the server.
+    // A blank asset department was defaulted to the header unit by the server.
     assetOrgUnit: (l) => ref('org_unit', l.asset_org_unit_id ?? doc.org_unit_id),
     assetLocation: (l) => ref('location_node', l.asset_location_id),
     materialResponsible: (l) => ref('org_employee', l.material_responsible_id),

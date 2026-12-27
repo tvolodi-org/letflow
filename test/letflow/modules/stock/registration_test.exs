@@ -59,7 +59,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "stock"
-    assert m.version == "0.31.0"
+    assert m.version == "0.32.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
     assert m.pack == "modules/stock/pack.json"
 
@@ -127,7 +127,11 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
                :StockCountRecord,
                :StockQuickCount,
                :StockWithdraw
-             ]
+             ],
+             MES_OPERATOR: [:StockPost],
+             MES_SHIFT_LEAD: [:StockRead],
+             MES_QC_ANALYST: [:StockRead],
+             MES_QA_RELEASER: [:StockRead]
            }
 
     assert m.scope_declarations == %{

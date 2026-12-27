@@ -409,7 +409,7 @@ defmodule Letflow.Modules.CatalogItems.LotTest do
   end
 
   describe "criterion 8: no permission, route or grant" do
-    test "L-17: the lot routes are behind the two lot permissions and the manifest grants no role" do
+    test "L-17: the lot routes are behind the two lot permissions and the manifest grants one role" do
       manifest = CatalogItems.manifest()
 
       permissions = Letflow.Modules.Catalog.permissions_of(manifest)
@@ -427,7 +427,8 @@ defmodule Letflow.Modules.CatalogItems.LotTest do
                {"POST", "/lots/:id/retire", :CatalogLotsWrite}
              ]
 
-      assert manifest.role_grants == %{}
+      # REQ-936 part 4 (D-290): the one grant is CatalogLotQuality to the QA releaser
+      assert manifest.role_grants == %{MES_QA_RELEASER: [:CatalogLotQuality]}
     end
   end
 

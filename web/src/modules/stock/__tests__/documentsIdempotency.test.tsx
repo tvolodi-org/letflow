@@ -61,7 +61,7 @@ async function fillAndSave() {
   await form().findByRole('option', { name: 'Main store' })
   fireEvent.change(form().getByLabelText('Event time, date'), { target: { value: '2026-11-04' } })
   fireEvent.change(form().getByLabelText('Event time, time'), { target: { value: '10:00' } })
-  pick('Org unit', 'u1')
+  pick('Department', 'u1')
   pick('Location', 'l1')
   pick('Responsible', 'e1')
   const row = await addFirstLine()

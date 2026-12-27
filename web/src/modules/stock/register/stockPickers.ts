@@ -1,5 +1,5 @@
 /** stockPickers — GH 3767 / REQ-724. Options of a filter picker: active records of a master type (all pages up to the shared cap).
- *  T-3577 (owner D-233): also the org unit, location and responsible a user last saved on a stock document, kept in this
+ *  T-3577 (owner D-233): also the department, location and responsible a user last saved on a stock document, kept in this
  *  browser (one key per tenant and user) and proposed again; without storage nothing is remembered. */
 import { useQueries } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'

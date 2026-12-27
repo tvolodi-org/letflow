@@ -13,10 +13,10 @@ const commonKk: HelpCommonText = { link: 'Анықтама', close: 'Жабу', 
 const en: Topics = {
   cards: {
     title: 'Help: asset cards',
-    purpose: 'One card per asset: its inventory number, kind, org unit and acquisition facts. Cards are the list that documents refer to.',
+    purpose: 'One card per asset: its inventory number, kind, department and acquisition facts. Cards are the list that documents refer to.',
     tasks: [
       'Press "New asset card", fill the inventory number, name and kind, and save.',
-      'Pick a card in the list to see it, change its facts or its org unit, and save.',
+      'Pick a card in the list to see it, change its facts or its department, and save.',
       'Retire a card that is no longer used; turn on "Show retired" to see retired cards again.',
     ],
     refusals: [
@@ -43,12 +43,12 @@ const en: Topics = {
     title: 'Help: asset balances',
     purpose: 'The current state of the assets: who holds each one, where it is and its value as the register shows it. Information only; nothing is changed here.',
     tasks: [
-      'Use the filters to find an asset by card, kind, org unit or holder.',
+      'Use the filters to find an asset by card, kind, department or holder.',
       'Pick a row to see the details of that balance.',
       'Remove a filter chip, or press "Clear filters", to see all balances again.',
     ],
     refusals: [
-      { title: 'A balance you expect is missing', body: 'You see only the org units you have access to. Ask the administrator if you need another unit.' },
+      { title: 'A balance you expect is missing', body: 'You see only the departments you have access to. Ask the administrator if you need another department.' },
       { title: 'The data could not be loaded', body: 'Press "Retry". If it keeps failing, tell the administrator.' },
       { title: 'A number looks different from a document', body: 'Balances count only issued documents. A draft or a reversed document does not change them.' },
     ],
@@ -62,7 +62,7 @@ const en: Topics = {
       'Remove a filter chip, or press "Clear filters", to see the whole journal.',
     ],
     refusals: [
-      { title: 'A movement you expect is missing', body: 'You see only the rows of org units you have access to. Ask the administrator if you need another unit.' },
+      { title: 'A movement you expect is missing', body: 'You see only the rows of departments you have access to. Ask the administrator if you need another department.' },
       { title: 'A reversed document shows two rows', body: 'A reversal is a new entry that cancels the first one. Both stay in the journal.' },
       { title: 'The data could not be loaded', body: 'Press "Retry". If it keeps failing, tell the administrator.' },
     ],

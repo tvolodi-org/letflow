@@ -1,5 +1,5 @@
 /** OrgScreen — GH 3609 / REQ-669, style S1, migrated to ListDetail by T-1890 (slice 4). The frame of the three
- *  org-structure screens (legal companies, sites, org units): PageHeader, then ListDetail kind=tree with the list
+ *  org-structure screens (legal companies, sites, departments): PageHeader, then ListDetail kind=tree with the list
  *  or tree on the left and the record in the detail panel on the right (skill rule 2a: viewing and editing one
  *  record is never a modal). Owns the page states: loading skeleton, load error with retry, empty with an action.
  *  The panel has a close button and closes on Escape. Everything is built from the shared components; this file

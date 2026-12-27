@@ -160,7 +160,7 @@ describe('My Tasks, stock flows (GATE B R3)', () => {
     expect(screen.getByTestId('task-filter-count-group')).toHaveTextContent('2')
   })
 
-  it('T2 a row shows document, org unit and location as code - title, issuer, age and lines; no uuid', async () => {
+  it('T2 a row shows document, department and location as code - title, issuer, age and lines; no uuid', async () => {
     const { container } = renderPage()
     await waitFor(() => expect(screen.getAllByTestId('task-instance-id')[0]).toHaveTextContent(/ISS-2026-000\d - Issue/))
     await waitFor(() => expect(container.textContent).toContain('WH-1 - Warehouse team'))

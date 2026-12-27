@@ -1,7 +1,7 @@
 /** KindChangeLinesEditor — T-1336 / C16. The change of kind document's adapter of LFLinesEditor (the same editor the
  *  other asset documents and the stock forms use): each line is one stock position that leaves the stock register
  *  (item, unit, lot, quantity, location, responsible) and the asset that enters the asset register (kind, inventory
- *  number, name, org unit, location, holder, user). Picking an item sets its base unit and clears the lot. There is no
+ *  number, name, department, location, holder, user). Picking an item sets its base unit and clears the lot. There is no
  *  price column: the value of the card is an open owner question. The assets module does not import modules/stock, so
  *  the few cells are small copies of the stock ones. */
 import { useMemo } from 'react'

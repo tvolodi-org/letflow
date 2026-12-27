@@ -73,7 +73,7 @@ describe('S2 line by line sends the same body as the grid', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and close' }))
     expect(screen.getByTestId('line-saved-row')).toBeInTheDocument()
     // header fields come from the form; the lines part of the body is what is compared
-    const orgUnit = within(screen.getByTestId('document-form')).getByLabelText('Org unit')
+    const orgUnit = within(screen.getByTestId('document-form')).getByLabelText('Department')
     await within(orgUnit).findByRole('option', { name: 'Main store' })
     fireEvent.change(orgUnit, { target: { value: 'u1' } })
     fireEvent.change(within(screen.getByTestId('document-form')).getByLabelText('Location'), { target: { value: 'l1' } })
