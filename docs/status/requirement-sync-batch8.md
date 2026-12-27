@@ -34,10 +34,12 @@ REQ-761, REQ-776, REQ-777, REQ-778, REQ-780, REQ-783, REQ-822 and REQ-921.
   the nightly): the first and the third touch no path this page names, and the
   second touches `docs/requirements.yaml` — the file this change edits — in the
   entry of REQ-815 alone, which leaves the nine entries of this batch
-  byte-identical and the counts below unchanged. Every claim below was
-  therefore re-read and re-verified again at `608e177ae`, the tip the branch
-  carries at the end of the round: `git rev-list --count HEAD..origin/main` =
-  0 at that moment.
+  byte-identical and the counts below unchanged. It merged the trunk once
+  more, at `origin/main` = `1693a9a2b` (the mobile count screens read the item,
+  location and unit names), which touches only `apps/mobile/` — a tree this
+  page names nowhere. Every claim below was therefore re-read and re-verified
+  again at `1693a9a2b`, the tip the branch carries at the end of the round:
+  `git rev-list --count HEAD..origin/main` = 0 at that moment.
 - Entries touched: 1 (REQ-783). Eight were read line by line and left
   unchanged (REQ-760, REQ-761, REQ-776, REQ-777, REQ-778, REQ-780, REQ-822,
   REQ-921); no other entry was touched, and no `cancelled` or `blocked` entry
@@ -228,7 +230,8 @@ read the tree after the edit, and the results are quoted here:
 - `mix letflow.check_requirements_registration` — exit 0:
   "897 entries = 897 registered + 0 deferred + 0 neither + 0 unclassified".
 - `mix letflow.check_deferral_staleness` — exit 0: "0 deferred of 897 entries;
-  0 stale"; stage S7 reads "338 done, 35 in_progress, 53 pending" after the flip.
+  0 stale"; stage S7 reads "18 cancelled, 338 done, 35 in_progress, 53 pending"
+  after the flip.
 - `mix letflow.check_req_id_collision` — exit 0: "OK -- no REQ-NNN id collision
   with origin/main".
 - `python3 -I -B scripts/bp/bp_doc.py --root . --check all` — exit 0:
@@ -239,12 +242,18 @@ read the tree after the edit, and the results are quoted here:
 - `TEAM_STEP=citations python3 -B "$TEAM_ROOT/project/scripts/citations_check.py"`
   — exit 0: "the citations of 1 markdown page(s) of the branch hold against the
   tree the branch ships with".
+- `TEAM_STEP=citations python3 -B "$TEAM_ROOT/project/scripts/fact_copies_check.py"`
+  — exit 0: "OK: 2 changed file(s); no removed name is still stated elsewhere,
+  every copy of a fact the change moved states the new answer and every new
+  counts() key reaches a reader".
 - `bash "$TEAM_ROOT/project/scripts/lf.sh" lint` — exit 0: "lf.sh lint: PASS";
-  its scenario-drift phase reads "OK (9 changed token(s) from the diff, 38 token(s)
+  its scenario-drift phase reads "OK (9 changed token(s) from the diff, 39 token(s)
   of the diff were already at the base and are not changed ones, 0 scenario file(s)
-  name one, all touched or none)".
+  name one, all touched or none; scanned test/fixtures/uat/scenarios,
+  test/uat/processes, test/uat/chains, test/uat/fixtures)".
 - `bash "$TEAM_ROOT/project/scripts/lf.sh" test
-  test/docs/requirement_status_invariants_test.exs` — exit 0: "lf.sh test: PASS".
+  test/docs/requirement_status_invariants_test.exs` — exit 0: "lf.sh test: PASS";
+  the run reports "Result: 25 passed".
 
 The change touches no product code, no test file and no scenario file, so no
 backend test file of the product belongs to it; the one test file that reads the
@@ -281,12 +290,12 @@ is left unchanged keeps the comment that states what is missing.
 
 ## What the reviewer can check
 
-- Every path the table names was read on the tree of `origin/main` = `608e177ae`
-  (the tip the branch carries at the end of the round). The tree moved six
+- Every path the table names was read on the tree of `origin/main` = `1693a9a2b`
+  (the tip the branch carries at the end of the round). The tree moved seven
   times under the task — `ac6281d2c` → `e4025820a` → `30c546b7d` →
-  `23e865bf9` → `5e891b1c2` → `1a0be3486` → `608e177ae` — and none of those
-  merges changed a path this page names, with two exceptions that change
-  nothing below: `30c546b7d` touched
+  `23e865bf9` → `5e891b1c2` → `1a0be3486` → `608e177ae` → `1693a9a2b` — and none
+  of those merges changed a path this page names, with two exceptions that
+  change nothing below: `30c546b7d` touched
   `priv/permission_matrix/modules/assets.golden`, whose assets rows the four new
   MES roles leave unchanged, and `1a0be3486` touched `docs/requirements.yaml`,
   the file this change edits, in the entry of REQ-815 alone (the nine entries of
