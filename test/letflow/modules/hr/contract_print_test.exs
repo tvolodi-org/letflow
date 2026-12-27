@@ -1268,7 +1268,8 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
   end
 
   @tag :tmp_dir
-  test "T-5344: a date of the hiring application is Kazakh under .kk and Russian under .ru", ctx do
+  test "T-5344: a date of the hiring application is Kazakh under .kk and Russian under .ru",
+       ctx do
     %{a: a, o: o, tmp_dir: tmp} = ctx
     org = org!(a.schema_name)
     signer!(ctx, org)
