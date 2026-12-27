@@ -121,6 +121,9 @@ that print an employee); the labour contract also offers `probation_months`, `pr
 `renewal_start_date` and `renewal_end_date`, the last three derived from the dates of a fixed-term contract (nothing is
 stored). An empty value prints empty. No permission changes: the employee values are filled only on a print whose caller
 reads the card (`HrAccess`); the director's print of an order waiting for signature (`HrOrdersSignRead`) leaves them blank.
+In the standard labour contract the first renewal period fills clause 6.3.1 only (`renewal_range`; the
+`prolongation_range` slots of 6.3.2 and 6.3.3 name later periods and stay blank) and `term_length` of clause 6.1 is filled
+for a whole number of years, in Russian only when the number agrees with the fixed word of the clause.
 
 ### D4. Sanitizer: one parse, a re-written package, allow-list only
 

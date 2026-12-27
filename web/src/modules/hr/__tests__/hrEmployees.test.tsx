@@ -619,6 +619,24 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(body).toMatchObject({ personal_email: 'other@example.test', bank_name: 'Invented Bank', bank_account: '' })
   })
 
+  it('T-5357: trims the personal e-mail and says a wrong shape under the field', async () => {
+    fakeServer({ card: CARD })
+    clientMock.patch.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    fireEvent.click(await screen.findByTestId('hr-employee-card-edit'))
+    const field = await screen.findByLabelText('Personal e-mail')
+
+    fireEvent.change(field, { target: { value: 'person@' } })
+    fireEvent.blur(field)
+    expect(screen.getByText('Enter an e-mail address like name@example.com.')).toBeInTheDocument()
+
+    fireEvent.change(field, { target: { value: '  person@example.test ' } })
+    expect(screen.queryByText('Enter an e-mail address like name@example.com.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(1))
+    expect(clientMock.patch.mock.calls[0][1]).toMatchObject({ personal_email: 'person@example.test' })
+  })
+
   it('keeps a dismissed card read-only', async () => {
     fakeServer({ card: { ...CARD, status: 'dismissed' } })
     renderPage('/admin/hr/employees/card-1')

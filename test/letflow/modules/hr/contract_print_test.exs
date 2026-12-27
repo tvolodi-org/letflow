@@ -852,12 +852,12 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     for clause <- term_clauses, do: assert(text =~ clause, clause)
     for clause <- probation_clauses, do: assert(text =~ clause, clause)
 
-    # the length of the term and the range of a prolongation: the platform holds neither of them
-    # (growing the register row with them is NOT part of REQ-960), so the value slot prints
+    # this row carries no end date, so no term and no renewal can be derived: the value slot prints
     # BLANK -- nothing is invented -- and the name of the placeholder is never printed
     assert text =~ ~r/сроком на\s+год и вступает в силу/
     refute text =~ "term_length"
     assert text =~ ~r/то есть на срок с\s+\./
+    refute text =~ "renewal_range"
     refute text =~ "prolongation_range"
 
     # an OPEN-ENDED row: none of the clauses that state a term prints
@@ -1397,6 +1397,73 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert ["3", "3"] = facts["probation_months"]
     assert [words_kk, words_ru] = facts["probation_months_words"]
     assert words_kk =~ "үш" and words_ru =~ "три"
+  end
+
+  test "T-5357: the standard contract prints the requisites, the term and the first renewal",
+       ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    company_facts!(a.schema_name, org)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org, @employee_facts)
+
+    contract!(ctx, card, org, %{
+      "kind" => "fixed_term",
+      "start_date" => "2026-03-15",
+      "end_date" => "2027-03-14"
+    })
+
+    ru = print(ctx, card, o)
+    assert ru.status == 200, ru.resp_body
+    text = docx_text(ru.resp_body)
+
+    assert text =~ "Юридический адрес: #{@company_facts["legal_address"]}"
+    assert text =~ "Расчетный счет, банк и БИК: KZCOMPANY000000000, Company Bank"
+    assert text =~ "office@example.test"
+    assert text =~ "person@example.test"
+    assert text =~ "KZPERSON0000000000, Person Bank"
+    assert text =~ "заключается сроком на 1 год и вступает в силу 15 марта 2026 года."
+    assert text =~ "то есть на срок с 15 марта 2027 года по 14 марта 2028 года."
+    # the later periods are not the first renewal: 6.3.2 and 6.3.3 keep their slots blank
+    assert text =~ "истечения срока действия Договора , если"
+    assert text =~ "на срок с ."
+    assert text =~ "При истечении срока Договора , если"
+    assert [_, _] = String.split(text, "15 марта 2027 года")
+
+    kk = print(ctx, card, o, %{"lang" => "kk"})
+    assert kk.status == 200, kk.resp_body
+    kk_text = docx_text(kk.resp_body)
+
+    assert kk_text =~ "1 жыл мерзімге жасалады"
+    assert kk_text =~ "яғни 2027 жылғы 15 наурыз – 2028 жылғы 14 наурыз ұзартылды"
+    assert [_, _] = String.split(kk_text, "2027 жылғы 15 наурыз")
+    assert kk_text =~ "KZCOMPANY000000000, Company Bank"
+    assert kk_text =~ "KZPERSON0000000000, Person Bank"
+  end
+
+  test "T-5357: clause 6.1 states a number only where the year word agrees; one requisite of two prints alone",
+       ctx do
+    %{a: a} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org, %{"bank_name" => "Person Bank"})
+
+    %{row: row} =
+      contract!(ctx, card, org, %{
+        "kind" => "fixed_term",
+        "start_date" => "2026-03-15",
+        "end_date" => "2028-03-14"
+      })
+
+    {:ok, _form, ru} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    {:ok, _form, kk} = CardPrint.data("hr_contract", a.schema_name, card, "kk")
+    # "2 год" is not Russian
+    assert {ru["term_length"], kk["term_length"]} == {"", "2"}
+    assert ru["employee_bank"] == "Person Bank"
+
+    rewrite!(a.schema_name, @register, row, %{"end_date" => "2026-09-14"})
+    {:ok, _form, half} = CardPrint.data("hr_contract", a.schema_name, card, "kk")
+    assert half["term_length"] == ""
   end
 
   @tag :tmp_dir

@@ -60,9 +60,12 @@ defmodule Letflow.Modules.Hr.CardPrint do
   where the contract is concluded is the optional `conclusion_place` of the register row and prints
   blank when the row names none. The citizenship and the registration and residence addresses are the
   card's, and so are the personal e-mail and the bank of the employee. The legal address, the bank and
-  the contact e-mail are the company record's (T-5357). The term in words and the automatic renewal
-  (`prolongation_range`, the same term after the last day, clause 6.3.1) are derived from the dates of
-  a fixed-term row. A fact the platform does not hold prints blank: nothing is invented.
+  the contact e-mail are the company record's (T-5357). The term (clause 6.1, `term_length`, whole
+  years only and in Russian only when the number agrees with "год"), the term in words (a template
+  name) and the automatic renewal (`renewal_range`, the same term after the last day, clause 6.3.1)
+  are derived from the dates of a fixed-term row. The `prolongation_range` slots of clauses 6.3.2 and
+  6.3.3 name later periods and stay blank. A fact the platform does not hold prints blank: nothing is
+  invented.
 
   The FILLED print of the PERSONAL SHEET is the card itself (the personal sheet is not a
   document with a state: it is the employee card filled step by step, `docs/bp/hr/entities.md`
@@ -443,11 +446,15 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "employer_email" => text(company["contact_email"]),
       "employee_email" => text(card["personal_email"]),
       "employee_bank" => requisites(card["bank_account"], card["bank_name"]),
-      # The term in words and the automatic renewal, derived from the dates of a fixed-term row.
+      # The term and the automatic renewal, derived from the dates of a fixed-term row. The
+      # renewal period fills clause 6.3.1 only: the slots of 6.3.2 and 6.3.3 name LATER periods,
+      # which no date of the row states, so they stay blank.
+      "term_length" => term.length,
       "term_words" => term.words,
       "renewal_start_date" => term.renewal_start,
       "renewal_end_date" => term.renewal_end,
-      "prolongation_range" => term.range,
+      "renewal_range" => term.range,
+      "prolongation_range" => "",
       "employer" => text(signer["name"]),
       "employer_position" => text(signer["title"]),
       # The clauses that state a TERM are printed only for a fixed-term row, and the clauses that
@@ -467,8 +474,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
     do: [text(account), text(bank)] |> Enum.reject(&(&1 == "")) |> Enum.join(", ")
 
   # The term of a fixed-term row, in the words of the print language. `range` fills the clause
-  # "... на срок с {{prolongation_range}}" ("X по Y"; the Kazakh clause takes the two dates with a
-  # dash). An open-ended contract, or one without two dates, has no term: nothing is printed.
+  # 6.3.1 "... на срок с {{renewal_range}}" ("X по Y"; the Kazakh clause takes the two dates with a
+  # dash). `length` fills the clause 6.1 "сроком на {{term_length}} год". An open-ended contract, or one without two dates, has no term: nothing is printed.
   defp contract_term(%{"kind" => "fixed_term"} = terms, lang) do
     case PrintValues.term(terms["start_date"], terms["end_date"], lang) do
       {:ok, term} ->
@@ -476,7 +483,13 @@ defmodule Letflow.Modules.Hr.CardPrint do
         to = date_words(term.renewal_end, lang)
         join = if lang == "kk", do: " – ", else: " по "
 
-        %{words: term.words, renewal_start: from, renewal_end: to, range: from <> join <> to}
+        %{
+          length: term_length(term.years, lang),
+          words: term.words,
+          renewal_start: from,
+          renewal_end: to,
+          range: from <> join <> to
+        }
 
       :none ->
         no_term()
@@ -485,7 +498,17 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   defp contract_term(_terms, _lang), do: no_term()
 
-  defp no_term, do: %{words: "", renewal_start: "", renewal_end: "", range: ""}
+  defp no_term, do: %{length: "", words: "", renewal_start: "", renewal_end: "", range: ""}
+
+  # The number of the clause 6.1, whose unit word is fixed: "жыл" agrees with every number, "год"
+  # only with a number that ends in 1 (not 11). Any other term (parts of a year, or 2 years in
+  # Russian) prints the slot blank rather than a broken sentence.
+  defp term_length(nil, _lang), do: ""
+  defp term_length(years, "kk"), do: Integer.to_string(years)
+
+  defp term_length(years, _lang) do
+    if rem(years, 10) == 1 and rem(years, 100) != 11, do: Integer.to_string(years), else: ""
+  end
 
   # The clauses that state a term are printed only for a fixed-term row. A card without a
   # register row has no contract that carries a term, so it prints the blank form.

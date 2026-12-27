@@ -254,10 +254,18 @@ defmodule Letflow.Modules.Hr.PrintValues do
   @doc """
   The term of a contract DERIVED from its first and last day (both included): the length in words
   (`ru` or `kk`) and the first and last day of the automatic renewal, which follows the last day
-  and lasts the same term (clause 6.3.1 of the contract). `:none` without two dates in order.
+  and lasts the same term (clause 6.3.1 of the contract). `years` is the length in years when the
+  term is a whole number of years, else `nil`. `:none` without two dates in order.
   """
   @spec term(term(), term(), String.t()) ::
-          {:ok, %{words: String.t(), renewal_start: String.t(), renewal_end: String.t()}} | :none
+          {:ok,
+           %{
+             words: String.t(),
+             years: pos_integer() | nil,
+             renewal_start: String.t(),
+             renewal_end: String.t()
+           }}
+          | :none
   def term(start_date, end_date, lang) do
     with {:ok, first} <- iso(start_date),
          {:ok, last} <- iso(end_date),
@@ -270,6 +278,7 @@ defmodule Letflow.Modules.Hr.PrintValues do
       {:ok,
        %{
          words: term_words(div(months, 12), rem(months, 12), days, lang),
+         years: whole_years(months, days),
          renewal_start: Date.to_iso8601(next),
          renewal_end: Date.to_iso8601(renewal_end)
        }}
@@ -277,6 +286,9 @@ defmodule Letflow.Modules.Hr.PrintValues do
       _ -> :none
     end
   end
+
+  defp whole_years(months, 0) when months > 0 and rem(months, 12) == 0, do: div(months, 12)
+  defp whole_years(_months, _days), do: nil
 
   defp iso(value) when is_binary(value), do: Date.from_iso8601(value)
   defp iso(_), do: :error
