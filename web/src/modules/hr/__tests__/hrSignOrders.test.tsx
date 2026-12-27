@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** T-4699 (BP-HR-72): the director reads and prints the orders waiting for signature in the EXISTING order
- *  register, read-only. The orders of the fixtures are invented (D-261). */
+ *  register, read-only. The panel under test is `web/src/modules/hr/HrSignOrders.tsx` (the route objects
+ *  of `../hrRoutes` mount it). The orders of the fixtures are invented (D-261). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
