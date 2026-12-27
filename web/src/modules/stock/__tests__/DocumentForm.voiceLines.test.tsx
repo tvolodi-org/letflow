@@ -29,6 +29,7 @@ function Host({ start }: { start?: FormState }) {
   return <IntlProvider locale="ru" messages={voiceRu}><VoicePanel kind="receipt" form={form} onForm={setForm} catalog={catalog} /></IntlProvider>
 }
 const send = async () => {
+  if (!screen.queryByTestId('voice-typed')) fireEvent.click(screen.getByTestId('voice-options'))
   fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'добавь позицию краска-0364 15 штук' } })
   fireEvent.click(screen.getByTestId('voice-typed-send'))
   await act(async () => {})
