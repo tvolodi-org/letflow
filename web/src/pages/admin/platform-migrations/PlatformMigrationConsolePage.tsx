@@ -26,6 +26,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { formatDateTime } from '@/i18n/format'
+import { fillText, usePlatformMigrationMessages } from '../platformScreensMessages'
 
 // §7 OQ-1 — a single, generously-sized page of the (paginated) tenant list is
 // fetched to resolve tenant_id -> display_name for the outcome table. This is
@@ -79,6 +80,7 @@ function RolloutStartForm(props: {
   onSubmit: (body: StartRolloutRequest) => void
 }): React.ReactElement {
   const { disabled, onSubmit } = props
+  const m = usePlatformMigrationMessages()
   const [entityType, setEntityType] = useState('')
   const [attribute, setAttribute] = useState('')
   const [pgType, setPgType] = useState('')
@@ -104,7 +106,7 @@ function RolloutStartForm(props: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem', maxWidth: '480px' }}>
       <div>
         <label htmlFor="rollout-entity-type-input" style={{ display: 'block', fontSize: '.85rem', marginBottom: '.25rem', color: 'var(--text-primary)' }}>
-          Entity type
+          {m.entityType}
         </label>
         <input
           id="rollout-entity-type-input"
@@ -118,7 +120,7 @@ function RolloutStartForm(props: {
       </div>
       <div>
         <label htmlFor="rollout-attribute-input" style={{ display: 'block', fontSize: '.85rem', marginBottom: '.25rem', color: 'var(--text-primary)' }}>
-          Attribute
+          {m.attribute}
         </label>
         <input
           id="rollout-attribute-input"
@@ -132,7 +134,7 @@ function RolloutStartForm(props: {
       </div>
       <div>
         <label htmlFor="rollout-pg-type-input" style={{ display: 'block', fontSize: '.85rem', marginBottom: '.25rem', color: 'var(--text-primary)' }}>
-          Column PG type
+          {m.pgType}
         </label>
         <input
           id="rollout-pg-type-input"
@@ -146,7 +148,7 @@ function RolloutStartForm(props: {
       </div>
       <div>
         <label htmlFor="rollout-references-entity-input" style={{ display: 'block', fontSize: '.85rem', marginBottom: '.25rem', color: 'var(--text-primary)' }}>
-          References entity (optional)
+          {m.referencesEntity}
         </label>
         <input
           id="rollout-references-entity-input"
@@ -160,7 +162,7 @@ function RolloutStartForm(props: {
       </div>
       <div>
         <label htmlFor="rollout-generated-as-input" style={{ display: 'block', fontSize: '.85rem', marginBottom: '.25rem', color: 'var(--text-primary)' }}>
-          Generated-as expression (optional)
+          {m.generatedAs}
         </label>
         <input
           id="rollout-generated-as-input"
@@ -180,7 +182,7 @@ function RolloutStartForm(props: {
           disabled={!canSubmit}
           onClick={handleSubmit}
         >
-          Start rollout
+          {m.start}
         </Button>
       </div>
     </div>
@@ -189,6 +191,7 @@ function RolloutStartForm(props: {
 
 function RolloutSummaryHeader(props: { rollout: RolloutResult['rollout'] }): React.ReactElement {
   const { rollout } = props
+  const m = usePlatformMigrationMessages()
   return (
     <div data-testid="rollout-summary-header" style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
       <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
@@ -207,8 +210,8 @@ function RolloutSummaryHeader(props: { rollout: RolloutResult['rollout'] }): Rea
         {rollout.id}
       </div>
       <div style={{ fontSize: '.85rem', color: 'var(--text-secondary)' }}>
-        Started {formatDateTime(rollout.started_at)}
-        {rollout.completed_at && <> &middot; Completed {formatDateTime(rollout.completed_at)}</>}
+        {fillText(m.started, { at: formatDateTime(rollout.started_at) })}
+        {rollout.completed_at && <> &middot; {fillText(m.completed, { at: formatDateTime(rollout.completed_at) })}</>}
       </div>
     </div>
   )
@@ -238,14 +241,15 @@ function RolloutOutcomeRow(props: { outcome: RolloutOutcome; tenantNames: Map<st
 
 function RolloutOutcomeTable(props: { outcomes: RolloutOutcome[]; tenantNames: Map<string, string> }): React.ReactElement {
   const { outcomes, tenantNames } = props
+  const m = usePlatformMigrationMessages()
   return (
     <table data-testid="rollout-outcome-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.85rem' }}>
       <thead>
         <tr>
-          <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>Company</th>
-          <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>Outcome</th>
-          <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>Completed at</th>
-          <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>Reason</th>
+          <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>{m.colCompany}</th>
+          <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>{m.colOutcome}</th>
+          <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>{m.colCompletedAt}</th>
+          <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>{m.colReason}</th>
         </tr>
       </thead>
       <tbody>
@@ -258,6 +262,7 @@ function RolloutOutcomeTable(props: { outcomes: RolloutOutcome[]; tenantNames: M
 }
 
 export default function PlatformMigrationConsolePage(): React.ReactElement {
+  const m = usePlatformMigrationMessages()
   const access = useAccess()
   const isAllowed = access.canManageTenants
 
@@ -339,7 +344,7 @@ export default function PlatformMigrationConsolePage(): React.ReactElement {
     : 'success'
 
   return (
-    <PageLayout title="Platform Migrations">
+    <PageLayout title={m.title}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
         {showForm ? (
           <RolloutStartForm
@@ -354,7 +359,7 @@ export default function PlatformMigrationConsolePage(): React.ReactElement {
               onClick={handleStartADifferentRollout}
               style={{ background: 'none', border: 'none', color: 'var(--interactive-primary)', cursor: 'pointer', padding: 0, fontSize: '.85rem' }}
             >
-              Start a different rollout
+              {m.startDifferent}
             </button>
           </div>
         )}
@@ -364,8 +369,7 @@ export default function PlatformMigrationConsolePage(): React.ReactElement {
             data-testid="rollout-start-error"
             style={{ padding: '.6rem .8rem', background: 'var(--color-error-light)', color: 'var(--color-error-dark)', borderRadius: '4px', fontSize: '.85rem' }}
           >
-            The rollout could not be started ({startError.message}). No change was made — try
-            again.
+            {fillText(m.startError, { error: startError.message })}
           </div>
         )}
 
@@ -380,8 +384,7 @@ export default function PlatformMigrationConsolePage(): React.ReactElement {
                     data-testid="rollout-fresh-run-banner"
                     style={{ padding: '.6rem .8rem', background: 'var(--color-success-light)', color: 'var(--color-success-dark)', borderRadius: '4px', fontSize: '.85rem' }}
                   >
-                    Rollout started — {freshRunSucceededCount} of {freshRunTotalCount} companies now hold the
-                    change.
+                    {fillText(m.freshRun, { ok: freshRunSucceededCount, total: freshRunTotalCount })}
                   </div>
                 )}
 
@@ -390,8 +393,7 @@ export default function PlatformMigrationConsolePage(): React.ReactElement {
                     data-testid="rollout-noop-banner"
                     style={{ padding: '.6rem .8rem', background: 'var(--color-info-tint)', color: 'var(--color-info-dark)', borderRadius: '4px', fontSize: '.85rem' }}
                   >
-                    Every company already holds this change — nothing was applied. This was a
-                    repeat submission, not a first run.
+                    {m.noOp}
                   </div>
                 )}
 
@@ -407,7 +409,7 @@ export default function PlatformMigrationConsolePage(): React.ReactElement {
                       disabled={resumeRollout.isPending}
                       onClick={handleResume}
                     >
-                      Resume rollout
+                      {m.resume}
                     </Button>
                   </div>
                 )}

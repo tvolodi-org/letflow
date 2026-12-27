@@ -358,7 +358,7 @@ gone. The only English word the editor still shows is the technical term of its 
 - `web/src/pages/admin/tenants/EditTenantPage.tsx::Hostname` (line 308)
 - `web/src/pages/admin/tenants/EditTenantPage.tsx::Invalid tenant slug.` (line 146)
 - `web/src/pages/admin/tenants/EditTenantPage.tsx::Redirect URIs` (line 321)
-- `web/src/pages/admin/tenants/EditTenantPage.tsx::Remove` (line 334)
+- Remove in `web/src/pages/admin/tenants/EditTenantPage.tsx` (line 334) (translated, T-5203)
 - `web/src/pages/admin/tenants/EditTenantPage.tsx::Slug` (line 250)
 - `web/src/pages/admin/tenants/EditTenantPage.tsx::Status` (line 255)
 
@@ -404,13 +404,13 @@ change did not touch.
 
 ### `web/src/pages/dashboard/PlatformDashboardPage.tsx` — 7 literal(s) — route `/platform-dashboard`
 
-- `web/src/pages/dashboard/PlatformDashboardPage.tsx::Health` (line 80)
-- `web/src/pages/dashboard/PlatformDashboardPage.tsx::Metrics` (line 81)
+- Health in `web/src/pages/dashboard/PlatformDashboardPage.tsx` (line 80) (translated, T-5203)
+- Metrics in `web/src/pages/dashboard/PlatformDashboardPage.tsx` (line 81) (translated, T-5203)
 - `web/src/pages/dashboard/PlatformDashboardPage.tsx::Platform Admin Links` (line 75)
 - `web/src/pages/dashboard/PlatformDashboardPage.tsx::Platform Overview` (line 49)
-- `web/src/pages/dashboard/PlatformDashboardPage.tsx::Services` (line 79)
+- Services in `web/src/pages/dashboard/PlatformDashboardPage.tsx` (line 79) (translated, T-5203)
 - `web/src/pages/dashboard/PlatformDashboardPage.tsx::Tenants` (line 66, 78)
-- `web/src/pages/dashboard/PlatformDashboardPage.tsx::Users` (line 82)
+- Users in `web/src/pages/dashboard/PlatformDashboardPage.tsx` (line 82) (translated, T-5203)
 
 ### `web/src/pages/entities/EntityListBrowserPage.tsx` — 0 literal(s) — route `/entities/:entityType`
 
