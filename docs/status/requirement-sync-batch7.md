@@ -12,7 +12,9 @@ not name": REQ-742 to REQ-746 and REQ-753 to REQ-756).
   = 0 at the start of the round. Every path named below was read in that tree
   (the merges that brought it in added requirement entries to
   `docs/requirements.yaml` and one row of the HR map with its generated pages;
-  they changed no path this page names).
+  they changed no path this page names). The branch also carries the later trunk
+  commit `9770b28fe`, which changes the HR module and its test and no path this
+  page names.
 - Entries touched: 2 (REQ-746, REQ-753). Six were read line by line and left
   unchanged (REQ-742, REQ-744, REQ-745, REQ-754, REQ-755, REQ-756); no other
   entry was touched, and no `cancelled` or `blocked` entry was touched.
@@ -223,7 +225,7 @@ file entries total: 895
 
 ## What the reviewer can check
 
-- Every path the table names was read on the tree of `origin/main` = `75a06bf51`.
+- Every path the table names was read on the tree of `origin/main` = `4796f51ba`.
   The paths that do not exist on the tree are named by the entries and were
   never created - they are the finding of the rows that name them, not a
   citation of an artifact: `test/fixtures/voice/audio/` (the directory),
@@ -232,7 +234,7 @@ file entries total: 895
 - Every commit the table names resolves in the merged history
   (`git cat-file -e`): `fee033444`, `18470c282`, `8fb7723a8`, `054770ebe`,
   `c9b3167aa`, `e1b194f54`, `fa86864f4`, `aa5075030`, `26f196ed0`, `203132356`,
-  `74a967911`, `826bb80d8`.
+  `74a967911`, `826bb80d8`, `9770b28fe`.
 - The pull-request bodies the gate verdicts rest on were read with
   `gh api repos/tvolodi-org/letflow/pulls/<n> --jq .body`: #3911, #3914, #3923,
   #3947, #3966, #3975, #4003, #4012, #4020.
