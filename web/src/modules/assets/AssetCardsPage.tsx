@@ -33,16 +33,17 @@ import { CardPhotoGallery } from './CardPhotoGallery'
 import { AssetCardActionsMenu } from './AssetCardActionsMenu'
 import { AssetCardSelectionBar } from './AssetCardSelectionBar'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { formatDate } from '@/i18n/format'
 import { parseFilename } from '@/lib/parseFilename'
 import { ASSETS_POST, ASSETS_READ } from './assetsPermissions'
 import { AssetFormMenu } from './documents/AssetFormMenu'
 import { ASSET_FORM_SUFFIX, CARD_FORMS, cardPrintErrorMessageId } from './documents/assetForms'
 import { newDocumentHref } from './cardActions'
-import { AssetCardForm, unitName, type Cmd } from './AssetCardForm'
+import { AssetCardForm, type Cmd } from './AssetCardForm'
 import { AssetsIntlProvider } from './AssetsIntlProvider'
-import { AssetsShell, useAssetRows, useCardById, useCardsFacts, useErrorText, useOrgUnitRows } from './AssetsShell'
+import { AssetsShell, useAssetRows, useCardById, useCardsFacts, useErrorText, useOrgUnitNames, useOrgUnitRows } from './AssetsShell'
 import { AssetsHelpLink } from '@/modules/assets/help/AssetsHelpLink'
-import { ASSET_KINDS, isActive, reasonOf, textOf } from './assetsModel'
+import { ASSET_KINDS, isActive, reasonOf, textOf, unitName } from './assetsModel'
 import { MAX_LINES } from './documents/documentForm'
 import { useAssetsWrite, type AssetsWriteResult } from './useAssetsWrite'
 
@@ -91,6 +92,8 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
 
   const units = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data])
   const cards = assetRows.rows
+  // the org unit names of the rows: one queryRecords of org_unit per page of cards (REQ-755 criterion 2)
+  const unitNameOf = useOrgUnitNames(assetRows.pages)
   // the list is paged and searched on the server: a chosen card may leave the loaded rows, so keep the clicked one
   // as a fallback (the loaded row wins, it is fresher after a save)
   const [picked, setPicked] = useState<EntityRecord | null>(null)
@@ -106,11 +109,12 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
     ) ?? null
   const panelOpen = creating || selected !== null
   const dialogOpen = retiring !== null || photoDialog || leaving !== null
-  const unitLabel = (id: string) => {
-    const unit = units.find((u) => u.record_id === id)
-    return unit ? unitName(unit) : ''
-  }
   const filtersActive = kind !== '' || orgUnitId !== '' || search.trim() !== ''
+  /** The valid until of a card (kind intangible), as the card panel shows it; empty when the card has none. */
+  const validUntilOf = (c: EntityRecord) => {
+    const raw = textOf(c, 'valid_until')
+    return raw === '' ? '' : formatDate(raw, undefined, intl.locale)
+  }
 
   /** Runs `action`; when the open card still has photos that are not uploaded, asks first (T-2042). */
   function guarded(action: () => void) {
@@ -220,8 +224,14 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
           <div className="caption lf-faint">
             <span>{textOf(c, 'kind') === '' ? t('assets.common.dash') : t(`assets.kind.${textOf(c, 'kind')}`)}</span>
             {' · '}
-            <span>{unitLabel(textOf(c, 'org_unit_id')) || t('assets.common.dash')}</span>
+            <span>{unitNameOf(textOf(c, 'org_unit_id')) || t('assets.common.dash')}</span>
           </div>
+          {validUntilOf(c) !== '' && (
+            <div className="caption lf-faint" data-testid={`asset-valid-until-${c.record_id}`}>
+              <span>{t('assets.field.validUntil')}</span>{' '}
+              <span className="mono">{validUntilOf(c)}</span>
+            </div>
+          )}
           <StatusPill tone={isActive(c) ? 'success' : 'neutral'} glyph={isActive(c) ? 'dot' : 'dash'}>
             {t(isActive(c) ? 'assets.common.active' : 'assets.common.retired')}
           </StatusPill>

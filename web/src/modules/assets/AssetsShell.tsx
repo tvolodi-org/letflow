@@ -16,13 +16,13 @@ import { classifyError, type RendererState } from '@/utils/classifyError'
 import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
-import { ACTIVE_TRUE, DELETED_FALSE, assetsApi, fetchAllRecords, fetchCardsPage, searchCards } from './assets.api'
+import { ACTIVE_TRUE, DELETED_FALSE, assetsApi, fetchAllRecords, fetchCardsPage, fetchOrgUnits, searchCards } from './assets.api'
 import { ASSETS_READ } from './assetsPermissions'
 import { MAINTENANCE_MODULE_ID, MAINTENANCE_REQUEST_CREATE } from './maintenanceCardAction'
 import type { CardFacts } from './cardActions'
 import { assetRegisterApi } from './register/assetRegister.api'
 import { assetsQueryKeys } from './assetsQueryKeys'
-import { ASSET_CARD, ORG_UNIT, errorMessageId, isActive, reasonOf, textOf } from './assetsModel'
+import { ASSET_CARD, ORG_UNIT, errorMessageId, isActive, reasonOf, textOf, unitName } from './assetsModel'
 
 export interface CardFilters {
   kind: string
@@ -38,6 +38,8 @@ export type QueryLike = Pick<UseQueryResult<unknown>, 'isError' | 'error' | 'isP
 
 export interface AssetRows {
   rows: EntityRecord[]
+  /** the loaded pages, one entry per page of the server (the org unit names are read per page) */
+  pages: EntityRecord[][]
   /** the shown rows are not the whole result (more pages, or a search with more matches than one page) */
   truncated: boolean
   searching: boolean
@@ -83,6 +85,7 @@ export function useAssetRows(filters: CardFilters, search = ''): AssetRows {
   if (searching && (found.data !== undefined || found.isError)) {
     return {
       rows: found.data?.items ?? [],
+      pages: found.data ? [found.data.items] : [],
       truncated: found.data?.truncated ?? false,
       searching,
       hasMore: false,
@@ -94,6 +97,7 @@ export function useAssetRows(filters: CardFilters, search = ''): AssetRows {
   const hasMore = paged.hasNextPage
   return {
     rows: paged.data?.pages.flatMap((p) => p.items) ?? [],
+    pages: paged.data?.pages.map((p) => p.items) ?? [],
     truncated: hasMore,
     searching: false,
     hasMore,
@@ -113,6 +117,28 @@ export function useOrgUnitRows(): UseQueryResult<EntityRecord[]> {
     structuralSharing: false, // keeps `truncated` on the list
     retry: false,
   })
+}
+
+/** The names of the org units of the loaded card rows: one queryRecords of org_unit per page of cards (the ids of
+ *  the page in `record_id in`), not the load-everything loop of the filter's option list (REQ-755 criterion 2).
+ *  A unit that cannot be read shows the dash, never its id. */
+export function useOrgUnitNames(pages: EntityRecord[][]): (id: string) => string {
+  const { session } = useAuth()
+  const tenantId = session?.tenant_id ?? ''
+  const queries = useQueries({
+    queries: pages.map((rows) => {
+      const ids = [...new Set(rows.map((r) => textOf(r, 'org_unit_id')).filter((id) => id !== ''))].sort()
+      return {
+        queryKey: assetsQueryKeys.list(tenantId, ORG_UNIT, `ids|${ids.join(',')}`),
+        queryFn: () => fetchOrgUnits(ids),
+        enabled: ids.length > 0,
+        retry: false as const,
+      }
+    }),
+  })
+  const names = new Map<string, string>()
+  for (const q of queries) for (const unit of q.data ?? []) names.set(unit.record_id, unitName(unit))
+  return (id) => names.get(id) ?? ''
 }
 
 export function AssetsShell(props: {
