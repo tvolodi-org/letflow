@@ -11,7 +11,7 @@ import { clearAllToasts } from '@/hooks/useToast'
 import EmployeesPage from '../EmployeesPage'
 import PositionsPage from '../PositionsPage'
 import { render } from '@testing-library/react'
-import { fakeServer, problem, rec, renderOrg, typeSearch, withEmployeesAtom, withoutAtom } from './orgTestKit'
+import { fakeServer, problem, rec, renderOrg, typeSearch, withAllAtoms, withEmployeesAtom, withoutAtom } from './orgTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -225,5 +225,24 @@ describe('S2 transfer dialog', () => {
     fireEvent.keyDown(screen.getByTestId('org-transfer-confirm'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('org-transfer')).not.toBeInTheDocument())
     expect(screen.getByRole('form')).toBeInTheDocument()
+  })
+})
+
+describe('REQ-961 required fields', () => {
+  it('marks the required fields of the employee form and names the two optional ones', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/employees', withAllAtoms)
+    await screen.findByText('Emp E1')
+    fireEvent.click(screen.getByTestId('org-create'))
+    const form = screen.getByRole('form')
+    // the server refuses an employee without a personnel number, a full name and a department
+    expect(within(form).getByLabelText(/^Personnel number/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Full name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Department/)).toHaveAttribute('aria-required', 'true')
+    // the position and the user account are optional, and the form holds more required than optional
+    // fields, so they say it
+    expect(within(form).getByLabelText(/^Position/)).not.toHaveAttribute('aria-required')
+    expect(within(form).getByLabelText(/^User account/)).not.toHaveAttribute('aria-required')
+    expect(within(form).getAllByText('optional')).toHaveLength(2)
   })
 })

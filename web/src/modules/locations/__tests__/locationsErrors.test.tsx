@@ -134,6 +134,7 @@ describe('E2 generic answers', () => {
 describe('REQ-961 required fields', () => {
   it('a field the server refused carries an error that names the field', async () => {
     await saveNodeWith(problem(422, { reason: 'field_invalid', field: 'address', fields: ['code', 'address'] }))
+    await screen.findByRole('alert')
     // the error under the field names the field and the reason of that field
     expect(screen.getByLabelText(/^Address/)).toHaveAccessibleDescription(/^Address: /)
     // the banner of the write keeps the generic word: it speaks about the write, not about one field
