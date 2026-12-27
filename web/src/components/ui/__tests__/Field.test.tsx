@@ -18,6 +18,14 @@ describe('Field permanent', () => {
     render(<Field label="Code" permanent hint="Letters only" locale="en"><input /></Field>)
     expect(screen.getByText(/Cannot be changed after saving Letters only/)).toBeInTheDocument()
   })
+  it('the permanent note and the hint stand on two lines', () => {
+    // the gui review of 27 Dec 2026: two texts in one slot read as one run-on sentence
+    const { container } = render(<Field label="Code" permanent hint="Letters only" locale="en"><input /></Field>)
+    const hint = container.querySelector('.lf-hint') as HTMLElement
+    expect(hint.querySelector('br')).toBeTruthy()
+    expect(hint.textContent).toContain('Cannot be changed after saving')
+    expect(hint.textContent).toContain('Letters only')
+  })
   it('error replaces it', () => {
     render(<Field label="Code" permanent error="Bad" locale="en"><input /></Field>)
     expect(screen.queryByText('Cannot be changed after saving')).toBeNull()

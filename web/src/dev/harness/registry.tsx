@@ -202,6 +202,7 @@ import { assetsPrintFallbackNoticeScreens } from './fixtures/assetsPrintFallback
 import { orgEmptyPickerScreens, orgMissingHintScreens } from './orgFixtures'
 import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
 import { publicPagesScreens } from './fixtures/publicPages'
+import { formRequiredScreens } from './fixtures/formRequired'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -611,5 +612,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...helpComponentScreens,
     ...platformOperatorScreens,
     ...platformOperatorScreens2,
+    ...formRequiredScreens,
   ].map(s => [s.name, s]),
 )
