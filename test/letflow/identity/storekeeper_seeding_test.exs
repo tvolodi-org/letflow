@@ -35,4 +35,31 @@ defmodule Letflow.Identity.StorekeeperSeedingTest do
     assert {:error, {:role_name_taken_by_routing_role, "STOREKEEPER"}} =
              RoleRegistry.seed_default_platform_role_groups(prefix: schema_name)
   end
+
+  test "R4 the registry binds a group to MES_QC_ANALYST; a name outside the thirteen is refused" do
+    %{schema_name: schema_name} = TenantFixture.provisioned_tenant!(slug_prefix: "mes-role")
+
+    {:ok, %Group{id: group_id}} =
+      RoleRegistry.get_or_create_group_by_name("mes-qc-group", prefix: schema_name)
+
+    assert {:ok, _} = RoleRegistry.seed_default_platform_role_groups(prefix: schema_name)
+
+    for name <- ~w(MES_OPERATOR MES_SHIFT_LEAD MES_QC_ANALYST MES_QA_RELEASER) do
+      assert name in RoleRegistry.seedable_role_names(schema_name)
+    end
+
+    names = RoleRegistry.list_roles(prefix: schema_name) |> Enum.map(& &1.name)
+    assert "MES_QC_ANALYST" in names
+
+    # the seed already bound the built-in role to its own group; a second bind is refused as bound
+    assert {:error, :role_already_bound} =
+             RoleRegistry.upsert_role("MES_QC_ANALYST", :platform_role, group_id,
+               prefix: schema_name
+             )
+
+    assert {:error, :name_not_a_recognized_platform_role} =
+             RoleRegistry.upsert_role("MES_FOREMAN", :platform_role, group_id,
+               prefix: schema_name
+             )
+  end
 end

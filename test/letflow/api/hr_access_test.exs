@@ -50,7 +50,10 @@ defmodule Letflow.Api.HrAccessTest do
     # the tenant administrator gives a ROLE a permission and every user who holds that role gets
     # the HR menu, the HR processes and the HR data. So every tenant-assignable role may carry
     # it, and the grant reaches the user through the role he holds.
-    for role <- Authorization.roles() -- [:PLATFORM_ADMIN, :AGENT_RUNNER, :CANDIDATE] do
+    for role <-
+          Authorization.roles() --
+            ([:PLATFORM_ADMIN, :AGENT_RUNNER, :CANDIDATE] ++
+               [:MES_OPERATOR, :MES_SHIFT_LEAD, :MES_QC_ANALYST, :MES_QA_RELEASER]) do
       assert Authorization.sanitize_overlay(%{role => [@perm]}) == %{role => [@perm]},
              inspect(role)
 
@@ -60,8 +63,11 @@ defmodule Letflow.Api.HrAccessTest do
              inspect(role)
     end
 
-    # a platform role is never grantable, and a forged overlay is clamped
-    for role <- [:PLATFORM_ADMIN, :AGENT_RUNNER, :CANDIDATE] do
+    # a platform role is never grantable (the four MES roles of REQ-936 hold no grantable list
+    # yet; their grants come with the later M10 tasks), and a forged overlay is clamped
+    for role <-
+          [:PLATFORM_ADMIN, :AGENT_RUNNER, :CANDIDATE] ++
+            [:MES_OPERATOR, :MES_SHIFT_LEAD, :MES_QC_ANALYST, :MES_QA_RELEASER] do
       assert Authorization.sanitize_overlay(%{role => [@perm]}) == %{}, inspect(role)
       refute Authorization.role_allows?(role, @perm, %{role => [@perm]}), inspect(role)
     end

@@ -316,7 +316,9 @@ defmodule Letflow.Api.RolesMatrixParityTest do
       columns = header |> Enum.drop(1) |> Enum.drop(-1)
 
       assert columns == role_names()
-      assert List.last(columns) == "STOREKEEPER"
+
+      assert Enum.take(columns, -5) ==
+               ~w(STOREKEEPER MES_OPERATOR MES_SHIFT_LEAD MES_QC_ANALYST MES_QA_RELEASER)
 
       for row <- rows do
         assert Enum.sort(Map.keys(row.cells)) == Enum.sort(role_names()), row.permission
