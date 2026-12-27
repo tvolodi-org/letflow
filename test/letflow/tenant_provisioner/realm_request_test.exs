@@ -55,6 +55,7 @@ defmodule Letflow.TenantProvisioner.RealmRequestTest do
   test "the realm roles the builder emits equal the closed role list minus PLATFORM_ADMIN" do
     roles = RealmRequest.template() |> get_in(["roles", "realm"]) |> Enum.map(& &1["name"])
 
+    # the v4 template carries the thirteen roles minus PLATFORM_ADMIN (REQ-936 part 2)
     expected =
       Enum.map(Letflow.Api.Authorization.roles(), &Atom.to_string/1) -- ["PLATFORM_ADMIN"]
 
