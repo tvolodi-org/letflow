@@ -1,8 +1,12 @@
-/// Master-data pickers of the document form: `POST /api/v1/entities/query`
-/// for active, not deleted records, the first 200 (the web limit).
+/// Master-data pickers of the stock feature: `POST /api/v1/entities/query`
+/// for active, not deleted records, the first 200 (the web limit), and for
+/// the names of the records a page of lines points at.
 library;
 
 import '../../../api/api_client.dart';
+
+/// The largest page the entities query takes.
+const int kEntityPageSize = 200;
 
 class PickerOption {
   const PickerOption(this.id, this.label, this.fields);
@@ -70,10 +74,33 @@ class PickerLoader {
           if (search != null && field != null)
             {'field': field, 'op': 'contains', 'value': search},
         ],
-        'page_size': 200,
+        'page_size': kEntityPageSize,
       },
     );
     return _parse(entity, response.data);
+  }
+
+  /// The records of [ids] of one type: ONE query per type of the page (the
+  /// filter `record_id in` the ids), the shape the web reference labels use
+  /// (web/src/lib/references/useReferenceLabels.ts). The ids are read in
+  /// chunks of [kEntityPageSize], the largest page the route takes.
+  Future<List<PickerOption>> loadByIds(String entity, List<String> ids) async {
+    final out = <PickerOption>[];
+    for (var i = 0; i < ids.length; i += kEntityPageSize) {
+      final chunk = ids.sublist(i, i + kEntityPageSize);
+      final response = await _client.post(
+        '/api/v1/entities/query',
+        data: {
+          'entity_type': entity,
+          'filters': [
+            {'field': 'record_id', 'op': 'in', 'value': chunk},
+          ],
+          'page_size': chunk.length,
+        },
+      );
+      out.addAll(_parse(entity, response.data));
+    }
+    return out;
   }
 
   /// Server search by CODE and by NAME (the filters are AND-ed, so two
