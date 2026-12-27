@@ -339,7 +339,19 @@ defmodule Letflow.Modules.Stock.Router do
            {:ok, bin, marks} <-
              FormPrint.build_marked("z3", FormZ3.data(card), lang, format,
                tenant: authorized.prefix,
-               actor_id: actor_id(conn)
+               actor_id: actor_id(conn),
+               localize: fn code ->
+                 case StockCardSource.read(
+                        authorized,
+                        filters["sku"],
+                        filters["location"],
+                        non_empty(filters["lot"]),
+                        code
+                      ) do
+                   {:ok, again} -> FormZ3.data(again)
+                   _ -> FormZ3.data(card)
+                 end
+               end
              ) do
         {type, ext} = form_type(format)
         code = card.header.nom |> to_string()
@@ -375,7 +387,13 @@ defmodule Letflow.Modules.Stock.Router do
            {:ok, bin, marks} <-
              FormPrint.build_marked("z7", FormZ7.data(sheet), lang, format,
                tenant: authorized.prefix,
-               actor_id: actor_id(conn)
+               actor_id: actor_id(conn),
+               localize: fn code ->
+                 case StockSheetSource.read(authorized, filters["location"], from, to, code) do
+                   {:ok, again} -> FormZ7.data(again)
+                   _ -> FormZ7.data(sheet)
+                 end
+               end
              ) do
         {type, ext} = form_type(format)
         code = sheet.header.location_code |> to_string()
@@ -1692,7 +1710,8 @@ defmodule Letflow.Modules.Stock.Router do
            {:ok, bin, marks} <-
              FormPrint.build_marked(form, form_data(mapper, issued, names, lang), lang, format,
                tenant: prefix,
-               actor_id: actor_id(conn)
+               actor_id: actor_id(conn),
+               localize: &form_data(mapper, issued, names, &1)
              ) do
         {type, ext} = form_type(format)
         name = CountPaperworkSource.file_name(to_string(issued.number_label) <> suffix, ext)
@@ -1776,7 +1795,8 @@ defmodule Letflow.Modules.Stock.Router do
                  lang,
                  format,
                  tenant: prefix,
-                 actor_id: actor_id(conn)
+                 actor_id: actor_id(conn),
+                 localize: &mapper.data(issued, Map.put(names, :lang, &1))
                ) do
           {type, ext} = form_type(format)
 

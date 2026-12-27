@@ -674,7 +674,7 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
   describe "MI-MAN REQ-904 criterion 5: the manifest is unchanged" do
     test "MI-MAN-1 the stock manifest hash and version equal the pinned values" do
       m = Stock.manifest()
-      assert m.version == "0.31.0"
+      assert m.version == "0.32.0"
 
       # REQ-904 changed no declaration; re-pinned at 0.25.0 (T-3459: the StockWithdraw permission and route)
       # T-3453: the two inspection entity types and their scope declarations, same version
@@ -684,8 +684,9 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
       # T-4250 (0.29.0): the composed posting guard and the setting lot_hold_enabled
       # T-4598 (0.30.0): the two conclusion entity types and their tenant-wide scope declarations
       # T-5067 (0.31.0): approval_route on the pack's approval nodes
+      # REQ-936 part 4 (0.32.0): the MES role grants (D-290)
       assert Catalog.manifest_hash("stock") ==
-               {:ok, "61554dd3cbccd6591d34fbb0c5d1970edfe7bae165fe20e0a05a6a3f5b4d0664"}
+               {:ok, "52035f14bbbcc46b62a55cba38525274a0db5f165d52c55a8a25809f39d89a8f"}
     end
   end
 

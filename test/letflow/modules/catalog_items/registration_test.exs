@@ -38,8 +38,8 @@ defmodule Letflow.Modules.CatalogItems.RegistrationTest do
              :CatalogLotQuality
            ]
 
-    assert manifest.role_grants == %{}
-    assert manifest.version == "0.8.0"
+    assert manifest.role_grants == %{MES_QA_RELEASER: [:CatalogLotQuality]}
+    assert manifest.version == "0.9.0"
     assert Letflow.Modules.CatalogItems.router() == Letflow.Modules.CatalogItems.Router
 
     assert Enum.sort(Letflow.Modules.Catalog.route_policies_of(manifest)) ==

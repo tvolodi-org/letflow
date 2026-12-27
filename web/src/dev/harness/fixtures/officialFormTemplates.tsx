@@ -167,8 +167,8 @@ const ROWS: OfficialFormTemplateMeta[] = [
 ]
 
 const REFUSALS: TemplateRefusal[] = [
-  { code: 'missing_legal', rule: 'D3.1', place: { table: 1, row: 2, cell: 5 }, name: 'annex_line', category: 'legal' },
-  { code: 'column_order', rule: 'D3.4', place: { table: 2, row: 3, cell: 1 }, name: null, category: null },
+  { code: 'tracked_change', rule: 'D4', place: { table: 1, row: 2, cell: 5 }, name: null, category: null },
+  { code: 'field_code', rule: 'D4', place: { table: 2, row: 3, cell: 1 }, name: null, category: null },
   { code: 'macro_enabled', rule: 'D2', place: { part: 'word/vbaProject.bin' }, name: null, category: null },
   { code: 'future_rule', rule: 'D9', place: null, name: null, category: null },
 ]
@@ -201,8 +201,8 @@ function routesOf(spec: Spec): FixtureRoute[] {
         body: {
           form: 'z1',
           groups: [
-            { group: 'company', table: null, entries: [{ name: 'org_name', placeholder: '{{org_name}}', caption: { ru: 'Организация', kk: 'Ұйым' }, required: 'once' }] },
-            { group: 'document', table: null, entries: [{ name: 'doc_number', placeholder: '{{doc_number}}', caption: { ru: 'Номер', kk: 'Нөмір' }, required: 'once' }] },
+            { group: 'company', table: null, entries: [{ name: 'org_name', placeholder: '{{org_name}}', localized: ['{{org_name.kk}}', '{{org_name.ru}}'], caption: { ru: 'Организация', kk: 'Ұйым' } }] },
+            { group: 'document', table: null, entries: [{ name: 'doc_number', placeholder: '{{doc_number}}', localized: ['{{doc_number.kk}}', '{{doc_number.ru}}'], caption: { ru: 'Номер', kk: 'Нөмір' } }] },
           ],
         },
       }),
@@ -228,7 +228,18 @@ function routesOf(spec: Spec): FixtureRoute[] {
     {
       match: (path, method) => path.startsWith(base) && method === 'POST',
       reply: () => {
-        const reply = spec.post ?? { status: 201, body: { ...z1(5, { status: 'draft', inserted_at: '2026-11-15T09:00:00Z' }) } }
+        const reply = spec.post ?? {
+          status: 201,
+          body: {
+            ...z1(5, { status: 'draft', inserted_at: '2026-11-15T09:00:00Z' }),
+            summary: {
+              warnings: [
+                { code: 'unknown_name', name: 'emploee_name', place: { part: 'word/document.xml' } },
+                { code: 'placeholder_not_filled', name: null, place: { part: 'word/header1.xml' } },
+              ],
+            },
+          },
+        }
         if (reply.status === 201) added.push(reply.body as OfficialFormTemplateMeta)
         return reply
       },
