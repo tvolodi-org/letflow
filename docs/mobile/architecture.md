@@ -198,6 +198,15 @@ The first module feature lives in `apps/mobile/lib/features/codes/` (scan screen
 `CAMERA` (with `uses-feature camera required=false`) and iOS `NSCameraUsageDescription`. If the permission is refused
 the screen offers a typed-code fallback.
 
+### Feature folder: `stock` (`REQ-744`)
+
+The stock feature lives in `apps/mobile/lib/features/stock/` (barrel `stock.dart`, the routes in `stock_routes.dart`,
+the stock home and the counts and document screens). It is declared in `module_manifest.json` with
+`depends_on: ["codes"]` and registered in `kFeatureRegistry`, so the installed-module list of the tenant decides whether
+the feature is reachable at all. Its entry on the tenant home is shown only when the installed list holds **both**
+`stock` and `codes` (`docs/assets/phone-flows.md` §1 points 1 and 2): with `stock` alone the count screens have no
+codes resolver to set the place with (`codes/resolve`), so the entry is hidden.
+
 The `stock` feature records a spoken phrase with the `record` package (only `voice/package_recorder_port.dart` imports it).
 It needs the microphone permission: Android `RECORD_AUDIO` and iOS `NSMicrophoneUsageDescription`. If the permission is
 refused, or a voice part is down, the typed phrase, typing and scanning keep working.
