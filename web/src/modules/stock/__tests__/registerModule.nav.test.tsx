@@ -110,11 +110,11 @@ describe('N2 nav', () => {
 
   it('shows no link without the atom or without the module installed', async () => {
     await renderShell(withoutAtom, STK)
-    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument())
     for (const [name] of LINKS) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     cleanup()
     await renderShell(withAtom, [])
-    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument())
     for (const [name] of LINKS) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
   })
 })

@@ -69,8 +69,8 @@ entry; they do not each need their own menu item.
 | `/login` | Public sign-in entry. |
 | `/signup` | Public self-service sign-up form (linked from the sign-in page and the marketing site). |
 | `/signup/verify` | Page the mailed sign-up link opens; shows the new tenant URL. |
-| `/me/problem-reports` | My reports link in the shell top bar and the receipt of Report a problem. |
-| `/me/settings` | My settings link in the shell. |
+| `/me/problem-reports` | My reports item of the menu of the person (the trigger of the top bar) and the receipt of Report a problem. |
+| `/me/settings` | My settings item of the menu of the person (the trigger of the top bar). |
 | `/platform-dashboard` | Platform home selected for platform users. |
 | `/start/:name` | Side menu entry of a process the user may start (one per process, from the server's startable list). |
 | `/solution-packs/:packId/overrides` | Overrides action within a solution pack. |

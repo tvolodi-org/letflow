@@ -248,18 +248,24 @@ test.describe('SH-04 — Active user indicator', () => {
   test('TC-SH04-02: sidebar header shows roles from JWT', async ({ page, request }) => {
     await loginAsRole(page, request, USER_PLATFORM_ADMIN.username, USER_PLATFORM_ADMIN.password)
 
-    const rolesEl = page.getByTestId('user-roles')
+    // REQ-957: the role line left the footer of the side nav; it is the line of the header of the
+    // menu of the person, so the menu is opened first.
+    await page.getByTestId('user-menu-trigger').click()
+    const rolesEl = page.getByTestId('user-menu-roles')
     await expect(rolesEl).toBeVisible()
-    // T-5104 (F6): the footer names the role in the language of the reader, not as the server's id.
+    // T-5104 (F6): the menu names the role in the language of the reader, not as the server's id.
     await expect(rolesEl).toContainText('Platform administrator')
 
-    await shot(page, 'SH04-02-user-roles')
-    // VERDICT: Screen shows "Platform administrator" in data-testid=user-roles after login
+    await shot(page, 'SH04-02-user-menu-roles')
+    // VERDICT: Screen shows "Platform administrator" in data-testid=user-menu-roles after login
   })
 
   test('TC-SH04-03: logout triggers Keycloak end-session redirect', async ({ page, request }) => {
     await loginAsRole(page, request, USER_PLATFORM_ADMIN.username, USER_PLATFORM_ADMIN.password)
-    await expect(page.getByTestId('logout-button')).toBeVisible()
+    await expect(page.getByTestId('user-menu-trigger')).toBeVisible()
+    // REQ-957: Sign out is the last item of the menu of the person, so the menu is opened first.
+    await page.getByTestId('user-menu-trigger').click()
+    await expect(page.getByTestId('user-menu-sign-out')).toBeVisible()
 
     // Capture the end-session request before it completes
     const [logoutRequest] = await Promise.all([
@@ -267,7 +273,7 @@ test.describe('SH-04 — Active user indicator', () => {
         (req) => req.url().includes('realms') && req.url().includes('openid-connect/logout'),
         { timeout: 10_000 },
       ),
-      page.getByTestId('logout-button').click(),
+      page.getByTestId('user-menu-sign-out').click(),
     ])
 
     // Assert the logout request targets Keycloak end-session endpoint

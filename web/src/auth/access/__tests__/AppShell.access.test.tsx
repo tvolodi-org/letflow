@@ -53,10 +53,12 @@ function renderShell(state: AccessState) {
 
 function navLabels(): string[] {
   openBranches()
-  // The skip link (REQ-608) and the top-bar My reports (REQ-872) and My settings (T-1391) icon links are not nav entries.
+  // The skip link (REQ-608) is not a nav entry. REQ-957: the top-bar My reports (REQ-872) and My settings
+  // (T-1391) icon links are gone from the top bar; they are items of the menu of the person now, and the
+  // menu is closed while the nav is read.
   return screen
     .queryAllByRole('link')
-    .filter(a => a.getAttribute('href') !== '#main-content' && !['topbar-my-settings', 'topbar-my-reports'].includes(a.getAttribute('data-testid') ?? ''))
+    .filter(a => a.getAttribute('href') !== '#main-content')
     .map(a => a.textContent ?? '')
 }
 
@@ -116,8 +118,11 @@ describe('AppShell nav from /me/access', () => {
   ])('while /me/access is %s no nav entry renders, but the shell chrome does', (_name, state) => {
     renderShell(state)
     expect(navLabels()).toEqual([])
-    expect(screen.getByTestId('logout-button')).toBeInTheDocument()
-    expect(screen.getByTestId('user-roles')).toHaveTextContent('')
+    expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument()
+    // REQ-957: the role line is the line of the header of the menu of the person, and it is absent
+    // while the access answer is not ready.
+    fireEvent.click(screen.getByTestId('user-menu-trigger'))
+    expect(screen.queryByTestId('user-menu-roles')).toBeNull()
   })
 })
 
