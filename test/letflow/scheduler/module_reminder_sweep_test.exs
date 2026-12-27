@@ -129,10 +129,20 @@ defmodule Letflow.Scheduler.ModuleReminderSweepTest do
     lead!(s, 30)
     card!(s, 1, %{"valid_until" => date(3)})
 
-    # the module's default resolver is the :none seam, so the wiring is proved by a no-raise,
-    # no-row result -- the assertion of R-POL-1 in the module's own test
-    assert :ok = ModuleReminderSweep.run(s, @now)
-    assert rows(s) == []
+    # the real path: the default resolver reads the manifest of the assets module and the hook
+    # calls the function that manifest names. The module's own line -- the schema, the clock and
+    # the window it worked on -- is the evidence that the function ran: a hook that never called it
+    # logs nothing, and the module's default seam (:none) writes no delivery row either way, so
+    # the row count alone cannot tell the two apart.
+    log =
+      capture_log(fn ->
+        assert :ok = ModuleReminderSweep.run(s, @now)
+      end)
+
+    assert log =~ "asset expiry reminder sweep"
+    assert log =~ "schema=#{s}"
+    assert log =~ "now=2026-11-10 08:00:00Z"
+    assert log =~ "due_cards=1"
   end
 
   test "H-2: the reminder through the hook delivers exactly what the module delivers", %{
