@@ -215,8 +215,11 @@ defmodule Letflow.NotificationTemplates do
   @doc """
   Renders a template with sample `values` (string-keyed map). Each of `subject_in` and `body_in`
   comes from the request when given (validated like `put/7`, so a preview cannot render text a
-  PUT would refuse), else from the stored row of `locale`, else from the platform default IN
-  THAT LOCALE (a key that ships its own translations answers the one of the recipient's locale,
+  PUT would refuse), else from the stored row of `locale` (the row of EXACTLY that locale: a
+  stored "ru" row is not used for a "ru-KZ" recipient, the REQ-563 rule), else from the
+  platform default IN THAT LOCALE (the key's own text in the language of the recipient's locale
+  -- the part of the locale before the first "-", so "ru-KZ" gives the "ru" text and a language
+  the key does not translate gives the English one,
   `Letflow.NotificationTemplates.Registry`).
   `source` is `:request` when any text came from the request, else `:stored` when a stored row
   supplied it, else `:default`. Writes nothing.

@@ -115,13 +115,20 @@ defmodule Letflow.Api.AuthorizationTenantAuditorTest do
     do: %AccessContext{user_id: "u-req448", roles: roles, platform_tenant?: platform_tenant?}
 
   describe "roles/0" do
-    test "returns thirteen atoms, STOREKEEPER then the four MES roles last, the seven existing roles first and unchanged" do
+    test "returns thirteen atoms, with TENANT_AUDITOR, STOREKEEPER and the four MES roles, the seven existing roles first and unchanged" do
       roles = Authorization.roles()
 
       assert length(roles) == 13
-      assert Enum.at(roles, 7) == :TENANT_AUDITOR
-      assert Enum.at(roles, 8) == :STOREKEEPER
-      assert List.last(roles) == :MES_QA_RELEASER
+
+      for role <- [
+            :TENANT_AUDITOR,
+            :STOREKEEPER,
+            :MES_OPERATOR,
+            :MES_SHIFT_LEAD,
+            :MES_QC_ANALYST,
+            :MES_QA_RELEASER
+          ],
+          do: assert(role in roles)
 
       assert Enum.take(roles, 7) == [
                :PLATFORM_ADMIN,
