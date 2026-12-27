@@ -698,3 +698,11 @@ samp {
    stays under its control and moves nothing of the row. */
 .audit-filters .lf-toolbar > .lf-field { grid-template-rows: minmax(36px, auto) auto; }
 .audit-filters .lf-toolbar > .lf-field > .lf-label { align-self: end; }
+
+/* T-5202: the row actions of the Services list. The shared sm Button is nowrap, so a long ru/kk label ("Опубликовать новую версию")
+   is wider than a 390px card. In this cell only, the buttons may wrap their label, and at narrow width the actions stack. */
+.lf-svc-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.lf-svc-actions .lf-btn { height: auto; min-height: 28px; white-space: normal; text-align: start; overflow-wrap: anywhere; }
+@media (max-width: 899px) {
+  .lf-svc-actions { flex-direction: column; align-items: stretch; }
+}

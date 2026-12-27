@@ -16,6 +16,8 @@ import {
   fieldErrorConstraint,
   type OnboardingFormValues,
 } from '@/api/onboarding'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { onboardingMessages, type OnboardingMessages } from './onboardingMessages'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -40,11 +42,13 @@ interface FormErrors {
 // authoritative; this only saves a round trip on an obvious typo.
 const REALM_ID_FORMAT = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 
-const REALM_SERVER_MESSAGES: Record<string, string> = {
-  format: 'The server rejected this realm id: invalid format.',
-  reserved: 'The server rejected this realm id: it is reserved.',
-  not_found: 'The identity provider does not know this realm.',
-  not_blank: 'The realm id must not be blank.',
+function realmServerMessages(m: OnboardingMessages): Record<string, string> {
+  return {
+    format: m.realmServerFormat,
+    reserved: m.realmServerReserved,
+    not_found: m.realmNotFound,
+    not_blank: m.realmNotBlank,
+  }
 }
 
 const EMPTY_FORM: FormState = {
@@ -57,37 +61,36 @@ const EMPTY_FORM: FormState = {
 
 // ── Validation ─────────────────────────────────────────────────────────────────
 
-function validateForm(form: FormState): FormErrors {
+function validateForm(form: FormState, m: OnboardingMessages): FormErrors {
   const errors: FormErrors = {}
 
   if (!form.slug.trim()) {
-    errors.slug = 'Slug is required'
+    errors.slug = m.slugRequired
   } else if (form.slug.length < 3 || form.slug.length > 63) {
-    errors.slug = 'Slug must be 3–63 characters'
+    errors.slug = m.slugLength
   } else if (!/^[a-z0-9-]+$/.test(form.slug)) {
-    errors.slug = 'Slug may only contain lowercase letters, digits, and hyphens'
+    errors.slug = m.slugChars
   }
 
   if (!form.display_name.trim()) {
-    errors.display_name = 'Display name is required'
+    errors.display_name = m.displayNameRequired
   }
 
   // ISS-1030: the admin e-mail is optional; a filled one must look like an address.
   const adminEmail = form.admin_email.trim()
   if (adminEmail && (!adminEmail.includes('@') || adminEmail.split('@')[1]?.length === 0)) {
-    errors.admin_email = 'Enter a valid email address'
+    errors.admin_email = m.emailInvalid
   }
 
   const realm = form.idp_realm_id.trim()
   if (realm && !REALM_ID_FORMAT.test(realm)) {
-    errors.idp_realm_id =
-      'Use 1–64 letters, digits, "_" or "-", starting with a letter or digit'
+    errors.idp_realm_id = m.realmFormat
   }
 
   if (!form.hostname.trim()) {
-    errors.hostname = 'Hostname is required'
+    errors.hostname = m.hostnameRequired
   } else if (/^https?:\/\//i.test(form.hostname) || form.hostname.includes('/')) {
-    errors.hostname = 'Enter a hostname only (no protocol or path)'
+    errors.hostname = m.hostnameOnly
   }
 
   return errors
@@ -103,6 +106,7 @@ interface ApiErrorView {
 
 function resolveApiErrorMessage(
   err: OnboardingApiError,
+  m: OnboardingMessages,
 ): ApiErrorView {
   const { httpStatus, body } = err
 
@@ -112,36 +116,36 @@ function resolveApiErrorMessage(
     // reason in detail, so detail is read first (GH 2438). Title is only a fallback.
     const detail = body['detail'] as string | undefined
     const title = body['title'] as string | undefined
-    return { banner: detail ?? title ?? 'A conflict was detected. Please check your inputs.' }
+    return { banner: detail ?? title ?? m.conflict }
   }
 
   if (httpStatus === 422) {
     const realmConstraint = fieldErrorConstraint(body, 'idp_realm_id')
     if (realmConstraint) {
       return {
-        banner: 'The server rejected the submission due to a validation error. Please check all fields.',
-        realmError: REALM_SERVER_MESSAGES[realmConstraint] ?? 'The server rejected this realm id.',
+        banner: m.serverValidation,
+        realmError: realmServerMessages(m)[realmConstraint] ?? m.realmRejected,
       }
     }
     const adminEmailConstraint = fieldErrorConstraint(body, 'admin_email')
     if (adminEmailConstraint) {
       return {
-        banner: 'The server rejected the submission due to a validation error. Please check all fields.',
-        adminEmailError: 'The server rejected the admin email.',
+        banner: m.serverValidation,
+        adminEmailError: m.adminEmailRejected,
       }
     }
-    return { banner: 'The server rejected the submission due to a validation error. Please check all fields.' }
+    return { banner: m.serverValidation }
   }
 
   if (httpStatus === 502) {
-    return { banner: 'Tenant provisioning failed at the identity provider. Check Keycloak connectivity and try again.' }
+    return { banner: m.idpFailed }
   }
 
   if (httpStatus === 503) {
-    return { banner: 'The onboarding service is temporarily unavailable. Please try again in a moment.' }
+    return { banner: m.serviceUnavailable }
   }
 
-  return { banner: 'An unexpected error occurred. Please try again.' }
+  return { banner: m.unexpected }
 }
 
 // ── Shared input style ─────────────────────────────────────────────────────────
@@ -180,6 +184,8 @@ const fieldGroupStyle: React.CSSProperties = {
 
 export default function RegisterTenantPage() {
   const access = useAccess()
+  const uiLocale = useUiLocale()
+  const m = onboardingMessages[uiLocale]
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -220,7 +226,7 @@ export default function RegisterTenantPage() {
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }))
     const draft = { ...form, [key]: value }
-    const fieldErrors = validateForm(draft)
+    const fieldErrors = validateForm(draft, m)
     setErrors((prev) => ({
       ...prev,
       [key]: fieldErrors[key as keyof FormErrors],
@@ -229,7 +235,7 @@ export default function RegisterTenantPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    const allErrors = validateForm(form)
+    const allErrors = validateForm(form, m)
     if (Object.keys(allErrors).length > 0) {
       setErrors(allErrors)
       return
@@ -253,10 +259,10 @@ export default function RegisterTenantPage() {
       navigate(`/instances/${encodeURIComponent(started.instance_id)}`)
     } catch (err) {
       if (err instanceof OnboardingApiError) {
-        const resolved = resolveApiErrorMessage(err)
+        const resolved = resolveApiErrorMessage(err, m)
         setApiError(resolved)
       } else {
-        setApiError({ banner: 'An unexpected error occurred. Please try again.' })
+        setApiError({ banner: m.unexpected })
       }
       setSubmitting(false)
     }
@@ -265,7 +271,7 @@ export default function RegisterTenantPage() {
   return (
     <div style={{ padding: '1.5rem', maxWidth: '680px' }}>
       <PageTypeDeclaration type="form" />
-      <h2 style={{ margin: '0 0 1.5rem 0' }}>Register Tenant</h2>
+      <h2 style={{ margin: '0 0 1.5rem 0' }}>{m.registerTitle}</h2>
 
       {apiError && (
         <div
@@ -287,7 +293,7 @@ export default function RegisterTenantPage() {
       <form ref={formRef} onSubmit={(e) => { void handleSubmit(e) }} noValidate>
         {/* Slug */}
         <div style={fieldGroupStyle}>
-          <label style={labelStyle} htmlFor="slug">Slug</label>
+          <label style={labelStyle} htmlFor="slug">{m.fieldSlug}</label>
           <input
             id="slug"
             style={{ ...inputStyle, borderColor: errors.slug ? 'var(--border-error)' : 'var(--border-default)' }}
@@ -300,7 +306,7 @@ export default function RegisterTenantPage() {
 
         {/* Display name */}
         <div style={fieldGroupStyle}>
-          <label style={labelStyle} htmlFor="display_name">Display Name</label>
+          <label style={labelStyle} htmlFor="display_name">{m.fieldDisplayName}</label>
           <input
             id="display_name"
             style={{ ...inputStyle, borderColor: errors.display_name ? 'var(--border-error)' : 'var(--border-default)' }}
@@ -317,13 +323,12 @@ export default function RegisterTenantPage() {
             color: 'var(--text-secondary)',
           }}
         >
-          The administrator e-mail is optional. The tenant cannot be logged into until a realm is
-          bound.
+          {m.adminEmailOptional}
         </p>
 
         {/* Admin email */}
         <div style={fieldGroupStyle}>
-          <label style={labelStyle} htmlFor="admin_email">Admin Email (optional)</label>
+          <label style={labelStyle} htmlFor="admin_email">{m.fieldAdminEmail}</label>
           <input
             id="admin_email"
             type="email"
@@ -337,8 +342,7 @@ export default function RegisterTenantPage() {
             id="admin_email_hint"
             style={{ fontSize: '.8rem', color: 'var(--text-secondary)', marginTop: '.2rem' }}
           >
-            Stored as a pending tenant administrator. The person becomes the active administrator at
-            their first sign-in with this e-mail VERIFIED through the tenant&apos;s realm.
+            {m.adminEmailHint}
           </div>
           {errors.admin_email && <div style={errorStyle}>{errors.admin_email}</div>}
           {apiError?.adminEmailError && <div style={errorStyle}>{apiError.adminEmailError}</div>}
@@ -346,7 +350,7 @@ export default function RegisterTenantPage() {
 
         {/* Hostname */}
         <div style={fieldGroupStyle}>
-          <label style={labelStyle} htmlFor="hostname">Hostname</label>
+          <label style={labelStyle} htmlFor="hostname">{m.fieldHostname}</label>
           <input
             id="hostname"
             style={{ ...inputStyle, borderColor: errors.hostname ? 'var(--border-error)' : 'var(--border-default)' }}
@@ -359,7 +363,7 @@ export default function RegisterTenantPage() {
 
         {/* Identity-provider realm id (optional, ISS-1030) */}
         <div style={fieldGroupStyle}>
-          <label style={labelStyle} htmlFor="idp_realm_id">Identity Realm ID (optional)</label>
+          <label style={labelStyle} htmlFor="idp_realm_id">{m.fieldRealmId}</label>
           <input
             id="idp_realm_id"
             style={{
@@ -378,9 +382,7 @@ export default function RegisterTenantPage() {
             id="idp_realm_id_hint"
             style={{ fontSize: '.8rem', color: 'var(--text-secondary)', marginTop: '.2rem' }}
           >
-            Leave empty if the realm does not exist yet; the tenant is then &quot;not yet
-            loginable&quot; and the realm can be bound from the result page. The server checks the
-            realm with the identity provider.
+            {m.realmHint}
           </div>
           {errors.idp_realm_id && <div style={errorStyle}>{errors.idp_realm_id}</div>}
           {apiError?.realmError && <div style={errorStyle}>{apiError.realmError}</div>}
@@ -391,7 +393,7 @@ export default function RegisterTenantPage() {
           data-testid="realm-client-infra-note"
           style={{ margin: '0 0 1.5rem', fontSize: '.87rem', color: 'var(--text-secondary)' }}
         >
-          The realm and the first administrator of this tenant are created by the process; its progress and step log are shown after you register.
+          {m.infraNote}
         </p>
 
         <Button
@@ -400,7 +402,7 @@ export default function RegisterTenantPage() {
           loading={submitting}
           onClick={() => formRef.current?.requestSubmit()}
         >
-          {submitting ? 'Submitting…' : 'Register Tenant'}
+          {submitting ? m.submitting : m.registerTitle}
         </Button>
       </form>
     </div>
