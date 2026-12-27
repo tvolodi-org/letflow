@@ -236,6 +236,82 @@ defmodule Letflow.Modules.Hr.PrintValues do
 
   def count_words(_count, _lang), do: ""
 
+  @doc """
+  The personal facts of the employee of a card as template values: the personal e-mail, the bank
+  and the account, the residence address. ONLY a print of a caller who reads the card may add
+  them; a fact the card does not hold is empty.
+  """
+  @spec employee_facts(map()) :: map()
+  def employee_facts(card) when is_map(card) do
+    %{
+      "employee_personal_email" => text(card["personal_email"]),
+      "employee_bank_name" => text(card["bank_name"]),
+      "employee_bank_account" => text(card["bank_account"]),
+      "employee_residence_address" => text(card["residence_address"])
+    }
+  end
+
+  @doc """
+  The term of a contract DERIVED from its first and last day (both included): the length in words
+  (`ru` or `kk`) and the first and last day of the automatic renewal, which follows the last day
+  and lasts the same term (clause 6.3.1 of the contract). `:none` without two dates in order.
+  """
+  @spec term(term(), term(), String.t()) ::
+          {:ok, %{words: String.t(), renewal_start: String.t(), renewal_end: String.t()}} | :none
+  def term(start_date, end_date, lang) do
+    with {:ok, first} <- iso(start_date),
+         {:ok, last} <- iso(end_date),
+         false <- Date.compare(last, first) == :lt do
+      next = Date.add(last, 1)
+      months = whole_months(first, next)
+      days = Date.diff(next, Date.shift(first, month: months))
+      renewal_end = next |> Date.shift(month: months, day: days) |> Date.add(-1)
+
+      {:ok,
+       %{
+         words: term_words(div(months, 12), rem(months, 12), days, lang),
+         renewal_start: Date.to_iso8601(next),
+         renewal_end: Date.to_iso8601(renewal_end)
+       }}
+    else
+      _ -> :none
+    end
+  end
+
+  defp iso(value) when is_binary(value), do: Date.from_iso8601(value)
+  defp iso(_), do: :error
+
+  # The most whole months from `first` that do not pass `next`.
+  defp whole_months(first, next) do
+    months = (next.year - first.year) * 12 + next.month - first.month
+
+    if Date.compare(Date.shift(first, month: months), next) == :gt,
+      do: months - 1,
+      else: months
+  end
+
+  defp term_words(years, months, days, lang) do
+    [{years, :year}, {months, :month}, {days, :day}]
+    |> Enum.reject(fn {n, _} -> n == 0 end)
+    |> Enum.map_join(" ", fn {n, unit} -> count_words(n, lang) <> " " <> unit(unit, n, lang) end)
+  end
+
+  defp unit(:year, _n, "kk"), do: "жыл"
+  defp unit(:month, _n, "kk"), do: "ай"
+  defp unit(:day, _n, "kk"), do: "күн"
+  defp unit(:year, n, _), do: plural(n, "год", "года", "лет")
+  defp unit(:month, n, _), do: plural(n, "месяц", "месяца", "месяцев")
+  defp unit(:day, n, _), do: plural(n, "день", "дня", "дней")
+
+  defp plural(n, one, few, many) do
+    cond do
+      rem(n, 100) in 11..14 -> many
+      rem(n, 10) == 1 -> one
+      rem(n, 10) in 2..4 -> few
+      true -> many
+    end
+  end
+
   @doc "The position of the employee of a card; blank when the platform holds none."
   @spec position_of(String.t(), map()) :: String.t()
   def position_of(prefix, card) when is_binary(prefix) and is_map(card) do

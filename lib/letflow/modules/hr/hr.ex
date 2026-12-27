@@ -110,6 +110,13 @@ defmodule Letflow.Modules.Hr do
   that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
   a module whose version moves when no narrowing row matches it.
 
+  ## Contract facts of the company and the employee (T-5357), version 0.15.0
+
+  The card gains the optional `personal_email`, `bank_name` and `bank_account` (read by the same
+  readers as the residence address: `:HrAccess`). Additive, no data step. `min_data_version` moves
+  with it, because a write that carries a field is validated against the tenant's ACTIVE definition.
+  The company's own requisites are the module `org`'s (version 0.4.0).
+
   ## REQ-960 slice 2 (T-5263), version 0.14.0
 
   The labour contract (`hr_contract`) and its register row (`hr_contract_register`) gain ONE optional
@@ -211,9 +218,9 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.14.0",
+    version: "0.15.0",
     min_upgradable_from: "0.1.0",
-    min_data_version: "0.14.0",
+    min_data_version: "0.15.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
     permissions: [],

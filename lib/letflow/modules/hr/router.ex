@@ -623,12 +623,16 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, order} <- Orders.get(prefix(conn), id),
          :ok <- Orders.printable(order),
-         {:ok, form, data} <- OrderPrint.data(prefix(conn), order, lang),
+         {:ok, form, printed} <- OrderPrint.data(prefix(conn), order, lang),
+         # The caller reads the cards (`:HrAccess`), so the print may carry the personal facts.
+         personal = OrderPrint.personal_facts(prefix(conn), order),
+         data = Map.merge(printed, personal),
          {:ok, bin, marks} <-
            FormPrint.build_marked(form, data, lang, format,
              tenant: prefix(conn),
              actor_id: conn.assigns.auth_context.user_id,
-             localize: &localized(OrderPrint.data(prefix(conn), order, &1, &1), data)
+             localize:
+               &Map.merge(localized(OrderPrint.data(prefix(conn), order, &1, &1), data), personal)
            ),
          {:ok, _printed} <- Orders.print(prefix(conn), id, opts(conn)) do
       send_form(conn, bin, format, file_stem(data), marks)

@@ -63,7 +63,7 @@ defmodule Letflow.Modules.Org.RegistrationTest do
 
     refute Map.has_key?(declared, "org_unit_membership")
     assert Catalog.validate(Letflow.Modules.Org.manifest()) == :ok
-    assert Letflow.Modules.Org.manifest().version == "0.3.0"
+    assert Letflow.Modules.Org.manifest().version == "0.4.0"
   end
 
   test "REQ-665 M1: two write permissions, 17 route policies, the router, no role grants" do

@@ -1330,4 +1330,132 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert words_kk =~ "мың"
     assert probation_kk =~ "жылғы" and probation_ru =~ "года"
   end
+
+  @company_facts %{
+    "legal_address" => "Invented city, Company street 1",
+    "bank_name" => "Company Bank",
+    "bank_account" => "KZCOMPANY000000000",
+    "contact_email" => "office@example.test"
+  }
+  @employee_facts %{
+    "personal_email" => "person@example.test",
+    "bank_name" => "Person Bank",
+    "bank_account" => "KZPERSON0000000000",
+    "residence_address" => "Invented Street 9"
+  }
+  @fact_names ~w(company_legal_address company_bank_name company_bank_account company_email
+                 employee_personal_email employee_bank_name employee_bank_account
+                 employee_residence_address term_words renewal_start_date renewal_end_date
+                 probation_months probation_months_words)
+
+  defp company_facts!(schema, org) do
+    opts = %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
+    {:ok, _} = Org.update_legal_entity(schema, org.company["record_id"], @company_facts, opts)
+  end
+
+  defp fact_rows,
+    do: Enum.map(@fact_names, fn n -> {"{{#{n}.kk}}", "{{#{n}.ru}}"} end)
+
+  defp facts_by_name(conn), do: Map.new(Enum.zip(@fact_names, table_cells(conn.resp_body)))
+
+  @tag :tmp_dir
+  test "T-5357: an own contract template prints every new fact in both languages", ctx do
+    %{a: a, o: o, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    company_facts!(a.schema_name, org)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org, @employee_facts)
+
+    contract!(ctx, card, org, %{
+      "kind" => "fixed_term",
+      "start_date" => "2026-03-15",
+      "end_date" => "2027-03-14"
+    })
+
+    answer = own_template!(ctx, "hr_contract", two_columns(fact_rows()), tmp)
+    assert answer["summary"]["warnings"] == []
+
+    conn = print(ctx, card, o, %{"lang" => "ru"})
+    assert conn.status == 200, conn.resp_body
+    facts = facts_by_name(conn)
+
+    for {name, value} <- [
+          {"company_legal_address", @company_facts["legal_address"]},
+          {"company_bank_name", "Company Bank"},
+          {"company_bank_account", "KZCOMPANY000000000"},
+          {"company_email", "office@example.test"},
+          {"employee_personal_email", "person@example.test"},
+          {"employee_bank_name", "Person Bank"},
+          {"employee_bank_account", "KZPERSON0000000000"},
+          {"employee_residence_address", "Invented Street 9"}
+        ],
+        do: assert(facts[name] == [value, value], name)
+
+    assert ["1 жыл", "1 год"] = facts["term_words"]
+    assert ["2027 жылғы 15 наурыз", "15 марта 2027 года"] = facts["renewal_start_date"]
+    assert ["2028 жылғы 14 наурыз", "14 марта 2028 года"] = facts["renewal_end_date"]
+    assert ["3", "3"] = facts["probation_months"]
+    assert [words_kk, words_ru] = facts["probation_months_words"]
+    assert words_kk =~ "үш" and words_ru =~ "три"
+  end
+
+  @tag :tmp_dir
+  test "T-5357: empty facts print empty, never a made-up text", ctx do
+    %{a: a, o: o, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    contract_without_probation!(ctx, card, org, %{})
+    own_template!(ctx, "hr_contract", two_columns(fact_rows()), tmp)
+
+    conn = print(ctx, card, o, %{"lang" => "ru"})
+    assert conn.status == 200, conn.resp_body
+    facts = facts_by_name(conn)
+    assert Enum.all?(@fact_names, &(facts[&1] == ["", ""])), inspect(facts)
+  end
+
+  @tag :tmp_dir
+  test "T-5357: an order print shows the personal facts to the card reader only", ctx do
+    %{a: a, o: o, director: director, stranger: stranger, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    company_facts!(a.schema_name, org)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org, @employee_facts)
+    id = approved_hiring!(ctx, card, org)
+
+    own_template!(
+      ctx,
+      "hr_order_hire",
+      two_columns([
+        {"{{company_bank_name}}", "{{employee_bank_account}}"},
+        {"{{employee_personal_email}}", "{{employee_residence_address}}"}
+      ]),
+      tmp
+    )
+
+    # the director of the company reads no card: the company facts print, the personal ones do not
+    conn =
+      hr_call(a, :post, "/orders-for-signature/#{id}/print", director, %{}, %{"format" => "docx"})
+
+    assert conn.status == 200, conn.resp_body
+    assert [["Company Bank", ""], ["", ""]] = table_cells(conn.resp_body)
+
+    for path <- ["/orders/#{id}/print", "/employees/#{card}/print"],
+        who <- [director, stranger] do
+      method = if String.starts_with?(path, "/orders"), do: :post, else: :get
+
+      refused =
+        hr_call(a, method, path, who, %{}, %{"format" => "docx", "form" => "hr_contract"})
+
+      assert refused.status == 403, "#{path}: #{refused.status}"
+    end
+
+    conn = hr_call(a, :post, "/orders/#{id}/print", o, %{}, %{"format" => "docx"})
+    assert conn.status == 200, conn.resp_body
+
+    assert [
+             ["Company Bank", "KZPERSON0000000000"],
+             ["person@example.test", "Invented Street 9"]
+           ] = table_cells(conn.resp_body)
+  end
 end

@@ -44,8 +44,17 @@ defmodule Letflow.Modules.Org.Masters do
 
   @company "org_legal_entity"
   @site "org_site"
-  @company_create_keys ~w(code name bin external_ref_system external_ref_id)
-  @company_update_keys ~w(name bin external_ref_system external_ref_id)
+  # The requisites an official form prints beside the name and the BIN (T-5357): optional; an empty
+  # text is no value. The bounds are bytes and come before any per-character work.
+  @requisite_bytes %{
+    "legal_address" => 1000,
+    "bank_name" => 200,
+    "bank_account" => 64,
+    "contact_email" => 254
+  }
+  @requisite_keys Map.keys(@requisite_bytes)
+  @company_create_keys ~w(code name bin external_ref_system external_ref_id) ++ @requisite_keys
+  @company_update_keys ~w(name bin external_ref_system external_ref_id) ++ @requisite_keys
   @site_create_keys ~w(code name legal_entity_id external_ref_system external_ref_id)
   @site_update_keys ~w(name legal_entity_id external_ref_system external_ref_id)
   @ext_keys ~w(external_ref_system external_ref_id)
@@ -55,7 +64,8 @@ defmodule Letflow.Modules.Org.Masters do
 
   @doc """
   Creates a legal company. `attrs` (string keys): `code`, `name`, `bin` required;
-  `external_ref_system`, `external_ref_id` optional (nil is dropped). Refusals, in order:
+  `external_ref_system`, `external_ref_id` and the requisites `legal_address`, `bank_name`,
+  `bank_account`, `contact_email` optional (nil and an empty text are dropped). Refusals, in order:
   `{:field_not_allowed, key}`, `{:field_invalid, key}` (code, name, bin format, ext texts),
   `:bin_taken`, then the `Records` errors (`{:record_payload_invalid, violations}` for a duplicate
   code or external reference). `opts` is a map with `:actor_id` (uuid) and `:idempotency_key`
@@ -64,6 +74,7 @@ defmodule Letflow.Modules.Org.Masters do
   @spec create_legal_entity(String.t(), map(), map()) :: {:ok, map()} | {:error, term()}
   def create_legal_entity(prefix, attrs, opts) when is_binary(prefix) and is_map(opts) do
     {actor, idem} = opts!(opts, "create_legal_entity/3")
+    attrs = blank_to_nil(attrs)
 
     run(prefix, attrs, actor, idem, "org_legal_entity.created", @company, fn replay? ->
       prepare_create_company(prefix, attrs, replay?)
@@ -71,14 +82,15 @@ defmodule Letflow.Modules.Org.Masters do
   end
 
   @doc """
-  Changes `name`, `bin`, `external_ref_system`, `external_ref_id` of a company (nil clears an
-  external reference). `code`, `active` and any other key is `{:field_not_allowed, key}`. An
+  Changes `name`, `bin`, `external_ref_system`, `external_ref_id` and the requisites of a company
+  (nil clears an external reference or a requisite, as does an empty requisite). `code`, `active` and any other key is `{:field_not_allowed, key}`. An
   unknown company (or the id of another type or tenant) is `{:error, :legal_entity_not_found}`,
   checked first. A changed `bin` held by another active company is `:bin_taken`.
   """
   @spec update_legal_entity(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
   def update_legal_entity(prefix, id, attrs, opts) when is_binary(prefix) and is_map(opts) do
     {actor, idem} = opts!(opts, "update_legal_entity/4")
+    attrs = blank_to_nil(attrs)
 
     run(prefix, attrs, actor, idem, "org_legal_entity.updated", @company, fn replay? ->
       prepare_update_company(prefix, id, attrs, replay?)
@@ -310,6 +322,7 @@ defmodule Letflow.Modules.Org.Masters do
          :ok <- check_required_text(attrs, "code"),
          :ok <- check_required_text(attrs, "name"),
          :ok <- check_bin(Map.get(attrs, "bin")),
+         :ok <- check_requisites(attrs),
          :ok <- check_ext(attrs),
          :ok <- check_bin_free(prefix, Map.get(attrs, "bin"), nil, replay?) do
       {:write, :create, nil, nil, attrs |> drop_nils() |> Map.put("active", true)}
@@ -321,6 +334,7 @@ defmodule Letflow.Modules.Org.Masters do
          :ok <- ImportRow.check_keys(attrs, @company_update_keys),
          :ok <- check_optional_required_text(attrs, "name"),
          :ok <- check_update_bin(attrs),
+         :ok <- check_requisites(attrs),
          :ok <- check_ext(attrs),
          :ok <- check_update_bin_free(prefix, rec, attrs, replay?) do
       {:write, :update, rec["record_id"], state(rec), merged(rec, attrs)}
@@ -348,6 +362,25 @@ defmodule Letflow.Modules.Org.Masters do
       end
     end
   end
+
+  defp blank_to_nil(attrs) when is_map(attrs),
+    do:
+      Map.new(attrs, fn {k, v} -> {k, if(k in @requisite_keys and v == "", do: nil, else: v)} end)
+
+  defp blank_to_nil(attrs), do: attrs
+
+  defp check_requisites(attrs) do
+    Enum.find_value(@requisite_bytes, :ok, fn {key, max} ->
+      if requisite?(key, Map.get(attrs, key), max), do: nil, else: {:error, {:field_invalid, key}}
+    end)
+  end
+
+  defp requisite?(_key, nil, _max), do: true
+
+  defp requisite?(key, value, max) when is_binary(value) and byte_size(value) <= max,
+    do: String.valid?(value) and (key != "contact_email" or ImportRow.email?(value))
+
+  defp requisite?(_key, _value, _max), do: false
 
   defp check_update_bin(attrs) do
     if Map.has_key?(attrs, "bin"), do: check_bin(Map.get(attrs, "bin")), else: :ok
@@ -442,7 +475,30 @@ defmodule Letflow.Modules.Org.Masters do
     {b, a}
   end
 
+  # The requisites of a company stay out of the audit chain too: the line names the fields that
+  # changed, never their values (T-5357).
+  defp redact(@company, before, after_state) do
+    b = drop_requisites(before)
+    a = drop_requisites(after_state)
+
+    changed =
+      Enum.filter(@requisite_keys, fn k -> value_of(before, k) != value_of(after_state, k) end)
+
+    a =
+      if is_map(a) and changed != [],
+        do: Map.put(a, "changed_fields", Enum.sort(changed)),
+        else: a
+
+    {b, a}
+  end
+
   defp redact(_type, before, after_state), do: {before, after_state}
+
+  defp drop_requisites(state) when is_map(state), do: Map.drop(state, @requisite_keys)
+  defp drop_requisites(state), do: state
+
+  defp value_of(state, key) when is_map(state), do: state[key]
+  defp value_of(_state, _key), do: nil
 
   defp drop_name(state) when is_map(state), do: Map.delete(state, "full_name")
   defp drop_name(state), do: state

@@ -374,6 +374,76 @@ defmodule Letflow.Modules.Hr.CardsTest do
     refute inspect(entry) =~ "Employeea"
   end
 
+  describe "bank and personal e-mail of the card (T-5357)" do
+    @facts %{
+      "personal_email" => "person@example.test",
+      "bank_name" => "Invented Bank",
+      "bank_account" => "KZ000000000000000000"
+    }
+
+    test "written, read, cleared; the audit line carries the names, never the values", ctx do
+      body = attrs(ctx, @facts)
+      created = as_officer(ctx, :post, "/employees", body)
+      assert created.status == 201, created.resp_body
+      id = json(created)["record_id"]
+      read = json(as_officer(ctx, :get, "/employees/#{id}"))
+      for {key, value} <- @facts, do: assert(read[key] == value)
+
+      conn =
+        as_officer(ctx, :patch, "/employees/#{id}", %{
+          "bank_name" => "Other Bank",
+          "personal_email" => ""
+        })
+
+      assert conn.status == 200, conn.resp_body
+      read = json(as_officer(ctx, :get, "/employees/#{id}"))
+      assert read["bank_name"] == "Other Bank"
+      assert read["personal_email"] in [nil, ""]
+
+      {:ok, %{items: items}} =
+        Audit.list_entries(%{
+          prefix: ctx.a.schema_name,
+          page_size: 100,
+          resource_type: "hr_employee_card"
+        })
+
+      text = inspect(items, limit: :infinity, printable_limit: :infinity)
+      assert text =~ "bank_account"
+
+      for value <- ["person@example.test", "Invented Bank", "Other Bank", "KZ0000"],
+          do: refute(text =~ value)
+    end
+
+    test "a bad e-mail and a text over its bound write nothing", ctx do
+      for {key, value} <- [
+            {"personal_email", "not-an-address"},
+            {"bank_name", String.duplicate("a", 201)},
+            {"bank_account", String.duplicate("1", 65)}
+          ] do
+        conn = as_officer(ctx, :post, "/employees", attrs(ctx, %{key => value}))
+        assert conn.status == 422, "#{key}: #{conn.status} #{conn.resp_body}"
+        assert conn.resp_body =~ key
+      end
+
+      assert count(ctx.a, "hr_employee_card") == 0
+    end
+
+    test "a caller without the card right reads and writes none of them", ctx do
+      id = json(as_officer(ctx, :post, "/employees", attrs(ctx, @facts)))["record_id"]
+
+      for roles <- [[], ["TENANT_ADMIN"], ["TENANT_AUDITOR"]] do
+        for conn <- [
+              hr(ctx.a, :get, "/employees/#{id}", roles),
+              hr(ctx.a, :get, "/employees/#{id}/history", roles),
+              hr(ctx.a, :patch, "/employees/#{id}", roles, %{"bank_name" => "Changed"})
+            ] do
+          assert conn.status == 403, inspect(roles)
+          refute conn.resp_body =~ "Invented Bank"
+        end
+      end
+    end
+  end
+
   test "C-10: the generic read route hides the card type", ctx do
     assert as_officer(ctx, :post, "/employees", attrs(ctx)).status == 201
 

@@ -34,6 +34,8 @@ export interface HrFieldSpec {
   required?: boolean
   /** The IIN and the identity document number are numbers: they are shown in the mono style. */
   mono?: boolean
+  /** The text bound of the input (1000 without one; the server counts bytes and has the last word). */
+  maxLength?: number
   /** The dictionary of a field of the kind `dictionary` (the platform's reference dictionaries, T-5085). */
   dictionary?: string
 }
@@ -57,6 +59,10 @@ export const HR_CARD_FIELDS: HrFieldSpec[] = [
   { key: 'iin', kind: 'text', mono: true },
   { key: 'registration_address', kind: 'text' },
   { key: 'residence_address', kind: 'text' },
+  // The contract facts of the employee (T-5357): read by the same readers as the address and the IIN.
+  { key: 'personal_email', kind: 'text', maxLength: 254 },
+  { key: 'bank_name', kind: 'text', maxLength: 200 },
+  { key: 'bank_account', kind: 'text', mono: true, maxLength: 64 },
   { key: 'family_data', kind: 'text' },
   { key: 'education', kind: 'dictionary', dictionary: 'education_levels' },
   { key: 'pensioner', kind: 'bool' },
@@ -251,7 +257,7 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
             <input
               name={field.key}
               value={String(value)}
-              maxLength={1000}
+              maxLength={field.maxLength ?? 1000}
               onChange={e => onChange(field.key, e.target.value)}
               disabled={disabled}
             />
