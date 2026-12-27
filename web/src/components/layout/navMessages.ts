@@ -17,6 +17,10 @@ export interface NavCatalog {
   adminGroups: Record<NavAdminGroupId, string>
   items: Record<string, string>
   signOut: string
+  /** REQ-957: the accessible name of the trigger of the menu of the person and of the menu itself. */
+  accountMenu: string
+  /** REQ-957: the label of the line of the organisation in the header of the menu of the person. */
+  organisation: string
   /** Accessible name of the main `nav` landmark. */
   mainNav: string
   /** Accessible name of the `aside` that holds the menu. */
@@ -40,6 +44,8 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
       system: 'System',
     },
     signOut: 'Sign out',
+    accountMenu: 'Account menu',
+    organisation: 'Organisation',
     mainNav: 'Main',
     sidebar: 'Sidebar',
     startTruncated: 'Not all processes you can start are listed here.',
@@ -94,6 +100,8 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
       system: 'Система',
     },
     signOut: 'Выйти',
+    accountMenu: 'Меню профиля',
+    organisation: 'Организация',
     mainNav: 'Основная навигация',
     sidebar: 'Боковая панель',
     startTruncated: 'Показаны не все процессы, которые вы можете запустить.',
@@ -148,6 +156,8 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
       system: 'Жүйе',
     },
     signOut: 'Шығу',
+    accountMenu: 'Профиль мәзірі',
+    organisation: 'Ұйым',
     mainNav: 'Негізгі навигация',
     sidebar: 'Бүйір панелі',
     startTruncated: 'Іске қоса алатын процестердің барлығы көрсетілмеген.',
