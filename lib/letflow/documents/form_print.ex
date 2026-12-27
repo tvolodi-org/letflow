@@ -904,7 +904,9 @@ defmodule Letflow.Documents.FormPrint do
   `:tenant` (the tenant schema name, T-1985, 0089 S3): a `:docx` print then uses the company's active
   template for `form` and `lang` (`OfficialFormTemplates.print_docx/5`), and the standard layout
   when that copy no longer passes the check (REQ-943; `:actor_id` in `opts` is the actor of the
-  audit row). Such a print ignores a custom `:layout`. The PDF never uses the bytes of a copy.
+  audit row). Such a print ignores a custom `:layout`. `:localize` (`lang -> data`) rebuilds
+  `data` in another language from the same source; a company template that asks for `name.kk`
+  or `name.ru` is filled from it (without it, `data` serves every language). The PDF never uses the bytes of a copy.
   `build_marked/5` also says which of these happened.
   """
   @spec build(String.t(), map(), String.t(), format(), keyword()) ::

@@ -1,137 +1,35 @@
 defmodule Letflow.Documents.FormTemplate.RunJoin do
   @moduledoc false
-  alias Letflow.Documents.FormTemplate, as: F
-  alias F.Xml
+  alias Letflow.Documents.FormTemplate.Xml
   @placeholder ~r/\{\{([a-z0-9_.]{1,64})\}\}/
   @markers ~w(w:proofErr w:bookmarkStart w:bookmarkEnd w:permStart w:permEnd)
   @bar "\uFFFC"
 
   def run(parts) do
-    Enum.reduce_while(Enum.sort(parts), {:ok, %{}, []}, fn {part, tree}, {:ok, acc, all} ->
-      if is_binary(tree) do
-        {:cont, {:ok, Map.put(acc, part, tree), all}}
-      else
-        state = %{paragraph: 0, table: 0, occurrences: [], plain_count: 0, error: nil}
-
-        {joined, state} =
-          walk(tree, %{part: part, blocked: part != "word/document.xml", cell: nil}, state)
-
-        total = tree |> Xml.named("w:t") |> Enum.map(&Xml.text/1) |> Enum.join() |> count_open()
-
-        cond do
-          state.error ->
-            {:halt, state.error}
-
-          total != state.plain_count ->
-            {:halt, F.error(:placeholder_not_plain, "D4", %{part: place_part(part)})}
-
-          true ->
-            {:cont, {:ok, Map.put(acc, part, joined), all ++ Enum.reverse(state.occurrences)}}
-        end
-      end
-    end)
-  end
-
-  defp place_part(n) do
-    cond do
-      String.contains?(n, "header") -> :header
-      String.contains?(n, "footer") -> :footer
-      String.contains?(n, "styles") -> :styles
-      String.contains?(n, "settings") -> :settings
-      String.contains?(n, "numbering") -> :numbering
-      String.ends_with?(n, ".rels") -> :rels
-      n == "[Content_Types].xml" -> :content_types
-      true -> :document
-    end
-  end
-
-  defp count_open(text), do: length(:binary.matches(text, "{{"))
-
-  defp walk(text, _, s) when is_binary(text), do: {text, s}
-
-  defp walk({name, attrs, children} = node, ctx, s) do
-    ctx = if name in ["w:txbxContent", "mc:Fallback"], do: %{ctx | blocked: true}, else: ctx
-
-    cond do
-      name == "w:tbl" ->
-        s = %{s | table: s.table + 1}
-        table = s.table
-
-        {children, s, _} =
-          Enum.reduce(children, {[], s, 0}, fn child, {out, st, row} ->
-            if is_tuple(child) and elem(child, 0) == "w:tr" do
-              {new, st} = row(child, ctx, st, table, row + 1)
-              {[new | out], st, row + 1}
-            else
-              {new, st} = walk(child, ctx, st)
-              {[new | out], st, row}
-            end
-          end)
-
-        {{name, attrs, Enum.reverse(children)}, s}
-
-      name == "w:p" ->
-        s = %{s | paragraph: s.paragraph + 1}
-        {node, s} = if ctx.blocked, do: {node, s}, else: paragraph(node, ctx, s)
-        {_, _, children} = node
-        {children, s} = Enum.map_reduce(children, s, &walk(&1, ctx, &2))
-        {{name, attrs, children}, s}
-
-      true ->
-        {children, s} = Enum.map_reduce(children, s, &walk(&1, ctx, &2))
-        {{name, attrs, children}, s}
-    end
-  end
-
-  defp row({name, attrs, children} = node, ctx, s, table, row) do
-    before =
-      case property(node, "w:trPr", "w:gridBefore") do
-        [n | _] -> Xml.integer(Xml.attr(n, "w:val")) || 0
-        _ -> 0
-      end
-
-    {children, s, _, _} =
-      Enum.reduce(children, {[], s, 0, before}, fn child, {out, st, cell, grid} ->
-        if is_tuple(child) and elem(child, 0) == "w:tc" do
-          span =
-            case property(child, "w:tcPr", "w:gridSpan") do
-              [n | _] -> Xml.integer(Xml.attr(n, "w:val")) || 1
-              _ -> 1
-            end
-
-          cell_ctx = %{ctx | cell: %{table: table, row: row, cell: cell + 1, grid: grid}}
-          {new, st} = walk(child, cell_ctx, st)
-          {[new | out], st, cell + 1, grid + max(span, 1)}
-        else
-          {new, st} = walk(child, ctx, st)
-          {[new | out], st, cell, grid}
-        end
+    joined =
+      Map.new(parts, fn
+        {part, tree} when is_binary(tree) -> {part, tree}
+        {part, tree} -> {part, walk(tree)}
       end)
 
-    {{name, attrs, Enum.reverse(children)}, s}
+    {:ok, joined}
   end
 
-  defp paragraph({name, attrs, children}, ctx, s) do
+  # Every paragraph is joined, wherever it stands: the body, a table cell, a header, a footer
+  # or a text box.
+  defp walk(text) when is_binary(text), do: text
+
+  defp walk({"w:p", attrs, children}) do
+    {name, attrs, children} = paragraph({"w:p", attrs, children})
+    {name, attrs, Enum.map(children, &walk/1)}
+  end
+
+  defp walk({name, attrs, children}), do: {name, attrs, Enum.map(children, &walk/1)}
+
+  defp paragraph({name, attrs, children}) do
     texts = Enum.map(children, &piece/1)
     text = Enum.join(texts)
     matches = Regex.scan(@placeholder, text, return: :index)
-    leftover = Regex.replace(@placeholder, text, "")
-    place = if ctx.cell, do: Map.delete(ctx.cell, :grid), else: %{paragraph: s.paragraph}
-
-    error =
-      if String.contains?(leftover, ["{{", "}}"]),
-        do: F.error(:malformed_placeholder, "D4", place),
-        else: s.error
-
-    occurrences =
-      Enum.map(matches, fn [_, {start, size}] ->
-        %{
-          name: binary_part(text, start, size),
-          paragraph: s.paragraph,
-          cell: ctx.cell,
-          place: place
-        }
-      end)
 
     {_, segments} =
       Enum.reduce(Enum.with_index(texts), {0, []}, fn {t, i}, {offset, acc} ->
@@ -140,19 +38,8 @@ defmodule Letflow.Documents.FormTemplate.RunJoin do
 
     ranges = matches |> ranges(Enum.reverse(segments)) |> merge_ranges()
 
-    children = join(children, ranges)
-
-    {{name, attrs, children},
-     %{
-       s
-       | occurrences: Enum.reverse(occurrences, s.occurrences),
-         plain_count: s.plain_count + count_open(text),
-         error: error
-     }}
+    {name, attrs, join(children, ranges)}
   end
-
-  defp property(node, parent, name),
-    do: node |> Xml.children(parent) |> Enum.flat_map(&Xml.children(&1, name))
 
   # Both matches and segments are in byte order. Advance a cursor rather than
   # rescanning the entire paragraph for each placeholder in a large upload.

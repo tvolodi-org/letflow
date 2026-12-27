@@ -64,8 +64,7 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
 
   # An outdated template: stored raw (the context refuses to store it), as a later release would leave it.
   defp insert_outdated!(ctx, status, activated? \\ false) do
-    {:ok, keys} = FormTemplate.Keys.for_form("z2")
-    bytes = D.valid("z2") |> D.remove(hd(keys.data)) |> D.zip()
+    bytes = D.valid("z2") |> D.refused() |> D.zip()
     id = Ecto.UUID.generate()
 
     exec!(
@@ -117,6 +116,15 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
       assert Enum.all?(refusals, &is_atom(&1.code))
       assert count(ctx) == 0
       assert audit_rows(ctx) == []
+    end
+
+    test "U2b a freely written template is stored with its warnings and activates", ctx do
+      free = D.valid("z2") |> D.remove("org_name") |> D.body(D.p("nope")) |> D.zip()
+
+      assert {:ok, row} = OFT.upload(ctx.schema, %{form: "z2", locale: "ru", bytes: free}, @alice)
+      assert {:ok, %{summary: summary}} = OFT.get(ctx.schema, row.id)
+      assert [%{"code" => "unknown_name", "name" => "nope"}] = summary["warnings"]
+      assert %{status: "active"} = activate!(ctx, row)
     end
 
     test "U3 input refusals write nothing", ctx do
@@ -221,7 +229,7 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
       assert {:error, {:refused, refusals}} =
                OFT.activate(ctx.schema, id, %{reason_code: "x"}, @bob)
 
-      assert Enum.any?(refusals, &(&1.code == :missing_data))
+      assert Enum.any?(refusals, &(&1.code == :tracked_change))
       assert {:ok, %{status: "draft"}} = OFT.get(ctx.schema, id)
       assert {:ok, %{status: "active"}} = OFT.get(ctx.schema, current.id)
       assert audit_rows(ctx) == before
@@ -296,7 +304,7 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
       assert {:error, {:refused, refusals}} =
                OFT.rollback(ctx.schema, outdated, %{reason_code: "x"}, @alice)
 
-      assert Enum.any?(refusals, &(&1.code == :missing_data))
+      assert Enum.any?(refusals, &(&1.code == :tracked_change))
       assert {count(ctx), audit_rows(ctx)} == before
     end
   end
@@ -544,8 +552,8 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
          ctx do
       id = C.outdated!(ctx.schema, ctx.tenant_id, "z2", "kk")
 
-      assert {:fallback, [:missing_data]} = print(ctx, "kk")
-      assert {:fallback, [:missing_data]} = print(ctx, "kk", actor_id: @alice)
+      assert {:fallback, [:tracked_change]} = print(ctx, "kk")
+      assert {:fallback, [:tracked_change]} = print(ctx, "kk", actor_id: @alice)
 
       assert [{@bob, ^id, state}] = fallback_rows(ctx)
       assert Enum.sort(Map.keys(state)) == Enum.sort(["codes" | @audit_keys])
@@ -556,7 +564,7 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
                "locale" => "kk",
                "version_no" => 50,
                "actor_id" => @bob,
-               "codes" => ["missing_data"]
+               "codes" => ["tracked_change"]
              } = state
 
       refute inspect(state) =~ "SKIN"

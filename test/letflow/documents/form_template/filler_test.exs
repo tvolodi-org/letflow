@@ -143,15 +143,30 @@ defmodule Letflow.Documents.FormTemplate.FillerTest do
 
   test "FL6 invalid templates and scanner failures fail closed" do
     assert {:error, errors} =
-             FormTemplate.fill("z2", D.valid() |> D.remove("org_name") |> D.zip(), %{}, "ru")
+             FormTemplate.fill("z2", D.valid() |> D.refused() |> D.zip(), %{}, "ru")
 
-    assert Enum.any?(errors, &(&1.code == :missing_data))
+    assert Enum.any?(errors, &(&1.code == :tracked_change))
     assert {:error, [%{code: :not_docx}]} = FormTemplate.fill("z2", "bad", %{}, "ru")
     assert {:error, :lang_not_supported} = FormTemplate.fill("z2", "bad", %{}, "en")
     {:ok, starter} = FormTemplate.starter("z2")
 
     assert {:error, [%{code: :infected}]} =
              FormTemplate.fill("z2", starter, %{}, "ru", scanner: Infected)
+  end
+
+  test "FL6b a freely written template fills: no name is required, an unknown one is blank" do
+    bytes =
+      D.valid("z2")
+      |> D.remove("org_name")
+      |> D.body(D.p("nope") <> D.p("number.kk") <> D.p("number.ru"))
+      |> D.zip()
+
+    localize = fn lang -> %{"number" => "N-" <> lang} end
+
+    assert {:ok, filled} =
+             FormTemplate.fill("z2", bytes, %{"number" => "N-1"}, "ru", localize: localize)
+
+    assert ["", "N-kk", "N-ru" | _] = paragraphs(filled)
   end
 
   test "FL7 company skin and package parts survive filling" do

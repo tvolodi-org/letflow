@@ -337,8 +337,9 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 
 ### 5e. Attaching a file (T-4937)
 
-Three screens of the tenant administration take a file: the import of the users (a workbook), the logo of the company
-(an image) and the bundle of the configuration (a JSON file). The verb `upload` attaches a file to them.
+Four screens of the tenant administration take a file: the import of the users (a workbook), the logo of the company
+(an image), the bundle of the configuration (a JSON file) and the official forms (a company's own .docx template). The
+verb `upload` attaches a file to them.
 
 - The step names the CONTROL the file is attached to, the file NAME the browser sees and the KIND of the bytes:
   `{"upload": {"Drop an .xlsx file here": {"name": "users.xlsx", "from": "generated:xlsx-users"}}}`.
@@ -352,9 +353,11 @@ Three screens of the tenant administration take a file: the import of the users 
     addresses are of the reserved `example.invalid` domain, so no mail of the run can reach a person.
   - `png-logo`: a 32x32 PNG built from its bytes (the logo write path checks the signature,
     `Letflow.Identity.TenantLogo`).
+  - `docx-two-column`: a company's own official form template, one Word table with `name.kk`
+    left and `name.ru` right, made-up text and one unknown name.
   - `json-bundle`: the shape of the exported company configuration (`Letflow.TenantConfigBundle`): the schema version,
     the tenant settings and the module settings, both of them empty, so an import of it changes nothing.
-- The name of the file must end with the extension of the kind (`.xlsx`, `.png`, `.json`): a drop zone refuses a file of
+- The name of the file must end with the extension of the kind (`.xlsx`, `.png`, `.json`, `.docx`): a drop zone refuses a file of
   another type (web/src/components/ui/DropZone.tsx), and the logo takes the type of the file as well (`image/png`).
 - THE CONTROL IS FOUND BY WHAT THE USER SEES, and the input is BEHIND it: a drop zone holds an `input[type=file]` that
   is `sr-only` and `aria-hidden` (web/src/components/ui/DropZone.tsx), so the robot takes the text the user reads (the
