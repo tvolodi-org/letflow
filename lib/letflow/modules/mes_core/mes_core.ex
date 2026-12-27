@@ -23,11 +23,11 @@ defmodule Letflow.Modules.MesCore do
 
   M2 routes (REQ-926, version 0.6.0): `Letflow.Modules.MesCore.Router` exposes the recipe writers under
   `/api/v1/modules/mes_core/recipes` with the permissions `MesRecipeRead` and `MesRecipeManage`
-  (no `role_grants`: only TENANT_ADMIN and PLATFORM_ADMIN hold them; the roles are plan task M10).
+  (the grants to the plant roles came with 0.18.0).
 
   M3 routes (REQ-927, version 0.7.0): the same router exposes the work order and batch record writers
   (`Letflow.Modules.MesCore.WorkOrders`) under `/work-orders` with `MesWorkOrderRead` and `MesWorkOrderManage`
-  (no `role_grants`; roles are plan task M10).
+  (the grants came with 0.18.0).
 
   M4a (REQ-928, version 0.8.0, decision 0087 D1a): a ledger registration `mes_batch` (ledger id
   `mes_core:batch`, a batch EVENT register that counts events and holds no stock quantity), its
@@ -43,22 +43,27 @@ defmodule Letflow.Modules.MesCore do
   on once (`Letflow.Modules.MesCore.LotHold`), with one audit entry.
 
   M6 (REQ-931, version 0.11.0): the routes that draw a QC sample, record a result line and read the
-  samples of a batch, with the permissions `MesQcRead` and `MesQcManage` (no `role_grants`). The decision
+  samples of a batch, with the permissions `MesQcRead` and `MesQcManage` (the grants came with 0.18.0). The decision
   route (`POST /samples/:sample_id/decide`, `MesQcManage` and `CatalogLotQuality`) writes the sample and the lot status.
 
   M7 (REQ-932, version 0.12.0): two trace routes over the stock ledger, `GET /trace/backward/:lot_id` and
-  `GET /trace/forward/:lot_id` (`Letflow.Modules.MesCore.Trace`), with the permission `MesTraceRead` (no
-  `role_grants`; the read also needs `StockRead`). No screen, no write, no migration.
+  `GET /trace/forward/:lot_id` (`Letflow.Modules.MesCore.Trace`), with the permission `MesTraceRead` (the
+  grants came with 0.18.0; the read also needs `StockRead`). No screen, no write, no migration.
 
   M8b2 (REQ-934 part 2, version 0.14.0): `GET /batches/:batch_id/report/print`, the print of the report, same permission.
   M8 part 1 (REQ-933, version 0.13.0): one read route, `GET /batches/:batch_id/report`, over
-  `Letflow.Modules.MesCore.BatchReport.read/2`, with the permission `MesBatchReportRead` (no `role_grants`).
+  `Letflow.Modules.MesCore.BatchReport.read/2`, with the permission `MesBatchReportRead`.
   No screen, no write, no migration.
 
   M9 part 2 (REQ-935, version 0.16.0): the routes `POST /work-orders/:id/deviations` (raise a deviation),
   `GET /deviations/:id` and `GET /work-orders/:id/deviations`, with the permissions `MesDeviationManage` and
-  `MesDeviationRead` (no `role_grants`; roles are plan task M10). M9 part 3 (REQ-935, version 0.17.0): `POST /deviations/:id/signatures` and
+  `MesDeviationRead` (the grants came with 0.18.0). M9 part 3 (REQ-935, version 0.17.0): `POST /deviations/:id/signatures` and
   `POST /deviations/:id/close`, both `MesDeviationManage` (no new permission).
+
+  M10 (REQ-936 part 5, version 0.18.0): `role_grants` gives the four MES roles (MES_OPERATOR, MES_SHIFT_LEAD,
+  MES_QC_ANALYST, MES_QA_RELEASER) their `mes_core` permissions, each pair signed in `grants_widening`
+  (D-290). The role x permission table is in `docs/roles.md`; the two administrators keep every permission.
+  The stock and lot quality rights the routes also ask for are granted by `stock` and `catalog_items`.
 
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
@@ -87,7 +92,8 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.17.0",
+    version: "0.18.0",
+    # 0.18.0 (REQ-936 part 5, MES M10) grants the eleven permissions to the four MES roles (D-290; class A: no type change).
     # 0.17.0 (REQ-935 part 3, MES M9c) adds the sign and close routes of a deviation, both MesDeviationManage (class A: no type change).
     # 0.16.0 (REQ-935 part 2, MES M9b) adds MesDeviationRead, MesDeviationManage and the raise and read routes of a deviation (class A: no type change).
     # 0.13.0 (REQ-933, MES M8) adds MesBatchReportRead and the batch report route (class A: no type change).
@@ -117,7 +123,72 @@ defmodule Letflow.Modules.MesCore do
       :MesDeviationRead,
       :MesDeviationManage
     ],
-    role_grants: %{},
+    role_grants: %{
+      MES_OPERATOR: [
+        :MesRecipeRead,
+        :MesWorkOrderRead,
+        :MesWorkOrderManage,
+        :MesBatchPost,
+        :MesDeviationRead,
+        :MesDeviationManage
+      ],
+      MES_SHIFT_LEAD: [
+        :MesRecipeRead,
+        :MesRecipeManage,
+        :MesWorkOrderRead,
+        :MesWorkOrderManage,
+        :MesQcRead,
+        :MesTraceRead,
+        :MesBatchReportRead,
+        :MesDeviationRead,
+        :MesDeviationManage
+      ],
+      MES_QC_ANALYST: [
+        :MesQcRead,
+        :MesQcManage,
+        :MesBatchReportRead,
+        :MesDeviationRead,
+        :MesTraceRead
+      ],
+      MES_QA_RELEASER: [
+        :MesQcRead,
+        :MesQcManage,
+        :MesWorkOrderRead,
+        :MesTraceRead,
+        :MesBatchReportRead,
+        :MesDeviationRead,
+        :MesDeviationManage
+      ]
+    },
+    grants_widening: [
+      {:MES_OPERATOR, :MesRecipeRead, "0.18.0", "D-290"},
+      {:MES_OPERATOR, :MesWorkOrderRead, "0.18.0", "D-290"},
+      {:MES_OPERATOR, :MesWorkOrderManage, "0.18.0", "D-290"},
+      {:MES_OPERATOR, :MesBatchPost, "0.18.0", "D-290"},
+      {:MES_OPERATOR, :MesDeviationRead, "0.18.0", "D-290"},
+      {:MES_OPERATOR, :MesDeviationManage, "0.18.0", "D-290"},
+      {:MES_SHIFT_LEAD, :MesRecipeRead, "0.18.0", "D-290"},
+      {:MES_SHIFT_LEAD, :MesRecipeManage, "0.18.0", "D-290"},
+      {:MES_SHIFT_LEAD, :MesWorkOrderRead, "0.18.0", "D-290"},
+      {:MES_SHIFT_LEAD, :MesWorkOrderManage, "0.18.0", "D-290"},
+      {:MES_SHIFT_LEAD, :MesQcRead, "0.18.0", "D-290"},
+      {:MES_SHIFT_LEAD, :MesTraceRead, "0.18.0", "D-290"},
+      {:MES_SHIFT_LEAD, :MesBatchReportRead, "0.18.0", "D-290"},
+      {:MES_SHIFT_LEAD, :MesDeviationRead, "0.18.0", "D-290"},
+      {:MES_SHIFT_LEAD, :MesDeviationManage, "0.18.0", "D-290"},
+      {:MES_QC_ANALYST, :MesQcRead, "0.18.0", "D-290"},
+      {:MES_QC_ANALYST, :MesQcManage, "0.18.0", "D-290"},
+      {:MES_QC_ANALYST, :MesBatchReportRead, "0.18.0", "D-290"},
+      {:MES_QC_ANALYST, :MesDeviationRead, "0.18.0", "D-290"},
+      {:MES_QC_ANALYST, :MesTraceRead, "0.18.0", "D-290"},
+      {:MES_QA_RELEASER, :MesQcRead, "0.18.0", "D-290"},
+      {:MES_QA_RELEASER, :MesQcManage, "0.18.0", "D-290"},
+      {:MES_QA_RELEASER, :MesWorkOrderRead, "0.18.0", "D-290"},
+      {:MES_QA_RELEASER, :MesTraceRead, "0.18.0", "D-290"},
+      {:MES_QA_RELEASER, :MesBatchReportRead, "0.18.0", "D-290"},
+      {:MES_QA_RELEASER, :MesDeviationRead, "0.18.0", "D-290"},
+      {:MES_QA_RELEASER, :MesDeviationManage, "0.18.0", "D-290"}
+    ],
     required_roles: [],
     settings_schema: nil,
     route_policies: [
