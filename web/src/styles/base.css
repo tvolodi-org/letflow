@@ -714,6 +714,12 @@ samp {
    edited; the rules of the app live here. */
 .lf-label__req { font-weight: 400; color: var(--ink-faint); }
 
+/* REQ-961: the note of a narrow field stays in the column of its field. The generated stylesheet gives the
+   hint and the error of a narrow field the width of their text (max-content), so the note of the Code field
+   ran under the error of the field next to it (the gui review of 27 Dec 2026 saw the two texts on top of
+   each other on the create form of a legal company). The text of the note wraps in its column instead. */
+.lf-field--s .lf-hint, .lf-field--s .lf-error { width: auto; max-width: 100%; }
+
 .lf-form-summary { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--danger); border-radius: var(--radius-sm); background: var(--paper-raised); }
 .lf-form-summary__title { font: var(--type-label); color: var(--danger); }
 .lf-form-summary__list { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-4); }

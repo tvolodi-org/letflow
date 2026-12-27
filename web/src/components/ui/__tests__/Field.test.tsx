@@ -26,6 +26,10 @@ describe('Field permanent', () => {
     expect(hint.textContent).toContain('Cannot be changed after saving')
     expect(hint.textContent).toContain('Letters only')
   })
+  it('a hint without the permanent note stands on its own', () => {
+    render(<Field label="Code" hint="Letters only" locale="en"><input /></Field>)
+    expect(screen.getByText('Letters only')).toHaveClass('lf-hint')
+  })
   it('error replaces it', () => {
     render(<Field label="Code" permanent error="Bad" locale="en"><input /></Field>)
     expect(screen.queryByText('Cannot be changed after saving')).toBeNull()

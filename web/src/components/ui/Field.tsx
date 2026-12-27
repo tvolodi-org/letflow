@@ -121,12 +121,18 @@ export function Field(props: FieldProps): React.ReactElement {
         // reader gets two sentences and not one run-on ("Cannot be changed after saving An org unit is
         // required: pick one."). The space between them keeps the description of the control one text.
         <span className="lf-hint" id={hintId}>
-          {permanent ? msgs.permanent : null}
-          {permanent && hint ? (
+          {permanent ? (
             <>
-              <br /> {hint}
+              {msgs.permanent}
+              {hint ? (
+                <>
+                  <br /> {hint}
+                </>
+              ) : null}
             </>
-          ) : null}
+          ) : (
+            hint
+          )}
         </span>
       ) : null}
     </div>
