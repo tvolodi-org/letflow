@@ -273,8 +273,11 @@ describe('W3 the change of a period (REQ-948)', () => {
     expect(screen.getByLabelText('Valid from')).toBeDisabled()
   })
 
-  it('changes the title of the period and shows the changed period', async () => {
-    fakeServer([CLOSED_PERIOD])
+  it('changes the title of the period and keeps the saved period selected', async () => {
+    fakeServer([CLOSED_PERIOD], undefined, {}, (body) => ({
+      ...CLOSED_PERIOD,
+      ...(body as { name: string; title: string }),
+    }))
     renderPanel()
     fireEvent.click(await screen.findByText('Invented Director'))
 
@@ -288,10 +291,15 @@ describe('W3 the change of a period (REQ-948)', () => {
     // the period never change, so the server refuses them
     expect(body).toEqual({ name: 'Invented Director', title: 'Chief Director', valid_to: '2026-05-31' })
 
-    // a saved change leaves the form in the add mode and the fields are cleared
-    expect(await screen.findByText('New signer from a date')).toBeInTheDocument()
-    expect(screen.getByTestId('hr-signer-name')).toHaveValue('')
-    expect(screen.getByTestId('hr-signer-title')).toHaveValue('')
+    // The saved period STAYS selected (the owner checklist item 4: after Save the item stays
+    // selected, an edit keeps the item and the scroll): the form keeps the edit mode and the values
+    // that were written, and the row of the table keeps its highlight.
+    expect(await screen.findByText('Change the signer period')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-signer-name')).toHaveValue('Invented Director')
+    expect(screen.getByTestId('hr-signer-title')).toHaveValue('Chief Director')
+    await waitFor(() =>
+      expect(screen.getByTestId('hr-signer-row-s-1')).toHaveAttribute('aria-current', 'true'),
+    )
   })
 
   it('leaves the edit mode with the Cancel control', async () => {

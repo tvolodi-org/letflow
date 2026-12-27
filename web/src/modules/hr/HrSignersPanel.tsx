@@ -22,7 +22,9 @@
  *  caller without it, so the panel never shows data it may not show.
  *
  *  States: loading, load error with a retry, the periods of the company, the empty state (this company
- *  has no signer yet), the form (add and edit), the refusal of the save and the saved period.
+ *  has no signer yet), the form (add and edit), the refusal of the save and the saved period. A saved
+ *  change keeps the period it changed selected: the row keeps its highlight and the form keeps the
+ *  values that were written (the owner checklist item 4 of 14 Nov 2026).
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -106,10 +108,16 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
   const change = useMutation({
     mutationFn: (id: string) =>
       hrApi.updateSigner(id, { name: name.trim(), title: title.trim(), valid_to: to }),
-    onSuccess: () => {
-      // A saved change leaves the form in the add mode, as the add does today: the fields are cleared.
-      // The table shows the changed period (the list is read again).
-      clear()
+    onSuccess: (saved) => {
+      // The saved period STAYS selected (the owner checklist item 4 of 14 Nov 2026: after Save the
+      // item stays selected, an edit keeps the item and the scroll). The row of the table keeps its
+      // highlight and the form keeps the values that were saved, so the officer sees WHAT was written.
+      // The edit mode is left with the Cancel control or by opening another row; the ADD keeps the
+      // behaviour of today (the fields are cleared), it is a different control.
+      setEditing(saved)
+      setName(saved.name)
+      setTitle(saved.title)
+      setTo(saved.valid_to ?? '')
       void queryClient.invalidateQueries({ queryKey: keys.signers(recordId) })
     },
   })
