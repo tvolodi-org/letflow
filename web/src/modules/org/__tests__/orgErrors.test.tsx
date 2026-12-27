@@ -2,7 +2,7 @@
 /** E1, E2 — GH 3609 / REQ-669: every refusal reason of the routes shows its message; 404 reloads; 403 is named. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fakeServer, problem, queryBodies, rec, renderOrg } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
 import { ORG_REASONS } from '../orgModel'
@@ -87,5 +87,26 @@ describe('E2 status answers', () => {
   it('403 names the missing permission', async () => {
     await saveLegalWith({ status: 403, message: 'x', code: '403' })
     expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.error.forbidden'])
+  })
+})
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields of the legal company form', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByText('Alpha LLP'))
+    const form = screen.getByRole('form')
+    // the server refuses a legal company without a code, a name and a BIN: the three carry the mark
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^BIN/)).toHaveAttribute('aria-required', 'true')
+  })
+
+  it('a field the server refused carries an error that names the field', async () => {
+    await saveLegalWith(problem(422, { reason: 'field_invalid', field: 'bin', fields: ['code', 'bin'] }))
+    // the error under the field names the field and the reason of that field
+    expect(screen.getByLabelText(/^BIN/)).toHaveAccessibleDescription(/^BIN: /)
+    // the banner of the write keeps the generic word: it speaks about the write, not about one field
+    expect(screen.getByRole('alert')).toHaveTextContent(orgMessages.en['org.error.field_invalid'])
   })
 })

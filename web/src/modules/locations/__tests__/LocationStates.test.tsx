@@ -233,3 +233,20 @@ describe('S10 links page states', () => {
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 })
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields of the location form and leaves the optional ones unmarked', async () => {
+    fakeServer(clientMock, DATA)
+    renderLocations('/admin/locations')
+    await screen.findByTitle('A')
+    select('A')
+    const form = await screen.findByRole('form')
+    // the server refuses a location without a kind, a code and a name: the three carry the mark
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Kind/)).toHaveAttribute('aria-required', 'true')
+    // the form holds more optional fields than required ones, so no field says 'optional'
+    expect(within(form).getByLabelText(/^Segment/)).not.toHaveAttribute('aria-required')
+    expect(within(form).queryByText('optional')).toBeNull()
+  })
+})

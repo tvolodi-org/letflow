@@ -12,7 +12,7 @@ import { clearAllToasts } from '@/hooks/useToast'
 import LegalEntitiesPage from '../LegalEntitiesPage'
 import SitesPage from '../SitesPage'
 import UnitsPage from '../UnitsPage'
-import { fakeServer, problem, rec, renderOrg, typeSearch, withAtom, withoutAtom } from './orgTestKit'
+import { fakeServer, problem, rec, renderOrg, typeSearch, withAtom, withoutAtom, writeCalls } from './orgTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -282,5 +282,25 @@ describe('S1 panel', () => {
     await waitFor(() => expect(second).toHaveFocus())
     fireEvent.keyDown(second, { key: 'Enter' })
     expect(screen.getByTestId('detail-header')).toHaveTextContent('Beta LLP')
+  })
+})
+
+describe('REQ-961 required fields', () => {
+  it('marks the required fields of the create form and never leaves the Save inert', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/legal-entities')
+    await screen.findByText('Alpha LLP')
+    fireEvent.click(screen.getByTestId('org-create'))
+    const form = screen.getByRole('form')
+    // the server refuses a legal company without a code, a name and a BIN: the three carry the mark
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^BIN/)).toHaveAttribute('aria-required', 'true')
+    // the Save is not disabled on an empty form, and a press on it writes nothing
+    expect(screen.getByTestId('org-save')).not.toBeDisabled()
+    fireEvent.click(screen.getByTestId('org-save'))
+    expect(writeCalls(clientMock)).toHaveLength(0)
+    // the error of the first wrong field names it
+    expect(within(form).getByText('Code: enter a value')).toBeInTheDocument()
   })
 })

@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 /** S1: the org screens' fixtures render through the harness, in the language the harness gives. */
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HarnessPage } from '../HarnessPage'
 import { HARNESS_SCREENS } from '../registry'
+
+expect.extend(jestDomMatchers)
 
 function renderHarness(screenName: string, query = '') {
   return render(
@@ -47,6 +50,18 @@ describe('org harness screens', () => {
     // so the query of the label is an anchored pattern.
     const company = (await screen.findByLabelText(/^Legal company/)) as HTMLSelectElement
     await waitFor(() => expect(company.value).not.toBe(''))
+  })
+
+  it('the create-child form of a unit marks the fields the server refuses without (REQ-961)', async () => {
+    renderHarness('org-units-new-child')
+    const form = await screen.findByRole('form')
+    // the server refuses a unit without a code, a name, a company and a site: the four carry the mark
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Legal company/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Site/)).toHaveAttribute('aria-required', 'true')
+    // the parent unit is optional: it carries no mark
+    expect(within(form).getByLabelText(/^Parent department/)).not.toHaveAttribute('aria-required')
   })
 
   it('org-legal renders in Russian', async () => {
