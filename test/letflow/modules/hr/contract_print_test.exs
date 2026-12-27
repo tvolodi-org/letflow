@@ -1391,7 +1391,7 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
         ],
         do: assert(facts[name] == [value, value], name)
 
-    assert ["1 жыл", "1 год"] = facts["term_words"]
+    assert ["бір жыл", "один год"] = facts["term_words"]
     assert ["2027 жылғы 15 наурыз", "15 марта 2027 года"] = facts["renewal_start_date"]
     assert ["2028 жылғы 14 наурыз", "14 марта 2028 года"] = facts["renewal_end_date"]
     assert ["3", "3"] = facts["probation_months"]

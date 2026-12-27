@@ -62228,6 +62228,11 @@ requirements:
       so a tenant's .docx copy with any content is accepted, a name the form does not know is a warning that prints
       blank, and a stored copy is no longer refused at print for a missing or unknown name. What this entry says
       above about the check of 0089 D3 rule 2 and about the fallback of an OLD copy for that reason is history.
+      Amended by the owner direction of 27 Dec 2026 (T-5357): the facts the platform held no field for are now fields
+      (the legal address, bank, account and contact e-mail of the company on the legal entity; the personal e-mail,
+      bank and account on the employee card, read by the card's own readers) and template names, together with the term
+      in words and the renewal period derived from the contract dates and the probation months. An empty value prints
+      empty. What this entry says above about those facts printing blank because no field exists is history.
       The print keeps one language at a time. The file prints the Kazakh and the Russian side by side; the platform
       prints one language per print and the caller asks for it (the language select of the shared print dialog,
       REQ-938). The wording of BOTH languages is kept as the file has it -- the Russian text is the authoritative one

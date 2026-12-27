@@ -63,6 +63,12 @@ defmodule Letflow.Modules.Org do
   the file's system, every write through the functions above. Legal entities and sites are not
   imported.
 
+  ## Company requisites (T-5357, version 0.4.0)
+
+  A legal entity also holds the optional `legal_address`, `bank_name`, `bank_account` and
+  `contact_email` that the printed labour contract carries. The audit entries name the changed
+  requisites and never their values.
+
   ## Read API contract (GH #2662)
 
   `prefix` must be derived server-side from the authenticated tenant, never from HTTP input:

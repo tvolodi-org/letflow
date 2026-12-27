@@ -10,17 +10,23 @@ defmodule Letflow.Modules.Hr.PrintValuesTest do
 
   test "a term of a whole year renews for the same term" do
     assert {:ok, term} = PrintValues.term("2026-03-15", "2027-03-14", "ru")
-    assert term.words == "1 год"
+    assert term.words == "один год"
     assert term.renewal_start == "2027-03-15"
     assert term.renewal_end == "2028-03-14"
   end
 
   test "the words follow the language and its plural forms" do
-    assert {:ok, %{words: "1 жыл"}} = PrintValues.term("2026-01-01", "2026-12-31", "kk")
-    assert {:ok, %{words: "6 месяцев"}} = PrintValues.term("2026-01-01", "2026-06-30", "ru")
-    assert {:ok, %{words: "2 года 3 месяца"}} = PrintValues.term("2026-01-01", "2028-03-31", "ru")
-    assert {:ok, %{words: "1 месяц 10 дней"}} = PrintValues.term("2026-01-01", "2026-02-10", "ru")
-    assert {:ok, %{words: "21 день"}} = PrintValues.term("2026-01-01", "2026-01-21", "ru")
+    assert {:ok, %{words: "бір жыл"}} = PrintValues.term("2026-01-01", "2026-12-31", "kk")
+    assert {:ok, %{words: "шесть месяцев"}} = PrintValues.term("2026-01-01", "2026-06-30", "ru")
+
+    assert {:ok, %{words: "два года три месяца"}} =
+             PrintValues.term("2026-01-01", "2028-03-31", "ru")
+
+    assert {:ok, %{words: "один месяц десять дней"}} =
+             PrintValues.term("2026-01-01", "2026-02-10", "ru")
+
+    assert {:ok, %{words: "двадцать один день"}} =
+             PrintValues.term("2026-01-01", "2026-01-21", "ru")
   end
 
   test "an absent or a reversed date gives no term" do

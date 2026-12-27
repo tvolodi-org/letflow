@@ -147,7 +147,7 @@ no steps, declares `min_upgradable_from` and `from` lies in `[min_upgradable_fro
 | Module (now) | Window today | Versions that upgrade in place | A promote from any other version | Demo effect |
 |---|---|---|---|---|
 | `stock` 0.15.0 | `min_upgradable_from: "0.10.0"` | 0.10.0 .. 0.15.0 | 0.1.0 .. 0.9.0: no path | stock writes refused (409) until the demo is re-seeded on a rebuilt database |
-| `org` 0.3.0 | none | 0.3.0 only | 0.1.0, 0.2.0: no path | org writes refused; the seed script fails at its first org write (`STOP: ... HTTP 409`) |
+| `org` 0.4.0 | `min_upgradable_from: "0.1.0"` | 0.1.0 .. 0.4.0 | none below 0.1.0 | none: 0.4.0 (T-5357) adds four optional requisite fields to the legal entity; class A |
 | `locations` 0.5.0 | `min_upgradable_from: "0.1.0"` (T-1860, was 0.4.0 from T-1840) | 0.1.0 .. 0.5.0 | none below 0.1.0 | none |
 | `catalog_items` 0.3.0 | none | 0.3.0 only | 0.1.0, 0.2.0: no path | same |
 | `codes` 0.4.0 | `min_upgradable_from: "0.1.0"` (T-1485) | 0.1.0 .. 0.4.0 | none below 0.1.0 | none: a QA tenant on 0.3.0 (gate-b5) now plans and applies |
@@ -201,6 +201,7 @@ unless a window or step was declared with it. Builds that bumped (commit, date, 
 | assets | T-1932 | 2026-11-15 | 0.27.0 > 0.28.0 | asset count K6 (REQ-821): route `GET /counts/:id/print/sheet` (`AssetsRead`, behind the flag `count_enabled`), layout priv/print_forms/inv8.json; no new permission, setting or migration; class A |
 | locations | `c1ce8cc22`, `95b2a7ef8`, `b6d91d665`, `cb002500b` | 2026-10-30 .. 2026-11-03 | 0.1.0 > 0.5.0 | location tree, org unit links, write permission, customer_location marker |
 | org | `12ae85d3d`, `eaa1f1e49`, `acf6be347` | 2026-10-19 .. 2026-11-03 | 0.1.0 > 0.3.0 | employees as records, routes and write permissions |
+| org | T-5357 | 2026-12-27 | 0.3.0 > 0.4.0 | legal address, bank, account and contact e-mail of a company (optional fields) |
 | catalog_items | `e6650bb86`, `83589a94e`, `e77837a71` | 2026-10-19 .. 2026-11-03 | 0.1.0 > 0.3.0 | routes, item tracking policy (none, lot, serial, expiry) |
 | codes | `d9f967f71`, `94d21b5e4`, `e8df61e8f`, `e38844c84` | 2026-11-02 .. 2026-11-08 | 0.1.0 > 0.4.0 | routes, scan lookup route `POST /resolve`, label route `POST /labels` |
 

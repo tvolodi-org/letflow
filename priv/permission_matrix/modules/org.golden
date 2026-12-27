@@ -1,7 +1,7 @@
 # letflow effective permission matrix
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
-# modules: org@0.3.0
+# modules: org@0.4.0
 # roles: 13
 # permissions: 2
 # rows: 26

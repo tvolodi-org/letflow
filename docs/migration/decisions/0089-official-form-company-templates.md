@@ -113,6 +113,15 @@ the company's look at the result.
 
 **Amendment (owner direction of 27 Dec 2026, T-5344).** Rules 1 to 5 above and the refusal by the closed key list of D2 are removed: an upload with any content that passes the sanitizer of D4 is stored, a name may occur any number of times in the body, a header or a footer, and every language-dependent value is also offered as `name.kk` and `name.ru`. A name the form does not know is a warning of the upload answer and prints blank, a table row holding line names is still repeated per line when the template has one, and no stored or later print is refused for a missing or unknown name (D4, the permissions, the routes and the data a template may read are unchanged).
 
+**Amendment (owner direction of 27 Dec 2026, T-5357).** The data of a print grows with the facts a standard HR system holds
+for a labour contract, by one engine path and not per form: `company_legal_address`, `company_bank_name`,
+`company_bank_account`, `company_email` (the legal entity of the printed `org_bin`, on every form that prints company
+facts) and `employee_personal_email`, `employee_bank_name`, `employee_bank_account`, `employee_residence_address` (forms
+that print an employee); the labour contract also offers `probation_months`, `probation_months_words`, `term_words`,
+`renewal_start_date` and `renewal_end_date`, the last three derived from the dates of a fixed-term contract (nothing is
+stored). An empty value prints empty. No permission changes: the employee values are filled only on a print whose caller
+reads the card (`HrAccess`); the director's print of an order waiting for signature (`HrOrdersSignRead`) leaves them blank.
+
 ### D4. Sanitizer: one parse, a re-written package, allow-list only
 
 **Decision.** The upload is parsed once; the sanitizer writes a **new** package from allowed parts only, and those

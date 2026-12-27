@@ -1981,7 +1981,7 @@ const kk: Record<string, string> = {
   'hr.card.field.registration_address': 'Тіркелу мекенжайы',
   'hr.card.field.residence_address': 'Тұрғылықты мекенжайы',
   'hr.card.field.personal_email': 'Жеке эл. поштасы',
-  'hr.card.field.bank_name': 'Банк',
+  'hr.card.field.bank_name': 'Банк атауы',
   'hr.card.field.bank_account': 'Банк шоты (IBAN)',
   'hr.card.field.family_data': 'Отбасы туралы мәліметтер',
   'hr.card.field.education': 'Білім',

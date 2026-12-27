@@ -403,7 +403,7 @@ const kk: Record<string, string> = {
   'org.legal.bin': 'БСН',
   'org.legal.binHint': 'БСН 12 саннан тұрады.',
   'org.legal.legal_address': 'Заңды мекенжайы',
-  'org.legal.bank_name': 'Банк',
+  'org.legal.bank_name': 'Банк атауы',
   'org.legal.bank_account': 'Банк шоты (IBAN)',
   'org.legal.contact_email': 'Байланыс эл. поштасы',
   'org.legal.tabs': 'Заңды тұлға бөлімдері',
