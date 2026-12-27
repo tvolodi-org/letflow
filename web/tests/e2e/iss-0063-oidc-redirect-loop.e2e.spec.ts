@@ -84,7 +84,7 @@ async function completeBrowserLogin(page: Page, username: string, password: stri
 async function assertAuthenticatedWorkspace(page: Page): Promise<void> {
   await expect(page).toHaveURL('/')
   await expect(page.getByTestId('user-display-name')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByTestId('logout-button')).toBeVisible()
+  await expect(page.getByTestId('user-menu-trigger')).toBeVisible()
   await screenshot(page, 'workspace-authenticated')
 }
 

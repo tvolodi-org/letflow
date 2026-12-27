@@ -164,7 +164,7 @@ describe('ISS-0728 — candidate Exams nav entry (module-driven after REQ-412)',
 
   it('task worker does NOT see "Exams"', async () => {
     await renderAppShellAs('taskWorker')
-    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument())
     expect(screen.queryByText('Exams')).not.toBeInTheDocument()
   })
 })

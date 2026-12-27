@@ -99,11 +99,11 @@ describe('C1-b nav and guards', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'Stock documents' })).toHaveAttribute('href', DOC_LIST))
     cleanup()
     await renderShell(withoutAtom, STK)
-    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: 'Stock documents' })).not.toBeInTheDocument()
     cleanup()
     await renderShell(withAtom, [])
-    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: 'Stock documents' })).not.toBeInTheDocument()
   })
 

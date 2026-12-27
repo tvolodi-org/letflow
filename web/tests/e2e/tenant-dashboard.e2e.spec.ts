@@ -353,7 +353,8 @@ test.describe('TD-UI-02 — Tenant identity indicator', () => {
         (req) => req.url().includes('openid-connect/logout'),
         { timeout: 10_000 },
       ),
-      page.getByTestId('logout-button').click(),
+      page.getByTestId('user-menu-trigger').click(),
+      page.getByTestId('user-menu-sign-out').click(),
     ])
 
     await shot(page, 'UI-02-02-after-logout')
