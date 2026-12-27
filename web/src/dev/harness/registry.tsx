@@ -55,6 +55,7 @@ import { notifyStepPickerScreens } from './fixtures/notifyStepPicker'
 import { registerTenantDesignerScreens } from './fixtures/registerTenantDesigner'
 import { registerTenantPageScreens } from './fixtures/registerTenantPage'
 import { platformOperatorScreens } from './fixtures/platformOperatorScreens'
+import { platformOperatorScreens2 } from './fixtures/platformOperatorScreens2'
 import { registerTenantEntryScreens } from './fixtures/registerTenantEntry'
 import { editTenantPageScreens } from './fixtures/editTenantPage'
 import { tenantsFirstAdminScreens } from './fixtures/tenantsFirstAdmin'
@@ -609,5 +610,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...examBuilderScreens,
     ...helpComponentScreens,
     ...platformOperatorScreens,
+    ...platformOperatorScreens2,
   ].map(s => [s.name, s]),
 )
