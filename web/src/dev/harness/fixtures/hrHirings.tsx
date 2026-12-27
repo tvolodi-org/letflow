@@ -88,6 +88,46 @@ const DEDUCTIONS_HIRING = {
   employee_id: 'c-1',
   contract_id: 'k-1',
 }
+/** A hiring whose fifth step (the personal sheet of the candidate) is open: the panel of the hiring shows
+ *  the personal sheet of the card (REQ-953, BP-HR-31). */
+const SHEET_HIRING = {
+  ...OPEN_HIRING,
+  id: 'h-6',
+  steps: [
+    { step: 'application', state: 'done', reason: null },
+    { step: 'contract', state: 'done', reason: null },
+    { step: 'hiring_order', state: 'done', reason: null },
+    { step: 'deductions', state: 'done', reason: null },
+    { step: 'personal_sheet', state: 'open', reason: null },
+  ],
+  next_step: 'personal_sheet',
+  employee_id: 'c-1',
+  contract_id: 'k-1',
+}
+/** The card of the candidate: the personal sheet is the card (REQ-953), so the form of the step opens with
+ *  the values the card carries. Invented people only (D-261). */
+const SHEET_CARD = {
+  record_id: 'c-1',
+  surname: 'Aibyn',
+  name: 'Aliya',
+  patronymic: 'Serikovna',
+  gender: 'female',
+  status: 'candidate',
+  birth_date: '1990-04-12',
+  birth_place: 'Atyrau',
+  citizenship: 'KZ',
+  id_doc_kind: 'passport',
+  id_doc_number: 'AB1234567',
+  id_doc_issuer: 'mia',
+  id_doc_issue_date: '2015-04-12',
+  iin: '900101123456',
+  registration_address: 'Atyrau, Lenin street 1',
+  residence_address: 'Atyrau, Lenin street 1',
+  family_data: 'Married, one child',
+  education: 'higher',
+  pensioner: false,
+  disability: false,
+}
 const HIRINGS = [OPEN_HIRING, CLOSED_HIRING, CANCELLED_HIRING]
 
 /** The invented org units and positions the application form offers. */
