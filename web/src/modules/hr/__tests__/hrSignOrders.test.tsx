@@ -223,6 +223,29 @@ describe('the panel of the order draws what the answer carries (REQ-950)', () =>
     expect(within(fields).getByText('Аванс')).toBeInTheDocument()
   })
 
+  it('draws the consent of a weekend work that was NOT obtained: the row is there', async () => {
+    fakeServer(undefined, undefined, {
+      kind: 'weekend_work',
+      employees: 'Aidar B.',
+      lines: [],
+      dates: [],
+      // the server sends the empty string when the consent was not obtained
+      consent: '',
+      pay_note: '',
+    })
+    renderAt('/admin/hr/orders/o-1', ['HrOrdersSignRead'])
+    const fields = await screen.findByTestId('hr-sign-order-fields')
+    // the row of the consent is drawn even though the value is empty: the director reads "no
+    // consent" and not "no data"
+    expect(within(fields).getByText('The consent of the employee is obtained')).toBeInTheDocument()
+    expect(within(fields).getByTestId('hr-sign-order-field-consent')).toHaveTextContent('—')
+    // the same holds for a text field of the kind whose value is empty
+    expect(within(fields).getByText('The order of the payment')).toBeInTheDocument()
+    expect(within(fields).getByTestId('hr-sign-order-field-pay_note')).toHaveTextContent('—')
+    // a field of another kind is not in the answer and is not drawn
+    expect(within(fields).queryByTestId('hr-sign-order-field-new_unit')).not.toBeInTheDocument()
+  })
+
   it('draws the fields of the kind of an overtime order', async () => {
     fakeServer(undefined, undefined, {
       kind: 'overtime',

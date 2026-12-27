@@ -14,7 +14,12 @@
  *  of the date and the hours of every day) and EVERY key of the kind of the order the answer carries (the
  *  transfer, the cancellation, the weekend work, the overtime, the business trip, the dismissal and the
  *  hiring). A key the answer does not carry is not drawn, and an order of a kind without lines shows no
- *  table of lines at all. */
+ *  table of lines at all.
+ *
+ *  A field of the kind is drawn whenever the answer carries the key, even when the value is the empty
+ *  string (the consent of a weekend work is a tick: the server sends "+" when the consent was obtained
+ *  and "" when it was not). The empty value is drawn as a dash, so the director reads "no consent" and
+ *  not "no data". */
 import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -67,47 +72,90 @@ const FIELDS = [
 ]
 
 /** The fields of the KIND of the order (REQ-950, T-5329): every key the print of that kind builds
- *  (`lib/letflow/modules/hr/order_print.ex::data/3`), group by group. The answer carries the keys
- *  of the kind of the order it is, so a key the answer does not carry is not drawn.
+ *  (`lib/letflow/modules/hr/order_print.ex::data/3`), kind by kind. The answer carries the keys of
+ *  the kind of the order it is, so a key of another kind is not in the answer and is not drawn.
+ *
+ *  A field of the kind is drawn whenever the ANSWER CARRIES THE KEY, even when the value is the
+ *  empty string: the consent of a weekend work is a tick (the server sends `"+"` when the consent
+ *  was obtained and `""` when it was not), so its empty value is a value of the field and not the
+ *  absence of it. The empty value is drawn as the mark of an empty field (the dash of the shared
+ *  `RegistryFields`), so the director reads "no consent" and not "no data".
  *
  *  The two keys the answer carries as ROWS are not here: the lines of the order and the days of a
  *  weekend work are tables under the fields. */
-const KIND_FIELDS = [
+const KIND_FIELDS: Record<string, string[]> = {
   // the hiring order
-  'salary_words',
-  'acquaintance',
+  hiring: [
+    'place',
+    'employee',
+    'position',
+    'unit',
+    'start_date',
+    'salary',
+    'salary_words',
+    'probation',
+    'legal_basis',
+    'acquaintance',
+  ],
   // the dismissal order
-  'contract_number',
-  'contract_date',
-  'compensation_days',
-  'compensation_days_words',
-  'compensation_amount',
-  'compensation_amount_words',
-  'basis_date',
-  'basis_number',
+  dismissal: [
+    'place',
+    'employee',
+    'position',
+    'unit',
+    'termination_date',
+    'contract_number',
+    'contract_date',
+    'compensation_days',
+    'compensation_days_words',
+    'compensation_amount',
+    'compensation_amount_words',
+    'basis_date',
+    'basis_number',
+  ],
+  // the leave order
+  leave: [
+    'place',
+    'employee',
+    'position',
+    'unit',
+    'leave_type',
+    'date_from',
+    'date_to',
+    'days',
+    'pay_month',
+    'acquaintance',
+  ],
   // the cancelling order
-  'cancels_number',
-  'cancels_date',
+  cancellation: ['cancels_number', 'cancels_date'],
   // the weekend work
-  'consent',
-  'pay_note',
+  weekend_work: ['consent', 'pay_note'],
   // the overtime order
-  'work_date',
-  'work_hours',
-  'pay_multiplier',
+  overtime: ['work_date', 'work_hours', 'pay_multiplier'],
   // the business trip
-  'destination',
-  'purpose',
-  'trip_from',
-  'trip_to',
-  'trip_days',
-  'daily_rate',
-  'expense_lines',
+  business_trip: [
+    'destination',
+    'purpose',
+    'trip_from',
+    'trip_to',
+    'trip_days',
+    'daily_rate',
+    'expense_lines',
+  ],
   // the transfer order
-  'new_unit',
-  'new_position',
-  'from_date',
-]
+  transfer: ['new_unit', 'new_position', 'from_date'],
+  // the bonus order has no field of its own: its lines are a table
+  bonus: [],
+}
+
+/** The fields of the kinds in the order they are drawn: the keys of the kinds that the common
+ *  fields above do not carry already (a key that is a field of a kind and a common field at once
+ *  keeps its place in the common list). */
+const KIND_KEYS = [...new Set(Object.values(KIND_FIELDS).flat())].filter((key) => !FIELDS.includes(key))
+
+/** The mark of a field whose value is the empty string: the field is there and it is empty (the
+ *  mark of the shared `RegistryFields`). */
+const EMPTY_VALUE = '—'
 
 const printLang = (): PrintLang => (getUiLocale() === 'kk' ? 'kk' : 'ru')
 
@@ -115,6 +163,12 @@ function scalar(v: unknown): string | null {
   if (typeof v === 'string') return v === '' ? null : v
   if (typeof v === 'number') return String(v)
   return null
+}
+
+/** The answer carries the key: the value is there, empty or not. A key the answer does not carry
+ *  is not drawn at all. */
+function carried(v: unknown): boolean {
+  return typeof v === 'string' || typeof v === 'number'
 }
 
 /** The names of the employees of the order: the server sends them as ONE string (the short names
@@ -201,14 +255,21 @@ function SignOrderPanel({ id }: { id: string }) {
   const names = loaded ? employeeNames(loaded.employees) : null
   const lines = loaded ? signLines(loaded.lines) : []
   const days = loaded ? signDays(loaded.dates) : []
+  // The fields of the kind of THIS order: the answer carries them, so they are drawn even when the
+  // value is the empty string.
+  const kindFields = loaded ? (KIND_FIELDS[loaded.kind] ?? []) : []
 
   const field = (key: string) => {
-    const value = loaded ? scalar(loaded[key]) : null
-    if (value == null) return null
+    const raw = loaded ? loaded[key] : undefined
+    const value = loaded ? scalar(raw) : null
+    // A field of the kind is drawn whenever the answer carries the key, even when the value is the
+    // empty string: the consent of a weekend work is a tick, so its empty value is a value of the
+    // field and not the absence of it. A field of another kind is not in the answer at all.
+    if (value == null && !(kindFields.includes(key) && carried(raw))) return null
     return (
       <Fragment key={key}>
         <dt>{t(`hr.sign.field.${key}`)}</dt>
-        <dd>{value}</dd>
+        <dd data-testid={`hr-sign-order-field-${key}`}>{value ?? EMPTY_VALUE}</dd>
       </Fragment>
     )
   }
@@ -264,7 +325,7 @@ function SignOrderPanel({ id }: { id: string }) {
                   <dd data-testid="hr-sign-order-employees">{names}</dd>
                 </>
               )}
-              {KIND_FIELDS.map((key) => field(key))}
+              {KIND_KEYS.map((key) => field(key))}
             </dl>
             {days.length > 0 && (
               <section className="lf-card" aria-labelledby="hr-sign-order-days-title" data-testid="hr-sign-order-days">
