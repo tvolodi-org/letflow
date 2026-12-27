@@ -45,14 +45,15 @@ defmodule Letflow.Modules.Org.Masters do
   @company "org_legal_entity"
   @site "org_site"
   # The requisites an official form prints beside the name and the BIN (T-5357): optional; an empty
-  # text is no value. The bounds are bytes and come before any per-character work.
-  @requisite_bytes %{
+  # text is no value. The bounds are characters, as the web inputs count them; a byte bound of four
+  # times as much comes before any per-character work (SF-01).
+  @requisite_chars %{
     "legal_address" => 1000,
     "bank_name" => 200,
     "bank_account" => 64,
     "contact_email" => 254
   }
-  @requisite_keys Map.keys(@requisite_bytes)
+  @requisite_keys Map.keys(@requisite_chars)
   @company_create_keys ~w(code name bin external_ref_system external_ref_id) ++ @requisite_keys
   @company_update_keys ~w(name bin external_ref_system external_ref_id) ++ @requisite_keys
   @site_create_keys ~w(code name legal_entity_id external_ref_system external_ref_id)
@@ -370,15 +371,17 @@ defmodule Letflow.Modules.Org.Masters do
   defp blank_to_nil(attrs), do: attrs
 
   defp check_requisites(attrs) do
-    Enum.find_value(@requisite_bytes, :ok, fn {key, max} ->
+    Enum.find_value(@requisite_chars, :ok, fn {key, max} ->
       if requisite?(key, Map.get(attrs, key), max), do: nil, else: {:error, {:field_invalid, key}}
     end)
   end
 
   defp requisite?(_key, nil, _max), do: true
 
-  defp requisite?(key, value, max) when is_binary(value) and byte_size(value) <= max,
-    do: String.valid?(value) and (key != "contact_email" or ImportRow.email?(value))
+  defp requisite?(key, value, max) when is_binary(value) and byte_size(value) <= max * 4 do
+    String.valid?(value) and String.length(value) <= max and
+      (key != "contact_email" or ImportRow.email?(value))
+  end
 
   defp requisite?(_key, _value, _max), do: false
 

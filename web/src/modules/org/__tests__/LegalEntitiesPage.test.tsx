@@ -131,7 +131,7 @@ describe('T-5357 the requisites of a legal company', () => {
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'LE9' } })
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New LLP' } })
     fireEvent.change(screen.getByLabelText('BIN'), { target: { value: '111111111111' } })
-    fireEvent.change(screen.getByLabelText('Contact e-mail'), { target: { value: 'new@example.test' } })
+    fireEvent.change(screen.getByLabelText('Contact e-mail'), { target: { value: ' new@example.test ' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     const body = writeCalls(clientMock)[0].body

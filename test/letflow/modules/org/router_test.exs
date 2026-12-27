@@ -145,6 +145,13 @@ defmodule Letflow.Modules.Org.RouterTest do
           do: refute(text =~ value)
     end
 
+    test "the bounds count characters, as the web inputs do", ctx do
+      id = le!(ctx)["record_id"]
+      name = String.duplicate("б", 200)
+      patch!(ctx, "/legal-entities/#{id}", %{"bank_name" => name})
+      assert lookup!(ctx, id)["bank_name"] == name
+    end
+
     test "a bad e-mail, a text over its bound and a caller without the write right are refused",
          ctx do
       id = le!(ctx)["record_id"]
@@ -152,7 +159,8 @@ defmodule Letflow.Modules.Org.RouterTest do
       for {key, value} <- [
             {"contact_email", "not-an-address"},
             {"bank_account", String.duplicate("1", 65)},
-            {"legal_address", String.duplicate("a", 1001)}
+            {"legal_address", String.duplicate("a", 1001)},
+            {"bank_name", String.duplicate("б", 201)}
           ] do
         conn =
           call(:patch, "/legal-entities/#{id}", ctx.admin, %{

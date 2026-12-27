@@ -81,8 +81,9 @@ defmodule Letflow.Modules.Hr.Cards do
                 iin registration_address residence_address family_data education
                 personal_email bank_name bank_account)
   # The requisites of the employee (T-5357): optional, an empty text stays allowed; the bounds are
-  # bytes and come before any per-character work. Read by the readers of the card only.
-  @requisite_bytes %{"personal_email" => 254, "bank_name" => 200, "bank_account" => 64}
+  # characters, as the web inputs count them; a byte bound of four times as much comes before any
+  # per-character work (SF-01). Read by the readers of the card only.
+  @requisite_chars %{"personal_email" => 254, "bank_name" => 200, "bank_account" => 64}
   @date_keys ~w(birth_date id_doc_issue_date)
   @bool_keys ~w(pensioner disability)
   @enum_keys %{
@@ -723,7 +724,7 @@ defmodule Letflow.Modules.Hr.Cards do
          :ok <- first_error(Map.keys(@enum_keys), &check_enum(attrs, &1)),
          :ok <- first_error(@bool_keys, &check_bool(attrs, &1)),
          :ok <- check_iin(Map.get(attrs, "iin")),
-         :ok <- first_error(Map.keys(@requisite_bytes), &check_requisite(attrs, &1)),
+         :ok <- first_error(Map.keys(@requisite_chars), &check_requisite(attrs, &1)),
          {:ok, birth} <- check_date(attrs, "birth_date"),
          {:ok, issued} <- check_date(attrs, "id_doc_issue_date") do
       cond do
@@ -767,7 +768,8 @@ defmodule Letflow.Modules.Hr.Cards do
       value in [nil, ""] ->
         :ok
 
-      is_binary(value) and byte_size(value) <= @requisite_bytes[key] and String.valid?(value) and
+      is_binary(value) and byte_size(value) <= @requisite_chars[key] * 4 and String.valid?(value) and
+        String.length(value) <= @requisite_chars[key] and
           (key != "personal_email" or ImportRow.email?(value)) ->
         :ok
 

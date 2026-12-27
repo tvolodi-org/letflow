@@ -147,7 +147,7 @@ no steps, declares `min_upgradable_from` and `from` lies in `[min_upgradable_fro
 | Module (now) | Window today | Versions that upgrade in place | A promote from any other version | Demo effect |
 |---|---|---|---|---|
 | `stock` 0.15.0 | `min_upgradable_from: "0.10.0"` | 0.10.0 .. 0.15.0 | 0.1.0 .. 0.9.0: no path | stock writes refused (409) until the demo is re-seeded on a rebuilt database |
-| `org` 0.4.0 | `min_upgradable_from: "0.1.0"` | 0.1.0 .. 0.4.0 | none below 0.1.0 | none: 0.4.0 (T-5357) adds four optional requisite fields to the legal entity; class A |
+| `org` 0.4.0 | `min_upgradable_from: "0.1.0"` | 0.1.0 .. 0.4.0 | none below 0.1.0 | 0.4.0 (T-5357) adds four optional requisite fields to the legal entity; class A, no `min_data_version`. A tenant still on the 0.3.0 definition already sees the four inputs, and a save that carries a requisite is refused until the tenant is upgraded |
 | `locations` 0.5.0 | `min_upgradable_from: "0.1.0"` (T-1860, was 0.4.0 from T-1840) | 0.1.0 .. 0.5.0 | none below 0.1.0 | none |
 | `catalog_items` 0.3.0 | none | 0.3.0 only | 0.1.0, 0.2.0: no path | same |
 | `codes` 0.4.0 | `min_upgradable_from: "0.1.0"` (T-1485) | 0.1.0 .. 0.4.0 | none below 0.1.0 | none: a QA tenant on 0.3.0 (gate-b5) now plans and applies |

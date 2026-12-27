@@ -72,7 +72,11 @@ function legalValues(record: EntityRecord | null): LegalValues {
 function changedRequisites(form: LegalValues, record: EntityRecord | null) {
   const before = legalValues(record)
   return Object.fromEntries(
-    LEGAL_REQUISITES.filter(({ key }) => form[key] !== before[key]).map(({ key }) => [key, form[key]]),
+    LEGAL_REQUISITES.filter(({ key }) => form[key] !== before[key]).map(({ key }) => [
+      key,
+      // the e-mail is checked trimmed (`emailValid`), so it is sent trimmed; the server refuses spaces
+      key === 'contact_email' ? form[key].trim() : form[key],
+    ]),
   )
 }
 

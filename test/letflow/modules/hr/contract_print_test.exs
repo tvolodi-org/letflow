@@ -1414,6 +1414,62 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert Enum.all?(@fact_names, &(facts[&1] == ["", ""])), inspect(facts)
   end
 
+  # The working calendar builds no company fact itself: they reach its own template by the one
+  # shared path of every form (the company is found by the `org_bin` of the data), for the data of
+  # the asked language and for the `.kk` / `.ru` rebuild.
+  @tag :tmp_dir
+  test "T-5357: a form that builds no company fact prints them by the company's BIN", ctx do
+    %{a: a, o: o, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+
+    own_template!(
+      ctx,
+      "hr_working_calendar",
+      two_columns([
+        {"{{company_legal_address}}", "{{company_bank_name}}"},
+        {"{{company_bank_account}}", "{{company_email}}"},
+        {"{{company_bank_name.kk}}", "{{company_bank_account.ru}}"}
+      ]),
+      tmp
+    )
+
+    print = fn ->
+      conn =
+        hr_call(a, :get, "/working-calendar/print-empty", o, %{}, %{
+          "year" => "2026",
+          "format" => "docx"
+        })
+
+      assert conn.status == 200, conn.resp_body
+      assert get_resp_header(conn, "x-letflow-own-template") == ["usable"]
+      table_cells(conn.resp_body)
+    end
+
+    # a company without requisites prints empty
+    assert [["", ""], ["", ""], ["", ""]] = print.()
+
+    company_facts!(a.schema_name, org)
+
+    address = @company_facts["legal_address"]
+
+    assert print.() == [
+             [address, "Company Bank"],
+             ["KZCOMPANY000000000", "office@example.test"],
+             ["Company Bank", "KZCOMPANY000000000"]
+           ]
+
+    # a BIN no company of the tenant has adds nothing
+    assert {:ok, bin} =
+             Letflow.Documents.OfficialFormTemplates.print_docx(
+               a.schema_name,
+               "hr_working_calendar",
+               %{"org_bin" => "999999999999"},
+               "ru"
+             )
+
+    assert [["", ""], ["", ""], ["", ""]] = table_cells(bin)
+  end
+
   @tag :tmp_dir
   test "T-5357: an order print shows the personal facts to the card reader only", ctx do
     %{a: a, o: o, director: director, stranger: stranger, tmp_dir: tmp} = ctx

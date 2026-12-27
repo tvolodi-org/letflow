@@ -414,11 +414,19 @@ defmodule Letflow.Modules.Hr.CardsTest do
           do: refute(text =~ value)
     end
 
+    test "the bounds count characters, as the web inputs do", ctx do
+      name = String.duplicate("б", 200)
+      created = as_officer(ctx, :post, "/employees", attrs(ctx, %{"bank_name" => name}))
+      assert created.status == 201, created.resp_body
+      assert json(created)["record_id"]
+    end
+
     test "a bad e-mail and a text over its bound write nothing", ctx do
       for {key, value} <- [
             {"personal_email", "not-an-address"},
             {"bank_name", String.duplicate("a", 201)},
-            {"bank_account", String.duplicate("1", 65)}
+            {"bank_account", String.duplicate("1", 65)},
+            {"bank_name", String.duplicate("б", 201)}
           ] do
         conn = as_officer(ctx, :post, "/employees", attrs(ctx, %{key => value}))
         assert conn.status == 422, "#{key}: #{conn.status} #{conn.resp_body}"

@@ -232,7 +232,7 @@ export function unitPath(rows: EntityRecord[], id: string): string {
 }
 
 /** The requisites of a legal company (T-5357), in the order of the form, with the text bound of each input (the
- *  server counts bytes and has the last word). */
+ *  server holds the same number of characters and has the last word). */
 export const LEGAL_REQUISITES = [
   { key: 'legal_address', maxLength: 1000 },
   { key: 'bank_name', maxLength: 200 },
