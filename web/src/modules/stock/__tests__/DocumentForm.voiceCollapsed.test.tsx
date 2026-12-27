@@ -51,6 +51,14 @@ describe('the collapsed voice panel', () => {
     expect(g('voice-panel').querySelectorAll('button')).toHaveLength(2)
   })
 
+  it('AC1 the machine-draft note is not a fourth element of the collapsed panel (en, kk) and sits in the options', async () => {
+    for (const locale of ['en', 'kk'] as const) {
+      const { unmount } = view({ locale }); await act(async () => {})
+      expect(q('voice-kk-draft')).not.toBeInTheDocument()
+      open(); expect(g('voice-kk-draft')).toBeInTheDocument(); unmount()
+    }
+  })
+
   it('AC1 voice-speak is not a primary button; the only primary button of the form is Save', async () => {
     fakeMasters(clientMock); clientMock.get.mockResolvedValue({ rows: [], next_cursor: null })
     renderStock(`${LIST}/new?kind=receipt`, withPost)
@@ -158,17 +166,28 @@ describe('the collapsed voice panel', () => {
       expect(g('voice-status')).toHaveTextContent(voiceRu['stock.voice.status.sending']!); expect(g('voice-cancel')).toBeInTheDocument()
       expect(g('voice-typed-send')).toBeDisabled()
     })
-    it('understood: the save command is said and the status says so', async () => {
-      clientMock.post.mockResolvedValue(draft('save')); view(); await act(async () => {}); await say()
-      expect(g('voice-status')).toHaveTextContent(voiceRu['stock.voice.save.done']!); expect(g('voice-heard')).toBeInTheDocument()
+    it('understood: a filled form shows the heard line and the outcome line', async () => {
+      clientMock.post.mockResolvedValue({ kind: 'receipt', items: [{ id: 'i1', code: 'B8', name: 'Bolt', base_unit: 'pcs' }], quantity: '5', transcript: 'фраза' })
+      view(); await act(async () => {}); await say()
+      expect(g('voice-status')).toHaveTextContent(voiceRu['stock.voice.status.understood']!)
+      expect(g('voice-heard')).toHaveTextContent('фраза'); expect(g('voice-outcome')).toBeInTheDocument()
     })
-    it('nothing understood: the status names it, the heard line stays', async () => {
+    it('nothing understood: an unknown phrase shows the outcome line with the reason', async () => {
+      clientMock.post.mockResolvedValue(draft('none')); view(); await act(async () => {}); await say()
+      expect(g('voice-status')).toHaveTextContent(voiceRu['stock.voice.status.nothing']!)
+      expect(g('voice-outcome').textContent!.trim().length).toBeGreaterThan(0); expect(g('voice-heard')).toHaveTextContent('фраза')
+    })
+    it('the post command without a recording names its reason in the status line', async () => {
       clientMock.post.mockResolvedValue(draft('post')); view(); await act(async () => {}); await say()
       expect(g('voice-status')).toHaveTextContent(voiceRu['stock.voice.post.needsVoice']!); expect(g('voice-heard')).toHaveTextContent('фраза')
     })
-    it('problem: a refused send is a visible status', async () => {
-      clientMock.post.mockRejectedValue(new Error('x')); view(); await act(async () => {}); await say()
-      expect(g('voice-status').textContent!.trim().length).toBeGreaterThan(0); expect(g('voice-speak')).toBeEnabled()
+    it('the save command says so in the status line', async () => {
+      clientMock.post.mockResolvedValue(draft('save')); view(); await act(async () => {}); await say()
+      expect(g('voice-status')).toHaveTextContent(voiceRu['stock.voice.save.done']!)
+    })
+    it('problem: a refused send shows its own reason in the status line', async () => {
+      clientMock.post.mockRejectedValue({ status: 502 }); view(); await act(async () => {}); await say()
+      expect(g('voice-status')).toHaveTextContent(voiceRu['stock.voice.err.provider']!); expect(g('voice-speak')).toBeEnabled()
     })
     it('microphone not allowed: the start problem is in the status line', async () => {
       rec.start.mockRejectedValue(new MicError('denied')); view(); await act(async () => {})

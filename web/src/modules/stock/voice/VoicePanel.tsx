@@ -219,6 +219,7 @@ export function VoicePanel({ kind, form, onForm, catalog, onSave, saveFirst, onP
       <Field label={t('typed')}><input type="text" value={phrase} onChange={(e) => setPhrase(e.target.value)} data-testid="voice-typed" /></Field>
       <Button variant="secondary" disabled={busy || !phrase.trim()} onClick={sendText} data-testid="voice-typed-send">{t('typed.send')}</Button>
       <p className="lf-hint" data-testid="voice-hint">{t('hint')} <q>{VOICE_EXAMPLES[lang][kind === 'count' ? 'quick_count' : kind] ?? VOICE_EXAMPLES[lang]['receipt']}</q> {t('hint.fills')}</p>
+      {(intl.locale !== 'ru' || lang === 'kk') && <p className="lf-hint" data-testid="voice-kk-draft">{t('draft')}</p>}
       </div>}
       {post && <PostVoiceDialog lang={lang} audio={post.audio} practice={post.practice} saveFirst={saveFirst ?? (() => Promise.resolve(null))} pauseMs={settings.pauseMs} windowMs={settings.windowMs} onClose={(done) => { const real = post.practice === undefined; setPost(null); if (real) onPostClosed?.(done) }} />}
       {outcomeText && <p data-testid="voice-outcome">{outcomeText}</p>}
@@ -231,7 +232,6 @@ export function VoicePanel({ kind, form, onForm, catalog, onSave, saveFirst, onP
       )}
       {lines.length > 0 && <ul data-testid="voice-lines" aria-label={t('lines')}>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
       {(heard || open) && <p data-testid="voice-heard"><strong>{t('heard')}:</strong> {heard || t('heard.none')}</p>}
-      {(intl.locale !== 'ru' || lang === 'kk') && <p className="lf-hint" data-testid="voice-kk-draft">{t('draft')}</p>}
     </section>
   )
 }
