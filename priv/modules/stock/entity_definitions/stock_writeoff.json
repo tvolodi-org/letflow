@@ -1,7 +1,7 @@
 {
   "name": "stock_writeoff",
   "display_name": "Stock write-off (header)",
-  "description": "GH #3746 / REQ-715, docs/assets/stock-workflow-documents.md. The header of a stock write-off document. Same shape as the stock_receipt header without counterparty_id, supplier_document_ref and received_on. document_id is the id of the versioned document of Letflow.Documents (decision 0056) that carries the state, the gap-free number and the issued time. org_unit_id is the issuing org unit (queried; the scope column of decision 0076 R7). event_time is the time of the movement, ISO 8601 with offset, stored in UTC. location_id and responsible_id are record ids of modules locations and org (no foreign key; the module checks them at issue). Written only by module stock; after issue nothing of the header changes.",
+  "description": "GH #3746 / REQ-715, docs/assets/stock-workflow-documents.md. The header of a stock write-off document. Same shape as the stock_receipt header without counterparty_id, supplier_document_ref and received_on. document_id is the id of the versioned document of Letflow.Documents (decision 0056) that carries the state, the gap-free number and the issued time. org_unit_id is the issuing org unit (queried; the scope column of decision 0076 R7). event_time is the time of the movement, ISO 8601 with offset, stored in UTC. location_id and responsible_id are record ids of modules locations and org (no foreign key; the module checks them at issue). REQ-776 / GH #3997 adds the commission of the act of write-off (form Z-6): commission_order_number (the number of the head's order, 1..100 characters), commission_order_date (the date of that order, YYYY-MM-DD) and commission_chair_id (the record id of the chair); the members are the rows of the child type stock_writeoff_commission_member. The three keys are optional; when any of them is given all three are. Written only by module stock; after issue nothing of the header changes.",
   "fields": [
     {"name": "document_id", "type": "string", "required": true, "queried": true},
     {"name": "event_time", "type": "datetime", "required": true},
@@ -10,7 +10,10 @@
     {"name": "responsible_id", "type": "string", "required": true},
     {"name": "note", "type": "string"},
     {"name": "reason_code", "type": "enum", "required": true, "enum_values": ["lost", "damaged", "used_up", "other", "damaged_on_receipt"]},
-    {"name": "reason_text", "type": "string"}
+    {"name": "reason_text", "type": "string"},
+    {"name": "commission_order_number", "type": "string"},
+    {"name": "commission_order_date", "type": "date"},
+    {"name": "commission_chair_id", "type": "string"}
   ],
   "indexes": [
     {"name": "idx_stock_writeoff_document_id", "fields": ["document_id"]}

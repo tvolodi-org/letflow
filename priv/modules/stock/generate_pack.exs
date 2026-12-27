@@ -25,6 +25,7 @@ entity_types = ~w(
   stock_issue_line
   stock_writeoff
   stock_writeoff_line
+  stock_writeoff_commission_member
   stock_transfer
   stock_transfer_line
   stock_handover

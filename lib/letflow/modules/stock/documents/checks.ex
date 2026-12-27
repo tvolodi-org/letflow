@@ -21,6 +21,11 @@ defmodule Letflow.Modules.Stock.Documents.Checks do
   before the lot-belongs-to check, the lot is checked against the item's tracking policy: `lot_required`,
   `lot_not_allowed`, `lot_expiry_missing`, `tracking_policy_not_supported` (serial), and `tracking_invalid`
   as the INV-8 fallback. `received_on` never feeds `event_time`.
+
+  REQ-776 / GH #3997: the commission of a write-off (the chair and the members, appointed by an
+  order of the head) is checked after the sides and before the lines: every employee of the
+  commission must be active, and the refusal names the key (`commission_chair_id` or
+  `commission_member_ids`). A document without a commission is unchanged.
   """
 
   alias Letflow.Modules.CatalogItems
@@ -111,9 +116,32 @@ defmodule Letflow.Modules.Stock.Documents.Checks do
     {from, to} = Kinds.sides(spec, Kinds.header_of(spec, view))
 
     with :ok <- side(prefix, from, "from"),
-         :ok <- side(prefix, to, "to") do
+         :ok <- side(prefix, to, "to"),
+         :ok <- commission(prefix, view) do
       lines(prefix, view)
     end
+  end
+
+  # REQ-776: the commission of the write-off is appointed by an order of the head, so its chair and
+  # its members are employees and must be active at issue. A failure names the key of the
+  # commission it is about. A document without a commission passes.
+  defp commission(prefix, view) do
+    with :ok <- commission_employee(prefix, Map.get(view, :commission_chair_id), "commission_chair_id") do
+      commission_members(prefix, Map.get(view, :commission_member_ids))
+    end
+  end
+
+  defp commission_employee(_prefix, nil, _field), do: :ok
+
+  defp commission_employee(prefix, id, field),
+    do: field_check(Org.active_employee?(prefix, id), "employee_not_active", field)
+
+  defp commission_members(_prefix, nil), do: :ok
+
+  defp commission_members(prefix, ids) when is_list(ids) do
+    if Enum.all?(ids, &Org.active_employee?(prefix, &1)),
+      do: :ok,
+      else: {:error, {"employee_not_active", %{"field" => "commission_member_ids"}}}
   end
 
   @doc """
@@ -299,4 +327,8 @@ defmodule Letflow.Modules.Stock.Documents.Checks do
 
   defp check(true, _reason, _side), do: :ok
   defp check(false, reason, side), do: {:error, {reason, %{"side" => side}}}
+
+  # REQ-776: a master check of the commission names the key it is about, not the side.
+  defp field_check(true, _reason, _field), do: :ok
+  defp field_check(false, reason, field), do: {:error, {reason, %{"field" => field}}}
 end

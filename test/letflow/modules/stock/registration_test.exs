@@ -59,7 +59,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "stock"
-    assert m.version == "0.32.0"
+    assert m.version == "0.33.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
     assert m.pack == "modules/stock/pack.json"
 
@@ -70,6 +70,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_issue_line",
              "stock_writeoff",
              "stock_writeoff_line",
+             "stock_writeoff_commission_member",
              "stock_transfer",
              "stock_transfer_line",
              "stock_handover",
