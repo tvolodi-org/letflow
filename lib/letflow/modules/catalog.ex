@@ -49,6 +49,8 @@ defmodule Letflow.Modules.Catalog do
   checks (REQ-405) are the enforcement point.
   """
 
+  require Logger
+
   alias Letflow.Api.Authorization
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.ScopeDeclaration
@@ -187,14 +189,6 @@ defmodule Letflow.Modules.Catalog do
       |> Enum.reduce(acc, fn name, inner -> Map.put(inner, name, manifest.id) end)
     end)
   end
-
-  @doc "True while the asset expiry reminder flag is on (C12); the Poller's only view of the assets module."
-  @spec asset_expiry_enabled?() :: boolean()
-  def asset_expiry_enabled?, do: Letflow.Modules.Assets.Reminders.enabled?()
-
-  @doc "One tenant's asset expiry reminder pass (C12); never raises."
-  @spec asset_expiry_sweep(prefix :: String.t()) :: :ok
-  def asset_expiry_sweep(prefix), do: Letflow.Modules.Assets.Reminders.sweep(prefix)
 
   @doc """
   One tenant's stock conclusion expiry warning pass (T-4606, BP-STOCK-58, slice S9 of
@@ -575,6 +569,99 @@ defmodule Letflow.Modules.Catalog do
   end
 
   defp resolve_import_function(_entries, _module_id, _entity_type), do: :error
+
+  @doc """
+  The reminder function module `module_id` declares for itself (REQ-754 criterion 2): the
+  optional manifest key `:reminder_function`, a `{module, function}` pair of the declaring module
+  or of a module under its namespace.
+
+  The pair is resolved against the compiled manifest list only (no atom is created): exactly one
+  entry carries the id, the named module must be the entry module itself or a module under its
+  namespace, and the named function must be exported with arity 2 (`function(prefix, now)`).
+  An entry that breaks one of those rules is SKIPPED and logged -- a misconfigured declaration
+  never runs module code -- and the resolution answers `{:error, :not_found}` for it (fail
+  closed). A module that declares no `:reminder_function` at all is not a misconfiguration: it
+  answers `{:error, :not_found}` and logs nothing.
+  """
+  @spec reminder_function(module_id :: term()) :: {:ok, {module(), atom()}} | {:error, :not_found}
+  def reminder_function(module_id), do: reminder_function_in(entry_modules(), module_id)
+
+  @doc false
+  # Same as reminder_function/1 over an explicit entry-module list: the seam the tests use to
+  # resolve against a manifest that never went through validate/2 (the compiled list is fixed at
+  # compile time).
+  @spec reminder_function_in([module()], term()) ::
+          {:ok, {module(), atom()}} | {:error, :not_found}
+  def reminder_function_in(entries, module_id) do
+    with [entry] <-
+           Enum.filter(entries, fn entry_module -> entry_module.manifest().id == module_id end) do
+      resolve_reminder_function(entry)
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp resolve_reminder_function(entry) do
+    manifest = entry.manifest()
+
+    case Map.fetch(manifest, :reminder_function) do
+      :error ->
+        {:error, :not_found}
+
+      {:ok, {module, function}}
+      when is_atom(module) and is_atom(function) and not is_nil(module) and
+             not is_nil(function) ->
+        cond do
+          not own_reminder_module?(entry, module) ->
+            skip_reminder_function(
+              manifest.id,
+              module,
+              function,
+              "the module is neither the declaring module nor a module under its namespace"
+            )
+
+          not Code.ensure_loaded?(module) or not function_exported?(module, function, 2) ->
+            skip_reminder_function(
+              manifest.id,
+              module,
+              function,
+              "the function is not exported with arity 2"
+            )
+
+          true ->
+            {:ok, {module, function}}
+        end
+
+      other ->
+        skip_reminder_function(
+          manifest.id,
+          other,
+          nil,
+          "the value is not a {module, function} pair"
+        )
+
+        {:error, :not_found}
+    end
+  end
+
+  # The declaring module itself, or a module under its namespace (strictly nested, like a write
+  # handler's module).
+  defp own_reminder_module?(entry, module) do
+    entry_name = Atom.to_string(entry)
+    module_name = Atom.to_string(module)
+
+    module_name == entry_name or String.starts_with?(module_name, entry_name <> ".")
+  end
+
+  defp skip_reminder_function(module_id, module, function, reason) do
+    # The reason is part of the MESSAGE, not only of the metadata: the log line is read by a
+    # human (and by a test) without the structured fields.
+    Logger.warning("module reminder function skipped: #{reason}",
+      module_id: module_id,
+      module: inspect(module),
+      function: function
+    )
+  end
 
   @doc """
   The SHA-256 manifest hash (`Letflow.Modules.ManifestHash`) of a registered

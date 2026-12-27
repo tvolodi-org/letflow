@@ -40,12 +40,16 @@ defmodule Letflow.Modules.Assets.Reminders do
   def enabled?, do: Application.get_env(:letflow, :asset_notifications_enabled, false) == true
 
   @doc """
-  The Poller's per-tenant entry: nothing unless the flag is on and the tenant has an active `assets`
-  install; then `send_reminders/3` with the current time. Never raises.
+  The module's per-tenant entry point, the function the generic reminder hook calls
+  (REQ-754 criterion 2; the manifest key `:reminder_function`): nothing unless the flag is on and
+  the tenant has an active `assets` install; then `send_reminders/3` with `now`. Never raises.
+
+  The platform calls it as `function(prefix, now)`; `now` is the clock of the sweep (the real
+  one when the caller passes none).
   """
-  @spec sweep(String.t()) :: :ok
-  def sweep(prefix) do
-    if enabled?() and installed?(prefix), do: send_reminders(prefix, DateTime.utc_now())
+  @spec sweep(String.t(), DateTime.t()) :: :ok
+  def sweep(prefix, now \\ DateTime.utc_now()) do
+    if enabled?() and installed?(prefix), do: send_reminders(prefix, now)
     :ok
   rescue
     _exception -> :ok
