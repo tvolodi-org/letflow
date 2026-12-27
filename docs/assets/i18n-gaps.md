@@ -504,3 +504,132 @@ The structure unit (`org_unit`) is "бөлімше" (plural "бөлімшеле�
 | `stock.doc.error.sides_equal` (last sentence) | Change the department, place or responsible. | Измените подразделение, место или ответственного. | Бөлімшені, орынды немесе жауаптыны өзгертіңіз. |
 
 The other changed `kk` values follow the same swap in `orgMessages.ts`, `hrMessages.ts`, `hrTransferMessages.ts`, `locationsMessages.ts`, `procurementMessages.ts`, `importMessages.ts` and the stock and assets catalogs; `git diff origin/main -- web/src` lists each one.
+
+## Kazakh machine drafts added by T-5202 (the Services and Onboarding screens, GUI audit F31)
+
+The kk column is a machine draft until the native check. Sources: `web/src/pages/admin/services/servicesMessages.ts`, `web/src/pages/admin/onboarding/onboardingMessages.ts`.
+
+| Key | English | Russian | Kazakh |
+|---|---|---|---|
+| `services.title` | Services | Сервисы | Сервистер |
+| `services.registerButton` | + Register service | + Зарегистрировать сервис | + Сервисті тіркеу |
+| `services.searchPlaceholder` | service ID or endpoint | ID сервиса или адрес | Сервис ID немесе мекенжай |
+| `services.scopeAll` | All | Все | Барлығы |
+| `services.scopeGlobal` | Global | Глобальный | Жаһандық |
+| `services.scopeTenant` | Tenant-scoped | Для одной организации | Бір ұйымға арналған |
+| `services.empty` | No services found. | Сервисы не найдены. | Сервистер табылмады. |
+| `services.colServiceId` | Service ID | ID сервиса | Сервис ID |
+| `services.colScope` | Scope | Область | Аумақ |
+| `services.colEndpoint` | Endpoint | Адрес | Мекенжай |
+| `services.colAuth` | Auth | Аутентификация | Аутентификациялау |
+| `services.colTimeout` | Timeout (ms) | Тайм-аут (мс) | Күту уақыты (мс) |
+| `services.colRetries` | Retries | Повторы | Қайталаулар |
+| `services.colOwnerTenant` | Owner tenant | Организация-владелец | Иесі ұйым |
+| `services.colActions` | Actions | Действия | Әрекеттер |
+| `services.editScope` | Edit scope | Изменить область | Аумақты өзгерту |
+| `services.publishNew` | Publish new version | Опубликовать новую версию | Жаңа нұсқаны жариялау |
+| `services.retire` | Retire | Вывести из обращения | Айналымнан шығару |
+| `services.registerTitle` | Register service | Регистрация сервиса | Сервисті тіркеу |
+| `services.fieldScope` | Scope | Область | Аумақ |
+| `services.scopeGlobalAll` | Global (all tenants) | Глобальный (все организации) | Жаһандық (барлық ұйымдар) |
+| `services.fieldOwnerTenantId` | Owner tenant ID | ID организации-владельца | Иесі ұйымның ID-і |
+| `services.fieldAuthMethod` | Auth method | Способ аутентификации | Аутентификация тәсілі |
+| `services.authNone` | None | Нет | Жоқ |
+| `services.authApiKey` | API Key | API-ключ | API кілті |
+| `services.authMutualTls` | Mutual TLS | Взаимный TLS | Өзара TLS |
+| `services.fieldEndpointUrl` | Endpoint URL | URL адреса | Мекенжай URL |
+| `services.fieldTimeout` | Timeout (ms) | Тайм-аут (мс) | Күту уақыты (мс) |
+| `services.fieldMaxRetries` | Max retries | Макс. число повторов | Қайталаудың ең көп саны |
+| `services.fieldRequestSchema` | Request schema | Схема запроса | Сұраныс схемасы |
+| `services.fieldResponseSchema` | Response schema | Схема ответа | Жауап схемасы |
+| `services.fieldRetryPolicy` | Retry policy | Политика повторов | Қайталау саясаты |
+| `services.registerFailed` | Failed to register service. | Не удалось зарегистрировать сервис. | Сервисті тіркеу мүмкін болмады. |
+| `services.register` | Register | Зарегистрировать | Тіркеу |
+| `services.registering` | Registering… | Регистрация… | Тіркелуде… |
+| `services.editScopeTitle` | Edit scope — {id} | Изменение области — {id} | Аумақты өзгерту — {id} |
+| `services.updateFailed` | Failed to update scope. | Не удалось изменить область. | Аумақты өзгерту мүмкін болмады. |
+| `services.saving` | Saving… | Сохранение… | Сақталуда… |
+| `services.removeTitle` | Remove service? | Удалить сервис? | Сервис жойылсын ба? |
+| `services.removeText` | Active definitions referencing {id} will be listed. This cannot be undone. | Будут показаны активные определения, ссылающиеся на {id}. Это действие нельзя отменить. | {id} сервисіне сілтейтін белсенді анықтамалар көрсетіледі. Бұл әрекетті болдырмау мүмкін емес. |
+| `services.deleteFailed` | Failed to delete service. It may be referenced by active definitions. | Не удалось удалить сервис. На него могут ссылаться активные определения. | Сервисті жою мүмкін болмады. Оған белсенді анықтамалар сілтеуі мүмкін. |
+| `services.deleting` | Deleting… | Удаление… | Жойылуда… |
+| `services.publishTitle` | Publish new version — {id} | Публикация новой версии — {id} | Жаңа нұсқаны жариялау — {id} |
+| `services.publish` | Publish | Опубликовать | Жариялау |
+| `services.publishing` | Publishing… | Публикация… | Жариялануда… |
+| `services.publish409` | Version already exists for this service. | Такая версия этого сервиса уже существует. | Бұл сервистің мұндай нұсқасы бұрыннан бар. |
+| `services.publish422` | Validation failed — check the required fields. | Проверка не пройдена — проверьте обязательные поля. | Тексеру өтпеді — міндетті өрістерді тексеріңіз. |
+| `services.publishFailed` | Failed to publish version. | Не удалось опубликовать версию. | Нұсқаны жариялау мүмкін болмады. |
+| `services.retireTitle` | Retire service version? | Вывести версию сервиса из обращения? | Сервис нұсқасы айналымнан шығарылсын ба? |
+| `services.retireText` | This retires {id}'s current version. Instances already using it will keep running unaffected; new instances will no longer be able to choose it. | Текущая версия сервиса {id} будет выведена из обращения. Уже запущенные экземпляры продолжат работу без изменений; новые экземпляры больше не смогут её выбрать. | {id} сервисінің ағымдағы нұсқасы айналымнан шығарылады. Іске қосылған даналар өзгеріссіз жұмысын жалғастырады; жаңа даналар оны таңдай алмайды. |
+| `services.retire409` | This version is already retired. | Эта версия уже выведена из обращения. | Бұл нұсқа айналымнан бұрын шығарылған. |
+| `services.retireFailed` | Failed to retire service. | Не удалось вывести сервис из обращения. | Сервисті айналымнан шығару мүмкін болмады. |
+| `services.retiring` | Retiring… | Вывод из обращения… | Айналымнан шығарылуда… |
+| `onboarding.registerTitle` | Register Tenant | Регистрация организации | Ұйымды тіркеу |
+| `onboarding.submitting` | Submitting… | Отправка… | Жіберілуде… |
+| `onboarding.fieldSlug` | Slug | Краткое имя (slug) | Қысқа атау (slug) |
+| `onboarding.fieldDisplayName` | Display Name | Отображаемое имя | Көрсетілетін атау |
+| `onboarding.fieldAdminEmail` | Admin Email (optional) | E-mail администратора (необязательно) | Әкімшінің e-mail мекенжайы (міндетті емес) |
+| `onboarding.fieldHostname` | Hostname | Имя хоста | Хост атауы |
+| `onboarding.fieldRealmId` | Identity Realm ID (optional) | ID области идентификации (необязательно) | Сәйкестендіру аймағының ID-і (міндетті емес) |
+| `onboarding.adminEmailOptional` | The administrator e-mail is optional. The tenant cannot be logged into until a realm is bound. | E-mail администратора необязателен. В организацию нельзя войти, пока не привязана область идентификации. | Әкімшінің e-mail мекенжайы міндетті емес. Сәйкестендіру аймағы байланыстырылмайынша, ұйымға кіру мүмкін емес. |
+| `onboarding.adminEmailHint` | Stored as a pending tenant administrator. The person becomes the active administrator at their first sign-in with this e-mail VERIFIED through the tenant's realm. | Сохраняется как ожидающий администратор организации. Человек становится действующим администратором при первом входе с этим e-mail, ПОДТВЕРЖДЁННЫМ через область идентификации организации. | Ұйымның күтілетін әкімшісі ретінде сақталады. Адам осы e-mail ұйымның сәйкестендіру аймағы арқылы РАСТАЛҒАН кезде, алғашқы кіруде белсенді әкімші болады. |
+| `onboarding.realmHint` | Leave empty if the realm does not exist yet; the tenant is then "not yet loginable" and the realm can be bound from the result page. The server checks the realm with the identity provider. | Оставьте пустым, если области ещё нет: тогда в организацию «пока нельзя войти», а область можно привязать на странице результата. Сервер проверяет область у поставщика идентификации. | Аймақ әлі жоқ болса, бос қалдырыңыз: онда ұйымға «әзірге кіру мүмкін емес», ал аймақты нәтиже бетінде байланыстыруға болады. Сервер аймақты сәйкестендіру провайдерінен тексереді. |
+| `onboarding.infraNote` | The realm and the first administrator of this tenant are created by the process; its progress and step log are shown after you register. | Область и первого администратора этой организации создаёт процесс; его ход и журнал шагов показываются после регистрации. | Осы ұйымның аймағы мен алғашқы әкімшісін процесс жасайды; оның барысы мен қадамдар журналы тіркеуден кейін көрсетіледі. |
+| `onboarding.slugRequired` | Slug is required | Укажите краткое имя (slug) | Қысқа атауды (slug) көрсетіңіз |
+| `onboarding.slugLength` | Slug must be 3–63 characters | Краткое имя должно содержать 3–63 символа | Қысқа атау 3–63 таңбадан тұруы керек |
+| `onboarding.slugChars` | Slug may only contain lowercase letters, digits, and hyphens | Краткое имя может содержать только строчные буквы, цифры и дефисы | Қысқа атауда тек кіші әріптер, сандар және сызықшалар болуы мүмкін |
+| `onboarding.displayNameRequired` | Display name is required | Укажите отображаемое имя | Көрсетілетін атауды көрсетіңіз |
+| `onboarding.emailInvalid` | Enter a valid email address | Введите корректный адрес e-mail | Жарамды e-mail мекенжайын енгізіңіз |
+| `onboarding.realmFormat` | Use 1–64 letters, digits, "_" or "-", starting with a letter or digit | Используйте 1–64 букв, цифр, «_» или «-», начиная с буквы или цифры | 1–64 әріп, сан, «_» немесе «-» қолданыңыз, әріптен немесе саннан бастаңыз |
+| `onboarding.hostnameRequired` | Hostname is required | Укажите имя хоста | Хост атауын көрсетіңіз |
+| `onboarding.hostnameOnly` | Enter a hostname only (no protocol or path) | Введите только имя хоста (без протокола и пути) | Тек хост атауын енгізіңіз (протоколсыз және жолсыз) |
+| `onboarding.realmServerFormat` | The server rejected this realm id: invalid format. | Сервер отклонил этот ID области: неверный формат. | Сервер бұл аймақ ID-ін қабылдамады: пішімі қате. |
+| `onboarding.realmServerReserved` | The server rejected this realm id: it is reserved. | Сервер отклонил этот ID области: он зарезервирован. | Сервер бұл аймақ ID-ін қабылдамады: ол резервтелген. |
+| `onboarding.realmNotFound` | The identity provider does not know this realm. | Поставщик идентификации не знает такой области. | Сәйкестендіру провайдері мұндай аймақты білмейді. |
+| `onboarding.realmNotBlank` | The realm id must not be blank. | ID области не должен быть пустым. | Аймақ ID-і бос болмауы керек. |
+| `onboarding.realmRejected` | The server rejected this realm id. | Сервер отклонил этот ID области. | Сервер бұл аймақ ID-ін қабылдамады. |
+| `onboarding.adminEmailRejected` | The server rejected the admin email. | Сервер отклонил e-mail администратора. | Сервер әкімшінің e-mail мекенжайын қабылдамады. |
+| `onboarding.conflict` | A conflict was detected. Please check your inputs. | Обнаружен конфликт. Проверьте введённые данные. | Қайшылық анықталды. Енгізілген деректерді тексеріңіз. |
+| `onboarding.serverValidation` | The server rejected the submission due to a validation error. Please check all fields. | Сервер отклонил отправку из-за ошибки проверки. Проверьте все поля. | Сервер тексеру қатесіне байланысты жіберуді қабылдамады. Барлық өрістерді тексеріңіз. |
+| `onboarding.idpFailed` | Tenant provisioning failed at the identity provider. Check Keycloak connectivity and try again. | Создание организации не удалось на стороне поставщика идентификации. Проверьте связь с Keycloak и повторите. | Ұйымды құру сәйкестендіру провайдері тарапында сәтсіз аяқталды. Keycloak байланысын тексеріп, қайталаңыз. |
+| `onboarding.serviceUnavailable` | The onboarding service is temporarily unavailable. Please try again in a moment. | Сервис подключения организаций временно недоступен. Повторите чуть позже. | Ұйымдарды қосу сервисі уақытша қолжетімсіз. Біраздан кейін қайталаңыз. |
+| `onboarding.unexpected` | An unexpected error occurred. Please try again. | Произошла непредвиденная ошибка. Повторите попытку. | Күтпеген қате орын алды. Әрекетті қайталаңыз. |
+| `onboarding.progressTitle` | Onboarding in Progress | Подключение организации выполняется | Ұйымды қосу орындалуда |
+| `onboarding.progressLabel` | Onboarding in progress | Подключение организации выполняется | Ұйымды қосу орындалуда |
+| `onboarding.progressSetup` | Setting up tenant — this may take a moment… | Настройка организации — это может занять некоторое время… | Ұйым бапталуда — бұл біраз уақыт алуы мүмкін… |
+| `onboarding.onboardingId` | Onboarding ID: | ID подключения: | Қосу ID-і: |
+| `onboarding.statusUnavailable` | Unable to check onboarding status. The service may be temporarily unavailable. | Не удалось проверить статус подключения. Сервис может быть временно недоступен. | Қосу күйін тексеру мүмкін болмады. Сервис уақытша қолжетімсіз болуы мүмкін. |
+| `onboarding.restoring` | Restoring onboarding state… | Восстановление состояния подключения… | Қосу күйі қалпына келтірілуде… |
+| `onboarding.restoreFailedTitle` | Could not restore onboarding state | Не удалось восстановить состояние подключения | Қосу күйін қалпына келтіру мүмкін болмады |
+| `onboarding.restoreFailedText` | The onboarding record for this page could not be retrieved. The URL may be invalid. | Не удалось получить запись подключения для этой страницы. Возможно, адрес неверный. | Осы беттің қосу жазбасын алу мүмкін болмады. Мекенжай қате болуы мүмкін. |
+| `onboarding.startOver` | Start over | Начать заново | Қайта бастау |
+| `onboarding.adminNone` | No administrator set up | Администратор не настроен | Әкімші бапталмаған |
+| `onboarding.adminPending` | Administrator pending: becomes active at first sign-in | Администратор ожидается: станет действующим при первом входе | Әкімші күтілуде: алғашқы кіруде белсенді болады |
+| `onboarding.adminNotStored` | Administrator NOT stored | Администратор НЕ сохранён | Әкімші САҚТАЛМАДЫ |
+| `onboarding.adminNotProvisioned` | Administrator details not used | Данные администратора не использованы | Әкімші деректері қолданылмады |
+| `onboarding.adminUnknown` | Administrator status unknown | Статус администратора неизвестен | Әкімші күйі белгісіз |
+| `onboarding.bindNotFound` | This onboarding record was not found. | Запись подключения не найдена. | Қосу жазбасы табылмады. |
+| `onboarding.bindConflict` | The realm could not be bound (conflict). | Не удалось привязать область (конфликт). | Аймақты байланыстыру мүмкін болмады (қайшылық). |
+| `onboarding.bindReserved` | This realm id is reserved. | Этот ID области зарезервирован. | Бұл аймақ ID-і резервтелген. |
+| `onboarding.bindFormat` | The realm id has an invalid format. | ID области имеет неверный формат. | Аймақ ID-інің пішімі қате. |
+| `onboarding.bindRejected` | The realm id was rejected. | ID области отклонён. | Аймақ ID-і қабылданбады. |
+| `onboarding.bindUnreachable` | The identity provider could not be reached. Try again in a moment. | Не удалось связаться с поставщиком идентификации. Повторите чуть позже. | Сәйкестендіру провайдеріне қосылу мүмкін болмады. Біраздан кейін қайталаңыз. |
+| `onboarding.tenantReady` | Tenant created and ready to log into. | Организация создана, в неё можно войти. | Ұйым құрылды, оған кіруге болады. |
+| `onboarding.tenantNotLoginable` | Tenant created, but not yet loginable: no identity realm is bound. | Организация создана, но войти пока нельзя: область идентификации не привязана. | Ұйым құрылды, бірақ әзірге кіру мүмкін емес: сәйкестендіру аймағы байланыстырылмаған. |
+| `onboarding.rowLogin` | Login | Вход | Кіру |
+| `onboarding.realmBound` | Realm bound: | Область привязана: | Аймақ байланыстырылған: |
+| `onboarding.notLoginable` | Not yet loginable | Войти пока нельзя | Әзірге кіру мүмкін емес |
+| `onboarding.nextStepsLabel` | Login next steps | Дальнейшие шаги для входа | Кіруге арналған келесі қадамдар |
+| `onboarding.nextStepsTitle` | Next steps to make this tenant loginable | Что сделать, чтобы в организацию можно было войти | Ұйымға кіруді мүмкін ету үшін не істеу керек |
+| `onboarding.administrator` | Administrator | Администратор | Әкімші |
+| `onboarding.grantId` | Grant ID: | ID назначения: | Тағайындау ID-і: |
+| `onboarding.notUsedDetails` | Details you entered that were not used: | Введённые данные, которые не были использованы: | Енгізілген, бірақ қолданылмаған деректер: |
+| `onboarding.ignoredLabel` | Ignored fields | Пропущенные поля | Еленбеген өрістер |
+| `onboarding.ignoredTitle` | Fields not used by the server | Поля, не использованные сервером | Сервер қолданбаған өрістер |
+| `onboarding.ignoredText` | The following request fields were received but not used: | Следующие поля запроса были получены, но не использованы: | Сұраныстың мына өрістері алынды, бірақ қолданылмады: |
+| `onboarding.bindLabel` | Bind realm | Привязать область | Аймақты байланыстыру |
+| `onboarding.bindTitle` | Bind an identity realm | Привязка области идентификации | Сәйкестендіру аймағын байланыстыру |
+| `onboarding.bindText` | Once the realm exists, bind it here. A realm can be bound once and cannot be changed afterwards. The server checks the realm with the identity provider. | Когда область появится, привяжите её здесь. Область можно привязать один раз, позже её нельзя изменить. Сервер проверяет область у поставщика идентификации. | Аймақ пайда болған соң, оны осында байланыстырыңыз. Аймақты бір рет байланыстыруға болады, кейін өзгерту мүмкін емес. Сервер аймақты сәйкестендіру провайдерінен тексереді. |
+| `onboarding.realmIdLabel` | Realm ID | ID области | Аймақ ID-і |
+| `onboarding.openWorkspace` | Open {slug} workspace | Открыть рабочее место {slug} | {slug} жұмыс орнын ашу |
+| `onboarding.backToAdmin` | Back to Admin | Назад к администрированию | Әкімшілікке оралу |

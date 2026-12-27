@@ -11,6 +11,9 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { deferClickState } from '@/utils/deferClickState'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import type { ApiError } from '@/types/api'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { useGlossary } from '@/i18n/glossary'
+import { fillServices, servicesMessages } from './servicesMessages'
 
 /**
  * ServicesPage — SVC-04
@@ -19,6 +22,9 @@ import type { ApiError } from '@/types/api'
  */
 export default function ServicesPage() {
   const queryClient = useQueryClient()
+  const uiLocale = useUiLocale()
+  const m = servicesMessages[uiLocale]
+  const words = useGlossary(uiLocale)
   const tenantKeys = useTenantScopedQueryKeys()
 
   {/* CUSTOM: role-gate */}
@@ -148,15 +154,15 @@ export default function ServicesPage() {
 
   function publishErrorMessage(error: unknown): string {
     const status = (error as ApiError | undefined)?.status
-    if (status === 409) return 'Version already exists for this service.'
-    if (status === 422) return 'Validation failed — check the required fields.'
-    return 'Failed to publish version.'
+    if (status === 409) return m.publish409
+    if (status === 422) return m.publish422
+    return m.publishFailed
   }
 
   function retireErrorMessage(error: unknown): string {
     const status = (error as ApiError | undefined)?.status
-    if (status === 409) return 'This version is already retired.'
-    return 'Failed to retire service.'
+    if (status === 409) return m.retire409
+    return m.retireFailed
   }
 
   const items = listQuery.data?.items ?? []
@@ -170,26 +176,26 @@ export default function ServicesPage() {
   })
 
   const columns: DataTableColumn<ServiceRecord>[] = [
-    { id: 'service_id', header: 'Service ID', accessor: (row) => <span style={{ fontFamily: 'var(--font-mono)' }}>{row.service_id}</span> },
-    { id: 'scope', header: 'Scope', accessor: (row) => row.scope },
+    { id: 'service_id', header: m.colServiceId, accessor: (row) => <span style={{ fontFamily: 'var(--font-mono)' }}>{row.service_id}</span> },
+    { id: 'scope', header: m.colScope, accessor: (row) => row.scope },
     {
       id: 'endpoint',
-      header: 'Endpoint',
+      header: m.colEndpoint,
       accessor: (row) => (
         <span style={{ display: 'inline-block', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {row.endpoint_url}
         </span>
       ),
     },
-    { id: 'auth', header: 'Auth', accessor: (row) => row.required_auth },
-    { id: 'timeout', header: 'Timeout (ms)', accessor: (row) => row.timeout_ms },
-    { id: 'retries', header: 'Retries', accessor: (row) => row.max_retries },
+    { id: 'auth', header: m.colAuth, accessor: (row) => row.required_auth },
+    { id: 'timeout', header: m.colTimeout, accessor: (row) => row.timeout_ms },
+    { id: 'retries', header: m.colRetries, accessor: (row) => row.max_retries },
     // CUSTOM: role-gate — owner_tenant/actions columns only for platform-admin
     ...(isAllowed
       ? [
           {
             id: 'owner_tenant',
-            header: 'Owner tenant',
+            header: m.colOwnerTenant,
             accessor: (row: ServiceRecord) => (
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
                 {row.owner_tenant_id ?? '—'}
@@ -198,15 +204,15 @@ export default function ServicesPage() {
           },
           {
             id: 'actions',
-            header: 'Actions',
+            header: m.colActions,
             accessor: (row: ServiceRecord) => (
-              <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+              <div className="lf-svc-actions">
                 <Button variant="secondary" size="sm" onClick={() => deferClickState(() => openEditScope(row))}>
-                  Edit scope
+                  {m.editScope}
                 </Button>
                 {/* CUSTOM: REQ-432 — publish new version / retire row actions */}
                 <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setPublishTarget(row))}>
-                  Publish new version
+                  {m.publishNew}
                 </Button>
                 <Button
                   variant="secondary"
@@ -214,10 +220,10 @@ export default function ServicesPage() {
                   disabled={row.status === 'RETIRED'}
                   onClick={() => deferClickState(() => setRetireTarget(row.service_id))}
                 >
-                  Retire
+                  {m.retire}
                 </Button>
                 <Button variant="danger" size="sm" onClick={() => deferClickState(() => setDeleteTarget(row.service_id))}>
-                  Delete
+                  {words['action.delete']}
                 </Button>
               </div>
             ),
@@ -231,32 +237,32 @@ export default function ServicesPage() {
   return (
     <div style={{ padding: '1.5rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', marginBottom: '1.25rem' }}>
-        <h2 style={{ margin: 0 }}>Services</h2>
+        <h2 style={{ margin: 0 }}>{m.title}</h2>
         {/* CUSTOM: role-gate — Register button only for platform-admin */}
         {isAllowed && (
           <span style={{ marginLeft: 'auto' }}>
             <Button variant="primary" size="sm" onClick={() => deferClickState(() => setShowCreate(true))}>
-              + Register service
+              {m.registerButton}
             </Button>
           </span>
         )}
       </div>
 
-      <div style={{ display: 'flex', gap: '.65rem', marginBottom: '1rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', marginBottom: '1rem' }}>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="service ID or endpoint"
-          style={{ padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', flex: '1 1 200px' }}
+          placeholder={m.searchPlaceholder}
+          style={{ padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', flex: '1 1 200px', minWidth: 0 }}
         />
         <select
           value={scope}
           onChange={(e) => setScope(e.target.value)}
           style={{ padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}
         >
-          <option value="">All</option>
-          <option value="global">Global</option>
-          <option value="tenant">Tenant-scoped</option>
+          <option value="">{m.scopeAll}</option>
+          <option value="global">{m.scopeGlobal}</option>
+          <option value="tenant">{m.scopeTenant}</option>
         </select>
       </div>
 
@@ -266,23 +272,25 @@ export default function ServicesPage() {
         columns={[{ widthPercent: 20 }, { widthPercent: 10 }, { widthPercent: 30 }, { widthPercent: 15 }, { widthPercent: 12 }, { widthPercent: 13 }]}
       >
       {!listQuery.isLoading && !listQuery.isError && (
-        <DataTable
-          columns={columns}
-          data={filteredItems}
-          emptyMessage="No services found."
-        />
+        <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
+          <DataTable
+            columns={columns}
+            data={filteredItems}
+            emptyMessage={m.empty}
+          />
+        </div>
       )}
       </QueryStateBoundary>
 
       {/* CUSTOM: Register service modal (platform-admin only) */}
       {showCreate && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '480px', maxHeight: '90vh', overflowY: 'auto' }}>
-            <h3 style={{ margin: '0 0 1rem' }}>Register service</h3>
+          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '480px', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box', maxHeight: '90vh', overflowY: 'auto' }}>
+            <h3 style={{ margin: '0 0 1rem' }}>{m.registerTitle}</h3>
             <form ref={createFormRef} onSubmit={handleCreateSubmit}>
               {([
-                { name: 'service_id', label: 'Service ID', type: 'text', required: true },
-                { name: 'endpoint_url', label: 'Endpoint URL', type: 'text', required: true },
+                { name: 'service_id', label: m.colServiceId, type: 'text', required: true },
+                { name: 'endpoint_url', label: m.fieldEndpointUrl, type: 'text', required: true },
               ] as const).map((f) => (
                 <label key={f.name} style={{ display: 'block', marginBottom: '.75rem' }}>
                   <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{f.label}</span>
@@ -290,28 +298,28 @@ export default function ServicesPage() {
                 </label>
               ))}
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Scope</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldScope}</span>
                 <select name="scope" required style={{ width: '100%', padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                  <option value="global">Global (all tenants)</option>
-                  <option value="tenant">Tenant-scoped</option>
+                  <option value="global">{m.scopeGlobalAll}</option>
+                  <option value="tenant">{m.scopeTenant}</option>
                 </select>
               </label>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Owner tenant ID</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldOwnerTenantId}</span>
                 <input type="text" name="owner_tenant_id" style={{ width: '100%', padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', boxSizing: 'border-box' }} />
               </label>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Auth method</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldAuthMethod}</span>
                 <select name="auth_method" required style={{ width: '100%', padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                  <option value="NONE">None</option>
-                  <option value="API_KEY">API Key</option>
+                  <option value="NONE">{m.authNone}</option>
+                  <option value="API_KEY">{m.authApiKey}</option>
                   <option value="OAUTH2">OAuth2</option>
-                  <option value="MUTUAL_TLS">Mutual TLS</option>
+                  <option value="MUTUAL_TLS">{m.authMutualTls}</option>
                 </select>
               </label>
               {([
-                { name: 'timeout_ms', label: 'Timeout (ms)', required: true },
-                { name: 'max_retries', label: 'Max retries', required: false },
+                { name: 'timeout_ms', label: m.fieldTimeout, required: true },
+                { name: 'max_retries', label: m.fieldMaxRetries, required: false },
               ] as const).map((f) => (
                 <label key={f.name} style={{ display: 'block', marginBottom: '.75rem' }}>
                   <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{f.label}</span>
@@ -319,8 +327,8 @@ export default function ServicesPage() {
                 </label>
               ))}
               {([
-                { name: 'request_schema', label: 'Request schema' },
-                { name: 'response_schema', label: 'Response schema' },
+                { name: 'request_schema', label: m.fieldRequestSchema },
+                { name: 'response_schema', label: m.fieldResponseSchema },
               ] as const).map((f) => (
                 <label key={f.name} style={{ display: 'block', marginBottom: '.75rem' }}>
                   <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{f.label}</span>
@@ -329,18 +337,18 @@ export default function ServicesPage() {
               ))}
               {createMutation.isError && (
                 <div style={{ padding: '.6rem', background: 'var(--color-error-tint)', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-sm)', color: 'var(--color-error-dark)', marginBottom: '.75rem', fontSize: '.85rem' }}>
-                  Failed to register service.
+                  {m.registerFailed}
                 </div>
               )}
               <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
-                <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setShowCreate(false))}>Cancel</Button>
+                <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setShowCreate(false))}>{words['action.cancel']}</Button>
                 <Button
                   variant="primary"
                   size="sm"
                   loading={createMutation.isPending}
                   onClick={() => deferClickState(() => createFormRef.current?.requestSubmit())}
                 >
-                  {createMutation.isPending ? 'Registering…' : 'Register'}
+                  {createMutation.isPending ? m.registering : m.register}
                 </Button>
               </div>
             </form>
@@ -351,34 +359,34 @@ export default function ServicesPage() {
       {/* CUSTOM: Edit scope modal (platform-admin only) */}
       {editTarget && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px' }}>
-            <h3 style={{ margin: '0 0 1rem' }}>Edit scope — {editTarget.service_id}</h3>
+          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box' }}>
+            <h3 style={{ margin: '0 0 1rem' }}>{fillServices(m.editScopeTitle, { id: editTarget.service_id })}</h3>
             <form ref={editFormRef} onSubmit={handleEditScopeSubmit}>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Scope</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldScope}</span>
                 <select value={editScope} onChange={(e) => setEditScope(e.target.value as 'global' | 'tenant')} style={{ width: '100%', padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                  <option value="global">Global (all tenants)</option>
-                  <option value="tenant">Tenant-scoped</option>
+                  <option value="global">{m.scopeGlobalAll}</option>
+                  <option value="tenant">{m.scopeTenant}</option>
                 </select>
               </label>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Owner tenant ID</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldOwnerTenantId}</span>
                 <input type="text" value={editOwner} onChange={(e) => setEditOwner(e.target.value)} style={{ width: '100%', padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', boxSizing: 'border-box' }} />
               </label>
               {updateScopeMutation.isError && (
                 <div style={{ padding: '.6rem', background: 'var(--color-error-tint)', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-sm)', color: 'var(--color-error-dark)', marginBottom: '.75rem', fontSize: '.85rem' }}>
-                  Failed to update scope.
+                  {m.updateFailed}
                 </div>
               )}
               <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
-                <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setEditTarget(null))}>Cancel</Button>
+                <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setEditTarget(null))}>{words['action.cancel']}</Button>
                 <Button
                   variant="primary"
                   size="sm"
                   loading={updateScopeMutation.isPending}
                   onClick={() => deferClickState(() => editFormRef.current?.requestSubmit())}
                 >
-                  {updateScopeMutation.isPending ? 'Saving…' : 'Save'}
+                  {updateScopeMutation.isPending ? m.saving : words['action.save']}
                 </Button>
               </div>
             </form>
@@ -389,25 +397,25 @@ export default function ServicesPage() {
       {/* CUSTOM: Delete confirmation modal (platform-admin only) */}
       {deleteTarget && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px' }}>
-            <h3 style={{ margin: '0 0 .75rem' }}>Remove service?</h3>
+          <div style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box' }}>
+            <h3 style={{ margin: '0 0 .75rem' }}>{m.removeTitle}</h3>
             <p style={{ margin: '0 0 1rem', fontSize: '.9rem', color: 'var(--text-secondary)' }}>
-              Active definitions referencing <strong>{deleteTarget}</strong> will be listed. This cannot be undone.
+              {m.removeText.split('{id}')[0]}<strong>{deleteTarget}</strong>{m.removeText.split('{id}')[1]}
             </p>
             {deleteMutation.isError && (
               <div style={{ padding: '.6rem', background: 'var(--color-error-tint)', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-sm)', color: 'var(--color-error-dark)', marginBottom: '.75rem', fontSize: '.85rem' }}>
-                Failed to delete service. It may be referenced by active definitions.
+                {m.deleteFailed}
               </div>
             )}
             <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
-              <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setDeleteTarget(null))}>Cancel</Button>
+              <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setDeleteTarget(null))}>{words['action.cancel']}</Button>
               <Button
                 variant="danger"
                 size="sm"
                 loading={deleteMutation.isPending}
                 onClick={() => deferClickState(() => deleteMutation.mutate(deleteTarget))}
               >
-                {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
+                {deleteMutation.isPending ? m.deleting : words['action.delete']}
               </Button>
             </div>
           </div>
@@ -417,15 +425,15 @@ export default function ServicesPage() {
       {/* CUSTOM: REQ-432 — Publish new version modal (platform-admin only) */}
       {publishTarget && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <div data-testid="publish-version-dialog" style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '480px', maxHeight: '90vh', overflowY: 'auto' }}>
-            <h3 style={{ margin: '0 0 1rem' }}>Publish new version — {publishTarget.service_id}</h3>
+          <div data-testid="publish-version-dialog" style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '480px', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box', maxHeight: '90vh', overflowY: 'auto' }}>
+            <h3 style={{ margin: '0 0 1rem' }}>{fillServices(m.publishTitle, { id: publishTarget.service_id })}</h3>
             <form ref={publishFormRef} onSubmit={handlePublishSubmit}>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Version</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{words['admin.version']}</span>
                 <input type="text" name="version" data-testid="publish-version-input" required style={{ width: '100%', padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', boxSizing: 'border-box' }} />
               </label>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Endpoint URL</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldEndpointUrl}</span>
                 <input
                   type="text"
                   name="endpoint_url"
@@ -436,7 +444,7 @@ export default function ServicesPage() {
                 />
               </label>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Timeout (ms)</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldTimeout}</span>
                 <input
                   type="number"
                   name="timeout_ms"
@@ -448,24 +456,24 @@ export default function ServicesPage() {
                 />
               </label>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Request schema</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldRequestSchema}</span>
                 <textarea name="request_schema" rows={3} defaultValue={publishTarget.request_schema} style={{ width: '100%', padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', boxSizing: 'border-box', fontFamily: 'var(--font-mono)', fontSize: '.82rem' }} />
               </label>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Response schema</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldResponseSchema}</span>
                 <textarea name="response_schema" rows={3} defaultValue={publishTarget.response_schema} style={{ width: '100%', padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', boxSizing: 'border-box', fontFamily: 'var(--font-mono)', fontSize: '.82rem' }} />
               </label>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Auth method</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldAuthMethod}</span>
                 <select name="auth_method" defaultValue={publishTarget.required_auth} style={{ width: '100%', padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)' }}>
-                  <option value="NONE">None</option>
-                  <option value="API_KEY">API Key</option>
+                  <option value="NONE">{m.authNone}</option>
+                  <option value="API_KEY">{m.authApiKey}</option>
                   <option value="OAUTH2">OAuth2</option>
-                  <option value="MUTUAL_TLS">Mutual TLS</option>
+                  <option value="MUTUAL_TLS">{m.authMutualTls}</option>
                 </select>
               </label>
               <label style={{ display: 'block', marginBottom: '.75rem' }}>
-                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>Retry policy</span>
+                <span style={{ display: 'block', marginBottom: '.25rem', fontWeight: 500 }}>{m.fieldRetryPolicy}</span>
                 <input type="text" name="retry_policy" style={{ width: '100%', padding: '.45rem .6rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', boxSizing: 'border-box' }} />
               </label>
               {publishMutation.isError && (
@@ -474,7 +482,7 @@ export default function ServicesPage() {
                 </div>
               )}
               <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
-                <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setPublishTarget(null))}>Cancel</Button>
+                <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setPublishTarget(null))}>{words['action.cancel']}</Button>
                 <Button
                   variant="primary"
                   size="sm"
@@ -482,7 +490,7 @@ export default function ServicesPage() {
                   loading={publishMutation.isPending}
                   onClick={() => deferClickState(() => publishFormRef.current?.requestSubmit())}
                 >
-                  {publishMutation.isPending ? 'Publishing…' : 'Publish'}
+                  {publishMutation.isPending ? m.publishing : m.publish}
                 </Button>
               </div>
             </form>
@@ -493,11 +501,10 @@ export default function ServicesPage() {
       {/* CUSTOM: REQ-432 — Retire confirmation modal (platform-admin only) */}
       {retireTarget && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-          <div data-testid="retire-confirm-dialog" style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px' }}>
-            <h3 style={{ margin: '0 0 .75rem' }}>Retire service version?</h3>
+          <div data-testid="retire-confirm-dialog" style={{ background: 'var(--surface-card)', borderRadius: '8px', padding: '1.5rem', width: '380px', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box' }}>
+            <h3 style={{ margin: '0 0 .75rem' }}>{m.retireTitle}</h3>
             <p style={{ margin: '0 0 1rem', fontSize: '.9rem', color: 'var(--text-secondary)' }}>
-              This retires <strong>{retireTarget}</strong>&apos;s current version. Instances already
-              using it will keep running unaffected; new instances will no longer be able to choose it.
+              {m.retireText.split('{id}')[0]}<strong>{retireTarget}</strong>{m.retireText.split('{id}')[1]}
             </p>
             {retireMutation.isError && (
               <div style={{ padding: '.6rem', background: 'var(--color-error-tint)', border: '1px solid var(--color-error-border)', borderRadius: 'var(--radius-sm)', color: 'var(--color-error-dark)', marginBottom: '.75rem', fontSize: '.85rem' }}>
@@ -505,7 +512,7 @@ export default function ServicesPage() {
               </div>
             )}
             <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
-              <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setRetireTarget(null))}>Cancel</Button>
+              <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setRetireTarget(null))}>{words['action.cancel']}</Button>
               <Button
                 variant="danger"
                 size="sm"
@@ -513,7 +520,7 @@ export default function ServicesPage() {
                 loading={retireMutation.isPending}
                 onClick={() => deferClickState(() => retireMutation.mutate(retireTarget))}
               >
-                {retireMutation.isPending ? 'Retiring…' : 'Retire'}
+                {retireMutation.isPending ? m.retiring : m.retire}
               </Button>
             </div>
           </div>
