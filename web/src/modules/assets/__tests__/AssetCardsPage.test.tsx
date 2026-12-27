@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { clearAllToasts } from '@/hooks/useToast'
+import { formatDate } from '@/i18n/format'
 import { fakeServer, problem, queryBodies, rec, renderAssets, withoutAtom, writeCalls } from './assetsTestKit'
 import { assetsMessages } from '../assetsMessages'
 import { uiMessages } from '@/components/ui/uiMessages'
@@ -97,6 +98,60 @@ describe('P1 list and states', () => {
     expect(await screen.findByText(en['assets.page.emptyTitle'])).toBeInTheDocument()
     fireEvent.click(within(screen.getByTestId('empty-state')).getByRole('button', { name: en['assets.common.create'] }))
     expect(await screen.findByRole('form', { name: en['assets.page.createTitle'] })).toBeInTheDocument()
+  })
+})
+
+describe('P1 row facts (REQ-755 criterion 2)', () => {
+  it('shows the valid until of the card that has one, and only of that card', async () => {
+    fakeServer(clientMock, DATA)
+    renderAssets(PATH)
+    await screen.findByText('IA-3')
+    const cell = screen.getByTestId('asset-valid-until-c-3')
+    expect(cell).toHaveTextContent(en['assets.field.validUntil'])
+    expect(cell).toHaveTextContent(formatDate('2027-06-30', undefined, 'en'))
+    expect(screen.queryByTestId('asset-valid-until-c-1')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('asset-valid-until-c-2')).not.toBeInTheDocument()
+  })
+
+  it('reads the org unit names with one queryRecords of org_unit per page (record_id in the ids of the page)', async () => {
+    fakeServer(clientMock, DATA)
+    renderAssets(PATH)
+    await screen.findByText('FA-1')
+    const clauses = (b: Record<string, unknown>) => b['filters'] as { field: string; op: string; value?: unknown }[]
+    const perPage = queryBodies(clientMock, 'org_unit').filter((b) =>
+      clauses(b).some((f) => f.field === 'record_id' && f.op === 'in'),
+    )
+    expect(perPage).toHaveLength(1)
+    expect(clauses(perPage[0]).find((f) => f.field === 'record_id')).toEqual({
+      field: 'record_id',
+      op: 'in',
+      value: ['u-1', 'u-2'],
+    })
+  })
+
+  it('reads the org unit names once per page: the loaded second page brings its own query', async () => {
+    // 101 cards: the first page (100 rows) points at u-1, the second one at u-2
+    const many = Array.from({ length: 101 }, (_, i) =>
+      card(`c-${i}`, `FA-${i}`, { org_unit_id: i < 100 ? 'u-1' : 'u-2' }),
+    )
+    fakeServer(clientMock, { assets_card: many, org_unit: DATA.org_unit })
+    renderAssets(PATH)
+    await screen.findByText('FA-0')
+    fireEvent.click(await screen.findByTestId('asset-load-more'))
+    await screen.findByText('FA-100')
+    const clauses = (b: Record<string, unknown>) => b['filters'] as { field: string; op: string; value?: unknown }[]
+    const perPage = queryBodies(clientMock, 'org_unit')
+      .filter((b) => clauses(b).some((f) => f.field === 'record_id' && f.op === 'in'))
+      .map((b) => clauses(b).find((f) => f.field === 'record_id')?.value)
+    expect(perPage).toEqual([['u-1'], ['u-2']])
+  })
+
+  it('shows the dash, never the id, for a card whose org unit cannot be read', async () => {
+    fakeServer(clientMock, { assets_card: [card('c-9', 'FA-9', { org_unit_id: 'u-gone' })], org_unit: DATA.org_unit })
+    renderAssets(PATH)
+    await screen.findByText('FA-9')
+    expect(screen.queryByText('u-gone')).not.toBeInTheDocument()
+    expect(screen.getAllByText(en['assets.common.dash']).length).toBeGreaterThan(0)
   })
 })
 

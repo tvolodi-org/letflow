@@ -113,10 +113,15 @@ class _TenantHomeScreenState extends ConsumerState<TenantHomeScreen> {
       'codes',
     );
 
-    final stockInstalled = isModuleInstalled(
-      ref.watch(installedModulesProvider),
-      'stock',
-    );
+    // The stock feature depends on `codes` (module_manifest.json), so its
+    // entry is shown only when the installed list holds BOTH modules
+    // (docs/assets/phone-flows.md §1 point 2). A tenant with `stock` alone
+    // still gets the stock home and its entries, but the count screens set
+    // the place through the codes resolver (`codes/resolve`), and such a
+    // tenant has no codes to resolve.
+    final stockInstalled =
+        codesInstalled &&
+        isModuleInstalled(ref.watch(installedModulesProvider), 'stock');
 
     final maintenanceInstalled = isModuleInstalled(
       ref.watch(installedModulesProvider),
