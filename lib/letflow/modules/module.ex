@@ -144,6 +144,13 @@ defmodule Letflow.Modules.Module do
       module itself (`Catalog` rule 14). Resolved by `Letflow.Modules.Catalog.import_function/2`
       and called by `Catalog.call_import_function/5`. NOT part of the manifest hash (it holds
       code, not definitions).
+    * `:reminder_function` - **optional** (REQ-754 criterion 2); a `{module, function}` literal
+      pair naming the function the platform calls to let this module remind its tenants, e.g.
+      `{Letflow.Modules.Assets.Reminders, :sweep}`. The module is the declaring module itself or a
+      module under its namespace; the function is exported with arity 2 and is called as
+      `function(prefix, now)`. Resolved by `Letflow.Modules.Catalog.reminder_function/1` and called
+      by `Letflow.Scheduler.ModuleReminderSweep`. NOT part of the manifest hash (it holds code,
+      not definitions).
     * `:reference_targets` - **optional** (REQ-636, decision 0070 slice C); a list of managed entity
       types of this module (each also in `:manages_entity_types`) that a field of a tenant-owned record
       type may refer to by record id. The module must export `lookup/2` and `active?/2`. Rule 19 of
@@ -184,6 +191,7 @@ defmodule Letflow.Modules.Module do
           optional(:document_org_resolver) => module(),
           optional(:extension_points) => [extension_point()],
           optional(:import_functions) => [%{entity_type: String.t(), function: atom()}],
+          optional(:reminder_function) => {module(), atom()},
           optional(:ledger) => %{String.t() => map()},
           optional(:reference_targets) => [String.t()],
           optional(:menu) => [menu_record()],
@@ -292,6 +300,7 @@ defmodule Letflow.Modules.Module do
   | `:document_org_resolver` (optional) | module atom implementing `Letflow.Documents.OrgResolver` (REQ-542); at most one module may declare it |
   | `:extension_points` (optional) | `[t:extension_point/0]` literal list of string-keyed maps (REQ-574); rule 13 of `Catalog.validate/2` |
   | `:import_functions` (optional) | `[%{entity_type: String.t(), function: atom()}]` literal list (REQ-651); rule 14 of `Catalog.validate/2` |
+  | `:reminder_function` (optional) | `{module, atom}` literal tuple (REQ-754 criterion 2); the module's own reminder entry point, called as `function(prefix, now)` |
   | `:reference_targets` (optional) | `[String.t()]` literal list of managed type names (REQ-636); rule 19 of `Catalog.validate/2` |
   | `:ledger` (optional) | `%{String.t() => map()}` literal map of ledger registrations (REQ-684); rule 18 of `Catalog.validate/2` |
   | `:dictionary_fields` (optional) | `[%{entity_type: String.t(), field: String.t(), dictionary: String.t()}]` literal list (T-4788); rule 21 of `Catalog.validate/2` |

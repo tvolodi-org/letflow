@@ -21,7 +21,7 @@ export interface AssetBalancesBody {
   cutoff_seq?: number | null
   ledger_seq?: number | null
   next_cursor: string | null
-  /** `visible_only`: the caller reads the rows of its own org units only (REQ-682). */
+  /** `visible_only`: the caller reads the rows of its own departments only (REQ-682). */
   coverage?: 'complete' | 'visible_only' | null
   rows: AssetBalanceRow[]
 }

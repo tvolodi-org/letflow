@@ -88,7 +88,7 @@ test.describe('P3 the form opened from a card', () => {
     await page.goto('/__harness/asset-doc-from-card-commission')
     await expect(page.getByTestId('document-form')).toBeVisible()
     await expect(page.getByTestId('line-editor-row').first().getByLabel('Asset')).toHaveValue(/FA-0003/)
-    await expect(page.getByTestId('document-form').getByLabel(/^Org unit/).first()).toHaveValue('u-wh')
+    await expect(page.getByTestId('document-form').getByLabel(/^Department/).first()).toHaveValue('u-wh')
   })
   for (const kind of ['change', 'handover', 'writeoff']) {
     test(`${kind}: the card is the line, the holder of the register is the From side`, async ({ page }) => {
@@ -96,7 +96,7 @@ test.describe('P3 the form opened from a card', () => {
       await page.goto(`/__harness/asset-doc-from-card-${kind}`)
       await expect(page.getByTestId('document-form')).toBeVisible()
       await expect(page.getByTestId('line-editor-row').first().getByLabel('Asset')).toHaveValue(/FA-0001/)
-      await expect(page.getByTestId('document-form').getByLabel(/^Org unit/).first()).toHaveValue('u-wh')
+      await expect(page.getByTestId('document-form').getByLabel(/^Department/).first()).toHaveValue('u-wh')
       await expect(page.getByTestId('doc-prefill-notice')).toHaveCount(0)
     })
   }
@@ -104,7 +104,7 @@ test.describe('P3 the form opened from a card', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto('/__harness/asset-doc-from-card-many')
     await expect(page.getByTestId('doc-prefill-notice')).toBeVisible()
-    await expect(page.getByTestId('document-form').getByLabel(/^Org unit/).first()).toHaveValue('')
+    await expect(page.getByTestId('document-form').getByLabel(/^Department/).first()).toHaveValue('')
   })
   test('Back to card shows on the saved document', async ({ page }) => {
     await page.setViewportSize(DESKTOP)

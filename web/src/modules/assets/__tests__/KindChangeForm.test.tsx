@@ -46,7 +46,7 @@ async function fillHeader() {
   await (await formReady()).findAllByRole('option', { name: 'WH - Warehouse' })
   fireEvent.change(form().getByLabelText('Time, date'), { target: { value: '2026-11-04' } })
   fireEvent.change(form().getByLabelText('Time, time'), { target: { value: '10:00' } })
-  fireEvent.change(form().getByLabelText(/^Org unit/), { target: { value: 'u1' } })
+  fireEvent.change(form().getByLabelText(/^Department/), { target: { value: 'u1' } })
 }
 async function fillLine() {
   fireEvent.click(await screen.findByRole('button', { name: 'Add line' }))
@@ -110,8 +110,8 @@ describe('K6 edit', () => {
     renderAssets(`${LIST}/d1`, withAll)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     await (await formReady()).findByRole('option', { name: 'WH - Warehouse' })
-    await waitFor(() => expect(form().getByLabelText(/^Org unit/)).toHaveValue('u1'))
-    expect(form().getByLabelText(/^Org unit/)).toBeDisabled()
+    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('u1'))
+    expect(form().getByLabelText(/^Department/)).toBeDisabled()
     save()
     await waitFor(() => expect(replaced()).toHaveLength(1))
     expect(replaced()[0][0]).toBe(`${DOCS}/d1`)
@@ -132,7 +132,7 @@ describe('K7 refusal on a line', () => {
     clientMock.put.mockRejectedValue(refusal(422, 'inventory_number_taken', { line_no: 1 }))
     renderAssets(`${LIST}/d1`, withAll)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    await waitFor(() => expect(form().getByLabelText(/^Org unit/)).toHaveValue('u1'))
+    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('u1'))
     save()
     const row = await screen.findByTestId('line-editor-row')
     await waitFor(() => expect(row).toHaveClass('is-error'))

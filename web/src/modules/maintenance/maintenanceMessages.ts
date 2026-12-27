@@ -81,7 +81,7 @@ const en: Record<string, string> = {
 
   'maintenance.error.asset_card_not_found': 'This equipment is not known.',
   'maintenance.error.asset_card_inactive': 'This equipment is retired. Choose an active one.',
-  'maintenance.error.asset_card_no_org_unit': 'This equipment has no organisational unit. Ask the administrator to fill it in.',
+  'maintenance.error.asset_card_no_org_unit': 'This equipment has no department. Ask the administrator to fill it in.',
   'maintenance.error.description_required': 'Describe the fault.',
   'maintenance.error.description_too_long': 'The description is too long: at most {max} characters.',
   'maintenance.error.invalid_urgency': 'Choose an urgency from the list.',
@@ -960,7 +960,7 @@ const kk: Record<string, string> = {
 
   'maintenance.error.asset_card_not_found': 'Мұндай жабдық табылмады.',
   'maintenance.error.asset_card_inactive': 'Жабдық есептен шығарылған. Ішкі жабдықты таңдаңыз.',
-  'maintenance.error.asset_card_no_org_unit': 'Жабдықтың бөлімі толтырылмаған. Әкімшіге толтыруды сұраңыз.',
+  'maintenance.error.asset_card_no_org_unit': 'Жабдықта бөлімше жоқ. Әкімшіге толтыруды сұраңыз.',
   'maintenance.error.description_required': 'Ақауды сипаттаңыз.',
   'maintenance.error.description_too_long': 'Сипаттама тым ұзын: ең көбі {max} таңба.',
   'maintenance.error.invalid_urgency': 'Асықарулықты тізімнен таңдаңыз.',

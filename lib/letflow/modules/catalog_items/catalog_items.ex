@@ -75,13 +75,15 @@ defmodule Letflow.Modules.CatalogItems do
   @impl true
   defmanifest(
     id: "catalog_items",
-    version: "0.8.0",
+    version: "0.9.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: [],
     pack: "modules/catalog_items/pack.json",
     permissions: [],
-    role_grants: %{},
+    # REQ-936 part 4, D-290 (0.9.0): the QA releaser decides a lot's quality.
+    role_grants: %{MES_QA_RELEASER: [:CatalogLotQuality]},
+    grants_widening: [{:MES_QA_RELEASER, :CatalogLotQuality, "0.9.0", "D-290"}],
     required_roles: [],
     settings_schema: nil,
     route_policies: [],

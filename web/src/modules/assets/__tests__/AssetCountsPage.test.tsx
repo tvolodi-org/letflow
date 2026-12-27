@@ -23,7 +23,7 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('T1 list', () => {
-  it('shows number, org unit, kinds, planned start and status; the filter sends status', async () => {
+  it('shows number, department, kinds, planned start and status; the filter sends status', async () => {
     fakeCounts(clientMock, { orders: [order(), order({ id: 'c2', number: 'AC-0002', status: 'ordered' })] })
     renderAssets(LIST, FULL)
     const row = (await screen.findByText('AC-0001')).closest('tr')!
@@ -47,7 +47,7 @@ async function fillCreateForm() {
   await userEvent.click(await screen.findByTestId('count-new'))
   const form = await screen.findByTestId('count-order-form')
   await waitFor(() => expect(within(form).getByRole('option', { name: /Warehouse/ })).toBeInTheDocument())
-  await userEvent.selectOptions(within(form).getByLabelText('Org unit'), 'u1')
+  await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
   await userEvent.click(within(form).getByTestId('kind-low_value'))
   await userEvent.click(within(form).getByTestId('kind-fixed'))
   fireEvent.change(within(form).getByLabelText('Planned start, date'), { target: { value: '2026-11-10' } })
@@ -97,7 +97,7 @@ describe('T3 edit', () => {
     renderAssets(`${LIST}/c1`, FULL)
     await userEvent.click(await screen.findByTestId('count-edit'))
     const form = await screen.findByTestId('count-order-form')
-    await waitFor(() => expect(within(form).getByLabelText('Org unit')).toHaveValue('u1'))
+    await waitFor(() => expect(within(form).getByLabelText('Department')).toHaveValue('u1'))
     await userEvent.clear(within(form).getByLabelText(/Note/))
     await userEvent.type(within(form).getByLabelText(/Note/), 'Moved')
     await userEvent.click(within(form).getByTestId('count-save'))
@@ -127,7 +127,7 @@ describe('T6 issue and cancel', () => {
     await userEvent.click(await screen.findByTestId('count-issue'))
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Issue' }))
-    expect(await within(dialog).findByText(/Another open count of this org unit/)).toBeInTheDocument()
+    expect(await within(dialog).findByText(/Another open count of this department/)).toBeInTheDocument()
     expect(clientMock.post).toHaveBeenCalledWith(`${COUNTS}/c1/issue`)
   })
 

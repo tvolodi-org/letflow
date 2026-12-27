@@ -72,7 +72,7 @@ export interface WorkbookCancelResult {
 }
 
 export const workbookApi = {
-  /** POST /stock-workbook/check: check a Qoimeks-layout workbook against one org unit's stock. */
+  /** POST /stock-workbook/check: check a Qoimeks-layout workbook against one department's stock. */
   check: (orgUnitId: string, file: Blob): Promise<WorkbookCheckResult> =>
     client.postRaw<WorkbookCheckResult>(
       `${BASE}/stock-workbook/check?org_unit_id=${encodeURIComponent(orgUnitId)}`,

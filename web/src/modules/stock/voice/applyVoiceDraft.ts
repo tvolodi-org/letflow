@@ -1,5 +1,5 @@
 /** T-3562 (docs/sr8-web-form-voice.md, A7): fills the stock document form from a voice draft. A pure function: no
- *  request, no save. It touches only kind-checked place, item lines and quantity; never the org unit, the
+ *  request, no save. It touches only kind-checked place, item lines and quantity; never the department, the
  *  responsible, the supplier, the date or the note, and never overwrites a value the user already typed. */
 import { MAX_LINES, emptyLine, isTwoSide, type FormState, type LineForm } from '../documents/documentsModel'
 

@@ -147,7 +147,7 @@ describe('REQ-959 the empty states', () => {
   const LISTS = [
     { path: '/admin/org/legal-entities', empty: 'No legal companies yet', create: 'Create legal company' },
     { path: '/admin/org/sites', empty: 'No sites yet', create: 'Create site' },
-    { path: '/admin/org/units', empty: 'No org units yet', create: 'Create unit' },
+    { path: '/admin/org/units', empty: 'No departments yet', create: 'Create department' },
   ]
 
   it.each(LISTS)('draws the kind none with the title of the list: $path', async ({ path, empty, create }) => {
