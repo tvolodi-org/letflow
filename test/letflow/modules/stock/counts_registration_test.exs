@@ -77,7 +77,12 @@ defmodule Letflow.Modules.Stock.CountsRegistrationTest do
                :StockCountRecord,
                :StockQuickCount,
                :StockWithdraw
-             ]
+             ],
+             # REQ-936 part 4 (D-290): the plant roles
+             MES_OPERATOR: [:StockPost],
+             MES_SHIFT_LEAD: [:StockRead],
+             MES_QC_ANALYST: [:StockRead],
+             MES_QA_RELEASER: [:StockRead]
            }
 
     assert Enum.slice(m.manages_entity_types, 12, 5) == [

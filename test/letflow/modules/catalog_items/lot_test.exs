@@ -419,7 +419,8 @@ defmodule Letflow.Modules.CatalogItems.LotTest do
              ]
 
       assert length(Letflow.Modules.Catalog.route_policies_of(manifest)) == 5
-      assert manifest.role_grants == %{}
+      # REQ-936 part 4 (D-290): the one grant is CatalogLotQuality to the QA releaser
+      assert manifest.role_grants == %{MES_QA_RELEASER: [:CatalogLotQuality]}
     end
   end
 
