@@ -64,7 +64,7 @@ const OLD_VARIANTS: { locale: string; why: string; re: RegExp; skip?: RegExp }[]
     locale: 'kk',
     why: '"бөлім" (a section) is not the department: "бөлімше"',
     re: new RegExp(NOT_CYR + '[Бб]өлім(?:і|ін|нің|ді|дер|дерді|дерін|ден|нен|ге|ке)?' + END_CYR),
-    skip: /Байланысты бөлімдер|бөлімін (ашу|пайдаланыңыз)|\{n\}-бөлім|Бөлім қосу|\['Module', 'Модуль', '(Бөлім|Модуль бөлімі)'\]|бөлім \{n\}|entities\.field\.section_id|permissionDenied|exam\.builder\./,
+    skip: /Байланысты бөлімдер|бөлімін (ашу|пайдаланыңыз)|\{n\}-бөлім|Бөлім қосу|Шығарылған бөлім|\['Module', 'Модуль', '(Бөлім|Модуль бөлімі)'\]|бөлім \{n\}|entities\.field\.section_id|permissionDenied|exam\.builder\./,
   },
   { locale: 'kk', why: '"ұйымдық бірлік" is now "бөлімше"', re: /[Ұұ]йымдық бірлік/ },
   { locale: 'en', why: '"org unit" is now "department"', re: /\borg(anisational)? units?\b/i },
