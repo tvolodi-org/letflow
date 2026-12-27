@@ -6,16 +6,26 @@ defmodule Letflow.NotificationTemplates.Registry do
 
   The allow-list names non-secret display values only. No placeholder stands for a secret, a
   token, a credential or a `sec://` reference (INV-4); a test pins that no name looks like one.
-  The default of a key is a locale-independent constant: the locale selects a stored row, not a
-  default. A key that ships its OWN translations is the one exception (the section below).
 
-  ## A key that carries its own translations (T-3027)
+  ## The default texts of a key, in three languages (REQ-815, GH #4340)
 
-  A key may declare `translations`: the platform's own text of that key in another locale
-  (`"ru"`, `"kk"`). The locale of the RECIPIENT selects the text: the tenant's stored row
-  wins, then the key's translation for that locale, then the key's own default (English).
-  A key without translations behaves exactly as before -- one text for every locale.
+  A key carries its own default texts in the three languages the platform ships: "ru", "kk"
+  and "en". The English text is the entry's own `subject` and `body`; the Russian and the
+  Kazakh text live in the entry's `translations` map -- the shape the keys
+  `problem_report_handled` (T-3027) and `stock_conclusion_expiry` (T-4606) already use. A key
+  that declares no `translations` answers its own English text in every locale.
 
+  The locale selects the text (`default/3`): the EXACT locale of the translation map comes
+  first, then the part of the locale before the first "-" ("ru-KZ" gives "ru", "kk-KZ" gives
+  "kk"). A language the key does not translate -- "de", "uz", "en-GB", or no locale at all --
+  answers the English text.
+
+  A stored row of the tenant wins over every default (`Letflow.NotificationTemplates.preview/6`
+  reads it first), and it is the stored row of EXACTLY the requested locale: a stored "ru" row
+  is not used for a "ru-KZ" recipient (the REQ-563 rule).
+
+  The wording of the Russian and the Kazakh text is a MACHINE DRAFT: a native reader checks it
+  before UAT. That check is an operator step after the build, not a criterion of the change.
   The translation is the platform's own wording of a key it ships, not a tenant's: a tenant
   that wants its own wording stores a row (`Letflow.NotificationTemplates.put/7`), and that
   row wins over the translation.
@@ -28,8 +38,28 @@ defmodule Letflow.NotificationTemplates.Registry do
       body:
         "Hello {user_name}, your problem report {report_number} is now: {status_text}. {reply_text} {tenant_name}"
     },
+    # REQ-815 (GH #4340): the six registered mail templates carry their own default texts in
+    # the three languages of the platform. The English text is the entry's own `subject` and
+    # `body`; the Russian and the Kazakh text live in the entry's `translations` map -- the
+    # shape the keys `problem_report_handled` (T-3027) and `stock_conclusion_expiry` (T-4606)
+    # already use. The Russian and the Kazakh wording is a MACHINE DRAFT: a native reader
+    # checks it before UAT (that check is an operator step after the build).
     "task_assigned" => %{
       placeholders: ~w(task_name process_name assignee_name due_date tenant_name),
+      translations: %{
+        "ru" => %{
+          subject: "Задача назначена: {task_name}",
+          body:
+            "Здравствуйте, {assignee_name}! Вам назначена задача {task_name} по процессу " <>
+              "{process_name}. Срок: {due_date}. {tenant_name}"
+        },
+        "kk" => %{
+          subject: "Тапсырма тағайындалды: {task_name}",
+          body:
+            "Сәлемсіз, {assignee_name}! Сізге {process_name} процесі бойынша {task_name} " <>
+              "тапсырмасы тағайындалды. Мерзім: {due_date}. {tenant_name}"
+        }
+      },
       subject: "Task assigned: {task_name}",
       body:
         "Hello {assignee_name}, the task {task_name} of the process {process_name} " <>
@@ -37,6 +67,20 @@ defmodule Letflow.NotificationTemplates.Registry do
     },
     "exam_assigned" => %{
       placeholders: ~w(exam_title candidate_name deadline tenant_name),
+      translations: %{
+        "ru" => %{
+          subject: "Экзамен назначен: {exam_title}",
+          body:
+            "Здравствуйте, {candidate_name}! Вам назначен экзамен {exam_title}. " <>
+              "Срок сдачи: {deadline}. {tenant_name}"
+        },
+        "kk" => %{
+          subject: "Емтихан тағайындалды: {exam_title}",
+          body:
+            "Сәлемсіз, {candidate_name}! Сізге {exam_title} емтиханы тағайындалды. " <>
+              "Тапсыру мерзімі: {deadline}. {tenant_name}"
+        }
+      },
       subject: "Exam assigned: {exam_title}",
       body:
         "Hello {candidate_name}, the exam {exam_title} is assigned to you. " <>
@@ -44,6 +88,20 @@ defmodule Letflow.NotificationTemplates.Registry do
     },
     "asset_expiry_reminder" => %{
       placeholders: ~w(asset_name asset_code expiry_date responsible_name tenant_name),
+      translations: %{
+        "ru" => %{
+          subject: "Напоминание об окончании срока актива: {asset_name}",
+          body:
+            "Здравствуйте, {responsible_name}! Срок действия актива {asset_name} " <>
+              "({asset_code}) истекает {expiry_date}. {tenant_name}"
+        },
+        "kk" => %{
+          subject: "Активтің мерзімі аяқталуы туралы ескерту: {asset_name}",
+          body:
+            "Сәлемсіз, {responsible_name}! {asset_name} активі ({asset_code}) қолданылу " <>
+              "мерзімі {expiry_date} күні аяқталады. {tenant_name}"
+        }
+      },
       subject: "Asset expiry reminder: {asset_name}",
       body:
         "Hello {responsible_name}, the validity of the asset {asset_name} ({asset_code}) " <>
@@ -51,6 +109,20 @@ defmodule Letflow.NotificationTemplates.Registry do
     },
     "exam_reminder" => %{
       placeholders: ~w(exam_title candidate_name deadline tenant_name),
+      translations: %{
+        "ru" => %{
+          subject: "Напоминание об экзамене: {exam_title}",
+          body:
+            "Здравствуйте, {candidate_name}! Напоминаем, что подходит срок сдачи экзамена " <>
+              "{exam_title}. Срок сдачи: {deadline}. {tenant_name}"
+        },
+        "kk" => %{
+          subject: "Емтихан ескертуі: {exam_title}",
+          body:
+            "Сәлемсіз, {candidate_name}! {exam_title} емтиханы тапсыру мерзімі жақындады. " <>
+              "Тапсыру мерзімі: {deadline}. {tenant_name}"
+        }
+      },
       subject: "Exam reminder: {exam_title}",
       body:
         "Hello {candidate_name}, a reminder that the exam {exam_title} is due. " <>
@@ -58,6 +130,24 @@ defmodule Letflow.NotificationTemplates.Registry do
     },
     "password_reset_hint" => %{
       placeholders: ~w(user_name tenant_name),
+      translations: %{
+        "ru" => %{
+          subject: "Установите новый пароль",
+          body:
+            "Здравствуйте, {user_name}! Администратор {tenant_name} просит вас установить " <>
+              "новый пароль. На странице входа в вашу рабочую область выберите " <>
+              "«Забыли пароль» и следуйте указаниям в полученном письме. Если вы не ожидали " <>
+              "это сообщение, свяжитесь с администратором."
+        },
+        "kk" => %{
+          subject: "Жаңа пароль орнатыңыз",
+          body:
+            "Сәлемсіз, {user_name}! {tenant_name} әкімшісі сізге жаңа пароль орнатуды " <>
+              "сұрайды. Жұмыс орныңыздың кіру бетінде «Құпиясөзді ұмыттым» деп " <>
+              "таңдап, кейін келетін хабардың нұсқауларын орындаңыз. Бұл хабарды күтпеген " <>
+              "болсаңыз, әкімшіңізге хабарласыңыз."
+        }
+      },
       subject: "Set a new password",
       body:
         "Hello {user_name}, an administrator of {tenant_name} asks you to set a new password. " <>
@@ -66,6 +156,20 @@ defmodule Letflow.NotificationTemplates.Registry do
     },
     "exam_result" => %{
       placeholders: ~w(exam_title candidate_name result_status score_percent tenant_name),
+      translations: %{
+        "ru" => %{
+          subject: "Результат экзамена: {exam_title}",
+          body:
+            "Здравствуйте, {candidate_name}! Ваш результат за экзамен {exam_title}: " <>
+              "{result_status}, балл {score_percent}%. {tenant_name}"
+        },
+        "kk" => %{
+          subject: "Емтихан нәтижесі: {exam_title}",
+          body:
+            "Сәлемсіз, {candidate_name}! {exam_title} емтиханы бойынша нәтижеңіз: " <>
+              "{result_status}, ұпай {score_percent}%. {tenant_name}"
+        }
+      },
       subject: "Exam result: {exam_title}",
       body:
         "Hello {candidate_name}, your result for the exam {exam_title}: {result_status}, " <>
@@ -152,18 +256,40 @@ defmodule Letflow.NotificationTemplates.Registry do
   @doc """
   The platform default text of a registered key IN ONE LOCALE.
 
-  A key that declares a translation for the locale answers that text; every other locale
-  answers the key's own default. The locale selects a STORED row first
+  The EXACT locale of the key's translations comes first, then the part of the locale before
+  the first "-": "ru-KZ" answers the "ru" text, "kk-KZ" the "kk" text. A language the key does
+  not translate ("de", "uz", "en-GB", no locale at all) answers the key's own default (English).
+
+  The locale selects a STORED row first
   (`Letflow.NotificationTemplates.preview/6` reads it before this function), so this is
   what the platform says when the tenant stored nothing.
   """
   @spec default(String.t(), :subject | :body, String.t() | nil) :: String.t()
   def default(key, field, locale) when field in [:subject, :body] do
     entry = Map.fetch!(@entries, key)
+    translations = Map.get(entry, :translations, %{})
 
-    case Map.get(Map.get(entry, :translations, %{}), locale) do
-      %{^field => text} -> text
-      _other -> Map.fetch!(entry, field)
+    case translation(translations, locale, field) do
+      nil -> Map.fetch!(entry, field)
+      text -> text
     end
+  end
+
+  # The exact locale of the translation map, then the language part of the locale.
+  defp translation(translations, locale, field) when is_binary(locale) do
+    case Map.get(translations, locale) do
+      %{^field => text} -> text
+      _other -> language_part(translations, locale, field)
+    end
+  end
+
+  defp translation(_translations, _locale, _field), do: nil
+
+  defp language_part(translations, locale, field) do
+    locale
+    |> String.split("-")
+    |> List.first()
+    |> then(&Map.get(translations, &1, %{}))
+    |> Map.get(field)
   end
 end
