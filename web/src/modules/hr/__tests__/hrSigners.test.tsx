@@ -302,6 +302,35 @@ describe('W3 the change of a period (REQ-948)', () => {
     )
   })
 
+  it('does not send an end that is not a day, and names the reason', async () => {
+    fakeServer([CLOSED_PERIOD])
+    renderPanel()
+    fireEvent.click(await screen.findByText('Invented Director'))
+    await screen.findByText('Change the signer period')
+
+    // A day that does not exist: the field says so, and the change is NOT sent. An empty end
+    // opens the period again (the server reads it that way), so a bad day sent as an empty end
+    // would reopen the period behind the officer's back.
+    fireEvent.change(screen.getByLabelText('Valid to'), { target: { value: '2026-02-30' } })
+
+    expect(await screen.findByText(/the date does not exist/)).toBeInTheDocument()
+    // The save is disabled and says why (the reason of the field is named to the assistive tech
+    // as well, owner checklist item 13).
+    const save = screen.getByTestId('hr-signer-save')
+    expect(save).toBeDisabled()
+    expect(save).toHaveAttribute('aria-describedby', 'hr-signer-to-input-error')
+    expect(clientMock.patch).not.toHaveBeenCalled()
+
+    // A day that is a day again: the change goes through with that end.
+    fireEvent.change(screen.getByLabelText('Valid to'), { target: { value: '2026-06-30' } })
+    await waitFor(() => expect(screen.getByTestId('hr-signer-save')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(1))
+    const [, body] = clientMock.patch.mock.calls[0]
+    expect(body).toEqual({ name: 'Invented Director', title: 'Director', valid_to: '2026-06-30' })
+  })
+
   it('leaves the edit mode with the Cancel control', async () => {
     fakeServer([CLOSED_PERIOD])
     renderPanel()

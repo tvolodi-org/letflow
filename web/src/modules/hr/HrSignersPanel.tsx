@@ -12,6 +12,10 @@
  *  not changed: a printed order is a snapshot, and the server refuses the change with
  *  `signer_period_in_use`.
  *
+ *  The end of the period is a day, or empty (an empty end opens the period again). A day that does
+ *  not exist is not sent: the panel keeps the state of the field, the field names the reason under
+ *  itself and the save stays disabled, so a bad day never reaches the server as an empty end.
+ *
  *  It is a PANEL and not a screen of its own (owner rule of 15 Dec 2026): the Company signer is a setting
  *  of the company, so it hangs on the legal-entity record as its tab `Signers`. The host screen (the org
  *  module) shows the tab only when the `hr` module is installed and the caller holds `HrAccess`; the panel
@@ -71,6 +75,12 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
   const [title, setTitle] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  // The state of the end-of-period field: a text that is not a day (a half-typed day, a day that
+  // does not exist). The panel refuses to send while the field is in that state: an EMPTY end
+  // opens the period again (the server reads it that way), so a day that does not exist sent as
+  // an empty end would reopen the period behind the officer's back. The field names the reason
+  // under itself; the panel only has to know that it may not send.
+  const [toProblem, setToProblem] = useState<string | null>(null)
 
   // The periods of THIS company: the key carries the company, so another company of the tenant never
   // shows the periods of the company picked before.
@@ -86,6 +96,7 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
     setTitle('')
     setFrom('')
     setTo('')
+    setToProblem(null)
   }
 
   const save = useMutation({
@@ -122,6 +133,15 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
     },
   })
 
+  // The change is sent only when the end of the period is a day (or empty: an empty end opens the
+  // period again). A day that does not exist is NOT sent: the server would read it as an empty end
+  // and open the period again. The field names the reason under itself.
+  const sendChange = () => {
+    if (toProblem !== null) return
+    if (!editing) return
+    change.mutate(editing.record_id)
+  }
+
   // Opening a row of the table puts the form in the edit mode: the fields carry the values of that
   // period. The start of the period is shown but not editable (the server refuses it).
   const openPeriod = (period: HrSignerPeriod) => {
@@ -130,6 +150,7 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
     setTitle(period.title)
     setFrom(period.valid_from)
     setTo(period.valid_to ?? '')
+    setToProblem(null)
     save.reset()
     change.reset()
   }
@@ -258,9 +279,11 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
                 data-testid="hr-signer-from"
               />
               <DateField
+                id="hr-signer-to-input"
                 label={t('hr.signers.column.to')}
                 value={to}
                 onChange={setTo}
+                onProblem={setToProblem}
                 data-testid="hr-signer-to"
               />
             </>
@@ -277,10 +300,16 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
               <>
                 <Button
                   variant="primary"
-                  onClick={() => change.mutate(editing.record_id)}
+                  onClick={sendChange}
                   loading={change.isPending}
-                  disabled={!complete}
-                  aria-describedby={complete ? undefined : 'hr-signer-save-hint'}
+                  disabled={!complete || toProblem !== null}
+                  aria-describedby={
+                    !complete
+                      ? 'hr-signer-save-hint'
+                      : toProblem !== null
+                        ? 'hr-signer-to-input-error'
+                        : undefined
+                  }
                   data-testid="hr-signer-save"
                 >
                   {t('hr.signers.edit.save')}
