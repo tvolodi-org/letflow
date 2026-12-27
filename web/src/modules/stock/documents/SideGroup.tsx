@@ -43,6 +43,27 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
       <legend>{label}</legend>
       {group && <p role="alert">{t(group)}</p>}
       <div className="lf-doc__fields">
+      {!orgUnitFixed ? (
+      <FieldMic target="org_unit" field={t('stock.col.orgUnit')} options={orgUnits} onPick={(id) => onChange({ orgUnitId: id })}>
+        {(mic) => (
+          <>
+        <SearchSelect
+          label={t('stock.col.orgUnit')}
+          value={value.orgUnitId}
+          onChange={(orgUnitId) => onChange({ orgUnitId })}
+          options={orgUnits}
+          placeholder={t('stock.doc.pick')}
+          error={err('orgUnitId')}
+          disabled={orgUnitFixed}
+          hint={hints.orgUnitId ?? (orgUnitFixed ? t('stock.doc.orgUnitFixed') : undefined)}
+          emptyState={value.orgUnitId === '' ? emptyStates.orgUnit : undefined}
+          trailing={mic.button}
+        />
+            {mic.block}
+          </>
+        )}
+      </FieldMic>
+      ) : (
       <SearchSelect
         label={t('stock.col.orgUnit')}
         value={value.orgUnitId}
@@ -54,29 +75,43 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         hint={hints.orgUnitId ?? (orgUnitFixed ? t('stock.doc.orgUnitFixed') : undefined)}
         emptyState={value.orgUnitId === '' ? emptyStates.orgUnit : undefined}
       />
-      {!orgUnitFixed && <FieldMic target="org_unit" options={orgUnits} onPick={(id) => onChange({ orgUnitId: id })} />}
-      <SearchSelect
-        label={t('stock.col.location')}
-        value={value.locationId}
-        onChange={(locationId) => onChange({ locationId })}
-        options={locations}
-        placeholder={t('stock.doc.pick')}
-        error={err('locationId')}
-        hint={hints.locationId}
-        emptyState={value.locationId === '' ? emptyStates.location : undefined}
-      />
-      <FieldMic target="location" options={locations} onPick={(id) => onChange({ locationId: id })} />
-      <SearchSelect
-        label={t('stock.col.responsible')}
-        value={value.responsibleId}
-        onChange={(responsibleId) => onChange({ responsibleId })}
-        options={employees}
-        placeholder={t('stock.doc.pick')}
-        error={err('responsibleId')}
-        hint={hints.responsibleId}
-        emptyState={value.responsibleId === '' ? emptyStates.responsible : undefined}
-      />
-      <FieldMic target="responsible" options={employees} onPick={(id) => onChange({ responsibleId: id })} />
+      )}
+      <FieldMic target="location" field={t('stock.col.location')} options={locations} onPick={(id) => onChange({ locationId: id })}>
+        {(mic) => (
+          <>
+        <SearchSelect
+          label={t('stock.col.location')}
+          value={value.locationId}
+          onChange={(locationId) => onChange({ locationId })}
+          options={locations}
+          placeholder={t('stock.doc.pick')}
+          error={err('locationId')}
+          hint={hints.locationId}
+          emptyState={value.locationId === '' ? emptyStates.location : undefined}
+          trailing={mic.button}
+        />
+            {mic.block}
+          </>
+        )}
+      </FieldMic>
+      <FieldMic target="responsible" field={t('stock.col.responsible')} options={employees} onPick={(id) => onChange({ responsibleId: id })}>
+        {(mic) => (
+          <>
+        <SearchSelect
+          label={t('stock.col.responsible')}
+          value={value.responsibleId}
+          onChange={(responsibleId) => onChange({ responsibleId })}
+          options={employees}
+          placeholder={t('stock.doc.pick')}
+          error={err('responsibleId')}
+          hint={hints.responsibleId}
+          emptyState={value.responsibleId === '' ? emptyStates.responsible : undefined}
+          trailing={mic.button}
+        />
+            {mic.block}
+          </>
+        )}
+      </FieldMic>
       </div>
     </fieldset>
   )
