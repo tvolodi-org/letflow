@@ -29,6 +29,11 @@ const MASTERS: Record<string, EntityRecord[]> = {
     rec('i2', 'catalog_item', { name: 'Safety helmet, white, EN 397', base_uom_id: 'm1' }),
   ],
   catalog_uom: [rec('m1', 'catalog_uom', { name: 'pcs' })],
+  // The org unit of the receipts: the list of the stock documents shows it by its name and never by its id
+  // (the shared reference label), so the master carries one.
+  org_unit: [rec('u1', 'org_unit', { name: 'Warehouse team' })],
+  // The lot of the first line: the read-only view of the inspection shows it by its code.
+  catalog_lot: [rec('t1', 'catalog_lot', { code: 'LOT-2026-001', item_id: 'i1' })],
 }
 
 const RECEIPT_LINES = [
