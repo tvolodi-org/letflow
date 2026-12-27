@@ -38,6 +38,18 @@
       },
       {
         "name": "STOREKEEPER"
+      },
+      {
+        "name": "MES_OPERATOR"
+      },
+      {
+        "name": "MES_SHIFT_LEAD"
+      },
+      {
+        "name": "MES_QC_ANALYST"
+      },
+      {
+        "name": "MES_QA_RELEASER"
       }
     ]
   },
