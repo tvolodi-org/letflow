@@ -6,6 +6,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { createRef } from 'react'
+import { ACCESS_FIXTURES } from '@/auth/access/fixtures'
 import { UserMenu, UserMenuTrigger, userMenuInitials } from '@/components/layout/UserMenu'
 
 expect.extend(jestDomMatchers)
@@ -37,7 +38,7 @@ function setup(over: { roles?: string[]; organisation?: string | null; locale?: 
         focusOnOpen={null}
         onClose={pick.close}
         displayName="Test User"
-        roles={over.roles ?? ['TENANT_ADMIN']}
+        roles={over.roles ?? ACCESS_FIXTURES.tenantAdmin.roles}
         organisation={over.organisation === undefined ? 'Acme Co' : over.organisation}
         locale={over.locale ?? 'en'}
         theme="light"
