@@ -1,11 +1,20 @@
+# The dependency directories are listed WITHOUT a trailing slash, on purpose. A pattern
+# that ends in a slash matches a DIRECTORY only, and git does not follow a symlink when
+# it decides whether a path is a directory: a link standing where a dependency
+# directory belongs (the lanes hold `deps` and `web/node_modules` as links) was
+# therefore unignored, and a checkpoint commit picked it up as a tracked file
+# (T-5362). The form without the slash matches the directory, everything under it and
+# a link of the same name, and it ignores no tracked file: `git ls-files -ci
+# --exclude-standard` stays empty.
+
 # The directory Mix will write compiled artifacts to.
-/_build/
+/_build
 
 # If you run "mix test --cover", coverage assets end up here.
 /cover/
 
 # The directory Mix downloads your dependencies sources to.
-/deps/
+/deps
 
 # Where third-party dependencies like ExDoc output generated docs.
 /doc/
@@ -55,13 +64,13 @@ letflow-*.tar
 # ── Frontend (web/) — Node / Vite / Playwright ───────────────────────────────
 # web/ is Letflow's own React SPA as of the S8 re-scope (2026-08-21); see
 # docs/migration/decisions/0011-frontend-ownership.md.
-web/node_modules/
+web/node_modules
 web/dist/
 web/.vite/
 web/test-results/
 web/playwright-report/
 # A vitest run from the ROOT of the repository writes its cache here; it is a cache, not a source.
-/node_modules/
+/node_modules
 web/coverage/
 *.tsbuildinfo
 # Test *evidence* (screenshots written by page.screenshot, a11y run reports) is
