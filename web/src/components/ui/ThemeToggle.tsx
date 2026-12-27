@@ -9,10 +9,34 @@ import type { EntitiesUiLocale } from '@/i18n/entitiesMessages'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { currentTheme, setTheme, type Theme } from '@/theming/theme'
 
-export const themeToggleMessages: Record<EntitiesUiLocale, Record<Theme | 'label', string>> = {
-  en: { label: 'Dark theme', light: 'Switch to dark theme', dark: 'Switch to light theme' },
-  ru: { label: 'Тёмная тема', light: 'Включить тёмную тему', dark: 'Включить светлую тему' },
-  kk: { label: 'Қараңғы тақырып', light: 'Қараңғы тақырыпты қосу', dark: 'Жарық тақырыпты қосу' },
+/** The words of the theme. `label`, `light` and `dark` are the words of the switch button of today;
+ *  `group`, `lightTheme` and `darkTheme` are the words of the theme group of the menu of the person
+ *  of the shell (REQ-957). The Kazakh texts are a machine draft for a native check. */
+export const themeToggleMessages: Record<EntitiesUiLocale, Record<Theme | 'label' | 'group' | 'lightTheme' | 'darkTheme', string>> = {
+  en: {
+    label: 'Dark theme',
+    light: 'Switch to dark theme',
+    dark: 'Switch to light theme',
+    group: 'Theme',
+    lightTheme: 'Light theme',
+    darkTheme: 'Dark theme',
+  },
+  ru: {
+    label: 'Тёмная тема',
+    light: 'Включить тёмную тему',
+    dark: 'Включить светлую тему',
+    group: 'Тема',
+    lightTheme: 'Светлая тема',
+    darkTheme: 'Тёмная тема',
+  },
+  kk: {
+    label: 'Қараңғы тақырып',
+    light: 'Қараңғы тақырыпты қосу',
+    dark: 'Жарық тақырыпты қосу',
+    group: 'Тақырып',
+    lightTheme: 'Жарық тақырып',
+    darkTheme: 'Қараңғы тақырып',
+  },
 }
 
 export function ThemeToggle({ locale }: { locale?: EntitiesUiLocale }) {

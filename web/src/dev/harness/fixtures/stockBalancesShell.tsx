@@ -1,5 +1,6 @@
 /** Harness fixtures of the collapsed-pane expander (task T-1884). Invented data only.
- *  `stock-balances-shell`: the real AppShell around the real balances screen (the Reset layout control lives in its footer).
+ *  `stock-balances-shell`: the real AppShell around the real balances screen (the Reset layout control lives in the
+ *  menu of the person, the trigger of the top bar).
  *  `stock-balances-shell-tall`: the same with a tall block above the grid, so the strip starts below the fold. */
 import { lazy, Suspense, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'

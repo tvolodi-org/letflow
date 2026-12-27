@@ -883,7 +883,7 @@ A person reads their own bell notifications and marks them read; a person sees o
 
 ## BP-TENANT-ADMIN-25 -- My settings and problem reports
 
-A person sets their own preferences (language, layout) and reports a problem; they see their own reports.
+A person sets their own preferences (language, layout) and reports a problem; they see their own reports. REQ-957: the shell has ONE menu of the person -- the trigger in the top bar, and the avatar of the collapsed rail -- and its items My settings and My reports open the two screens of this row; the header of the menu names the person, the role and the organisation.
 
 **Actors and their permissions.**
 

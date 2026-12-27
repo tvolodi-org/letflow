@@ -14,8 +14,8 @@ a screen.
 - Screenshots: `web/scripts/screenshot.sh --all <screen>` for each harness screen below, 12 files each
   (1440 and 390 wide, light and dark, en, ru, kk), named `<screen>-<lang if not en>-<theme>-<width>.png`. They are
   kept in the task folder (`shots/`), not in the repo. Russian and Kazakh are rendered through the harness `?lang=`
-  parameter, which drives the platform language store of T-1180 (the same store the TopBar `LanguageSwitcher`
-  writes); the screens switch language at once, no reload.
+  parameter, which drives the platform language store of T-1180 (the same store the language group of the menu of the
+  person writes, REQ-957); the screens switch language at once, no reload.
 - Contrast: `python3 -I letflow-design/core/tools/contrast.py platform` ends with `FAILURES: 0`.
 - Colours and inline styles: `grep -rnE "#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\("` and `grep -rn "style="` over
   `web/src/modules/org`, `web/src/modules/locations`, `web/src/modules/codes`, `web/src/modules/catalog_items`,
