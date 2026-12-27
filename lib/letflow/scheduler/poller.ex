@@ -210,12 +210,20 @@ defmodule Letflow.Scheduler.Poller do
   `Letflow.Instances.AbandonedStartSweep.enabled?/0` (config `:abandoned_start_sweep`, default off) is
   true; nothing is queried while it is off.
 
-  ## C12 addition -- asset expiry reminders
+  ## REQ-754 addition -- the generic module reminder hook
 
-  A TENTH per-tenant sweep, `maybe_run_asset_expiry_sweep/1`, same shape: one `run_sweep/4`,
-  `with_admission/3`, inline `try/rescue -> :ok`. It runs only while
-  `Letflow.Modules.Catalog.asset_expiry_enabled?/0` (config `:asset_notifications_enabled`, default off)
-  is true; a tenant without an active `assets` install is skipped inside `Reminders.sweep/1`.
+  A TENTH per-tenant sweep, `maybe_run_module_reminder_sweep/2`, same shape: one `run_sweep/4`,
+  `with_admission/3`, inline `try/rescue -> :ok`, and its own cadence
+  (`Letflow.Scheduler.ModuleReminderSweep.due?/2`, tracked in the state as
+  `last_module_reminder_sweep_at`): the pass runs at most once per hour, so every tenant is
+  swept at most once per hour.
+
+  It calls `Letflow.Scheduler.ModuleReminderSweep.run/2`, which calls the reminder function every
+  module installed and active in the tenant declares in its manifest (the key
+  `:reminder_function`, resolved by `Letflow.Modules.Catalog.reminder_function/1`). The platform
+  names no module here: the Poller is core code and may not name a module file (check_boundaries
+  rule 5). Module `assets` declares `Letflow.Modules.Assets.Reminders.sweep/2`, whose own flag
+  (config `:asset_notifications_enabled`, default off) and install check stay inside the module.
 
   ## T-4606 addition -- the stock conclusion expiry warning
 
@@ -238,6 +246,7 @@ defmodule Letflow.Scheduler.Poller do
   alias Letflow.Obs.Alerts
   alias Letflow.ScheduledJobs
   alias Letflow.Scheduler
+  alias Letflow.Scheduler.ModuleReminderSweep
   alias Letflow.Scheduler.RecordDeadlineSweep
   alias Letflow.Scheduler.ScheduledJobSweep
   alias Letflow.TenantProvisioning.Registration
@@ -251,7 +260,8 @@ defmodule Letflow.Scheduler.Poller do
           last_retention_run_at: DateTime.t() | nil,
           last_tick_started_at: DateTime.t() | nil,
           last_partition_maintenance_run_at: DateTime.t() | nil,
-          last_abandoned_start_run_at: DateTime.t() | nil
+          last_abandoned_start_run_at: DateTime.t() | nil,
+          last_module_reminder_sweep_at: DateTime.t() | nil
         }
 
   # See "REQ-219 addition" moduledoc section above. Resolved once at
@@ -273,7 +283,8 @@ defmodule Letflow.Scheduler.Poller do
         last_retention_run_at: nil,
         last_tick_started_at: nil,
         last_partition_maintenance_run_at: nil,
-        last_abandoned_start_run_at: nil
+        last_abandoned_start_run_at: nil,
+        last_module_reminder_sweep_at: nil
       },
       name: __MODULE__
     )
@@ -335,7 +346,6 @@ defmodule Letflow.Scheduler.Poller do
           maybe_run_ordering_metrics(schemas)
           maybe_run_deadline_sweep(schemas)
           maybe_run_scheduled_job_sweep(schemas)
-          maybe_run_asset_expiry_sweep(schemas)
           maybe_run_stock_conclusion_expiry_sweep(schemas)
 
           partition_maintenance_state =
@@ -343,6 +353,9 @@ defmodule Letflow.Scheduler.Poller do
 
           partition_maintenance_state =
             maybe_run_maintenance_plan_sweep(schemas, partition_maintenance_state)
+
+          partition_maintenance_state =
+            maybe_run_module_reminder_sweep(schemas, partition_maintenance_state)
 
           Map.put(partition_maintenance_state, :last_tick_started_at, now)
 
@@ -592,18 +605,29 @@ defmodule Letflow.Scheduler.Poller do
     end
   end
 
-  # C12: asset expiry reminders. Flag read fresh each tick; off (the default) means nothing is queried.
-  defp maybe_run_asset_expiry_sweep(schemas) do
-    if Letflow.Modules.Catalog.asset_expiry_enabled?() do
-      run_sweep(schemas, :asset_expiry_sweep, sweep_concurrency(), fn schema_name ->
-        with_admission(schema_name, :asset_expiry_sweep, fn ->
+  # REQ-754 criterion 2: the generic reminder hook. The platform names no module here: the
+  # Poller is core code and may not name a module file (check_boundaries rule 5). The modules
+  # that want a reminder declare it in their own manifest (the key `:reminder_function`), and
+  # `Letflow.Scheduler.ModuleReminderSweep` calls those functions for the modules installed and
+  # active in the tenant. Its own cadence is one hour for the whole pass, so every tenant is
+  # swept at most once per hour. The shape of maybe_run_abandoned_start_sweep/2 above.
+  defp maybe_run_module_reminder_sweep(schemas, state) do
+    now = DateTime.utc_now()
+
+    if ModuleReminderSweep.due?(Map.get(state, :last_module_reminder_sweep_at), now) do
+      run_sweep(schemas, :module_reminder_sweep, sweep_concurrency(), fn schema_name ->
+        with_admission(schema_name, :module_reminder_sweep, fn ->
           try do
-            Letflow.Modules.Catalog.asset_expiry_sweep(schema_name)
+            ModuleReminderSweep.run(schema_name, now)
           rescue
             _ -> :ok
           end
         end)
       end)
+
+      Map.put(state, :last_module_reminder_sweep_at, now)
+    else
+      state
     end
   end
 
@@ -612,7 +636,7 @@ defmodule Letflow.Scheduler.Poller do
   # named no recipient, and the sweep stops inside the tenant's own schema before it reads the
   # register. A tenant without an active `stock` install is skipped inside
   # `Letflow.Modules.Stock.ConclusionReminders.sweep/1`. The shape of
-  # maybe_run_asset_expiry_sweep/1 above.
+  # maybe_run_module_reminder_sweep/2 above.
   defp maybe_run_stock_conclusion_expiry_sweep(schemas) do
     run_sweep(schemas, :stock_conclusion_expiry_sweep, sweep_concurrency(), fn schema_name ->
       with_admission(schema_name, :stock_conclusion_expiry_sweep, fn ->
@@ -628,7 +652,7 @@ defmodule Letflow.Scheduler.Poller do
   # T-3303 (START-6, P6): the sweep of abandoned empty starts -- an instance whose FIRST task is
   # untouched past the configured age is cancelled. Flag read fresh each tick; off (the default) means
   # nothing is queried. Own cadence (`Letflow.Instances.AbandonedStartSweep.due?/1`), own admission
-  # unit, own inline try/rescue -- the exact shape of maybe_run_asset_expiry_sweep/1 above.
+  # unit, own inline try/rescue -- the exact shape of maybe_run_module_reminder_sweep/2 above.
   defp maybe_run_abandoned_start_sweep(schemas, state) do
     if AbandonedStartSweep.enabled?() and
          AbandonedStartSweep.due?(Map.get(state, :last_abandoned_start_run_at)) do
