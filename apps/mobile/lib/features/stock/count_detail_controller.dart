@@ -13,6 +13,7 @@ import '../../renderers/renderer_state.dart';
 import '../codes/codes.dart';
 import 'count_api.dart';
 import 'count_models.dart';
+import 'count_names.dart';
 import 'count_refusal.dart';
 import 'scan_id.dart';
 import 'voice/voice_models.dart';
@@ -71,6 +72,7 @@ class CountDetailController extends ChangeNotifier {
     required this.api,
     required this.resolver,
     required this.source,
+    required this.names,
   }) {
     _subscription = source.events.listen((e) => unawaited(onEvent(e)));
   }
@@ -79,6 +81,10 @@ class CountDetailController extends ChangeNotifier {
   final StockCountApi api;
   final CodesResolver resolver;
   final ScanSource source;
+
+  /// The names of the masters the lines point at (one entities query per
+  /// type of the page).
+  final CountNames names;
   late final StreamSubscription<ScanEvent> _subscription;
 
   RendererState<CountOrder> order = const RendererLoading();
@@ -127,9 +133,11 @@ class CountDetailController extends ChangeNotifier {
     order = const RendererLoading();
     _notify();
     RendererState<CountOrder> next;
+    List<CountLine> page = const [];
     try {
       final o = await api.getCount(id);
       final first = await api.lines(id);
+      page = first.rows;
       lines = first.rows;
       linesCursor = first.nextCursor;
       next = RendererContent(data: o);
@@ -144,6 +152,7 @@ class CountDetailController extends ChangeNotifier {
     if (_disposed) return;
     order = next;
     _notify();
+    await _readNames(page);
   }
 
   Future<void> loadMoreLines() async {
@@ -153,6 +162,7 @@ class CountDetailController extends ChangeNotifier {
       final page = await api.lines(id, cursor: cursor);
       lines = [...lines, ...page.rows];
       linesCursor = page.nextCursor;
+      await _readNames(page.rows);
     });
   }
 
@@ -177,7 +187,16 @@ class CountDetailController extends ChangeNotifier {
       final first = await api.lines(id);
       lines = first.rows;
       linesCursor = first.nextCursor;
+      await _readNames(first.rows);
     });
+  }
+
+  /// Reads the names of the masters the lines point at: one entities query
+  /// per type of the page. A failed read leaves the ids without a name.
+  Future<void> _readNames(List<CountLine> page) async {
+    if (page.isEmpty || _disposed) return;
+    await names.read(countIdsByType(page));
+    _notify();
   }
 
   // -- scanning ---------------------------------------------------------------
@@ -307,6 +326,7 @@ class CountDetailController extends ChangeNotifier {
     switch (answer) {
       case ScanLine(:final line, :final duplicate):
         _putLine(line);
+        await _readNames([line]);
         lastDuplicate = duplicate;
         lastLineNo = line.lineNo;
       case ScanLocation(:final locationId):
@@ -335,7 +355,9 @@ class CountDetailController extends ChangeNotifier {
   Future<bool> setCount(int lineNo, String text) async {
     if (!isQuantityText(text)) return false;
     return _guardOk(() async {
-      _putLine(await api.setCount(id, lineNo, text));
+      final line = await api.setCount(id, lineNo, text);
+      _putLine(line);
+      await _readNames([line]);
       lastLineNo = lineNo;
       lastDuplicate = false;
     });
@@ -425,6 +447,7 @@ class CountDetailController extends ChangeNotifier {
         catalogLotId: catalogLotId.isEmpty ? null : catalogLotId,
       );
       _putLine(line);
+      await _readNames([line]);
       lastLineNo = line.lineNo;
       lastDuplicate = false;
     });

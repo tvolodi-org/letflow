@@ -16,7 +16,9 @@ import '../codes/codes.dart';
 import 'count_api.dart';
 import 'count_detail_controller.dart';
 import 'count_models.dart';
+import 'count_names.dart';
 import 'count_refusal.dart';
+import 'documents/document_pickers.dart';
 import 'stock_providers.dart';
 import 'surplus_line_sheet.dart';
 import 'voice/voice_panel.dart';
@@ -34,6 +36,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
   late final ScanSource _source;
   late final CountDetailController _c;
   late final PutCapableHttpGateway _gateway;
+  late final PickerLoader _pickers;
   final TextEditingController _typed = TextEditingController();
   bool _showEntries = false;
 
@@ -43,11 +46,13 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
     _source = ref.read(scanSourceProvider)();
     final gateway = ref.read(stockGatewayProvider);
     _gateway = gateway;
+    _pickers = PickerLoader(gateway);
     _c = CountDetailController(
       id: widget.countId,
       api: StockCountApi(gateway),
       resolver: CodesResolver(gateway),
       source: _source,
+      names: CountNames(_pickers),
     )..addListener(_onChange);
     unawaited(_start());
   }
@@ -302,12 +307,13 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
             ? Icon(Icons.mic, key: Key('stock-voice-mark-${l.lineNo}'))
             : null,
         title: Text(
-          '${l.lineNo} · ${l.catalogItemId}'
-          '${l.catalogLotId == null ? '' : ' · ${l.catalogLotId}'}',
+          '${l.lineNo} · ${_c.names.nameOf(l.catalogItemId, kCountItemType)}'
+          '${l.catalogLotId == null || l.catalogLotId!.isEmpty ? '' : ' · ${_c.names.nameOf(l.catalogLotId!, kCountLotType)}'}',
         ),
         subtitle: Text(
-          '${l.unitRef} · ${l.bookQuantity ?? '-'} / '
-          '${l.countedQuantity ?? '-'}',
+          '${_c.names.nameOf(l.locationId, kCountLocationType)} · '
+          '${_c.names.nameOf(l.unitRef, kCountUnitType)} · '
+          '${l.bookQuantity ?? '-'} / ${l.countedQuantity ?? '-'}',
         ),
         onTap: () => unawaited(_askQuantity(context, l)),
       ),
@@ -380,7 +386,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
     if (!context.mounted) return;
     final result = await showDialog<SurplusResult>(
       context: context,
-      builder: (context) => SurplusLineSheet(draft: draft),
+      builder: (context) => SurplusLineSheet(draft: draft, pickers: _pickers),
     );
     if (result == null) return;
     await _c.addSurplus(

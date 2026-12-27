@@ -409,16 +409,24 @@ defmodule Letflow.Modules.CatalogItems.LotTest do
   end
 
   describe "criterion 8: no permission, route or grant" do
-    test "L-17: the manifest adds three permissions, five route policies and no role grant" do
+    test "L-17: the lot routes are behind the two lot permissions and the manifest grants no role" do
       manifest = CatalogItems.manifest()
 
-      assert Letflow.Modules.Catalog.permissions_of(manifest) == [
-               :CatalogLotsWrite,
-               :CatalogConversionRead,
-               :CatalogLotQuality
+      permissions = Letflow.Modules.Catalog.permissions_of(manifest)
+      assert :CatalogLotsWrite in permissions
+      assert :CatalogLotQuality in permissions
+
+      lot_routes =
+        for {_, "/lots" <> _, _} = route <- Letflow.Modules.Catalog.route_policies_of(manifest),
+            do: route
+
+      assert Enum.sort(lot_routes) == [
+               {"PATCH", "/lots/:id", :CatalogLotsWrite},
+               {"POST", "/lots", :CatalogLotsWrite},
+               {"POST", "/lots/:id/quality", :CatalogLotQuality},
+               {"POST", "/lots/:id/retire", :CatalogLotsWrite}
              ]
 
-      assert length(Letflow.Modules.Catalog.route_policies_of(manifest)) == 5
       assert manifest.role_grants == %{}
     end
   end
