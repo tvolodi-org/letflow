@@ -23,6 +23,14 @@ defmodule Letflow.CompanyTemplateFixture do
     row
   end
 
+  @doc "A template of `form` with `xml` as its body, uploaded and activated."
+  def active_body!(schema, form, locale, xml) do
+    bytes = D.valid(form) |> D.body(xml) |> D.zip()
+    {:ok, row} = OFT.upload(schema, %{form: form, locale: locale, bytes: bytes}, @actor)
+    {:ok, row} = OFT.activate(schema, row.id, %{reason_code: "go_live"}, @actor)
+    row
+  end
+
   @doc "An active row of `form`/`locale` whose bytes the check refuses. Returns the row id."
   def outdated!(schema, tenant_id, form, locale) do
     bytes =

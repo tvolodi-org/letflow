@@ -137,11 +137,11 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
   end
 
   @doc "The form name, its data and the order of the director's print; the state is not touched."
-  @spec print(String.t(), term(), String.t()) ::
+  @spec print(String.t(), term(), String.t(), String.t()) ::
           {:ok, String.t(), map(), map()} | {:error, term()}
-  def print(prefix, id, lang \\ "ru") when is_binary(prefix) do
+  def print(prefix, id, lang \\ "ru", words \\ "ru") when is_binary(prefix) do
     with {:ok, order} <- waiting(prefix, id),
-         {:ok, form, data} <- OrderPrint.data(prefix, order, lang) do
+         {:ok, form, data} <- OrderPrint.data(prefix, order, lang, words) do
       {:ok, form, data, order}
     end
   end

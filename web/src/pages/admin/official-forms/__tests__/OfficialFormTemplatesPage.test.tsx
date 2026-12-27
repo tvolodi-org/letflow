@@ -441,6 +441,7 @@ describe('W-1 field picker (T-4258)', () => {
     const picker = await screen.findByTestId('official-forms-fields')
     await within(picker).findByText('{{org_name}}')
     expect(within(picker).getByText('{{legal.title}}')).toBeInTheDocument()
+    expect(within(picker).getByText(/A name that is not on this list prints blank/)).toBeInTheDocument()
     fireEvent.change(within(picker).getByLabelText('Search'), { target: { value: 'org_' } })
     expect(within(picker).queryByText('{{legal.title}}')).toBeNull()
     fireEvent.click(screen.getByTestId('official-forms-field-copy-org_name'))

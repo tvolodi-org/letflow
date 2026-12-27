@@ -299,7 +299,7 @@ defmodule Letflow.Modules.Hr.Router do
            FormPrint.build_marked(form, data, lang, format,
              tenant: prefix(conn),
              actor_id: conn.assigns.auth_context.user_id,
-             localize: &localized(CardPrint.data(query["form"], prefix(conn), id, &1), data)
+             localize: &localized(CardPrint.data(query["form"], prefix(conn), id, &1, &1), data)
            ) do
       send_form(conn, bin, format, form, marks)
     else
@@ -628,7 +628,7 @@ defmodule Letflow.Modules.Hr.Router do
            FormPrint.build_marked(form, data, lang, format,
              tenant: prefix(conn),
              actor_id: conn.assigns.auth_context.user_id,
-             localize: &localized(OrderPrint.data(prefix(conn), order, &1), data)
+             localize: &localized(OrderPrint.data(prefix(conn), order, &1, &1), data)
            ),
          {:ok, _printed} <- Orders.print(prefix(conn), id, opts(conn)) do
       send_form(conn, bin, format, file_stem(data), marks)
@@ -688,7 +688,7 @@ defmodule Letflow.Modules.Hr.Router do
            FormPrint.build_marked(form, data, lang, format,
              tenant: prefix(conn),
              actor_id: conn.assigns.auth_context.user_id,
-             localize: &localized(SignatureOrders.print(prefix(conn), id, &1), data)
+             localize: &localized(SignatureOrders.print(prefix(conn), id, &1, &1), data)
            ),
          :ok <-
            SignatureOrders.log_print(

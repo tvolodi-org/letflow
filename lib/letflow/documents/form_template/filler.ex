@@ -122,7 +122,10 @@ defmodule Letflow.Documents.FormTemplate.Filler do
 
   defp rows_key(line_name), do: line_name |> String.split(".") |> hd()
 
-  defp merge_lines(a, b), do: Enum.zip_with(a, b, &Map.merge/2)
+  # Line `i` of `b` joins line `i` of `a`; the lines of `a` all stay when `b` is shorter.
+  defp merge_lines([], _), do: []
+  defp merge_lines(a, []), do: a
+  defp merge_lines([x | a], [y | b]), do: [Map.merge(x, y) | merge_lines(a, b)]
 
   defp suffixed(map, code), do: Map.new(map, fn {k, v} -> {k <> "." <> code, v} end)
 

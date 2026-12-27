@@ -99,6 +99,23 @@ defmodule Letflow.Documents.FormTemplate.FreeTemplateTest do
     end
   end
 
+  test "a second read with fewer lines keeps every plain line" do
+    {:ok, keys} = Keys.for_form("z2")
+    {:ok, layout} = FormPrint.layout("z2")
+    [table | _] = keys.tables
+    [first | _] = table.lines
+    block = Enum.find(layout["blocks"], &(&1["type"] == "table"))
+    column = first |> String.split(".") |> List.last()
+    rows = fn n -> %{block["rows"] => for(i <- 1..n, do: %{column => "line#{i}"})} end
+
+    bytes = template("<w:tbl>" <> row([first, first <> ".kk"]) <> "</w:tbl>")
+
+    assert {:ok, out} =
+             FormTemplate.fill("z2", bytes, rows.(3), "ru", localize: fn _ -> rows.(1) end)
+
+    assert ["line1", "line1", "line2", "", "line3", ""] = texts(out) |> Enum.take(6)
+  end
+
   test "every name of every form, and its two languages, fits a placeholder" do
     for form <- FormPrint.forms() do
       {:ok, keys} = Keys.for_form(form)

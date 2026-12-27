@@ -37,6 +37,7 @@ export function FieldPicker({ form }: { form: string }) {
   return (
     <QueryStateBoundary state={q.isError ? classifyError(q.error) : 'success'} onRetry={() => void q.refetch()}>
       <div data-testid="official-forms-fields" aria-busy={q.isLoading || undefined}>
+        <p className="caption lf-faint">{t('officialForms.fields.hint')}</p>
         <Field label={t('officialForms.fields.search')} width="m">
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} />
         </Field>
