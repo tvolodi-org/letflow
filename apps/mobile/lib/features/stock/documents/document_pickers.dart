@@ -87,7 +87,10 @@ class PickerLoader {
   Future<List<PickerOption>> loadByIds(String entity, List<String> ids) async {
     final out = <PickerOption>[];
     for (var i = 0; i < ids.length; i += kEntityPageSize) {
-      final chunk = ids.sublist(i, i + kEntityPageSize);
+      final end = i + kEntityPageSize < ids.length
+          ? i + kEntityPageSize
+          : ids.length;
+      final chunk = ids.sublist(i, end);
       final response = await _client.post(
         '/api/v1/entities/query',
         data: {

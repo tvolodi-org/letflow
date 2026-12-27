@@ -75,8 +75,12 @@ class _SurplusLineSheetState extends State<SurplusLineSheet> {
     final unit = widget.draft.unitRef;
     final lot = widget.draft.catalogLotId;
     if (item.isEmpty && unit.isEmpty && lot.isEmpty) return;
-    final itemLabel = item.isEmpty ? null : await _labelOf(kCountItemType, item);
-    final unitLabel = unit.isEmpty ? null : await _labelOf(kCountUnitType, unit);
+    final itemLabel = item.isEmpty
+        ? null
+        : await _labelOf(kCountItemType, item);
+    final unitLabel = unit.isEmpty
+        ? null
+        : await _labelOf(kCountUnitType, unit);
     final lotLabel = lot.isEmpty ? null : await _labelOf(kCountLotType, lot);
     if (!mounted) return;
     setState(() {
@@ -135,10 +139,15 @@ class _SurplusLineSheetState extends State<SurplusLineSheet> {
   Future<void> _chooseLot() async {
     final chosen = await showSearchPicker(
       context,
-      loader: () =>
-          widget.pickers.load(kCountLotType, itemId: _itemId.isEmpty ? null : _itemId),
-      searcher: (q) =>
-          widget.pickers.search(kCountLotType, q, itemId: _itemId.isEmpty ? null : _itemId),
+      loader: () => widget.pickers.load(
+        kCountLotType,
+        itemId: _itemId.isEmpty ? null : _itemId,
+      ),
+      searcher: (q) => widget.pickers.search(
+        kCountLotType,
+        q,
+        itemId: _itemId.isEmpty ? null : _itemId,
+      ),
     );
     if (chosen == null || !mounted) return;
     setState(() {
@@ -147,22 +156,26 @@ class _SurplusLineSheetState extends State<SurplusLineSheet> {
     });
   }
 
-  Widget _picker(String key, String labelKey, String label, VoidCallback onChoose) =>
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              key: Key(key),
-              '${tr(labelKey)}: ${label.isEmpty ? tr('stock.surplus.notChosen') : label}',
-            ),
-          ),
-          TextButton(
-            key: Key('$key-choose'),
-            onPressed: onChoose,
-            child: Text(tr('stock.surplus.choose')),
-          ),
-        ],
-      );
+  Widget _picker(
+    String key,
+    String labelKey,
+    String label,
+    VoidCallback onChoose,
+  ) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          key: Key(key),
+          '${tr(labelKey)}: ${label.isEmpty ? tr('stock.surplus.notChosen') : label}',
+        ),
+      ),
+      TextButton(
+        key: Key('$key-choose'),
+        onPressed: onChoose,
+        child: Text(tr('stock.surplus.choose')),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +213,9 @@ class _SurplusLineSheetState extends State<SurplusLineSheet> {
               key: const Key('stock-surplus-qty'),
               controller: _qty,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: tr('stock.surplus.quantity')),
+              decoration: InputDecoration(
+                labelText: tr('stock.surplus.quantity'),
+              ),
             ),
             if (!isUuidText(widget.draft.locationId))
               Text(tr('stock.surplus.invalidId')),
