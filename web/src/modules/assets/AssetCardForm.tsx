@@ -28,7 +28,6 @@ import {
   fieldMarked,
   formOf,
   isDepreciationMethod,
-  textOf,
   updateBody,
   type Form,
 } from './assetsModel'
@@ -41,8 +40,6 @@ export type Cmd =
   | { op: 'retire'; id: string }
 
 export type Write = ReturnType<typeof useAssetsWrite<Cmd>>
-
-export const unitName = (unit: EntityRecord) => textOf(unit, 'name') || textOf(unit, 'code')
 
 /** T-1954: the form spans two tabs, Main (identity) and Accounting (acquisition, depreciation). One form, one Save.
  *  T-2042 adds a third, Photos, which has its own immediate saves and hides the form's Save while it is shown. */
