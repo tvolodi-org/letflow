@@ -19,7 +19,7 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
   test "R-02: id, version, the four dependencies, and nothing else declared" do
     m = MesCore.manifest()
     assert m.id == "mes_core"
-    assert m.version == "0.17.0"
+    assert m.version == "0.18.0"
     assert Enum.sort(m.depends_on) == @deps
 
     assert Enum.sort(m.permissions) == [
@@ -36,7 +36,9 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
              :MesWorkOrderRead
            ]
 
-    assert m.role_grants == %{}
+    assert Enum.sort(Map.keys(m.role_grants)) ==
+             [:MES_OPERATOR, :MES_QA_RELEASER, :MES_QC_ANALYST, :MES_SHIFT_LEAD]
+
     assert length(m.route_policies) == 29
 
     assert m.manages_entity_types ==
@@ -73,10 +75,10 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
     assert {:ok, _} = Catalog.fetch_ledger("mes_core", "mes_batch")
   end
 
-  test "R-08 (REQ-928 AC3): MesBatchPost is declared with route policies and no role grant" do
+  test "R-08 (REQ-928 AC3): MesBatchPost is declared with route policies and granted to the operator only" do
     m = MesCore.manifest()
     assert :MesBatchPost in m.permissions
-    assert m.role_grants == %{}
+    assert for({role, ps} <- m.role_grants, :MesBatchPost in ps, do: role) == [:MES_OPERATOR]
 
     assert Enum.count(m.route_policies, &match?({"POST", _, :MesBatchPost}, &1)) == 2
     assert File.read!("docs/roles.md") =~ "`MesBatchPost`"

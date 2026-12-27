@@ -50,6 +50,8 @@ defmodule Letflow.Modules.MesCore.QcDecideRoutesTest do
       keeper: S.token(ctx, :a, ["STOREKEEPER"], sub: "keeper-5074"),
       auditor: S.token(ctx, :a, ["TENANT_AUDITOR"], sub: "auditor-5074"),
       worker: S.token(ctx, :a, ["TASK_WORKER"], sub: "worker-5074"),
+      analyst: S.token(ctx, :a, ["MES_QC_ANALYST"], sub: "analyst-5141"),
+      releaser: S.token(ctx, :a, ["MES_QA_RELEASER"], sub: "releaser-5141"),
       tenant: ctx.a
     })
   end
@@ -164,14 +166,27 @@ defmodule Letflow.Modules.MesCore.QcDecideRoutesTest do
     refused(decide(a, ok.sample, %{"decision" => "reject", "note" => "x"}), 409, "sample_decided")
   end
 
+  test "REQ-936: MES_QC_ANALYST is refused the decision (403, sample open); MES_QA_RELEASER makes it",
+       %{a: a, analyst: analyst, releaser: releaser} do
+    s = setup_batch!(a)
+    body = %{"decision" => "release"}
+
+    assert decide(a, s.sample, body, analyst).status == 403
+    assert {sample_status(a, s.sample), lot_status(a, s.lot)} == {"open", "quarantine"}
+
+    conn = decide(a, s.sample, body, releaser)
+    assert conn.status == 200, conn.resp_body
+    assert {sample_status(a, s.sample), lot_status(a, s.lot)} == {"released", "released"}
+  end
+
   test "AC4 MesQcManage without CatalogLotQuality: 403, sample open, lot unchanged",
        %{a: a, tenant: tenant} do
     s = setup_batch!(a)
     {:ok, uid} = Ecto.UUID.cast(Ecto.UUID.generate())
     row = %{principal_type: :user, tenant_wide: true, scope_node_id: nil}
 
-    # No role holds MesQcManage without CatalogLotQuality yet (no role_grants until M10), so the
-    # refusal is driven through the one guard the handler calls (`ModuleGuard.check/2`, overlay-aware):
+    # MES_QC_ANALYST holds MesQcManage without CatalogLotQuality (mes_role_matrix_test.exs); here the
+    # refusal is also driven through the one guard the handler calls (`ModuleGuard.check/2`, overlay-aware):
     # the same TENANT_ADMIN principal passes with an interactive sign-in and is refused as a token.
     send_decide = fn credential ->
       grants =
