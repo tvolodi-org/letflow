@@ -42,7 +42,7 @@ in the header's right side.
 
 - Users, Groups, Tokens, Audit, Tenants, Instances board: move the hand-made header rows to `PageHeader` and the
   English-only labels (`+ New Group`, `+ Issue token`, `+ New Subscription`) to the catalogs.
-- `AssetCardActionsMenu`, `AssetFormMenu`, `OfficialFormMenu`, `LanguageSwitcher` each copy the open/close/arrow-key
-  logic of `NewMenu`; a shared menu hook would remove four copies.
+- `AssetCardActionsMenu`, `AssetFormMenu`, `OfficialFormMenu`, `LanguageSwitcher`, `UserMenu` each copy the
+  open/close/arrow-key logic of `NewMenu`; a shared menu hook would remove five copies.
 - The design repo has no dropdown component yet (`platform/NOTES.md` section 7); `NewMenu` reuses the in-product
   `lf-lang`/`lf-formmenu` markup.

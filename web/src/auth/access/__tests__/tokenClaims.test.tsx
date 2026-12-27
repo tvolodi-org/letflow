@@ -121,14 +121,17 @@ describe('token claims are not authority', () => {
     // REQ-945: the entry Users sits in the branch People and access, so the branch is open first.
     fireEvent.click(await screen.findByRole('button', { name: 'People and access' }))
     await waitFor(() => expect(screen.getByRole('link', { name: 'Users' })).toBeInTheDocument())
-    expect(screen.getByTestId('user-roles')).toHaveTextContent('Organisation administrator')
+    // REQ-957: the role line moved from the footer of the side nav into the header of the menu of the person.
+    fireEvent.click(screen.getByTestId('user-menu-trigger'))
+    expect(screen.getByTestId('user-menu-roles')).toHaveTextContent('Organisation administrator')
     for (const platformOnly of ['Tenants', 'Register Tenant', 'Services', 'Health', 'Platform Migrations', 'Event Retention']) {
       expect(screen.queryByRole('link', { name: platformOnly })).not.toBeInTheDocument()
     }
   })
 })
 
-/** T-5104 (F6, first half): the footer names the role in the language of the reader, not as the server's id. */
+/** T-5104 (F6, first half): the shell names the role in the language of the reader, not as the server's id.
+ *  REQ-957: the role line is the line of the header of the menu of the person. */
 describe('the role in the footer of the shell', () => {
   const session = {
     token: 't',
@@ -149,7 +152,7 @@ describe('the role in the footer of the shell', () => {
         </AccessProvider>
       </MemoryRouter>,
     )
-    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument())
   }
 
   afterEach(async () => {
@@ -164,12 +167,14 @@ describe('the role in the footer of the shell', () => {
     useUiLocaleStore.getState().setLocaleTransient(locale)
     mockGetAccess.mockResolvedValue(ACCESS_FIXTURES.tenantAdmin)
     await renderShell()
-    expect(screen.getByTestId('user-roles')).toHaveTextContent(name)
+    fireEvent.click(screen.getByTestId('user-menu-trigger'))
+    expect(screen.getByTestId('user-menu-roles')).toHaveTextContent(name)
   })
 
   it('a role the server invents (a routing role) is shown as it is', async () => {
     mockGetAccess.mockResolvedValue({ ...ACCESS_FIXTURES.tenantAdmin, roles: ['CUSTOM_ROLE'] })
     await renderShell()
-    expect(screen.getByTestId('user-roles')).toHaveTextContent('CUSTOM_ROLE')
+    fireEvent.click(screen.getByTestId('user-menu-trigger'))
+    expect(screen.getByTestId('user-menu-roles')).toHaveTextContent('CUSTOM_ROLE')
   })
 })
