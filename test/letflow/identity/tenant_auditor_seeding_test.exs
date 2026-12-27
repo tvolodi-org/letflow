@@ -92,7 +92,7 @@ defmodule Letflow.Identity.TenantAuditorSeedingTest do
   end
 
   describe "new tenants: provision_and_migrate/1 seeds TENANT_AUDITOR" do
-    test "an ordinary tenant has the TENANT_AUDITOR group and a :platform_role binding to it, seedable_role_names/1 ends with STOREKEEPER, and PLATFORM_ADMIN is absent" do
+    test "an ordinary tenant has the TENANT_AUDITOR group and a :platform_role binding to it, seedable_role_names/1 is every role but PLATFORM_ADMIN" do
       other = TenantFixture.provisioned_tenant!(slug_prefix: "req448-seed-pin")
       Fixture.pin!(other.tenant_id)
 
@@ -102,8 +102,10 @@ defmodule Letflow.Identity.TenantAuditorSeedingTest do
                TenantOnboarding.provision_and_migrate(tenant.id)
 
       seedable = RoleRegistry.seedable_role_names(schema_name)
-      assert List.last(seedable) == "STOREKEEPER"
-      refute "PLATFORM_ADMIN" in seedable
+      all_names = Enum.map(Authorization.roles(), &Atom.to_string/1)
+      assert seedable == all_names -- ["PLATFORM_ADMIN"]
+      assert "STOREKEEPER" in seedable
+      assert "TENANT_AUDITOR" in seedable
 
       assert Enum.sort(role_names(schema_name)) == Enum.sort(seedable)
       assert "TENANT_AUDITOR" in group_names(schema_name)
@@ -116,7 +118,7 @@ defmodule Letflow.Identity.TenantAuditorSeedingTest do
                Repo.get(Group, binding.group_id, prefix: schema_name)
     end
 
-    test "the pinned platform tenant has every role of roles/0, STOREKEEPER last" do
+    test "the pinned platform tenant has every role of roles/0" do
       tenant = new_migrating_tenant!()
       Fixture.pin!(tenant.id)
 
@@ -126,7 +128,8 @@ defmodule Letflow.Identity.TenantAuditorSeedingTest do
       all_names = Enum.map(Authorization.roles(), &Atom.to_string/1)
 
       assert RoleRegistry.seedable_role_names(schema_name) == all_names
-      assert List.last(all_names) == "STOREKEEPER"
+      assert "STOREKEEPER" in all_names
+      assert "PLATFORM_ADMIN" in all_names
       assert Enum.sort(role_names(schema_name)) == Enum.sort(all_names)
       assert "TENANT_AUDITOR" in group_names(schema_name)
       assert "PLATFORM_ADMIN" in group_names(schema_name)
