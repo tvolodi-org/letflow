@@ -73,15 +73,15 @@ defmodule Letflow.Modules.Hr.OrderPrint do
 
   import Letflow.Modules.Hr.PrintValues,
     only: [
-      date_words: 1,
+      date_words: 2,
       days_text: 1,
-      days_words: 1,
       full_name: 1,
+      count_words: 2,
       name_of: 3,
       no_pay_clause?: 1,
       position_of: 2,
       salary_text: 1,
-      salary_words: 1,
+      salary_words: 2,
       text: 1,
       type_name: 2,
       unit_of: 2,
@@ -120,20 +120,25 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   date, the salary, the probation and the acquaintance word).
 
   `lang` is the language of the print ("ru" or "kk"): the wording of the acquaintance word comes
-  from the message catalog of that language.
+  from the message catalog of that language. `words` is the language of the dates and numbers
+  written in words: the plain print keeps the Russian words whatever `lang` is, and a company
+  template's `name.kk` / `name.ru` build the data with `words` set to that language.
 
   Refusals: `{:error, :unknown_order_kind}` (a kind without a print form) and
   `{:error, :print_not_available}` (the order has no number of its series yet).
   """
-  @spec data(String.t(), map(), String.t()) :: {:ok, String.t(), map()} | {:error, term()}
-  def data(prefix, order, lang \\ "ru") when is_binary(prefix) and is_map(order) do
+  @spec data(String.t(), map(), String.t(), String.t()) ::
+          {:ok, String.t(), map()} | {:error, term()}
+  def data(prefix, order, lang \\ "ru", words \\ "ru")
+      when is_binary(prefix) and is_map(order) do
     with {:ok, form} <- OrderKinds.print_form(order["kind"], type_of(order)),
          {:ok, number} <- printed_number(prefix, order),
          company_data = company(prefix, order),
          signer_data = signer(prefix, order, company_data),
          cited_data = cited(prefix, order),
-         hiring_data = hiring(prefix, order, lang),
-         leave_data = Map.merge(leave(prefix, order, lang), dismissal(prefix, order)),
+         hiring_data = hiring(prefix, order, lang, words),
+         leave_data =
+           Map.merge(leave(prefix, order, lang, words), dismissal(prefix, order, words)),
          transfer_data = transfer(prefix, order) do
       {:ok, form,
        Map.merge(
@@ -468,30 +473,30 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   # --- the hiring order (T-4437, H3 B6) ---------------------------------------------------------
 
   # The values the hiring layout names and the other layouts do not: the place of the order, the
-  # employee, the position and the unit of the body, the start date and the probation in Russian
-  # words, the salary in figures and in words, the legal basis and the acquaintance word. The
-  # date of the hiring order is in Russian words as well (design section 6, "Russian words"); the
-  # orders of the other kinds keep the date of their own layout (H2).
-  defp hiring(prefix, %{"kind" => "hiring"} = order, lang) do
+  # employee, the position and the unit of the body, the start date and the probation in words,
+  # the salary in figures and in words, the legal basis and the acquaintance word. The date of
+  # the hiring order is in words as well (design section 6, "Russian words"); the orders of the
+  # other kinds keep the date of their own layout (H2). The words are those of `words`.
+  defp hiring(prefix, %{"kind" => "hiring"} = order, lang, words) do
     body = Map.get(order, "body") || %{}
     card = card_of(prefix, order)
 
     %{
       "place" => text(order["place"]),
-      "order_date" => date_words(order["order_date"]),
+      "order_date" => date_words(order["order_date"], words),
       "employee" => full_name(card),
       "position" => name_of(prefix, body["position_id"], @position),
       "unit" => name_of(prefix, body["unit_id"], @unit),
-      "start_date" => date_words(body["start_date"]),
+      "start_date" => date_words(body["start_date"], words),
       "salary" => salary_text(body["salary"]),
-      "salary_words" => salary_words(body["salary"]),
-      "probation" => probation(body),
+      "salary_words" => salary_words(body["salary"], words),
+      "probation" => probation(body, words),
       "legal_basis" => text(order["legal_basis"]),
       "acquaintance" => acquaintance(card, lang)
     }
   end
 
-  defp hiring(_prefix, _order, _lang), do: %{}
+  defp hiring(_prefix, _order, _lang, _words), do: %{}
 
   # --- the leave order (T-4459, H5-4) ---------------------------------------------------------
 
@@ -501,7 +506,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   # the card (A-30). The basis of the order is its own basis (the application the order is based
   # on, the order form prefills it), like the basis of every other order. A draft that was not
   # approved yet has no counted day and prints blank there; nothing is invented.
-  defp leave(prefix, %{"kind" => "leave"} = order, lang) do
+  defp leave(prefix, %{"kind" => "leave"} = order, lang, words) do
     body = Map.get(order, "body") || %{}
     card = card_of(prefix, order)
 
@@ -511,8 +516,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
       "position" => position_of(prefix, card),
       "unit" => unit_of(prefix, card),
       "leave_type" => type_name(body["leave_type"], lang),
-      "date_from" => date_words(body["date_from"]),
-      "date_to" => date_words(body["date_to"]),
+      "date_from" => date_words(body["date_from"], words),
+      "date_to" => date_words(body["date_to"], words),
       "days" => days_text(body["counted_days"]),
       "pay_month" => text(body["pay_month"]),
       "no_pay_clause" => no_pay_clause?(body["leave_type"]),
@@ -520,7 +525,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     }
   end
 
-  defp leave(_prefix, _order, _lang), do: %{}
+  defp leave(_prefix, _order, _lang, _words), do: %{}
 
   # The acquaintance word in the gender of the card, in the wording of the leave template.
   defp leave_acquaintance(card, lang) do
@@ -541,7 +546,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   defp type_of(%{"body" => %{"type" => type}}), do: type
   defp type_of(_order), do: nil
 
-  defp dismissal(prefix, %{"kind" => "dismissal", "body" => %{} = body} = order) do
+  defp dismissal(prefix, %{"kind" => "dismissal", "body" => %{} = body} = order, words) do
     basis = basis_document(prefix, body["application_id"] || body["notice_id"])
     amount = body["compensation_amount"]
 
@@ -550,22 +555,22 @@ defmodule Letflow.Modules.Hr.OrderPrint do
       "employee" => full_name(card_of(prefix, order)),
       "position" => name_of(prefix, body["position_id"], @position),
       "unit" => name_of(prefix, body["unit_id"], @unit),
-      "termination_date" => date_words(body["last_working_day"]),
+      "termination_date" => date_words(body["last_working_day"], words),
       "contract_number" => text(body["contract_number"]),
-      "contract_date" => date_words(body["contract_date"]),
+      "contract_date" => date_words(body["contract_date"], words),
       "compensation_days" => days_text(body["compensation_days"]),
-      "compensation_days_words" => days_words(body["compensation_days"]),
+      "compensation_days_words" => count_words(body["compensation_days"], words),
       "compensation_amount" => salary_text(amount),
-      "compensation_amount_words" => salary_words(amount),
+      "compensation_amount_words" => salary_words(amount, words),
       "no_amount" => salary_text(amount) == "",
-      "basis_date" => date_words(basis["document_date"]),
+      "basis_date" => date_words(basis["document_date"], words),
       "basis_number" => notice_number(prefix, basis),
       "no_basis_document" => basis == %{},
       "no_basis_text" => text(order["basis"]) == ""
     }
   end
 
-  defp dismissal(_prefix, _order), do: %{}
+  defp dismissal(_prefix, _order, _words), do: %{}
 
   # --- the transfer order (T-4775, H8-1) ------------------------------------------------------
 
@@ -607,13 +612,13 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     end
   end
 
-  # The salary in figures and in Russian words is the helper of the shared value module
+  # The salary in figures and in words is the helper of the shared value module
   # (`Letflow.Modules.Hr.PrintValues`, T-4438): the contract prints the salary the same way.
 
-  # The probation of the body: the two dates in Russian words.
-  defp probation(body) do
+  # The probation of the body: the two dates in words.
+  defp probation(body, words) do
     [body["probation_from"], body["probation_to"]]
-    |> Enum.map(&date_words/1)
+    |> Enum.map(&date_words(&1, words))
     |> Enum.reject(&(&1 == ""))
     |> Enum.join(" - ")
   end

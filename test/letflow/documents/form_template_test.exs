@@ -132,7 +132,8 @@ defmodule Letflow.Documents.FormTemplateTest do
         "<w:p>#{D.run("{{legal.")}x#{D.run("title}}")}</w:p>"
       )
 
-    assert {:error, [%{code: :malformed_placeholder}]} = FormTemplate.check("z2", D.zip(pkg))
+    assert {:ok, %{summary: %{warnings: [%{code: "placeholder_not_filled"}]}}} =
+             FormTemplate.check("z2", D.zip(pkg))
 
     pkg =
       D.replace(
@@ -141,7 +142,8 @@ defmodule Letflow.Documents.FormTemplateTest do
         "<w:p>#{D.run("{{legal.")}\u00A0#{D.run("title}}")}</w:p>"
       )
 
-    assert {:error, [%{code: :malformed_placeholder}]} = FormTemplate.check("z2", D.zip(pkg))
+    assert {:ok, %{summary: %{warnings: [%{code: "placeholder_not_filled"}]}}} =
+             FormTemplate.check("z2", D.zip(pkg))
 
     runs =
       ~s(<w:r><w:rPr><w:b/></w:rPr><w:t>{{legal.label.or</w:t></w:r>) <>
@@ -215,7 +217,8 @@ defmodule Letflow.Documents.FormTemplateTest do
              image: 524_288,
              depth: 256,
              name: 64,
-             refusals: 100
+             refusals: 100,
+             placeholders: 5_000
            }
   end
 end

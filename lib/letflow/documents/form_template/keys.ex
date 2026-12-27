@@ -11,6 +11,11 @@ defmodule Letflow.Documents.FormTemplate.Keys do
   """
   alias Letflow.Documents.FormPrint
 
+  # The languages a name can be asked in by suffix (`name.kk`, `name.ru`).
+  @suffixes ["kk", "ru"]
+
+  @type t :: %__MODULE__{}
+
   defstruct legal: [],
             data: [],
             tables: [],
@@ -37,6 +42,18 @@ defmodule Letflow.Documents.FormTemplate.Keys do
 
       {:ok, keys}
     end
+  end
+
+  @doc "The language suffixes every name is also offered with."
+  @spec suffixes() :: [String.t()]
+  def suffixes, do: @suffixes
+
+  @doc "Every name the filler has a value for: the form's names, plain and per language."
+  @spec known(t()) :: MapSet.t(String.t())
+  def known(%__MODULE__{} = keys) do
+    plain = keys.legal ++ keys.data
+    suffixed = for name <- plain, code <- @suffixes, do: name <> "." <> code
+    MapSet.new([keys.logo | plain] ++ suffixed)
   end
 
   @doc """
