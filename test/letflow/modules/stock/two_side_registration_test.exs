@@ -46,9 +46,10 @@ defmodule Letflow.Modules.Stock.TwoSideRegistrationTest do
     assert Catalog.validate(m) == :ok
     assert m.version == "0.33.0"
 
-    # the receipt pair, then the issue and write-off pairs (REQ-715), then these six
+    # the receipt pair, then the issue and write-off pairs (REQ-715), then the commission member
+    # type of the write-off (REQ-776), then these six
     assert Enum.take(m.manages_entity_types, 2) == ["stock_receipt", "stock_receipt_line"]
-    assert Enum.slice(m.manages_entity_types, 6, 6) == @types
+    assert Enum.slice(m.manages_entity_types, 7, 6) == @types
 
     for type <- @types, do: assert(m.scope_declarations[type] == {:column, "org_unit_id"})
   end

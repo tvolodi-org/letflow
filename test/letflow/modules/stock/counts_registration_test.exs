@@ -85,7 +85,8 @@ defmodule Letflow.Modules.Stock.CountsRegistrationTest do
              MES_QA_RELEASER: [:StockRead]
            }
 
-    assert Enum.slice(m.manages_entity_types, 12, 5) == [
+    # REQ-776: the commission member type of the write-off comes before the count types
+    assert Enum.slice(m.manages_entity_types, 13, 5) == [
              "count_order",
              "count_order_scope",
              "count_commission_member",
