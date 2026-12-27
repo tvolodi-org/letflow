@@ -591,6 +591,34 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(await screen.findByText('The card is saved.')).toBeInTheDocument()
   })
 
+  it('T-5357: shows the personal e-mail, the bank and the account, and writes and empties them', async () => {
+    fakeServer({
+      card: {
+        ...CARD,
+        personal_email: 'person@example.test',
+        bank_name: 'Invented Bank',
+        bank_account: 'KZ000000000000000000',
+      } as typeof CARD,
+    })
+    clientMock.patch.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('person@example.test')).toBeInTheDocument()
+    expect(screen.getByText('Invented Bank')).toBeInTheDocument()
+    expect(screen.getByText('KZ000000000000000000')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    fireEvent.change(await screen.findByLabelText('Personal e-mail'), {
+      target: { value: 'other@example.test' },
+    })
+    fireEvent.change(screen.getByLabelText('Bank account (IBAN)'), { target: { value: '' } })
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(1))
+    const body = clientMock.patch.mock.calls[0][1]
+    // the save of the card sends the whole sheet: an untouched value goes back as it was, an emptied one as ''
+    expect(body).toMatchObject({ personal_email: 'other@example.test', bank_name: 'Invented Bank', bank_account: '' })
+  })
+
   it('keeps a dismissed card read-only', async () => {
     fakeServer({ card: { ...CARD, status: 'dismissed' } })
     renderPage('/admin/hr/employees/card-1')

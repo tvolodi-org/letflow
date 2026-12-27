@@ -103,6 +103,24 @@ defmodule Letflow.Documents.FormPrintTest do
       assert {:error, {:bad_version, []}} =
                FormPrint.validate_layout(%{layout | "form_layout_version" => 2}, cat)
     end
+
+    test "T-5357: extra_names is a list of names that each have a caption in the catalog" do
+      {:ok, layout} = FormPrint.layout("hr_contract")
+      cat = FormPrint.catalog()
+      with_names = &Map.put(layout, "extra_names", &1)
+
+      assert "term_words" in layout["extra_names"]
+      assert :ok = FormPrint.validate_layout(layout, cat)
+
+      assert {:error, {:missing_catalog_key, ["extra_names", 0]}} =
+               FormPrint.validate_layout(with_names.(["no_such_name"]), cat)
+
+      assert {:error, {:bad_layout, ["extra_names", 0]}} =
+               FormPrint.validate_layout(with_names.([1]), cat)
+
+      assert {:error, {:bad_layout, ["extra_names"]}} =
+               FormPrint.validate_layout(with_names.("term_words"), cat)
+    end
   end
 
   describe "K2 catalog" do

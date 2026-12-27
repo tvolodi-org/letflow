@@ -15,7 +15,8 @@ defmodule Letflow.Documents.FormTemplate.FieldsTest do
   test "F-1 for every form the names equal the closed vocabulary minus the logo" do
     for form <- FormPrint.forms() do
       {:ok, keys} = Keys.for_form(form)
-      expected = MapSet.new(Enum.reject(keys.data ++ keys.legal, &(&1 == keys.logo)))
+      all = keys.data ++ keys.extra ++ keys.legal
+      expected = MapSet.new(Enum.reject(all, &(&1 == keys.logo)))
       listed = names(form)
       assert MapSet.new(listed) == expected, form
       assert length(listed) == length(Enum.uniq(listed)), form
@@ -25,7 +26,10 @@ defmodule Letflow.Documents.FormTemplate.FieldsTest do
   test "F-2 z2 has a company group, a table group, a total and locked legal text" do
     {:ok, %{groups: groups}} = Fields.catalog("z2")
     company = Enum.find(groups, &(&1.group == :company))
-    assert Enum.map(company.entries, & &1.name) == ["org_name", "org_bin"]
+
+    assert Enum.map(company.entries, & &1.name) ==
+             ["org_name", "org_bin"] ++ Letflow.Documents.FormTemplate.Facts.company_names()
+
     assert Enum.any?(groups, &(&1.group == :table and &1.table == 1))
     assert Enum.any?(groups, &(&1.group == :total))
     legal = Enum.find(groups, &(&1.group == :legal))
@@ -50,6 +54,18 @@ defmodule Letflow.Documents.FormTemplate.FieldsTest do
       for g <- groups, e <- g.entries do
         assert e.caption == nil or (is_binary(e.caption.ru) and is_binary(e.caption.kk))
       end
+    end
+  end
+
+  test "T-5357 every extra name has a ru and kk caption and is listed once" do
+    {:ok, %{groups: groups}} = Fields.catalog("hr_contract")
+    entries = for g <- groups, e <- g.entries, do: {e.name, e}
+
+    for name <- ~w(company_bank_account employee_personal_email term_words renewal_end_date) do
+      assert [{^name, %{caption: %{ru: ru, kk: kk}}}] =
+               Enum.filter(entries, &(elem(&1, 0) == name))
+
+      assert ru != "" and kk != ""
     end
   end
 

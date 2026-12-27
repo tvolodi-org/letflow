@@ -96,3 +96,71 @@ describe('W1 writes', () => {
     expect(writeCalls(clientMock)).toHaveLength(0)
   })
 })
+
+describe('T-5357 the requisites of a legal company', () => {
+  const FULL = rec('le-1', 'org_legal_entity', {
+    code: 'LE1',
+    name: 'Alpha LLP',
+    bin: '123456789012',
+    legal_address: 'Invented street 1',
+    bank_name: 'Invented Bank',
+    bank_account: 'KZ000000000000000000',
+    contact_email: 'office@example.test',
+  })
+
+  it('shows the stored values, sends only the changed one and sends an emptied one as empty', async () => {
+    fakeServer(clientMock, { org_legal_entity: [FULL] })
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByText('Alpha LLP'))
+    expect(screen.getByLabelText('Legal address')).toHaveValue('Invented street 1')
+    expect(screen.getByLabelText('Bank')).toHaveValue('Invented Bank')
+    expect(screen.getByLabelText('Bank account (IBAN)')).toHaveValue('KZ000000000000000000')
+    expect(screen.getByLabelText('Contact e-mail')).toHaveValue('office@example.test')
+    fireEvent.change(screen.getByLabelText('Bank'), { target: { value: '' } })
+    fireEvent.click(screen.getByTestId('org-save'))
+    await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
+    const body = writeCalls(clientMock)[0].body
+    expect(Object.keys(body).sort()).toEqual(['bank_name', 'bin', 'idempotency_key', 'name'])
+    expect(body['bank_name']).toBe('')
+  })
+
+  it('sends the filled requisites of a new company', async () => {
+    fakeServer(clientMock, { org_legal_entity: [] })
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByTestId('org-create'))
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'LE9' } })
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New LLP' } })
+    fireEvent.change(screen.getByLabelText('BIN'), { target: { value: '111111111111' } })
+    fireEvent.change(screen.getByLabelText('Contact e-mail'), { target: { value: 'new@example.test' } })
+    fireEvent.click(screen.getByTestId('org-save'))
+    await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
+    const body = writeCalls(clientMock)[0].body
+    expect(body['contact_email']).toBe('new@example.test')
+    expect(body).not.toHaveProperty('bank_name')
+  })
+
+  it('refuses an e-mail without the address shape and calls nothing', async () => {
+    fakeServer(clientMock, { org_legal_entity: [FULL] })
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByText('Alpha LLP'))
+    fireEvent.change(screen.getByLabelText('Contact e-mail'), { target: { value: 'office' } })
+    fireEvent.click(screen.getByTestId('org-save'))
+    expect(await screen.findByText('Enter the e-mail as name@example.org.')).toBeInTheDocument()
+    expect(writeCalls(clientMock)).toHaveLength(0)
+  })
+
+  it('marks the requisite the server refuses', async () => {
+    fakeServer(clientMock, { org_legal_entity: [FULL] }, () => {
+      throw Object.assign(new Error('refused'), {
+        status: 422,
+        details: { reason: 'field_invalid', field: 'bank_account' },
+      })
+    })
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByText('Alpha LLP'))
+    const account = screen.getByLabelText('Bank account (IBAN)')
+    fireEvent.change(account, { target: { value: 'KZ1' } })
+    fireEvent.click(screen.getByTestId('org-save'))
+    await waitFor(() => expect(screen.getByLabelText('Bank account (IBAN)')).toHaveAttribute('aria-invalid', 'true'))
+  })
+})
