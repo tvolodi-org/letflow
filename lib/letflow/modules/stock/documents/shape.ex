@@ -38,7 +38,9 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
   most 500, the chair not among them). The commission is optional as a whole, but when one of the
   four keys is given the order number, the order date and the chair are all required
   (`field_required`); a bad value of one of them is `field_invalid` with that key as the `field`,
-  and the same four keys on another kind are `field_not_allowed`.
+  and the same four keys on another kind are `field_not_allowed`. The member list is canonical
+  lowercase text and is SORTED, and a commission given without a list carries an empty one, so the
+  versioned content of the document holds the commission keys exactly as the view shows them.
   """
 
   alias Letflow.Modules.Stock.Documents.Kinds
@@ -95,6 +97,7 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
          :ok <- required(body, spec),
          :ok <- commission_required(body, spec),
          {:ok, header} <- header(body, spec),
+         header = commission_header(header, spec),
          :ok <- reason_other(header, spec),
          {:ok, event_time} <- event_time(body["event_time"]),
          {:ok, raw_lines} <- raw_lines(body["lines"]),
@@ -162,6 +165,21 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
 
   defp commission_required(_body, _spec), do: :ok
 
+  # REQ-776: a commission that is given without a member list carries an EMPTY list, so the
+  # versioned content of the document holds the commission keys exactly as the view shows them
+  # (the view reads the list from the rows of the child type, and a commission without members
+  # has none).
+  defp commission_header(header, %{kind: "write_off"}) do
+    if Map.has_key?(header, "commission_chair_id") and
+         not Map.has_key?(header, "commission_member_ids") do
+      Map.put(header, "commission_member_ids", [])
+    else
+      header
+    end
+  end
+
+  defp commission_header(header, _spec), do: header
+
   # -- header -------------------------------------------------------------------------------------
 
   defp header(body, spec) do
@@ -224,8 +242,8 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
 
     if is_binary(text) and byte_size(text) <= @commission_order_number_max_bytes and
          String.length(text) in 1..@commission_order_number_max,
-      do: {:cont, {:ok, Map.put(acc, "commission_order_number", text)}},
-      else: {:halt, refuse("field_invalid", %{"field" => "commission_order_number"})}
+       do: {:cont, {:ok, Map.put(acc, "commission_order_number", text)}},
+       else: {:halt, refuse("field_invalid", %{"field" => "commission_order_number"})}
   end
 
   # REQ-776: the date of that order, `YYYY-MM-DD`, year 2000..2100 (the same real-date rule the
@@ -324,9 +342,12 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
 
   defp reason_text(_other), do: :error
 
-  # REQ-776: the member list of the commission: distinct employee ids, at most 500.
+  # REQ-776: the member list of the commission: distinct employee ids, at most 500. The ids are
+  # CAST FIRST (an id is canonical lowercase text, so the same id in two cases is the same id) and
+  # the duplicates are refused on the cast ids, not on the raw text. The list is sorted, so the
+  # versioned content of the document holds the members in the order the view shows them.
   defp member_ids(value) when is_list(value) do
-    if length(value) <= @commission_max_members and length(Enum.uniq(value)) == length(value) do
+    if length(value) <= @commission_max_members do
       value
       |> Enum.reduce_while({:ok, []}, fn item, {:ok, acc} ->
         case uuid(item) do
@@ -335,8 +356,12 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
         end
       end)
       |> case do
-        {:ok, ids} -> {:ok, Enum.reverse(ids)}
-        :error -> :error
+        {:ok, ids} ->
+          ids = Enum.reverse(ids)
+          if length(Enum.uniq(ids)) == length(ids), do: {:ok, Enum.sort(ids)}, else: :error
+
+        :error ->
+          :error
       end
     else
       :error

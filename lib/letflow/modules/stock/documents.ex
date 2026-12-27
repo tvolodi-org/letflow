@@ -34,6 +34,10 @@ defmodule Letflow.Modules.Stock.Documents do
     cannot change on a draft (`Letflow.Documents.edit_draft/4` keeps it): a body with another
     `org_unit_id` is `field_invalid`; discard the draft and create a new one. Assumption, owner may
     change at GATE B.
+  * REQ-776: the commission of a write-off (form Z-6) is optional as a whole: the three header
+    values and the rows of the child type `stock_writeoff_commission_member` are written with the
+    document and a replace without the commission keys removes them. A write-off without a
+    commission carries no commission key in its view.
   * Replace and discard lock the `documents` row (`FOR UPDATE`) first, the same lock
     `Letflow.Documents` takes, so concurrent replace, discard and issue serialise; a draft re-read under
     the lock decides `document_not_draft`.
@@ -1178,9 +1182,11 @@ defmodule Letflow.Modules.Stock.Documents do
 
           spec = Kinds.get(locked.kind)
           Enum.each(locked.lines, &delete!(prefix, spec.line_type, &1.line_id, actor))
+
           Enum.each(member_rows(prefix, spec, locked.header_id), fn {id, _fv} ->
             delete!(prefix, spec.member_type, id, actor)
           end)
+
           delete!(prefix, spec.type_key, locked.header_id, actor)
           :ok
         end)
@@ -1781,6 +1787,19 @@ defmodule Letflow.Modules.Stock.Documents do
     })
     |> Map.merge(workbook_header(ext))
     |> Map.merge(member_view(prefix, spec, header_id))
+    |> drop_commission(spec, fv)
+  end
+
+  # REQ-776: a write-off without a commission carries NO commission key in its view (not even a
+  # nil one), so a write-off saved before the commission existed looks exactly as it did.
+  # The chair decides: when one of the four keys is given, the chair is required (the shape
+  # refuses the rest), so the chair is there exactly when there is a commission.
+  defp drop_commission(view, spec, fv) do
+    if Map.get(spec, :member_type) && is_nil(Map.get(fv, "commission_chair_id")) do
+      Enum.reduce(Kinds.commission_atoms(spec.kind), view, &Map.delete(&2, &1))
+    else
+      view
+    end
   end
 
   # REQ-776: the member list of the commission is not a field of the header record: it is read

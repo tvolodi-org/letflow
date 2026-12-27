@@ -13,6 +13,7 @@ defmodule Letflow.Modules.Stock.IssueWriteoffTest do
   import Ecto.Query, only: [from: 2]
 
   alias Letflow.CatalogItemsFixture, as: Cat
+  alias Letflow.OrgFixture
   alias Letflow.Repo
   alias Letflow.StockDocsFixture, as: D
   alias Letflow.StockFixture, as: S
@@ -101,7 +102,14 @@ defmodule Letflow.Modules.Stock.IssueWriteoffTest do
     }
 
     assert fields.("stock_issue") == common
-    assert fields.("stock_writeoff") == Map.put(common, "reason_code", {"enum", true})
+
+    # REQ-776: the header of the write-off gains the three optional fields of the commission.
+    assert fields.("stock_writeoff") ==
+             common
+             |> Map.put("reason_code", {"enum", true})
+             |> Map.put("commission_order_number", {"string", false})
+             |> Map.put("commission_order_date", {"date", false})
+             |> Map.put("commission_chair_id", {"string", false})
 
     line_fields = %{
       "header_id" => {"string", true},
@@ -115,6 +123,13 @@ defmodule Letflow.Modules.Stock.IssueWriteoffTest do
 
     assert fields.("stock_issue_line") == line_fields
     assert fields.("stock_writeoff_line") == line_fields
+
+    # REQ-776: the child type of the commission of a write-off.
+    assert fields.("stock_writeoff_commission_member") == %{
+             "header_id" => {"string", true},
+             "employee_id" => {"string", true},
+             "org_unit_id" => {"string", true}
+           }
   end
 
   test "R4 the pack has the two process definitions with one post task each" do
@@ -196,7 +211,13 @@ defmodule Letflow.Modules.Stock.IssueWriteoffTest do
     remaining =
       Repo.aggregate(
         from(r in Letflow.Entities.Record.Latest,
-          where: r.entity_type in ["stock_writeoff", "stock_writeoff_line"] and not r.deleted
+          where:
+            r.entity_type in [
+              "stock_writeoff",
+              "stock_writeoff_line",
+              "stock_writeoff_commission_member"
+            ] and
+              not r.deleted
         ),
         :count,
         prefix: ctx.schema
@@ -423,5 +444,130 @@ defmodule Letflow.Modules.Stock.IssueWriteoffTest do
     assert D.request(:get, "/documents", ctx.tok_b) |> P.status!(200) |> Map.fetch!("rows") == []
     assert before == {Decimal.to_string(balance(ctx)), P.counts(ctx, issue["id"])}
     assert P.get!(ctx, off["id"])["state"] == "issued"
+  end
+
+  # -- the commission of the write-off (REQ-776, criteria 3 and 4) --------------------------------
+
+  @commission_keys [
+    "commission_order_number",
+    "commission_order_date",
+    "commission_chair_id",
+    "commission_member_ids"
+  ]
+
+  # An employee of the tenant's org unit; `active: false` retires him.
+  defp employee(ctx, opts \\ []) do
+    n = System.unique_integer([:positive])
+
+    OrgFixture.create!(
+      ctx.schema,
+      "org_employee",
+      OrgFixture.values("org_employee", "CE#{n}", %{
+        "org_unit_id" => ctx.ma.unit,
+        "active" => Keyword.get(opts, :active, true)
+      })
+    ).record_id
+  end
+
+  # The commission of a write-off: the order of the head, its date, the chair and the members.
+  defp commission(chair, members),
+    do: %{
+      "commission_order_number" => "12/2026",
+      "commission_order_date" => "2026-11-04",
+      "commission_chair_id" => chair,
+      "commission_member_ids" => members
+    }
+
+  # The member ids of the commission of the document (the rows of the child type), sorted.
+  defp member_rows(ctx, doc) do
+    Repo.all(
+      from(r in Letflow.Entities.Record.Latest,
+        where:
+          r.entity_type == "stock_writeoff_commission_member" and not r.deleted and
+            fragment("?->>'header_id' = ?", r.field_values, ^doc["header_id"]),
+        select: fragment("?->>'employee_id'", r.field_values)
+      ),
+      prefix: ctx.schema
+    )
+    |> Enum.sort()
+  end
+
+  test "D4 the commission of a write-off: save, replace and view", ctx do
+    chair = employee(ctx)
+    member_a = employee(ctx)
+    member_b = employee(ctx)
+
+    doc = P.save!(ctx, writeoff(ctx, "1", commission(chair, [member_b, member_a])))
+
+    # the view carries the four keys, the member ids sorted
+    assert doc["commission_order_number"] == "12/2026"
+    assert doc["commission_order_date"] == "2026-11-04"
+    assert doc["commission_chair_id"] == chair
+    assert doc["commission_member_ids"] == Enum.sort([member_a, member_b])
+
+    # one row per member
+    assert member_rows(ctx, doc) == Enum.sort([member_a, member_b])
+
+    # a whole-document replace without the commission keys removes the rows and the three values
+    replaced =
+      D.request(:put, "/documents/#{doc["id"]}", ctx.tok_a, writeoff(ctx, "1")) |> P.status!(200)
+
+    for key <- @commission_keys do
+      refute Map.has_key?(replaced, key), key
+    end
+
+    assert member_rows(ctx, replaced) == []
+
+    # a write-off without a commission is unchanged: it carries no commission key at all
+    plain = P.save!(ctx, writeoff(ctx, "1"))
+
+    for key <- @commission_keys do
+      refute Map.has_key?(plain, key), key
+    end
+
+    assert plain["kind"] == "write_off" and plain["reason_code"] == "damaged"
+  end
+
+  test "D5 the issue checks the commission of the write-off", ctx do
+    chair = employee(ctx)
+    member = employee(ctx)
+    inactive_chair = employee(ctx, active: false)
+    inactive_member = employee(ctx, active: false)
+
+    # an inactive chair: the refusal names the key, and nothing is issued
+    doc = P.save!(ctx, writeoff(ctx, "1", commission(inactive_chair, [member])))
+    body = D.request(:post, "/documents/#{doc["id"]}/issue", ctx.tok_a) |> P.status!(422)
+    assert body["reason"] == "employee_not_active"
+    assert body["field"] == "commission_chair_id"
+
+    read = P.get!(ctx, doc["id"])
+    assert read["state"] == "draft" and read["number"] == nil
+
+    # an inactive member: the refusal names the key of the list
+    other = P.save!(ctx, writeoff(ctx, "1", commission(chair, [inactive_member])))
+    body = D.request(:post, "/documents/#{other["id"]}/issue", ctx.tok_a) |> P.status!(422)
+    assert body["reason"] == "employee_not_active"
+    assert body["field"] == "commission_member_ids"
+
+    read = P.get!(ctx, other["id"])
+    assert read["state"] == "draft" and read["number"] == nil
+
+    # a commission of active employees issues, and the issued content holds the commission keys
+    # exactly as the view shows them
+    issued = P.issue!(ctx, writeoff(ctx, "1", commission(chair, [member])))
+    assert issued["state"] == "issued"
+    assert issued["commission_order_number"] == "12/2026"
+    assert issued["commission_order_date"] == "2026-11-04"
+    assert issued["commission_chair_id"] == chair
+    assert issued["commission_member_ids"] == [member]
+
+    %{content: content} =
+      Letflow.Modules.Stock.Documents.Posting.issued(ctx.schema, issued["id"])
+
+    header = content["header"]
+    assert header["commission_order_number"] == issued["commission_order_number"]
+    assert header["commission_order_date"] == issued["commission_order_date"]
+    assert header["commission_chair_id"] == issued["commission_chair_id"]
+    assert header["commission_member_ids"] == issued["commission_member_ids"]
   end
 end

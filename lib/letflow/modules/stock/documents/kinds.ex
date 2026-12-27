@@ -357,6 +357,15 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
          |> Map.new(&{&1, String.to_atom(&1)})
 
   @doc """
+  REQ-776: the atom keys of the commission of a kind, as the view of
+  `Letflow.Modules.Stock.Documents` names them (the view of a write-off without a commission
+  carries none of them). `[]` for every kind but the write-off.
+  """
+  @spec commission_atoms(term()) :: [atom()]
+  def commission_atoms("write_off"), do: Enum.map(@commission_keys, &Map.fetch!(@atoms, &1))
+  def commission_atoms(_kind), do: []
+
+  @doc """
   The view (atom-key) map of a header field map `fv` (string keys): the keys of `spec.header_keys`
   that are not part of the common view keys, in the view of `Letflow.Modules.Stock.Documents`.
   The atoms come from the closed table above, never from input.

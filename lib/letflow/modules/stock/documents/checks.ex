@@ -126,7 +126,8 @@ defmodule Letflow.Modules.Stock.Documents.Checks do
   # its members are employees and must be active at issue. A failure names the key of the
   # commission it is about. A document without a commission passes.
   defp commission(prefix, view) do
-    with :ok <- commission_employee(prefix, Map.get(view, :commission_chair_id), "commission_chair_id") do
+    with :ok <-
+           commission_employee(prefix, Map.get(view, :commission_chair_id), "commission_chair_id") do
       commission_members(prefix, Map.get(view, :commission_member_ids))
     end
   end
