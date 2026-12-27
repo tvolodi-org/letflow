@@ -33,12 +33,12 @@ values belong in this file or in any evidence field.
   power inside a customer tenant; `TENANT_ADMIN` is the tenant's owner role).
 - `lib/letflow/design/req447-infra-realm-mapping.md`, sections 1 and 3b (every new realm must
   issue `TENANT_ADMIN`).
-- The current provisioner template is `priv/keycloak/provisioner/v3/tenant-realm.json` (v2 plus the `letflow-mobile` client, T-2207); its README lists the mobile client and the PWA substitutions, and `../v2/README.md` the exact callbacks and the three tenant substitutions. v2 is frozen.
-- The historical tenant realm template, version 1: `priv/keycloak/provisioner/v1/tenant-realm.json` (README beside it; drift test `test/letflow/keycloak_tenant_realm_template_test.exs`). It is retained as a historical reference; new provisioning uses v3.
+- The current provisioner template is `priv/keycloak/provisioner/v4/tenant-realm.json` (v3 plus the four plant roles, REQ-936); v3 (`priv/keycloak/provisioner/v3/tenant-realm.json`, v2 plus the `letflow-mobile` client, T-2207) is its predecessor; the README of v3 lists the mobile client and the PWA substitutions, and `../v2/README.md` the exact callbacks and the three tenant substitutions. v2 is frozen.
+- The historical tenant realm template, version 1: `priv/keycloak/provisioner/v1/tenant-realm.json` (README beside it; drift test `test/letflow/keycloak_tenant_realm_template_test.exs`). It is retained as a historical reference; new provisioning uses v4.
 
 ## Realm roles a tenant realm must carry
 
-The IdP claim sync (`Letflow.Oidc.ClaimMapping`, then `Authorization.roles_from_strings/1`) turns the realm role names in the token into the closed set of nine built-in roles (`@roles` in `lib/letflow/api/authorization.ex`) and resolves each to the group that binds it. A name the realm does not issue can never reach a user, so the template must carry each role below. Per role:
+The IdP claim sync (`Letflow.Oidc.ClaimMapping`, then `Authorization.roles_from_strings/1`) turns the realm role names in the token into the closed set of thirteen built-in roles (`@roles` in `lib/letflow/api/authorization.ex`) and resolves each to the group that binds it. A name the realm does not issue can never reach a user, so the template must carry each role below. Per role:
 
 | Role | In a realm cloned from the template | Note |
 |------|-------------------------------------|------|
@@ -51,8 +51,14 @@ The IdP claim sync (`Letflow.Oidc.ClaimMapping`, then `Authorization.roles_from_
 | `TASK_WORKER` | required | |
 | `TENANT_ADMIN` | required | plain realm role, see the Realm checklist |
 | `TENANT_AUDITOR` | required | read-only |
+| `MES_OPERATOR` | required | plant operator on the shop floor ("operator"); holds no core permission (`docs/roles.md`) |
+| `MES_SHIFT_LEAD` | required | shift lead; holds no core permission (`docs/roles.md`) |
+| `MES_QC_ANALYST` | required | quality control analyst ("QC analyst"); holds no core permission (`docs/roles.md`) |
+| `MES_QA_RELEASER` | required | decides the release of a lot ("QA releaser"); holds no core permission (`docs/roles.md`) |
 
-Check: `python3 -I scripts/check_realm_roles.py [realm.json ...]` fails when any of the nine is missing; without a path it checks `priv/keycloak/realms/bpm-default.json` and the `docs/runbooks/demo-realm/*.json` fixtures, and `test/scripts/check_realm_roles_test.exs` runs it in CI and pins this list against `Authorization.roles/0`. These are docs and repo fixtures; the live demo realm is not touched and nothing is promoted.
+A realm that already exists is not changed by a template. For such a realm infra creates the four realm roles (and their groups) by hand, or binds a group to a role by hand with `POST /roles`. For tenants that already exist, `Letflow.Identity.RoleBackfill.run/0` seeds the four platform role bindings (idempotent). This is the procedure; nothing is run by this page.
+
+Check: `python3 -I scripts/check_realm_roles.py [realm.json ...]` fails when any of the thirteen is missing; without a path it checks `priv/keycloak/realms/bpm-default.json` and the `docs/runbooks/demo-realm/*.json` fixtures, and `test/scripts/check_realm_roles_test.exs` runs it in CI and pins this list against `Authorization.roles/0`. These are docs and repo fixtures; the live demo realm is not touched and nothing is promoted.
 
 ## Ordered steps
 
@@ -62,7 +68,7 @@ single list, compared trimmed and case-insensitively. Tenant creation and the pr
 refuse these slugs; both the provisioner and `POST /api/v1/onboarding` also refuse them as the
 first hostname label before any write (422 on `hostname`). Existing rows are not rewritten.
 
-1. **R1 Create the realm.** Use `priv/keycloak/provisioner/v3/tenant-realm.json`, filling
+1. **R1 Create the realm.** Use `priv/keycloak/provisioner/v4/tenant-realm.json`, filling
    its placeholders (the three tenant ones, plus `__PWA_URI__` and `__PWA_ORIGIN__` for the `letflow-mobile`
    client the template now creates; `RealmRequest.build/5`, `:pwa_uri`) and the SMTP/first-administrator configuration described in its README.
    Do not clone the development seed `priv/keycloak/realms/bpm-default.json` with its demo users
