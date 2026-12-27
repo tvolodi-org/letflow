@@ -321,6 +321,7 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
               data={[...OFFICIAL_TEMPLATE_FORMS]}
               isLoading={list.isLoading}
               getRowId={(f) => f.id}
+              rowProps={(f) => ({ 'data-testid': `official-form-row-${f.id}` })}
               selectedId={sel.selectedId}
               onRowClick={(f) => sel.select(f.id)}
               emptyMessage={t('officialForms.pick')}

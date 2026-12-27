@@ -811,7 +811,7 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
       assert body["form"] == "z1"
       assert Enum.any?(body["groups"], &(&1["group"] == "legal"))
       entry = hd(hd(body["groups"])["entries"])
-      assert Map.keys(entry) |> Enum.sort() == ["caption", "name", "placeholder", "required"]
+      assert Map.keys(entry) |> Enum.sort() == ["caption", "localized", "name", "placeholder"]
     end
 
     test "F-R3 an unknown form answers 422 and echoes nothing", %{fx: fx} do

@@ -385,7 +385,10 @@ defmodule Letflow.Modules.MesCore.Router do
              format,
              tenant: prefix!(conn),
              actor_id: actor_id(conn),
-             localize: &FormBatchReport.data(report, String.to_existing_atom(&1))
+             localize: fn code ->
+               {:ok, other} = print_lang(code)
+               FormBatchReport.data(report, other)
+             end
            ) do
         {:ok, bin, marks} ->
           send_print(conn, bin, format, report, marks)
