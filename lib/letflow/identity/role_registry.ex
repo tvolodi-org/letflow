@@ -298,9 +298,56 @@ defmodule Letflow.Identity.RoleRegistry do
   def seed_default_platform_role_groups_report(opts) do
     prefix = Keyword.fetch!(opts, :prefix)
 
-    with :ok <- check_guarded_names_free(prefix) do
-      seed_names(seedable_role_names(prefix), opts)
+    names = seedable_role_names(prefix)
+
+    with :ok <- check_guarded_names_free(names, prefix) do
+      seed_names(names, opts)
     end
+  end
+
+  @doc """
+  REQ-967 criterion 1: binds the NAMED platform roles `names` in the tenant schema
+  `opts[:prefix]` and nothing else (the seed above binds every seedable name, which is the
+  onboarding's job). Same rules per name as the seed: the group is the one named after the role,
+  an existing `:platform_role` binding is never moved (GH 2524), a second call changes no row,
+  and a binding over a group with members is audited as `role_binding.created` with
+  `opts[:audit_context]`. The tenant is the prefix and nothing else (INV-1).
+
+  Refused before any write: a name that is not a literal of
+  `Letflow.Api.Authorization.roles/0` (a tenant-defined role included,
+  `:name_not_a_recognized_platform_role`); `PLATFORM_ADMIN` outside the platform tenant; a name
+  held by a `:process_routing_role` row (`{:role_name_taken_by_routing_role, name}`).
+
+  Writes no membership marker: `Letflow.Identity.RoleBackfill.bind_roles/2` is the backfill,
+  which calls this and re-opens the role-claim sync of the tenant's users.
+  """
+  @spec bind_platform_roles(
+          names :: [String.t()],
+          opts :: [prefix: String.t(), audit_context: AuditContext.t()]
+        ) ::
+          {:ok, %{roles: [TenantRole.t()], skipped_enforced: [String.t()]}} | {:error, term()}
+  def bind_platform_roles(names, opts) when is_list(names) do
+    prefix = Keyword.fetch!(opts, :prefix)
+    names = Enum.uniq(names)
+
+    with :ok <- validate_named_platform_roles(names, prefix),
+         :ok <- check_guarded_names_free(names, prefix) do
+      seed_names(names, opts)
+    end
+  end
+
+  # Stricter than validate_platform_role_name/3: a tenant-defined role is not a platform role.
+  defp validate_named_platform_roles(names, prefix) do
+    Enum.reduce_while(names, :ok, fn name, :ok ->
+      with true <- name in platform_role_names(),
+           :ok <-
+             reject_platform_admin_outside_platform_tenant(:platform_role, name, prefix: prefix) do
+        {:cont, :ok}
+      else
+        false -> {:halt, {:error, :name_not_a_recognized_platform_role}}
+        {:error, _reason} = error -> {:halt, error}
+      end
+    end)
   end
 
   @doc """
@@ -324,11 +371,9 @@ defmodule Letflow.Identity.RoleRegistry do
   # every seedable name: the seed no longer moves a binding, so converting a
   # `:process_routing_role` row with a built-in name to `:platform_role` would hand the
   # group someone chose for it that built-in role. The seed refuses instead.
-  @spec check_guarded_names_free(String.t()) ::
+  @spec check_guarded_names_free([String.t()], String.t()) ::
           :ok | {:error, {:role_name_taken_by_routing_role, String.t()}}
-  defp check_guarded_names_free(prefix) do
-    names = seedable_role_names(prefix)
-
+  defp check_guarded_names_free(names, prefix) do
     case Repo.all(
            from(t in TenantRole,
              where: t.name in ^names and t.kind == :process_routing_role,
