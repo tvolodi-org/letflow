@@ -366,7 +366,7 @@ export function HrLeaveTab({
                 </dl>
                 <h4 className="lf-card__title">{t('hr.leave.accrual.title')}</h4>
                 <DataTable
-                  data={balance.data.accrual}
+                  data={balance.data.accrual ?? []}
                   getRowId={(row: LeaveAccrualLine) => row.date}
                   emptyMessage={t('hr.leave.accrual.empty')}
                   tableProps={{ 'data-testid': 'hr-leave-accrual' }}

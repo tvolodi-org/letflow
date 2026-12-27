@@ -126,6 +126,17 @@ describe('the balance of the card', () => {
     expect(screen.getByText('No full month of service yet, so there is no accrual line.')).toBeInTheDocument()
   })
 
+  it('an answer without the accrual key shows the empty accrual and does not break the card', async () => {
+    // A copy of the answer of a server that does not know the query `accrual=months` carries no
+    // accrual key at all: the tab shows the empty accrual instead of dying on it.
+    clientMock.get.mockResolvedValue({ ...BALANCE, accrual: undefined })
+    wrap(<HrLeaveTab cardId="card-1" working />)
+    expect(await screen.findByTestId('hr-leave-recalculated')).toHaveTextContent('1.00')
+    expect(screen.getByTestId('hr-leave-earned')).toHaveTextContent('4.50')
+    expect(within(screen.getByTestId('hr-leave-accrual')).queryAllByTestId('datatable-row')).toHaveLength(0)
+    expect(screen.getByText('No full month of service yet, so there is no accrual line.')).toBeInTheDocument()
+  })
+
   it('a failed read shows the load error with the retry', async () => {
     clientMock.get.mockRejectedValue({ status: 500 })
     wrap(<HrLeaveTab cardId="card-1" working />)

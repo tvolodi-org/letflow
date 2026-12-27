@@ -64,8 +64,11 @@ export interface LeaveBalance {
   earned: string | null
   /** The earned days plus the sum of the recorded movements. */
   recalculated_balance: string
-  /** One line per full month of employment (the read asks for them with `accrual=months`). */
-  accrual: LeaveAccrualLine[]
+  /**
+   * One line per full month of employment (the read asks for them with `accrual=months`). The key is
+   * absent when the server does not know the query: the tab then shows no line instead of dying on it.
+   */
+  accrual?: LeaveAccrualLine[]
 }
 
 export const hrLeaveApi = {
