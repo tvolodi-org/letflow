@@ -632,4 +632,60 @@ defmodule Letflow.Modules.Hr.SignersTest do
     assert Enum.find(listed, &(&1["record_id"] == id))["name"] == "Invented Director"
     assert audit_lines(ctx) == []
   end
+
+  test "C-8: a change of one field names that field alone", ctx do
+    period = json(as_officer(ctx, :post, "/signers", signer(ctx)))
+    id = period["record_id"]
+
+    # only the title changes: the line names the title and nothing else
+    conn =
+      as_officer(
+        ctx,
+        :patch,
+        "/signers/#{id}",
+        %{"name" => "Invented Director", "title" => "Chief Director", "valid_to" => ""}
+      )
+
+    assert conn.status == 200, conn.resp_body
+    assert json(conn)["title"] == "Chief Director"
+
+    assert [line] = audit_lines(ctx)
+    assert line.after_state == %{"fields" => ["title"]}
+  end
+
+  test "C-9: an empty end opens the period again, and an order in the state executed does not block",
+       ctx do
+    period = json(as_officer(ctx, :post, "/signers", signer(ctx)))
+    id = period["record_id"]
+
+    kept = %{"name" => "Invented Director", "title" => "Director"}
+
+    # the period is closed at a date
+    conn =
+      as_officer(ctx, :patch, "/signers/#{id}", Map.put(kept, "valid_to", "2026-12-31"))
+
+    assert conn.status == 200, conn.resp_body
+    assert json(conn)["valid_to"] == "2026-12-31"
+
+    # an empty end opens it again: the period carries no end at all
+    conn = as_officer(ctx, :patch, "/signers/#{id}", Map.put(kept, "valid_to", ""))
+
+    assert conn.status == 200, conn.resp_body
+    refute Map.has_key?(json(conn), "valid_to")
+
+    listed = json(as_officer(ctx, :get, "/signers"))["items"]
+    refute Map.has_key?(Enum.find(listed, &(&1["record_id"] == id)), "valid_to")
+
+    # an order in the state executed does NOT block: it has no number yet and it is on its way to
+    # the approval, so a close that would change its signer is answered 200
+    card = card_of_company!(ctx.a.schema_name, ctx.company["record_id"])
+    order = order!(ctx, card, "2026-03-10")
+    state!(ctx, order, "executed")
+
+    conn =
+      as_officer(ctx, :patch, "/signers/#{id}", Map.put(kept, "valid_to", "2026-02-01"))
+
+    assert conn.status == 200, conn.resp_body
+    assert json(conn)["valid_to"] == "2026-02-01"
+  end
 end
