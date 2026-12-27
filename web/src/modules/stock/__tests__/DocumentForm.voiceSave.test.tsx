@@ -32,6 +32,7 @@ describe('the voice save command in the form', () => {
     renderStock(`${LIST}/d1`, withPost)
     fireEvent.click(await screen.findByRole('button', { name: stockMessages.ru['stock.doc.action.edit'] }))
     await screen.findByTestId('document-form')
+    fireEvent.click(await screen.findByTestId('voice-options'))
     fireEvent.change(await screen.findByTestId('voice-typed'), { target: { value: 'сохрани' } })
     fireEvent.click(screen.getByTestId('voice-typed-send')); await act(async () => {})
     expect(clientMock.put).toHaveBeenCalledTimes(1)
