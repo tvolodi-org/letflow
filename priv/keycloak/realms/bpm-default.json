@@ -17,7 +17,11 @@
       { "name": "CANDIDATE" },
       { "name": "TENANT_ADMIN" },
       { "name": "TENANT_AUDITOR" },
-      { "name": "STOREKEEPER" }
+      { "name": "STOREKEEPER" },
+      { "name": "MES_OPERATOR" },
+      { "name": "MES_SHIFT_LEAD" },
+      { "name": "MES_QC_ANALYST" },
+      { "name": "MES_QA_RELEASER" }
     ]
   },
   "clients": [

@@ -2,12 +2,16 @@
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: locations@0.5.0
-# roles: 9
+# roles: 13
 # permissions: 1
-# rows: 9
+# rows: 13
 # columns: role permission allowed owner via
 AGENT_RUNNER LocationsWrite false module:locations -
 CANDIDATE LocationsWrite false module:locations -
+MES_OPERATOR LocationsWrite false module:locations -
+MES_QA_RELEASER LocationsWrite false module:locations -
+MES_QC_ANALYST LocationsWrite false module:locations -
+MES_SHIFT_LEAD LocationsWrite false module:locations -
 PLATFORM_ADMIN LocationsWrite true module:locations core
 PROCESS_DESIGNER LocationsWrite false module:locations -
 PROCESS_OPERATOR LocationsWrite false module:locations -

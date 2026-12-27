@@ -2,14 +2,22 @@
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: codes@0.7.0
-# roles: 9
+# roles: 13
 # permissions: 2
-# rows: 18
+# rows: 26
 # columns: role permission allowed owner via
 AGENT_RUNNER CodesRead false module:codes -
 AGENT_RUNNER CodesWrite false module:codes -
 CANDIDATE CodesRead false module:codes -
 CANDIDATE CodesWrite false module:codes -
+MES_OPERATOR CodesRead false module:codes -
+MES_OPERATOR CodesWrite false module:codes -
+MES_QA_RELEASER CodesRead false module:codes -
+MES_QA_RELEASER CodesWrite false module:codes -
+MES_QC_ANALYST CodesRead false module:codes -
+MES_QC_ANALYST CodesWrite false module:codes -
+MES_SHIFT_LEAD CodesRead false module:codes -
+MES_SHIFT_LEAD CodesWrite false module:codes -
 PLATFORM_ADMIN CodesRead true module:codes core
 PLATFORM_ADMIN CodesWrite true module:codes core
 PROCESS_DESIGNER CodesRead false module:codes -
