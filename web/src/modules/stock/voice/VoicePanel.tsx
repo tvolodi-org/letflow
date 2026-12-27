@@ -1,5 +1,5 @@
 /** T-3669/T-3670: recording, typed phrase, "I heard" and the fill of the form from the draft (never saves). */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { AlertTriangle, Check, Loader2, Mic, MicOff } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -48,6 +48,9 @@ export function VoicePanel({ kind, form, onForm, catalog, onSave, saveFirst, onP
   const [post, setPost] = useState<{ audio: Blob | null; practice?: string } | null>(null)
   const lastAudio = useRef<Blob | null>(null)
   const [phrase, setPhrase] = useState('')
+  /** REQ-947: the options block is closed whenever the form opens or the kind changes; never stored. */
+  const [open, setOpen] = useState(false)
+  const optionsId = useId()
   const [missing, setMissing] = useState<VoicePlace[]>([])
   /** T-3630: the lines the phrases added in this panel, as the person heard them. */
   const [lines, setLines] = useState<string[]>([])
@@ -65,7 +68,7 @@ export function VoicePanel({ kind, form, onForm, catalog, onSave, saveFirst, onP
   }, [clearTimers])
   const reset = useCallback(() => { dispose(); setStatus('ready'); setMessage(null); setSlow(false); setOutcome(null); setLevel(0) }, [dispose])
   useEffect(() => {
-    reset()
+    reset(); setOpen(false)
     const mine = seq.current
     void queryMicPermission().then((p) => { if (seq.current === mine && p === 'denied') setStatus('blocked') })
     return dispose
@@ -193,9 +196,11 @@ export function VoicePanel({ kind, form, onForm, catalog, onSave, saveFirst, onP
           : <span className="lf-voice-panel__big" onPointerDown={hold ? press : undefined} onPointerUp={hold ? release : undefined}
             onPointerCancel={hold ? lost : undefined} onPointerLeave={hold ? lost : undefined}
             onKeyDown={hold ? (e) => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) press() } : undefined}
-            onKeyUp={hold ? (e) => { if (e.key === 'Enter' || e.key === ' ') release() } : undefined}><Button variant="primary" size="lg" disabled={busy && !(hold && status === 'listening')} onClick={hold ? undefined : () => void speak()} data-testid="voice-speak">{t(hold && status !== 'blocked' ? 'holdToSpeak' : status === 'blocked' ? 'tryAgain' : 'speak')}</Button></span>}
+            onKeyUp={hold ? (e) => { if (e.key === 'Enter' || e.key === ' ') release() } : undefined}><Button variant="secondary" disabled={busy && !(hold && status === 'listening')} onClick={hold ? undefined : () => void speak()} data-testid="voice-speak">{t(hold && status !== 'blocked' ? 'holdToSpeak' : status === 'blocked' ? 'tryAgain' : 'speak')}</Button></span>}
+        <Button variant="secondary" aria-expanded={open} aria-controls={optionsId} onClick={() => setOpen((o) => !o)} data-testid="voice-options">{t('options')}</Button>
         {busy && <Button variant="secondary" onClick={reset} data-testid="voice-cancel">{t('cancel')}</Button>}
       </div>
+      {open && <div id={optionsId} className="lf-voice-panel__options" data-testid="voice-options-block">
       <div role="group" aria-label={t('lang')} className="lf-voice-panel__langs">
         {(['ru', 'kk'] as const).map((l) => <Button key={l} variant="secondary" pressed={lang === l} disabled={busy} onClick={() => {
           setLang(l); try { localStorage.setItem(LANG_KEY, l) } catch { /* preference only */ }
@@ -204,13 +209,18 @@ export function VoicePanel({ kind, form, onForm, catalog, onSave, saveFirst, onP
       <div role="group" aria-label={t('mode')} className="lf-voice-panel__langs">
         {(['toggle', 'hold'] as VoiceMode[]).map((m) => <Button key={m} variant="secondary" pressed={settings.mode === m} disabled={busy} onClick={() => pick({ mode: m })} data-testid={`voice-mode-${m}`}>{t(`mode.${m}`)}</Button>)}
       </div>
-      {!hold && <div role="group" aria-label={t('pause')} className="lf-voice-panel__langs">
+      {!hold && <div className="lf-voice-panel__setting"><span className="lf-label" aria-hidden="true">{t('pause')}</span><div role="group" aria-label={t('pause')} className="lf-voice-panel__langs">
         {PAUSES_MS.map((ms) => <Button key={ms} variant="secondary" pressed={settings.pauseMs === ms} disabled={busy} onClick={() => pick({ pauseMs: ms })} data-testid={`voice-pause-${ms}`}>{`${ms / 1000} ${t('sec')}`}</Button>)}
-      </div>}
-      {saveFirst && <div role="group" aria-label={intl.formatMessage({ id: 'stock.voice.post.window' })} className="lf-voice-panel__langs">
+      </div></div>}
+      {saveFirst && <div className="lf-voice-panel__setting"><span className="lf-label" aria-hidden="true">{t('post.window')}</span><div role="group" aria-label={t('post.window')} className="lf-voice-panel__langs">
         {WINDOWS_MS.map((ms) => <Button key={ms} variant="secondary" pressed={settings.windowMs === ms} disabled={busy} onClick={() => pick({ windowMs: ms })} data-testid={`voice-window-${ms}`}>{`${ms / 1000} ${t('sec')}`}</Button>)}
-      </div>}
+      </div></div>}
       {saveFirst && <Button variant="secondary" disabled={busy} onClick={() => setPost({ audio: null, practice: POST_PRACTICE[lang] })} data-testid="voice-train-post">{t('post.train')}</Button>}
+      <Field label={t('typed')}><input type="text" value={phrase} onChange={(e) => setPhrase(e.target.value)} data-testid="voice-typed" /></Field>
+      <Button variant="secondary" disabled={busy || !phrase.trim()} onClick={sendText} data-testid="voice-typed-send">{t('typed.send')}</Button>
+      <p className="lf-hint" data-testid="voice-hint">{t('hint')} <q>{VOICE_EXAMPLES[lang][kind === 'count' ? 'quick_count' : kind] ?? VOICE_EXAMPLES[lang]['receipt']}</q> {t('hint.fills')}</p>
+      {(intl.locale !== 'ru' || lang === 'kk') && <p className="lf-hint" data-testid="voice-kk-draft">{t('draft')}</p>}
+      </div>}
       {post && <PostVoiceDialog lang={lang} audio={post.audio} practice={post.practice} saveFirst={saveFirst ?? (() => Promise.resolve(null))} pauseMs={settings.pauseMs} windowMs={settings.windowMs} onClose={(done) => { const real = post.practice === undefined; setPost(null); if (real) onPostClosed?.(done) }} />}
       {outcomeText && <p data-testid="voice-outcome">{outcomeText}</p>}
       {placeText && <p data-testid="voice-place-by-hand">{placeText}</p>}
@@ -221,11 +231,7 @@ export function VoicePanel({ kind, form, onForm, catalog, onSave, saveFirst, onP
         </div>
       )}
       {lines.length > 0 && <ul data-testid="voice-lines" aria-label={t('lines')}>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
-      <Field label={t('typed')}><input type="text" value={phrase} onChange={(e) => setPhrase(e.target.value)} data-testid="voice-typed" /></Field>
-      <Button variant="secondary" disabled={busy || !phrase.trim()} onClick={sendText} data-testid="voice-typed-send">{t('typed.send')}</Button>
-      <p data-testid="voice-heard"><strong>{t('heard')}:</strong> {heard || t('heard.none')}</p>
-      <p className="lf-hint" data-testid="voice-hint">{t('hint')} <q>{VOICE_EXAMPLES[lang][kind === 'count' ? 'quick_count' : kind] ?? VOICE_EXAMPLES[lang]['receipt']}</q> {t('hint.fills')}</p>
-      {(intl.locale !== 'ru' || lang === 'kk') && <p className="lf-hint" data-testid="voice-kk-draft">{t('draft')}</p>}
+      {(heard || open) && <p data-testid="voice-heard"><strong>{t('heard')}:</strong> {heard || t('heard.none')}</p>}
     </section>
   )
 }
