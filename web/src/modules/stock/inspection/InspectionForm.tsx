@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button'
 import { FetchError } from '@/components/ui/FetchError'
 import { Field } from '@/components/ui/Field'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
+import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { DocBar, DocCard, DocEdit, DocFields } from '@/components/ui/doc/DocLayout'
@@ -27,6 +28,7 @@ import { STOCK_INSPECT } from '../stockPermissions'
 import { documentsApi, type StockDocument } from '../documents/documents.api'
 import { documentErrorMessageId } from '../documents/documentsModel'
 import { DOCUMENTS_PATH } from '../documents/DocumentList'
+import { classifyError, type RendererState } from '@/utils/classifyError'
 import { inspectionsApi } from './inspection.api'
 import {
   buildInspectionBody,
@@ -70,6 +72,16 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
     retry: false,
   })
   const lines = useMemo(() => inspectionLines(receipt.data, form.damaged), [receipt.data, form.damaged])
+  /** The state of the read of the chosen receipt (the shared boundary draws it). No receipt chosen yet: the
+   *  read has not started, so the lines card is empty and not loading. */
+  const receiptState: RendererState =
+    form.receiptId === ''
+      ? 'success'
+      : receipt.isPending
+        ? 'loading'
+        : receipt.isError
+          ? classifyError(receipt.error)
+          : 'success'
   const itemIds = useMemo(() => (receipt.data?.lines ?? []).map((l) => l.catalog_item_id), [receipt.data])
   const name = useNames([{ catalog_item: itemIds }])
   const receiptOptions = useMemo(
@@ -178,11 +190,11 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
         </DocFields>
       </DocCard>
       <DocCard area="lines" title={t('stock.doc.inspection.lines')} count={lines.length}>
-        {receipt.isError ? (
-          <FetchError onRetry={() => void receipt.refetch()} />
-        ) : receipt.isPending ? (
-          <Skeleton width="60%" />
-        ) : lines.length === 0 ? (
+        {/* REQ-949: the lines of the receipt are a table, and the shared boundary draws the state of the read
+            (the skeleton of the table while it loads, the load error with its Retry). The picker of the
+            receipt is a control and draws its own state (the Skeleton and the FetchError of criterion 9). */}
+        <QueryStateBoundary state={receiptState} onRetry={() => void receipt.refetch()}>
+          {form.receiptId === '' ? null : lines.length === 0 ? (
           <p role="status">{t('stock.doc.error.lines_incomplete')}</p>
         ) : (
           <div className="lf-inspection-lines">
@@ -221,6 +233,7 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
             </DocLinesTable>
           </div>
         )}
+        </QueryStateBoundary>
       </DocCard>
     </>
   )
