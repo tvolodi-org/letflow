@@ -633,3 +633,71 @@ The kk column is a machine draft until the native check. Sources: `web/src/pages
 | `onboarding.realmIdLabel` | Realm ID | ID области | Аймақ ID-і |
 | `onboarding.openWorkspace` | Open {slug} workspace | Открыть рабочее место {slug} | {slug} жұмыс орнын ашу |
 | `onboarding.backToAdmin` | Back to Admin | Назад к администрированию | Әкімшілікке оралу |
+
+## Kazakh machine drafts added by T-5203 (Edit tenant, Platform dashboard, Event retention, Platform migrations, Health, Metrics; GUI audit F31)
+
+The kk column is a machine draft until the native check. Sources: `web/src/pages/admin/platformScreensMessages.ts`, `web/src/pages/admin/HealthDashboardPage.tsx`, `web/src/pages/admin/MetricsPage.tsx`.
+
+| Key | English | Russian | Kazakh |
+|---|---|---|---|
+| `edit_tenant.title` | Edit Tenant | Изменение организации | Ұйымды өзгерту |
+| `edit_tenant.back` | ← Back to tenants | ← К списку организаций | ← Ұйымдар тізіміне |
+| `edit_tenant.invalidSlug` | Invalid tenant slug. | Некорректный слаг организации. | Ұйымның слагы жарамсыз. |
+| `edit_tenant.slug` | Slug | Слаг | Слаг |
+| `edit_tenant.status` | Status | Статус | Күйі |
+| `edit_tenant.active` | active | активна | белсенді |
+| `edit_tenant.inactive` | inactive | неактивна | белсенсіз |
+| `edit_tenant.deactivate` | Deactivate | Деактивировать | Белсенсіздендіру |
+| `edit_tenant.reactivate` | Reactivate | Активировать снова | Қайта белсендендіру |
+| `edit_tenant.deactivateTitle` | Deactivate tenant? | Деактивировать организацию? | Ұйым белсенсіздендірілсін бе? |
+| `edit_tenant.reactivateTitle` | Reactivate tenant? | Активировать организацию снова? | Ұйым қайта белсендендірілсін бе? |
+| `edit_tenant.idpRealm` | IDP Realm ID | ID realm IDP | IDP аймағының ID-і |
+| `edit_tenant.displayName` | Display name | Название | Атауы |
+| `edit_tenant.hostname` | Hostname | Имя хоста | Хост аты |
+| `edit_tenant.redirectUris` | Redirect URIs | URI перенаправления | Қайта бағыттау URI-лері |
+| `edit_tenant.remove` | Remove | Убрать | Алып тастау |
+| `edit_tenant.addUri` | + Add URI | + Добавить URI | + URI қосу |
+| `edit_tenant.saving` | Saving… | Сохранение… | Сақталуда… |
+| `edit_tenant.saved` | Saved | Сохранено | Сақталды |
+| `edit_tenant.noChanges` | No changes to save. | Нет изменений для сохранения. | Сақтайтын өзгерістер жоқ. |
+| `edit_tenant.deactivated` | Tenant deactivated | Организация деактивирована | Ұйым белсенсіздендірілді |
+| `edit_tenant.reactivated` | Tenant reactivated | Организация активирована снова | Ұйым қайта белсендендірілді |
+| `dashboard.title` | Platform Overview | Обзор платформы | Платформаға шолу |
+| `dashboard.tenants` | Tenants | Организации | Ұйымдар |
+| `dashboard.linksTitle` | Platform Admin Links | Ссылки администратора платформы | Платформа әкімшісінің сілтемелері |
+| `dashboard.services` | Services | Сервисы | Сервистер |
+| `dashboard.health` | Health | Состояние системы | Жүйе күйі |
+| `dashboard.metrics` | Metrics | Метрики | Метрикалар |
+| `dashboard.users` | Users | Пользователи | Пайдаланушылар |
+| `retention.title` | Event Retention | Хранение событий | Оқиғаларды сақтау |
+| `retention.summary` | Retention summary | Сводка по хранению | Сақтау жиынтығы |
+| `retention.loading` | Loading… | Загрузка… | Жүктелуде… |
+| `retention.oldestMonth` | Oldest eligible month: | Самый старый подходящий месяц: | Ең ескі жарамды ай: |
+| `retention.noneEligible` | None currently eligible | Сейчас подходящих нет | Қазір жарамдылары жоқ |
+| `retention.protectedRecords` | Protected records: | Защищённые записи: | Қорғалған жазбалар: |
+| `retention.tenantSchemaOne` | {n} provisioned tenant schema | Подготовлено схем организаций: {n} | Дайындалған ұйым схемалары: {n} |
+| `retention.computed` | Computed {at} | Рассчитано {at} | Есептелген уақыты: {at} |
+| `retention.retire` | Retire oldest eligible month | Вывести самый старый подходящий месяц | Ең ескі жарамды айды шығару |
+| `retention.retirement` | Retirement | Вывод из хранения | Сақтаудан шығару |
+| `retention.started` | Started {at} | Начато {at} | Басталды {at} |
+| `retention.completed` | Completed {at} | Завершено {at} | Аяқталды {at} |
+| `retention.colTenant` | Tenant | Организация | Ұйым |
+| `retention.colOutcome` | Outcome | Результат | Нәтиже |
+| `retention.colPartition` | Retired partition | Выведенная секция | Шығарылған бөлім |
+| `retention.colProtected` | Protected rows | Защищённые строки | Қорғалған жолдар |
+| `retention.colReason` | Reason | Причина | Себебі |
+| `migrations.title` | Platform Migrations | Миграции платформы | Платформа миграциялары |
+| `migrations.entityType` | Entity type | Тип сущности | Нысан түрі |
+| `migrations.attribute` | Attribute | Атрибут | Атрибут |
+| `migrations.pgType` | Column PG type | Тип столбца в PG | PG баған түрі |
+| `migrations.referencesEntity` | References entity (optional) | Ссылается на сущность (необязательно) | Сілтейтін нысан (міндетті емес) |
+| `migrations.generatedAs` | Generated-as expression (optional) | Вычисляемое выражение (необязательно) | Есептелетін өрнек (міндетті емес) |
+| `migrations.start` | Start rollout | Запустить развёртывание | Орналастыруды бастау |
+| `migrations.startDifferent` | Start a different rollout | Запустить другое развёртывание | Басқа орналастыруды бастау |
+| `migrations.resume` | Resume rollout | Возобновить развёртывание | Орналастыруды жалғастыру |
+| `migrations.started` | Started {at} | Начато {at} | Басталды {at} |
+| `migrations.completed` | Completed {at} | Завершено {at} | Аяқталды {at} |
+| `migrations.colCompany` | Company | Организация | Ұйым |
+| `migrations.colOutcome` | Outcome | Результат | Нәтиже |
+| `migrations.colCompletedAt` | Completed at | Завершено | Аяқталған уақыты |
+| `migrations.colReason` | Reason | Причина | Себебі |
