@@ -13,9 +13,9 @@ const UI: Record<string, Triple> = {
   'officialForms.eyebrow': ['Company administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
   'officialForms.title': ['Official forms', 'Официальные формы', 'Ресми нысандар'],
   'officialForms.lede': [
-    'Replace the look of an official form with your own Word template; the legal texts stay as the law sets them.',
-    'Замените вид официальной формы своим шаблоном Word; юридические тексты остаются такими, как их задаёт закон.',
-    'Ресми нысанның түрін өз Word үлгіңізге ауыстырыңыз; заңдық мәтіндер заң белгілегендей қалады.',
+    'Replace an official form with your own Word template; put field names where the values go.',
+    'Замените официальную форму своим шаблоном Word: имена полей ставьте там, где должны быть значения.',
+    'Ресми нысанды өз Word үлгіңізбен ауыстырыңыз: өріс атауларын мәндер тұратын жерге қойыңыз.',
   ],
   'officialForms.notice.printsPending': [
     'Word prints use the active template of your company. The PDF always keeps the standard layout.',
@@ -126,26 +126,31 @@ const UI: Record<string, Triple> = {
   'officialForms.fields.group.table': ['Table {n}', 'Таблица {n}', '{n}-кесте'],
   'officialForms.fields.group.total': ['Totals {n}', 'Итоги {n}', 'Қорытынды {n}'],
   'officialForms.fields.group.signature': ['Signatures', 'Подписи', 'Қолдар'],
-  'officialForms.fields.group.legal': ['Legal text (locked)', 'Юридический текст (закреплён)', 'Заңдық мәтін (бекітілген)'],
-  'officialForms.fields.note.company': [
-    "Filled from your organisation's legal entity when the document is printed.",
-    'Заполняется из юридического лица вашей организации при печати документа.',
-    'Құжат басылғанда ұйымыңыздың заңды тұлғасынан толтырылады.',
+  'officialForms.fields.group.legal': ['Text of the form', 'Текст формы', 'Нысан мәтіні'],
+  'officialForms.fields.hint': [
+    'Use any name any number of times, or not at all. The names with .kk and .ru print the value in Kazakh and in Russian. A name that is not on this list prints blank.',
+    'Любое имя можно использовать сколько угодно раз или не использовать. Имена с .kk и .ru печатают значение на казахском и на русском. Имя, которого нет в этом списке, печатается пустым.',
+    'Кез келген атауды қалағаныңызша қолданыңыз немесе мүлде қолданбаңыз. .kk және .ru бар атаулар мәнді қазақша және орысша басады. Бұл тізімде жоқ атау бос басылады.',
   ],
   'officialForms.fields.note.table': [
     'Put these names in one table row; it repeats per document line.',
     'Поместите эти имена в одну строку таблицы; она повторяется для каждой строки документа.',
     'Бұл атауларды кестенің бір жолына қойыңыз; ол құжаттың әр жолына қайталанады.',
   ],
-  'officialForms.fields.note.legal': [
-    "Locked text: keep each name exactly once; the wording is the law's and is filled in by the platform.",
-    'Закреплённый текст: оставьте каждое имя ровно один раз; формулировку задаёт закон, её подставляет платформа.',
-    'Бекітілген мәтін: әр атауды дәл бір рет қалдырыңыз; сөз тіркесін заң белгілейді, оны платформа қояды.',
+  'officialForms.warning.lead': [
+    'The template was uploaded. Check these points:',
+    'Шаблон загружен. Проверьте:',
+    'Үлгі жүктелді. Мыналарды тексеріңіз:',
   ],
-  'officialForms.fields.note.required': [
-    'Required: keep each at least once.',
-    'Обязательно: оставьте каждое имя хотя бы один раз.',
-    'Міндетті: әр атауды кемінде бір рет қалдырыңыз.',
+  'officialForms.warning.unknown_name': [
+    'Not a field of this form; it prints blank:',
+    'Такого поля в форме нет; оно будет напечатано пустым:',
+    'Нысанда мұндай өріс жоқ; ол бос басылады:',
+  ],
+  'officialForms.warning.placeholder_not_filled': [
+    'A mark in double braces is not a field name, or formatting splits it; it prints as typed.',
+    'Метка в двойных фигурных скобках не является именем поля или разбита форматированием; она напечатается как набрана.',
+    'Қос жақшадағы белгі өріс атауы емес немесе пішімдеумен бөлінген; ол терілген күйінде басылады.',
   ],
   'officialForms.current.pdf': ['PDF: standard layout', 'PDF: стандартная форма', 'PDF: стандартты түр'],
 
@@ -198,15 +203,6 @@ const UI: Record<string, Triple> = {
   'officialForms.refusal.field_code': ['The file contains a field code (a computed field). Replace it with plain text.', 'Файл содержит код поля (вычисляемое поле). Замените его обычным текстом.', 'Файлда өріс коды (есептелетін өріс) бар. Оны қарапайым мәтінмен ауыстырыңыз.'],
   'officialForms.refusal.tracked_change': ['The file has tracked changes. Accept or reject them all first.', 'В файле есть исправления. Сначала примите или отклоните их все.', 'Файлда түзетулер бар. Алдымен барлығын қабылдаңыз немесе қабылдамаңыз.'],
   'officialForms.refusal.data_binding': ['The file contains a data-bound control that is not allowed.', 'Файл содержит элемент с привязкой к данным, который не допускается.', 'Файлда рұқсат етілмеген деректерге байланған элемент бар.'],
-  'officialForms.refusal.malformed_placeholder': ['A placeholder is written incorrectly.', 'Заполнитель записан неверно.', 'Толтырғыш қате жазылған.'],
-  'officialForms.refusal.placeholder_not_plain': ['A placeholder is split by formatting. Type it as one piece with one format.', 'Заполнитель разбит форматированием. Наберите его одним куском в одном формате.', 'Толтырғыш пішімдеумен бөлініп кеткен. Оны бір бөлік, бір пішіммен теріңіз.'],
-  'officialForms.refusal.unknown_name': ['A placeholder name is not on the list of this form.', 'Имя заполнителя не входит в список этой формы.', 'Толтырғыш атауы осы нысанның тізімінде жоқ.'],
-  'officialForms.refusal.missing_legal': ['A required legal text placeholder is missing.', 'Отсутствует обязательный заполнитель юридического текста.', 'Міндетті заңдық мәтін толтырғышы жоқ.'],
-  'officialForms.refusal.duplicate_legal': ['A legal text placeholder appears more than once.', 'Заполнитель юридического текста встречается больше одного раза.', 'Заңдық мәтін толтырғышы бірнеше рет кездеседі.'],
-  'officialForms.refusal.missing_data': ['A required data placeholder is missing.', 'Отсутствует обязательный заполнитель данных.', 'Міндетті деректер толтырғышы жоқ.'],
-  'officialForms.refusal.repeat_row': ['The repeating row of the table is wrong: it must hold the line placeholders and nothing else.', 'Повторяющаяся строка таблицы неверна: в ней должны быть только заполнители строк.', 'Кестенің қайталанатын жолы қате: онда тек жол толтырғыштары болуы тиіс.'],
-  'officialForms.refusal.column_order': ['The column placeholders of a table are not in the prescribed order.', 'Заполнители столбцов таблицы идут не в предписанном порядке.', 'Кесте бағандарының толтырғыштары белгіленген ретте емес.'],
-  'officialForms.refusal.total_place': ['A total placeholder is in the wrong place.', 'Заполнитель итога стоит не на своём месте.', 'Қорытынды толтырғышы өз орнында емес.'],
 
   'officialForms.versions.empty': ['No own templates yet', 'Своих шаблонов пока нет', 'Өз үлгілері әлі жоқ'],
   'officialForms.versions.emptyText': [

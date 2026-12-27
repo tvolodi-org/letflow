@@ -16,6 +16,9 @@ defmodule Letflow.FormTemplateDocx do
   def p(name), do: "<w:p>" <> run("{{#{name}}}") <> "</w:p>"
   def run(text), do: "<w:r><w:t>#{text}</w:t></w:r>"
 
+  @doc "The package with a tracked change in its body: a file-safety refusal (0089 D4)."
+  def refused(pkg), do: body(pkg, "<w:p><w:ins>" <> run("x") <> "</w:ins></w:p>")
+
   def cell(text, span \\ 1),
     do: "<w:tc><w:tcPr><w:gridSpan w:val=\"#{span}\"/></w:tcPr>#{p(text)}</w:tc>"
 
