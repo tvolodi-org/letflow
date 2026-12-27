@@ -79,7 +79,7 @@ it.each(['denied', 'dismissed', 'insecure', 'unsupported', 'unavailable'] as Mic
 })
 it('starts only after a tap, locks language through Stop, sends multipart and never saves', async () => {
   setup(); render(view()); expect(fake.start).not.toHaveBeenCalled()
-  click('lang-kk'); await listening()
+  click('options'); click('lang-kk'); await listening()
   expect(fake.start).toHaveBeenCalledTimes(1)
   expect(screen.getByTestId('voice-lang-ru')).toBeDisabled()
   click('stop'); await act(async () => {})
@@ -125,7 +125,7 @@ it('cancels a late microphone start and a recording on close', async () => {
 it('auto Stop uses the chosen language, sends once, exposes slow state and times out safely', async () => {
   setup(); clientMock.post.mockReturnValue(new Promise(() => {})); vi.useFakeTimers(); render(view()); await listening()
   await act(async () => { vi.advanceTimersByTime(60_000) }); expect(clientMock.post).toHaveBeenCalledTimes(1)
-  expect(screen.getByTestId('voice-lang-kk')).toBeDisabled()
+  fireEvent.click(screen.getByTestId('voice-options')); expect(screen.getByTestId('voice-lang-kk')).toBeDisabled()
   await act(async () => { vi.advanceTimersByTime(10_000) }); expect(status()).toHaveTextContent('ещё')
   await act(async () => { vi.advanceTimersByTime(120_000) }); expect(status()).toHaveTextContent('не ответил')
   expect(clientMock.post.mock.calls[0]![2].aborted).toBe(true)
