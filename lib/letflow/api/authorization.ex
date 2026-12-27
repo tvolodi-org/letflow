@@ -373,6 +373,10 @@ defmodule Letflow.Api.Authorization do
           | :TENANT_ADMIN
           | :TENANT_AUDITOR
           | :STOREKEEPER
+          | :MES_OPERATOR
+          | :MES_SHIFT_LEAD
+          | :MES_QC_ANALYST
+          | :MES_QA_RELEASER
 
   @type permission ::
           :DefinitionsWrite
@@ -564,7 +568,11 @@ defmodule Letflow.Api.Authorization do
     :CANDIDATE,
     :TENANT_ADMIN,
     :TENANT_AUDITOR,
-    :STOREKEEPER
+    :STOREKEEPER,
+    :MES_OPERATOR,
+    :MES_SHIFT_LEAD,
+    :MES_QC_ANALYST,
+    :MES_QA_RELEASER
   ]
 
   @permissions [
@@ -698,7 +706,7 @@ defmodule Letflow.Api.Authorization do
                       end
                     )
 
-  @doc "All nine `Role` values, R-Co's exact names plus ISS-0646's `CANDIDATE`, REQ-447's `TENANT_ADMIN` (every tenant-scope permission except `TasksWorkInScope`, never a platform-scope one) and REQ-448's read-only `TENANT_AUDITOR` and D-093's `STOREKEEPER` (decision 0081). See `roles_from_strings/1` for untrusted-input conversion."
+  @doc "All thirteen `Role` values (decision 0095: the last four, `MES_OPERATOR`, `MES_SHIFT_LEAD`, `MES_QC_ANALYST` and `MES_QA_RELEASER`, hold no core permission; their rights are the mes_core grants), R-Co's exact names plus ISS-0646's `CANDIDATE`, REQ-447's `TENANT_ADMIN` (every tenant-scope permission except `TasksWorkInScope`, never a platform-scope one) and REQ-448's read-only `TENANT_AUDITOR` and D-093's `STOREKEEPER` (decision 0081). See `roles_from_strings/1` for untrusted-input conversion."
   @spec roles() :: [role()]
   def roles, do: @roles
 
@@ -923,6 +931,10 @@ defmodule Letflow.Api.Authorization do
   defp role_from_string("TENANT_ADMIN"), do: :TENANT_ADMIN
   defp role_from_string("TENANT_AUDITOR"), do: :TENANT_AUDITOR
   defp role_from_string("STOREKEEPER"), do: :STOREKEEPER
+  defp role_from_string("MES_OPERATOR"), do: :MES_OPERATOR
+  defp role_from_string("MES_SHIFT_LEAD"), do: :MES_SHIFT_LEAD
+  defp role_from_string("MES_QC_ANALYST"), do: :MES_QC_ANALYST
+  defp role_from_string("MES_QA_RELEASER"), do: :MES_QA_RELEASER
   defp role_from_string(_other), do: nil
 
   @doc """
@@ -2544,4 +2556,10 @@ defmodule Letflow.Api.Authorization do
         :EntitiesQuery,
         :EntitiesRecordsImport
       ]
+
+  # Decision 0095 (REQ-936 part 1): the four MES roles hold no core permission. Their rights are
+  # the mes_core `role_grants` added by the later M10 tasks (Catalog fallback in role_allows?/2).
+  defp core_role_allows?(role, _permission)
+       when role in [:MES_OPERATOR, :MES_SHIFT_LEAD, :MES_QC_ANALYST, :MES_QA_RELEASER],
+       do: false
 end

@@ -2,9 +2,9 @@
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: mes_core@0.17.0
-# roles: 9
+# roles: 13
 # permissions: 11
-# rows: 99
+# rows: 143
 # columns: role permission allowed owner via
 AGENT_RUNNER MesBatchPost false module:mes_core -
 AGENT_RUNNER MesBatchReportRead false module:mes_core -
@@ -28,6 +28,50 @@ CANDIDATE MesRecipeRead false module:mes_core -
 CANDIDATE MesTraceRead false module:mes_core -
 CANDIDATE MesWorkOrderManage false module:mes_core -
 CANDIDATE MesWorkOrderRead false module:mes_core -
+MES_OPERATOR MesBatchPost false module:mes_core -
+MES_OPERATOR MesBatchReportRead false module:mes_core -
+MES_OPERATOR MesDeviationManage false module:mes_core -
+MES_OPERATOR MesDeviationRead false module:mes_core -
+MES_OPERATOR MesQcManage false module:mes_core -
+MES_OPERATOR MesQcRead false module:mes_core -
+MES_OPERATOR MesRecipeManage false module:mes_core -
+MES_OPERATOR MesRecipeRead false module:mes_core -
+MES_OPERATOR MesTraceRead false module:mes_core -
+MES_OPERATOR MesWorkOrderManage false module:mes_core -
+MES_OPERATOR MesWorkOrderRead false module:mes_core -
+MES_QA_RELEASER MesBatchPost false module:mes_core -
+MES_QA_RELEASER MesBatchReportRead false module:mes_core -
+MES_QA_RELEASER MesDeviationManage false module:mes_core -
+MES_QA_RELEASER MesDeviationRead false module:mes_core -
+MES_QA_RELEASER MesQcManage false module:mes_core -
+MES_QA_RELEASER MesQcRead false module:mes_core -
+MES_QA_RELEASER MesRecipeManage false module:mes_core -
+MES_QA_RELEASER MesRecipeRead false module:mes_core -
+MES_QA_RELEASER MesTraceRead false module:mes_core -
+MES_QA_RELEASER MesWorkOrderManage false module:mes_core -
+MES_QA_RELEASER MesWorkOrderRead false module:mes_core -
+MES_QC_ANALYST MesBatchPost false module:mes_core -
+MES_QC_ANALYST MesBatchReportRead false module:mes_core -
+MES_QC_ANALYST MesDeviationManage false module:mes_core -
+MES_QC_ANALYST MesDeviationRead false module:mes_core -
+MES_QC_ANALYST MesQcManage false module:mes_core -
+MES_QC_ANALYST MesQcRead false module:mes_core -
+MES_QC_ANALYST MesRecipeManage false module:mes_core -
+MES_QC_ANALYST MesRecipeRead false module:mes_core -
+MES_QC_ANALYST MesTraceRead false module:mes_core -
+MES_QC_ANALYST MesWorkOrderManage false module:mes_core -
+MES_QC_ANALYST MesWorkOrderRead false module:mes_core -
+MES_SHIFT_LEAD MesBatchPost false module:mes_core -
+MES_SHIFT_LEAD MesBatchReportRead false module:mes_core -
+MES_SHIFT_LEAD MesDeviationManage false module:mes_core -
+MES_SHIFT_LEAD MesDeviationRead false module:mes_core -
+MES_SHIFT_LEAD MesQcManage false module:mes_core -
+MES_SHIFT_LEAD MesQcRead false module:mes_core -
+MES_SHIFT_LEAD MesRecipeManage false module:mes_core -
+MES_SHIFT_LEAD MesRecipeRead false module:mes_core -
+MES_SHIFT_LEAD MesTraceRead false module:mes_core -
+MES_SHIFT_LEAD MesWorkOrderManage false module:mes_core -
+MES_SHIFT_LEAD MesWorkOrderRead false module:mes_core -
 PLATFORM_ADMIN MesBatchPost true module:mes_core core
 PLATFORM_ADMIN MesBatchReportRead true module:mes_core core
 PLATFORM_ADMIN MesDeviationManage true module:mes_core core

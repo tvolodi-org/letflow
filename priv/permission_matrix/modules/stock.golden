@@ -2,9 +2,9 @@
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: stock@0.31.0
-# roles: 9
+# roles: 13
 # permissions: 11
-# rows: 99
+# rows: 143
 # columns: role permission allowed owner via
 AGENT_RUNNER StockApprove false module:stock -
 AGENT_RUNNER StockCountOrder false module:stock -
@@ -28,6 +28,50 @@ CANDIDATE StockReconcile false module:stock -
 CANDIDATE StockReverse false module:stock -
 CANDIDATE StockWithdraw false module:stock -
 CANDIDATE StockWorkbookApply false module:stock -
+MES_OPERATOR StockApprove false module:stock -
+MES_OPERATOR StockCountOrder false module:stock -
+MES_OPERATOR StockCountRecord false module:stock -
+MES_OPERATOR StockInspect false module:stock -
+MES_OPERATOR StockPost false module:stock -
+MES_OPERATOR StockQuickCount false module:stock -
+MES_OPERATOR StockRead false module:stock -
+MES_OPERATOR StockReconcile false module:stock -
+MES_OPERATOR StockReverse false module:stock -
+MES_OPERATOR StockWithdraw false module:stock -
+MES_OPERATOR StockWorkbookApply false module:stock -
+MES_QA_RELEASER StockApprove false module:stock -
+MES_QA_RELEASER StockCountOrder false module:stock -
+MES_QA_RELEASER StockCountRecord false module:stock -
+MES_QA_RELEASER StockInspect false module:stock -
+MES_QA_RELEASER StockPost false module:stock -
+MES_QA_RELEASER StockQuickCount false module:stock -
+MES_QA_RELEASER StockRead false module:stock -
+MES_QA_RELEASER StockReconcile false module:stock -
+MES_QA_RELEASER StockReverse false module:stock -
+MES_QA_RELEASER StockWithdraw false module:stock -
+MES_QA_RELEASER StockWorkbookApply false module:stock -
+MES_QC_ANALYST StockApprove false module:stock -
+MES_QC_ANALYST StockCountOrder false module:stock -
+MES_QC_ANALYST StockCountRecord false module:stock -
+MES_QC_ANALYST StockInspect false module:stock -
+MES_QC_ANALYST StockPost false module:stock -
+MES_QC_ANALYST StockQuickCount false module:stock -
+MES_QC_ANALYST StockRead false module:stock -
+MES_QC_ANALYST StockReconcile false module:stock -
+MES_QC_ANALYST StockReverse false module:stock -
+MES_QC_ANALYST StockWithdraw false module:stock -
+MES_QC_ANALYST StockWorkbookApply false module:stock -
+MES_SHIFT_LEAD StockApprove false module:stock -
+MES_SHIFT_LEAD StockCountOrder false module:stock -
+MES_SHIFT_LEAD StockCountRecord false module:stock -
+MES_SHIFT_LEAD StockInspect false module:stock -
+MES_SHIFT_LEAD StockPost false module:stock -
+MES_SHIFT_LEAD StockQuickCount false module:stock -
+MES_SHIFT_LEAD StockRead false module:stock -
+MES_SHIFT_LEAD StockReconcile false module:stock -
+MES_SHIFT_LEAD StockReverse false module:stock -
+MES_SHIFT_LEAD StockWithdraw false module:stock -
+MES_SHIFT_LEAD StockWorkbookApply false module:stock -
 PLATFORM_ADMIN StockApprove true module:stock core
 PLATFORM_ADMIN StockCountOrder true module:stock core
 PLATFORM_ADMIN StockCountRecord true module:stock core
