@@ -16,6 +16,7 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { FetchError } from '@/components/ui/FetchError'
 import { Field } from '@/components/ui/Field'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
@@ -139,6 +140,18 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
     text: t('stock.doc.inspection.receiptEmpty'),
     link: <Link to={DOCUMENTS_PATH}>{t('stock.doc.title')}</Link>,
   }
+  /** The two empty states of the lines card: no receipt is chosen yet, and the chosen receipt has no lines
+   *  (nothing to inspect — the server refuses an inspection without lines). */
+  const linesEmpty =
+    form.receiptId === '' ? t('stock.doc.inspection.pickReceipt') : t('stock.doc.inspection.noLines')
+  /** REQ-959 criterion 9, the rule of the standard document form: the Save is never silently inert. Where the
+   *  form cannot be saved yet, the Save is blocked and the block says why: the reason stands in the card it
+   *  belongs to (the lines card of the receipt). */
+  const blockedTexts: string[] = []
+  if (form.receiptId === '') blockedTexts.push(t('stock.doc.inspection.pickReceipt'))
+  else if (receipt.isPending) blockedTexts.push(t('stock.common.loading'))
+  else if (lines.length === 0) blockedTexts.push(t('stock.doc.inspection.noLines'))
+  const saveBlocked = blockedTexts.length > 0
   const E = DocEdit
   return (
     <>
@@ -149,7 +162,14 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
         backLabel={t('stock.doc.back')}
         actions={
           <>
-            <Button variant="primary" loading={save.isPending} onClick={submit} data-testid="inspection-save">
+            <Button
+              variant="primary"
+              loading={save.isPending}
+              onClick={submit}
+              disabled={saveBlocked}
+              title={saveBlocked ? blockedTexts.join(' ') : undefined}
+              data-testid="inspection-save"
+            >
               {t('stock.doc.inspection.save')}
             </Button>
             <Button variant="ghost" onClick={onCancel}>
@@ -195,15 +215,21 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
           </E>
         </DocFields>
       </DocCard>
-      <DocCard area="lines" title={t('stock.doc.inspection.lines')} count={lines.length}>
+      <DocCard
+        area="lines"
+        title={t('stock.doc.inspection.lines')}
+        count={form.receiptId === '' || receipt.isPending ? undefined : lines.length}
+      >
         {/* REQ-949: the lines of the receipt are a table, and the shared boundary draws the state of the read
             (the skeleton of the table while it loads, the load error with its Retry). The picker of the
             receipt is a control and draws its own state (the Skeleton and the FetchError of criterion 9). */}
         <QueryStateBoundary state={receiptState} onRetry={() => void receipt.refetch()}>
-          {form.receiptId === '' ? null : lines.length === 0 ? (
-          <p role="status">{t('stock.doc.error.lines_incomplete')}</p>
-        ) : (
-          <div className="lf-inspection-lines">
+          {lines.length === 0 ? (
+            /* The first use of the form (no receipt chosen yet) and the receipt without lines (nothing to
+               inspect): both say what is missing, in the words of the catalogue. */
+            <EmptyState title={linesEmpty} data-testid="inspection-lines-empty" />
+          ) : (
+            <div className="lf-inspection-lines">
             <DocLinesTable columns={columns} lineLabel={t('stock.doc.col.lineNo')} data-testid="inspection-lines">
               {lines.map((l, i) => (
                 <tbody className="lf-lines__item" key={l.lineNo} data-testid={`inspection-line-${l.lineNo}`}>

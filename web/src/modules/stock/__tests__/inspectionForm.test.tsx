@@ -54,6 +54,10 @@ const INSPECTION = {
 }
 const ISSUED_ROW = { id: 'r1', kind: 'receipt', state: 'issued', number: 'RCP-000042', org_unit_id: 'u1', event_time: '2026-12-20T09:00:00Z' }
 const POSTED_ROW = { id: 'r2', kind: 'receipt', state: 'posted', number: 'RCP-000041', org_unit_id: 'u1', event_time: '2026-12-19T09:00:00Z' }
+/** A receipt without lines: there is nothing to inspect (the server refuses such an inspection). */
+const RECEIPT_WITHOUT_LINES = {
+  ...stockDoc({ id: 'r2', kind: 'receipt', state: 'posted', number: 'RCP-000041', lines: [] }),
+}
 
 type Clause = { field: string; op: string; value?: unknown }
 
@@ -69,6 +73,7 @@ function fakeServer(opts: { receipts?: boolean; save?: () => Promise<unknown>; o
       return { next_cursor: null, rows: state === 'issued' ? [ISSUED_ROW] : state === 'posted' ? [POSTED_ROW] : [] }
     }
     if (path === `${DOCS}/r1`) return RECEIPT
+    if (path === `${DOCS}/r2`) return RECEIPT_WITHOUT_LINES
     if (path === `${DOCS}/ins1`) return INSPECTION
     return { rows: [], next_cursor: null }
   })
@@ -165,6 +170,40 @@ describe('REQ-949 the picker of the receipt', () => {
     const empty = await screen.findByTestId('select-empty-state')
     expect(empty).toHaveTextContent(stockMessages.en['stock.doc.inspection.receiptEmpty'])
     expect(within(empty).getByRole('link')).toHaveAttribute('href', LIST)
+  })
+})
+
+describe('REQ-949 the empty states of the form', () => {
+  it('the first use of the form says what is missing and blocks the Save', async () => {
+    fakeServer()
+    renderStock(FORM, withInspect)
+    // No receipt is chosen yet: the card of the lines says what to do, and the Save says why it is blocked.
+    const empty = await screen.findByTestId('inspection-lines-empty')
+    expect(empty).toHaveTextContent(stockMessages.en['stock.doc.inspection.pickReceipt'])
+    expect(screen.getByTestId('inspection-save')).toBeDisabled()
+    expect(inspectionCalls()).toHaveLength(0)
+  })
+
+  it('a receipt without lines says that there is nothing to inspect and blocks the Save', async () => {
+    fakeServer()
+    renderStock(FORM, withInspect)
+    const picker = await screen.findByLabelText(stockMessages.en['stock.doc.inspection.receipt'])
+    fireEvent.change(picker, { target: { value: 'r2' } })
+    const empty = await screen.findByTestId('inspection-lines-empty')
+    expect(empty).toHaveTextContent(stockMessages.en['stock.doc.inspection.noLines'])
+    expect(screen.getByTestId('inspection-save')).toBeDisabled()
+    expect(inspectionCalls()).toHaveLength(0)
+  })
+
+  it('the Save is blocked while the receipt is read', async () => {
+    fakeServer()
+    renderStock(FORM, withInspect)
+    const picker = await screen.findByLabelText(stockMessages.en['stock.doc.inspection.receipt'])
+    fireEvent.change(picker, { target: { value: 'r1' } })
+    // The lines of the receipt are not known yet: the Save waits for the read.
+    expect(screen.getByTestId('inspection-save')).toBeDisabled()
+    await screen.findByTestId('inspection-line-1')
+    expect(screen.getByTestId('inspection-save')).not.toBeDisabled()
   })
 })
 

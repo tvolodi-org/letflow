@@ -1,15 +1,18 @@
 /** Harness fixtures of the form of the inspection of an issued receipt (REQ-949, BP-STOCK-46). Invented data
  *  only: the receipts of the picker, the receipt with its lines and the inspection that was saved.
  *
- *  The screens are the states of the form: the picker with a receipt chosen (the rows of the receipt), the empty
- *  list of receipts (what is missing and the link to the list), the load error and the refusal of a user without
- *  the atom StockInspect. The read-only view of a saved inspection is the last screen. */
+ *  The screens are the states of the form: the picker with a receipt chosen (the rows of the receipt), the
+ *  first use of the form (no receipt chosen yet), a receipt without lines (nothing to inspect), the empty list
+ *  of receipts, the loading and the load error of the picker, the refusal of a user without the atom
+ *  StockInspect, the New menu of the documents list (the entry point of the inspection) and the read-only view
+ *  of a saved inspection. */
 import { useEffect, useRef, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import type { AccessState } from '@/auth/access/types'
 import DocumentNewPage from '@/modules/stock/documents/DocumentNewPage'
 import DocumentPage from '@/modules/stock/documents/DocumentPage'
+import DocumentsPage from '@/modules/stock/documents/DocumentsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
 import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -56,6 +59,13 @@ const INSPECTION = {
     { line_id: 'yl2', line_no: 2, catalog_item_id: 'i2', catalog_uom_id: 'm1', catalog_lot_id: null, received_quantity: '250.000000000', damaged_quantity: '0.000000000' },
   ],
 }
+/** A receipt without lines: nothing to inspect (the server refuses an inspection of such a receipt). */
+const EMPTY_RECEIPT = {
+  id: 'r2', kind: 'receipt', state: 'posted', number: 'RC-000041',
+  org_unit_id: 'u1', location_id: 'l1', responsible_id: 'e1', counterparty_id: 'c1',
+  event_time: '2026-12-19T09:15:00Z', note: null, issued_at: '2026-12-19T10:00:00Z',
+  lines: [],
+}
 /** The rows of the picker: the receipts the server accepts for an inspection, the issued and the posted ones. */
 const RECEIPT_ROWS = [
   { id: 'r1', kind: 'receipt', state: 'issued', number: 'RC-000042', org_unit_id: 'u1', event_time: '2026-12-20T09:15:00Z' },
@@ -83,10 +93,22 @@ export const routes: FixtureRoute[] = [
       const id = decodeURIComponent(path.split('/').pop() ?? '')
       if (id === 'ins1') return { status: 200, body: INSPECTION }
       if (id === 'r1') return { status: 200, body: RECEIPT }
+      if (id === 'r2') return { status: 200, body: EMPTY_RECEIPT }
       return { status: 404, body: { error: 'not_found' } }
     },
   },
 ]
+
+/** The routes of the picker in its own states: the list of the receipts answers nothing (the empty state of the
+ *  picker), never answers (its skeleton) or fails (its load error with the Retry). The other routes are the
+ *  shared ones. */
+function pickerRoutes(reply: FixtureRoute['reply'], pending = false): FixtureRoute[] {
+  const list = routes.filter((r) => !r.match('/api/v1/modules/stock/documents', 'GET'))
+  return [
+    ...list,
+    { match: (path, method) => path === '/api/v1/modules/stock/documents' && method === 'GET', pending, reply },
+  ]
+}
 
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
@@ -116,12 +138,12 @@ function withAccess(page: ReactElement, access: AccessState): ReactElement {
 }
 
 /** Harness only: chooses the receipt in the picker of the form, so the shot shows the rows of the receipt. */
-async function chooseReceipt(): Promise<void> {
+async function chooseReceipt(receiptId: string): Promise<void> {
   for (let i = 0; i < 100; i += 1) {
     const holder = document.querySelector<HTMLElement>('[data-testid="inspection-receipt-picker"]')
     const select = holder?.querySelector<HTMLSelectElement>('select')
     if (select) {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(select, 'r1')
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(select, receiptId)
       select.dispatchEvent(new Event('change', { bubbles: true }))
       await new Promise((r) => window.setTimeout(r, 500))
       return
@@ -132,11 +154,37 @@ async function chooseReceipt(): Promise<void> {
 
 /** Harness only: the receipt is chosen and the damage of the first line is written (the invalid form is a state
  *  of its own: the damage of the second line is empty). */
-function WithReceipt({ children }: { children: ReactElement }): ReactElement {
+function WithReceipt({ children, receiptId = 'r1' }: { children: ReactElement; receiptId?: string }): ReactElement {
   const running = useRef<Promise<void> | null>(null)
   useEffect(() => {
     const release = holdHarnessReady()
-    running.current ??= chooseReceipt()
+    running.current ??= chooseReceipt(receiptId)
+    void running.current.finally(() => window.setTimeout(release, 400))
+    return release
+  }, [receiptId])
+  return children
+}
+
+/** Harness only: opens the New menu of the documents list, so the shot shows the entry point of the
+ *  inspection (the item 'Inspection' of the menu). */
+async function openNewMenu(): Promise<void> {
+  for (let i = 0; i < 100; i += 1) {
+    const trigger = document.querySelector<HTMLElement>('[data-testid="document-new"]')
+    if (trigger) {
+      trigger.click()
+      await new Promise((r) => window.setTimeout(r, 500))
+      return
+    }
+    await new Promise((r) => window.setTimeout(r, 50))
+  }
+}
+
+/** Harness only: the New menu of the documents list is open. */
+function WithOpenMenu({ children }: { children: ReactElement }): ReactElement {
+  const running = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    const release = holdHarnessReady()
+    running.current ??= openNewMenu()
     void running.current.finally(() => window.setTimeout(release, 400))
     return release
   }, [])
@@ -144,9 +192,17 @@ function WithReceipt({ children }: { children: ReactElement }): ReactElement {
 }
 
 export const stockInspectionScreens: HarnessScreen[] = [
-  // The states of the form: the picker with a receipt chosen (the rows of the receipt), the empty list of the
-  // receipts, the load error and the loading of the picker are the states of the harness.
+  // The states of the form: the picker with a receipt chosen (the rows of the receipt), the first use of the
+  // form (no receipt chosen yet), a receipt without lines (nothing to inspect), the empty list of the receipts,
+  // the loading and the load error of the picker.
   { name: 'stock-inspection-form', routes, initialPath: '/?kind=inspection', render: () => withAccess(<WithReceipt><DocumentNewPage /></WithReceipt>, WITH_INSPECT) },
+  { name: 'stock-inspection-form-firstuse', routes, initialPath: '/?kind=inspection', render: () => withAccess(<DocumentNewPage />, WITH_INSPECT) },
+  { name: 'stock-inspection-form-nolines', routes, initialPath: '/?kind=inspection', render: () => withAccess(<WithReceipt receiptId="r2"><DocumentNewPage /></WithReceipt>, WITH_INSPECT) },
+  { name: 'stock-inspection-picker-empty', routes: pickerRoutes(() => ({ status: 200, body: { next_cursor: null, rows: [] } })), initialPath: '/?kind=inspection', render: () => withAccess(<DocumentNewPage />, WITH_INSPECT) },
+  { name: 'stock-inspection-picker-loading', routes: pickerRoutes(() => ({ status: 200, body: { next_cursor: null, rows: RECEIPT_ROWS } }), true), initialPath: '/?kind=inspection', render: () => withAccess(<DocumentNewPage />, WITH_INSPECT) },
+  { name: 'stock-inspection-picker-error', routes: pickerRoutes(() => ({ status: 500, body: { type: 'about:blank', title: 'Fixture error', status: 500 } })), initialPath: '/?kind=inspection', render: () => withAccess(<DocumentNewPage />, WITH_INSPECT) },
   { name: 'stock-inspection-form-refused', routes, initialPath: '/?kind=inspection', render: () => withAccess(<DocumentNewPage />, WITHOUT_INSPECT) },
+  // The entry point of the inspection: the New menu of the documents list, opened.
+  { name: 'stock-inspection-new-menu', routes, initialPath: '/', render: () => withAccess(<WithOpenMenu><DocumentsPage /></WithOpenMenu>, WITH_INSPECT) },
   { name: 'stock-inspection-view', routes, initialPath: '/ins1', routePattern: '/:id', render: () => withAccess(<DocumentPage />, WITH_INSPECT) },
 ]
