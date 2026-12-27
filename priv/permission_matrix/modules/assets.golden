@@ -2,9 +2,9 @@
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: assets@0.34.0
-# roles: 9
+# roles: 13
 # permissions: 9
-# rows: 81
+# rows: 117
 # columns: role permission allowed owner via
 AGENT_RUNNER AssetsApprove false module:assets -
 AGENT_RUNNER AssetsCardWrite false module:assets -
@@ -24,6 +24,42 @@ CANDIDATE AssetsRead false module:assets -
 CANDIDATE AssetsReconcile false module:assets -
 CANDIDATE AssetsReverse false module:assets -
 CANDIDATE AssetsWithdraw false module:assets -
+MES_OPERATOR AssetsApprove false module:assets -
+MES_OPERATOR AssetsCardWrite false module:assets -
+MES_OPERATOR AssetsCountOrder false module:assets -
+MES_OPERATOR AssetsCountRecord false module:assets -
+MES_OPERATOR AssetsPost false module:assets -
+MES_OPERATOR AssetsRead false module:assets -
+MES_OPERATOR AssetsReconcile false module:assets -
+MES_OPERATOR AssetsReverse false module:assets -
+MES_OPERATOR AssetsWithdraw false module:assets -
+MES_QA_RELEASER AssetsApprove false module:assets -
+MES_QA_RELEASER AssetsCardWrite false module:assets -
+MES_QA_RELEASER AssetsCountOrder false module:assets -
+MES_QA_RELEASER AssetsCountRecord false module:assets -
+MES_QA_RELEASER AssetsPost false module:assets -
+MES_QA_RELEASER AssetsRead false module:assets -
+MES_QA_RELEASER AssetsReconcile false module:assets -
+MES_QA_RELEASER AssetsReverse false module:assets -
+MES_QA_RELEASER AssetsWithdraw false module:assets -
+MES_QC_ANALYST AssetsApprove false module:assets -
+MES_QC_ANALYST AssetsCardWrite false module:assets -
+MES_QC_ANALYST AssetsCountOrder false module:assets -
+MES_QC_ANALYST AssetsCountRecord false module:assets -
+MES_QC_ANALYST AssetsPost false module:assets -
+MES_QC_ANALYST AssetsRead false module:assets -
+MES_QC_ANALYST AssetsReconcile false module:assets -
+MES_QC_ANALYST AssetsReverse false module:assets -
+MES_QC_ANALYST AssetsWithdraw false module:assets -
+MES_SHIFT_LEAD AssetsApprove false module:assets -
+MES_SHIFT_LEAD AssetsCardWrite false module:assets -
+MES_SHIFT_LEAD AssetsCountOrder false module:assets -
+MES_SHIFT_LEAD AssetsCountRecord false module:assets -
+MES_SHIFT_LEAD AssetsPost false module:assets -
+MES_SHIFT_LEAD AssetsRead false module:assets -
+MES_SHIFT_LEAD AssetsReconcile false module:assets -
+MES_SHIFT_LEAD AssetsReverse false module:assets -
+MES_SHIFT_LEAD AssetsWithdraw false module:assets -
 PLATFORM_ADMIN AssetsApprove true module:assets core
 PLATFORM_ADMIN AssetsCardWrite true module:assets core
 PLATFORM_ADMIN AssetsCountOrder true module:assets core
