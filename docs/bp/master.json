@@ -953,7 +953,7 @@
           "POST /api/v1/modules/org/legal-entities",
           "POST /api/v1/modules/locations/nodes",
           "POST /api/v1/modules/catalog_items/items",
-          "POST /api/v1/modules/catalog_items/lots",
+    "POST /api/v1/modules/catalog_items/lots",
           "POST /api/v1/modules/codes/receive"
         ],
         "code_refs": [

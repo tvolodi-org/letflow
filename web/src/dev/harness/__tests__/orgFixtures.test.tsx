@@ -43,7 +43,9 @@ describe('org harness screens', () => {
 
   it('org-units-new-child opens the create-child form with the parent company pre-filled', async () => {
     renderHarness('org-units-new-child')
-    const company = (await screen.findByLabelText('Legal company')) as HTMLSelectElement
+    // REQ-961: the label of a required field carries the mark and the word of the required state,
+    // so the query of the label is an anchored pattern.
+    const company = (await screen.findByLabelText(/^Legal company/)) as HTMLSelectElement
     await waitFor(() => expect(company.value).not.toBe(''))
   })
 
