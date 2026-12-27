@@ -13,6 +13,10 @@ export const ROLES = [
   'TENANT_ADMIN',
   'TENANT_AUDITOR',
   'STOREKEEPER',
+  'MES_OPERATOR',
+  'MES_SHIFT_LEAD',
+  'MES_QC_ANALYST',
+  'MES_QA_RELEASER',
 ] as const
 
 export type Role = (typeof ROLES)[number]

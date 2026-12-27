@@ -2,14 +2,22 @@
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: hr@0.14.0
-# roles: 9
+# roles: 13
 # permissions: 2
-# rows: 18
+# rows: 26
 # columns: role permission allowed owner via
 AGENT_RUNNER HrAccess false module:hr -
 AGENT_RUNNER HrOrdersSignRead false module:hr -
 CANDIDATE HrAccess false module:hr -
 CANDIDATE HrOrdersSignRead false module:hr -
+MES_OPERATOR HrAccess false module:hr -
+MES_OPERATOR HrOrdersSignRead false module:hr -
+MES_QA_RELEASER HrAccess false module:hr -
+MES_QA_RELEASER HrOrdersSignRead false module:hr -
+MES_QC_ANALYST HrAccess false module:hr -
+MES_QC_ANALYST HrOrdersSignRead false module:hr -
+MES_SHIFT_LEAD HrAccess false module:hr -
+MES_SHIFT_LEAD HrOrdersSignRead false module:hr -
 PLATFORM_ADMIN HrAccess false module:hr -
 PLATFORM_ADMIN HrOrdersSignRead false module:hr -
 PROCESS_DESIGNER HrAccess false module:hr -

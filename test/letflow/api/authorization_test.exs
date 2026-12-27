@@ -22,8 +22,24 @@ defmodule Letflow.Api.AuthorizationTest do
   # D-093) is covered by `Letflow.Modules.Stock.StorekeeperTest` (exact grant set) instead.
   defp pre_storekeeper_roles, do: Authorization.roles() -- [:STOREKEEPER]
 
+  describe "decision 0095: the four MES roles hold no core permission" do
+    test "R2 for every core permission (but the role-agnostic reads) role_allows? is false for each of the four MES roles" do
+      mes = [:MES_OPERATOR, :MES_SHIFT_LEAD, :MES_QC_ANALYST, :MES_QA_RELEASER]
+      assert Enum.take(Authorization.roles(), -4) == mes
+      assert Authorization.roles_from_strings(Enum.map(mes, &Atom.to_string/1)) == mes
+
+      # the three role-agnostic self-service reads are held by every role
+      agnostic = [:MyModulesRead, :MyAccessRead, :MyPreferencesSet]
+
+      for role <- mes, permission <- Authorization.core_permissions() -- agnostic do
+        refute Authorization.role_allows?(role, permission),
+               "#{role} must not hold core permission #{permission}"
+      end
+    end
+  end
+
   describe "acceptance criterion 1 — exact Role and Permission enumeration" do
-    test "roles/0 returns exactly R-Co's five Role values plus ISS-0646's CANDIDATE plus REQ-447's TENANT_ADMIN plus REQ-448's TENANT_AUDITOR plus D-093's STOREKEEPER" do
+    test "R1 roles() is the thirteen names, the last four in the stated order; R-Co's five Role values plus ISS-0646's CANDIDATE plus REQ-447's TENANT_ADMIN plus REQ-448's TENANT_AUDITOR plus D-093's STOREKEEPER" do
       assert Authorization.roles() == [
                :PLATFORM_ADMIN,
                :PROCESS_DESIGNER,
@@ -33,7 +49,11 @@ defmodule Letflow.Api.AuthorizationTest do
                :CANDIDATE,
                :TENANT_ADMIN,
                :TENANT_AUDITOR,
-               :STOREKEEPER
+               :STOREKEEPER,
+               :MES_OPERATOR,
+               :MES_SHIFT_LEAD,
+               :MES_QC_ANALYST,
+               :MES_QA_RELEASER
              ]
     end
 
@@ -725,10 +745,35 @@ defmodule Letflow.Api.AuthorizationTest do
         EntitiesDefinitionsWrite: false,
         EntitiesRecordsWrite: false,
         EntitiesQuery: true
+      },
+      # decision 0095: the four MES roles hold no core permission.
+      MES_OPERATOR: %{
+        EntitiesDefinitionsRead: false,
+        EntitiesDefinitionsWrite: false,
+        EntitiesRecordsWrite: false,
+        EntitiesQuery: false
+      },
+      MES_SHIFT_LEAD: %{
+        EntitiesDefinitionsRead: false,
+        EntitiesDefinitionsWrite: false,
+        EntitiesRecordsWrite: false,
+        EntitiesQuery: false
+      },
+      MES_QC_ANALYST: %{
+        EntitiesDefinitionsRead: false,
+        EntitiesDefinitionsWrite: false,
+        EntitiesRecordsWrite: false,
+        EntitiesQuery: false
+      },
+      MES_QA_RELEASER: %{
+        EntitiesDefinitionsRead: false,
+        EntitiesDefinitionsWrite: false,
+        EntitiesRecordsWrite: false,
+        EntitiesQuery: false
       }
     }
 
-    test "the grid covers every role x every new permission -- 32 pairs, none missing" do
+    test "the grid covers every role x every new permission -- 48 pairs, none missing" do
       assert Map.keys(@new_permission_grid) |> Enum.sort() ==
                pre_storekeeper_roles() |> Enum.sort()
 
@@ -745,7 +790,7 @@ defmodule Letflow.Api.AuthorizationTest do
       end
     end
 
-    test "role_allows?/2 matches the grid for all 32 role/permission pairs" do
+    test "role_allows?/2 matches the grid for all 48 role/permission pairs" do
       for {role, by_permission} <- @new_permission_grid,
           {permission, expected} <- by_permission do
         actual = Authorization.role_allows?(role, permission)
@@ -871,10 +916,15 @@ defmodule Letflow.Api.AuthorizationTest do
         :AuditRead,
         :MetricsRead,
         :AttachmentsRead
-      ]
+      ],
+      # decision 0095: the four MES roles hold no core permission.
+      MES_OPERATOR: [],
+      MES_SHIFT_LEAD: [],
+      MES_QC_ANALYST: [],
+      MES_QA_RELEASER: []
     }
 
-    test "the regression grid is complete: 8 roles x 19 pre-existing permissions = 152 pairs" do
+    test "the regression grid is complete: 12 roles x 19 pre-existing permissions = 228 pairs" do
       assert length(@pre_req309_permissions) == 19
       assert Enum.sort(Map.keys(@pre_req309_allowed)) == Enum.sort(pre_storekeeper_roles())
 
@@ -1342,10 +1392,15 @@ defmodule Letflow.Api.AuthorizationTest do
         :AttachmentsRead,
         :EntitiesDefinitionsRead,
         :EntitiesQuery
-      ]
+      ],
+      # decision 0095: the four MES roles hold no core permission.
+      MES_OPERATOR: [],
+      MES_SHIFT_LEAD: [],
+      MES_QC_ANALYST: [],
+      MES_QA_RELEASER: []
     }
 
-    test "the regression grid is complete: 8 roles x 23 pre-existing permissions = 184 pairs" do
+    test "the regression grid is complete: 12 roles x 23 pre-existing permissions = 276 pairs" do
       assert length(@pre_req315_permissions) == 23
       assert Enum.sort(Map.keys(@pre_req315_allowed)) == Enum.sort(pre_storekeeper_roles())
 
@@ -1761,10 +1816,15 @@ defmodule Letflow.Api.AuthorizationTest do
       # REQ-447: tenant-scope permissions are all granted to TENANT_ADMIN.
       TENANT_ADMIN: %{EntitiesAttachmentsManage: true, EntitiesAttachmentsRead: true},
       # REQ-448: read-only auditor holds the read atom only.
-      TENANT_AUDITOR: %{EntitiesAttachmentsManage: false, EntitiesAttachmentsRead: true}
+      TENANT_AUDITOR: %{EntitiesAttachmentsManage: false, EntitiesAttachmentsRead: true},
+      # decision 0095: the four MES roles hold no core permission.
+      MES_OPERATOR: %{EntitiesAttachmentsManage: false, EntitiesAttachmentsRead: false},
+      MES_SHIFT_LEAD: %{EntitiesAttachmentsManage: false, EntitiesAttachmentsRead: false},
+      MES_QC_ANALYST: %{EntitiesAttachmentsManage: false, EntitiesAttachmentsRead: false},
+      MES_QA_RELEASER: %{EntitiesAttachmentsManage: false, EntitiesAttachmentsRead: false}
     }
 
-    test "the grid covers every role x both new permissions -- 16 pairs, none missing" do
+    test "the grid covers every role x both new permissions -- 24 pairs, none missing" do
       assert Map.keys(@req317_grid) |> Enum.sort() == pre_storekeeper_roles() |> Enum.sort()
 
       pairs =
@@ -1780,7 +1840,7 @@ defmodule Letflow.Api.AuthorizationTest do
       end
     end
 
-    test "role_allows?/2 matches the grid for all 16 role/permission pairs" do
+    test "role_allows?/2 matches the grid for all 24 role/permission pairs" do
       for {role, by_permission} <- @req317_grid,
           {permission, expected} <- by_permission do
         actual = Authorization.role_allows?(role, permission)
@@ -1908,7 +1968,12 @@ defmodule Letflow.Api.AuthorizationTest do
         :EntitiesDefinitionsRead,
         :EntitiesQuery,
         :EntitiesAggregate
-      ]
+      ],
+      # decision 0095: the four MES roles hold no core permission.
+      MES_OPERATOR: [],
+      MES_SHIFT_LEAD: [],
+      MES_QC_ANALYST: [],
+      MES_QA_RELEASER: []
     }
 
     test "the live permissions/0 list's first twenty-seven entries are exactly the pre-existing twenty-four plus REQ-318's three, in that order" do
@@ -2074,10 +2139,15 @@ defmodule Letflow.Api.AuthorizationTest do
         :EntitiesDefinitionsRead,
         :EntitiesQuery,
         :EntitiesAggregate
-      ]
+      ],
+      # decision 0095: the four MES roles hold no core permission.
+      MES_OPERATOR: [],
+      MES_SHIFT_LEAD: [],
+      MES_QC_ANALYST: [],
+      MES_QA_RELEASER: []
     }
 
-    test "the regression grid is complete: 8 roles x 24 pre-existing permissions = 192 pairs" do
+    test "the regression grid is complete: 12 roles x 24 pre-existing permissions = 288 pairs" do
       assert length(@pre_req317_permissions) == 24
       assert Enum.sort(Map.keys(@pre_req317_allowed)) == Enum.sort(pre_storekeeper_roles())
 
@@ -2557,10 +2627,15 @@ defmodule Letflow.Api.AuthorizationTest do
         :EntitiesAttachmentsRead,
         :HelpRead,
         :MembershipsRead
-      ]
+      ],
+      # decision 0095: the four MES roles hold no core permission.
+      MES_OPERATOR: [],
+      MES_SHIFT_LEAD: [],
+      MES_QC_ANALYST: [],
+      MES_QA_RELEASER: []
     }
 
-    test "the regression grid is complete: 8 roles x 32 pre-existing core permissions = 256 pairs" do
+    test "the regression grid is complete: 12 roles x 32 pre-existing core permissions = 384 pairs" do
       assert length(@pre_req401_permissions) == 32
       assert Enum.sort(Map.keys(@pre_req401_allowed)) == Enum.sort(pre_storekeeper_roles())
 
