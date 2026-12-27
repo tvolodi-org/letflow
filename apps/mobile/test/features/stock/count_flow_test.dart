@@ -9,7 +9,9 @@ import 'package:letflow/features/stock/count_api.dart';
 import 'package:letflow/features/stock/count_detail_controller.dart';
 import 'package:letflow/features/stock/count_list_controller.dart';
 import 'package:letflow/features/stock/count_models.dart';
+import 'package:letflow/features/stock/count_names.dart';
 import 'package:letflow/features/stock/count_refusal.dart';
+import 'package:letflow/features/stock/documents/document_pickers.dart';
 import 'package:letflow/renderers/renderer_state.dart';
 
 import '../../support/fake_put_capable_http_gateway.dart';
@@ -68,6 +70,7 @@ CountDetailController _detail(FakePutCapableHttpGateway g) =>
       api: StockCountApi(g),
       resolver: CodesResolver(g),
       source: source,
+      names: CountNames(PickerLoader(g)),
     );
 
 /// A gateway with a count, one page of lines, and per-test overrides.
