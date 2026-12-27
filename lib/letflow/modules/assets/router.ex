@@ -40,6 +40,8 @@ defmodule Letflow.Modules.Assets.Router do
   | `POST /documents/:id/issue` | `AssetsPost` | `Documents.issue/4` | 200 document (starts the posting instance) |
   | `POST /documents/:id/check` | `AssetsPost` | `Documents.check/3` | 200 `ok, header, lines` (opening drafts only; writes nothing) |
   | `POST /documents/:id/reverse` | `AssetsReverse` | `Posting.reverse/6` | 200 document (starts the reversal instance) |
+  | `POST /documents/:id/post` (REQ-752 c4) | `AssetsPost` | `PostRoutes.retry_post/4` | 200 document (starts the posting of an issued document whose start was lost; 409 `posting_pending`, `document_posted`, `document_cancelled`; writes no ledger row) |
+  | `POST /documents/:id/cancel` (REQ-752 c4) | `AssetsReverse` | `PostRoutes.cancel/5` | 200 document (reversed, or issued with no posting; 409 `document_posted`, `posting_pending`; writes no ledger row) |
   | `POST /documents/:id/withdraw` (T-3663, body `{"reason"}`) | `AssetsWithdraw` | `Withdraw.run/5` | 200 document (the author of the pending posting request takes it back; 403 `not_request_author`, 409 `document_posted`, `document_not_issued`, `request_not_pending`) |
   | `GET /documents` | `AssetsRead` | `Documents.list/2` | 200 `rows, next_cursor` |
   | `GET /documents/:id` | `AssetsRead` | `Documents.fetch/3` | 200 document |
@@ -159,6 +161,7 @@ defmodule Letflow.Modules.Assets.Router do
   alias Letflow.Modules.Assets.Counts
   alias Letflow.Modules.Assets.Documents
   alias Letflow.Modules.Assets.Documents.Checks
+  alias Letflow.Modules.Assets.Documents.PostRoutes
   alias Letflow.Modules.Assets.Documents.Posting
   alias Letflow.Modules.Assets.Documents.Withdraw
   alias Letflow.Modules.Assets.FormCountInv8
@@ -427,6 +430,52 @@ defmodule Letflow.Modules.Assets.Router do
 
           result =
             Withdraw.run(
+              access.prefix,
+              conn.params["id"],
+              doc_body(conn),
+              access.actor_id,
+              fetch
+            )
+
+          doc_render(conn, result, 200)
+      end
+    end)
+  end
+
+  # REQ-752 criterion 4 / REQ-756: retry of a lost posting start. Writes no ledger row.
+  authz_post "/documents/:id/post", :AssetsPost do
+    with_doc_access(conn, :post, fn conn, access ->
+      case read_authorized(conn) do
+        nil ->
+          Response.not_found(conn)
+
+        authorized ->
+          who = %{actor_id: access.actor_id, activator: Letflow.Api.Context.activator(conn)}
+          opts = [stock_authorized: read_authorized_stock(conn)]
+          fetch = fn prefix, id -> Documents.fetch(prefix, id, authorized, opts) end
+
+          doc_render(
+            conn,
+            PostRoutes.retry_post(access.prefix, conn.params["id"], who, fetch),
+            200
+          )
+      end
+    end)
+  end
+
+  # REQ-752 criterion 4 / REQ-756: cancel a reversed or never-posted document. Writes no ledger row.
+  authz_post "/documents/:id/cancel", :AssetsReverse do
+    with_doc_access(conn, :reverse, fn conn, access ->
+      case read_authorized(conn) do
+        nil ->
+          Response.not_found(conn)
+
+        authorized ->
+          opts = [stock_authorized: read_authorized_stock(conn)]
+          fetch = fn prefix, id -> Documents.fetch(prefix, id, authorized, opts) end
+
+          result =
+            PostRoutes.cancel(
               access.prefix,
               conn.params["id"],
               doc_body(conn),
@@ -806,8 +855,14 @@ defmodule Letflow.Modules.Assets.Router do
   defp doc_refuse(conn, :reason_invalid), do: unprocessable(conn, "reason_invalid")
 
   # T-3663: the refusals of the withdraw route.
-  defp doc_refuse(conn, reason) when reason in [:document_posted, :document_not_issued],
-    do: problem(conn, Error.conflict("request refused"), Atom.to_string(reason))
+  defp doc_refuse(conn, reason)
+       when reason in [
+              :document_posted,
+              :document_not_issued,
+              :document_cancelled,
+              :posting_pending
+            ],
+       do: problem(conn, Error.conflict("request refused"), Atom.to_string(reason))
 
   defp doc_refuse(conn, :request_not_pending),
     do: problem(conn, Error.conflict("request refused"), "request_not_pending")
