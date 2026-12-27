@@ -1,6 +1,6 @@
 /** DocumentList — T-1379 (GATE B rework R2). The list pane of the stock document workspace: a search by a part of the
- *  document number and the filters kind, state and org unit in the shared FilterBar (T-5113), one button per document
- *  (number, state, kind, date, org unit), Load more, and the loading, empty and error states. The selected document is
+ *  document number and the filters kind, state and department in the shared FilterBar (T-5113), one button per document
+ *  (number, state, kind, date, department), Load more, and the loading, empty and error states. The selected document is
  *  marked `aria-current`; a click opens it in the panel beside the list, which stays mounted. Times in the tenant time
  *  zone. */
 import { useState } from 'react'

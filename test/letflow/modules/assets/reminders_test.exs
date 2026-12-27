@@ -9,6 +9,7 @@ defmodule Letflow.Modules.Assets.RemindersTest do
   use Letflow.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
+  import ExUnit.CaptureLog
 
   alias Letflow.AssetsFixture, as: Fx
   alias Letflow.Modules.Assets
@@ -236,5 +237,26 @@ defmodule Letflow.Modules.Assets.RemindersTest do
     assert rows(s) == []
     plain = Fx.provisioned_tenant!("c12-plain").schema_name
     assert :ok = Reminders.sweep(plain)
+  end
+
+  test "R-POL-2: the sweep works on the window of the clock it is given", %{schema: s} do
+    lead!(s, 30)
+    card!(s, 1, %{"valid_until" => date(3)})
+    _past = card!(s, 2, %{"valid_until" => date(-1)})
+
+    # the clock the sweep is given decides the window: one card is due at 2026-11-10, the card of
+    # 2026-11-09 is behind it
+    log = capture_log(fn -> assert :ok = Reminders.sweep(s, @now) end)
+    assert log =~ "asset expiry reminder sweep"
+    assert log =~ "schema=#{s}"
+    assert log =~ "now=2026-11-10 08:00:00Z"
+    assert log =~ "due_cards=1"
+
+    # ten days later the same card is behind the window of that clock: the window moved with the
+    # clock, it is not the window of the day the test happens to run in
+    later = DateTime.add(@now, 10 * 86_400)
+    log = capture_log(fn -> assert :ok = Reminders.sweep(s, later) end)
+    assert log =~ "now=2026-11-20 08:00:00Z"
+    assert log =~ "due_cards=0"
   end
 end

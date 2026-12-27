@@ -1,3 +1,5 @@
+Code.require_file("../modules/assets/assets_fixture.exs", __DIR__)
+
 defmodule Letflow.Scheduler.PollerTest do
   @moduledoc """
   Tests for REQ-186's `Letflow.Scheduler.Poller` `GenServer` ticker itself.
@@ -28,10 +30,12 @@ defmodule Letflow.Scheduler.PollerTest do
   use Letflow.DataCase, async: false
 
   import Ecto.Query
+  import ExUnit.CaptureLog
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Letflow.Admission
   alias Letflow.AdmissionTestHelpers
+  alias Letflow.AssetsFixture, as: Fx
   alias Letflow.Definitions
   alias Letflow.Dlq
   alias Letflow.Engine
@@ -40,6 +44,7 @@ defmodule Letflow.Scheduler.PollerTest do
   alias Letflow.EventStore.Event
   alias Letflow.EventStore.InstanceSequence
   alias Letflow.Identity.Tenant
+  alias Letflow.Modules.Installs
   alias Letflow.Scheduler
   alias Letflow.Scheduler.Poller
   alias Letflow.Scheduler.Timer
@@ -1455,6 +1460,55 @@ defmodule Letflow.Scheduler.PollerTest do
         Repo.get!(Letflow.EventStore.InstanceProjection, instance_id, prefix: schema_name)
 
       assert projection.status == :active
+    end
+  end
+
+  describe "REQ-754: the generic module reminder hook runs on the tick" do
+    test "the first tick runs the module's own function for the tenant, a tick inside the hour does not" do
+      old = Application.get_env(:letflow, :asset_notifications_enabled)
+
+      Application.put_env(:letflow, :asset_notifications_enabled, true)
+
+      on_exit(fn ->
+        if old == nil,
+          do: Application.delete_env(:letflow, :asset_notifications_enabled),
+          else: Application.put_env(:letflow, :asset_notifications_enabled, old)
+      end)
+
+      # a tenant with the assets module installed: the module declares the manifest key the hook
+      # reads, so the hook calls the module's own function with this tenant's prefix
+      %{schema_name: schema_name} = Fx.installed_tenant!("req754-poller")
+
+      # the module's own lead time, so the module works on a window at all
+      {:ok, _} =
+        Installs.put_settings(
+          "assets",
+          %{"expiry_reminder_lead_days" => 30},
+          prefix: schema_name
+        )
+
+      state = %{
+        last_retention_run_at: nil,
+        last_tick_started_at: nil,
+        last_partition_maintenance_run_at: nil,
+        last_module_reminder_sweep_at: nil
+      }
+
+      {{:noreply, new_state}, log} = with_log(fn -> Poller.handle_info(:tick, state) end)
+
+      # the pass ran: the state carries the moment of its last run
+      assert %DateTime{} = new_state.last_module_reminder_sweep_at
+
+      # and the module's own function ran for this tenant, with this tenant's prefix
+      assert log =~ "asset expiry reminder sweep"
+      assert log =~ "schema=#{schema_name}"
+
+      # a second tick inside the hour runs no pass at all: the hook is due once per hour
+      {{:noreply, later_state}, later_log} =
+        with_log(fn -> Poller.handle_info(:tick, new_state) end)
+
+      assert later_state.last_module_reminder_sweep_at == new_state.last_module_reminder_sweep_at
+      refute later_log =~ "schema=#{schema_name}"
     end
   end
 end

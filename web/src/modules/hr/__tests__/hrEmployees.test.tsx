@@ -230,7 +230,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await screen.findByLabelText(/^Surname/)
 
     fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
@@ -264,7 +264,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await screen.findByLabelText(/^Surname/)
 
     fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
@@ -283,7 +283,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await screen.findByLabelText(/^Surname/)
 
     fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -351,7 +351,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await screen.findByLabelText(/^Surname/)
 
     fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -371,7 +371,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await screen.findByLabelText(/^Surname/)
 
     fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -389,7 +389,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await screen.findByLabelText(/^Surname/)
 
     fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -509,7 +509,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(hint.textContent).toContain('Gender')
     // The server refuses a create without the personnel number and without the unit.
     expect(hint.textContent).toContain('Personnel number')
-    expect(hint.textContent).toContain('Unit')
+    expect(hint.textContent).toContain('Department')
   })
 
   it('shows an empty enum field as empty and not as the first option of the list', async () => {
@@ -807,7 +807,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
     // The unit is still missing: the button stays disabled.
     expect(save).toBeDisabled()
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
     expect(save).not.toBeDisabled()
   })
 
@@ -820,7 +820,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await screen.findByLabelText(/^Surname/)
 
     fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -830,7 +830,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     const position = await screen.findByLabelText(/^Position/)
     expect(position.getAttribute('aria-invalid')).toBe('true')
     expect(
-      await screen.findByText('That position does not belong to the chosen unit.'),
+      await screen.findByText('That position does not belong to the chosen department.'),
     ).toBeInTheDocument()
   })
 
@@ -843,7 +843,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await screen.findByLabelText(/^Surname/)
 
     fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -864,7 +864,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    const unit = screen.getByLabelText(/^Unit/) as HTMLSelectElement
+    const unit = screen.getByLabelText(/^Department/) as HTMLSelectElement
     const unitLabels = Array.from(unit.options).map(option => option.textContent)
     expect(unitLabels).toContain('Invented Unit (U-1)')
     expect(unitLabels).not.toContain('Retired Unit (U-0)')
@@ -1133,12 +1133,12 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
 
     // The officer changes the unit: the position of the old unit is not offered any more, so the form does
     // not hold it (the server refuses a position of another unit: `position_not_in_unit`).
-    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-2' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-2' } })
     expect((screen.getByLabelText(/^Position/) as HTMLSelectElement).value).toBe('')
 
     fireEvent.click(screen.getByTestId('hr-employee-create-save'))

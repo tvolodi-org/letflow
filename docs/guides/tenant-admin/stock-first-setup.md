@@ -17,7 +17,7 @@ HR is a separate module. Stock does not need it, so you do not install it for th
 ## 2. Before you install
 
 * **A legal company.** **Work > Legal companies**: create the company with its name and its BIN (12 digits). Every site and every org unit belongs to one legal company, so this comes first.
-* **Sites and org units.** **Work > Sites** and **Work > Org units**: the places the company works in and the units inside them. The legal company and the sites are typed in by hand — Letflow has no import for them. The org units can be imported (section 4); an imported org unit must name the legal company and the site it belongs to, so those two come first.
+* **Sites and org units.** **Work > Sites** and **Work > Departments**: the places the company works in and the units inside them. The legal company and the sites are typed in by hand — Letflow has no import for them. The org units can be imported (section 4); an imported org unit must name the legal company and the site it belongs to, so those two come first.
 * **The places where the goods are kept.** **Work > Locations**: a warehouse, a zone, a shelf. The locations can be imported too (section 4).
 * **Your storekeepers.** Write down who will work with the stock: the name, the e-mail and the sign-in each of them will use. You give them their role in section 4.
 
@@ -40,7 +40,7 @@ One action on one screen each.
 
 * **Give the storekeepers their role.** **Company administration > Groups**: a role is given to a group, and a person gets it by being a member of that group. Open the group that carries the role **STOREKEEPER** (the screen calls it *Storekeeper*) and add each storekeeper to it; the list of groups shows which roles each group gives. A person can be found there only after their first sign-in. If your sign-in service sends the role instead, that mapping must be ready before the first sign-in: the roles it sends are read once, at that sign-in.
 * **Link each employee to his user.** **Work > Employees**: set the *User account* of every person who will work with the stock, so that a document carries the name of the person who made it.
-* **Import the lists.** **Company administration > Import data**: if you have the lists as a file, import them (the list types *Org units*, *Locations* and *Items*). The screen reports every refused row with its reason; correct the file and upload it again.
+* **Import the lists.** **Company administration > Import data**: if you have the lists as a file, import them (the list types *Departments*, *Locations* and *Items*). The screen reports every refused row with its reason; correct the file and upload it again.
 * **Enter what is on the shelves today.** Make an **Opening balance** document (**Work > Stock documents > New document**) or import the list *Opening balance lines*, then have it approved.
 
 ## 5. What you have to decide

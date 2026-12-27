@@ -69,7 +69,7 @@ function CountsInner() {
     {
       key: 'number',
       label: t('counts.col.number'),
-      // Org unit, kind and planned start ride on muted lines under the number, so the list is two columns (number,
+      // Department, kind and planned start ride on muted lines under the number, so the list is two columns (number,
       // status) and no pill is cut off at 1024 px (T-1399 R7 gui_review).
       render: (r) => (
         <>

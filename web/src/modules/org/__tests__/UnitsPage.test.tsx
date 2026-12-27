@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** L3, W3 — GH 3609 / REQ-669: the org unit tree screen. */
+/** L3, W3 — GH 3609 / REQ-669: the department tree screen. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -123,7 +123,7 @@ describe('W3 writes', () => {
     await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
     pick('Unit B')
     fireEvent.click(screen.getByRole('button', { name: 'Add child' }))
-    expect((screen.getByLabelText('Parent unit') as HTMLSelectElement).value).toBe('u-b2')
+    expect((screen.getByLabelText('Parent department') as HTMLSelectElement).value).toBe('u-b2')
     fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'B1' } })
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Child' } })
     fireEvent.change(screen.getByLabelText('Legal company'), { target: { value: 'le-1' } })
@@ -282,7 +282,7 @@ describe('T-4554 a create answered 404', () => {
     fireEvent.change(screen.getByLabelText('Legal company'), { target: { value: 'le-1' } })
     fireEvent.change(screen.getByLabelText('Site'), { target: { value: 's-1' } })
     fireEvent.click(screen.getByTestId('org-save'))
-    expect(await screen.findByText(/The unit was not saved/)).toBeInTheDocument()
+    expect(await screen.findByText(/The department was not saved/)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('org-save')).not.toBeDisabled())
     expect(screen.getByRole('form')).toBeInTheDocument()
     expect((screen.getByLabelText('Code') as HTMLInputElement).value).toBe('R')

@@ -58,7 +58,7 @@ async function ready() {
 }
 async function fillSides(from: [string, string, string], to: [string, string, string]) {
   for (const [side, v] of [['from', from], ['to', to]] as const) {
-    pick(side, 'Org unit', v[0])
+    pick(side, 'Department', v[0])
     pick(side, 'Location', v[1])
     pick(side, 'Responsible', v[2])
   }
@@ -76,7 +76,7 @@ describe('T1 create per kind', () => {
     await ready()
     await fillSides(['u1', 'l1', 'e1'], ['u2', 'l2', 'e2'])
     await fillLine()
-    pick('from', 'Org unit', 'u1')
+    pick('from', 'Department', 'u1')
     save()
     await waitFor(() => expect(created()).toHaveLength(1))
     expect(created()[0][1]).toEqual({
@@ -96,7 +96,7 @@ describe('T1 create per kind', () => {
       to_org_unit_id: 'u1', to_location_id: 'l1', to_responsible_id: 'e2', lines: LINES,
     })
   })
-  it('T1c return: exact body, the document org unit is the To one', async () => {
+  it('T1c return: exact body, the document department is the To one', async () => {
     renderStock(`${NEW}?kind=return`, withPost)
     await ready()
     fireEvent.change(form().getByLabelText(/^Note/), { target: { value: 'back' } })
@@ -117,7 +117,7 @@ describe('T1 create per kind', () => {
     expect(group('from')).toHaveAccessibleName('From')
     expect(group('to')).toHaveAccessibleName('To')
     for (const side of ['from', 'to'] as const) {
-      for (const l of ['Org unit', 'Location', 'Responsible']) expect(within(group(side)).getByLabelText(l)).toBeInTheDocument()
+      for (const l of ['Department', 'Location', 'Responsible']) expect(within(group(side)).getByLabelText(l)).toBeInTheDocument()
     }
     for (const l of [/^Counterparty/, /^Supplier document/, /^Received on/, /^Reason/]) expect(form().queryByLabelText(l)).not.toBeInTheDocument()
     const row = await addFirstLine()
@@ -131,12 +131,12 @@ describe('T1 create per kind', () => {
     await waitFor(() => expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true'))
     expect(accessibleFormProblems().filter((p) => p.startsWith('aria-invalid') || p.startsWith('no accessible'))).toEqual([])
   })
-  it('T1e hand over copies From org unit and location into To until To is touched', async () => {
+  it('T1e hand over copies From department and location into To until To is touched', async () => {
     renderStock(`${NEW}?kind=hand_over`, withPost)
     await ready()
-    pick('from', 'Org unit', 'u2')
+    pick('from', 'Department', 'u2')
     pick('from', 'Location', 'l2')
-    expect(within(group('to')).getByLabelText('Org unit')).toHaveValue('u2')
+    expect(within(group('to')).getByLabelText('Department')).toHaveValue('u2')
     expect(within(group('to')).getByLabelText('Location')).toHaveValue('l2')
     expect(within(group('to')).getByLabelText('Responsible')).toHaveValue('')
     pick('to', 'Location', 'l1')
@@ -152,10 +152,10 @@ describe('T1 create per kind', () => {
   it('a transfer does not copy From into To', async () => {
     renderStock(`${NEW}?kind=transfer`, withPost)
     await ready()
-    pick('from', 'Org unit', 'u2')
-    expect(within(group('to')).getByLabelText('Org unit')).toHaveValue('u1') // T-3577: the default, not the copy
+    pick('from', 'Department', 'u2')
+    expect(within(group('to')).getByLabelText('Department')).toHaveValue('u1') // T-3577: the default, not the copy
   })
-  it('edit of a return keeps the document org unit fixed on the To side and sends the whole header', async () => {
+  it('edit of a return keeps the document department fixed on the To side and sends the whole header', async () => {
     const doc = stockDoc({
       id: 'd9', kind: 'return', org_unit_id: 'u1', to_location_id: 'l1', to_responsible_id: 'e1',
       from_org_unit_id: 'u2', from_location_id: 'l2', from_responsible_id: 'e2',
@@ -167,9 +167,9 @@ describe('T1 create per kind', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     await screen.findByTestId('document-form')
     await (await formReady()).findAllByRole('option', { name: 'Branch store' })
-    expect(within(group('to')).getByLabelText('Org unit')).toBeDisabled()
-    expect(within(group('from')).getByLabelText('Org unit')).not.toBeDisabled()
-    expect(within(group('from')).getByLabelText('Org unit')).toHaveValue('u2')
+    expect(within(group('to')).getByLabelText('Department')).toBeDisabled()
+    expect(within(group('from')).getByLabelText('Department')).not.toBeDisabled()
+    expect(within(group('from')).getByLabelText('Department')).toHaveValue('u2')
     save()
     await waitFor(() => expect(clientMock.put).toHaveBeenCalledTimes(1))
     expect(clientMock.put.mock.calls[0][1]).toEqual({
@@ -180,7 +180,7 @@ describe('T1 create per kind', () => {
 })
 
 describe('T2 equal sides', () => {
-  const SAME = 'The From and To sides are the same. Change the org unit, the location or the responsible.'
+  const SAME = 'The From and To sides are the same. Change the department, the location or the responsible.'
   it('T2a equal sides are not sent and say why', async () => {
     renderStock(`${NEW}?kind=transfer`, withPost)
     await ready()

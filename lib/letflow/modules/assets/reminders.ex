@@ -19,9 +19,22 @@ defmodule Letflow.Modules.Assets.Reminders do
 
   Default off: `config :letflow, :asset_notifications_enabled` (`enabled?/0`, boolean `true` only).
   Never raises (INV-8). Cards are read by the tenant `:prefix` only (INV-1), all values bound (INV-7).
+
+  ## What the sweep reports (REQ-754)
+
+  `send_reminders/3` logs one line per pass -- the schema, the clock it was given and the number of
+  cards the window of that clock holds (`Logger.info/2`, the shape of
+  `Letflow.Instances.AbandonedStartSweep`). The facts are in the MESSAGE, not only in the metadata
+  (the rule of the resolver's own skip line in `Letflow.Modules.Catalog`): the log line is read by a
+  human, and by a test, without a log processor. The line is the evidence that the platform's generic
+  hook reached this module's own function: the hook calls `sweep/2`, `sweep/2` passes the clock on,
+  and the window is computed from that clock -- so the line names the tenant, the clock and the
+  window the module worked on.
   """
 
   import Ecto.Query, only: [from: 2]
+
+  require Logger
 
   alias Letflow.Entities.Record.Latest
   alias Letflow.Modules.Assets.Responsible
@@ -40,12 +53,16 @@ defmodule Letflow.Modules.Assets.Reminders do
   def enabled?, do: Application.get_env(:letflow, :asset_notifications_enabled, false) == true
 
   @doc """
-  The Poller's per-tenant entry: nothing unless the flag is on and the tenant has an active `assets`
-  install; then `send_reminders/3` with the current time. Never raises.
+  The module's per-tenant entry point, the function the generic reminder hook calls
+  (REQ-754 criterion 2; the manifest key `:reminder_function`): nothing unless the flag is on and
+  the tenant has an active `assets` install; then `send_reminders/3` with `now`. Never raises.
+
+  The platform calls it as `function(prefix, now)`; `now` is the clock of the sweep (the real
+  one when the caller passes none).
   """
-  @spec sweep(String.t()) :: :ok
-  def sweep(prefix) do
-    if enabled?() and installed?(prefix), do: send_reminders(prefix, DateTime.utc_now())
+  @spec sweep(String.t(), DateTime.t()) :: :ok
+  def sweep(prefix, now \\ DateTime.utc_now()) do
+    if enabled?() and installed?(prefix), do: send_reminders(prefix, now)
     :ok
   rescue
     _exception -> :ok
@@ -71,10 +88,16 @@ defmodule Letflow.Modules.Assets.Reminders do
          {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix) do
       today = DateTime.to_date(now)
       fun = Keyword.get(opts, :responsible_fun, &Responsible.employee_id/2)
+      cards = due_cards(prefix, today, Date.add(today, lead))
 
-      prefix
-      |> due_cards(today, Date.add(today, lead))
-      |> Enum.each(&remind(prefix, tenant_id, &1, fun))
+      Logger.info(
+        "asset expiry reminder sweep: schema=#{prefix} now=#{now} due_cards=#{length(cards)}",
+        schema: prefix,
+        now: now,
+        due_cards: length(cards)
+      )
+
+      Enum.each(cards, &remind(prefix, tenant_id, &1, fun))
     end
 
     :ok

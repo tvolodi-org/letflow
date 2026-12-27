@@ -210,7 +210,7 @@ describe('S10 links page states', () => {
     fakeServer(clientMock, { ...LINK_DATA, location_org_unit_link: [] })
     renderLocations('/admin/locations/links')
     fireEvent.click(await screen.findByText('Unit one'))
-    expect(screen.queryByText('Choose an org unit to see its locations.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Choose a department to see its locations.')).not.toBeInTheDocument()
     expect(await screen.findByText('No links yet.')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Location to link'), { target: { value: 'l-1' } })
     fireEvent.click(screen.getByTestId('link-add'))

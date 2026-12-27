@@ -6,7 +6,7 @@ export const orgNavLabels: ModuleWords = {
   en: {
     '/admin/org/legal-entities': 'Legal companies',
     '/admin/org/sites': 'Sites',
-    '/admin/org/units': 'Org units',
+    '/admin/org/units': 'Departments',
     '/admin/org/positions': 'Positions',
     '/admin/org/employees': 'Employees',
   },

@@ -172,7 +172,7 @@ describe('M4 masked leg', () => {
     renderStock(MOV)
     fireEvent.click((await rowsOf())[0])
     const leg = await screen.findByTestId('journal-leg')
-    expect(leg).toHaveTextContent('Hidden unit')
+    expect(leg).toHaveTextContent('Hidden department')
     expect(leg).toHaveTextContent('−4')
     await waitFor(() => expect(leg).toHaveTextContent('pcs'))
     expect(leg).not.toHaveTextContent('Bolt M8')
