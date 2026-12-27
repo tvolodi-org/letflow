@@ -52,7 +52,7 @@ export type Verb = (typeof VERBS)[number]
  * kind (web/tests/e2e/uat-browser/uploads.ts): a scenario never carries a file of its own, never
  * names a path of the repository and never attaches the data of a person.
  */
-export const UPLOAD_KINDS = ['xlsx-users', 'png-logo', 'json-bundle'] as const
+export const UPLOAD_KINDS = ['xlsx-users', 'png-logo', 'json-bundle', 'docx-two-column'] as const
 export type UploadKind = (typeof UPLOAD_KINDS)[number]
 
 /** What a kind is to the screen: the extension its name carries and the media type the browser
@@ -65,6 +65,11 @@ export const UPLOAD_KIND_INFO: Record<UploadKind, { extension: string; mimeType:
   },
   'png-logo': { extension: '.png', mimeType: 'image/png', defaultName: 'logo.png' },
   'json-bundle': { extension: '.json', mimeType: 'application/json', defaultName: 'company-configuration.json' },
+  'docx-two-column': {
+    extension: '.docx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    defaultName: 'own-template.docx',
+  },
 }
 
 /** The argument of the verb `upload`: the file the browser sees and the kind of its bytes. */

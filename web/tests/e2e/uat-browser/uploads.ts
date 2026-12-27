@@ -9,7 +9,10 @@
  *     `Letflow.Identity.UserImport`) and two invented users;
  *   - `png-logo`: a 32x32 PNG built from its bytes (the logo write path checks the signature,
  *     `Letflow.Identity.TenantLogo`);
- *   - `json-bundle`: the shape of the exported company configuration (`Letflow.TenantConfigBundle`).
+ *   - `json-bundle`: the shape of the exported company configuration (`Letflow.TenantConfigBundle`);
+ *   - `docx-two-column`: a company's own official form template (0089): one Word table of two
+ *     columns, `name.kk` on the left and `name.ru` on the right, with made-up text and one name
+ *     no form knows (so the upload answers a warning).
  *
  * The bytes are built with Node's own zlib, so the driver needs no new dependency. The run id
  * makes the invented rows of a workbook unique, so a second run of the same scenario creates its
@@ -228,6 +231,43 @@ function configBundle(): Uint8Array {
   )
 }
 
+/** A company's own template of an official form: the names every HR card form knows, in two
+ *  columns, and one made-up name the upload warns about. No text of a person. */
+function twoColumnTemplate(): Uint8Array {
+  const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+  const cell = (text: string) => `<w:tc><w:p><w:r><w:t>${xmlText(text)}</w:t></w:r></w:p></w:tc>`
+  const rows = [
+    ['Қызметкер: {{employee.kk}}', 'Работник: {{employee.ru}}'],
+    ['Лауазымы: {{position.kk}}', 'Должность: {{position.ru}}'],
+    ['Ескертпе', 'Примечание: {{made_up_name}}'],
+  ]
+  const table = rows.map((r) => `<w:tr>${r.map(cell).join('')}</w:tr>`).join('')
+  return zip([
+    {
+      name: '[Content_Types].xml',
+      data: bytesOf(
+        `${XML_HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+          '</Types>',
+      ),
+    },
+    {
+      name: '_rels/.rels',
+      data: bytesOf(
+        `${XML_HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+          '</Relationships>',
+      ),
+    },
+    {
+      name: 'word/document.xml',
+      data: bytesOf(`${XML_HEAD}<w:document ${ns}><w:body><w:tbl>${table}</w:tbl><w:p/></w:body></w:document>`),
+    },
+  ])
+}
+
 /** True when the name is one of the kinds the driver can generate. */
 export function isUploadKind(value: string): value is UploadKind {
   return (UPLOAD_KINDS as readonly string[]).includes(value)
@@ -236,7 +276,13 @@ export function isUploadKind(value: string): value is UploadKind {
 /** The bytes of a kind, with the name and the media type the screen expects. */
 export function uploadFile(kind: UploadKind, runId: string): GeneratedFile {
   const info = UPLOAD_KIND_INFO[kind]
-  const bytes = kind === 'xlsx-users' ? usersWorkbook(runId) : kind === 'png-logo' ? png(32, 32) : configBundle()
+  const builders: Record<UploadKind, () => Uint8Array> = {
+    'xlsx-users': () => usersWorkbook(runId),
+    'png-logo': () => png(32, 32),
+    'json-bundle': configBundle,
+    'docx-two-column': twoColumnTemplate,
+  }
+  const bytes = builders[kind]()
   return { name: info.defaultName, mimeType: info.mimeType, bytes }
 }
 

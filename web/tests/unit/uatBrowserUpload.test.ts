@@ -4,12 +4,13 @@
  *     workbook, the PNG signature, valid JSON for the bundle);
  *  3. the driver attaches those bytes to the file input it finds behind the control the scenario
  *     names, and fails with one line when there is none. */
+import { readFileSync } from 'node:fs'
 import { inflateRawSync } from 'node:zlib'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
 import { playScenario, type Session } from '../e2e/uat-browser/driver'
-import { validateScenario, type Scenario } from '../e2e/uat-browser/format'
+import { UPLOAD_KINDS, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 import { uploadFile, uploadFileOf } from '../e2e/uat-browser/uploads'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
@@ -56,7 +57,7 @@ describe('the format check and the verb upload', () => {
 
   it('refuses an unknown kind', () => {
     const problems = validateScenario(scenario([{ upload: { 'Drop an .xlsx file here': { name: 'users.pdf', from: 'generated:pdf' } } }]))
-    expect(problems.join()).toMatch(/the kind "pdf" is not known \(known kinds: xlsx-users, png-logo, json-bundle\)/)
+    expect(problems.join()).toMatch(/the kind "pdf" is not known \(known kinds: xlsx-users, png-logo, json-bundle, docx-two-column\)/)
   })
 
   it('refuses a file without a name, without a kind, or with a kind that is not generated', () => {
@@ -143,6 +144,24 @@ describe('the bytes the driver generates', () => {
     expect(bundle.bundle_schema_version).toBe('bpm/config-bundle/v2')
     expect(bundle.tenant_settings).toEqual({})
     expect(bundle.module_settings).toEqual([])
+  })
+
+  it('the own template is a two-column docx with the kk and ru names and no data of a person', () => {
+    const file = uploadFile('docx-two-column', 'abc123')
+    expect(file.name).toBe('own-template.docx')
+    expect(Array.from(file.bytes.subarray(0, 2))).toEqual([0x50, 0x4b])
+    const parts = zipParts(file.bytes)
+    const body = parts['word/document.xml']
+    expect(body).toContain('{{employee.kk}}')
+    expect(body).toContain('{{employee.ru}}')
+    expect(body).toContain('{{made_up_name}}')
+    expect(body).toContain('<w:tbl>')
+    expect(uploadFile('docx-two-column', 'other').bytes).toEqual(file.bytes)
+  })
+
+  it('the format page names every kind the format accepts', () => {
+    const page = readFileSync(join(ROOT, 'docs', 'bp', 'uat-browser-scenario-format.md'), 'utf8')
+    for (const kind of UPLOAD_KINDS) expect(page).toContain(`\`${kind}\``)
   })
 
   it('the file of a step keeps the name of the step and the bytes of the kind', () => {
