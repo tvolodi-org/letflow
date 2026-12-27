@@ -52,8 +52,8 @@ function tpl(n: number, over: Partial<OfficialFormTemplateMeta>): OfficialFormTe
 const FIELDS = {
   form: 'z1',
   groups: [
-    { group: 'company', table: null, entries: [{ name: 'org_name', placeholder: '{{org_name}}', caption: { ru: 'Организация', kk: 'Ұйым' }, required: 'at_least_once' }] },
-    { group: 'legal', table: null, entries: [{ name: 'legal.title', placeholder: '{{legal.title}}', caption: null, required: 'once' }] },
+    { group: 'company', table: null, entries: [{ name: 'org_name', placeholder: '{{org_name}}', localized: ['{{org_name.kk}}', '{{org_name.ru}}'], caption: { ru: 'Организация', kk: 'Ұйым' } }] },
+    { group: 'legal', table: null, entries: [{ name: 'legal.title', placeholder: '{{legal.title}}', localized: ['{{legal.title.kk}}', '{{legal.title.ru}}'], caption: null }] },
   ],
 }
 const V4 = tpl(4, { status: 'draft' })
@@ -211,7 +211,7 @@ describe('W4 refusal list', () => {
       json(422, {
         status: 422, detail: 'template refused',
         refusals: [
-          { code: 'missing_legal', rule: 'D3.1', place: { table: 1, row: 2, cell: 5, company_text: 'SECRET' }, name: 'annex_line', category: 'legal', free_text: 'SECRET' },
+          { code: 'tracked_change', rule: 'D4', place: { table: 1, row: 2, cell: 5, company_text: 'SECRET' }, name: 'annex_line', category: null, free_text: 'SECRET' },
           { code: 'future_rule', rule: 'D9', place: null, name: null, category: null },
         ],
       })
@@ -221,7 +221,7 @@ describe('W4 refusal list', () => {
     fireEvent.click(screen.getByTestId('official-forms-upload-submit'))
     const items = await screen.findAllByTestId('official-forms-refusal')
     expect(items).toHaveLength(2)
-    expect(items[0]).toHaveTextContent('A required legal text placeholder is missing.')
+    expect(items[0]).toHaveTextContent(officialFormsMessages.en['officialForms.refusal.tracked_change'])
     expect(items[0]).toHaveTextContent('table 1, row 2, cell 5')
     expect(items[0]).toHaveTextContent('annex_line')
     expect(items[1]).toHaveTextContent('rule this screen has no text for')
@@ -238,6 +238,30 @@ describe('W4 refusal list', () => {
     fireEvent.click(screen.getByTestId('official-forms-upload-submit'))
     expect(await screen.findByTestId('official-forms-upload-error')).toHaveTextContent('The action failed')
     expect(screen.queryByTestId('official-forms-refusals')).toBeNull()
+  })
+})
+
+describe('W4b accepted with warnings', () => {
+  it('lists the unknown name and the mark that prints as typed after an accepted upload', async () => {
+    postReply = () =>
+      json(201, {
+        ...tpl(9, { status: 'draft' }),
+        summary: {
+          warnings: [
+            { code: 'unknown_name', name: 'emploee_name', place: { part: 'word/document.xml' } },
+            { code: 'placeholder_not_filled', name: null, place: { part: 'word/header1.xml' } },
+          ],
+        },
+      })
+    await ready()
+    fireEvent.click(screen.getByTestId('official-forms-upload-toggle'))
+    fireEvent.change(screen.getByTestId('dropzone-input'), { target: { files: [new File(['x'], 'my.docx')] } })
+    fireEvent.click(screen.getByTestId('official-forms-upload-submit'))
+    const items = await screen.findAllByTestId('official-forms-warning')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('{{emploee_name}}')
+    expect(items[1]).toHaveTextContent(officialFormsMessages.en['officialForms.warning.placeholder_not_filled'])
+    expect(screen.queryByTestId('official-forms-upload')).toBeNull()
   })
 })
 
@@ -279,13 +303,13 @@ describe('W6 activate with reason', () => {
   })
 
   it('a 422 shows the refusal list inside the dialog', async () => {
-    postReply = () => json(422, { status: 422, refusals: [{ code: 'column_order', rule: 'D3.4', place: { table: 2 }, name: null, category: null }] })
+    postReply = () => json(422, { status: 422, refusals: [{ code: 'field_code', rule: 'D4', place: { table: 2 }, name: null, category: null }] })
     render({ initialSelectedKey: 'z1', initialDialog: { action: 'activate', id: ID(4) }, initialReason: 'correction' })
     const dialog = await screen.findByTestId('official-forms-dialog')
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Activate' })).toBeEnabled())
     fireEvent.click(within(dialog).getByRole('button', { name: 'Activate' }))
     expect(await within(dialog).findByText(/no longer passes the check/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/prescribed order/)).toBeInTheDocument()
+    expect(within(dialog).getByTestId('official-forms-refusal')).toHaveTextContent(officialFormsMessages.en['officialForms.refusal.field_code'])
   })
 })
 
@@ -421,6 +445,8 @@ describe('W-1 field picker (T-4258)', () => {
     expect(within(picker).queryByText('{{legal.title}}')).toBeNull()
     fireEvent.click(screen.getByTestId('official-forms-field-copy-org_name'))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('{{org_name}}'))
+    fireEvent.click(screen.getByTestId('official-forms-field-copy-org_name.kk'))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('{{org_name.kk}}'))
     fireEvent.change(within(picker).getByLabelText('Search'), { target: { value: 'zzzz' } })
     expect(within(picker).getByText('No field matches')).toBeInTheDocument()
   })

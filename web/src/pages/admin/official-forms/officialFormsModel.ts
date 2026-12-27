@@ -35,8 +35,7 @@ export const REFUSAL_CODES = [
   'unknown_form', 'too_large', 'infected', 'scan_unavailable', 'not_docx', 'zip_too_many_entries',
   'zip_bad_entry', 'zip_inflated_too_large', 'zip_ratio', 'forbidden_part', 'image_type', 'image_too_large',
   'macro_enabled', 'xml_unreadable', 'doctype', 'external_relationship', 'unsupported_reference',
-  'field_code', 'tracked_change', 'data_binding', 'malformed_placeholder', 'placeholder_not_plain',
-  'unknown_name', 'missing_legal', 'duplicate_legal', 'missing_data', 'repeat_row', 'column_order', 'total_place',
+  'field_code', 'tracked_change', 'data_binding',
 ] as const
 
 /** Reason codes per action; each matches the server rule `^[a-z][a-z0-9_]{0,63}$`. */

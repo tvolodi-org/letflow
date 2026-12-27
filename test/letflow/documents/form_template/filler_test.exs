@@ -143,9 +143,9 @@ defmodule Letflow.Documents.FormTemplate.FillerTest do
 
   test "FL6 invalid templates and scanner failures fail closed" do
     assert {:error, errors} =
-             FormTemplate.fill("z2", D.valid() |> D.remove("org_name") |> D.zip(), %{}, "ru")
+             FormTemplate.fill("z2", D.valid() |> D.refused() |> D.zip(), %{}, "ru")
 
-    assert Enum.any?(errors, &(&1.code == :missing_data))
+    assert Enum.any?(errors, &(&1.code == :tracked_change))
     assert {:error, [%{code: :not_docx}]} = FormTemplate.fill("z2", "bad", %{}, "ru")
     assert {:error, :lang_not_supported} = FormTemplate.fill("z2", "bad", %{}, "en")
     {:ok, starter} = FormTemplate.starter("z2")

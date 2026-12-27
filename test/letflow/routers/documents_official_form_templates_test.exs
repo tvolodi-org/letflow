@@ -297,8 +297,7 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
       assert conn.status == 422
       assert json(conn)["detail"] == ~s(a file part named "file" is required)
 
-      {:ok, keys} = FormTemplate.Keys.for_form("z2")
-      bad = D.valid("z2") |> D.remove(hd(keys.data)) |> D.body(@sentinel) |> D.zip()
+      bad = D.valid("z2") |> D.body(@sentinel) |> D.refused() |> D.zip()
 
       conn =
         call(fx, :post, "", %{
@@ -309,7 +308,7 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
 
       assert conn.status == 422
       refusals = json(conn)["refusals"]
-      assert Enum.any?(refusals, &(&1["code"] == "missing_data"))
+      assert Enum.any?(refusals, &(&1["code"] == "tracked_change"))
 
       assert Enum.all?(
                refusals,

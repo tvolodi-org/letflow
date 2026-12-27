@@ -59,8 +59,9 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
   end
 
   defp insert_outdated!(ctx, locale, status) do
-    {:ok, keys} = FormTemplate.Keys.for_form("z2")
-    content = D.valid("z2") |> D.remove(hd(keys.data)) |> D.zip()
+    content =
+      D.valid("z2") |> D.body("<w:p>" <> D.run("SKIN-OLD") <> "</w:p>") |> D.refused() |> D.zip()
+
     id = Ecto.UUID.generate()
 
     exec!(
@@ -74,7 +75,7 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
       [id, ctx.tenant_id, locale, status, content, byte_size(content), @alice]
     )
 
-    {id, hd(keys.data)}
+    {id, "SKIN-OLD"}
   end
 
   defp standard(format \\ :docx), do: FormPrint.build("z2", data(), "ru", format)
@@ -127,7 +128,7 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
         assert FormPrint.build("z2", data(), "ru", :docx, tenant: ctx.schema) == standard()
       end)
 
-    assert log =~ "codes=missing_data"
+    assert log =~ "codes=tracked_change"
     assert log =~ "template_id=#{id}"
     refute log =~ removed
     refute log =~ "SKIN"

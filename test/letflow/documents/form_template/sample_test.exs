@@ -92,7 +92,7 @@ defmodule Letflow.Documents.FormTemplate.SampleTest do
   end
 
   test "SA4 preview refuses templates rejected by the current check" do
-    bad = D.valid("z2") |> D.body(D.p("unknown")) |> D.zip()
-    assert {:error, [%{code: :unknown_name} | _]} = FormTemplate.preview("z2", bad, "ru")
+    bad = D.valid("z2") |> D.refused() |> D.zip()
+    assert {:error, [%{code: :tracked_change} | _]} = FormTemplate.preview("z2", bad, "ru")
   end
 end
