@@ -53744,7 +53744,8 @@ requirements:
   - id: REQ-783
     title: "Assets G5 part 1: the asset opening document, drafts and checks (kind opening, record types, document type AOP, the check route, the widened 'once' rule); no posting"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-27: dc3f84934 — checked in test/letflow/modules/assets/opening_router_test.exs, opening_checks_test.exs, opening_shape_test.exs and lib/letflow/modules/assets/documents/opening_checks.ex on origin/main e4025820a; the wording of criteria 1, 4 and 8 moved with LATER merged work (711d277c0 built the posting and lifted the no-posting fence, REQ-784 added the external reference pair): the tree now has posts? true and a clean opening that issues, where the criterion read posts? false and 409 posting_not_available
     stage: S7
     gh: 4037
     # Source: task T-1492, decision docs/migration/decisions/0083-asset-opening-document.md (proposed), docs/uat/ba-decisions/T-1486.md gap G5.
