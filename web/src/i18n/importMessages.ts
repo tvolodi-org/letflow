@@ -9,9 +9,9 @@ const UI: Record<string, Triple> = {
   'import.title': ['Import master data', 'Импорт справочных данных', 'Анықтамалық деректерді импорттау'],
   'import.eyebrow': ['Company administration · Import', 'Администрирование · Импорт', 'Тенант әкімшілігі · Импорт'],
   'import.lede': [
-    'Load items, units, places and people from an Excel file. The file is checked first; nothing is written until the check is clean.',
-    'Загрузите номенклатуру, единицы, места и людей из файла Excel. Сначала файл проверяется; ничего не записывается, пока проверка не пройдёт без ошибок.',
-    'Тауарларды, бірліктерді, орындар мен адамдарды Excel файлынан жүктеңіз. Файл алдымен тексеріледі; тексеру қатесіз өтпейінше ештеңе жазылмайды.',
+    'Load items, departments, places and people from an Excel file. The file is checked first; nothing is written until the check is clean.',
+    'Загрузите номенклатуру, подразделения, места и людей из файла Excel. Сначала файл проверяется; ничего не записывается, пока проверка не пройдёт без ошибок.',
+    'Тауарларды, бөлімшелерді, орындар мен адамдарды Excel файлынан жүктеңіз. Файл алдымен тексеріледі; тексеру қатесіз өтпейінше ештеңе жазылмайды.',
   ],
   'import.steps.label': ['Import steps', 'Шаги импорта', 'Импорт қадамдары'],
   'import.steps.type': ['Data type', 'Тип данных', 'Дерек түрі'],

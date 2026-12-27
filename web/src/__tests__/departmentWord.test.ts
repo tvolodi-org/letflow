@@ -43,11 +43,18 @@ function messageValues(line: string): string[] {
 // So the rules below spell the endings out and use NOT_CYR as the boundary.
 const NOT_CYR = '(?:^|[^А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі])'
 const END_CYR = '(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі])'
-const OLD_VARIANTS: { locale: string; why: string; re: RegExp; skip?: RegExp }[] = [
+const OLD_VARIANTS: { locale: string; why: string; re: RegExp; skip?: RegExp; skipKey?: RegExp }[] = [
   {
     locale: 'ru',
     why: '"организационная единица" and "единица" of the structure are now "подразделение"',
     re: /[Оо]рганизационн(?:ая|ые|ых|ую|ой|ой|ым)\s+единиц|Орг\.\s*единиц|Создать единицу|Новая единица|Вышестоящая единица|Все единицы/,
+  },
+  {
+    locale: 'ru',
+    why: 'a bare "единица" of the structure is now "подразделение"; the unit of measure keeps it',
+    re: new RegExp(NOT_CYR + '[Ее]диниц(?:а|ы|у|е|ей|ам|ами|ах|ой)?' + END_CYR),
+    skipKey: /unit_not_valid|periodUnit|procurement\.form\.unit'|hr\.series\.hint\.number|errMasterRetired/,
+    skip: /Ед\. изм|единиц\w* измерения|за единицу|Дробные единицы|измерени/i,
   },
   {
     locale: 'ru',
@@ -64,7 +71,7 @@ const OLD_VARIANTS: { locale: string; why: string; re: RegExp; skip?: RegExp }[]
     locale: 'kk',
     why: '"бөлім" (a section) is not the department: "бөлімше"',
     re: new RegExp(NOT_CYR + '[Бб]өлім(?:і|ін|нің|ді|дер|дерді|дерін|ден|нен|ге|ке)?' + END_CYR),
-    skip: /Байланысты бөлімдер|бөлімін (ашу|пайдаланыңыз)|\{n\}-бөлім|Бөлім қосу|Шығарылған бөлім|\['Module', 'Модуль', '(Бөлім|Модуль бөлімі)'\]|бөлім \{n\}|entities\.field\.section_id|permissionDenied|exam\.builder\./,
+    skipKey: /Байланысты бөлімдер|бөлімін (ашу|пайдаланыңыз)|\{n\}-бөлім|Бөлім қосу|Шығарылған бөлім|\['Module', 'Модуль', '(Бөлім|Модуль бөлімі)'\]|бөлім \{n\}|entities\.field\.section_id|permissionDenied|exam\.builder\./,
   },
   { locale: 'kk', why: '"ұйымдық бірлік" is now "бөлімше"', re: /[Ұұ]йымдық бірлік/ },
   { locale: 'en', why: '"org unit" is now "department"', re: /\borg(anisational)? units?\b/i },
@@ -72,13 +79,13 @@ const OLD_VARIANTS: { locale: string; why: string; re: RegExp; skip?: RegExp }[]
     locale: 'en',
     why: 'a bare "unit" of the structure ("Unit", "Unit moved", "Filter by unit", "Create unit") is now "department"',
     re: /\bunits?\b/i,
-    skip: /unit (price|of measure|cost)|Unit of|units of production|meter|measure|\.col\.unit'|\.field\.unit'|form\.unit|unitCost|periodUnit|minorUnits|unit_not_valid|unit_invalid|surplus\.unit|'item\.unit'|colUnit|unitPrice|kc\.col\.unit|Load items, units|item, unit, lot/i,
+    skip: /unit (price|of measure|cost)|Unit of|units of production|meter|measure|item, unit, lot/i,
+    skipKey: /\.col\.unit'|\.field\.unit'|form\.unit|unitCost|periodUnit|minorUnits|unit_not_valid|unit_invalid|surplus\.unit|'item\.unit'|colUnit|unitPrice|kc\.col\.unit/,
   },
 ]
 
 /** (file suffix, line text start, reason) of a value the review decided to keep. Empty: none. */
 const ALLOW: { file: string; has: string; reason: string }[] = [
-  { file: 'i18n/importMessages.ts', has: 'Тауарларды, бірліктерді', reason: 'units of measure in the import lede' },
   { file: 'catalogItemsItemsMessages.ts', has: "'catalog_items.items.col.unit'", reason: 'the unit of measure of an item' },
   { file: 'maintenanceMessages.ts', has: "'maintenance.meters.unit'", reason: 'the unit a meter counts in' },
   { file: 'maintenanceMessages.ts', has: "'maintenance.meters.emptyHint'", reason: 'the unit a meter counts in' },
@@ -102,8 +109,13 @@ describe('one word for a department in en, ru and kk (T-5127)', () => {
           const values = messageValues(line)
           if (values.length === 0) return
           for (const v of OLD_VARIANTS) {
-            if (v.skip && v.skip.test(line)) continue
-            const hit = values.some((val) => v.re.test(val) && (v.locale !== 'en' || !/[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(val)))
+            if (v.skipKey && v.skipKey.test(line)) continue
+            const hit = values.some(
+              (val) =>
+                v.re.test(val) &&
+                !(v.skip && v.skip.test(val)) &&
+                (v.locale !== 'en' || !/[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(val)),
+            )
             if (!hit) continue
             if (ALLOW.some((a) => file.endsWith(a.file) && line.includes(a.has))) continue
             found.push(`${path.relative(SRC, file)}:${i + 1} [${v.locale}] ${v.why}: ${line.trim().slice(0, 120)}`)
