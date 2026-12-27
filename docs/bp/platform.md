@@ -160,7 +160,7 @@ The platform operator starts the registration process of the platform tenant fro
 
 ## BP-PLATFORM-02 -- Suspend, reactivate and purge a tenant
 
-The operator deactivates a tenant (its users get 403 tenant_inactive, its runtime is released), may reactivate it, and later purges its data once it is deactivated and past retention. The platform tenant cannot be deactivated; a purged tenant cannot be reactivated.
+The operator deactivates a tenant (its users get 403 tenant_inactive, its runtime is released), may reactivate it, and later purges its data once it is deactivated and past retention. The platform tenant cannot be deactivated; a purged tenant cannot be reactivated. The Edit tenant screen is available in en, ru and kk, with its words from docs/glossary-ui.md.
 
 **Actors and their permissions.**
 
@@ -428,7 +428,7 @@ The operator starts a fleet rollout of an installed module (the driver walks the
 
 ## BP-PLATFORM-08 -- Run a tenant-schema migration across all tenants (fanout)
 
-The operator starts a platform-wide tenant migration rollout, follows its per-tenant outcomes in the console, and resumes it after a failure. A repeat start returns the same rollout (the natural key is entity type and attribute).
+The operator starts a platform-wide tenant migration rollout, follows its per-tenant outcomes in the console, and resumes it after a failure. A repeat start returns the same rollout (the natural key is entity type and attribute). The Platform migrations screen is available in en, ru and kk, with its words from docs/glossary-ui.md.
 
 **Actors and their permissions.**
 
@@ -468,7 +468,7 @@ The operator starts a platform-wide tenant migration rollout, follows its per-te
 
 ## BP-PLATFORM-09 -- Retire the oldest eligible month of event history
 
-The operator reads the retention summary, starts the retirement of the oldest eligible month (the month is system-computed, never supplied), and follows the asynchronous retirement and its per-tenant outcomes.
+The operator reads the retention summary, starts the retirement of the oldest eligible month (the month is system-computed, never supplied), and follows the asynchronous retirement and its per-tenant outcomes. The Event retention screen is available in en, ru and kk, with its words from docs/glossary-ui.md.
 
 **Actors and their permissions.**
 
@@ -510,7 +510,7 @@ The operator reads the retention summary, starts the retirement of the oldest el
 
 ## BP-PLATFORM-10 -- Watch the platform: health, readiness, backup status, metrics
 
-Anyone (no login) can ask whether the build is up and which commit runs, and whether every part is ready; a scraper reads the Prometheus metrics (no tenant label ever); the operator sees backup job ages on the health dashboard and the platform dashboard of tenants.
+Anyone (no login) can ask whether the build is up and which commit runs, and whether every part is ready; a scraper reads the Prometheus metrics (no tenant label ever); the operator sees backup job ages on the health dashboard and the platform dashboard of tenants. The Health, Platform dashboard and Metrics screens are available in en, ru and kk, with their words from docs/glossary-ui.md.
 
 **Actors and their permissions.**
 
