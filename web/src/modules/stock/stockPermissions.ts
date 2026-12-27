@@ -11,6 +11,10 @@ export const STOCK_COUNT_RECORD = 'StockCountRecord'
 export const STOCK_QUICK_COUNT = 'StockQuickCount'
 /** The Excel load of a balances workbook (REQ-885): administrators only, not the storekeeper (T-2239). */
 export const STOCK_WORKBOOK_APPLY = 'StockWorkbookApply'
+/** REQ-949: the inspection of an issued receipt (the form of the web and the route of the server). The atom
+ *  exists on the server (priv/modules/stock/access.json) and is held by the administrators only; the web
+ *  carries the name of it here. */
+export const STOCK_INSPECT = 'StockInspect'
 /** REQ-959: the atoms of the screens the stock document form links to (the org unit, the place, the employee).
  *  The stock module may not import the org and the locations module (the module boundary of the eslint config),
  *  so the atoms of those screens are named here; they are the atoms of the server's matrix. */
