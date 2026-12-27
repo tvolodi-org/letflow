@@ -25,32 +25,34 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { formatDateTime } from '@/i18n/format'
+import { fillText, useEventRetentionMessages } from '../platformScreensMessages'
 
 function RetentionSummaryCard(props: { summary: RetentionSummary | undefined; isLoading: boolean }): React.ReactElement {
   const { summary, isLoading } = props
+  const m = useEventRetentionMessages()
 
   return (
     <div data-testid="retention-summary-card" style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', padding: '1rem', border: '1px solid var(--border-default)', borderRadius: '6px', maxWidth: '480px' }}>
-      <h3 style={{ margin: 0 }}>Retention summary</h3>
+      <h3 style={{ margin: 0 }}>{m.summary}</h3>
       {isLoading ? (
-        <div data-testid="retention-summary-loading">Loading…</div>
+        <div data-testid="retention-summary-loading">{m.loading}</div>
       ) : summary ? (
         <>
           <div data-testid="retention-summary-oldest-month" style={{ fontSize: '.9rem' }}>
-            Oldest eligible month:{' '}
+            {m.oldestMonth}{' '}
             {summary.oldest_eligible_month
               ? `${summary.oldest_eligible_month.year}-${String(summary.oldest_eligible_month.month).padStart(2, '0')}`
-              : 'None currently eligible'}
+              : m.noneEligible}
           </div>
           <div style={{ fontSize: '.9rem' }}>
-            Protected records:{' '}
+            {m.protectedRecords}{' '}
             <strong data-testid="retention-summary-protected-count">{summary.protected_record_count}</strong>
           </div>
           <div data-testid="retention-summary-tenant-count" style={{ fontSize: '.85rem', color: 'var(--text-secondary)' }}>
-            {summary.tenant_schema_count} provisioned tenant schema{summary.tenant_schema_count === 1 ? '' : 's'}
+            {fillText(summary.tenant_schema_count === 1 ? m.tenantSchemaOne : m.tenantSchemas, { n: summary.tenant_schema_count })}
           </div>
           <div style={{ fontSize: '.8rem', color: 'var(--text-secondary)' }}>
-            Computed {formatDateTime(summary.computed_at)}
+            {fillText(m.computed, { at: formatDateTime(summary.computed_at) })}
           </div>
         </>
       ) : null}
@@ -60,6 +62,7 @@ function RetentionSummaryCard(props: { summary: RetentionSummary | undefined; is
 
 function RetireOldestMonthButton(props: { disabled: boolean; loading: boolean; onRetire: () => void }): React.ReactElement {
   const { disabled, loading, onRetire } = props
+  const m = useEventRetentionMessages()
   return (
     <Button
       variant="primary"
@@ -69,7 +72,7 @@ function RetireOldestMonthButton(props: { disabled: boolean; loading: boolean; o
       loading={loading}
       onClick={onRetire}
     >
-      Retire oldest eligible month
+      {m.retire}
     </Button>
   )
 }
@@ -99,6 +102,7 @@ function RetirementOutcomeRow(props: { outcome: RetirementOutcome }): React.Reac
 
 function RetirementStatusPanel(props: { result: RetirementResult }): React.ReactElement {
   const { result } = props
+  const m = useEventRetentionMessages()
   const { retirement, outcomes } = result
   const isRunning = retirement.status === 'running'
   const doneCount = outcomes.filter((o) => o.status !== 'pending').length
@@ -110,7 +114,7 @@ function RetirementStatusPanel(props: { result: RetirementResult }): React.React
           <h3 style={{ margin: 0 }}>
             {retirement.year && retirement.month
               ? `${retirement.year}-${String(retirement.month).padStart(2, '0')}`
-              : 'Retirement'}
+              : m.retirement}
           </h3>
           <span data-testid="retirement-status-badge">
             <StatusBadge status={retirement.status} domain="event-retirement" size="sm" />
@@ -120,15 +124,15 @@ function RetirementStatusPanel(props: { result: RetirementResult }): React.React
           {retirement.id}
         </div>
         <div style={{ fontSize: '.85rem', color: 'var(--text-secondary)' }}>
-          Started {formatDateTime(retirement.started_at)}
-          {retirement.completed_at && <> &middot; Completed {formatDateTime(retirement.completed_at)}</>}
+          {fillText(m.started, { at: formatDateTime(retirement.started_at) })}
+          {retirement.completed_at && <> &middot; {fillText(m.completed, { at: formatDateTime(retirement.completed_at) })}</>}
         </div>
         {/* Partial-progress line while running -- NOT a full-page blocking
             spinner tied to the retirement's own duration (EO-001). The rest
             of the console (nav, other pages) is untouched by this state. */}
         {isRunning && (
           <div data-testid="retirement-progress-line" style={{ fontSize: '.85rem', color: 'var(--text-secondary)' }}>
-            Retiring… {doneCount} of {outcomes.length || '?'} tenants done
+            {fillText(m.progress, { done: doneCount, total: outcomes.length || '?' })}
           </div>
         )}
       </div>
@@ -136,11 +140,11 @@ function RetirementStatusPanel(props: { result: RetirementResult }): React.React
       <table data-testid="retirement-outcome-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.85rem' }}>
         <thead>
           <tr>
-            <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>Tenant</th>
-            <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>Outcome</th>
-            <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>Retired partition</th>
-            <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>Protected rows</th>
-            <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>Reason</th>
+            <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>{m.colTenant}</th>
+            <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>{m.colOutcome}</th>
+            <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>{m.colPartition}</th>
+            <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>{m.colProtected}</th>
+            <th style={{ textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }}>{m.colReason}</th>
           </tr>
         </thead>
         <tbody>
@@ -155,6 +159,7 @@ function RetirementStatusPanel(props: { result: RetirementResult }): React.React
 
 export default function EventRetentionPage(): React.ReactElement {
   const access = useAccess()
+  const m = useEventRetentionMessages()
   const isAllowed = access.canManageTenants
 
   const [searchParams, setSearchParams] = useSearchParams()
@@ -216,7 +221,7 @@ export default function EventRetentionPage(): React.ReactElement {
     !summaryQuery.data?.oldest_eligible_month
 
   return (
-    <PageLayout title="Event Retention">
+    <PageLayout title={m.title}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
         <RetentionSummaryCard summary={summaryQuery.data} isLoading={summaryQuery.isLoading} />
 
@@ -233,7 +238,7 @@ export default function EventRetentionPage(): React.ReactElement {
             data-testid="retirement-start-error"
             style={{ padding: '.6rem .8rem', background: 'var(--color-error-light)', color: 'var(--color-error-dark)', borderRadius: '4px', fontSize: '.85rem' }}
           >
-            The retirement could not be started ({startError}). No change was made — try again.
+            {fillText(m.startError, { error: startError })}
           </div>
         )}
 
