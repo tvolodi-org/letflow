@@ -51,6 +51,10 @@ export interface UserMenuProps {
   onSignOut: () => void
 }
 
+/** The width under which the shell is a phone: the menu of the person fills the window then, and
+ *  its items are 48 px high (the rule of components.css at the same width). */
+export const PHONE_WIDTH = 640
+
 /** The initials of a display name: the first letter of the first word and of the second word. */
 export function userMenuInitials(displayName: string): string {
   const words = displayName.trim().split(/\s+/).filter(Boolean)
@@ -152,7 +156,7 @@ export function UserMenu({
   if (!open) return null
 
   return (
-    <PortalMenu anchor={anchor} menuRef={menuRef} label={shell.accountMenu} fullWidth>
+    <PortalMenu anchor={anchor} menuRef={menuRef} label={shell.accountMenu} fullWidthBelow={PHONE_WIDTH}>
       <div className="lf-usermenu" data-testid="user-menu" onKeyDown={onKeyDown}>
         <div className="lf-usermenu__header" data-testid="user-menu-header">
           <div className="lf-usermenu__name" data-testid="user-menu-name">
@@ -218,8 +222,10 @@ export function UserMenu({
                 })}
               >
                 <span>{UI_LOCALE_LABELS[code]}</span>
-                <span className="lf-lang__code">{code.toUpperCase()}</span>
-                {isCurrent ? <Check className="lf-icon" aria-hidden="true" /> : <span />}
+                <span className="lf-usermenu__trail">
+                  <span className="lf-lang__code">{code.toUpperCase()}</span>
+                  {isCurrent ? <Check className="lf-icon" aria-hidden="true" /> : <span />}
+                </span>
               </a>
             )
           })}
@@ -251,7 +257,9 @@ export function UserMenu({
                 })}
               >
                 <span>{value === 'light' ? themeWords.lightTheme : themeWords.darkTheme}</span>
-                {isCurrent ? <Check className="lf-icon" aria-hidden="true" /> : <span />}
+                <span className="lf-usermenu__trail">
+                  {isCurrent ? <Check className="lf-icon" aria-hidden="true" /> : <span />}
+                </span>
               </a>
             )
           })}
@@ -308,26 +316,31 @@ export interface UserMenuTriggerProps {
   open: boolean
   /** Opens the menu (the element is the trigger itself) or toggles it. */
   onOpen: (el: HTMLElement | null, focus: 'first' | 'last' | null) => void
-  buttonRef: RefObject<HTMLButtonElement>
+  /** The trigger element (a callback ref): the menu hangs under it and the focus goes back to it. */
+  buttonRef: (el: HTMLButtonElement | null) => void
 }
 
 /** The trigger of the menu of the person: never an icon-only button, the name of the person is its text. */
 export function UserMenuTrigger({ variant, label, displayName, open, onOpen, buttonRef }: UserMenuTriggerProps) {
   const accessibleName = `${label}: ${displayName}`
+  const el = useRef<HTMLButtonElement | null>(null)
   return (
     <button
-      ref={buttonRef}
+      ref={(node) => {
+        el.current = node
+        buttonRef(node)
+      }}
       type="button"
       className={variant === 'rail' ? 'lf-btn lf-btn--ghost lf-usermenu__rail' : 'lf-btn lf-btn--ghost lf-usermenu__trigger'}
       aria-haspopup="menu"
       aria-expanded={open}
       aria-label={accessibleName}
       data-testid={variant === 'rail' ? 'user-menu-rail-trigger' : 'user-menu-trigger'}
-      onClick={() => onOpen(buttonRef.current, null)}
+      onClick={() => onOpen(el.current, null)}
       onKeyDown={(e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault()
-          onOpen(buttonRef.current, e.key === 'ArrowDown' ? 'first' : 'last')
+          onOpen(el.current, e.key === 'ArrowDown' ? 'first' : 'last')
         }
       }}
     >

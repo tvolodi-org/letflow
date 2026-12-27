@@ -1,7 +1,9 @@
 /** Harness screen of the foot of the side menu (T-5104, F6): the real AppShell with a built-in role in the
  *  access answer, so the footer names the role in the language of the reader. The role comes from the access
  *  fixture: a role name may not be written outside web/src/auth/access (the no-role-literals guard).
- *  Invented data only; the screen names a permission, never a role. */
+ *  Invented data only; the screen names a permission, never a role.
+ *  REQ-957: the role line is the line of the header of the menu of the person, so the second screen of this
+ *  file opens that menu (the screenshot matrix of the change shows it open). */
 import { lazy, Suspense, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -39,7 +41,18 @@ const routes: FixtureRoute[] = [
   { match: (path) => path === '/api/v1/definitions/startable', reply: () => ({ status: 200, body: { items: [] } }) },
 ]
 
-function page(): ReactElement {
+function page(collapsed = false, menuOpen = false): ReactElement {
+  if (collapsed) {
+    // The rail (REQ-957): the footer of the collapsed side nav holds the avatar button of the menu.
+    try {
+      localStorage.setItem(
+        'lf.prefs.ui.layout.v1.harness-tenant',
+        JSON.stringify({ v: 1, shell: { sidenav: { collapsed: true } }, screens: {} }),
+      )
+    } catch {
+      // storage blocked: the screen draws the expanded rail
+    }
+  }
   return (
     <AuthContext.Provider value={AUTH}>
       <BrandingProvider>
@@ -47,7 +60,7 @@ function page(): ReactElement {
           <LayoutPrefsProvider>
             <Suspense fallback={null}>
               <Routes>
-                <Route element={<AppShell />}>
+                <Route element={<AppShell userMenuOpen={menuOpen} />}>
                   <Route path="*" element={<div />} />
                 </Route>
               </Routes>
@@ -61,4 +74,6 @@ function page(): ReactElement {
 
 export const shellFooterRoleScreens: HarnessScreen[] = [
   { name: 'shell-footer-role', routes, render: () => page() },
+  { name: 'shell-user-menu-open', routes, render: () => page(false, true) },
+  { name: 'shell-user-menu-rail', routes, render: () => page(true) },
 ]

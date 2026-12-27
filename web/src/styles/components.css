@@ -314,6 +314,7 @@ th[aria-sort="ascending"] .lf-sort .lf-icon, th[aria-sort="descending"] .lf-sort
 .lf-usermenu__group { display: grid; gap: 2px; }
 .lf-usermenu__group-name { padding: var(--space-2) var(--space-3) 0; font: var(--type-label); color: var(--ink-faint); }
 .lf-usermenu__item { min-height: 40px; }
+.lf-usermenu__trail { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: end; }
 .lf-usermenu__trigger { max-width: 220px; }
 .lf-usermenu__trigger-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lf-usermenu__rail { width: var(--control-h); min-width: var(--control-h); padding: 0; font: 600 13px/1 var(--font-sans); }

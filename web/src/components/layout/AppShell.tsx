@@ -1,5 +1,5 @@
 import { ToastContainer } from '@/components/ui/Toast'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import { ChevronsLeft, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -154,7 +154,10 @@ export function tenantAdminGroupRecords(locale: UiLocale): NavGroupRecord[] {
 /** `fluid` forces the wide column (`lf-content--fluid`: no `--content-max-width` cap, clamp-token panes).
  *  T-5103: `data` is the default of the shell, so a screen does not need this prop to fill the
  *  window; it stays accepted for the dev harness fixtures, which mount the shell outside a router path. */
-export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {}) {
+export function AppShell({
+  fluid: fluidProp = false,
+  userMenuOpen: userMenuOpenProp = false,
+}: { fluid?: boolean; userMenuOpen?: boolean } = {}) {
   const { session, logout } = useAuth()
   const uiLocale = useUiLocale()
   const setUiLocale = useUiLocaleStore((s) => s.setLocale)
@@ -233,12 +236,24 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   }
   // REQ-957: the menu of the person. One menu, two triggers: the one of the top bar (the name of the
   // person is its text) and the one of the collapsed rail (the initials). The menu itself is drawn once.
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(userMenuOpenProp)
   const [userMenuFocus, setUserMenuFocus] = useState<'first' | 'last' | null>(null)
-  const [userMenuSource, setUserMenuSource] = useState<'bar' | 'rail' | null>(null)
-  const barTriggerRef = useRef<HTMLButtonElement>(null)
-  const railTriggerRef = useRef<HTMLButtonElement>(null)
+  const [userMenuSource, setUserMenuSource] = useState<'bar' | 'rail' | null>(userMenuOpenProp ? 'bar' : null)
+  const barTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const railTriggerRef = useRef<HTMLButtonElement | null>(null)
   const userMenuAnchor = useRef<HTMLElement | null>(null)
+  // The harness opens the menu on mount (REQ-957, the screenshot matrix of the change): the anchor of
+  // the menu is then the trigger of the top bar, which is attached before the menu places itself.
+  const setBarTrigger = useCallback(
+    (el: HTMLButtonElement | null) => {
+      barTriggerRef.current = el
+      if (el != null && userMenuOpenProp) userMenuAnchor.current = el
+    },
+    [userMenuOpenProp],
+  )
+  const setRailTrigger = useCallback((el: HTMLButtonElement | null) => {
+    railTriggerRef.current = el
+  }, [])
   const [theme, setLocalTheme] = useState<Theme>(() => currentTheme())
   const openUserMenu = (el: HTMLElement | null, focus: 'first' | 'last' | null) => {
     userMenuAnchor.current = el
@@ -443,7 +458,7 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
               displayName={session?.display_name ?? ''}
               open={userMenuOpen && userMenuSource === 'rail'}
               onOpen={openUserMenu}
-              buttonRef={railTriggerRef}
+              buttonRef={setRailTrigger}
             />
           )}
         </div>
@@ -465,7 +480,7 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
                 displayName={session?.display_name ?? ''}
                 open={userMenuOpen && userMenuSource === 'bar'}
                 onOpen={openUserMenu}
-                buttonRef={barTriggerRef}
+                buttonRef={setBarTrigger}
               />
             </>
           }

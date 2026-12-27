@@ -12,15 +12,16 @@ export interface PortalMenuProps {
   menuRef: RefObject<HTMLDivElement | null>
   label: string
   children: ReactNode
-  /** The menu fills the window under its trigger (a phone): a full-width list, not a narrow box beside
-   *  the trigger. REQ-957: the menu of the person of the shell. */
-  fullWidth?: boolean
+  /** The menu fills the window under its trigger when the window is at most this wide (a phone): a
+   *  full-width list, not a narrow box beside the trigger. REQ-957: the menu of the person of the
+   *  shell, whose items are 48 px high under the same width. */
+  fullWidthBelow?: number
 }
 
 const GAP = 6
 const EDGE = 8
 
-export function PortalMenu({ anchor, menuRef, label, children, fullWidth = false }: PortalMenuProps) {
+export function PortalMenu({ anchor, menuRef, label, children, fullWidthBelow }: PortalMenuProps) {
   const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number; width?: number } | null>(null)
 
   useLayoutEffect(() => {
@@ -30,7 +31,7 @@ export function PortalMenu({ anchor, menuRef, label, children, fullWidth = false
       if (a == null || m == null) return
       const r = a.getBoundingClientRect()
       const top = r.bottom + GAP
-      if (fullWidth) {
+      if (fullWidthBelow != null && window.innerWidth <= fullWidthBelow) {
         // A full-width menu (a phone): the list runs under the trigger from the left edge of the window.
         setPos({ top, left: 0, maxHeight: Math.max(120, window.innerHeight - top - EDGE), width: window.innerWidth })
         return
@@ -49,7 +50,7 @@ export function PortalMenu({ anchor, menuRef, label, children, fullWidth = false
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
-  }, [anchor, menuRef, fullWidth])
+  }, [anchor, menuRef, fullWidthBelow])
 
   return createPortal(
     <div

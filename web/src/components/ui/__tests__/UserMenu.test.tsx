@@ -13,7 +13,11 @@ afterEach(() => cleanup())
 
 function setup(over: { roles?: string[]; organisation?: string | null; locale?: 'en' | 'ru' | 'kk' } = {}) {
   const anchor = createRef<HTMLButtonElement>()
-  const buttonRef = createRef<HTMLButtonElement>()
+  let buttonEl: HTMLButtonElement | null = null
+  const buttonRef = (el: HTMLButtonElement | null) => {
+    buttonEl = el
+  }
+  const triggerEl = { get current() { return buttonEl } }
   const pick = {
     locale: vi.fn(),
     theme: vi.fn(),
@@ -44,7 +48,7 @@ function setup(over: { roles?: string[]; organisation?: string | null; locale?: 
       />
     </MemoryRouter>,
   )
-  return { anchor, buttonRef, pick }
+  return { anchor, triggerEl, pick }
 }
 
 const drawnItems = () =>
@@ -170,14 +174,14 @@ describe('REQ-957 the menu of the person', () => {
   })
 
   it('the trigger carries the name of the person and the aria attributes of a menu button', () => {
-    const { buttonRef } = setup()
+    const { triggerEl } = setup()
     const trigger = screen.getByTestId('user-menu-trigger')
     expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(trigger).toHaveAccessibleName('Account menu: Test User')
     expect(trigger).toHaveTextContent('Test User')
     expect(trigger.querySelector('svg')).toBeNull()
-    expect(buttonRef.current).toBe(trigger)
+    expect(triggerEl.current).toBe(trigger)
   })
 
   it('the initials of a name: the first letter of the first word and of the second', () => {
