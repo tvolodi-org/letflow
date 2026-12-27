@@ -52694,8 +52694,7 @@ requirements:
   - id: REQ-755
     title: "Assets C13: web screens of module assets for asset cards (list, detail panel, create, edit, retire) in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: done
-    # synced 2026-12-27: aa5075030 — checked in web/src/modules/assets/__tests__/assetsModule.nav.test.tsx, AssetCardsPage.test.tsx, assetsModel.test.ts, assetsMessages.test.ts and assets-i18n-grep.test.ts on origin/main fd072c800
+    status: pending
     stage: S7
     gh: 3887
     # Source: entries REQ-748 (assets_card fields, generic record reads, currency), REQ-750 (routes POST cards, PATCH cards/:id, POST cards/:id/retire, AssetsCardWrite, the 422 reasons), REQ-669 (common screen rules), REQ-722 (the stock screen precedent); docs/assets/asset-register.md sections 2, 3, 6. Web code read on origin/main d8d80ca18: web/src/modules/registry.ts (REGISTERED_MODULES), web/src/modules/locations/ (index.ts, locationsRoutes.tsx, locationsMessages.ts, LocationsIntlProvider.tsx, locations.api.ts with entitiesApi), web/src/modules/stock/ (stockMessages.ts, stockPermissions.ts), web/src/api/entities.ts (entitiesApi.queryRecords), web/src/components/ui/MasterDetail.tsx, PageHeader.tsx, StatusPill.tsx, web/src/dev/harness/registry.tsx (...locationsScreens entries); the design-system rules of project skill letflow-design-system (rules 1 to 8). Written by the business analyst (T-1325) 2026-11-05.
