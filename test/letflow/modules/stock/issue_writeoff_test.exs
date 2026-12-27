@@ -5,7 +5,7 @@ defmodule Letflow.Modules.Stock.IssueWriteoffTest do
   REQ-715 / GH #3746: the issue and write-off documents through the real routes. Registration of the
   new types, numbering, per-kind master and lot checks, posting with negative legs, the
   `insufficient_stock` refusal at the post task, reversal and cancel, and tenant isolation. Committed
-  tenants, Sandbox `:auto`, `async: false`. Tests: R1..R4, D1..D3, P1..P3, V1..V2, T1..T2, G1.
+  tenants, Sandbox `:auto`, `async: false`. Tests: R1..R4, D1..D6, P1..P3, V1..V2, T1..T2, G1.
   """
 
   use Letflow.DataCase, async: false
@@ -569,5 +569,19 @@ defmodule Letflow.Modules.Stock.IssueWriteoffTest do
     assert header["commission_order_date"] == issued["commission_order_date"]
     assert header["commission_chair_id"] == issued["commission_chair_id"]
     assert header["commission_member_ids"] == issued["commission_member_ids"]
+  end
+
+  test "D6 the discard of a write-off deletes the rows of its commission", ctx do
+    chair = employee(ctx)
+    member = employee(ctx)
+
+    doc = P.save!(ctx, writeoff(ctx, "1", commission(chair, [member])))
+    assert member_rows(ctx, doc) == [member]
+
+    D.request(:delete, "/documents/#{doc["id"]}", ctx.tok_a) |> P.status!(204)
+
+    # the member rows go with the header (REQ-776): no live row is left behind for a
+    # discarded document
+    assert member_rows(ctx, doc) == []
   end
 end
