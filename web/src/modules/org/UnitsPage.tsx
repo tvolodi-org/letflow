@@ -4,7 +4,7 @@
  *  of a retired parent shows as a root; the move picker is built from the loaded active rows and the server's
  *  cycle answer stays the authority. Move is a short single-answer action, so it is a dialog; everything else is
  *  the panel (skill rule 2a). Styling only: the writes and their rules are unchanged. */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Archive, Move, Plus } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { Link } from 'react-router-dom'
@@ -24,6 +24,7 @@ import {
   OrgSelectField,
   OrgTextField,
   fieldMarked,
+  useOrgRequired,
   useOrgRows,
 } from './OrgListShell'
 import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
@@ -328,6 +329,35 @@ function UnitForm(props: {
   }
   const [form, setForm] = useState(initial)
   const isNew = r === null
+  const formRef = useRef<HTMLFormElement>(null)
+  // REQ-961: the fields the form declares and the rule of the required ones. The server refuses a unit
+  // without a code, a name, a legal company and a site (lib/letflow/modules/org/units.ex::create_unit);
+  // the parent unit is optional (a unit without one is a root).
+  const rule = useOrgRequired(
+    [
+      { name: 'code', label: t('org.common.code'), required: true },
+      { name: 'name', label: t('org.common.name'), required: true },
+      { name: 'legal_entity_id', label: t('org.units.company'), required: true },
+      { name: 'site_id', label: t('org.units.site'), required: true },
+      { name: 'parent', label: t('org.units.parent'), required: false },
+    ],
+    {
+      code: form.code,
+      name: form.name,
+      legal_entity_id: form.legal_entity_id,
+      site_id: form.site_id,
+      parent: form.parent,
+    },
+    formRef,
+  )
+
+  // The Save is never inert (REQ-961): a press on a form whose required field holds no value writes
+  // nothing and moves the focus to the first wrong field.
+  function submit() {
+    if (!rule.check()) return
+    props.onSubmit(form)
+  }
+
   // T-4554: a create needs a legal company and a site; the server answers an unknown or empty one as a plain 404
   const missingCompany = isNew && !props.readOnly && form.legal_entity_id === ''
   const missingSite = isNew && !props.readOnly && form.site_id === ''
@@ -365,9 +395,11 @@ function UnitForm(props: {
       }
       readOnly={props.readOnly}
       saveDisabled={missingCompany || missingSite}
+      rule={rule}
+      formRef={formRef}
       dirty={dirty}
       saving={props.saving}
-      onSubmit={() => props.onSubmit(form)}
+      onSubmit={submit}
       onCancel={props.onCancel}
     >
       <FormSection>
@@ -380,6 +412,7 @@ function UnitForm(props: {
             mono
             width="s"
             permanent
+            rule={rule}
             onChange={(v) => setForm({ ...form, code: v })}
           />
           <OrgTextField
@@ -388,6 +421,7 @@ function UnitForm(props: {
             value={form.name}
             readOnly={props.readOnly}
             width="m"
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'name')}
             onChange={(v) => setForm({ ...form, name: v })}
           />
@@ -404,6 +438,7 @@ function UnitForm(props: {
             disabled={!isNew || props.readOnly}
             hint={isNew ? undefined : t('org.units.parentHint')}
             width="m"
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'parent')}
             onChange={(v) => setForm({ ...form, parent: v })}
           />
@@ -415,6 +450,7 @@ function UnitForm(props: {
             placeholder={t('org.units.choose')}
             disabled={props.readOnly}
             width="m"
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'legal_entity_id')}
             onChange={(v) => setForm({ ...form, legal_entity_id: v })}
           />
@@ -428,6 +464,7 @@ function UnitForm(props: {
             placeholder={t('org.units.choose')}
             disabled={props.readOnly}
             width="m"
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'site_id')}
             onChange={(v) => setForm({ ...form, site_id: v })}
           />

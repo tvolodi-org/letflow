@@ -706,3 +706,15 @@ samp {
 @media (max-width: 899px) {
   .lf-svc-actions { flex-direction: column; align-items: stretch; }
 }
+
+/* REQ-961 (design rule 23): the mark of a required field and the summary of a long form. The mark takes
+   the tokens of the mark of the optional field (web/src/styles/components.css: .lf-label__opt) — the eye
+   reads it as a note, not as an alarm. The summary sits at the top of a form of more than five fields:
+   the list of the wrong fields, each entry a link to its own field. The generated components.css is not
+   edited; the rules of the app live here. */
+.lf-label__req { font-weight: 400; color: var(--ink-faint); }
+
+.lf-form-summary { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--danger); border-radius: var(--radius-sm); background: var(--paper-raised); }
+.lf-form-summary__title { font: var(--type-label); color: var(--danger); }
+.lf-form-summary__list { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-4); }
+.lf-form-summary__item a { color: var(--danger); }

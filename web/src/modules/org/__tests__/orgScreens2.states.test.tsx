@@ -88,7 +88,7 @@ describe.each(SCREENS)('S2 states: $path', ({ path, create, first, retired }) =>
     expect(screen.queryByTestId('org-retire')).not.toBeInTheDocument()
     expect(screen.queryByTestId('org-transfer-open')).not.toBeInTheDocument()
     expect(screen.queryByTestId('org-save')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Name', { exact: false })).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/^Name/, { exact: false })).toHaveAttribute('readonly')
   })
 
   it('keeps retired rows behind Show retired and marks them with a word', async () => {
@@ -110,7 +110,7 @@ describe.each(SCREENS)('S2 states: $path', ({ path, create, first, retired }) =>
     renderOrg(path, withEmployeesAtom)
     fireEvent.click(await screen.findByText(first))
     fireEvent.click(screen.getByTestId('org-save'))
-    const field = await screen.findByLabelText(path.endsWith('positions') ? 'Name' : 'Full name')
+    const field = await screen.findByLabelText(new RegExp(`^${path.endsWith('positions') ? 'Name' : 'Full name'}`))
     await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'))
     expect(field.closest('.lf-field')).toHaveTextContent('A value is not valid.')
     fail = false

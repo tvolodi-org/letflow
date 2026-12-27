@@ -50,10 +50,10 @@ describe('W1 writes', () => {
     const listCalls = () => queryBodies(clientMock, 'org_legal_entity').length
 
     fireEvent.click(screen.getByTestId('org-create'))
-    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'LE9' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New LLP' } })
-    fireEvent.change(screen.getByLabelText('BIN'), { target: { value: '111111111111' } })
+    expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'LE9' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New LLP' } })
+    fireEvent.change(screen.getByLabelText(/^BIN/), { target: { value: '111111111111' } })
     const before = listCalls()
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
@@ -67,9 +67,9 @@ describe('W1 writes', () => {
 
     // the record opens in the detail panel (no modal): click its row
     fireEvent.click(screen.getByText('Alpha LLP'))
-    expect(screen.getByLabelText('Code')).toHaveAttribute('readonly')
-    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Alpha 2' } })
+    expect(screen.getByLabelText(/^Code/)).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Alpha 2' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
     call = writeCalls(clientMock)[1]
@@ -90,7 +90,7 @@ describe('W1 writes', () => {
     fakeServer(clientMock, { org_legal_entity: [] })
     renderOrg('/admin/org/legal-entities')
     fireEvent.click(await screen.findByTestId('org-create'))
-    fireEvent.change(screen.getByLabelText('BIN'), { target: { value: '12345678901' } })
+    fireEvent.change(screen.getByLabelText(/^BIN/), { target: { value: '12345678901' } })
     fireEvent.click(screen.getByTestId('org-save'))
     expect(await screen.findByText('The BIN must be 12 digits.')).toBeInTheDocument()
     expect(writeCalls(clientMock)).toHaveLength(0)

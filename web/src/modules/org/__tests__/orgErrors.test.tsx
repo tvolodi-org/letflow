@@ -50,7 +50,7 @@ describe('E1 reasons', () => {
       expect(alert).toHaveTextContent(expected)
       expect(screen.getByTestId('org-save')).toBeInTheDocument()
       const marked = reason === 'field_invalid' || reason === 'field_not_allowed'
-      expect(screen.getByLabelText('BIN').hasAttribute('aria-invalid')).toBe(marked)
+      expect(screen.getByLabelText(/^BIN/).hasAttribute('aria-invalid')).toBe(marked)
     })
   }
 

@@ -40,12 +40,12 @@ describe('L3 tree', () => {
     ])
     pick('Unit A1a')
     const form = screen.getByRole('form')
-    expect((within(form).getByLabelText('Legal company') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Alpha LLP')
-    expect((within(form).getByLabelText('Site') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Main site')
+    expect((within(form).getByLabelText(/^Legal company/) as HTMLSelectElement).selectedOptions[0].textContent).toBe('Alpha LLP')
+    expect((within(form).getByLabelText(/^Site/) as HTMLSelectElement).selectedOptions[0].textContent).toBe('Main site')
     expect(screen.getByTestId('detail-header')).toHaveTextContent('Unit A / Unit A1')
     // the code is set once
-    expect(within(form).getByLabelText('Code')).toHaveAttribute('readonly')
-    expect(within(form).getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('readonly')
+    expect(within(form).getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
   })
 
   it('collapses a branch with the keyboard (Left) and shows retired units only after the switch', async () => {
@@ -109,11 +109,11 @@ describe('W3 writes', () => {
     await screen.findByText('Unit A')
 
     fireEvent.click(screen.getByTestId('org-create'))
-    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'R' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Root' } })
-    fireEvent.change(screen.getByLabelText('Legal company'), { target: { value: 'le-1' } })
-    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 's-1' } })
+    expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'R' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Root' } })
+    fireEvent.change(screen.getByLabelText(/^Legal company/), { target: { value: 'le-1' } })
+    fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 's-1' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     const root = writeCalls(clientMock)[0]
@@ -123,11 +123,11 @@ describe('W3 writes', () => {
     await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
     pick('Unit B')
     fireEvent.click(screen.getByRole('button', { name: 'Add child' }))
-    expect((screen.getByLabelText('Parent unit') as HTMLSelectElement).value).toBe('u-b2')
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'B1' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Child' } })
-    fireEvent.change(screen.getByLabelText('Legal company'), { target: { value: 'le-1' } })
-    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 's-1' } })
+    expect((screen.getByLabelText(/^Parent unit/) as HTMLSelectElement).value).toBe('u-b2')
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'B1' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Child' } })
+    fireEvent.change(screen.getByLabelText(/^Legal company/), { target: { value: 'le-1' } })
+    fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 's-1' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
     expect(writeCalls(clientMock)[1].body['parent']).toBe('u-b2')
@@ -139,7 +139,7 @@ describe('W3 writes', () => {
     await screen.findByText('Unit A')
 
     pick('Unit B')
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'B renamed' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'B renamed' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     const edit = writeCalls(clientMock)[0]
@@ -193,8 +193,8 @@ describe('T-1181 child starts with the parent company', () => {
       rec('le-2', 'org_legal_entity', { code: 'LE2', name: 'Beta LLP' }),
     ],
   }
-  const company = () => screen.getByLabelText('Legal company') as HTMLSelectElement
-  const site = () => screen.getByLabelText('Site') as HTMLSelectElement
+  const company = () => screen.getByLabelText(/^Legal company/) as HTMLSelectElement
+  const site = () => screen.getByLabelText(/^Site/) as HTMLSelectElement
 
   it('pre-fills the parent company for a child, stays editable, saves the chosen value', async () => {
     fakeServer(clientMock, two)
@@ -206,9 +206,9 @@ describe('T-1181 child starts with the parent company', () => {
     expect(company()).toBeEnabled()
     expect(site().value).toBe('s-2')
     expect(site()).toBeEnabled()
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'P1' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Kid' } })
-    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 's-1' } })
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'P1' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Kid' } })
+    fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 's-1' } })
     fireEvent.change(company(), { target: { value: 'le-1' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
@@ -221,8 +221,8 @@ describe('T-1181 child starts with the parent company', () => {
     await screen.findByText('Unit P')
     pick('Unit P')
     fireEvent.click(screen.getByRole('button', { name: 'Add child' }))
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'P2' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Kid2' } })
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'P2' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Kid2' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     expect(writeCalls(clientMock)[0].body['legal_entity_id']).toBe('le-2')
@@ -263,8 +263,8 @@ describe('T-4554 create needs a legal company and a site', () => {
     fireEvent.click(await screen.findByTestId('org-empty-create'))
     expect(await screen.findByTestId('org-save')).toBeDisabled()
     expect(screen.queryByText('Create a site')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Legal company'), { target: { value: 'le-1' } })
-    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 's-1' } })
+    fireEvent.change(screen.getByLabelText(/^Legal company/), { target: { value: 'le-1' } })
+    fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 's-1' } })
     expect(screen.getByTestId('org-save')).not.toBeDisabled()
     expect(screen.queryByTestId('org-missing-site')).not.toBeInTheDocument()
   })
@@ -277,15 +277,15 @@ describe('T-4554 a create answered 404', () => {
     })
     renderOrg('/admin/org/units')
     fireEvent.click(await screen.findByTestId('org-empty-create'))
-    fireEvent.change(await screen.findByLabelText('Code'), { target: { value: 'R' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Root' } })
-    fireEvent.change(screen.getByLabelText('Legal company'), { target: { value: 'le-1' } })
-    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 's-1' } })
+    fireEvent.change(await screen.findByLabelText(/^Code/), { target: { value: 'R' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Root' } })
+    fireEvent.change(screen.getByLabelText(/^Legal company/), { target: { value: 'le-1' } })
+    fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 's-1' } })
     fireEvent.click(screen.getByTestId('org-save'))
     expect(await screen.findByText(/The unit was not saved/)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('org-save')).not.toBeDisabled())
     expect(screen.getByRole('form')).toBeInTheDocument()
-    expect((screen.getByLabelText('Code') as HTMLInputElement).value).toBe('R')
+    expect((screen.getByLabelText(/^Code/) as HTMLInputElement).value).toBe('R')
     expect(screen.queryByText(/no longer exists/)).not.toBeInTheDocument()
   })
 })

@@ -8,7 +8,7 @@
  *  and never the panel itself, so it imports no code of the contributing module. It may not import the
  *  registry either: the registry imports every module, so the import would close a cycle and the route
  *  table of every module would come out empty. */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Archive } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { useAccess } from '@/auth/access'
@@ -25,7 +25,7 @@ import type { TreeNode } from '@/components/ui/TreeView'
 import type { EntityRecord } from '@/types/api'
 import { orgApi, type LegalEntityCreate, type LegalEntityUpdate } from './org.api'
 import { OrgIntlProvider } from './OrgIntlProvider'
-import { OrgErrorAlert, OrgTextField, fieldMarked, useOrgRows } from './OrgListShell'
+import { OrgErrorAlert, OrgTextField, fieldMarked, useOrgRequired, useOrgRows } from './OrgListShell'
 import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
 import { LEGAL_ENTITY, binValid, filterNodes, isActive, textOf, reasonOf } from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
@@ -58,7 +58,6 @@ function LegalEntitiesInner() {
   const write = useOrgWrite<Cmd>(run)
   const [panel, setPanel] = useState<Panel>(null)
   const [retiring, setRetiring] = useState<EntityRecord | null>(null)
-  const [binError, setBinError] = useState(false)
   const [tab, setTab] = useState('main')
 
   // The panels that other modules contribute to this record (T-4411). A tab shows only when the module
@@ -88,16 +87,10 @@ function LegalEntitiesInner() {
 
   function openPanel(next: Panel) {
     write.clearError()
-    setBinError(false)
     setPanel(next)
   }
 
   async function save(form: { code: string; name: string; bin: string }) {
-    if (!binValid(form.bin)) {
-      setBinError(true)
-      return
-    }
-    setBinError(false)
     const isNew = panel?.kind === 'new'
     const result = await write.submit(
       isNew || !selected
@@ -132,7 +125,6 @@ function LegalEntitiesInner() {
       record={selected ?? null}
       readOnly={!canWrite || (selected !== undefined && !isActive(selected))}
       writeError={write.error}
-      binError={binError}
       saving={write.isPending}
       onSubmit={(f) => void save(f)}
       onCancel={() => openPanel(null)}
@@ -238,7 +230,6 @@ function LegalForm(props: {
   record: EntityRecord | null
   readOnly: boolean
   writeError: unknown
-  binError: boolean
   saving: boolean
   onSubmit: (form: { code: string; name: string; bin: string }) => void
   onCancel: () => void
@@ -251,15 +242,41 @@ function LegalForm(props: {
     bin: props.record ? textOf(props.record, 'bin') : '',
   }
   const [form, setForm] = useState(initial)
+  const [binError, setBinError] = useState(false)
   const isNew = props.record === null
+  const formRef = useRef<HTMLFormElement>(null)
+  // REQ-961: the fields the form declares and the rule of the required ones. The server refuses a legal
+  // company without a code, a name and a BIN (lib/letflow/modules/org/masters.ex::create_legal_entity).
+  const rule = useOrgRequired(
+    [
+      { name: 'code', label: t('org.common.code'), required: true },
+      { name: 'name', label: t('org.common.name'), required: true },
+      { name: 'bin', label: t('org.legal.bin'), required: true },
+    ],
+    { code: form.code, name: form.name, bin: form.bin },
+    formRef,
+  )
+
+  function submit() {
+    // The BIN has a rule of its own (twelve digits): an empty BIN is a missing value, not a malformed one.
+    const binOk = form.bin === '' || binValid(form.bin)
+    setBinError(!binOk)
+    // The rule of the required fields: a press on a form with an empty required field writes nothing and
+    // moves the focus to the first wrong field.
+    if (!rule.check() || !binOk) return
+    props.onSubmit(form)
+  }
+
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
       error={<OrgErrorAlert error={props.writeError} create={isNew} />}
       readOnly={props.readOnly}
+      rule={rule}
+      formRef={formRef}
       dirty={form.code !== initial.code || form.name !== initial.name || form.bin !== initial.bin}
       saving={props.saving}
-      onSubmit={() => props.onSubmit(form)}
+      onSubmit={submit}
       onCancel={props.onCancel}
     >
       <FormSection>
@@ -272,6 +289,7 @@ function LegalForm(props: {
             mono
             width="s"
             permanent
+            rule={rule}
             onChange={(v) => setForm({ ...form, code: v })}
           />
           <OrgTextField
@@ -280,6 +298,7 @@ function LegalForm(props: {
             value={form.name}
             readOnly={props.readOnly}
             width="m"
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'name')}
             onChange={(v) => setForm({ ...form, name: v })}
           />
@@ -295,7 +314,8 @@ function LegalForm(props: {
             maxLength={12}
             width="s"
             hint={t('org.legal.binHint')}
-            error={props.binError ? t('org.error.binFormat') : undefined}
+            rule={rule}
+            error={binError ? t('org.error.binFormat') : undefined}
             invalid={fieldMarked(props.writeError, 'bin')}
             onChange={(v) => setForm({ ...form, bin: v })}
           />

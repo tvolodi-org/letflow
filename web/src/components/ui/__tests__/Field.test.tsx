@@ -38,3 +38,34 @@ describe('Field permanent', () => {
     expect(screen.queryByText('Cannot be changed after saving')).toBeNull()
   })
 })
+
+describe('Field required (REQ-961)', () => {
+  it('draws the mark after the label and gives the control aria-required', () => {
+    const { container } = render(<Field label="Code" required locale="en"><input /></Field>)
+    const label = container.querySelector('label') as HTMLElement
+    const star = container.querySelector('.lf-label__req') as HTMLElement
+    expect(star).toHaveTextContent('*')
+    expect(label.textContent).toContain('Code')
+    expect(label.textContent?.indexOf('*')).toBeGreaterThan(label.textContent?.indexOf('Code') ?? -1)
+    expect(screen.getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+  })
+
+  it('the star is aria-hidden and the word of the required state stands in the accessibility tree', () => {
+    const { container } = render(<Field label="Code" required locale="en"><input /></Field>)
+    expect(container.querySelector('.lf-label__req')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByText('required')).toHaveClass('sr-only')
+  })
+
+  it('a field without the prop has neither the mark nor aria-required', () => {
+    const { container } = render(<Field label="Code" locale="en"><input /></Field>)
+    expect(container.querySelector('.lf-label__req')).toBeNull()
+    expect(screen.getByLabelText('Code')).not.toHaveAttribute('aria-required')
+  })
+
+  it('ru and kk', () => {
+    expect(formMessages.ru.required).toBe('обязательно')
+    expect(formMessages.kk.required).not.toBe(formMessages.ru.required)
+    render(<Field label="Код" required locale="ru"><input /></Field>)
+    expect(screen.getByText('обязательно')).toBeInTheDocument()
+  })
+})

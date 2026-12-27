@@ -82,7 +82,7 @@ describe('REQ-959 empty picker of the company', () => {
     fakeServer(clientMock, { org_site: [], org_legal_entity: [COMPANY] })
     renderOrg('/admin/org/sites')
     fireEvent.click(await screen.findByTestId('org-empty-create'))
-    await screen.findByLabelText('Legal company')
+    await screen.findByLabelText(/^Legal company/)
     expect(screen.getByTestId('org-save')).toBeDisabled()
     expect(screen.getByText(orgMessages.en['org.sites.refMissing'])).toBeInTheDocument()
     // a company to pick: the empty picker is not drawn
@@ -108,7 +108,7 @@ describe('REQ-959 empty picker of the company', () => {
     companiesInState('never')
     renderOrg('/admin/org/sites')
     fireEvent.click(await screen.findByTestId('org-create'))
-    const picker = await screen.findByLabelText('Legal company')
+    const picker = await screen.findByLabelText(/^Legal company/)
     // a list that loads is not an empty list: no empty state and no link
     expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
     // the field says that the list is not ready
@@ -120,7 +120,7 @@ describe('REQ-959 empty picker of the company', () => {
     companiesInState('failed')
     renderOrg('/admin/org/sites')
     fireEvent.click(await screen.findByTestId('org-create'))
-    const picker = await screen.findByLabelText('Legal company')
+    const picker = await screen.findByLabelText(/^Legal company/)
     // a list that failed is not an empty list: no empty state and no link
     expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
     expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loadError'])
@@ -135,11 +135,11 @@ describe('W2 writes', () => {
     await screen.findByText('Main site')
 
     fireEvent.click(screen.getByTestId('org-create'))
-    const picker = screen.getByLabelText('Legal company') as HTMLSelectElement
+    const picker = screen.getByLabelText(/^Legal company/) as HTMLSelectElement
     expect([...picker.options].map((o) => o.textContent)).toEqual(['Choose...', 'Alpha LLP'])
-    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'S9' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'North' } })
+    expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'S9' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'North' } })
     fireEvent.change(picker, { target: { value: 'le-1' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
@@ -150,8 +150,8 @@ describe('W2 writes', () => {
 
     await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
     fireEvent.click(screen.getByText('Main site'))
-    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Main 2' } })
+    expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Main 2' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
     call = writeCalls(clientMock)[1]
