@@ -323,7 +323,7 @@ test.describe('Pipeline: tenant-switch-cache-isolation (PW-15)', () => {
       .toBe('swiftroute-fixture')
     await page.waitForSelector('[data-testid="user-display-name"]', { timeout: 15_000 })
 
-    await expect(page.getByTestId('logout-button')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('user-menu-trigger')).toBeVisible({ timeout: 15_000 })
 
     // resetTenantConfigCache() runs synchronously as the first lines of
     // AuthProvider.logout() — strictly before the async
@@ -338,7 +338,8 @@ test.describe('Pipeline: tenant-switch-cache-isolation (PW-15)', () => {
     // signoutRedirect() navigation won the race against a slower retry
     // loop). A single evaluate() immediately after click() reliably lands
     // inside the synchronous window before that navigation begins.
-    await page.getByTestId('logout-button').click()
+    await page.getByTestId('user-menu-trigger').click()
+    await page.getByTestId('user-menu-sign-out').click()
     const realmAfterLogout = await page.evaluate(() => sessionStorage.getItem('bpm_realm_slug'))
     expect(realmAfterLogout, 'bpm_realm_slug must be cleared by AuthProvider.logout() before any next sign-in on this tab').toBeNull()
   })

@@ -109,11 +109,11 @@ describe('M1 definition and nav', () => {
 
   it('shows no org link without the atom or without the module installed', async () => {
     await renderShell(withoutAtom, ORG)
-    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument())
     for (const [name] of LINKS) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     cleanup()
     await renderShell(withBothAtoms, [])
-    await waitFor(() => expect(screen.getByTestId('logout-button')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('user-menu-trigger')).toBeInTheDocument())
     for (const [name] of LINKS) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
   })
 })

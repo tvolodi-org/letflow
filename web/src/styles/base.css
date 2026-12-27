@@ -376,9 +376,10 @@ samp {
 .lf-splitter.is-collapsed .lf-splitter__line { height: 100%; background: var(--current); opacity: 1; }
 @media (hover: none) { .lf-splitter__btn { display: grid; } }
 
-/* T-1873: collapsed side nav (64 px): the footer keeps only icon-sized entries, so no label is cut mid-word. */
-.lf-app[data-nav="collapsed"] .lf-sidenav__foot > [data-testid="user-display-name"], .lf-app[data-nav="collapsed"] .lf-sidenav__foot > [data-testid="user-roles"] { display: none; }
-.lf-app[data-nav="collapsed"] .lf-sidenav__foot .lf-btn-row { flex-direction: column; align-items: center; }
+/* T-1873: collapsed side nav (64 px): the footer keeps only icon-sized entries, so no label is cut mid-word.
+   REQ-957: the role line left the footer (it is the line of the header of the menu of the person), so the
+   rule keeps the display name only; the footer of the rail holds the avatar button of that menu. */
+.lf-app[data-nav="collapsed"] .lf-sidenav__foot > [data-testid="user-display-name"] { display: none; }
 /* The footer buttons sit on the night surface: use its foreground token, not the teal ghost colour. */
 .lf-sidenav__foot .lf-btn--ghost, .lf-sidenav nav .lf-btn--ghost { color: var(--on-night); }
 .lf-sidenav__foot .lf-btn--ghost:hover { background: var(--night-hover); }

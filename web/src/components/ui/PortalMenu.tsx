@@ -12,13 +12,16 @@ export interface PortalMenuProps {
   menuRef: RefObject<HTMLDivElement | null>
   label: string
   children: ReactNode
+  /** The menu fills the window under its trigger (a phone): a full-width list, not a narrow box beside
+   *  the trigger. REQ-957: the menu of the person of the shell. */
+  fullWidth?: boolean
 }
 
 const GAP = 6
 const EDGE = 8
 
-export function PortalMenu({ anchor, menuRef, label, children }: PortalMenuProps) {
-  const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null)
+export function PortalMenu({ anchor, menuRef, label, children, fullWidth = false }: PortalMenuProps) {
+  const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number; width?: number } | null>(null)
 
   useLayoutEffect(() => {
     const place = () => {
@@ -26,11 +29,16 @@ export function PortalMenu({ anchor, menuRef, label, children }: PortalMenuProps
       const m = menuRef.current
       if (a == null || m == null) return
       const r = a.getBoundingClientRect()
+      const top = r.bottom + GAP
+      if (fullWidth) {
+        // A full-width menu (a phone): the list runs under the trigger from the left edge of the window.
+        setPos({ top, left: 0, maxHeight: Math.max(120, window.innerHeight - top - EDGE), width: window.innerWidth })
+        return
+      }
       const w = m.getBoundingClientRect().width
       let left = r.right - w
       if (left < EDGE) left = r.left
       left = Math.max(EDGE, Math.min(left, window.innerWidth - w - EDGE))
-      const top = r.bottom + GAP
       // A long menu (plain items + official forms) must stay reachable on a short window: it scrolls inside the box.
       setPos({ top, left, maxHeight: Math.max(120, window.innerHeight - top - EDGE) })
     }
@@ -41,20 +49,25 @@ export function PortalMenu({ anchor, menuRef, label, children }: PortalMenuProps
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
-  }, [anchor, menuRef])
+  }, [anchor, menuRef, fullWidth])
 
   return createPortal(
     <div
       className="lf-formmenu lf-formmenu--pop"
       data-testid="portal-menu"
-      style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos === null ? 'hidden' : 'visible' }}
+      style={{
+        top: pos?.top ?? 0,
+        left: pos?.left ?? 0,
+        width: pos?.width,
+        visibility: pos === null ? 'hidden' : 'visible',
+      }}
     >
       <div
         className="lf-lang__menu"
         role="menu"
         aria-label={label}
         ref={menuRef as RefObject<HTMLDivElement>}
-        style={{ maxHeight: pos?.maxHeight, overflowY: 'auto' }}
+        style={{ maxHeight: pos?.maxHeight, overflowY: 'auto', width: pos?.width, maxWidth: pos?.width != null ? 'none' : undefined }}
       >
         {children}
       </div>

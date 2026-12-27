@@ -1,11 +1,10 @@
 import { ToastContainer } from '@/components/ui/Toast'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Outlet, NavLink, useLocation } from 'react-router-dom'
-import { ChevronsLeft, LogOut, ListChecks, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
+import { Outlet, NavLink, useLocation } from 'react-router-dom'
+import { ChevronsLeft, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { P, useAccess, type Permission } from '@/auth/access'
-import { roleLabel } from '@/auth/access/roleLabels'
 import { ApiConnectivityBanner } from './ApiConnectivityBanner'
 import { SessionNotice } from './SessionNotice'
 import { TestEnvironmentBanner } from './TestEnvironmentBanner'
@@ -15,12 +14,11 @@ import { TopBar } from '@/components/ui/TopBar'
 import { Banner } from '@/components/ui/Banner'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useUiMessages } from '@/components/ui/uiMessages'
-import { ThemeToggle } from '@/components/ui/ThemeToggle'
-import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
-import { UI_LOCALES, UI_LOCALE_LABELS, useUiLocale, useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
+import { useUiLocale, useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
+import { currentTheme, setTheme, type Theme } from '@/theming/theme'
 import { navLabel, navMessages, type NavAdminGroupId } from './navMessages'
-import { mySettingsMessages } from '@/pages/me/mySettingsMessages'
-import { myProblemReportsMessages } from '@/pages/me/myProblemReportsMessages'
+import { UserMenu, UserMenuTrigger } from './UserMenu'
+import { useTenantContext } from '@/auth/useTenantContext'
 import { TenantSwitcher } from '@/auth/TenantSwitcher'
 import { dlqApi } from '@/api/dlq'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
@@ -161,6 +159,7 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   const uiLocale = useUiLocale()
   const setUiLocale = useUiLocaleStore((s) => s.setLocale)
   const access = useAccess()
+  const tenant = useTenantContext()
   const tenantKeys = useTenantScopedQueryKeys()
   const { appName, logoUrl } = useBranding()
   const [navOpen, setNavOpen] = useState(false)
@@ -231,6 +230,29 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   const closeDrawer = () => {
     setNavOpen(false)
     appRef.current?.querySelector<HTMLElement>('.lf-topbar__menu')?.focus()
+  }
+  // REQ-957: the menu of the person. One menu, two triggers: the one of the top bar (the name of the
+  // person is its text) and the one of the collapsed rail (the initials). The menu itself is drawn once.
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [userMenuFocus, setUserMenuFocus] = useState<'first' | 'last' | null>(null)
+  const [userMenuSource, setUserMenuSource] = useState<'bar' | 'rail' | null>(null)
+  const barTriggerRef = useRef<HTMLButtonElement>(null)
+  const railTriggerRef = useRef<HTMLButtonElement>(null)
+  const userMenuAnchor = useRef<HTMLElement | null>(null)
+  const [theme, setLocalTheme] = useState<Theme>(() => currentTheme())
+  const openUserMenu = (el: HTMLElement | null, focus: 'first' | 'last' | null) => {
+    userMenuAnchor.current = el
+    setUserMenuFocus(focus)
+    setUserMenuSource(el === railTriggerRef.current ? 'rail' : 'bar')
+    setUserMenuOpen(true)
+  }
+  const closeUserMenu = () => {
+    setUserMenuOpen(false)
+    setUserMenuFocus(null)
+  }
+  const selectTheme = (next: Theme) => {
+    setTheme(next)
+    setLocalTheme(next)
   }
   const { data: installedModules = [] } = useInstalledModules()
 
@@ -410,25 +432,20 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
           )}
         </nav>
 
+        {/* REQ-957: the footer of the side nav holds the name of the person; the personal actions of the
+            shell live in the menu of the person (the top bar, and the avatar of the collapsed rail). */}
         <div className="lf-sidenav__foot">
           <div data-testid="user-display-name">{session?.display_name}</div>
-          <div data-testid="user-roles">{access.roles.map((r) => roleLabel(r, uiLocale)).join(', ')}</div>
-          <div className="lf-btn-row">
-            <button type="button" data-testid="logout-button" className="lf-btn lf-btn--ghost lf-btn--s" aria-label={navMessages[uiLocale].signOut} title={navMessages[uiLocale].signOut} onClick={logout}>
-              {navState === 'collapsed' ? <LogOut className="lf-icon" aria-hidden="true" /> : navMessages[uiLocale].signOut}
-            </button>
-            <button
-              type="button"
-              data-testid="reset-layout-all"
-              className="lf-btn lf-btn--ghost lf-btn--s"
-              title={lm.resetLayoutHint}
-              aria-label={lm.resetLayout}
-              onClick={() => store.resetAll()}
-            >
-              {navState === 'collapsed' ? <RotateCcw className="lf-icon" aria-hidden="true" /> : lm.resetLayout}
-            </button>
-            <ThemeToggle />
-          </div>
+          {navState === 'collapsed' && (
+            <UserMenuTrigger
+              variant="rail"
+              label={navMessages[uiLocale].accountMenu}
+              displayName={session?.display_name ?? ''}
+              open={userMenuOpen && userMenuSource === 'rail'}
+              onOpen={openUserMenu}
+              buttonRef={railTriggerRef}
+            />
+          )}
         </div>
       </aside>
       {navOpen && <div className="lf-scrim" data-testid="nav-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
@@ -442,28 +459,13 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
             <>
               <ReportProblemButton />
               <NotificationBell />
-              <Link
-                to="/me/problem-reports"
-                className="lf-btn lf-btn--ghost lf-btn--icon"
-                aria-label={myProblemReportsMessages[uiLocale].link}
-                title={myProblemReportsMessages[uiLocale].link}
-                data-testid="topbar-my-reports"
-              >
-                <ListChecks className="lf-icon" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/me/settings"
-                className="lf-btn lf-btn--ghost lf-btn--icon"
-                aria-label={mySettingsMessages[uiLocale].link}
-                title={mySettingsMessages[uiLocale].link}
-                data-testid="topbar-my-settings"
-              >
-                <SlidersHorizontal className="lf-icon" aria-hidden="true" />
-              </Link>
-              <LanguageSwitcher
-                locales={UI_LOCALES.map((code) => ({ code, label: UI_LOCALE_LABELS[code] }))}
-                current={uiLocale}
-                onChange={(code) => setUiLocale(code as (typeof UI_LOCALES)[number])}
+              <UserMenuTrigger
+                variant="bar"
+                label={navMessages[uiLocale].accountMenu}
+                displayName={session?.display_name ?? ''}
+                open={userMenuOpen && userMenuSource === 'bar'}
+                onOpen={openUserMenu}
+                buttonRef={barTriggerRef}
               />
             </>
           }
@@ -478,6 +480,23 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
         </PageTypeProvider>
       </div>
       <ToastContainer />
+      {/* REQ-957: the menu of the person — one menu, opened by the trigger of the top bar or by the
+          avatar of the collapsed rail. It filters nothing: every item is shown to every signed-in person. */}
+      <UserMenu
+        open={userMenuOpen}
+        anchor={userMenuAnchor}
+        focusOnOpen={userMenuFocus}
+        onClose={closeUserMenu}
+        displayName={session?.display_name ?? ''}
+        roles={access.roles}
+        organisation={tenant.isUnknown ? null : tenant.tenantDisplayName}
+        locale={uiLocale}
+        theme={theme}
+        onSelectLocale={(code) => setUiLocale(code)}
+        onSelectTheme={selectTheme}
+        onResetLayout={() => store.resetAll()}
+        onSignOut={logout}
+      />
       <div className="lf-split-layer" ref={layerRef} />
     </div>
   )
