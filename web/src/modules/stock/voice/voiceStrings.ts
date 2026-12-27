@@ -123,8 +123,8 @@ export const voiceEn: Record<string, string> = {
   'stock.voice.save.failed': 'Not saved: check the form fields',
 }
 export const voiceRu: Record<string, string> = {
-  'stock.voice.title': 'Голосовой ввод',
-  'stock.voice.status.ready': 'Готово: нажмите «Говорить»',
+  'stock.voice.title': 'Голос',
+  'stock.voice.status.ready': 'Готово: говорите',
   'stock.voice.status.waiting': 'Ждём микрофон: нажмите «Разрешить» в вопросе браузера',
   'stock.voice.status.listening': 'Слушаю...',
   'stock.voice.status.sending': 'Отправляю...',
@@ -134,7 +134,7 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.speak': 'Говорить',
   'stock.voice.stop': 'Стоп и отправить',
   'stock.voice.cancel': 'Отмена',
-  'stock.voice.options': 'Настройки',
+  'stock.voice.options': 'Опции',
   'stock.voice.tryAgain': 'Попробовать снова',
   'stock.voice.lang': 'Язык',
   'stock.voice.lang.ru': 'Русский',
@@ -246,8 +246,8 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.save.failed': 'Не сохранено: проверьте поля формы',
 }
 export const voiceKk: Record<string, string> = {
-  'stock.voice.title': 'Дауыспен енгізу',
-  'stock.voice.status.ready': 'Дайын: «Сөйлеу» батырмасын басыңыз',
+  'stock.voice.title': 'Дауыс',
+  'stock.voice.status.ready': 'Дайын: сөйлеңіз',
   'stock.voice.status.waiting': 'Микрофонды күтудеміз: браузер сұрағында «Рұқсат ету» басыңыз',
   'stock.voice.status.listening': 'Тыңдап жатырмын...',
   'stock.voice.status.sending': 'Жіберіп жатырмын...',
@@ -257,7 +257,7 @@ export const voiceKk: Record<string, string> = {
   'stock.voice.speak': 'Сөйлеу',
   'stock.voice.stop': 'Тоқтату және жіберу',
   'stock.voice.cancel': 'Бас тарту',
-  'stock.voice.options': 'Параметрлар',
+  'stock.voice.options': 'Баптау',
   'stock.voice.tryAgain': 'Қайта көру',
   'stock.voice.lang': 'Тіл',
   'stock.voice.lang.ru': 'Орысша',
