@@ -213,9 +213,7 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
 
       assert moduledoc =~ ~r/part of the locale before the first "-"/
 
-      for language <- ~w(ru kk en) do
-        assert moduledoc =~ language
-      end
+      assert moduledoc =~ ~r/"ru", "kk"\s+and "en"/
 
       assert moduledoc =~ "MACHINE DRAFT"
       assert moduledoc =~ "reader"
