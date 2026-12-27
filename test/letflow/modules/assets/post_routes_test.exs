@@ -134,6 +134,8 @@ defmodule Letflow.Modules.Assets.PostRoutesTest do
   test "PR-6 roles: post by TENANT_ADMIN, overlay-only STOREKEEPER; cancel never for a storekeeper",
        ctx do
     id = lost_start!(ctx)
+    # the tenant starts with the default overlay: switch it off first
+    grant_overlay!(ctx, [])
 
     for roles <- [
           ["TASK_WORKER"],
