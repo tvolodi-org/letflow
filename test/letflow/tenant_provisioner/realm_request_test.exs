@@ -55,11 +55,9 @@ defmodule Letflow.TenantProvisioner.RealmRequestTest do
   test "the realm roles the builder emits equal the closed role list minus PLATFORM_ADMIN" do
     roles = RealmRequest.template() |> get_in(["roles", "realm"]) |> Enum.map(& &1["name"])
 
-    # the v3 template is frozen at the eight roles it shipped with; the four MES roles of
-    # REQ-936 reach tenant realms with the later template version (M10)
+    # the v4 template carries the thirteen roles minus PLATFORM_ADMIN (REQ-936 part 2)
     expected =
-      Enum.map(Letflow.Api.Authorization.roles(), &Atom.to_string/1) --
-        ["PLATFORM_ADMIN", "MES_OPERATOR", "MES_SHIFT_LEAD", "MES_QC_ANALYST", "MES_QA_RELEASER"]
+      Enum.map(Letflow.Api.Authorization.roles(), &Atom.to_string/1) -- ["PLATFORM_ADMIN"]
 
     assert Enum.sort(roles) == Enum.sort(expected)
     assert "STOREKEEPER" in roles
