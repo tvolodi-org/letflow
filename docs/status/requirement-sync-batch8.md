@@ -15,19 +15,29 @@ REQ-761, REQ-776, REQ-777, REQ-778, REQ-780, REQ-783, REQ-822 and REQ-921.
   `web/src/styles/base.css` — it changes no path this page names
   (`git diff --name-only ac6281d2c..origin/main -- lib/letflow/modules/assets/
   test/letflow/modules/assets/ priv/modules/assets/` prints nothing), so every
-  claim below was re-read and re-verified at `e4025820a`. The rework round
-  merged the trunk twice more, at `origin/main` = `30c546b7d` (the MES platform
-  roles) and at `origin/main` = `23e865bf9` (the tenant realm template v4): the
-  first touches `lib/letflow/api/authorization.ex`, `docs/roles.md`, the realm
-  template, the web role mirror and the permission-matrix goldens — of the paths
-  this page names only `priv/permission_matrix/modules/assets.golden` (the four
-  new MES roles hold no core permission, so that golden gained only `false` rows
-  for them and the assets rows of the other roles are unchanged) — and the
-  second touches only the tenant provisioner, the Keycloak template and their
-  tests, which this page names nowhere. Every claim below was therefore
-  re-read and re-verified again at `23e865bf9`, the tip the branch carries at the
-  end of the round: `git rev-list --count HEAD..origin/main` = 0 at that
-  moment.
+  claim below was re-read and re-verified at `e4025820a`. The first rework
+  round merged the trunk twice more, at `origin/main` = `30c546b7d` (the MES
+  platform roles) and at `origin/main` = `23e865bf9` (the tenant realm template
+  v4): the first touches `lib/letflow/api/authorization.ex`, `docs/roles.md`,
+  the realm template, the web role mirror, the permission-matrix goldens and
+  their tests — 34 files in all, 17 of them test files (16 under `test/` and
+  `web/tests/guards/no-role-literals.spec.ts`) — of the paths this page names
+  only `priv/permission_matrix/modules/assets.golden` (the four new MES roles
+  hold no core permission, so that golden gained only `false` rows for them
+  and the assets rows of the other roles are unchanged; its two header comment
+  lines, the role count and the row count, moved with them) — and the second
+  touches only the tenant provisioner, the Keycloak template and their tests,
+  which this page names nowhere. This round merged the trunk three times more,
+  at `origin/main` = `5e891b1c2` (the realm role checker, the two demo realms
+  and the onboarding runbook), `1a0be3486` (the ru and kk default texts of the
+  six mail templates) and `608e177ae` (the stale role and permission pins of
+  the nightly): the first and the third touch no path this page names, and the
+  second touches `docs/requirements.yaml` — the file this change edits — in the
+  entry of REQ-815 alone, which leaves the nine entries of this batch
+  byte-identical and the counts below unchanged. Every claim below was
+  therefore re-read and re-verified again at `608e177ae`, the tip the branch
+  carries at the end of the round: `git rev-list --count HEAD..origin/main` =
+  0 at that moment.
 - Entries touched: 1 (REQ-783). Eight were read line by line and left
   unchanged (REQ-760, REQ-761, REQ-776, REQ-777, REQ-778, REQ-780, REQ-822,
   REQ-921); no other entry was touched, and no `cancelled` or `blocked` entry
@@ -189,10 +199,16 @@ REQ-761, REQ-776, REQ-777, REQ-778, REQ-780, REQ-783, REQ-822 and REQ-921.
     the first failing line's reason, `line_no` and field, and nothing is
     written — is on the tree and is tested (I1).
   - criterion 8 named the module version 0.10.0 and the pack 0.5.0; the tree
-    reads 0.34.0 and 1.0.0 because later features of the module moved them. The
-    delivering commit `dc3f84934` set exactly the versions the criterion names,
-    and it regenerated the pack and updated the permission-matrix golden and the
-    route-scope pins, as the criterion asks.
+    reads 0.34.0 and 0.6.0 because later features of the module moved them. The
+    pack's own version is the top-level `"version"` key of
+    `priv/modules/assets/pack.json` (0.6.0 at the tip this branch carries, set
+    by `priv/modules/assets/generate_pack.exs` and pinned by
+    `test/letflow/modules/assets/kind_change_posting_registration_test.exs`);
+    the eight `"version": "1.0.0"` entries of that file are the versions of its
+    eight definitions, not the pack's, and six of them were already 1.0.0 at
+    the delivering commit `dc3f84934`. That commit set exactly the versions the
+    criterion names, and it regenerated the pack and updated the
+    permission-matrix golden and the route-scope pins, as the criterion asks.
 - **REQ-780, criterion 4** — the six `entry_reason` values the criterion names
   are the six of REQ-779, and all six have a text in en, ru and kk in
   `web/src/modules/codes/codesMessages.ts`. What is missing is the TEST for five
@@ -265,12 +281,16 @@ is left unchanged keeps the comment that states what is missing.
 
 ## What the reviewer can check
 
-- Every path the table names was read on the tree of `origin/main` = `23e865bf9`
-  (the tip the branch carries at the end of the round). The tree moved three
+- Every path the table names was read on the tree of `origin/main` = `608e177ae`
+  (the tip the branch carries at the end of the round). The tree moved six
   times under the task — `ac6281d2c` → `e4025820a` → `30c546b7d` →
-  `23e865bf9` — and none of those merges changed a path this page names (the
-  third one touched `priv/permission_matrix/modules/assets.golden`, whose assets
-  rows the four new MES roles leave unchanged).
+  `23e865bf9` → `5e891b1c2` → `1a0be3486` → `608e177ae` — and none of those
+  merges changed a path this page names, with two exceptions that change
+  nothing below: `30c546b7d` touched
+  `priv/permission_matrix/modules/assets.golden`, whose assets rows the four new
+  MES roles leave unchanged, and `1a0be3486` touched `docs/requirements.yaml`,
+  the file this change edits, in the entry of REQ-815 alone (the nine entries of
+  this batch and the counts of the file are unchanged by it).
 - The commit greps of rule 1 were re-measured on that tip: `git log
   origin/main --oneline --grep=REQ-760` prints four commits, `--grep=REQ-761`
   prints none, and by issue number `--grep=#3901` prints 09fbd4251,
