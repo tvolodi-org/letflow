@@ -19,7 +19,7 @@ defmodule Letflow.Modules.Stock.CountsRegistrationTest do
 
   test "R1 (REQ-717) count_signature, the five count_order fields, the five routes, version 0.9.0" do
     m = Stock.manifest()
-    assert m.version == "0.32.0" and Catalog.validate(m) == :ok
+    assert m.version == "0.33.0" and Catalog.validate(m) == :ok
     assert "count_signature" in m.manages_entity_types
     assert m.scope_declarations["count_signature"] == {:column, "org_unit_id"}
 
@@ -85,7 +85,8 @@ defmodule Letflow.Modules.Stock.CountsRegistrationTest do
              MES_QA_RELEASER: [:StockRead]
            }
 
-    assert Enum.slice(m.manages_entity_types, 12, 5) == [
+    # REQ-776: the commission member type of the write-off comes before the count types
+    assert Enum.slice(m.manages_entity_types, 13, 5) == [
              "count_order",
              "count_order_scope",
              "count_commission_member",

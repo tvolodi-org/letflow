@@ -124,4 +124,130 @@ defmodule Letflow.Modules.Stock.IssueWriteoffShapeTest do
 
     assert {:error, {"unknown_kind", %{}}} = refusal(body("bogus"))
   end
+
+  # -- the commission of the write-off (REQ-776, criterion 2) ---------------------------------------
+
+  @chair "11111111-1111-4111-8111-111111111111"
+  @member_a "22222222-2222-4222-8222-222222222222"
+  @member_b "33333333-3333-4333-8333-333333333333"
+
+  defp commission(extra) do
+    Map.merge(
+      %{
+        "commission_order_number" => "12/2026",
+        "commission_order_date" => "2026-11-04",
+        "commission_chair_id" => @chair
+      },
+      extra
+    )
+  end
+
+  test "S3 a write-off accepts the four commission keys and normalises them" do
+    assert {:ok, %{kind: "write_off", header: header}} =
+             refusal(writeoff(commission(%{"commission_member_ids" => [@member_b, @member_a]})))
+
+    assert header["commission_order_number"] == "12/2026"
+    assert header["commission_order_date"] == "2026-11-04"
+    assert header["commission_chair_id"] == @chair
+
+    # the member list is sorted, so the versioned content holds it in the order the view shows
+    assert header["commission_member_ids"] == [@member_a, @member_b]
+
+    # a commission without a member list carries an empty one
+    assert {:ok, %{header: %{"commission_member_ids" => []}}} = refusal(writeoff(commission(%{})))
+  end
+
+  test "S4 the commission is optional as a whole, but one key needs the other three" do
+    # a write-off without any commission key is unchanged
+    assert {:ok, %{kind: "write_off", header: header}} = refusal(writeoff(%{}))
+    refute Map.has_key?(header, "commission_chair_id")
+    refute Map.has_key?(header, "commission_member_ids")
+
+    # the order number, the order date and the chair are all required when one key is given
+    for {given, missing} <- [
+          {%{"commission_chair_id" => @chair}, "commission_order_number"},
+          {%{"commission_order_number" => "12/2026"}, "commission_order_date"},
+          {%{"commission_order_number" => "12/2026", "commission_order_date" => "2026-11-04"},
+           "commission_chair_id"},
+          {%{"commission_member_ids" => [@member_a]}, "commission_order_number"}
+        ] do
+      assert {:error, {"field_required", %{"field" => ^missing}}} =
+               refusal(writeoff(given)),
+             inspect(given)
+    end
+
+    # the first missing key of the three is the one named
+    assert {:error, {"field_required", %{"field" => "commission_order_number"}}} =
+             refusal(
+               writeoff(%{
+                 "commission_order_date" => "2026-11-04",
+                 "commission_chair_id" => @chair
+               })
+             )
+  end
+
+  test "S5 a bad member list is field_invalid commission_member_ids" do
+    # the same id twice
+    assert {:error, {"field_invalid", %{"field" => "commission_member_ids"}}} =
+             refusal(writeoff(commission(%{"commission_member_ids" => [@member_a, @member_a]})))
+
+    # the same id in two cases: the ids are canonical text, so this is a duplicate
+    assert {:error, {"field_invalid", %{"field" => "commission_member_ids"}}} =
+             refusal(
+               writeoff(
+                 commission(%{"commission_member_ids" => [String.upcase(@member_a), @member_a]})
+               )
+             )
+
+    # not an id
+    assert {:error, {"field_invalid", %{"field" => "commission_member_ids"}}} =
+             refusal(writeoff(commission(%{"commission_member_ids" => ["not-an-id"]})))
+
+    # more than 500 members
+    too_many = for _n <- 1..501, do: Ecto.UUID.generate()
+
+    assert {:error, {"field_invalid", %{"field" => "commission_member_ids"}}} =
+             refusal(writeoff(commission(%{"commission_member_ids" => too_many})))
+
+    # the chair is not a member
+    assert {:error, {"field_invalid", %{"field" => "commission_member_ids"}}} =
+             refusal(writeoff(commission(%{"commission_member_ids" => [@chair, @member_a]})))
+  end
+
+  test "S6 a bad commission value is field_invalid with its own key" do
+    assert {:error, {"field_invalid", %{"field" => "commission_order_number"}}} =
+             refusal(writeoff(commission(%{"commission_order_number" => ""})))
+
+    assert {:error, {"field_invalid", %{"field" => "commission_order_number"}}} =
+             refusal(
+               writeoff(commission(%{"commission_order_number" => String.duplicate("x", 101)}))
+             )
+
+    assert {:error, {"field_invalid", %{"field" => "commission_order_date"}}} =
+             refusal(writeoff(commission(%{"commission_order_date" => "1999-12-31"})))
+
+    assert {:error, {"field_invalid", %{"field" => "commission_order_date"}}} =
+             refusal(writeoff(commission(%{"commission_order_date" => "2026-13-01"})))
+
+    assert {:error, {"field_invalid", %{"field" => "commission_order_date"}}} =
+             refusal(writeoff(commission(%{"commission_order_date" => "04.11.2026"})))
+
+    assert {:error, {"field_invalid", %{"field" => "commission_chair_id"}}} =
+             refusal(writeoff(commission(%{"commission_chair_id" => "not-an-id"})))
+  end
+
+  test "S7 the commission keys are refused on every other kind" do
+    for kind <- ["issue", "transfer", "hand_over", "return", "receipt"] do
+      for {key, value} <- [
+            {"commission_order_number", "12/2026"},
+            {"commission_order_date", "2026-11-04"},
+            {"commission_chair_id", @chair},
+            {"commission_member_ids", [@member_a]}
+          ] do
+        assert {:error, {"field_not_allowed", %{"field" => ^key}}} =
+                 refusal(body(kind, %{key => value})),
+               "#{kind} #{key}"
+      end
+    end
+  end
 end
