@@ -44,6 +44,7 @@ defmodule Letflow.Scheduler.PollerTest do
   alias Letflow.EventStore.Event
   alias Letflow.EventStore.InstanceSequence
   alias Letflow.Identity.Tenant
+  alias Letflow.Modules.Installs
   alias Letflow.Scheduler
   alias Letflow.Scheduler.Poller
   alias Letflow.Scheduler.Timer
@@ -1477,6 +1478,14 @@ defmodule Letflow.Scheduler.PollerTest do
       # a tenant with the assets module installed: the module declares the manifest key the hook
       # reads, so the hook calls the module's own function with this tenant's prefix
       %{schema_name: schema_name} = Fx.installed_tenant!("req754-poller")
+
+      # the module's own lead time, so the module works on a window at all
+      {:ok, _} =
+        Installs.put_settings(
+          "assets",
+          %{"expiry_reminder_lead_days" => 30},
+          prefix: schema_name
+        )
 
       state = %{
         last_retention_run_at: nil,
