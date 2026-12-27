@@ -139,6 +139,7 @@ describe('the voice panel commands', () => {
     return { onSave }
   }
   const say = async (text: string) => {
+    if (!screen.queryByTestId('voice-typed')) fireEvent.click(screen.getByTestId('voice-options'))
     fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: text } })
     fireEvent.click(screen.getByTestId('voice-typed-send')); await act(async () => {})
   }
@@ -171,7 +172,7 @@ describe('the voice panel commands', () => {
     expect(screen.getByTestId('post-voice-status')).toHaveTextContent('Проведён')
   })
   it('the training button opens the rehearsal without a server call', async () => {
-    panel(); fireEvent.click(screen.getByTestId('voice-train-post')); await settle()
+    panel(); fireEvent.click(screen.getByTestId('voice-options')); fireEvent.click(screen.getByTestId('voice-train-post')); await settle()
     expect(screen.getByTestId('post-voice-dialog')).toBeInTheDocument()
     expect(clientMock.post).not.toHaveBeenCalled()
   })
