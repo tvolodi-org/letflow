@@ -208,9 +208,12 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
       # carry no translation, so every locale answers the English subject and these
       # assertions are red without the change.
       assert Registry.default("task_assigned", :subject, "ru") == "Задача назначена: {task_name}"
-      assert Registry.default("task_assigned", :subject, "kk") == "Тапсырма тағайындалды: {task_name}"
 
-      assert Registry.default("task_assigned", :subject, "ru-KZ") == "Задача назначена: {task_name}"
+      assert Registry.default("task_assigned", :subject, "kk") ==
+               "Тапсырма тағайындалды: {task_name}"
+
+      assert Registry.default("task_assigned", :subject, "ru-KZ") ==
+               "Задача назначена: {task_name}"
 
       assert Registry.default("task_assigned", :subject, "kk-KZ") ==
                "Тапсырма тағайындалды: {task_name}"
