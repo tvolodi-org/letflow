@@ -118,7 +118,7 @@ export function Field(props: FieldProps): React.ReactElement {
         </span>
       ) : hint || permanent ? (
         // The permanent note and the hint of the field are two texts: they stand on two lines, so the
-        // reader gets two sentences and not one run-on ("Cannot be changed after saving An org unit is
+        // reader gets two sentences and not one run-on ("Cannot be changed after saving A department is
         // required: pick one."). The space between them keeps the description of the control one text.
         <span className="lf-hint" id={hintId}>
           {permanent ? (

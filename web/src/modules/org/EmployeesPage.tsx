@@ -381,7 +381,7 @@ function EmployeeForm(props: {
   const isNew = r === null
   const formRef = useRef<HTMLFormElement>(null)
   // REQ-961: the fields the form declares and the rule of the required ones. The server refuses an
-  // employee without a code, a full name and an org unit (lib/letflow/modules/org/people.ex::create_employee);
+  // employee without a code, a full name and a department (lib/letflow/modules/org/people.ex::create_employee);
   // the position and the user account are optional.
   const rule = useOrgRequired(
     [
