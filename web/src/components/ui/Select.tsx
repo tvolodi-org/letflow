@@ -28,7 +28,7 @@ export interface PickerEmptyState {
   link?: React.ReactNode
 }
 
-export interface SelectProps extends Omit<FieldProps, 'children' | 'trailing' | 'leadingIcon' | 'mono'> {
+export interface SelectProps extends Omit<FieldProps, 'children' | 'leadingIcon' | 'mono'> {
   options: SelectOption[]
   value: string
   onChange: (value: string) => void
@@ -40,10 +40,18 @@ export interface SelectProps extends Omit<FieldProps, 'children' | 'trailing' | 
 }
 
 export function Select(props: SelectProps): React.ReactElement {
-  const { options, value, onChange, placeholder, name, emptyState, ...field } = props
+  const { options, value, onChange, placeholder, name, emptyState, trailing, ...field } = props
   return (
     <>
-      <Field {...field} trailing={<ChevronDown className="lf-icon lf-control__chev" aria-hidden="true" />}>
+      <Field
+        {...field}
+        trailing={
+          <>
+            <ChevronDown className="lf-icon lf-control__chev" aria-hidden="true" />
+            {trailing !== undefined && trailing !== null && <span className="lf-trail">{trailing}</span>}
+          </>
+        }
+      >
         <select name={name} value={value} onChange={e => onChange(e.target.value)}>
           {placeholder !== undefined && <option value="">{placeholder}</option>}
           {options.map(o => (

@@ -74,21 +74,21 @@ async function createDocument(kind: string) {
   const form = page.getByTestId('document-form')
   await choose(form.getByLabel('Kind'), kind)
   if (['Receipt', 'Issue', 'Write off'].includes(kind)) {
-    await choose(form.getByLabel('Department'), 'Warehouse')
-    await choose(form.getByLabel('Location'), 'Central')
-    await choose(form.getByLabel('Responsible'), 'Saule')
+    await choose(form.getByLabel(/^Department/), 'Warehouse')
+    await choose(form.getByLabel(/^Location/), 'Central')
+    await choose(form.getByLabel(/^Responsible/), 'Saule')
     if (kind === 'Write off') await choose(form.getByLabel('Reason', { exact: true }), 'Damaged')
   } else {
     const from = form.getByTestId('side-from')
     const to = form.getByTestId('side-to')
-    await choose(from.getByLabel('Department'), kind === 'Return' ? 'Sales' : 'Warehouse')
-    await choose(from.getByLabel('Location'), kind === 'Return' ? 'Showroom' : 'Rack 01')
-    await choose(from.getByLabel('Responsible'), kind === 'Return' ? 'Dana' : 'Saule')
-    await choose(to.getByLabel('Department'), 'Warehouse')
-    await choose(to.getByLabel('Location'), kind === 'Return' ? 'Central' : kind === 'Transfer' ? 'Rack 02' : 'Rack 01')
-    await choose(to.getByLabel('Responsible'), 'Yerlan')
+    await choose(from.getByLabel(/^Department/), kind === 'Return' ? 'Sales' : 'Warehouse')
+    await choose(from.getByLabel(/^Location/), kind === 'Return' ? 'Showroom' : 'Rack 01')
+    await choose(from.getByLabel(/^Responsible/), kind === 'Return' ? 'Dana' : 'Saule')
+    await choose(to.getByLabel(/^Department/), 'Warehouse')
+    await choose(to.getByLabel(/^Location/), kind === 'Return' ? 'Central' : kind === 'Transfer' ? 'Rack 02' : 'Rack 01')
+    await choose(to.getByLabel(/^Responsible/), 'Yerlan')
   }
-  await form.getByLabel('Note').fill(`print ${kind} ${ENV.runTag}`)
+  await form.getByLabel(/^Note/).fill(`print ${kind} ${ENV.runTag}`)
   await addStockLine(page, async (row) => {
     await row.getByLabel('Item').fill('Laptop')
     await page.getByRole('option', { name: /Laptop/ }).first().click()
@@ -171,7 +171,7 @@ test('P7 count order xlsx and pdf', async () => {
   await openRoute(page, '/admin/stock/counts')
   await page.getByTestId('count-new').first().click()
   const form = page.getByTestId('count-order-form')
-  await choose(form.getByLabel('Department'), 'Warehouse')
+  await choose(form.getByLabel(/^Department/), 'Warehouse')
   // The server refuses to open a count outside [planned start, planned end] (count_not_due). The form reads these
   // wall-clock values in the tenant zone, not the runner's (UTC in CI), so the window is +-30 h to cover any zone
   // offset (run 43654970990: +3 h in UTC became -2 h in UTC+5) and stays under the 96 h cap (count_too_long).
@@ -181,7 +181,7 @@ test('P7 count order xlsx and pdf', async () => {
   await fillDateTime(form, 'Planned end', localDateTime(30))
   await choose(form.getByLabel('Chair of the commission'), 'Saule')
   await form.locator('fieldset', { hasText: 'Location roots' }).getByRole('checkbox', { name: /Central warehouse/ }).check()
-  await form.getByLabel('Note').fill(`print count ${ENV.runTag}`)
+  await form.getByLabel(/^Note/).fill(`print count ${ENV.runTag}`)
   await form.getByTestId('count-save').click()
   await expect(page.getByTestId('count-facts')).toBeVisible()
   await page.getByTestId('count-issue').click()

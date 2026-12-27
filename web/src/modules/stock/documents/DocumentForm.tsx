@@ -364,6 +364,27 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
           ))}
           {!two && (<>
           <E full>
+            {!edit ? (
+            <FieldMic target="org_unit" field={t('stock.col.orgUnit')} options={orgUnits} onPick={(orgUnitId) => patch({ orgUnitId })}>
+              {(mic) => (
+                <>
+              <SearchSelect
+                label={t('stock.col.orgUnit')}
+                value={form.orgUnitId}
+                onChange={(orgUnitId) => patch({ orgUnitId })}
+                options={orgUnits}
+                placeholder={t('stock.doc.pick')}
+                error={err('orgUnitId')}
+                disabled={edit}
+                hint={hints.orgUnitId ?? (edit ? t('stock.doc.orgUnitFixed') : undefined)}
+                emptyState={form.orgUnitId === '' ? orgUnitEmpty : undefined}
+                trailing={mic.button}
+              />
+                  {mic.block}
+                </>
+              )}
+            </FieldMic>
+            ) : (
             <SearchSelect
               label={t('stock.col.orgUnit')}
               value={form.orgUnitId}
@@ -375,50 +396,71 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               hint={hints.orgUnitId ?? (edit ? t('stock.doc.orgUnitFixed') : undefined)}
               emptyState={form.orgUnitId === '' ? orgUnitEmpty : undefined}
             />
-            {!edit && <FieldMic target="org_unit" options={orgUnits} onPick={(orgUnitId) => patch({ orgUnitId })} />}
-          </E>
+            )}
+                      </E>
           {!opening && (<>
           <E full>
-            <SearchSelect
-              label={t('stock.col.location')}
-              value={form.locationId}
-              onChange={(locationId) => patch({ locationId })}
-              options={locations}
-              placeholder={t('stock.doc.pick')}
-              error={err('locationId')}
-              hint={hints.locationId}
-              emptyState={form.locationId === '' ? locationEmpty : undefined}
-            />
-            <FieldMic target="location" options={locations} onPick={(locationId) => patch({ locationId })} />
+            <FieldMic target="location" field={t('stock.col.location')} options={locations} onPick={(locationId) => patch({ locationId })}>
+              {(mic) => (
+                <>
+              <SearchSelect
+                label={t('stock.col.location')}
+                value={form.locationId}
+                onChange={(locationId) => patch({ locationId })}
+                options={locations}
+                placeholder={t('stock.doc.pick')}
+                error={err('locationId')}
+                hint={hints.locationId}
+                emptyState={form.locationId === '' ? locationEmpty : undefined}
+                trailing={mic.button}
+              />
+                  {mic.block}
+                </>
+              )}
+            </FieldMic>
           </E>
           <E full>
-            <Select
-              label={t('stock.col.responsible')}
-              value={form.responsibleId}
-              onChange={(responsibleId) => patch({ responsibleId })}
-              options={employees}
-              placeholder={t('stock.doc.pick')}
-              error={err('responsibleId')}
-              hint={hints.responsibleId}
-              emptyState={form.responsibleId === '' ? responsibleEmpty : undefined}
-            />
-            <FieldMic target="responsible" options={employees} onPick={(responsibleId) => patch({ responsibleId })} />
+            <FieldMic target="responsible" field={t('stock.col.responsible')} options={employees} onPick={(responsibleId) => patch({ responsibleId })}>
+              {(mic) => (
+                <>
+              <Select
+                label={t('stock.col.responsible')}
+                value={form.responsibleId}
+                onChange={(responsibleId) => patch({ responsibleId })}
+                options={employees}
+                placeholder={t('stock.doc.pick')}
+                error={err('responsibleId')}
+                hint={hints.responsibleId}
+                emptyState={form.responsibleId === '' ? responsibleEmpty : undefined}
+                trailing={mic.button}
+              />
+                  {mic.block}
+                </>
+              )}
+            </FieldMic>
           </E>
           </>)}
           </>)}
           {receipt && (
             <>
               <E full>
-                <Select
-                  label={t('stock.doc.field.counterparty')}
-                  value={form.counterpartyId}
-                  onChange={(counterpartyId) => patch({ counterpartyId })}
-                  options={counterparties}
-                  placeholder={t('stock.doc.pickNone')}
-                  error={err('counterpartyId')}
-                  optional
-                />
-                <FieldMic target="supplier" options={counterparties} onPick={(counterpartyId) => patch({ counterpartyId })} />
+                <FieldMic target="supplier" field={t('stock.doc.field.counterparty')} options={counterparties} onPick={(counterpartyId) => patch({ counterpartyId })}>
+                  {(mic) => (
+                    <>
+                  <Select
+                    label={t('stock.doc.field.counterparty')}
+                    value={form.counterpartyId}
+                    onChange={(counterpartyId) => patch({ counterpartyId })}
+                    options={counterparties}
+                    placeholder={t('stock.doc.pickNone')}
+                    error={err('counterpartyId')}
+                    optional
+                    trailing={mic.button}
+                  />
+                      {mic.block}
+                    </>
+                  )}
+                </FieldMic>
               </E>
               <E full>
                 <Field label={t('stock.doc.field.supplierRef')} error={err('supplierRef')} optional>
@@ -450,10 +492,16 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
             </E>
           )}
           <E full>
-            <Field label={t('stock.doc.field.note')} error={err('note')} optional>
-              <textarea rows={2} value={form.note} onChange={(e) => patch({ note: e.target.value })} />
-            </Field>
-            <NoteMic value={form.note} max={TEXT_MAX} onChange={(note) => patch({ note })} />
+            <NoteMic field={t('stock.doc.field.note')} value={form.note} max={TEXT_MAX} onChange={(note) => patch({ note })}>
+              {(mic) => (
+                <>
+                  <Field label={t('stock.doc.field.note')} error={err('note')} optional trailing={<span className="lf-trail">{mic.button}</span>}>
+                    <textarea rows={2} value={form.note} onChange={(e) => patch({ note: e.target.value })} />
+                  </Field>
+                  {mic.block}
+                </>
+              )}
+            </NoteMic>
           </E>
           {opening && (
             <>
