@@ -913,7 +913,7 @@ defmodule Letflow.Modules.Stock.CountPostingTest do
       end
     end
 
-    test "a role without the permission is forbidden on every route; only STOREKEEPER is granted stock",
+    test "a role without the permission is forbidden on every route; stock is granted to STOREKEEPER and the MES roles",
          ctx do
       x = world!(ctx, :a)
       id = signed!(x)
@@ -923,7 +923,17 @@ defmodule Letflow.Modules.Stock.CountPostingTest do
         assert call(m, "/counts/#{id}#{p}", tok, body).status == 403, "#{m} #{p}"
       end
 
-      assert Map.keys(Letflow.Modules.Stock.manifest().role_grants) == [:STOREKEEPER]
+      grants = Letflow.Modules.Stock.manifest().role_grants
+
+      assert Enum.sort(Map.keys(grants)) ==
+               [:MES_OPERATOR, :MES_QA_RELEASER, :MES_QC_ANALYST, :MES_SHIFT_LEAD, :STOREKEEPER]
+
+      assert Map.delete(grants, :STOREKEEPER) == %{
+               MES_OPERATOR: [:StockPost],
+               MES_SHIFT_LEAD: [:StockRead],
+               MES_QC_ANALYST: [:StockRead],
+               MES_QA_RELEASER: [:StockRead]
+             }
     end
   end
 end
