@@ -90,7 +90,8 @@ defmodule Letflow.Modules.Assets.FormTemplatePrintRouterTest do
     assert kk.status == 200, kk.resp_body
   end
 
-  test "A7 the plain act of a write-off: the PDF is refused and `format=docx` answers Word", ctx do
+  test "A7 the plain act of a write-off: the PDF is refused and `format=docx` answers Word",
+       ctx do
     card = card!(ctx)
     ctx = %{ctx | ma: %{ctx.ma | fixed: card}}
     doc = D.issue!(ctx, D.writeoff_body(ctx.ma, %{}))

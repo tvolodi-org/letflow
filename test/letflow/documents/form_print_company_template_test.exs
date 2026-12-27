@@ -150,7 +150,8 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
     refute text(bin) =~ "{{"
   end
 
-  test "P6 a usable own copy refuses the PDF of its language only; an outdated copy does not", ctx do
+  test "P6 a usable own copy refuses the PDF of its language only; an outdated copy does not",
+       ctx do
     active!(ctx.schema, "ru", "SKIN-T1985")
 
     assert FormPrint.build_marked("z2", data(), "ru", :pdf, tenant: ctx.schema) ==
@@ -216,6 +217,7 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
 
     active!(ctx.schema, "ru", "SKIN-T1985")
     assert marks(ctx, :docx) == %{layout: "own", own: "usable"}
+
     assert {:error, :pdf_own_template} =
              FormPrint.build_marked("z2", data(), "ru", :pdf, tenant: ctx.schema)
 

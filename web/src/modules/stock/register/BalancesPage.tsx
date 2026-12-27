@@ -1,6 +1,6 @@
 /** BalancesPage — GH 3767 / REQ-724. Current balances of the stock register: five filters, names instead of ids,
  *  quantity text as the route answers it, Load more. Reads the latest basis only (no basis / cutoff_seq key). */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useInfiniteQuery } from '@tanstack/react-query'
@@ -71,6 +71,9 @@ function BalancesInner({ initialSelectedId = null }: { initialSelectedId?: strin
   const [workbookBusy, setWorkbookBusy] = useState(false)
   const [workbookError, setWorkbookError] = useState<string | null>(null)
   const card = usePdfDownload(parseFilename)
+  // Another item or period is another form: the Word offer of the refused PDF does not follow to it.
+  const forgetRefusal = card.reset
+  useEffect(() => forgetRefusal(), [forgetRefusal, selected, filters])
   const [sheetFormat, setSheetFormat] = useState<OfficialFormFormat | null>(null)
   const [sheetSent, setSheetSent] = useState({ from: '', to: '' })
   const set = (key: keyof BalanceFilters) => (value: string) => {
