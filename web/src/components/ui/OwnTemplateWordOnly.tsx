@@ -12,7 +12,7 @@ export interface WordOnlyOffer {
 export function OwnTemplateWordOnly({ offer, busy }: { offer: WordOnlyOffer; busy: boolean }) {
   const locale = useUiLocale()
   return (
-    <div role="status" data-testid="own-template-word-only">
+    <div role="status" className="lf-word-only" data-testid="own-template-word-only">
       <p className="lf-hint">{printMessage('print.template.wordOnly', locale)}</p>
       <Button variant="secondary" size="sm" loading={busy} onClick={offer.save} data-testid="own-template-save-word">
         {printMessage('print.template.saveWord', locale)}
