@@ -26,11 +26,31 @@ const at = (path: string, method: string, body: unknown, status = 200): FixtureR
 })
 
 const MOVEMENTS = {
+  employee_card_id: 'card-1',
   balance: '-3.50',
   movements: [
     { id: 'm1', date: '2026-06-10', kind: 'taken', days: '-5.00' },
     { id: 'm2', date: '2026-05-02', kind: 'correction', days: '1.50', reason: 'Invented opening balance' },
   ],
+  as_of: '2026-12-27',
+  earned: '4.50',
+  recalculated_balance: '1.00',
+  accrual: [
+    { date: '2026-10-01', days: '1.50' },
+    { date: '2026-11-01', days: '1.50' },
+    { date: '2026-12-01', days: '1.50' },
+  ],
+}
+/** A card with no assignment row: the accrual starts at the first assignment, so there are no
+ *  earned days and no accrual line (the server sends earned null). */
+const NO_ASSIGNMENT = {
+  employee_card_id: 'card-1',
+  balance: '0.00',
+  movements: [],
+  as_of: '2026-12-27',
+  earned: null,
+  recalculated_balance: '0.00',
+  accrual: [],
 }
 const PREVIEW = {
   count: { days: 11, excluded: ['2026-03-09'], setting: 'excluded' },
@@ -141,7 +161,7 @@ const orderScreen = (name: string, value: unknown): HarnessScreen => ({
 
 export const hrLeaveScreens: HarnessScreen[] = [
   tab('hr-leave-balance', cardRoutes()),
-  tab('hr-leave-empty', cardRoutes('working', { balance: '0.00', movements: [] })),
+  tab('hr-leave-empty', cardRoutes('working', NO_ASSIGNMENT)),
   tab('hr-leave-error', cardRoutes('working', { detail: 'the balance cannot be read' }, 500)),
   tab('hr-leave-not-working', cardRoutes('candidate')),
   tab('hr-leave-application', [...cardRoutes(), at('/leave-applications', 'POST', { record_id: 'app-1', state: 'draft', ...PREVIEW }, 201)], (lang) => STEPS[lang]),
