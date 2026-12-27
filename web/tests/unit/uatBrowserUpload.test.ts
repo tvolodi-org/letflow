@@ -4,12 +4,13 @@
  *     workbook, the PNG signature, valid JSON for the bundle);
  *  3. the driver attaches those bytes to the file input it finds behind the control the scenario
  *     names, and fails with one line when there is none. */
+import { readFileSync } from 'node:fs'
 import { inflateRawSync } from 'node:zlib'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
 import { playScenario, type Session } from '../e2e/uat-browser/driver'
-import { validateScenario, type Scenario } from '../e2e/uat-browser/format'
+import { UPLOAD_KINDS, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 import { uploadFile, uploadFileOf } from '../e2e/uat-browser/uploads'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
@@ -156,6 +157,11 @@ describe('the bytes the driver generates', () => {
     expect(body).toContain('{{made_up_name}}')
     expect(body).toContain('<w:tbl>')
     expect(uploadFile('docx-two-column', 'other').bytes).toEqual(file.bytes)
+  })
+
+  it('the format page names every kind the format accepts', () => {
+    const page = readFileSync(join(ROOT, 'docs', 'bp', 'uat-browser-scenario-format.md'), 'utf8')
+    for (const kind of UPLOAD_KINDS) expect(page).toContain(`\`${kind}\``)
   })
 
   it('the file of a step keeps the name of the step and the bytes of the kind', () => {

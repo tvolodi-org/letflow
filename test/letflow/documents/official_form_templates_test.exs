@@ -118,6 +118,15 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
       assert audit_rows(ctx) == []
     end
 
+    test "U2b a freely written template is stored with its warnings and activates", ctx do
+      free = D.valid("z2") |> D.remove("org_name") |> D.body(D.p("nope")) |> D.zip()
+
+      assert {:ok, row} = OFT.upload(ctx.schema, %{form: "z2", locale: "ru", bytes: free}, @alice)
+      assert {:ok, %{summary: summary}} = OFT.get(ctx.schema, row.id)
+      assert [%{"code" => "unknown_name", "name" => "nope"}] = summary["warnings"]
+      assert %{status: "active"} = activate!(ctx, row)
+    end
+
     test "U3 input refusals write nothing", ctx do
       good = raw()
 

@@ -95,4 +95,15 @@ defmodule Letflow.Documents.FormTemplate.SampleTest do
     bad = D.valid("z2") |> D.refused() |> D.zip()
     assert {:error, [%{code: :tracked_change} | _]} = FormTemplate.preview("z2", bad, "ru")
   end
+
+  test "SA5 preview accepts a freely written template and samples name.kk and name.ru" do
+    free =
+      D.valid("z2")
+      |> D.remove("org_name")
+      |> D.body(D.p("nope") <> D.p("number.kk") <> D.p("number.ru"))
+      |> D.zip()
+
+    assert {:ok, preview} = FormTemplate.preview("z2", free, "ru")
+    assert ["", "[number]", "[number]" | _] = paragraphs(preview)
+  end
 end

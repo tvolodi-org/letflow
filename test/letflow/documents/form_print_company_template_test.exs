@@ -134,6 +134,21 @@ defmodule Letflow.Documents.FormPrintCompanyTemplateTest do
     refute log =~ "SKIN"
   end
 
+  test "P5b a freely written active copy is printed: unknown names blank, name.ru filled", ctx do
+    free =
+      D.valid("z2")
+      |> D.remove("org_name")
+      |> D.body(D.p("nope") <> "<w:p>" <> D.run("FREE {{number.ru}}") <> "</w:p>")
+      |> D.zip()
+
+    {:ok, row} = OFT.upload(ctx.schema, %{form: "z2", locale: "ru", bytes: free}, @alice)
+    {:ok, _} = OFT.activate(ctx.schema, row.id, %{reason_code: "go_live"}, @alice)
+
+    {:ok, bin} = FormPrint.build("z2", data(), "ru", :docx, tenant: ctx.schema)
+    assert text(bin) =~ "FREE DOC-7"
+    refute text(bin) =~ "{{"
+  end
+
   test "P6 the PDF never uses the bytes of a copy", ctx do
     active!(ctx.schema, "ru", "SKIN-T1985")
     assert FormPrint.build("z2", data(), "ru", :pdf, tenant: ctx.schema) == standard(:pdf)

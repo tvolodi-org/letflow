@@ -154,6 +154,21 @@ defmodule Letflow.Documents.FormTemplate.FillerTest do
              FormTemplate.fill("z2", starter, %{}, "ru", scanner: Infected)
   end
 
+  test "FL6b a freely written template fills: no name is required, an unknown one is blank" do
+    bytes =
+      D.valid("z2")
+      |> D.remove("org_name")
+      |> D.body(D.p("nope") <> D.p("number.kk") <> D.p("number.ru"))
+      |> D.zip()
+
+    localize = fn lang -> %{"number" => "N-" <> lang} end
+
+    assert {:ok, filled} =
+             FormTemplate.fill("z2", bytes, %{"number" => "N-1"}, "ru", localize: localize)
+
+    assert ["", "N-kk", "N-ru" | _] = paragraphs(filled)
+  end
+
   test "FL7 company skin and package parts survive filling" do
     company =
       D.valid()
