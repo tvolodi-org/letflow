@@ -64,7 +64,7 @@ const ORG = [{ module_id: 'org', version: '1.0.0' }]
 const STRUCTURE_LINKS: [string, string][] = [
   ['Legal companies', '/admin/org/legal-entities'],
   ['Sites', '/admin/org/sites'],
-  ['Org units', '/admin/org/units'],
+  ['Departments', '/admin/org/units'],
 ]
 const EMPLOYEE_LINKS: [string, string][] = [
   ['Positions', '/admin/org/positions'],

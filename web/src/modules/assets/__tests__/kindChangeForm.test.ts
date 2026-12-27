@@ -13,7 +13,7 @@ const full = (over: Partial<KindChangeLine> = {}): KindChangeLine => ({
 })
 
 describe('K2 checks', () => {
-  it('an empty line misses every required value; lot, org unit and user are optional', () => {
+  it('an empty line misses every required value; lot, department and user are optional', () => {
     const e = validateKindChangeLine(emptyKindChangeLine())
     expect(Object.keys(e).sort()).toEqual(['assetLocationId', 'assetName', 'inventoryNumber', 'itemId', 'materialResponsibleId', 'stockLocationId', 'stockResponsibleId', 'uomId'].sort())
     expect(validateKindChangeLine(full())).toEqual({})
@@ -32,7 +32,7 @@ describe('K2 checks', () => {
     const e = validateKindChangeLines([full(), full({ inventoryNumber: 'LV-2' }), full({ inventoryNumber: 'LV-1' })])
     expect(e).toEqual({ 'lines.2.inventoryNumber': 'assets.doc.error.inventory_number_taken' })
   })
-  it('the form needs the org unit and at least one line', () => {
+  it('the form needs the department and at least one line', () => {
     const f = emptyForm('kind_change', '2026-11-04T10:00')
     expect(validateForm(f).errors['side.from.orgUnitId']).toBe('assets.doc.error.field_required')
     expect(validateForm({ ...f, kcLines: [] }).errors['lines']).toBe('assets.doc.error.lines_count')
@@ -111,7 +111,7 @@ describe('K4 where a refusal is shown', () => {
     expect(kindChangeRefusalField('something_else', undefined, undefined)).toBeUndefined()
     expect(placeError(err({ reason: 'something_else', line_no: 4 }), 'kind_change').key).toBe('lines.3')
   })
-  it('the header unit refusal (no line) lands on the org unit; the other kinds are unchanged', () => {
+  it('the header unit refusal (no line) lands on the department; the other kinds are unchanged', () => {
     expect(placeError(err({ reason: 'org_unit_not_active' }), 'kind_change').key).toBe('side.from.orgUnitId')
     expect(placeError(err({ reason: 'quantity_invalid', line_no: 1 }), 'commission').key).toBe('lines.0.quantity')
   })

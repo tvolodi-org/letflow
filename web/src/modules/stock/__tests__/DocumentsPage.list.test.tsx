@@ -33,7 +33,7 @@ afterEach(() => {
 })
 
 describe('C2-a rows', () => {
-  it('shows number, draft mark, kind, time in Asia/Almaty, org unit name and state word', async () => {
+  it('shows number, draft mark, kind, time in Asia/Almaty, department name and state word', async () => {
     renderStock(LIST)
     await screen.findByText('RC-1')
     expect(listCalls()).toEqual([{}])
@@ -84,7 +84,7 @@ describe('C2-b filters', () => {
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'write_off' } })
     await waitFor(() => expect(listCalls().at(-1)).toEqual({ kind: 'write_off' }))
     fireEvent.change(screen.getByLabelText('State'), { target: { value: 'issued' } })
-    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u1' } })
+    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u1' } })
     await waitFor(() => expect(listCalls().at(-1)).toEqual({ kind: 'write_off', state: 'issued', org_unit_id: 'u1' }))
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: '' } })
     await waitFor(() => expect(listCalls().at(-1)).toEqual({ state: 'issued', org_unit_id: 'u1' }))
@@ -111,7 +111,7 @@ describe('C2-c paging', () => {
 })
 
 describe('C2-d names', () => {
-  it('reads org unit names with record_id in the ids of each page, once per page', async () => {
+  it('reads department names with record_id in the ids of each page, once per page', async () => {
     listPages({ next_cursor: 'c2', rows: [ROW, { ...ROW, id: 'dx', number: 'RC-9' }] }, { next_cursor: null, rows: [DRAFT] })
     renderStock(LIST)
     await screen.findByText('RC-9')

@@ -1,6 +1,6 @@
 /** kindChangeForm — T-1336 / C16. Pure model of the lines of a change of kind document (REQ-759): a stock side (item,
  *  unit, lot, quantity, location, responsible) that leaves the stock register and an asset side (kind, inventory
- *  number, name, org unit, location, holder, user) that enters the asset register. Checks mirror the server so the user
+ *  number, name, department, location, holder, user) that enters the asset register. Checks mirror the server so the user
  *  is told early; the server stays the authority. A PUT replaces the whole line list, so every loaded value is sent
  *  back. `asset_card_id` is server-set and is never part of a body. */
 import type { AssetDocumentLine } from './assetDocuments.api'
@@ -89,7 +89,7 @@ export function validateKindChangeLines(lines: readonly KindChangeLine[]): Recor
 }
 
 /** The `lines` of the request body: every key trimmed; an empty optional key is left out (the server reads it as
- *  cleared or defaulted: a blank asset org unit becomes the header unit); never `asset_card_id`. */
+ *  cleared or defaulted: a blank asset department becomes the header unit); never `asset_card_id`. */
 export function buildKindChangeLines(lines: readonly KindChangeLine[]): Record<string, string>[] {
   return lines.map((l) => {
     const out: Record<string, string> = {}

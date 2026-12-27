@@ -22,7 +22,7 @@ export interface ConclusionFile {
 }
 
 /** The list of the files and what the caller may do with them. The server decides (`can_write`), so a reader
- *  scoped to an org unit sees the list and no write. */
+ *  scoped to a department sees the list and no write. */
 export interface ConclusionFiles {
   conclusion_id: string
   state: string

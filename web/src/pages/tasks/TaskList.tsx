@@ -1,4 +1,4 @@
-/** TaskList — T-1380. The rows of the task inbox: the action in words, the document (number and kind), org unit and
+/** TaskList — T-1380. The rows of the task inbox: the action in words, the document (number and kind), department and
  *  location as "code - title", who issued it, the age and a one-line summary of the lines. Never an id.
  *
  *  SR-13 (T-4481): the list is a column view of the shared table (`DataTable`). The columns the server can
