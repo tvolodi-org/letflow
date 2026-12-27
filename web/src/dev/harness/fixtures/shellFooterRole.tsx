@@ -20,7 +20,7 @@ import type { FixtureRoute, HarnessScreen } from '../types'
 const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
 
 const AUTH = {
-  session: { token: 'harness', display_name: 'Aigerim Sarsenova', tenant_id: 'harness-tenant', tenant_slug: 'demo', tenant_display_name: 'Demo Holding', tenant_type: 'production' } as unknown as UserSession,
+  session: { token: 'harness', display_name: 'Harness Admin', tenant_id: 'harness-tenant', tenant_slug: 'demo', tenant_display_name: 'Demo Holding', tenant_type: 'production' } as unknown as UserSession,
   isAuthenticated: true,
   isLoading: false,
   loginSource: null,
@@ -33,22 +33,38 @@ const AUTH = {
 
 const ACCESS: AccessState = { status: 'ready', info: ACCESS_FIXTURES.tenantAdmin }
 
-const routes: FixtureRoute[] = [
-  { match: (path) => path === '/health', reply: () => ({ status: 200, body: { status: 'ok' } }) },
-  { match: (path) => path === '/api/v1/me/modules', reply: () => ({ status: 200, body: { installed_modules: [] } }) },
-  { match: (path) => path === '/api/v1/me/menu', reply: () => ({ status: 200, body: { modules: [], items: [] } }) },
-  { match: (path) => path === '/api/v1/me/preferences', reply: () => ({ status: 200, body: { preferences: {}, effective: {}, tenant_defaults: {} } }) },
-  { match: (path) => path === '/api/v1/definitions/startable', reply: () => ({ status: 200, body: { items: [] } }) },
-]
+/** The remembered layout of the rail screen (REQ-957): the side nav collapsed, so the footer of the
+ *  rail holds the avatar button of the menu of the person. */
+const COLLAPSED_LAYOUT = { v: 1, shell: { sidenav: { collapsed: true } }, screens: {} }
+
+/** The routes of a screen. The rail screen answers the preferences with the collapsed layout: the
+ *  empty answer of the other screens reads as a reset of the remembered layout (the store adopts an
+ *  empty server value as a reset), and the rail would stand open. */
+function routesFor(collapsed: boolean): FixtureRoute[] {
+  return [
+    { match: (path) => path === '/health', reply: () => ({ status: 200, body: { status: 'ok' } }) },
+    { match: (path) => path === '/api/v1/me/modules', reply: () => ({ status: 200, body: { installed_modules: [] } }) },
+    { match: (path) => path === '/api/v1/me/menu', reply: () => ({ status: 200, body: { modules: [], items: [] } }) },
+    {
+      match: (path) => path === '/api/v1/me/preferences',
+      reply: () => ({
+        status: 200,
+        body: {
+          preferences: collapsed ? { 'ui.layout': JSON.stringify(COLLAPSED_LAYOUT) } : {},
+          effective: {},
+          tenant_defaults: {},
+        },
+      }),
+    },
+    { match: (path) => path === '/api/v1/definitions/startable', reply: () => ({ status: 200, body: { items: [] } }) },
+  ]
+}
 
 function page(collapsed = false, menuOpen = false): ReactElement {
   if (collapsed) {
     // The rail (REQ-957): the footer of the collapsed side nav holds the avatar button of the menu.
     try {
-      localStorage.setItem(
-        'lf.prefs.ui.layout.v1.harness-tenant',
-        JSON.stringify({ v: 1, shell: { sidenav: { collapsed: true } }, screens: {} }),
-      )
+      localStorage.setItem('lf.prefs.ui.layout.v1.harness-tenant', JSON.stringify(COLLAPSED_LAYOUT))
     } catch {
       // storage blocked: the screen draws the expanded rail
     }
@@ -73,7 +89,7 @@ function page(collapsed = false, menuOpen = false): ReactElement {
 }
 
 export const shellFooterRoleScreens: HarnessScreen[] = [
-  { name: 'shell-footer-role', routes, render: () => page() },
-  { name: 'shell-user-menu-open', routes, render: () => page(false, true) },
-  { name: 'shell-user-menu-rail', routes, render: () => page(true) },
+  { name: 'shell-footer-role', routes: routesFor(false), render: () => page() },
+  { name: 'shell-user-menu-open', routes: routesFor(false), render: () => page(false, true) },
+  { name: 'shell-user-menu-rail', routes: routesFor(true), render: () => page(true) },
 ]

@@ -187,7 +187,7 @@ describe('REQ-957 the menu of the person', () => {
 
   it('the initials of a name: the first letter of the first word and of the second', () => {
     expect(userMenuInitials('Test User')).toBe('TU')
-    expect(userMenuInitials('Ada Lovelace')).toBe('AL')
+    expect(userMenuInitials('Test Person')).toBe('TP')
     expect(userMenuInitials('Cher')).toBe('C')
     expect(userMenuInitials('  ')).toBe('')
   })
