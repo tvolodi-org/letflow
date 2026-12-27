@@ -62,7 +62,7 @@ describe('F4/F5 create per kind', () => {
   it('commission: exact body, then the saved document opens', async () => {
     renderAssets(NEW, withPost)
     await fillCommon()
-    pick(/^Org unit/, 'u1')
+    pick(/^Department/, 'u1')
     pick(/^Location/, 'l1')
     pick(/^Material responsible/, 'e1')
     pick(/^Actual user/, 'e2')
@@ -79,7 +79,7 @@ describe('F4/F5 create per kind', () => {
   it('change: From and To groups, sides_equal refused before the request, exact body', async () => {
     renderAssets(`${NEW}?kind=change`, withPost)
     await fillCommon()
-    pick(/^Org unit/, 'u1')
+    pick(/^Department/, 'u1')
     const from = within(screen.getByTestId('side-from'))
     const to = within(screen.getByTestId('side-to'))
     fireEvent.change(from.getByLabelText(/^Material responsible/), { target: { value: 'e1' } })
@@ -102,15 +102,15 @@ describe('F4/F5 create per kind', () => {
     await fillCommon()
     const from = within(screen.getByTestId('side-from'))
     const to = within(screen.getByTestId('side-to'))
-    fireEvent.change(from.getByLabelText(/^Org unit/), { target: { value: 'u1' } })
-    expect(to.getByLabelText(/^Org unit/)).toHaveValue('u1')
+    fireEvent.change(from.getByLabelText(/^Department/), { target: { value: 'u1' } })
+    expect(to.getByLabelText(/^Department/)).toHaveValue('u1')
     fireEvent.change(from.getByLabelText(/^Material responsible/), { target: { value: 'e1' } })
     fireEvent.change(to.getByLabelText(/^Material responsible/), { target: { value: 'e2' } })
     await addLine('FA-0001')
     save()
     expect(created()).toHaveLength(0)
     expect(screen.getByText('The two sides are the same.')).toBeInTheDocument()
-    fireEvent.change(to.getByLabelText(/^Org unit/), { target: { value: 'u2' } })
+    fireEvent.change(to.getByLabelText(/^Department/), { target: { value: 'u2' } })
     save()
     await waitFor(() => expect(created()).toHaveLength(1))
     expect(created()[0][1]).toEqual({
@@ -121,7 +121,7 @@ describe('F4/F5 create per kind', () => {
   it('writeoff: the reason is required and "other" needs a text; exact body', async () => {
     renderAssets(`${NEW}?kind=writeoff`, withPost)
     await fillCommon()
-    pick(/^Org unit/, 'u1')
+    pick(/^Department/, 'u1')
     pick(/^Material responsible/, 'e1')
     await addLine('FA-0001')
     save()
@@ -150,13 +150,13 @@ describe('F4/F5 create per kind', () => {
 
 describe('F6 edit', () => {
   const FULL = assetDoc({ note: 'n', lines: [{ line_id: 'x1', line_no: 1, asset_id: 'a1', quantity: '1.000000000' }, { line_id: 'x2', line_no: 2, asset_id: 'a2', quantity: '3.000000000' }] })
-  it('Edit shows the filled form with the org unit fixed; Save replaces the whole header and lines', async () => {
+  it('Edit shows the filled form with the department fixed; Save replaces the whole header and lines', async () => {
     serve(FULL)
     renderAssets(`${LIST}/d1`, withAll)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     await (await formReady()).findByRole('option', { name: 'WH - Warehouse' })
-    await waitFor(() => expect(form().getByLabelText(/^Org unit/)).toHaveValue('u1'))
-    expect(form().getByLabelText(/^Org unit/)).toBeDisabled()
+    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('u1'))
+    expect(form().getByLabelText(/^Department/)).toBeDisabled()
     expect(form().getByLabelText(/^Note/)).toHaveValue('n')
     save()
     await waitFor(() => expect(replaced()).toHaveLength(1))
@@ -193,7 +193,7 @@ describe('F7 refusals on save', () => {
   it('a line refusal shows on that line; a state refusal shows in the banner; no second submit while pending', async () => {
     renderAssets(NEW, withPost)
     await fillCommon()
-    pick(/^Org unit/, 'u1')
+    pick(/^Department/, 'u1')
     pick(/^Material responsible/, 'e1')
     await addLine('FA-0001')
     const masters = clientMock.post.getMockImplementation()!
@@ -232,7 +232,7 @@ describe('F8 lines editor', () => {
   it('adds, duplicates and deletes rows; refuses a duplicate asset and a zero quantity at save', async () => {
     renderAssets(NEW, withPost)
     await fillCommon()
-    pick(/^Org unit/, 'u1')
+    pick(/^Department/, 'u1')
     pick(/^Material responsible/, 'e1')
     await addLine('FA-0001', '0')
     save()
@@ -243,7 +243,7 @@ describe('F8 lines editor', () => {
     fakeMasters(clientMock, { ...MASTERS, assets_card: [rec('a3', 'assets_card', { inventory_number: 'FA-0003', name: 'Crane', kind: 'fixed' })] })
     renderAssets(NEW, withPost)
     await fillCommon()
-    pick(/^Org unit/, 'u1')
+    pick(/^Department/, 'u1')
     pick(/^Material responsible/, 'e1')
     await addLine('FA-0003', '2')
     save()

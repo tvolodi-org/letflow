@@ -150,7 +150,7 @@ async function pickSelect(name: string, value: string) {
   fireEvent.change(sel(name), { target: { value } })
 }
 
-/** Select all three required fields: the item by its code, place and org unit from their lists. */
+/** Select all three required fields: the item by its code, place and department from their lists. */
 async function selectFields() {
   await pickItem()
   await waitFor(() => expect(itemInput()).toHaveValue('BLT-M8 – Bolt M8'))
@@ -243,7 +243,7 @@ describe('C2 core flow', () => {
     // Exactly the form fields plus the item's base unit (quick_count_shape.ex @required has catalog_uom_id).
     expect(body).toEqual({ catalog_item_id: 'i1', catalog_uom_id: 'm1', location_id: 'l1', org_unit_id: 'u1', counted_quantity: '7', reason_code: 'recount' })
 
-    // The balance was read with the route's slot keys for this item, place and org unit
+    // The balance was read with the route's slot keys for this item, place and department
     const balanceCall = clientMock.get.mock.calls.find(([p]: string[]) => p === '/api/v1/modules/stock/balances')
     expect(balanceCall![1]).toEqual({ sku: 'i1', location: 'l1', org_unit: 'u1' })
   })
@@ -264,7 +264,7 @@ describe('C2 core flow', () => {
     expect(loc.textContent?.trim()).not.toBe('')
   })
 
-  it('GH 5327: the result panel never shows a raw id for an item, place or org unit that is not in the lists', async () => {
+  it('GH 5327: the result panel never shows a raw id for an item, place or department that is not in the lists', async () => {
     setupGetMock({ balance: '10' })
     const line = { ...quickCountDoc().lines[0], catalog_item_id: 'ghost-item-id' }
     setupCombinedPostMock({ doc: { location_id: 'ghost-loc-id', org_unit_id: 'ghost-ou-id', lines: [line] } })
@@ -594,7 +594,7 @@ describe('C5 four eyes', () => {
     expect(screen.getByTestId('approve-error-banner').textContent).toContain(qcEn['stock.qc.error.approve_failed'])
   })
 
-  it('New count resets form but keeps location and org unit', async () => {
+  it('New count resets form but keeps location and department', async () => {
     setupGetMock({ balance: '10', selfApprovalAllowed: false })
     setupCombinedPostMock()
     renderQC()
@@ -611,7 +611,7 @@ describe('C5 four eyes', () => {
     // Form is shown again
     await waitFor(() => expect(screen.getByTestId('quick-count-form')).toBeInTheDocument())
 
-    // Location and org unit selects still have values
+    // Location and department selects still have values
     expect(sel('location_id')).toHaveValue('l1')
     expect(sel('org_unit_id')).toHaveValue('u1')
     // Item is reset

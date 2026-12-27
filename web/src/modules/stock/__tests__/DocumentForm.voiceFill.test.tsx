@@ -62,7 +62,7 @@ describe('voice panel piece 2', () => {
     fireEvent.click(screen.getByTestId('voice-stop')); await act(async () => {})
     expect(current.lines[0]).toMatchObject({ itemId: 'i1', quantity: '5' })
   })
-  it('never replaces what the user typed, never touches org unit, responsible or date', async () => {
+  it('never replaces what the user typed, never touches department, responsible or date', async () => {
     setup(); clientMock.post.mockResolvedValue(answer({ location: { id: 'l1', code: 'A1', name: 'S' } }))
     const typed = { ...emptyForm('receipt'), locationId: 'mine', orgUnitId: 'ou', responsibleId: 'r', date: '2026-01-02' }
     render(<Host typedRef={typed} />); await send()

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** T-3533, T-3577 (BP-STOCK-17) — defaults of a new stock document: org unit, location, responsible, receive date. */
+/** T-3533, T-3577 (BP-STOCK-17) — defaults of a new stock document: department, location, responsible, receive date. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -40,47 +40,47 @@ const settled = async () => {
   await form().findAllByRole('option', { name: 'Aigul B.' })
 }
 
-describe('T-3533/T-3577 the org unit is proposed', () => {
+describe('T-3533/T-3577 the department is proposed', () => {
   it.each(['receipt', 'issue', 'write_off', 'opening'])('%s: one unit is selected and can be changed', async (kind) => {
     renderStock(`${NEW}?kind=${kind}`, withPost)
-    await waitFor(() => expect(input('Org unit').value).toBe('u1'))
-    expect(input('Org unit')).not.toBeDisabled()
+    await waitFor(() => expect(input('Department').value).toBe('u1'))
+    expect(input('Department')).not.toBeDisabled()
   })
 
   it.each(['transfer', 'hand_over', 'return'])('%s: one unit is selected on both sides', async (kind) => {
     renderStock(`${NEW}?kind=${kind}`, withPost)
-    await waitFor(() => expect(input('Org unit', side('from')).value).toBe('u1'))
-    expect(input('Org unit', side('to')).value).toBe('u1')
+    await waitFor(() => expect(input('Department', side('from')).value).toBe('u1'))
+    expect(input('Department', side('to')).value).toBe('u1')
   })
 
   it('two units and no last used value: the first one', async () => {
     fakeMasters(clientMock, TWO_UNITS)
     renderStock(`${NEW}?kind=receipt`, asUser)
-    await waitFor(() => expect(input('Org unit').value).toBe('u1'))
+    await waitFor(() => expect(input('Department').value).toBe('u1'))
   })
 
   it.each([['u2', 'u2'], ['gone', 'u1']])('last used value %s: %s is proposed', async (last, expected) => {
     localStorage.setItem(KEY, JSON.stringify({ orgUnitId: last }))
     fakeMasters(clientMock, TWO_UNITS)
     renderStock(`${NEW}?kind=receipt`, asUser)
-    await waitFor(() => expect(input('Org unit').value).toBe(expected))
+    await waitFor(() => expect(input('Department').value).toBe(expected))
   })
 
   it('the user clears it: it is not selected again', async () => {
     renderStock(`${NEW}?kind=receipt`, withPost)
-    await waitFor(() => expect(input('Org unit').value).toBe('u1'))
-    fireEvent.change(input('Org unit'), { target: { value: '' } })
+    await waitFor(() => expect(input('Department').value).toBe('u1'))
+    fireEvent.change(input('Department'), { target: { value: '' } })
     fireEvent.change(input(/^Note/), { target: { value: 'later render' } })
-    expect(input('Org unit').value).toBe('')
-    expect(form().getByText('Choose the org unit.')).toBeInTheDocument()
+    expect(input('Department').value).toBe('')
+    expect(form().getByText('Choose the department.')).toBeInTheDocument()
   })
 
-  it('a saved draft keeps its own org unit', async () => {
+  it('a saved draft keeps its own department', async () => {
     fakeDocument(clientMock, stockDoc({ org_unit_id: null, received_on: null }))
     renderStock(`${LIST}/d1`, withPost)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     await settled()
-    expect(input('Org unit').value).toBe('')
+    expect(input('Department').value).toBe('')
     expect(input(/^Received on/).value).toBe('')
   })
 })
@@ -123,11 +123,11 @@ describe('T-3577 remembered values and messages', () => {
     expect(scope().getByText('Choose the location.')).toBeInTheDocument()
   })
 
-  it('no linked employee, no location used, no org unit: each field says why it is empty', async () => {
+  it('no linked employee, no location used, no department: each field says why it is empty', async () => {
     fakeMasters(clientMock, { ...MASTERS, org_unit: [] })
     renderStock(`${NEW}?kind=receipt`, asUser)
     expect(await screen.findByText('Your account is not linked to an employee: choose one.')).toBeInTheDocument()
-    expect(await screen.findByText('There is no active org unit to choose.')).toBeInTheDocument()
+    expect(await screen.findByText('There is no active department to choose.')).toBeInTheDocument()
     expect(await screen.findByText('Choose the location.')).toBeInTheDocument()
   })
 
@@ -144,7 +144,7 @@ describe('T-3577 remembered values and messages', () => {
 
 describe('REQ-959 the Save is blocked when a required reference is missing', () => {
   it.each([
-    ['org_unit', 'There is no active org unit to choose.'],
+    ['org_unit', 'There is no active department to choose.'],
     ['location_node', 'There is no active place to choose.'],
     ['org_employee', 'There is no active employee to choose.'],
   ])('the %s list is empty: the Save is blocked and the picker says why', async (type, text) => {

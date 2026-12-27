@@ -1,4 +1,4 @@
-/** PositionsPage — GH 3608 / REQ-670, style S2. Positions of the org units: the list (optionally of one unit) on the
+/** PositionsPage — GH 3608 / REQ-670, style S2. Positions of the departments: the list (optionally of one unit) on the
  *  left, the record in the detail panel on the right (create, edit the name, retire). Code and unit are fixed after
  *  creation. Styling only: the writes and their rules are unchanged. */
 import { useState } from 'react'
@@ -50,7 +50,7 @@ function PositionsInner() {
   const toast = useToast()
   const canWrite = useAccess().can(ORG_EMPLOYEES_WRITE)
   // REQ-959: the empty picker of the unit links to the screen that creates it, and only for a
-  // person who may create an org unit (OrgStructureWrite).
+  // person who may create a department (OrgStructureWrite).
   const canCreateUnit = useAccess().can(ORG_STRUCTURE_WRITE)
   const [showRetired, setShowRetired] = useState(false)
   const [search, setSearch] = useState('')
@@ -221,7 +221,7 @@ function PositionForm(props: {
   unitsList: UseQueryResult<EntityRecord[]>
   unitLabel: string
   presetUnit: string
-  /** The person may create an org unit: the empty picker links to the screen that creates it. */
+  /** The person may create a department: the empty picker links to the screen that creates it. */
   canCreateUnit: boolean
   writeError: unknown
   saving: boolean
@@ -237,16 +237,16 @@ function PositionForm(props: {
   }
   const [form, setForm] = useState(initial)
   const isNew = props.record === null
-  // REQ-959: a position needs an org unit. While it is missing the Save is blocked, and the field
+  // REQ-959: a position needs a department. While it is missing the Save is blocked, and the field
   // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
-  // The org unit the form holds is one the picker can offer: the filter may name a retired unit, and a
+  // The department the form holds is one the picker can offer: the filter may name a retired unit, and a
   // retired unit is not among the options, so the picker shows the placeholder and nothing is chosen.
   const unitAvailable = props.units.some((o) => o.value === form.org_unit_id)
   const unitListReady = !props.unitsList.isPending && props.unitsList.error === null
   // A unit that the list has not answered yet is kept: the preset may be a live one, so it is not
   // dropped before the list is ready.
   const missingUnit = isNew && !props.readOnly && (form.org_unit_id === '' || (unitListReady && !unitAvailable))
-  // The empty state of the picker is drawn only when the list of the org units is loaded and holds
+  // The empty state of the picker is drawn only when the list of the departments is loaded and holds
   // nothing to choose. A list that loads, or that failed, is not an empty list: the field says so in
   // its own hint (the rule the stock document form states).
   const unitEmpty = pickerEmptyState({

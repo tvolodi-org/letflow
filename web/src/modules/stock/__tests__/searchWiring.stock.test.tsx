@@ -33,19 +33,19 @@ afterEach(() => cleanup())
 const optionTexts = (select: HTMLElement) => within(select).getAllByRole('option').map((o) => o.textContent ?? '')
 
 describe('header drop-downs of the real receipt form', () => {
-  it('W1 the place and the org unit are searched by name or code', async () => {
+  it('W1 the place and the department are searched by name or code', async () => {
     renderStock(`${LIST}/new?kind=receipt`, withPost)
     // T-5113: the list pane beside the form has its own search by the number of a document, so the page
     // holds three search boxes now (the two of the form and the one of the list). The wait is on the two
     // of the form, whose pickers load their masters; the search of the list stands there from the start.
-    const unitBox = await screen.findByRole('searchbox', { name: /Org unit/ })
+    const unitBox = await screen.findByRole('searchbox', { name: /Department/ })
     const placeBox = await screen.findByRole('searchbox', { name: /Location/ })
     expect(screen.getAllByRole('searchbox')).toHaveLength(3)
     fireEvent.change(placeBox, { target: { value: 'shelf 7' } })
     const placeSelect = screen.getByRole('combobox', { name: /Location/ })
     expect(optionTexts(placeSelect).filter((t) => /Shelf/.test(t))).toHaveLength(1)
     fireEvent.change(unitBox, { target: { value: 'unit 11' } })
-    const unitSelect = screen.getAllByRole('combobox', { name: /Org unit/ }).find((c) => optionTexts(c)[0] === 'Choose')!
+    const unitSelect = screen.getAllByRole('combobox', { name: /Department/ }).find((c) => optionTexts(c)[0] === 'Choose')!
     // the chosen default (Unit 1) stays; every other non-matching unit is hidden
     expect(optionTexts(unitSelect).filter((t) => /^Unit/.test(t))).toEqual(['Unit 1', 'Unit 11'])
   })

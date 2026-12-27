@@ -54,7 +54,7 @@ export const hrQueryKeys = {
   /** BP-HR-73: the open hirings the caller started (the home page panel). */
   hiringsMine: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'hirings-mine'] as const,
   hiring: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'hirings', id] as const,
-  /** The org units and positions the application form of the hiring offers (row B8). */
+  /** The departments and positions the application form of the hiring offers (row B8). */
   orgRefs: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'org-refs'] as const,
   /** HR slice H3 (row B10): the two registers of the hiring (the contracts and the assignments);
    *  the period filter is part of the key. */

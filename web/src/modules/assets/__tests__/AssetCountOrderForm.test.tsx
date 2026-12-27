@@ -40,7 +40,7 @@ describe('T4 local checks', () => {
     renderAssets(LIST, FULL)
     const form = await openForm()
     await userEvent.click(within(form).getByTestId('count-save'))
-    const banner = await within(form).findByText(/Org unit, Kinds of assets, Planned start, Planned end, Commission chair/)
+    const banner = await within(form).findByText(/Department, Kinds of assets, Planned start, Planned end, Commission chair/)
     expect(banner).toBeInTheDocument()
     expect(within(form).getByText('Choose at least one kind of assets.')).toBeInTheDocument()
     expect(writes(clientMock)).toEqual([])
@@ -50,7 +50,7 @@ describe('T4 local checks', () => {
     fakeCounts(clientMock)
     renderAssets(LIST, FULL)
     const form = await openForm()
-    await userEvent.selectOptions(within(form).getByLabelText('Org unit'), 'u1')
+    await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
     await userEvent.click(within(form).getByTestId('kind-fixed'))
     await userEvent.selectOptions(within(form).getByLabelText('Commission chair'), 'e1')
     const endText = 'The end must be after the start and at most 96 hours later.'
@@ -72,7 +72,7 @@ describe('T5 server refusals at the field', () => {
     fakeCounts(clientMock, { fail: { 'POST ': refusal(422, reason) } })
     renderAssets(LIST, FULL)
     const form = await openForm()
-    await userEvent.selectOptions(within(form).getByLabelText('Org unit'), 'u1')
+    await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
     await userEvent.click(within(form).getByTestId('kind-fixed'))
     setTimes(form, ['2026-11-10', '09:00'], ['2026-11-11', '09:00'])
     await userEvent.selectOptions(within(form).getByLabelText('Commission chair'), 'e1')
@@ -84,7 +84,7 @@ describe('T5 server refusals at the field', () => {
   it('count_scope_not_linked is shown at the root locations', async () => {
     const form = await submitWith('count_scope_not_linked')
     const locations = within(form).getByTestId('locations')
-    expect(await within(locations).findByText('A chosen location is not linked to this org unit.')).toBeInTheDocument()
+    expect(await within(locations).findByText('A chosen location is not linked to this department.')).toBeInTheDocument()
   })
 
   it('chair_without_user is shown at the chair, with the text once', async () => {

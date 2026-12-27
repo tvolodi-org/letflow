@@ -77,7 +77,7 @@ describe('O-M client checks mirror the server', () => {
     expect(validateExternalRef('erp', 'x')).toEqual({})
     expect(validateExternalRef('e'.repeat(129), 'x')['header.externalRefSystem']).toBe('assets.doc.error.textTooLong')
   })
-  it('an opening needs an org unit and 1..100 lines', () => {
+  it('an opening needs a department and 1..100 lines', () => {
     const f = { ...emptyForm('opening'), opLines: [] as OpeningLine[] }
     expect(validateForm(f, cardOf).errors).toMatchObject({ 'side.from.orgUnitId': 'assets.doc.error.field_required', lines: 'assets.doc.error.lines_count' })
   })
@@ -97,7 +97,7 @@ describe('O-P1 where a refusal is shown', () => {
     })
     expect(placeError(err(422, { reason: 'asset_already_in_register', line_no: 3 }), 'opening').key).toBe('lines.2.assetId')
   })
-  it('header refusals: org unit and a taken external pair', () => {
+  it('header refusals: department and a taken external pair', () => {
     expect(placeError(err(409, { reason: 'external_ref_taken' }), 'opening')).toEqual({ key: 'header.externalRefId', messageId: 'assets.doc.error.external_ref_taken' })
     expect(placeError(err(422, { reason: 'org_unit_not_active' }), 'opening').key).toBe('side.from.orgUnitId')
   })

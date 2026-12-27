@@ -195,7 +195,7 @@ function fillGoodForm() {
   fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-01-10' } })
   fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-15' } })
   fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-01-15' } })
-  fireEvent.change(select('Org unit'), { target: { value: 'unit-1' } })
+  fireEvent.change(select('Department'), { target: { value: 'unit-1' } })
   fireEvent.change(select('Position'), { target: { value: 'pos-1' } })
   fireEvent.change(input('hr-contract-salary'), { target: { value: '150000' } })
   fireEvent.change(input('hr-contract-probation-reason'), { target: { value: 'No probation for the new hire' } })
