@@ -86,39 +86,42 @@ describe('AppShell language switch', () => {
       expect(link.querySelector('svg.lucide-git-branch')).not.toBeNull()
     }
   })
-  it('L7 has the My settings link in the TopBar, named in the current language', async () => {
+  // REQ-957: My settings and My reports left the top bar; they are the first two items of the menu of
+  // the person, and the language switch left the top bar too: it is the third item of that menu.
+  it('L7 has the My settings item in the menu of the person, named in the current language', async () => {
     await renderShell()
-    const link = within(screen.getByTestId('topbar')).getByTestId('topbar-my-settings')
+    await userEvent.click(screen.getByTestId('user-menu-trigger'))
+    const link = screen.getByTestId('user-menu-settings')
     expect(link).toHaveAttribute('href', '/me/settings')
     expect(link).toHaveAccessibleName(mySettingsMessages.en.link)
-    await userEvent.click(screen.getByTestId('language-switcher-trigger'))
-    await userEvent.click(screen.getByRole('menuitemradio', { name: /Русский/ }))
-    expect(screen.getByTestId('topbar-my-settings')).toHaveAccessibleName(mySettingsMessages.ru.link)
+    await userEvent.click(screen.getByTestId('user-menu-language-ru'))
+    await userEvent.click(screen.getByTestId('user-menu-trigger'))
+    expect(screen.getByTestId('user-menu-settings')).toHaveAccessibleName(mySettingsMessages.ru.link)
   })
 
-  it('REQ-872 has the My reports link next to My settings, for a warehouse-only and a tenant-admin session', async () => {
+  it('REQ-872 has the My reports item next to My settings, for a warehouse-only and a tenant-admin session', async () => {
     for (const fixture of ['storekeeper', 'tenantAdmin'] as const) {
       await renderShell(fixture)
-      const bar = within(screen.getByTestId('topbar'))
-      const link = bar.getByTestId('topbar-my-reports')
+      await userEvent.click(screen.getByTestId('user-menu-trigger'))
+      const settings = screen.getByTestId('user-menu-settings')
+      const link = screen.getByTestId('user-menu-reports')
       expect(link).toHaveAttribute('href', '/me/problem-reports')
       expect(link).toHaveAccessibleName(myProblemReportsMessages.en.link)
-      const settings = bar.getByTestId('topbar-my-settings')
-      expect(link.nextElementSibling).toBe(settings)
-      await userEvent.click(screen.getByTestId('language-switcher-trigger'))
-      await userEvent.click(screen.getByRole('menuitemradio', { name: /Русский/ }))
-      expect(screen.getByTestId('topbar-my-reports')).toHaveAccessibleName(myProblemReportsMessages.ru.link)
+      expect(settings.nextElementSibling).toBe(link)
+      await userEvent.click(screen.getByTestId('user-menu-language-ru'))
+      await userEvent.click(screen.getByTestId('user-menu-trigger'))
+      expect(screen.getByTestId('user-menu-reports')).toHaveAccessibleName(myProblemReportsMessages.ru.link)
       cleanup()
       useUiLocaleStore.getState().setLocaleTransient('en')
     }
   })
 
-  it('has the switcher in the TopBar with the three languages', async () => {
+  it('has the language group of the menu of the person with the three languages', async () => {
     await renderShell()
-    const bar = screen.getByTestId('topbar')
-    await userEvent.click(within(bar).getByTestId('language-switcher-trigger'))
+    await userEvent.click(screen.getByTestId('user-menu-trigger'))
+    const group = screen.getByTestId('user-menu-language')
     for (const name of ['English', 'Русский', 'Қазақша']) {
-      expect(within(bar).getByRole('menuitemradio', { name: new RegExp(name) })).toBeInTheDocument()
+      expect(within(group).getByRole('menuitemradio', { name: new RegExp(name) })).toBeInTheDocument()
     }
   })
 
@@ -126,34 +129,36 @@ describe('AppShell language switch', () => {
     await renderShell()
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(within(nav).getByText('My Tasks')).toBeInTheDocument()
-    await userEvent.click(screen.getByTestId('language-switcher-trigger'))
+    await userEvent.click(screen.getByTestId('user-menu-trigger'))
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Русский/ }))
     expect(within(nav).getByText(navMessages.ru.items['/tasks'])).toBeInTheDocument()
     expect(within(nav).getByText(navMessages.ru.groups.work)).toBeInTheDocument()
     expect(window.localStorage.getItem('lf-locale')).toBe('ru')
-    await userEvent.click(screen.getByTestId('language-switcher-trigger'))
+    await userEvent.click(screen.getByTestId('user-menu-trigger'))
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Қазақша/ }))
     expect(within(nav).getByText(navMessages.kk.items['/tasks'])).toBeInTheDocument()
     expect(window.localStorage.getItem('lf-locale')).toBe('kk')
   })
 
-  it('the Sign out entry follows the language', async () => {
+  it('the Sign out entry of the menu follows the language', async () => {
     await renderShell()
-    expect(screen.getByTestId('logout-button')).toHaveTextContent('Sign out')
-    await userEvent.click(screen.getByTestId('language-switcher-trigger'))
-    await userEvent.click(screen.getByRole('menuitemradio', { name: /Русский/ }))
-    expect(screen.getByTestId('logout-button')).toHaveTextContent('Выйти')
-    await userEvent.click(screen.getByTestId('language-switcher-trigger'))
-    await userEvent.click(screen.getByRole('menuitemradio', { name: /Қазақша/ }))
-    expect(screen.getByTestId('logout-button')).toHaveTextContent('Шығу')
+    await userEvent.click(screen.getByTestId('user-menu-trigger'))
+    expect(screen.getByTestId('user-menu-sign-out')).toHaveTextContent('Sign out')
+    await userEvent.click(screen.getByTestId('user-menu-language-ru'))
+    await userEvent.click(screen.getByTestId('user-menu-trigger'))
+    expect(screen.getByTestId('user-menu-sign-out')).toHaveTextContent('Выйти')
+    await userEvent.click(screen.getByTestId('user-menu-language-kk'))
+    await userEvent.click(screen.getByTestId('user-menu-trigger'))
+    expect(screen.getByTestId('user-menu-sign-out')).toHaveTextContent('Шығу')
   })
 
-  it('keyboard: arrows and Escape work in the TopBar switcher', async () => {
+  it('keyboard: arrows and Escape work in the language group of the menu', async () => {
     await renderShell()
     const user = userEvent.setup()
-    const trigger = screen.getByTestId('language-switcher-trigger')
+    const trigger = screen.getByTestId('user-menu-trigger')
     trigger.focus()
-    await user.keyboard('{ArrowDown}{ArrowDown}')
+    // ArrowDown opens the menu on its first item (My settings); two more reach the language group.
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
     expect(screen.getByRole('menuitemradio', { name: /English/ })).toHaveFocus()
     await user.keyboard('{Escape}')
     expect(trigger).toHaveFocus()

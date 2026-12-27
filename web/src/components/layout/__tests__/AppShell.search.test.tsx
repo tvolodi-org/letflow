@@ -103,6 +103,10 @@ async function renderShell(at = '/nowhere') {
 const sidenav = () => within(screen.getByTestId('sidenav'))
 const field = () => sidenav().getByTestId('nav-search-input') as HTMLInputElement
 const type = (text: string) => fireEvent.change(field(), { target: { value: text } })
+/** REQ-957: the button that opens the drawer of the side menu. Its accessible name is the word of the shell
+ *  ('Open menu' while it is closed), and the name is exact: the trigger of the menu of the person carries
+ *  the word 'Account menu' in its own accessible name, so a loose name would match two buttons. */
+const drawerButton = () => screen.getByRole('button', { name: 'Open menu', expanded: false })
 const links = () =>
   Array.from(screen.getByTestId('sidenav').querySelectorAll<HTMLAnchorElement>('nav a.lf-sidenav__item'))
     .filter((a) => a.closest('[hidden]') == null)
@@ -240,7 +244,7 @@ describe('the search over the side menu', { timeout: 30_000 }, () => {
 
   it('R2.6 Escape clears the text first and closes the drawer only with an empty field', async () => {
     await renderShell()
-    fireEvent.click(screen.getByRole('button', { name: /menu/i, expanded: false }))
+    fireEvent.click(drawerButton())
     expect(screen.getByTestId('nav-scrim')).toBeInTheDocument()
     type('bal')
     fireEvent.keyDown(field(), { key: 'Escape' })
@@ -292,7 +296,7 @@ describe('the search over the side menu', { timeout: 30_000 }, () => {
 
   it('390 px: the field does not take the cursor when the drawer opens', async () => {
     await renderShell()
-    fireEvent.click(screen.getByRole('button', { name: /menu/i, expanded: false }))
+    fireEvent.click(drawerButton())
     expect(field()).not.toHaveFocus()
   })
 })
