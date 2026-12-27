@@ -65,7 +65,7 @@ function DocumentSummary({ doc, m, refMsg, label, locale, issuer }: {
   const kindWord = refMsg.docType[doc.type === 'count' ? 'count' : (doc.typeKey ?? `stock_${doc.kind}`)] ?? doc.kind
   rows.push([m.number, doc.number], [m.kind, kindWord], [m.state, m.states[doc.state] ?? doc.state])
   if (hasTwoSides(doc)) {
-    // transfer / handover: whole parties, from whom to whom (org unit, location, person)
+    // transfer / handover: whole parties, from whom to whom (department, location, person)
     rows.push([m.from, fromSide(doc, label)], [m.to, toSide(doc, label)])
   } else {
     if (doc.orgUnitId) rows.push([m.orgUnit, label('org_unit', doc.orgUnitId)])

@@ -82,7 +82,8 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
   const pickReceipt = (receiptId: string) => {
     setForm((f) => ({ ...f, receiptId, damaged: {} }))
     setErrors((e) => {
-      const { receiptId: _dropped, ...rest } = e
+      const rest = { ...e }
+      delete rest['receiptId']
       return rest
     })
   }
@@ -162,9 +163,12 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
             )}
           </E>
           <E full>
+            {/* REQ-949 criterion 13: the note is a control of the product (40 px at the desktop width, 44 px at
+                640 px and below), so it is a one-line control and not the two-line text area of the standard
+                document form. */}
             <Field label={t('stock.doc.field.note')} error={err('note')} optional>
-              <textarea
-                rows={2}
+              <input
+                type="text"
                 value={form.note}
                 onChange={(e) => patch({ note: e.target.value })}
                 data-testid="inspection-note"
@@ -181,39 +185,41 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
         ) : lines.length === 0 ? (
           <p role="status">{t('stock.doc.error.lines_incomplete')}</p>
         ) : (
-          <DocLinesTable columns={columns} lineLabel={t('stock.col.lineNo')} data-testid="inspection-lines">
-            {lines.map((l, i) => (
-              <tbody className="lf-lines__item" key={l.lineNo} data-testid={`inspection-line-${l.lineNo}`}>
-                <tr className="lf-lines__row">
-                  <td className="is-idx" data-label={t('stock.col.lineNo')}>
-                    {l.lineNo}
-                  </td>
-                  <td className="is-item" data-label={t('stock.col.item')}>
-                    {name('catalog_item', receipt.data?.lines.find((d) => d.line_no === l.lineNo)?.catalog_item_id ?? '')}
-                  </td>
-                  <td className="is-received is-num" data-label={t('stock.doc.inspection.receivedQuantity')}>
-                    {l.receivedQuantity}
-                  </td>
-                  <td className="is-damaged" data-label={t('stock.doc.inspection.damagedQuantity')}>
-                    <Field
-                      label={`${lineLabel(l.lineNo)}: ${t('stock.doc.inspection.damagedQuantity')}`}
-                      hideLabel
-                      width="s"
-                      error={err(`lines.${i}.damagedQuantity`)}
-                    >
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={l.damagedQuantity}
-                        onChange={(e) => setDamaged(l.lineNo, e.target.value)}
-                        data-testid={`inspection-damaged-${l.lineNo}`}
-                      />
-                    </Field>
-                  </td>
-                </tr>
-              </tbody>
-            ))}
-          </DocLinesTable>
+          <div className="lf-inspection-lines">
+            <DocLinesTable columns={columns} lineLabel={t('stock.doc.col.lineNo')} data-testid="inspection-lines">
+              {lines.map((l, i) => (
+                <tbody className="lf-lines__item" key={l.lineNo} data-testid={`inspection-line-${l.lineNo}`}>
+                  <tr className="lf-lines__row">
+                    <td className="is-idx" data-label={t('stock.doc.col.lineNo')}>
+                      {l.lineNo}
+                    </td>
+                    <td className="is-item" data-label={t('stock.col.item')}>
+                      {name('catalog_item', receipt.data?.lines.find((d) => d.line_no === l.lineNo)?.catalog_item_id ?? '')}
+                    </td>
+                    <td className="is-received is-num" data-label={t('stock.doc.inspection.receivedQuantity')}>
+                      {l.receivedQuantity}
+                    </td>
+                    <td className="is-damaged" data-label={t('stock.doc.inspection.damagedQuantity')}>
+                      <Field
+                        label={`${lineLabel(l.lineNo)}: ${t('stock.doc.inspection.damagedQuantity')}`}
+                        hideLabel
+                        width="s"
+                        error={err(`lines.${i}.damagedQuantity`)}
+                      >
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={l.damagedQuantity}
+                          onChange={(e) => setDamaged(l.lineNo, e.target.value)}
+                          data-testid={`inspection-damaged-${l.lineNo}`}
+                        />
+                      </Field>
+                    </td>
+                  </tr>
+                </tbody>
+              ))}
+            </DocLinesTable>
+          </div>
         )}
       </DocCard>
     </>

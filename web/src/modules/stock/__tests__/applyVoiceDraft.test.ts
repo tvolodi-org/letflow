@@ -53,7 +53,7 @@ describe('applyVoiceDraft', () => {
     expect(r.outcome.status).toBe('nothing')
     expect(r.form).toEqual(f)
   })
-  it('never touches org unit, responsible, supplier, date or note', () => {
+  it('never touches department, responsible, supplier, date or note', () => {
     const f = { ...emptyForm('receipt'), orgUnitId: 'o', responsibleId: 'r', counterpartyId: 's', receivedOn: '2026-01-01', note: 'n', eventTime: 't' }
     const r = applyVoiceDraft(f, draft({ items: [item('i1')], location: place('L1'), quantity: '1' }), cat)
     expect(r.form).toMatchObject({ orgUnitId: 'o', responsibleId: 'r', counterpartyId: 's', receivedOn: '2026-01-01', note: 'n', eventTime: 't' })

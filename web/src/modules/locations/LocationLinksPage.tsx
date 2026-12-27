@@ -1,9 +1,9 @@
-/** LocationLinksPage — GH 3607 / REQ-671. Links between org units and locations, seen by org unit or by location.
- *  On ListDetail (rule 2a, T-4747): the list on the left holds the org units (or the locations), the panel on the
+/** LocationLinksPage — GH 3607 / REQ-671. Links between departments and locations, seen by department or by location.
+ *  On ListDetail (rule 2a, T-4747): the list on the left holds the departments (or the locations), the panel on the
  *  right holds the links of the one that is selected - the links, the link-another select, unlink. The address
  *  follows the selection (`?unit=` / `?location=`); the panel is keyed by the id so a half-chosen link never
- *  carries into the next record, and a switch away from one asks first (dirty-form guard). The list stays mounted. Org units are read through the generic query route
- *  (no org module code is imported). A 403 on the org unit read is an error state of the page. */
+ *  carries into the next record, and a switch away from one asks first (dirty-form guard). The list stays mounted. Departments are read through the generic query route
+ *  (no org module code is imported). A 403 on the department read is an error state of the page. */
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useIntl } from 'react-intl'
@@ -236,7 +236,7 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
   )
 }
 
-/** `initialUnitId` shows the links of an org unit at first render (the screen harness uses it). */
+/** `initialUnitId` shows the links of a department at first render (the screen harness uses it). */
 export default function LocationLinksPage({ initialUnitId }: { initialUnitId?: string } = {}) {
   return (
     <LocationsIntlProvider>

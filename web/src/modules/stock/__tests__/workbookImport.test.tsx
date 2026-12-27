@@ -152,15 +152,15 @@ function renderBAL(access: AccessState = withQC) {
   )
 }
 
-/** Choose org unit and file, wait for button to be enabled, click Check, wait for result. */
+/** Choose department and file, wait for button to be enabled, click Check, wait for result. */
 async function setupAndCheck(opts: Parameters<typeof checkResult>[0] = {}, access = withQC) {
   const user = userEvent.setup()
   renderWB(access)
   await waitFor(() => expect(screen.getByTestId('wb-check')).toBeInTheDocument())
-  // Wait for the org unit options to load (the placeholder plus at least one option)
+  // Wait for the department options to load (the placeholder plus at least one option)
   const orgUnitSelect = screen.getByTestId('wb-org-unit').querySelector('select')!
   await waitFor(() => expect(orgUnitSelect.options.length).toBeGreaterThan(1))
-  // Choose org unit
+  // Choose department
   fireEvent.change(orgUnitSelect, { target: { value: 'ou1' } })
   // Upload file
   const f = xlsxFile()
@@ -388,7 +388,7 @@ describe('C3 load button', () => {
     expect(screen.getByTestId('wb-load')).not.toBeDisabled()
   })
 
-  it('choosing a different org unit clears the check result', async () => {
+  it('choosing a different department clears the check result', async () => {
     await setupAndCheck({ changes: 2 })
     expect(screen.getByTestId('wb-load')).not.toBeDisabled()
     const orgUnitSelect = screen.getByTestId('wb-org-unit').querySelector('select')!

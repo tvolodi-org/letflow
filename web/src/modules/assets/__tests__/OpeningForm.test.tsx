@@ -82,10 +82,10 @@ describe('O-L1/O-L2 the sixth kind', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Opening' }))
     expect(await screen.findByTestId('opening-time-info')).toBeInTheDocument()
   })
-  it('the direct address shows org unit, note, external pair, the time info line, no time field, and the opening columns', async () => {
+  it('the direct address shows department, note, external pair, the time info line, no time field, and the opening columns', async () => {
     renderAssets(NEW, withPost)
     await (await formReady()).findAllByRole('option', { name: 'WH - Warehouse' })
-    expect(form().getByLabelText(/^Org unit/)).toBeInTheDocument()
+    expect(form().getByLabelText(/^Department/)).toBeInTheDocument()
     expect(form().getByLabelText(/^Note/)).toBeInTheDocument()
     expect(form().getByLabelText(/^External system/)).toBeInTheDocument()
     expect(form().getByLabelText(/^External id/)).toBeInTheDocument()
@@ -100,7 +100,7 @@ describe('O-F1 create and O-C1 card info', () => {
   it('Save posts the exact body (no event time), and the card cost, depreciation and date are read-only text', async () => {
     renderAssets(NEW, withPost)
     await (await formReady()).findAllByRole('option', { name: 'WH - Warehouse' })
-    fireEvent.change(form().getByLabelText(/^Org unit/), { target: { value: 'u1' } })
+    fireEvent.change(form().getByLabelText(/^Department/), { target: { value: 'u1' } })
     fireEvent.click(await screen.findByRole('button', { name: 'Add line' }))
     const row = (await screen.findAllByTestId('line-editor-row'))[0]!
     await within(row).findAllByRole('option', { name: 'R1 - Room 1' })
@@ -135,7 +135,7 @@ describe('O-F1 create and O-C1 card info', () => {
 describe('O-F3 edit keeps the external pairs', () => {
   it('Save replaces the whole document: header pair and every line pair go back, no kind and no event time', async () => {
     await openEdit(OPENING())
-    await waitFor(() => expect(form().getByLabelText(/^Org unit/)).toHaveValue('u1'))
+    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('u1'))
     save()
     await waitFor(() => expect(replaced()).toHaveLength(1))
     expect(replaced()[0]![0]).toBe(`${DOCS}/d1`)
@@ -201,7 +201,7 @@ describe('O-CH check, O-I1 issue, O-V views', () => {
     const result = await screen.findByTestId('check-result')
     const items = within(result).getAllByRole('listitem')
     expect(items).toHaveLength(5)
-    expect(items[0]).toHaveTextContent('Document: The org unit is not active.')
+    expect(items[0]).toHaveTextContent('Document: The department is not active.')
     expect(items[1]).toHaveTextContent('Line 1: The asset is already in the register')
     expect(items[2]).toHaveTextContent('Line 1: The location is not active or not linked')
     expect(items[3]).toHaveTextContent('Line 2: The material responsible is not an active employee.')

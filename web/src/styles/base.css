@@ -708,3 +708,10 @@ samp {
 @media (max-width: 899px) {
   .lf-svc-actions { flex-direction: column; align-items: stretch; }
 }
+
+/* REQ-949 (BP-STOCK-46): the damaged quantity of every line of the inspection form. The lines table of the
+   platform shrinks the controls of a row (the small control height, 32 px), but the damaged quantity is a
+   control a person writes in: it keeps the height of the control of the product (40 px at the desktop width,
+   44 px at 640 px and below, the token --control-h). The rule is scoped to the inspection form, the tables of
+   the standard document form keep their own size. */
+.lf-inspection-lines .lf-lines .lf-control { min-height: var(--control-h); }

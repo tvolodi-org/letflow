@@ -201,7 +201,7 @@ describe('REQ-949 the bounds in bytes', () => {
     fakeServer()
     renderStock(FORM, withInspect)
     await pickReceipt()
-    fireEvent.change(screen.getByLabelText(stockMessages.en['stock.doc.field.note']), {
+    fireEvent.change(screen.getByTestId('inspection-note'), {
       target: { value: 'n'.repeat(501) },
     })
     fireEvent.click(screen.getByRole('button', { name: stockMessages.en['stock.doc.inspection.save'] }))

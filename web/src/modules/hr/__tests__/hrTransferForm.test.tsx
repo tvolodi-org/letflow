@@ -118,7 +118,7 @@ describe('the form of the transfer order (the gap analysis P-10, BP-HR-81)', () 
   it('names the new unit, the new position and the date the move begins', async () => {
     fakeServer()
     renderPage('/admin/hr/orders/new?kind=transfer')
-    expect(await screen.findByText('New unit')).toBeInTheDocument()
+    expect(await screen.findByText('New department')).toBeInTheDocument()
     expect(screen.getByText('New position')).toBeInTheDocument()
     expect(screen.getByText('The date the move begins')).toBeInTheDocument()
     // the employee of the transfer is named in the order itself, not in the lines of a bonus
@@ -180,7 +180,7 @@ describe('the form of the transfer order (the gap analysis P-10, BP-HR-81)', () 
     fireEvent.click(save)
     expect(
       await screen.findByText(
-        'The transfer changes nothing: the employee is already in that unit and in that position.',
+        'The transfer changes nothing: the employee is already in that department and in that position.',
       ),
     ).toBeInTheDocument()
   })
@@ -202,7 +202,7 @@ describe('the load error of the pickers of the transfer', () => {
   it('shows the units that could not be read as a danger banner with a retry', async () => {
     failingOrg('unit')
     renderPage('/admin/hr/orders/o-1')
-    const banner = await screen.findByText('The units of the company could not be read.')
+    const banner = await screen.findByText('The departments of the company could not be read.')
     // the banner of a load error is a banner, not a faint hint (the rule 3, the contrast rule)
     expect(banner.closest('[role="alert"]')).not.toBeNull()
     expect(banner.closest('.lf-hint')).toBeNull()
@@ -221,7 +221,7 @@ describe('the load error of the pickers of the transfer', () => {
   it('the retry reads the units again', async () => {
     failingOrg('unit')
     renderPage('/admin/hr/orders/o-1')
-    await screen.findByText('The units of the company could not be read.')
+    await screen.findByText('The departments of the company could not be read.')
     const before = entitiesMock.queryRecords.mock.calls.length
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(entitiesMock.queryRecords.mock.calls.length).toBeGreaterThan(before))

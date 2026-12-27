@@ -29,7 +29,7 @@ export const MENU_BASELINE: Record<string, BaselineItem[]> = {
   org: [
     { to: '/admin/org/legal-entities', label: 'Legal companies', permission: 'OrgStructureWrite' },
     { to: '/admin/org/sites', label: 'Sites', permission: 'OrgStructureWrite' },
-    { to: '/admin/org/units', label: 'Org units', permission: 'OrgStructureWrite' },
+    { to: '/admin/org/units', label: 'Departments', permission: 'OrgStructureWrite' },
     { to: '/admin/org/positions', label: 'Positions', permission: 'OrgEmployeesWrite' },
     { to: '/admin/org/employees', label: 'Employees', permission: 'OrgEmployeesWrite' },
   ],

@@ -15,7 +15,7 @@ export const STOCK_WORKBOOK_APPLY = 'StockWorkbookApply'
  *  exists on the server (priv/modules/stock/access.json) and is held by the administrators only; the web
  *  carries the name of it here. */
 export const STOCK_INSPECT = 'StockInspect'
-/** REQ-959: the atoms of the screens the stock document form links to (the org unit, the place, the employee).
+/** REQ-959: the atoms of the screens the stock document form links to (the department, the place, the employee).
  *  The stock module may not import the org and the locations module (the module boundary of the eslint config),
  *  so the atoms of those screens are named here; they are the atoms of the server's matrix. */
 export const ORG_STRUCTURE_WRITE = 'OrgStructureWrite'

@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "description": "The first administrator of a FRESH tenant creates an org unit (row BP-MASTER-02, with BP-MASTER-01; owner report SR-14): the robot registers ONE throw-away TEST-type tenant through the platform's registration form, signs in as its first administrator on the tenant's own address, sees on the empty Org units screen that the create form names what is missing (a legal company and a site), creates the legal company and the site, then creates the unit and sees it in the list. The tenant is deactivated and purged at the end: a purge answer other than 200 fails the scenario. NOTHING of a real person or company is in the run.",
+  "description": "The first administrator of a FRESH tenant creates an org unit (row BP-MASTER-02, with BP-MASTER-01; owner report SR-14): the robot registers ONE throw-away TEST-type tenant through the platform's registration form, signs in as its first administrator on the tenant's own address, sees on the empty Departments screen that the create form names what is missing (a legal company and a site), creates the legal company and the site, then creates the unit and sees it in the list. The tenant is deactivated and purged at the end: a purge answer other than 200 fails the scenario. NOTHING of a real person or company is in the run.",
   "inputs": [
     "slug",
     "hostname_suffix",
@@ -186,16 +186,16 @@
     {
       "id": "U8",
       "actor": "tenant_admin",
-      "says": "The first administrator of the new tenant opens Org units (the org module is installed by default) while the company has no legal company and no site, and presses Create unit: the form says what is missing and links to the pages that create it (owner report SR-14: this create answered 404).",
+      "says": "The first administrator of the new tenant opens Departments (the org module is installed by default) while the company has no legal company and no site, and presses Create department: the form says what is missing and links to the pages that create it (owner report SR-14: this create answered 404).",
       "ui": [
         {
-          "open": "menu:Org units"
+          "open": "menu:Departments"
         },
         {
-          "click": "Create unit"
+          "click": "Create department"
         },
         {
-          "expect_text": "Pick the missing item to save the unit."
+          "expect_text": "Pick the missing item to save the department."
         },
         {
           "expect_visible": "Create a legal company"
@@ -285,10 +285,10 @@
       "says": "The administrator creates the org unit: picks the legal company and the site and saves.",
       "ui": [
         {
-          "open": "menu:Org units"
+          "open": "menu:Departments"
         },
         {
-          "click": "Create unit"
+          "click": "Create department"
         },
         {
           "fill": {
@@ -311,7 +311,7 @@
           }
         },
         {
-          "expect_not_text": "Pick the missing item to save the unit."
+          "expect_not_text": "Pick the missing item to save the department."
         },
         {
           "click": "Save"

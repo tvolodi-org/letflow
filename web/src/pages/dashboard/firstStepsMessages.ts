@@ -32,7 +32,7 @@ export const firstStepsMessages: Record<UiLocale, FirstStepsMessages> = {
     title: 'First steps',
     stepLegalEntity: 'Legal companies',
     stepSite: 'Sites',
-    stepUnit: 'Org units',
+    stepUnit: 'Departments',
     stepPosition: 'Positions',
     stepEmployee: 'Employees',
     stepLocation: 'Locations',

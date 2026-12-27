@@ -108,7 +108,7 @@ describe('T-5100 the page type of a page sets the width of the column', { timeou
 
   it('a page header declares the type of its page', async () => {
     const { PageHeader } = await import('@/components/ui/PageHeader')
-    await renderAt('/instances', <PageHeader title="Org units" pageType="form" />)
+    await renderAt('/instances', <PageHeader title="Departments" pageType="form" />)
     expect(main()).toHaveClass('lf-content')
     expect(main()).not.toHaveClass('lf-content--fluid')
   })

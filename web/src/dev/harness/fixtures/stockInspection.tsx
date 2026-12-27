@@ -1,0 +1,147 @@
+/** Harness fixtures of the form of the inspection of an issued receipt (REQ-949, BP-STOCK-46). Invented data
+ *  only: the receipts of the picker, the receipt with its lines and the inspection that was saved.
+ *
+ *  The screens are the states of the form: the picker with a receipt chosen (the rows of the receipt), the empty
+ *  list of receipts (what is missing and the link to the list), the load error and the refusal of a user without
+ *  the atom StockInspect. The read-only view of a saved inspection is the last screen. */
+import { useEffect, useRef, type ReactElement } from 'react'
+import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import type { AccessState } from '@/auth/access/types'
+import DocumentNewPage from '@/modules/stock/documents/DocumentNewPage'
+import DocumentPage from '@/modules/stock/documents/DocumentPage'
+import type { EntityRecord, UserSession } from '@/types/api'
+import { holdHarnessReady } from '../fixtureFetch'
+import type { FixtureRoute, HarnessScreen } from '../types'
+
+const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
+  record_id: id,
+  entity_type: type,
+  field_values: { active: true, ...fields },
+  deleted: false,
+  entity_def_version: '1',
+  last_event_global_seq: 1,
+})
+
+const MASTERS: Record<string, EntityRecord[]> = {
+  catalog_item: [
+    rec('i1', 'catalog_item', { name: 'Laptop 14 inch, aluminium case, 16 GB', base_uom_id: 'm1' }),
+    rec('i2', 'catalog_item', { name: 'Safety helmet, white, EN 397', base_uom_id: 'm1' }),
+  ],
+  catalog_uom: [rec('m1', 'catalog_uom', { name: 'pcs' })],
+}
+
+const RECEIPT_LINES = [
+  { line_id: 'ln1', line_no: 1, catalog_item_id: 'i1', catalog_uom_id: 'm1', catalog_lot_id: 't1', quantity: '12.000000000' },
+  { line_id: 'ln2', line_no: 2, catalog_item_id: 'i2', catalog_uom_id: 'm1', catalog_lot_id: null, quantity: '250.000000000' },
+]
+const RECEIPT = {
+  id: 'r1', kind: 'receipt', state: 'issued', number: 'RC-000042',
+  org_unit_id: 'u1', location_id: 'l1', responsible_id: 'e1', counterparty_id: 'c1',
+  event_time: '2026-12-20T09:15:00Z', note: 'Delivery on the morning truck', issued_at: '2026-12-20T10:00:00Z',
+  lines: RECEIPT_LINES,
+}
+const INSPECTION = {
+  id: 'ins1', kind: 'inspection', state: 'issued', number: 'INS-000001',
+  receipt_document_id: 'r1', receipt_version_no: 2,
+  org_unit_id: 'u1', location_id: 'l1', responsible_id: 'e1',
+  event_time: '2026-12-21T09:15:00Z', note: 'Two boxes were damaged on the way', issued_at: '2026-12-21T10:00:00Z',
+  lines: [
+    { line_id: 'yl1', line_no: 1, catalog_item_id: 'i1', catalog_uom_id: 'm1', catalog_lot_id: 't1', received_quantity: '12.000000000', damaged_quantity: '2.000000000' },
+    { line_id: 'yl2', line_no: 2, catalog_item_id: 'i2', catalog_uom_id: 'm1', catalog_lot_id: null, received_quantity: '250.000000000', damaged_quantity: '0.000000000' },
+  ],
+}
+/** The rows of the picker: the receipts the server accepts for an inspection, the issued and the posted ones. */
+const RECEIPT_ROWS = [
+  { id: 'r1', kind: 'receipt', state: 'issued', number: 'RC-000042', org_unit_id: 'u1', event_time: '2026-12-20T09:15:00Z' },
+  { id: 'r2', kind: 'receipt', state: 'posted', number: 'RC-000041', org_unit_id: 'u1', event_time: '2026-12-19T09:15:00Z' },
+]
+
+export const routes: FixtureRoute[] = [
+  {
+    match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
+    reply: (state, _p, body) => {
+      const b = (body ?? {}) as { entity_type?: string; filters?: { field: string; op: string; value?: unknown }[] }
+      const ids = b.filters?.find((f) => f.field === 'record_id')?.value
+      let items = state === 'empty' ? [] : (MASTERS[b.entity_type ?? ''] ?? [])
+      if (Array.isArray(ids)) items = items.filter((r) => ids.includes(r.record_id))
+      return { status: 200, body: { items, next_cursor: null } }
+    },
+  },
+  {
+    match: (path, method) => path === '/api/v1/modules/stock/documents' && method === 'GET',
+    reply: (state) => ({ status: 200, body: { next_cursor: null, rows: state === 'empty' ? [] : RECEIPT_ROWS } }),
+  },
+  {
+    match: (path, method) => path.startsWith('/api/v1/modules/stock/documents/') && method === 'GET',
+    reply: (_s, path) => {
+      const id = decodeURIComponent(path.split('/').pop() ?? '')
+      if (id === 'ins1') return { status: 200, body: INSPECTION }
+      if (id === 'r1') return { status: 200, body: RECEIPT }
+      return { status: 404, body: { error: 'not_found' } }
+    },
+  },
+]
+
+const AUTH = {
+  session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
+  isAuthenticated: true,
+} as unknown as AuthContextValue
+/** A holder of the atom of the inspection: the administrators. */
+const WITH_INSPECT: AccessState = {
+  status: 'ready',
+  info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'StockPost', 'StockInspect'] },
+}
+/** A user without it: the storekeeper holds StockPost only. */
+const WITHOUT_INSPECT: AccessState = {
+  status: 'ready',
+  info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'StockPost'] },
+}
+
+function withAccess(page: ReactElement, access: AccessState): ReactElement {
+  return (
+    <AuthContext.Provider value={AUTH}>
+      <AccessStateProvider state={access}>
+        <div className="lf-main">
+          <main className="lf-content">{page}</main>
+        </div>
+      </AccessStateProvider>
+    </AuthContext.Provider>
+  )
+}
+
+/** Harness only: chooses the receipt in the picker of the form, so the shot shows the rows of the receipt. */
+async function chooseReceipt(): Promise<void> {
+  for (let i = 0; i < 100; i += 1) {
+    const holder = document.querySelector<HTMLElement>('[data-testid="inspection-receipt-picker"]')
+    const select = holder?.querySelector<HTMLSelectElement>('select')
+    if (select) {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(select, 'r1')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      await new Promise((r) => window.setTimeout(r, 500))
+      return
+    }
+    await new Promise((r) => window.setTimeout(r, 50))
+  }
+}
+
+/** Harness only: the receipt is chosen and the damage of the first line is written (the invalid form is a state
+ *  of its own: the damage of the second line is empty). */
+function WithReceipt({ children }: { children: ReactElement }): ReactElement {
+  const running = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    const release = holdHarnessReady()
+    running.current ??= chooseReceipt()
+    void running.current.finally(() => window.setTimeout(release, 400))
+    return release
+  }, [])
+  return children
+}
+
+export const stockInspectionScreens: HarnessScreen[] = [
+  // The states of the form: the picker with a receipt chosen (the rows of the receipt), the empty list of the
+  // receipts, the load error and the loading of the picker are the states of the harness.
+  { name: 'stock-inspection-form', routes, initialPath: '/?kind=inspection', render: () => withAccess(<WithReceipt><DocumentNewPage /></WithReceipt>, WITH_INSPECT) },
+  { name: 'stock-inspection-form-refused', routes, initialPath: '/?kind=inspection', render: () => withAccess(<DocumentNewPage />, WITHOUT_INSPECT) },
+  { name: 'stock-inspection-view', routes, initialPath: '/ins1', routePattern: '/:id', render: () => withAccess(<DocumentPage />, WITH_INSPECT) },
+]
