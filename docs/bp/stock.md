@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 60 process(es): 55 implemented, 3 partial, 2 planned. Executed by: 60 direct, 0 definition.
+The area `stock` has 60 process(es): 55 implemented, 4 partial, 1 planned. Executed by: 60 direct, 0 definition.
 
 ## The processes of the area
 
@@ -64,7 +64,7 @@ The area `stock` has 60 process(es): 55 implemented, 3 partial, 2 planned. Execu
 | BP-STOCK-51 | Voice pause setting and input mode | Built (#5316, #5322, #5334): the phrase ends after a pause of 0.5 to 4 s in 0.5 s steps, default 1.5 s, remembered; a value off the grid... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-52 | Microphone permission fix texts per platform | Built (#5335, #5308): when the microphone is blocked the status line shows the fix steps of the platform: desktop Chrome/Edge, iPhone Saf... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-53 | Units and ids shown by code and name, never a raw UUID (sweep) | Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (... | STOREKEEPER | implemented | direct | no | no | see report |
-| BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx); the web recorder (recorder.ts) a... | STOREKEEPER | planned | direct | no | no | see report |
+| BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial: the web document form mounts the voice panel (VoicePanel, REQ-947) in the block of the top of the form (lf-doc__top), collapsed... | STOREKEEPER | partial | direct | no | no | see report |
 | BP-STOCK-55 | Receive with inspection: the composite stock_receive_inspect | A storekeeper creates a receipt flagged inspection and issues it (no posting of its own). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-57 | Keep the register of import and export conclusions | A storekeeper or administrator records each conclusion the company has received for import or export from the organization that issued it... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
@@ -1938,7 +1938,7 @@ Built (#5321 mobile, #5327 server): a line's unit and every id of the stock docu
 
 ## BP-STOCK-54 -- Voice on the web document form and the home-screen voice entry
 
-Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx); the web recorder (recorder.ts) and the draft-to-form function (applyVoiceDraft.ts) are built but no web voice panel is mounted (grep VoicePanel in web/src: none; T-3669..T-3671 queued). The server route 'voice/transcribe' is NOT built: only the matcher voice_match.ex merged (router.ex has only /voice/draft and /voice/draft-text). The home-screen voice entry is design T-3633, not built.
+Partial: the web document form mounts the voice panel (VoicePanel, REQ-947) in the block of the top of the form (lf-doc__top), collapsed by default to the Speak button, the status line and the Options control; the microphone sits inside the box of each picker field (REQ-946). The routes POST /voice/draft, POST /voice/draft-text and POST /voice/transcribe are built (router.ex). States of the panel: ready, waiting for the microphone, listening, sending, understood, nothing understood, problem, microphone blocked. The entry point of the voice on the home screen is not built (design T-3633). BP-STOCK-47 (the panel of the mobile) and BP-STOCK-51 (the pause and the input mode, per device) are named only.
 
 **Actors and their permissions.**
 
@@ -1947,7 +1947,7 @@ Partial/planned: the web form shows only a hint with a link to the mobile app (#
 **Steps.**
 
 1. **STOREKEEPER**: screen `web: DocumentNewPage -> DocumentForm.tsx`
-   Result: only the hint and the helper functions exist
+   Result: the web form shows the collapsed voice panel (status, Speak, Options); Speak sends the phrase to voice/draft and the answer fills the form; each picker has its own microphone (voice/transcribe); the home-screen entry is not built
 
 **Refusals.**
 
@@ -1959,7 +1959,7 @@ Partial/planned: the web form shows only a hint with a link to the mobile app (#
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: queued tasks T-3669..T-3671 (web voice panel), T-3633 (home-screen entry design); the transcribe route is the remainder of T-3567)
+- implementation: `partial` (requirement: REQ-947 (the voice panel of the web form), REQ-946 (the microphone inside the field box); the home-screen entry is design T-3633, not built)
 - UAT: planned -- no runner scenario yet.
 - security: no
 
