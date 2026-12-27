@@ -62224,6 +62224,10 @@ requirements:
       standard does not pass the check after this change (the layout grew the names of the clauses) and the print of
       the .docx falls back to the standard layout with the visible notice of REQ-943; the PDF is always the platform
       layout. This requirement does not change the resolution rule.
+      Amended by the owner direction of 27 Dec 2026 (T-5344): the content checks of 0089 D3 rules 1 to 5 are gone,
+      so a tenant's .docx copy with any content is accepted, a name the form does not know is a warning that prints
+      blank, and a stored copy is no longer refused at print for a missing or unknown name. What this entry says
+      above about the check of 0089 D3 rule 2 and about the fallback of an OLD copy for that reason is history.
       The print keeps one language at a time. The file prints the Kazakh and the Russian side by side; the platform
       prints one language per print and the caller asks for it (the language select of the shared print dialog,
       REQ-938). The wording of BOTH languages is kept as the file has it -- the Russian text is the authoritative one

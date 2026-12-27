@@ -105,6 +105,26 @@ defmodule Letflow.Modules.Assets.FormTemplatePrintRouterTest do
     assert header(pdf, PrintHeaders.own_header()) == "outdated"
   end
 
+  test "A5 T-5344 name.kk and name.ru of a catalogue word differ on the assets route", ctx do
+    card = card!(ctx)
+    ctx = %{ctx | ma: %{ctx.ma | fixed: card}}
+    doc = D.issue!(ctx, D.writeoff_body(ctx.ma, %{}))
+
+    C.active_body!(
+      ctx.schema,
+      "da3",
+      "default",
+      "<w:p>" <> Letflow.FormTemplateDocx.run("kk={{reason.kk}};ru={{reason.ru}}") <> "</w:p>"
+    )
+
+    conn = print_doc(ctx, doc["id"], "form=da3&format=docx&lang=ru")
+    assert conn.status == 200, conn.resp_body
+    {:ok, files} = :zip.unzip(conn.resp_body, [:memory])
+    {_, xml} = Enum.find(files, fn {n, _} -> n == ~c"word/document.xml" end)
+    assert [_, kk, ru] = Regex.run(~r/kk=([^;<]*);ru=([^<]*)/u, xml)
+    assert kk != "" and ru != "" and kk != ru
+  end
+
   test "A3 a tenant with no own copy: the standard layout and no copy", ctx do
     card = card!(ctx)
     conn = print(ctx, card, "form=da2&format=docx&lang=ru")

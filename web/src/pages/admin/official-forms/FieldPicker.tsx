@@ -2,22 +2,12 @@
  *  grouped, with a search box and a Copy button per name. The list is the server's closed vocabulary. */
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
-import type { TemplateFieldGroup } from '@/api/officialFormTemplates'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { useOfficialFormFields } from '@/hooks/useOfficialFormTemplates'
 import { useToast } from '@/hooks/useToast'
 import { classifyError } from '@/utils/classifyError'
-
-const NOTE: Record<TemplateFieldGroup['group'], string> = {
-  company: 'company',
-  document: 'required',
-  table: 'table',
-  total: 'required',
-  signature: 'required',
-  legal: 'legal',
-}
 
 export function FieldPicker({ form }: { form: string }) {
   const intl = useIntl()
@@ -40,13 +30,14 @@ export function FieldPicker({ form }: { form: string }) {
   const groups = (q.data?.groups ?? [])
     .map((g) => ({
       ...g,
-      entries: g.entries.filter((e) => needle === '' || e.name.toLowerCase().includes(needle) || captionOf(e.caption).toLowerCase().includes(needle)),
+      entries: g.entries.filter((e) => needle === '' || [e.placeholder, ...e.localized].some((p) => p.toLowerCase().includes(needle)) || captionOf(e.caption).toLowerCase().includes(needle)),
     }))
     .filter((g) => g.entries.length > 0)
 
   return (
     <QueryStateBoundary state={q.isError ? classifyError(q.error) : 'success'} onRetry={() => void q.refetch()}>
       <div data-testid="official-forms-fields" aria-busy={q.isLoading || undefined}>
+        <p className="caption lf-faint">{t('officialForms.fields.hint')}</p>
         <Field label={t('officialForms.fields.search')} width="m">
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} />
         </Field>
@@ -54,7 +45,7 @@ export function FieldPicker({ form }: { form: string }) {
         {groups.map((g) => (
           <section key={`${g.group}-${g.table ?? 0}`} data-testid={`official-forms-fields-${g.group}`}>
             <h4>{t(`officialForms.fields.group.${g.group}`, { n: g.table ?? 0 })}</h4>
-            <p className="caption lf-faint">{t(`officialForms.fields.note.${NOTE[g.group]}`)}</p>
+            {g.group === 'table' && <p className="caption lf-faint">{t('officialForms.fields.note.table')}</p>}
             <ul>
               {g.entries.map((e) => (
                 <li key={e.name}>
@@ -69,6 +60,15 @@ export function FieldPicker({ form }: { form: string }) {
                     {t('officialForms.fields.copy')}
                     <span className="sr-only"> {e.name}</span>
                   </Button>
+                  {e.localized.map((placeholder) => (
+                    <div key={placeholder}>
+                      <span className="mono">{placeholder}</span>{' '}
+                      <Button variant="ghost" size="sm" onClick={() => void copy(placeholder)} data-testid={`official-forms-field-copy-${placeholder.slice(2, -2)}`}>
+                        {t('officialForms.fields.copy')}
+                        <span className="sr-only"> {placeholder.slice(2, -2)}</span>
+                      </Button>
+                    </div>
+                  ))}
                 </li>
               ))}
             </ul>
