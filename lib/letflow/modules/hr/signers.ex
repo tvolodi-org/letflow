@@ -392,8 +392,13 @@ defmodule Letflow.Modules.Hr.Signers do
 
   defp check_valid_to_after(period, valid_to) do
     case date(period["valid_from"]) do
-      nil -> :ok
-      starts -> if Date.compare(valid_to, starts) == :lt, do: {:error, {:field_invalid, "valid_to"}}, else: :ok
+      nil ->
+        :ok
+
+      starts ->
+        if Date.compare(valid_to, starts) == :lt,
+          do: {:error, {:field_invalid, "valid_to"}},
+          else: :ok
     end
   end
 
@@ -495,7 +500,11 @@ defmodule Letflow.Modules.Hr.Signers do
         query
       end
 
-    orders = Repo.all(query, prefix: prefix)
+    orders =
+      query
+      |> Repo.all(prefix: prefix)
+      |> Enum.map(&to_map/1)
+
     companies = order_companies(prefix, orders)
 
     Enum.zip(orders, companies)
@@ -508,7 +517,10 @@ defmodule Letflow.Modules.Hr.Signers do
   defp order_companies(prefix, orders) do
     card_ids = orders |> Enum.flat_map(&order_card_ids/1) |> Enum.uniq()
     cards = records_of(prefix, @card, card_ids)
-    employee_ids = cards |> Map.values() |> Enum.map(&Map.get(&1, "org_employee_id")) |> Enum.uniq()
+
+    employee_ids =
+      cards |> Map.values() |> Enum.map(&Map.get(&1, "org_employee_id")) |> Enum.uniq()
+
     employees = records_of(prefix, @employee, employee_ids)
     unit_ids = employees |> Map.values() |> Enum.map(&Map.get(&1, "org_unit_id")) |> Enum.uniq()
     units = records_of(prefix, @unit, unit_ids)
@@ -557,7 +569,9 @@ defmodule Letflow.Modules.Hr.Signers do
   # (`signer_on/3`), on the periods of the company.
   defp signer_of(periods, iso) when is_binary(iso) do
     periods
-    |> Enum.filter(fn period -> is_binary(period["valid_from"]) and period["valid_from"] <= iso end)
+    |> Enum.filter(fn period ->
+      is_binary(period["valid_from"]) and period["valid_from"] <= iso
+    end)
     |> Enum.reduce(nil, fn period, best ->
       case best do
         nil -> period

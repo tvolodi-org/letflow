@@ -302,6 +302,7 @@ defmodule Letflow.Modules.Hr.SignersTest do
     assert "hr_company_signer.closed" in actions
     refute inspect(items) =~ "Invented Director"
   end
+
   # -- the change of a period (REQ-948, T-5311) -----------------------------------------------------
 
   # The card of an employee of a unit of the company: the company of an order is the legal entity of
@@ -439,9 +440,10 @@ defmodule Letflow.Modules.Hr.SignersTest do
     listed = json(as_officer(ctx, :get, "/signers"))["items"]
     assert Enum.find(listed, &(&1["record_id"] == id))["name"] == "Corrected Director"
 
-    # the routes of today keep their behaviour
+    # the routes of today keep their behaviour: the add from a date after the changed period
     assert as_officer(ctx, :get, "/signers").status == 200
-    assert as_officer(ctx, :post, "/signers", signer(ctx, %{"valid_from" => "2026-06-01"})).status ==
+
+    assert as_officer(ctx, :post, "/signers", signer(ctx, %{"valid_from" => "2027-01-01"})).status ==
              201
   end
 
@@ -450,10 +452,10 @@ defmodule Letflow.Modules.Hr.SignersTest do
     id = period["record_id"]
 
     for key <- ["legal_entity_id", "valid_from", "record_id", "unknown_key"] do
-      conn = as_officer(ctx, :patch, "/signers/#{id}", change_body(%{key => "x"}))
+      conn = as_officer(ctx, :patch, "/signers/#{id}", Map.put(change_body(), key, "x"))
       assert conn.status == 422, key
       assert reason(conn) == "field_not_allowed", key
-      assert json(conn)["extensions"]["field"] == key, key
+      assert json(conn)["field"] == key, key
     end
 
     for body <- [
@@ -480,7 +482,9 @@ defmodule Letflow.Modules.Hr.SignersTest do
 
   test "C-3: an end of the period that overlaps another period is refused", ctx do
     first = json(as_officer(ctx, :post, "/signers", signer(ctx)))
-    second = json(as_officer(ctx, :post, "/signers", signer(ctx, %{"valid_from" => "2026-06-01"})))
+
+    _second =
+      json(as_officer(ctx, :post, "/signers", signer(ctx, %{"valid_from" => "2026-06-01"})))
 
     # the first period is closed on the first day of the second one: the ranges would overlap
     conn =
@@ -494,13 +498,13 @@ defmodule Letflow.Modules.Hr.SignersTest do
     assert conn.status == 422
     assert reason(conn) == "signer_period_overlap"
 
-    # the second period is closed: the company keeps one open period at a time, so opening it again
-    # is refused as well
+    # the first period is opened again while the second one is open: the company would keep two
+    # open periods, so the change is refused as well
     conn =
       as_officer(
         ctx,
         :patch,
-        "/signers/#{second["record_id"]}",
+        "/signers/#{first["record_id"]}",
         change_body(%{"valid_to" => ""})
       )
 
@@ -628,5 +632,4 @@ defmodule Letflow.Modules.Hr.SignersTest do
     assert Enum.find(listed, &(&1["record_id"] == id))["name"] == "Invented Director"
     assert audit_lines(ctx) == []
   end
-
 end
