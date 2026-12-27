@@ -458,6 +458,7 @@ export function AppShell({
               displayName={session?.display_name ?? ''}
               open={userMenuOpen && userMenuSource === 'rail'}
               onOpen={openUserMenu}
+              onClose={closeUserMenu}
               buttonRef={setRailTrigger}
             />
           )}
@@ -480,6 +481,7 @@ export function AppShell({
                 displayName={session?.display_name ?? ''}
                 open={userMenuOpen && userMenuSource === 'bar'}
                 onOpen={openUserMenu}
+                onClose={closeUserMenu}
                 buttonRef={setBarTrigger}
               />
             </>

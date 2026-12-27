@@ -12,8 +12,11 @@ There is no `uz`.
   sign-in leaves the page and returns to `/` without the query. Choosing a language in the switcher saves it and clears
   the kept parameter. `<html lang>` follows the active language.
 - The tenant `default_locale` tier stays unused, and there is no per-user profile setting yet (later work).
-- The switcher (`LanguageSwitcher`, `web/src/components/ui/`) sits in the `TopBar` of `AppShell`. Choosing a language
-  re-renders every area at once, without reload.
+- The switcher of the shell is the group `Language` of the menu of the person (REQ-957,
+  `web/src/components/layout/UserMenu.tsx`): the three locales with the check on the current one, and the choice is
+  saved under the key of the user. The component `LanguageSwitcher` (`web/src/components/ui/`) is the switcher of the
+  earlier top bar; the shell does not draw it any more. Choosing a language re-renders every area at once, without
+  reload.
 - Areas that read the store: `OrgIntlProvider`, `LocationsIntlProvider`, `CodesIntlProvider`,
   `CatalogItemsIntlProvider`, `ExamIntlProvider`, `EntitiesIntlProvider`, `ImportIntlProvider`, `LoginIntlProvider`,
   `ThemeToggle`, `useFormMessages`, `useUiMessages`, and the left menu. Each module's own `resolveUiLocale()` with no

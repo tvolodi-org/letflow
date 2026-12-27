@@ -15,7 +15,7 @@
  *
  *  The component has no text of its own: the caller hands it the words of the catalogues it owns. */
 import { useEffect, useRef, type RefObject } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { PortalMenu } from '@/components/ui/PortalMenu'
 import { UI_LOCALE_LABELS, UI_LOCALES, type UiLocale } from '@/i18n/uiLocaleStore'
@@ -78,6 +78,7 @@ export function UserMenu({
   onSignOut,
 }: UserMenuProps) {
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const navigate = useNavigate()
   const shell = navMessages[locale]
   const ui = uiMessages[locale]
   const lm = layoutMessages[locale]
@@ -152,6 +153,18 @@ export function UserMenu({
     }
   }
 
+  /** The keys of a LINK item: Enter and Space open the page the item points at. A browser opens a
+   *  link with Enter only, and Space would scroll the page, so the anchor's own activation is
+   *  cancelled and the navigation runs here: the page opens with the keyboard alone. */
+  const linkKeys = (to: string) => (e: React.KeyboardEvent) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault()
+      e.stopPropagation()
+      navigate(to)
+      onClose()
+    }
+  }
+
   if (!open) return null
 
   return (
@@ -179,7 +192,7 @@ export function UserMenu({
           className="lf-lang__item lf-usermenu__item"
           data-testid="user-menu-settings"
           onClick={onClose}
-          onKeyDown={chooseKeys(onClose)}
+          onKeyDown={linkKeys('/me/settings')}
         >
           <span>{mySettingsMessages[locale].link}</span>
         </Link>
@@ -190,7 +203,7 @@ export function UserMenu({
           className="lf-lang__item lf-usermenu__item"
           data-testid="user-menu-reports"
           onClick={onClose}
-          onKeyDown={chooseKeys(onClose)}
+          onKeyDown={linkKeys('/me/problem-reports')}
         >
           <span>{myProblemReportsMessages[locale].link}</span>
         </Link>
@@ -315,12 +328,14 @@ export interface UserMenuTriggerProps {
   open: boolean
   /** Opens the menu (the element is the trigger itself) or toggles it. */
   onOpen: (el: HTMLElement | null, focus: 'first' | 'last' | null) => void
+  /** Closes the menu the trigger opened: the keys that close it while the focus is on the trigger. */
+  onClose: () => void
   /** The trigger element (a callback ref): the menu hangs under it and the focus goes back to it. */
   buttonRef: (el: HTMLButtonElement | null) => void
 }
 
 /** The trigger of the menu of the person: never an icon-only button, the name of the person is its text. */
-export function UserMenuTrigger({ variant, label, displayName, open, onOpen, buttonRef }: UserMenuTriggerProps) {
+export function UserMenuTrigger({ variant, label, displayName, open, onOpen, onClose, buttonRef }: UserMenuTriggerProps) {
   const accessibleName = `${label}: ${displayName}`
   const el = useRef<HTMLButtonElement | null>(null)
   return (
@@ -340,6 +355,21 @@ export function UserMenuTrigger({ variant, label, displayName, open, onOpen, but
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault()
           onOpen(el.current, e.key === 'ArrowDown' ? 'first' : 'last')
+          return
+        }
+        // The menu was opened with a click, so the focus is still on the trigger: the keys that close
+        // the menu are answered here too (the menu itself is drawn in the portal, so it never sees the
+        // keys of the trigger). Escape leaves the focus where it is, on the trigger.
+        if (!open) return
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          onClose()
+          return
+        }
+        if (e.key === 'Tab') {
+          e.stopPropagation()
+          onClose()
         }
       }}
     >

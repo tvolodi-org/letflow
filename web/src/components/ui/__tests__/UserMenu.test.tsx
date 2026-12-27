@@ -4,13 +4,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { createRef } from 'react'
 import { ACCESS_FIXTURES } from '@/auth/access/fixtures'
 import { UserMenu, UserMenuTrigger, userMenuInitials } from '@/components/layout/UserMenu'
 
 expect.extend(jestDomMatchers)
 afterEach(() => cleanup())
+
+/** The path of the router: the page a link item of the menu opens. */
+function LocationReadout() {
+  const location = useLocation()
+  return <span data-testid="location">{location.pathname}</span>
+}
 
 function setup(over: { roles?: string[]; organisation?: string | null; locale?: 'en' | 'ru' | 'kk' } = {}) {
   const anchor = createRef<HTMLButtonElement>()
@@ -31,7 +37,8 @@ function setup(over: { roles?: string[]; organisation?: string | null; locale?: 
       <button ref={anchor} data-testid="anchor">
         trigger
       </button>
-      <UserMenuTrigger variant="bar" label="Account menu" displayName="Test User" open={false} onOpen={() => {}} buttonRef={buttonRef} />
+      <LocationReadout />
+      <UserMenuTrigger variant="bar" label="Account menu" displayName="Test User" open={false} onOpen={() => {}} onClose={() => {}} buttonRef={buttonRef} />
       <UserMenu
         open
         anchor={anchor}
@@ -155,6 +162,21 @@ describe('REQ-957 the menu of the person', () => {
     signOut.focus()
     fireEvent.keyDown(signOut, { key: ' ' })
     expect(pick.signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('Enter and Space on a link item open the page the item points at', () => {
+    const { pick } = setup()
+    const settings = screen.getByTestId('user-menu-settings')
+    settings.focus()
+    fireEvent.keyDown(settings, { key: 'Enter' })
+    // The page the item points at is open, not only the menu that is closed.
+    expect(screen.getByTestId('location')).toHaveTextContent('/me/settings')
+    expect(pick.close).toHaveBeenCalled()
+    const reports = screen.getByTestId('user-menu-reports')
+    reports.focus()
+    fireEvent.keyDown(reports, { key: ' ' })
+    expect(screen.getByTestId('location')).toHaveTextContent('/me/problem-reports')
+    expect(pick.close).toHaveBeenCalledTimes(2)
   })
 
   it('Escape closes the menu and gives the focus back to the trigger, Tab closes it', () => {

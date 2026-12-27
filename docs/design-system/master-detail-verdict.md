@@ -34,7 +34,8 @@ Read for this verdict (verified by reading the file on origin/main `589c2817b`, 
 - `web/src/components/ui/layout/Splitter.tsx`, `splitEngine.ts`, `ResetLayoutButton.tsx`, `layoutMessages.ts`, `isWideHost.ts`
 - `web/src/components/ui/doc/DocLayout.tsx`, `web/src/components/ui/journal/Journal.tsx`, `journalLayouts.ts`,
   `web/src/components/ui/registry/Registry.tsx`, `registryLayouts.ts`
-- `web/src/components/layout/AppShell.tsx` (global Reset layout button), `web/src/lib/layoutPrefs.ts`,
+- `web/src/components/layout/AppShell.tsx` and `web/src/components/layout/UserMenu.tsx` (the menu of the person, which
+  carries the global Reset layout), `web/src/lib/layoutPrefs.ts`,
   `lib/letflow/user_preferences.ex` (screen-id rule and the 40-screen cap)
 - the screens in the table of section 3, `web/src/router.tsx` and the module route files `web/src/modules/*/*Routes.tsx`
 - `web/src/styles/components.css` (blocks `.lf-md`, `.lf-doc`, `.lf-reg`, `.lf-jrn`, `.lf-splitter`), `web/src/styles/base.css`
@@ -57,8 +58,9 @@ Marking: **[V]** = verified by reading code (command in the appendix); **[G]** =
 
 Legend: Divider = a drag handle between list and detail; Collapse = a button that hides the list; Restore = the
 always-visible reopen control of a collapsed pane (T-1873); Reset = a way to forget the saved layout. Since T-1873
-the side nav has a global "Reset layout" button (`data-testid="reset-layout-all"`, `AppShell.tsx`) on every screen,
-so the Reset column names only extra per-screen buttons.
+the shell has a global "Reset layout" control (the button `reset-layout-all` of the side nav then, the item
+`user-menu-reset-layout` of the menu of the person since REQ-957), so the Reset column names only extra per-screen
+buttons.
 
 | # | Screen | Route | Built with | Divider | Collapse | Restore | Per-screen Reset | Phone (<= 900 px) | Keyboard |
 |---|---|---|---|---|---|---|---|---|---|
@@ -175,8 +177,8 @@ Behaviour (each line is a test in the component's test file):
    the engine's always-visible expander (T-1873), kept inside the viewport (T-1884). `ListDetail` adds no restore code
    of its own.
 4. **Saved layout:** per screen id and per user through `useLayoutPrefs` (server `ui.layout`, then the localStorage copy).
-   The global "Reset layout" in the side nav clears every screen. No per-screen Reset button is added; the existing
-   ones (documents, items) stay.
+   The global "Reset layout" of the menu of the person (REQ-957; the item `user-menu-reset-layout`) clears every screen.
+   No per-screen Reset button is added; the existing ones (documents, items) stay.
 5. **Narrow (work area <= 900 px):** no divider; the list alone, or the record alone with a back button
    (`lf-reg__backrow`, the existing `MasterDetailBackContext` / `DetailHeader` back handler, renamed
    `ListDetailBackContext`). Breakpoints come from the `lfhost` container query, not the viewport (fixes 3.3 item 1).
@@ -283,7 +285,8 @@ The guard uses the existing source-scan guard (`web/tests/guards/`), which alrea
 
 - **T-1873 (merged, `7d6acf454`):** always-visible restore control of a collapsed pane (`.lf-splitter.is-collapsed` in
   `base.css`); double-click toggles a collapsible pane; Escape on a divider resets every saved layout; the global
-  "Reset layout" button in the side nav (`store.resetAll()`, server and browser copy); the fail-safe that shows a
+  "Reset layout" (the button of the side nav then, the item `user-menu-reset-layout` of the menu of the person since
+  REQ-957; `store.resetAll()`, server and browser copy); the fail-safe that shows a
   collapsed pane open when its control is not rendered; the stale-tab ordering in `layoutStore.ts`. `ListDetail`
   inherits all of it through `useSplit`.
 - **T-1875 (merged, `cdc1b4855`):** the `.lf-doc` list card height fix (base.css grid rows) and `clampStored` (a saved
@@ -418,7 +421,8 @@ A.3 Task text relied on (from `state/team.db`, outside the product repo)
 
 - T-1873 (done): "DO: (1) a visible, ALWAYS-PRESENT control to reopen a collapsed panel ... (2) double-click on the
   splitter toggles collapse/expand, (3) Escape ... and a global 'Reset layout' entry ... clear ALL saved panel layout ...
-  (4) a collapsed panel can never persist as unrecoverable ... (7) AUDIT every other splitter".
+  (4) a collapsed panel can never persist as unrecoverable ... (7) AUDIT every other splitter". The global
+  'Reset layout' entry of that text is the item `user-menu-reset-layout` of the menu of the person since REQ-957.
 - T-1875 (done): "the document LIST CARD is laid out about 16 px tall ... Cause: the .lf-doc grid ... ONE fix for every
   .lf-doc screen ... Also handle a saved pane value like panes.row=[16.4,null]: a saved size must never make the list
   card smaller than a usable minimum (clamp)."

@@ -336,6 +336,37 @@ describe('REQ-957 the menu of the person', { timeout: 30_000 }, () => {
     expect(screen.queryByTestId('user-menu')).toBeNull()
   })
 
+  it('14b the menu opened with a click closes with Escape while the focus is on the trigger', async () => {
+    const user = userEvent.setup()
+    await renderShell()
+    const trigger = await screen.findByTestId('user-menu-trigger')
+    await user.click(trigger)
+    expect(screen.getByTestId('user-menu')).toBeInTheDocument()
+    // A click does not move the focus into the menu: the focus is still on the trigger, and the menu
+    // is drawn in the portal, so the trigger itself has to answer the keys that close it.
+    expect(trigger).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('user-menu')).toBeNull()
+    expect(trigger).toHaveFocus()
+    // Tab closes it too.
+    await user.click(trigger)
+    expect(screen.getByTestId('user-menu')).toBeInTheDocument()
+    await user.keyboard('{Tab}')
+    expect(screen.queryByTestId('user-menu')).toBeNull()
+  })
+
+  it('14c the keyboard opens the page of a link item of the menu', async () => {
+    const user = userEvent.setup()
+    await renderShell()
+    const trigger = await screen.findByTestId('user-menu-trigger')
+    trigger.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByTestId('user-menu-settings')).toHaveFocus()
+    await user.keyboard('{Enter}')
+    // The page the item points at is open, not only the menu that is closed.
+    expect(await screen.findByText('My settings page')).toBeInTheDocument()
+  })
+
   it('15 every signed-in person sees the six items, whatever the role is', async () => {
     for (const fixture of ['tenantAdmin', 'storekeeper'] as const) {
       await renderShell({ fixture })
