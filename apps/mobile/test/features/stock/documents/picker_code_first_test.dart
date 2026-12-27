@@ -47,6 +47,45 @@ void main() {
     expect(out.map((o) => o.label), ['A1', 'Only name']);
   });
 
+  test('names by ids: one query for a short list, chunks of 200', () async {
+    // The answer follows the ids the query asks for.
+    Object? answer(Object? data) {
+      final filters = (data! as Map)['filters'] as List;
+      final asked = (filters.first as Map)['value'] as List;
+      return {
+        'items': [
+          for (final id in asked) _rec(id as String, {'code': id}),
+        ],
+      };
+    }
+
+    final gateway = FakeWriteGateway()
+      ..on('POST', '/api/v1/entities/query', [answer]);
+    final out = await PickerLoader(
+      gateway,
+    ).loadByIds('catalog_item', ['a', 'b', 'c']);
+    expect(out.map((o) => o.id), ['a', 'b', 'c']);
+    final sent = gateway.callsTo('POST', '/api/v1/entities/query');
+    expect(sent, hasLength(1));
+    expect((sent.single.data! as Map)['filters'], [
+      {
+        'field': 'record_id',
+        'op': 'in',
+        'value': ['a', 'b', 'c'],
+      },
+    ]);
+
+    // More ids than one page: the ids are read in chunks of 200.
+    final many = List.generate(201, (i) => 'id$i');
+    final gateway2 = FakeWriteGateway()
+      ..on('POST', '/api/v1/entities/query', [answer]);
+    expect(
+      await PickerLoader(gateway2).loadByIds('catalog_item', many),
+      hasLength(201),
+    );
+    expect(gateway2.callsTo('POST', '/api/v1/entities/query'), hasLength(2));
+  });
+
   test('search by code finds the code match before a name match', () {
     final all = [
       const PickerOption('1', 'B7  RA12 shelf', {
