@@ -161,8 +161,8 @@ defmodule Letflow.Api.PermissionMatrixTest do
         |> Enum.sort()
 
       assert golden.permissions == expected
-      assert length(golden.roles) == 9
-      assert map_size(golden.rows) == 9 * length(expected)
+      assert length(golden.roles) == 13
+      assert map_size(golden.rows) == 13 * length(expected)
 
       assert golden.modules == %{
                "exam" => Letflow.Modules.Exam.manifest().version,
@@ -467,7 +467,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
             else: ["PLATFORM_ADMIN", "STOREKEEPER", "TENANT_ADMIN"]
 
         assert Enum.sort(allowed) == expected
-        assert length(rows) == 9
+        assert length(rows) == 13
       end
     end
 
@@ -482,7 +482,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
           for row <- rows, String.contains?(row, " true "), do: hd(String.split(row, " "))
 
         assert Enum.sort(allowed) == ["PLATFORM_ADMIN", "TENANT_ADMIN"]
-        assert length(rows) == 9
+        assert length(rows) == 13
       end
     end
   end

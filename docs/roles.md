@@ -1,9 +1,9 @@
 # Letflow role charter
 
 Decision record: `docs/migration/decisions/0046-admin-scopes-and-role-charter.md` (cite as "0046 D<n>").
-This is the current state after REQ-446..448. Nine built-in roles, in the order of
-`Letflow.Api.Authorization.roles/0` (the six existing roles, then TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER).
-The platform role set is closed: a module cannot create a role (0046 D10). A tenant may define named permission bundles from a closed list of grantable permissions (see Custom roles). STOREKEEPER (D-093) was added by a human decision, see `docs/migration/decisions/0081-storekeeper-role.md`. The four roles of the plant (MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST, MES_QA_RELEASER, shown as "operator", "shift lead", "QC analyst", "QA releaser") were opened to the closed set by the owner GO for MES phase 1 (plan row M10; PM portfolio DECISIONS D-290), see `docs/migration/decisions/0095-mes-roles.md`; they are built by REQ-936 (plan task M10) and are not in the role list yet.
+This is the current state after REQ-446..448. Thirteen built-in roles, in the order of
+`Letflow.Api.Authorization.roles/0` (the six existing roles, then TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER, MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST, MES_QA_RELEASER).
+The platform role set is closed: a module cannot create a role (0046 D10). A tenant may define named permission bundles from a closed list of grantable permissions (see Custom roles). STOREKEEPER (D-093) was added by a human decision, see `docs/migration/decisions/0081-storekeeper-role.md`. The four roles of the plant (MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST, MES_QA_RELEASER, shown as "operator", "shift lead", "QC analyst", "QA releaser") were opened to the closed set by the owner GO for MES phase 1 (plan row M10; PM portfolio DECISIONS D-290), see `docs/migration/decisions/0095-mes-roles.md`; they are built by REQ-936 (plan task M10): the four names are in the role list since part 1 (BP-MES-21), and none of them holds a core permission yet.
 
 Two scopes. Platform scope = the organisation operating Letflow. Tenant scope = one customer
 organisation, inside its own tenant only. The platform tenant is the one tenant named by server
@@ -76,8 +76,32 @@ Record history consequence (REQ-516 S2, decision 0059 D2): the history route mas
 - Does: the stock module (`StockRead`, `StockPost`, `StockReverse`, `StockCountOrder`, `StockCountRecord`, since stock 0.22.0 `StockQuickCount` and since stock 0.25.0 `StockWithdraw`: documents, counts, the quick count, the withdrawal of its own pending posting request, balances, movements, print and xlsx of stock), the scan lookup and label print of the codes module (`CodesRead`, since codes 0.7.0; the mobile count and document forms resolve every scan through it), its own tasks (tasks addressed to the user, one of its groups or one of its roles; it does not hold `TasksReadAll`, so My Tasks does not show other people's tasks; roles stage 0 S0-5, ruling T-1850), reads of reference data (`EntitiesDefinitionsRead`, `EntitiesQuery`), and the xlsx import of opening lines (`stock_opening_line`): it holds `EntitiesRecordsImport` but not `EntitiesRecordsImportAnyType`. Where the tenant's `storekeeper_grants` overlay enables them, it also reads and posts assets (`AssetsRead`, `AssetsPost`, D-097; `lib/letflow/api/authorization.ex` (`grantable/0`)). It is granted the stock atoms through the `stock` manifest `role_grants`, not through a core rule; the asset atoms are a per-tenant overlay, not a manifest grant.
 - Must not: write org, locations, codes or catalog, administer users, groups, roles, tokens, modules or settings, read audit, export records, import any other type, use `StockReconcile` (withheld, one line in the stock manifest to grant), load a balances workbook (`StockWorkbookApply`, the Excel load is an administrator function), claim or complete stock approve, post or reverse tasks (`StockApprove` is withheld, with four eyes on or off), write codes (`CodesWrite`), reverse, reconcile or approve assets, write asset cards, or create or record asset counts. `AssetsReverse`, `AssetsReconcile`, `AssetsApprove`, `AssetsCardWrite`, `AssetsCountOrder` and `AssetsCountRecord` are not overlay-grantable (`lib/letflow/api/authorization.ex` (`grantable/0`)).
 
+## MES_OPERATOR
+- Scope: tenant. Assignable to a user or a group (decision 0095).
+- Who holds it: operators on the shop floor ("operator").
+- Does: holds no core permission; its rights are the mes_core grants added by the later M10 tasks of REQ-936.
+- Must not: anything outside those grants; no administration of users, groups, roles, tokens, modules or settings.
+
+## MES_SHIFT_LEAD
+- Scope: tenant. Assignable to a user or a group (decision 0095).
+- Who holds it: shift leads ("shift lead").
+- Does: holds no core permission; its rights are the mes_core grants added by the later M10 tasks of REQ-936.
+- Must not: anything outside those grants; no administration of users, groups, roles, tokens, modules or settings.
+
+## MES_QC_ANALYST
+- Scope: tenant. Assignable to a user or a group (decision 0095).
+- Who holds it: quality control analysts ("QC analyst").
+- Does: holds no core permission; its rights are the mes_core grants added by the later M10 tasks of REQ-936.
+- Must not: anything outside those grants; no administration of users, groups, roles, tokens, modules or settings.
+
+## MES_QA_RELEASER
+- Scope: tenant. Assignable to a user or a group (decision 0095).
+- Who holds it: the person who decides the release of a lot ("QA releaser").
+- Does: holds no core permission; its rights are the mes_core grants added by the later M10 tasks of REQ-936.
+- Must not: anything outside those grants; no administration of users, groups, roles, tokens, modules or settings.
+
 ## The provisioner is a credential, not a role
-The tenant provisioner (REQ-572, decision 0072 D6, QA only) is NOT one of the nine roles and adds no role, permission or `auth_context`. It is a hash-configured credential class
+The tenant provisioner (REQ-572, decision 0072 D6, QA only) is NOT one of the thirteen roles and adds no role, permission or `auth_context`. It is a hash-configured credential class
 (`LETFLOW_PROVISIONER_CREDENTIAL_SHA256`, and a read-only class `LETFLOW_PROVISIONER_READONLY_CREDENTIAL_SHA256`) accepted only by the `/admin/v1` routes, outside `/api/v1`: create, get, suspend,
 resume and expire a tenant. It cannot call any other route, read tenant data, act as an administrator or create a credential. The role count and the names above are unchanged. A PLATFORM_ADMIN outside the
 platform tenant stays refused (0046 D1). Operating the credential: `docs/runbooks/tenant-provisioner-credential.md`.
@@ -250,79 +274,79 @@ cells for PromotionsRead and PromotionsManage stand. The TENANT_AUDITOR `Promoti
 (0046 D6; the stored-tenant check of Q-1011 / ISS-1029 has merged, see the closure note of 0046).
 
 ```
-permission                      PLATFORM_ADMIN PROCESS_DESIGNER PROCESS_OPERATOR TASK_WORKER AGENT_RUNNER CANDIDATE TENANT_ADMIN TENANT_AUDITOR STOREKEEPER scope
-DefinitionsWrite                yes            yes              no               no          no           no        yes          no             no            tenant
-DefinitionsRead                 yes            yes              yes              yes         no           no        yes          yes            no            tenant
-InstancesStart                  yes            yes              yes              no          no           no        yes          no             no            tenant
-InstancesCancel                 yes            no               yes              no          no           no        yes          no             no            tenant
-InstancesRead                   yes            yes              yes              yes         no           no        yes          yes            no            tenant
-TasksRead                       yes            yes              yes              yes         no           no        yes          yes            yes            tenant
-TasksComplete                   yes            no               yes              yes         no           no        yes          no             yes            tenant
-TasksAssign                     yes            no               yes              no          no           no        yes          no             no            tenant
-UsersGroupsRolesManage          yes            no               no               no          no           no        yes          no             no            tenant
-TokensManage                    yes            no               no               no          no           no        yes          no             no            tenant
-AuditRead                       yes            no               yes              no          no           no        yes          yes            no            tenant
-DlqOperate                      yes            no               yes              no          no           no        yes          no             no            tenant
-MetricsRead                     yes            no               yes              no          no           no        yes          yes            no            tenant
-WebhooksManage                  yes            no               yes              no          no           no        yes          no             no            tenant
-TenantsManage                   yes            no               no               no          no           no        no           no             no            platform
-RolesManage                     yes            yes              no               no          no           no        yes          no             no            tenant
-AttachmentsManage               yes            no               yes              no          no           no        yes          no             no            tenant
-AttachmentsRead                 yes            yes              yes              yes         no           no        yes          yes            no            tenant
-InstancesAdvanceTimer           yes            no               yes              no          no           no        yes          no             no            tenant
-EntitiesDefinitionsRead         yes            yes              yes              yes         no           no        yes          yes            yes            tenant
-EntitiesDefinitionsWrite        yes            yes              no               no          no           no        yes          no             no            tenant
-EntitiesRecordsWrite            yes            no               yes              no          no           no        yes          no             no            tenant
-EntitiesQuery                   yes            yes              yes              yes         no           no        yes          yes            yes            tenant
-EntitiesAggregate               yes            yes              yes              yes         no           no        yes          yes            no            tenant
-EntitiesRecordsExport           yes            no               no               no          no           no        yes          no             no            tenant
-EntitiesRecordsExportUnredacted yes            no               no               no          no           no        yes          no             no            tenant
-EntitiesRecordsImport           yes            no               no               no          no           no        yes          no             yes            tenant
-EntitiesRecordsImportAnyType    yes            no               no               no          no           no        yes          no             no             tenant
-TasksWorkInScope                no             no               no               yes         no           no        no           no             no             tenant
-TenantSecurityManage            no             no               no               no          no           no        yes          no             no             tenant
-TasksReassignRouted             no             no               no               no          no           no        yes          no             no             tenant
-TasksReadAll                    yes            yes              yes              no          no           no        yes          yes            no             tenant
-EntitiesAttachmentsManage       yes            no               yes              no          no           no        yes          no             no            tenant
-EntitiesAttachmentsRead         yes            yes              yes              yes         no           no        yes          yes            no            tenant
-PublicReadHandlesIssue          yes            no               no               no          no           no        yes          no             no            tenant
-HelpRead                        yes            yes              yes              yes         yes          no        yes          yes            yes            tenant
-MembershipsRead                 yes            yes              yes              yes         yes          no        yes          yes            yes            tenant
-ModulesManage                   yes            no               no               no          no           no        yes          no             no            tenant
-MyModulesRead                   yes            yes              yes              yes         yes          yes       yes          yes            yes            tenant
-MyAccessRead                    yes            yes              yes              yes         yes          yes       yes          yes            yes            tenant
-MyPreferencesSet                yes            yes              yes              yes         yes          yes       yes          yes            yes            tenant
-EntitiesRestrictionsManage      yes            no               no               no          no           no        yes          no             no            tenant
-PromotionsRead                  yes            no               no               no          no           no        yes          yes            no            tenant
-PromotionsManage                yes            no               no               no          no           no        yes          no             no            tenant
-DefinitionsRollback             yes            no               no               no          no           no        yes          no             no            tenant
-TenantSettingsManage            yes            no               no               no          no           no        yes          no             no            tenant
-PlatformServicesManage          yes            no               no               no          no           no        no           no             no            platform
-ModuleRolloutsManage            yes            no               no               no          no           no        no           no             no            platform
-ProblemReportsManage             yes            no               no               no          no           no        no           no             no            platform
-AttachmentLinksIssue            yes            yes              yes              yes         no           no        yes          no             no            tenant
-ScriptsWrite                    yes            yes              no               no          no           no        yes          no             no            tenant
-ScriptsPublish                  yes            no               no               no          no           no        yes          no             no            tenant
-DocumentHold                    yes            no               no               no          no           no        yes          no             no            tenant
-DocumentsRetentionManage        yes            no               no               no          no           no        yes          no             no            tenant
-IntegrationMappingsManage       yes            no               no               no          no           no        yes          no             no            tenant
-LabelsManage                    yes            no               no               no          no           no        yes          no             no            tenant
-DataExport                      yes            no               no               no          no           no        yes          no             no            tenant
-CurrenciesManage                yes            no               no               no          no           no        yes          no             no            tenant
-ApprovalRulesManage            no             no               no               no          no           no        yes          no             no             tenant
-ApprovalRoutesManage            no             no               no               no          no           no        yes          no             no             tenant
-TimeCodesManage                 no             no               no               no          no           no        yes          no             no             tenant
-ProcessBindingsManage           no             no               no               no          no           no        yes          no             no             tenant
-LedgerSettingsManage            no             no               no               no          no           no        yes          no             no             tenant
-EntitiesViewsManage            yes            no               no               no          no           no        yes          no             no            tenant
-NotificationTemplatesManage     yes            no               no               no          no           no        yes          no             no            tenant
-NumberSequencesManage           yes            no               no               no          no           no        yes          no             no            tenant
-ScheduledJobsManage             yes            no               no               no          no           no        yes          no             no            tenant
-DocumentPrintTemplatesManage      yes            no               no               no          no           no        yes          no             no            tenant
-OfficialFormTemplatesManage      yes            no               no               no          no           no        yes          no             no            tenant
-PhotosAdd                        yes            no               no               no          no           no        yes          no             no            tenant
-PhotosDelete                     yes            no               no               no          no           no        yes          no             no            tenant
-SolutionOverridesManage          yes            no               no               no          no           no        yes          no             no            tenant
-EntitiesExtensionsManage         yes            no               no               no          no           no        yes          no             no            tenant
-OutboundDestinationsManage      yes            no               no               no          no           no        yes          no             no            tenant
+permission                      PLATFORM_ADMIN PROCESS_DESIGNER PROCESS_OPERATOR TASK_WORKER AGENT_RUNNER CANDIDATE TENANT_ADMIN TENANT_AUDITOR STOREKEEPER MES_OPERATOR MES_SHIFT_LEAD MES_QC_ANALYST MES_QA_RELEASER scope
+DefinitionsWrite                yes            yes              no               no          no           no        yes          no             no  no  no  no  no  tenant
+DefinitionsRead                 yes            yes              yes              yes         no           no        yes          yes            no  no  no  no  no  tenant
+InstancesStart                  yes            yes              yes              no          no           no        yes          no             no  no  no  no  no  tenant
+InstancesCancel                 yes            no               yes              no          no           no        yes          no             no  no  no  no  no  tenant
+InstancesRead                   yes            yes              yes              yes         no           no        yes          yes            no  no  no  no  no  tenant
+TasksRead                       yes            yes              yes              yes         no           no        yes          yes            yes  no  no  no  no  tenant
+TasksComplete                   yes            no               yes              yes         no           no        yes          no             yes  no  no  no  no  tenant
+TasksAssign                     yes            no               yes              no          no           no        yes          no             no  no  no  no  no  tenant
+UsersGroupsRolesManage          yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+TokensManage                    yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+AuditRead                       yes            no               yes              no          no           no        yes          yes            no  no  no  no  no  tenant
+DlqOperate                      yes            no               yes              no          no           no        yes          no             no  no  no  no  no  tenant
+MetricsRead                     yes            no               yes              no          no           no        yes          yes            no  no  no  no  no  tenant
+WebhooksManage                  yes            no               yes              no          no           no        yes          no             no  no  no  no  no  tenant
+TenantsManage                   yes            no               no               no          no           no        no           no             no  no  no  no  no  platform
+RolesManage                     yes            yes              no               no          no           no        yes          no             no  no  no  no  no  tenant
+AttachmentsManage               yes            no               yes              no          no           no        yes          no             no  no  no  no  no  tenant
+AttachmentsRead                 yes            yes              yes              yes         no           no        yes          yes            no  no  no  no  no  tenant
+InstancesAdvanceTimer           yes            no               yes              no          no           no        yes          no             no  no  no  no  no  tenant
+EntitiesDefinitionsRead         yes            yes              yes              yes         no           no        yes          yes            yes  no  no  no  no  tenant
+EntitiesDefinitionsWrite        yes            yes              no               no          no           no        yes          no             no  no  no  no  no  tenant
+EntitiesRecordsWrite            yes            no               yes              no          no           no        yes          no             no  no  no  no  no  tenant
+EntitiesQuery                   yes            yes              yes              yes         no           no        yes          yes            yes  no  no  no  no  tenant
+EntitiesAggregate               yes            yes              yes              yes         no           no        yes          yes            no  no  no  no  no  tenant
+EntitiesRecordsExport           yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+EntitiesRecordsExportUnredacted yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+EntitiesRecordsImport           yes            no               no               no          no           no        yes          no             yes  no  no  no  no  tenant
+EntitiesRecordsImportAnyType    yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+TasksWorkInScope                no             no               no               yes         no           no        no           no             no  no  no  no  no  tenant
+TenantSecurityManage            no             no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+TasksReassignRouted             no             no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+TasksReadAll                    yes            yes              yes              no          no           no        yes          yes            no  no  no  no  no  tenant
+EntitiesAttachmentsManage       yes            no               yes              no          no           no        yes          no             no  no  no  no  no  tenant
+EntitiesAttachmentsRead         yes            yes              yes              yes         no           no        yes          yes            no  no  no  no  no  tenant
+PublicReadHandlesIssue          yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+HelpRead                        yes            yes              yes              yes         yes          no        yes          yes            yes  no  no  no  no  tenant
+MembershipsRead                 yes            yes              yes              yes         yes          no        yes          yes            yes  no  no  no  no  tenant
+ModulesManage                   yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+MyModulesRead                   yes            yes              yes              yes         yes          yes       yes          yes            yes  yes yes yes yes tenant
+MyAccessRead                    yes            yes              yes              yes         yes          yes       yes          yes            yes  yes yes yes yes tenant
+MyPreferencesSet                yes            yes              yes              yes         yes          yes       yes          yes            yes  yes yes yes yes tenant
+EntitiesRestrictionsManage      yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+PromotionsRead                  yes            no               no               no          no           no        yes          yes            no  no  no  no  no  tenant
+PromotionsManage                yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+DefinitionsRollback             yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+TenantSettingsManage            yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+PlatformServicesManage          yes            no               no               no          no           no        no           no             no  no  no  no  no  platform
+ModuleRolloutsManage            yes            no               no               no          no           no        no           no             no  no  no  no  no  platform
+ProblemReportsManage             yes            no               no               no          no           no        no           no             no  no  no  no  no  platform
+AttachmentLinksIssue            yes            yes              yes              yes         no           no        yes          no             no  no  no  no  no  tenant
+ScriptsWrite                    yes            yes              no               no          no           no        yes          no             no  no  no  no  no  tenant
+ScriptsPublish                  yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+DocumentHold                    yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+DocumentsRetentionManage        yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+IntegrationMappingsManage       yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+LabelsManage                    yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+DataExport                      yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+CurrenciesManage                yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+ApprovalRulesManage            no             no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+ApprovalRoutesManage            no             no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+TimeCodesManage                 no             no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+ProcessBindingsManage           no             no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+LedgerSettingsManage            no             no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+EntitiesViewsManage            yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+NotificationTemplatesManage     yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+NumberSequencesManage           yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+ScheduledJobsManage             yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+DocumentPrintTemplatesManage      yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+OfficialFormTemplatesManage      yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+PhotosAdd                        yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+PhotosDelete                     yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+SolutionOverridesManage          yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+EntitiesExtensionsManage         yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
+OutboundDestinationsManage      yes            no               no               no          no           no        yes          no             no  no  no  no  no  tenant
 ```
