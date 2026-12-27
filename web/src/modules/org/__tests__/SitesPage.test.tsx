@@ -165,3 +165,18 @@ describe('W2 writes', () => {
     expect(writeCalls(clientMock)[2].path).toBe('/api/v1/modules/org/sites/s-1/retire')
   })
 })
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields and names no optional field', async () => {
+    fakeServer(clientMock, { org_site: [], org_legal_entity: [COMPANY] })
+    renderOrg('/admin/org/sites')
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const form = screen.getByRole('form')
+    // the server refuses a site without a code, a name and a legal company
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Legal company/)).toHaveAttribute('aria-required', 'true')
+    // the form holds three required fields and no optional one, so no field says it
+    expect(within(form).queryByText('optional')).toBeNull()
+  })
+})

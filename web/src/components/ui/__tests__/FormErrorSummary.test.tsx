@@ -3,9 +3,10 @@
  *  moving the focus to the control of its own field. */
 import { afterEach, describe, expect, it } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { FormErrorSummary } from '../FormErrorSummary'
+import { formMessages, useSummaryTitle } from '../formMessages'
 
 expect.extend(jestDomMatchers)
 afterEach(cleanup)
@@ -42,5 +43,18 @@ describe('FormErrorSummary', () => {
   it('draws nothing when no field is wrong', () => {
     render(<Summary errors={[]} />)
     expect(screen.queryByTestId('form-error-summary')).toBeNull()
+  })
+
+  it('the title of the summary holds the count in the three languages (one shape)', () => {
+    // the count stands in the title of every language, so the three titles have one shape
+    for (const locale of ['en', 'ru', 'kk'] as const) {
+      expect(formMessages[locale].summaryTitle).toContain('{n}')
+    }
+    const { result } = renderHook(() => useSummaryTitle(3, 'ru'))
+    expect(result.current).toBe('Исправьте 3 полей, чтобы сохранить')
+    const en = renderHook(() => useSummaryTitle(3, 'en'))
+    expect(en.result.current).toBe('Fix 3 fields to save')
+    const kk = renderHook(() => useSummaryTitle(3, 'kk'))
+    expect(kk.result.current).toContain('3')
   })
 })

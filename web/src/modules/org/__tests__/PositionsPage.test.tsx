@@ -237,3 +237,18 @@ describe('E1 E3 refusals', () => {
     await waitFor(() => expect(queryBodies(clientMock, 'org_position').length).toBeGreaterThan(before))
   })
 })
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields and names no optional field', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withBothAtoms)
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const form = screen.getByRole('form')
+    // the server refuses a position without a code, a name and an org unit
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Org unit/)).toHaveAttribute('aria-required', 'true')
+    // the form holds three required fields and no optional one, so no field says it
+    expect(within(form).queryByText('optional')).toBeNull()
+  })
+})
