@@ -36,9 +36,6 @@ export function isActive(record: EntityRecord): boolean {
   return record.field_values['active'] !== false
 }
 
-/** The name of an org unit (its name, its code when it has no name). The one rule for a unit's label on a screen. */
-export const unitName = (unit: EntityRecord) => textOf(unit, 'name') || textOf(unit, 'code')
-
 export interface Form {
   inventory_number: string
   name: string

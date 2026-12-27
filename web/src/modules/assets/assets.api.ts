@@ -2,7 +2,6 @@
  *  in the body and exactly the keys the route accepts; no call sends a tenant identifier. */
 import { client } from '@/api/client'
 import { entitiesApi } from '@/api/entities'
-import { ORG_UNIT } from './assetsModel'
 import type { CardPhoto, CardPhotoList } from './cardPhotosModel'
 import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
 
@@ -74,18 +73,6 @@ export async function fetchCardsPage(
     ...(cursor ? { cursor } : {}),
   })
   return { items: res.items, next_cursor: res.next_cursor ?? null }
-}
-
-/** The org units of the ids of one page of cards: one queryRecords with `record_id in ids` (the per-page read of
- *  the card list's org unit names, REQ-755 criterion 2). No active filter: a card of a retired unit still shows
- *  the unit's name. */
-export async function fetchOrgUnits(ids: string[]): Promise<EntityRecord[]> {
-  if (ids.length === 0) return []
-  const res = await entitiesApi.queryRecords(ORG_UNIT, {
-    filters: [{ field: 'record_id', op: 'in', value: ids }],
-    page_size: ids.length,
-  })
-  return res.items
 }
 
 /** The server's `contains` is a SQL ilike without escaping: escape the wildcard characters so `%` and `_` search

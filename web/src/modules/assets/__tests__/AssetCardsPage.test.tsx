@@ -129,6 +129,23 @@ describe('P1 row facts (REQ-755 criterion 2)', () => {
     })
   })
 
+  it('reads the org unit names once per page: the loaded second page brings its own query', async () => {
+    // 101 cards: the first page (100 rows) points at u-1, the second one at u-2
+    const many = Array.from({ length: 101 }, (_, i) =>
+      card(`c-${i}`, `FA-${i}`, { org_unit_id: i < 100 ? 'u-1' : 'u-2' }),
+    )
+    fakeServer(clientMock, { assets_card: many, org_unit: DATA.org_unit })
+    renderAssets(PATH)
+    await screen.findByText('FA-0')
+    fireEvent.click(await screen.findByTestId('asset-load-more'))
+    await screen.findByText('FA-100')
+    const clauses = (b: Record<string, unknown>) => b['filters'] as { field: string; op: string; value?: unknown }[]
+    const perPage = queryBodies(clientMock, 'org_unit')
+      .filter((b) => clauses(b).some((f) => f.field === 'record_id' && f.op === 'in'))
+      .map((b) => clauses(b).find((f) => f.field === 'record_id')?.value)
+    expect(perPage).toEqual([['u-1'], ['u-2']])
+  })
+
   it('shows the dash, never the id, for a card whose org unit cannot be read', async () => {
     fakeServer(clientMock, { assets_card: [card('c-9', 'FA-9', { org_unit_id: 'u-gone' })], org_unit: DATA.org_unit })
     renderAssets(PATH)
