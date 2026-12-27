@@ -58,12 +58,14 @@ const POSTED_ROW = { id: 'r2', kind: 'receipt', state: 'posted', number: 'RCP-00
 type Clause = { field: string; op: string; value?: unknown }
 
 /** The server of the form: the list of the receipts (the issued and the posted ones), the receipt itself, the
- *  names of the masters and the one call of the save. */
-function fakeServer(opts: { receipts?: boolean; save?: () => Promise<unknown> } = {}) {
+ *  names of the masters and the one call of the save. `overlap`: both answers of the list carry the same
+ *  receipt (the client joins them). */
+function fakeServer(opts: { receipts?: boolean; save?: () => Promise<unknown>; overlap?: boolean } = {}) {
   clientMock.get.mockImplementation(async (path: string, params?: Record<string, string>) => {
     if (path === DOCS) {
       if (opts.receipts === false) return { next_cursor: null, rows: [] }
       const state = params?.['state']
+      if (opts.overlap) return { next_cursor: null, rows: [ISSUED_ROW] }
       return { next_cursor: null, rows: state === 'issued' ? [ISSUED_ROW] : state === 'posted' ? [POSTED_ROW] : [] }
     }
     if (path === `${DOCS}/r1`) return RECEIPT
@@ -147,6 +149,14 @@ describe('REQ-949 the picker of the receipt', () => {
     expect(labels).toContain('RCP-000042')
     expect(labels).toContain('RCP-000041')
     expect(labels.join(' ')).not.toContain('r1')
+  })
+
+  it('a receipt that both answers of the list carry is offered once', async () => {
+    fakeServer({ overlap: true })
+    renderStock(FORM, withInspect)
+    const picker = await screen.findByLabelText(stockMessages.en['stock.doc.inspection.receipt'])
+    const labels = within(picker).getAllByRole('option').map((o) => o.textContent)
+    expect(labels.filter((l) => l === 'RCP-000042')).toHaveLength(1)
   })
 
   it('an empty list says what is missing and links to the stock documents list', async () => {

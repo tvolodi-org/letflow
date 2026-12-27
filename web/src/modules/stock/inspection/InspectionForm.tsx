@@ -84,10 +84,16 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
           : 'success'
   const itemIds = useMemo(() => (receipt.data?.lines ?? []).map((l) => l.catalog_item_id), [receipt.data])
   const name = useNames([{ catalog_item: itemIds }])
-  const receiptOptions = useMemo(
-    () => (receipts.data?.rows ?? []).map((r) => ({ value: r.id, label: r.number ?? '' })),
-    [receipts.data],
-  )
+  /** The receipts the picker offers, every one of them once and by its number. The client asks the list of the
+   *  issued receipts and of the posted ones and joins the two answers, so a receipt that both of them carry is
+   *  offered once. */
+  const receiptOptions = useMemo(() => {
+    const byId = new Map<string, { value: string; label: string }>()
+    for (const r of receipts.data?.rows ?? []) {
+      if (!byId.has(r.id)) byId.set(r.id, { value: r.id, label: r.number ?? '' })
+    }
+    return [...byId.values()]
+  }, [receipts.data])
 
   const patch = (p: Partial<InspectionFormState>) => setForm((f) => ({ ...f, ...p }))
   /** Another receipt means other lines: the damaged quantities of the previous one do not carry over. */
