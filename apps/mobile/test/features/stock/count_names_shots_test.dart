@@ -14,11 +14,13 @@ import 'package:letflow/api/api_error.dart';
 import 'package:letflow/features/codes/codes.dart';
 import 'package:letflow/features/stock/count_detail_screen.dart';
 import 'package:letflow/features/stock/stock_providers.dart';
+import 'package:letflow/features/stock/voice/voice_source.dart';
 import 'package:letflow/i18n/ui_locale.dart';
 
 import '../../support/fake_put_capable_http_gateway.dart';
 import '../../support/load_test_catalogue.dart';
 import '../codes/fakes.dart';
+import 'fakes_voice.dart';
 
 final _key = GlobalKey();
 
@@ -105,6 +107,9 @@ Widget _app(FakePutCapableHttpGateway g, Widget home, bool dark) =>
         overrides: [
           scanSourceProvider.overrideWithValue(() => source),
           stockGatewayProvider.overrideWithValue(g),
+          // The count screen shows the voice panel: without a fake recorder
+          // the native plugin is called and the test dies of it.
+          voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
         ],
         child: MaterialApp(
           theme: ThemeData(
