@@ -51,7 +51,8 @@ defmodule Letflow.Modules.MesCore.MesRoleMatrixTest do
       :MesTraceRead,
       :MesBatchReportRead,
       :MesDeviationRead,
-      :MesDeviationManage
+      :MesDeviationManage,
+      :MesCertificateRead
     ],
     MES_QC_ANALYST: [
       :MesQcRead,
@@ -67,7 +68,8 @@ defmodule Letflow.Modules.MesCore.MesRoleMatrixTest do
       :MesTraceRead,
       :MesBatchReportRead,
       :MesDeviationRead,
-      :MesDeviationManage
+      :MesDeviationManage,
+      :MesCertificateRead
     ]
   }
   @mes Map.keys(@matrix)
@@ -77,9 +79,9 @@ defmodule Letflow.Modules.MesCore.MesRoleMatrixTest do
 
   # -- the manifest ----------------------------------------------------------------------------
 
-  test "AC2 the matrix: each of the four roles x each of the eleven permissions" do
+  test "AC2 the matrix: each of the four roles x each of the twelve permissions" do
     permissions = MesCore.manifest().permissions
-    assert length(permissions) == 11
+    assert length(permissions) == 12
 
     for role <- @mes, permission <- permissions do
       assert Authorization.role_allows?(role, permission) == permission in @matrix[role],
@@ -103,12 +105,13 @@ defmodule Letflow.Modules.MesCore.MesRoleMatrixTest do
     end
 
     pairs = for {r, ps} <- m.role_grants, p <- ps, do: {r, p}
-    signed = for {r, p, v, "D-290"} <- m.grants_widening, v == m.version, do: {r, p}
+    # M10 signed its pairs at 0.18.0, M11 (REQ-937) the two certificate pairs at 0.19.0.
+    signed = for {r, p, _v, "D-290"} <- m.grants_widening, do: {r, p}
     assert Enum.sort(signed) == Enum.sort(pairs)
     assert Catalog.validate(m) == :ok
   end
 
-  test "AC5 the administrators hold all eleven; the golden allows exactly the matrix and the two admins" do
+  test "AC5 the administrators hold all twelve; the golden allows exactly the matrix and the two admins" do
     permissions = MesCore.manifest().permissions
 
     for role <- @admins, permission <- permissions do

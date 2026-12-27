@@ -148,11 +148,11 @@
     "id": "BP-MES-04",
     "area": "mes",
     "title": "Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet",
-    "description": "Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. mes_core has no screens, roles, uploads, webhooks or approval steps yet, so those negatives are PLANNED: each becomes a real process when its plan task (docs/design/mes/13-phase1-plan.md) adds the thing it tests. The negatives of the routes that exist are automated as router tests, listed next. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12. REQ-929 (MES M4b): the consume, produce and batch movement routes now exist; their negatives (crafted cause, sign, batch reference, org unit, mark, quality status; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/batch_movements_routes_test.exs, see BP-MES-14. REQ-931 part 1 (MES M6): the QC sample and result routes now exist; their negatives (crafted status, sample number, drawer, in_limits; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/qc_routes_test.exs, see BP-MES-16. REQ-932 (MES M7): the two lot trace routes now exist; their negatives (query parameters ignored, cross-company and unknown lot 404 with one body, an API token refused by the ledger authorization with the same 404 (the stock read needs a sign-in principal), permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/trace_routes_test.exs and trace_test.exs, see BP-MES-17. REQ-933 (MES M8): the batch report route now exists; its negatives (query parameters ignored, cross-company and unknown batch 404 with one body, permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/batch_report_routes_test.exs, see BP-MES-18. REQ-935 part 2 (MES M9b): the deviation raise and read routes now exist; their negatives (crafted deviation_no, status, raised_by, raised_at; cross-company 404; permission matrix; no credential; unknown host) are router tests in test/letflow/modules/mes_core/deviation_routes_test.exs, see BP-MES-20. REQ-935 part 3 (MES M9c): the sign and close routes now exist; their negatives (crafted signer_id, signed_at, deviation_id, status; free-text meaning; the same signer twice; closed deviation; close without a signature; cross-company 404; permission matrix; no credential; unknown host) are router tests in test/letflow/modules/mes_core/deviation_sign_routes_test.exs, see BP-MES-20.",
+    "description": "Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. mes_core has no screens, roles, uploads, webhooks or approval steps yet, so those negatives are PLANNED: each becomes a real process when its plan task (docs/design/mes/13-phase1-plan.md) adds the thing it tests. The negatives of the routes that exist are automated as router tests, listed next. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12. REQ-929 (MES M4b): the consume, produce and batch movement routes now exist; their negatives (crafted cause, sign, batch reference, org unit, mark, quality status; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/batch_movements_routes_test.exs, see BP-MES-14. REQ-931 part 1 (MES M6): the QC sample and result routes now exist; their negatives (crafted status, sample number, drawer, in_limits; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/qc_routes_test.exs, see BP-MES-16. REQ-932 (MES M7): the two lot trace routes now exist; their negatives (query parameters ignored, cross-company and unknown lot 404 with one body, an API token refused by the ledger authorization with the same 404 (the stock read needs a sign-in principal), permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/trace_routes_test.exs and trace_test.exs, see BP-MES-17. REQ-933 (MES M8): the batch report route now exists; its negatives (query parameters ignored, cross-company and unknown batch 404 with one body, permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/batch_report_routes_test.exs, see BP-MES-18. REQ-935 part 2 (MES M9b): the deviation raise and read routes now exist; their negatives (crafted deviation_no, status, raised_by, raised_at; cross-company 404; permission matrix; no credential; unknown host) are router tests in test/letflow/modules/mes_core/deviation_routes_test.exs, see BP-MES-20. REQ-935 part 3 (MES M9c): the sign and close routes now exist; their negatives (crafted signer_id, signed_at, deviation_id, status; free-text meaning; the same signer twice; closed deviation; close without a signature; cross-company 404; permission matrix; no credential; unknown host) are router tests in test/letflow/modules/mes_core/deviation_sign_routes_test.exs, see BP-MES-20. REQ-937 part 2 (MES M11): the certificate route now exists; its negatives (query parameters ignored, cross-company, unknown, other-type and malformed lot 404 with one body, permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/certificate_routes_test.exs, see BP-MES-22.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesQcRead, MesQcManage, MesDeviationRead, MesDeviationManage (the plant roles hold their own subset, BP-MES-21)"
+        "permission": "MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesQcRead, MesQcManage, MesDeviationRead, MesDeviationManage, MesCertificateRead (the plant roles hold their own subset, BP-MES-21)"
       }
     ],
     "preconditions": [
@@ -403,7 +403,7 @@
     "scenario": null,
     "status": "partial",
     "partial_reason": "Not scripted: the report has a read route (BP-MES-18) and a print route (BP-MES-19) but no screen and no stock lines; covered by test/letflow/modules/mes_core/batch_report_test.exs, batch_report_routes_test.exs and batch_report_print_routes_test.exs.",
-    "gap": "OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1) and (2) of the earlier gap (print layout, print route) are closed; parts (3) and (4) remain open, as listed above."
+    "gap": "OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1) and (2) of the earlier gap (print layout, print route) are closed; parts (3) and (4) remain open, as listed above. The printed certificate of quality of a lot (BP-MES-22 has the read route only) is a later slice."
   },
   {
     "id": "BP-MES-09",
@@ -1435,7 +1435,7 @@
       },
       {
         "role": "MES_SHIFT_LEAD",
-        "permission": "MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesQcRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, StockRead"
+        "permission": "MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesQcRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, MesCertificateRead, StockRead"
       },
       {
         "role": "MES_QC_ANALYST",
@@ -1443,7 +1443,7 @@
       },
       {
         "role": "MES_QA_RELEASER",
-        "permission": "MesQcRead, MesQcManage, MesWorkOrderRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, StockRead, CatalogLotQuality"
+        "permission": "MesQcRead, MesQcManage, MesWorkOrderRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, MesCertificateRead, StockRead, CatalogLotQuality"
       }
     ],
     "preconditions": [
@@ -1522,6 +1522,65 @@
       "test/letflow/modules/mes_core/mes_role_matrix_test.exs",
       "test/letflow/modules/stock/mes_role_grants_test.exs",
       "test/letflow/modules/catalog_items/mes_role_grants_test.exs"
+    ]
+  },
+  {
+    "id": "BP-MES-22",
+    "area": "mes",
+    "title": "Certificate of quality of a lot: one document over one read route (MES-M11)",
+    "description": "A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry its lot code for its item, their QC samples with result lines and decisions, the deviations of those work orders with their signatures, and the release decision (the newest decided sample). Practice: certificate of analysis, 21 CFR 211.188 and 211.192, ISO 9001 clauses 7.5 and 8.6. It reads the same rows as the batch report (BP-MES-18). Customization points: none in this slice; a printed form and its layout are a later slice. Status: implemented (REQ-937).",
+    "actors": [
+      {
+        "role": "MES_QA_RELEASER",
+        "permission": "MesCertificateRead"
+      },
+      {
+        "role": "MES_SHIFT_LEAD",
+        "permission": "MesCertificateRead"
+      }
+    ],
+    "preconditions": [
+      "mes_core 0.19.0 is installed",
+      "a lot of a catalog item exists"
+    ],
+    "tasks": [
+      {
+        "actor": "MES_QA_RELEASER",
+        "forms": [],
+        "functions": [
+          "MesCore.Certificate.read/2"
+        ],
+        "route": "GET /api/v1/modules/mes_core/lots/:lot_id/certificate",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex",
+          "lib/letflow/modules/mes_core/certificate.ex",
+          "test/letflow/modules/mes_core/certificate_routes_test.exs",
+          "test/letflow/modules/mes_core/certificate_test.exs"
+        ],
+        "result": "the certificate of one lot of the tenant: lot, batches, QC samples with result lines, deviations with signatures, release decision; an unknown or another tenant's lot is the uniform 404; an empty section means nothing was recorded, not a pass"
+      }
+    ],
+    "inputs": [
+      "lot id"
+    ],
+    "outputs": [
+      "certificate map (lot, batches, qc_samples, deviations, release)"
+    ],
+    "refusals": [
+      "unknown, malformed, other-type or another tenant's lot: uniform 404",
+      "a role without MesCertificateRead: 403"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "partial_reason": "Not scripted: no screen; covered by test/letflow/modules/mes_core/certificate_routes_test.exs and certificate_test.exs.",
+    "requirement": "REQ-937",
+    "gap": "No printable form (a later slice), no signature of the certificate, no screen; sample_no is per batch, so a lot of several batches has equal sample numbers (each sample carries its batch_no).",
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = the certificate content and the release rule; TENANT = group membership of the two roles.",
+    "code_refs": [
+      "lib/letflow/modules/mes_core/router.ex",
+      "lib/letflow/modules/mes_core/certificate.ex",
+      "test/letflow/modules/mes_core/certificate_routes_test.exs",
+      "test/letflow/modules/mes_core/certificate_test.exs"
     ]
   }
 ]

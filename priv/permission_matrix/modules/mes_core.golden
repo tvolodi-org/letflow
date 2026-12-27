@@ -1,13 +1,14 @@
 # letflow effective permission matrix
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
-# modules: mes_core@0.18.0
+# modules: mes_core@0.19.0
 # roles: 13
-# permissions: 11
-# rows: 143
+# permissions: 12
+# rows: 156
 # columns: role permission allowed owner via
 AGENT_RUNNER MesBatchPost false module:mes_core -
 AGENT_RUNNER MesBatchReportRead false module:mes_core -
+AGENT_RUNNER MesCertificateRead false module:mes_core -
 AGENT_RUNNER MesDeviationManage false module:mes_core -
 AGENT_RUNNER MesDeviationRead false module:mes_core -
 AGENT_RUNNER MesQcManage false module:mes_core -
@@ -19,6 +20,7 @@ AGENT_RUNNER MesWorkOrderManage false module:mes_core -
 AGENT_RUNNER MesWorkOrderRead false module:mes_core -
 CANDIDATE MesBatchPost false module:mes_core -
 CANDIDATE MesBatchReportRead false module:mes_core -
+CANDIDATE MesCertificateRead false module:mes_core -
 CANDIDATE MesDeviationManage false module:mes_core -
 CANDIDATE MesDeviationRead false module:mes_core -
 CANDIDATE MesQcManage false module:mes_core -
@@ -30,6 +32,7 @@ CANDIDATE MesWorkOrderManage false module:mes_core -
 CANDIDATE MesWorkOrderRead false module:mes_core -
 MES_OPERATOR MesBatchPost true module:mes_core grant
 MES_OPERATOR MesBatchReportRead false module:mes_core -
+MES_OPERATOR MesCertificateRead false module:mes_core -
 MES_OPERATOR MesDeviationManage true module:mes_core grant
 MES_OPERATOR MesDeviationRead true module:mes_core grant
 MES_OPERATOR MesQcManage false module:mes_core -
@@ -41,6 +44,7 @@ MES_OPERATOR MesWorkOrderManage true module:mes_core grant
 MES_OPERATOR MesWorkOrderRead true module:mes_core grant
 MES_QA_RELEASER MesBatchPost false module:mes_core -
 MES_QA_RELEASER MesBatchReportRead true module:mes_core grant
+MES_QA_RELEASER MesCertificateRead true module:mes_core grant
 MES_QA_RELEASER MesDeviationManage true module:mes_core grant
 MES_QA_RELEASER MesDeviationRead true module:mes_core grant
 MES_QA_RELEASER MesQcManage true module:mes_core grant
@@ -52,6 +56,7 @@ MES_QA_RELEASER MesWorkOrderManage false module:mes_core -
 MES_QA_RELEASER MesWorkOrderRead true module:mes_core grant
 MES_QC_ANALYST MesBatchPost false module:mes_core -
 MES_QC_ANALYST MesBatchReportRead true module:mes_core grant
+MES_QC_ANALYST MesCertificateRead false module:mes_core -
 MES_QC_ANALYST MesDeviationManage false module:mes_core -
 MES_QC_ANALYST MesDeviationRead true module:mes_core grant
 MES_QC_ANALYST MesQcManage true module:mes_core grant
@@ -63,6 +68,7 @@ MES_QC_ANALYST MesWorkOrderManage false module:mes_core -
 MES_QC_ANALYST MesWorkOrderRead false module:mes_core -
 MES_SHIFT_LEAD MesBatchPost false module:mes_core -
 MES_SHIFT_LEAD MesBatchReportRead true module:mes_core grant
+MES_SHIFT_LEAD MesCertificateRead true module:mes_core grant
 MES_SHIFT_LEAD MesDeviationManage true module:mes_core grant
 MES_SHIFT_LEAD MesDeviationRead true module:mes_core grant
 MES_SHIFT_LEAD MesQcManage false module:mes_core -
@@ -74,6 +80,7 @@ MES_SHIFT_LEAD MesWorkOrderManage true module:mes_core grant
 MES_SHIFT_LEAD MesWorkOrderRead true module:mes_core grant
 PLATFORM_ADMIN MesBatchPost true module:mes_core core
 PLATFORM_ADMIN MesBatchReportRead true module:mes_core core
+PLATFORM_ADMIN MesCertificateRead true module:mes_core core
 PLATFORM_ADMIN MesDeviationManage true module:mes_core core
 PLATFORM_ADMIN MesDeviationRead true module:mes_core core
 PLATFORM_ADMIN MesQcManage true module:mes_core core
@@ -85,6 +92,7 @@ PLATFORM_ADMIN MesWorkOrderManage true module:mes_core core
 PLATFORM_ADMIN MesWorkOrderRead true module:mes_core core
 PROCESS_DESIGNER MesBatchPost false module:mes_core -
 PROCESS_DESIGNER MesBatchReportRead false module:mes_core -
+PROCESS_DESIGNER MesCertificateRead false module:mes_core -
 PROCESS_DESIGNER MesDeviationManage false module:mes_core -
 PROCESS_DESIGNER MesDeviationRead false module:mes_core -
 PROCESS_DESIGNER MesQcManage false module:mes_core -
@@ -96,6 +104,7 @@ PROCESS_DESIGNER MesWorkOrderManage false module:mes_core -
 PROCESS_DESIGNER MesWorkOrderRead false module:mes_core -
 PROCESS_OPERATOR MesBatchPost false module:mes_core -
 PROCESS_OPERATOR MesBatchReportRead false module:mes_core -
+PROCESS_OPERATOR MesCertificateRead false module:mes_core -
 PROCESS_OPERATOR MesDeviationManage false module:mes_core -
 PROCESS_OPERATOR MesDeviationRead false module:mes_core -
 PROCESS_OPERATOR MesQcManage false module:mes_core -
@@ -107,6 +116,7 @@ PROCESS_OPERATOR MesWorkOrderManage false module:mes_core -
 PROCESS_OPERATOR MesWorkOrderRead false module:mes_core -
 STOREKEEPER MesBatchPost false module:mes_core -
 STOREKEEPER MesBatchReportRead false module:mes_core -
+STOREKEEPER MesCertificateRead false module:mes_core -
 STOREKEEPER MesDeviationManage false module:mes_core -
 STOREKEEPER MesDeviationRead false module:mes_core -
 STOREKEEPER MesQcManage false module:mes_core -
@@ -118,6 +128,7 @@ STOREKEEPER MesWorkOrderManage false module:mes_core -
 STOREKEEPER MesWorkOrderRead false module:mes_core -
 TASK_WORKER MesBatchPost false module:mes_core -
 TASK_WORKER MesBatchReportRead false module:mes_core -
+TASK_WORKER MesCertificateRead false module:mes_core -
 TASK_WORKER MesDeviationManage false module:mes_core -
 TASK_WORKER MesDeviationRead false module:mes_core -
 TASK_WORKER MesQcManage false module:mes_core -
@@ -129,6 +140,7 @@ TASK_WORKER MesWorkOrderManage false module:mes_core -
 TASK_WORKER MesWorkOrderRead false module:mes_core -
 TENANT_ADMIN MesBatchPost true module:mes_core core
 TENANT_ADMIN MesBatchReportRead true module:mes_core core
+TENANT_ADMIN MesCertificateRead true module:mes_core core
 TENANT_ADMIN MesDeviationManage true module:mes_core core
 TENANT_ADMIN MesDeviationRead true module:mes_core core
 TENANT_ADMIN MesQcManage true module:mes_core core
@@ -140,6 +152,7 @@ TENANT_ADMIN MesWorkOrderManage true module:mes_core core
 TENANT_ADMIN MesWorkOrderRead true module:mes_core core
 TENANT_AUDITOR MesBatchPost false module:mes_core -
 TENANT_AUDITOR MesBatchReportRead false module:mes_core -
+TENANT_AUDITOR MesCertificateRead false module:mes_core -
 TENANT_AUDITOR MesDeviationManage false module:mes_core -
 TENANT_AUDITOR MesDeviationRead false module:mes_core -
 TENANT_AUDITOR MesQcManage false module:mes_core -
@@ -151,6 +164,7 @@ TENANT_AUDITOR MesWorkOrderManage false module:mes_core -
 TENANT_AUDITOR MesWorkOrderRead false module:mes_core -
 # kind MesBatchPost=ordinary
 # kind MesBatchReportRead=ordinary
+# kind MesCertificateRead=ordinary
 # kind MesDeviationManage=ordinary
 # kind MesDeviationRead=ordinary
 # kind MesQcManage=ordinary

@@ -65,6 +65,10 @@ defmodule Letflow.Modules.MesCore do
   (D-290). The role x permission table is in `docs/roles.md`; the two administrators keep every permission.
   The stock and lot quality rights the routes also ask for are granted by `stock` and `catalog_items`.
 
+  M11 part 2 (REQ-937, version 0.19.0): `GET /lots/:lot_id/certificate`, the certificate of quality of one lot over
+  `Letflow.Modules.MesCore.Certificate.read/2`, with the permission `MesCertificateRead`, granted to MES_QA_RELEASER
+  and MES_SHIFT_LEAD (signed `grants_widening`, D-290). No write, no migration.
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -92,7 +96,8 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.18.0",
+    version: "0.19.0",
+    # 0.19.0 (REQ-937 part 2, MES M11) adds MesCertificateRead, the certificate route and its two role grants (class A: no type change).
     # 0.18.0 (REQ-936 part 5, MES M10) grants the eleven permissions to the four MES roles (D-290; class A: no type change).
     # 0.17.0 (REQ-935 part 3, MES M9c) adds the sign and close routes of a deviation, both MesDeviationManage (class A: no type change).
     # 0.16.0 (REQ-935 part 2, MES M9b) adds MesDeviationRead, MesDeviationManage and the raise and read routes of a deviation (class A: no type change).
@@ -121,7 +126,8 @@ defmodule Letflow.Modules.MesCore do
       :MesTraceRead,
       :MesBatchReportRead,
       :MesDeviationRead,
-      :MesDeviationManage
+      :MesDeviationManage,
+      :MesCertificateRead
     ],
     role_grants: %{
       MES_OPERATOR: [
@@ -141,7 +147,8 @@ defmodule Letflow.Modules.MesCore do
         :MesTraceRead,
         :MesBatchReportRead,
         :MesDeviationRead,
-        :MesDeviationManage
+        :MesDeviationManage,
+        :MesCertificateRead
       ],
       MES_QC_ANALYST: [
         :MesQcRead,
@@ -157,7 +164,8 @@ defmodule Letflow.Modules.MesCore do
         :MesTraceRead,
         :MesBatchReportRead,
         :MesDeviationRead,
-        :MesDeviationManage
+        :MesDeviationManage,
+        :MesCertificateRead
       ]
     },
     grants_widening: [
@@ -187,7 +195,9 @@ defmodule Letflow.Modules.MesCore do
       {:MES_QA_RELEASER, :MesTraceRead, "0.18.0", "D-290"},
       {:MES_QA_RELEASER, :MesBatchReportRead, "0.18.0", "D-290"},
       {:MES_QA_RELEASER, :MesDeviationRead, "0.18.0", "D-290"},
-      {:MES_QA_RELEASER, :MesDeviationManage, "0.18.0", "D-290"}
+      {:MES_QA_RELEASER, :MesDeviationManage, "0.18.0", "D-290"},
+      {:MES_SHIFT_LEAD, :MesCertificateRead, "0.19.0", "D-290"},
+      {:MES_QA_RELEASER, :MesCertificateRead, "0.19.0", "D-290"}
     ],
     required_roles: [],
     settings_schema: nil,
@@ -220,7 +230,8 @@ defmodule Letflow.Modules.MesCore do
       {"POST", "/deviations/:id/signatures", :MesDeviationManage},
       {"POST", "/deviations/:id/close", :MesDeviationManage},
       {"GET", "/deviations/:id", :MesDeviationRead},
-      {"GET", "/work-orders/:id/deviations", :MesDeviationRead}
+      {"GET", "/work-orders/:id/deviations", :MesDeviationRead},
+      {"GET", "/lots/:lot_id/certificate", :MesCertificateRead}
     ],
     manages_entity_types: [
       "mes_recipe",
