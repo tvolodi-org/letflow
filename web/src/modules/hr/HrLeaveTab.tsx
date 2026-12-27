@@ -27,6 +27,7 @@ import {
   hrLeaveApi,
   leaveRefusalId,
   leaveRefusalYear,
+  type LeaveAccrualLine,
   type LeaveApplication,
   type LeaveMovement,
 } from './hrLeave.api'
@@ -302,6 +303,9 @@ export function HrLeaveTab({
     queryFn: () => hrLeaveApi.balance(cardId),
     retry: false,
   })
+  /** A caller without the HR access is refused by the server: the tab shows the notice of the SPA. */
+  const status = (balance.error as { status?: number } | null | undefined)?.status
+  const forbidden = balance.isError && (status === 401 || status === 403)
 
   return (
     <>
@@ -319,7 +323,10 @@ export function HrLeaveTab({
         </div>
         <div className="lf-card__body">
           {!working && <p className="lf-hint" data-testid="hr-leave-not-working">{t('hr.leave.refusal.employee_not_working')}</p>}
-          <QueryStateBoundary state={balance.isLoading ? 'loading' : 'success'} onRetry={() => void balance.refetch()}>
+          <QueryStateBoundary
+            state={balance.isLoading ? 'loading' : forbidden ? 'permission-denied' : 'success'}
+            onRetry={() => void balance.refetch()}
+          >
             {balance.isError && (
               <Banner
                 tone="danger"
@@ -336,11 +343,49 @@ export function HrLeaveTab({
               <>
                 <p data-testid="hr-leave-balance">{t('hr.leave.balance.sum', { days: balance.data.balance })}</p>
                 <p className="lf-hint">{t('hr.leave.balance.hint')}</p>
+                {/* The balance of the employee is the earned days plus the recorded movements.
+                    The server computes both on the read (nothing is stored): a card with no
+                    assignment has no earned days, so no earned-days line is drawn. */}
+                <dl className="lf-dl" data-testid="hr-leave-balance-facts">
+                  <dt>{t('hr.leave.balance.recalculated')}</dt>
+                  <dd className="mono" data-testid="hr-leave-recalculated">
+                    {balance.data.recalculated_balance}
+                  </dd>
+                  {balance.data.earned !== null && (
+                    <>
+                      <dt>{t('hr.leave.balance.earned')}</dt>
+                      <dd className="mono" data-testid="hr-leave-earned">
+                        {balance.data.earned}
+                      </dd>
+                    </>
+                  )}
+                  <dt>{t('hr.leave.balance.asOf')}</dt>
+                  <dd className="mono" data-testid="hr-leave-as-of">
+                    {formatDate(balance.data.as_of, undefined, locale)}
+                  </dd>
+                </dl>
+                <h4 className="lf-card__title">{t('hr.leave.accrual.title')}</h4>
+                <DataTable
+                  data={balance.data.accrual}
+                  getRowId={(row: LeaveAccrualLine) => row.date}
+                  emptyMessage={t('hr.leave.accrual.empty')}
+                  tableProps={{ 'data-testid': 'hr-leave-accrual' }}
+                  columns={[
+                    {
+                      key: 'date',
+                      label: t('hr.leave.accrual.date'),
+                      mono: true,
+                      render: (row: LeaveAccrualLine) => formatDate(row.date, undefined, locale),
+                    },
+                    { key: 'days', label: t('hr.leave.accrual.days'), mono: true, render: (row: LeaveAccrualLine) => row.days },
+                  ]}
+                />
                 <DataTable
                   data={balance.data.movements}
                   getRowId={(row: LeaveMovement) => row.id}
                   emptyMessage={t('hr.leave.movements.empty.title')}
                   emptyText={t('hr.leave.movements.empty.text')}
+                  tableProps={{ 'data-testid': 'hr-leave-movements' }}
                   columns={[
                     { key: 'date', label: t('hr.leave.movements.date'), mono: true, render: (row: LeaveMovement) => formatDate(row.date, undefined, locale) },
                     { key: 'kind', label: t('hr.leave.movements.kind'), render: (row: LeaveMovement) => t(`hr.leave.movement.${row.kind}`) },

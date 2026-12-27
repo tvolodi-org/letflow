@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H5, row H5-6 (design docs/bp/hr/h5-vacation.md sections 1 and 3): the Chief HR Officer opens the leave tab of the card of a working employee, sees the balance register, is refused a correction without a reason (R7), records a correction of +1.5 days with a reason, and writes a leave application that the server counts before it is approved. The employee is an invented card of the company (D-261) with no approved leave in the span: the file writes the card itself, because the company of the block is shared and the card of another file of the block is not the card of this file. The two days of the leave are the days the file invents: the Russian screen writes a date as the day first (ДД-ММ-ГГГГ), so the file writes them itself and names no date of its own -- the year of the run is `previous_month_year` (the year of the month before the day of the run), the day and the month of the file are fixed, and the span is five working days of February, a month without a day of the country's calendar (the count of the leave asks the country for the year, and the pack of the country holds the year 2026 only). The cleanup takes the correction back with an opposite correction. An approved application takes no days from the balance (only an approved order does). The full walk through the order and the holidays setting is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). The first nightly verdict of this file goes to the PM. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the administrator (a fresh company has no organisation at all, and the write of the organisation is an ordinary permission a tenant may not grant), and the card is written by the HR officer, who holds the HR permission. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
+  "description": "HR slice H5, row H5-6 (design docs/bp/hr/h5-vacation.md sections 1 and 3): the Chief HR Officer opens the leave tab of the card of a working employee, sees the balance register with the accrual lines of the months of service and the recalculated balance, is refused a correction without a reason (R7), records a correction of +1.5 days with a reason, and writes a leave application that the server counts before it is approved. The employee is an invented card of the company (D-261) with no approved leave in the span: the file writes the card itself, because the company of the block is shared and the card of another file of the block is not the card of this file. The card of the run starts as a CANDIDATE and is hired by the run itself (the five steps of the hiring and the approval of the hiring order, the recipe of BP-HR-34-registers-ui.json): the assignment row that opens there is what the accrual of the leave starts at, so the card has accrual lines to show, and the leave steps of the walk need a working card. The two days of the leave are the days the file invents: the Russian screen writes a date as the day first (ДД-ММ-ГГГГ), so the file writes them itself and names no date of its own -- the year of the run is `previous_month_year` (the year of the month before the day of the run), the day and the month of the file are fixed, and the span is five working days of February, a month without a day of the country's calendar (the count of the leave asks the country for the year, and the pack of the country holds the year 2026 only). The cleanup takes the correction back with an opposite correction. An approved application takes no days from the balance (only an approved order does). The full walk through the order and the holidays setting is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). The first nightly verdict of this file goes to the PM. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the administrator (a fresh company has no organisation at all, and the write of the organisation is an ordinary permission a tenant may not grant), and the card is written by the HR officer, who holds the HR permission. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -87,7 +87,7 @@
     {
       "id": "E1",
       "actor": "hr_officer",
-      "says": "The HR officer creates the card of the employee of the run through the product's own route: the card and the org employee are written in one transaction. The card is a WORKING employee with no leave of its own (the balance of a fresh card is empty and the movements register of it is empty too), and its personnel number carries the run id, so the card cannot collide with the card of another file of the block.",
+      "says": "The HR officer creates the card of the employee of the run through the product's own route: the card and the org employee are written in one transaction. The card starts as a CANDIDATE (the hiring order of the run is what makes it working), and its personnel number carries the run id, so the card cannot collide with the card of another file of the block.",
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/hr/employees",
@@ -96,7 +96,7 @@
           "surname": "Уат-HR52-${run_id}",
           "name": "Тестов",
           "gender": "male",
-          "status": "working",
+          "status": "candidate",
           "iin": "900000000052",
           "org_unit_id": "${org_unit_id}",
           "position_id": "${position_id}"
@@ -106,21 +106,102 @@
       "save": { "employee_card_id": "$.record_id" }
     },
     {
+      "id": "H1",
+      "actor": "hr_officer",
+      "says": "The hiring of the run starts: the process of the five steps is what opens the assignment row of the card, and the accrual of the leave starts at that assignment (a card without an assignment has no accrual line at all).",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/hirings", "body": {} },
+      "expect": { "status": 201 },
+      "save": { "hiring_id": "$.id" }
+    },
+    {
+      "id": "H2",
+      "actor": "hr_officer",
+      "says": "The application step of the hiring takes the card of the run as its candidate.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/hirings/${hiring_id}/steps/application/complete",
+        "body": { "employee_id": "${employee_card_id}" }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "H3",
+      "actor": "hr_officer",
+      "says": "The contract step of the hiring writes the labour contract: its body IS the contract. The start of the work is the first of January of the year of the month before the day of the run, so that the card has a full month of service on the day of the run and the walk has at least one accrual line.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/hirings/${hiring_id}/steps/contract/complete",
+        "body": {
+          "kind": "open_ended",
+          "contract_date": "${previous_month_year}-01-01",
+          "start_date": "${previous_month_year}-01-01",
+          "position_id": "${position_id}",
+          "unit_id": "${org_unit_id}",
+          "salary": "150000",
+          "work_place": "UAT: офис 1",
+          "probation_months": 3,
+          "probation_from": "${previous_month_year}-01-01",
+          "probation_to": "${previous_month_year}-04-01"
+        }
+      },
+      "expect": { "status": 200 },
+      "save": { "contract_id": "$.contract_id" }
+    },
+    {
+      "id": "H4",
+      "actor": "hr_officer",
+      "says": "The contract is approved: its number and its register row are written.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/contracts/${contract_id}/approve", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "H5",
+      "actor": "hr_officer",
+      "says": "The hiring order is written: it names the card of the run and the contract of the step before.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "hiring",
+          "order_date": "${previous_month_year}-01-01",
+          "basis": "UAT: приказ о приёме ${run_id}",
+          "employees": ["${employee_card_id}"],
+          "body": { "contract_id": "${contract_id}" }
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "hiring_order_id": "$.record_id" }
+    },
+    {
+      "id": "H6",
+      "actor": "hr_officer",
+      "says": "The hiring order is approved: the card of the run becomes working and the assignment row opens with the start date of the contract. The leave steps of this walk need a working card.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${hiring_order_id}/approve", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
       "id": "U1",
       "actor": "hr_officer",
-      "says": "Read the balance register of the card before the run.",
-      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance" },
-      "expect": { "status": 200 }
+      "says": "Read the balance register of the card with the accrual lines of the months of its service: the answer carries the earned days, the recalculated balance and one line per full month of employment.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance?accrual=months" },
+      "expect": { "status": 200 },
+      "save": { "earned_days": "$.earned", "recalculated_balance": "$.recalculated_balance" }
     },
     {
       "id": "U2",
       "actor": "hr_officer",
-      "says": "Open the card of the employee and its leave tab: the balance with the button that starts a leave.",
+      "says": "Open the card of the employee and its leave tab: the balance with the button that starts a leave, the recalculated balance, the earned days, the day the balance is valid for and the accrual lines of the months of service. The numbers of the screen are the numbers of the read above.",
       "ui": [
         { "open": "/admin/hr/employees/${employee_card_id}" },
         { "click": "Отпуск" },
         { "expect_visible": "Остаток отпуска" },
         { "expect_visible": "Оформить отпуск" },
+        { "expect_visible": "Итоговый остаток" },
+        { "expect_visible": "Дни, заработанные за стаж" },
+        { "expect_visible": "Действительно на" },
+        { "expect_visible": "Начисление по месяцам" },
+        { "expect_visible": "${recalculated_balance}" },
+        { "expect_visible": "${earned_days}" },
         { "screenshot": "leave-balance" }
       ],
       "wait_s": 60

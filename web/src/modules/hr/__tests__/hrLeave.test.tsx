@@ -4,7 +4,7 @@
  *  the warnings, the order) and the leave fields of the order screen. Invented people only (D-261). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -22,12 +22,33 @@ const clientMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const BASE = '/api/v1/modules/hr'
-const MOVEMENTS = {
+/** The answer of the balance read: the stored sum, the movements and the recalculation. */
+const BALANCE = {
+  employee_card_id: 'card-1',
   balance: '-3.50',
   movements: [
     { id: 'm1', date: '2026-06-10', kind: 'taken', days: '-5.00' },
     { id: 'm2', date: '2026-05-02', kind: 'correction', days: '1.50', reason: 'Invented opening balance' },
   ],
+  as_of: '2026-12-27',
+  earned: '4.50',
+  recalculated_balance: '1.00',
+  accrual: [
+    { date: '2026-10-01', days: '1.50' },
+    { date: '2026-11-01', days: '1.50' },
+    { date: '2026-12-01', days: '1.50' },
+  ],
+}
+/** A card with no assignment row: the accrual starts at the first assignment, so the server sends
+ *  no earned days (`earned` is null) and no accrual line. */
+const NO_ASSIGNMENT = {
+  employee_card_id: 'card-1',
+  balance: '3.25',
+  movements: [{ id: 'm1', date: '2026-05-02', kind: 'correction', days: '3.25', reason: 'Invented opening balance' }],
+  as_of: '2026-12-27',
+  earned: null,
+  recalculated_balance: '3.25',
+  accrual: [],
 }
 const draft = (days: number, extra: object = {}) => ({
   record_id: 'app-1',
@@ -63,17 +84,60 @@ const fillDates = () => {
 beforeEach(() => {
   useUiLocaleStore.setState({ locale: 'en' } as never)
   Object.values(clientMock).forEach((m) => m.mockReset())
-  clientMock.get.mockResolvedValue(MOVEMENTS)
+  clientMock.get.mockResolvedValue(BALANCE)
 })
 afterEach(cleanup)
 
 describe('the balance of the card', () => {
-  it('shows the sum and the movements, with the reason of a correction', async () => {
+  it('reads the balance with the accrual lines of the months of service and shows the sum and the movements', async () => {
     wrap(<HrLeaveTab cardId="card-1" working />)
     expect(await screen.findByTestId('hr-leave-balance')).toHaveTextContent('-3.50')
-    expect(clientMock.get).toHaveBeenCalledWith(`${BASE}/employees/card-1/leave-balance`)
+    expect(clientMock.get).toHaveBeenCalledWith(`${BASE}/employees/card-1/leave-balance?accrual=months`)
     expect(screen.getAllByText('Taken').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Invented opening balance').length).toBeGreaterThan(0)
+    // The hint says that the earned days are added to the balance of the card.
+    expect(
+      screen.getByText('Days taken, returned and corrected. The days earned by service are added to the balance of the card.'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the recalculated balance, the earned days, the day it is valid for and the accrual lines', async () => {
+    wrap(<HrLeaveTab cardId="card-1" working />)
+    expect(await screen.findByTestId('hr-leave-recalculated')).toHaveTextContent('1.00')
+    expect(screen.getByTestId('hr-leave-earned')).toHaveTextContent('4.50')
+    const asOf = screen.getByTestId('hr-leave-as-of').textContent ?? ''
+    expect(asOf).toContain('2026')
+    expect(asOf).toContain('27')
+    expect(screen.getByText('Accrual by month')).toBeInTheDocument()
+    const lines = within(screen.getByTestId('hr-leave-accrual')).getAllByTestId('datatable-cell-days')
+    expect(lines.map((cell) => cell.textContent)).toEqual(['1.50', '1.50', '1.50'])
+    // The lines add up to the earned days.
+    const sum = lines.reduce((acc, cell) => acc + Number(cell.textContent), 0).toFixed(2)
+    expect(sum).toBe('4.50')
+    expect(screen.getByTestId('hr-leave-earned')).toHaveTextContent(sum)
+  })
+
+  it('a card without an assignment shows the recalculated balance, no earned-days line and no accrual line', async () => {
+    clientMock.get.mockResolvedValue(NO_ASSIGNMENT)
+    wrap(<HrLeaveTab cardId="card-1" working />)
+    expect(await screen.findByTestId('hr-leave-recalculated')).toHaveTextContent('3.25')
+    expect(screen.queryByTestId('hr-leave-earned')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('hr-leave-accrual')).queryAllByTestId('datatable-row')).toHaveLength(0)
+    expect(screen.getByText('No full month of service yet, so there is no accrual line.')).toBeInTheDocument()
+  })
+
+  it('a failed read shows the load error with the retry', async () => {
+    clientMock.get.mockRejectedValue({ status: 500 })
+    wrap(<HrLeaveTab cardId="card-1" working />)
+    expect(await screen.findByText('The leave balance could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
+  it('a caller without the HR access is refused by the server and the tab shows the notice of the SPA', async () => {
+    clientMock.get.mockRejectedValue({ status: 403 })
+    wrap(<HrLeaveTab cardId="card-1" working />)
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-leave-balance')).not.toBeInTheDocument()
   })
 
   it('offers no leave to an employee who does not work, and says why', async () => {
