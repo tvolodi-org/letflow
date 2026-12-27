@@ -2,9 +2,9 @@
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: maintenance@0.10.0
-# roles: 9
+# roles: 13
 # permissions: 5
-# rows: 45
+# rows: 65
 # columns: role permission allowed owner via
 AGENT_RUNNER MaintenanceMeterReadingEnter false module:maintenance -
 AGENT_RUNNER MaintenanceOrderManage false module:maintenance -
@@ -16,6 +16,26 @@ CANDIDATE MaintenanceOrderManage false module:maintenance -
 CANDIDATE MaintenancePlanManage false module:maintenance -
 CANDIDATE MaintenanceRead false module:maintenance -
 CANDIDATE MaintenanceRequestCreate false module:maintenance -
+MES_OPERATOR MaintenanceMeterReadingEnter false module:maintenance -
+MES_OPERATOR MaintenanceOrderManage false module:maintenance -
+MES_OPERATOR MaintenancePlanManage false module:maintenance -
+MES_OPERATOR MaintenanceRead false module:maintenance -
+MES_OPERATOR MaintenanceRequestCreate false module:maintenance -
+MES_QA_RELEASER MaintenanceMeterReadingEnter false module:maintenance -
+MES_QA_RELEASER MaintenanceOrderManage false module:maintenance -
+MES_QA_RELEASER MaintenancePlanManage false module:maintenance -
+MES_QA_RELEASER MaintenanceRead false module:maintenance -
+MES_QA_RELEASER MaintenanceRequestCreate false module:maintenance -
+MES_QC_ANALYST MaintenanceMeterReadingEnter false module:maintenance -
+MES_QC_ANALYST MaintenanceOrderManage false module:maintenance -
+MES_QC_ANALYST MaintenancePlanManage false module:maintenance -
+MES_QC_ANALYST MaintenanceRead false module:maintenance -
+MES_QC_ANALYST MaintenanceRequestCreate false module:maintenance -
+MES_SHIFT_LEAD MaintenanceMeterReadingEnter false module:maintenance -
+MES_SHIFT_LEAD MaintenanceOrderManage false module:maintenance -
+MES_SHIFT_LEAD MaintenancePlanManage false module:maintenance -
+MES_SHIFT_LEAD MaintenanceRead false module:maintenance -
+MES_SHIFT_LEAD MaintenanceRequestCreate false module:maintenance -
 PLATFORM_ADMIN MaintenanceMeterReadingEnter true module:maintenance core
 PLATFORM_ADMIN MaintenanceOrderManage true module:maintenance core
 PLATFORM_ADMIN MaintenancePlanManage true module:maintenance core

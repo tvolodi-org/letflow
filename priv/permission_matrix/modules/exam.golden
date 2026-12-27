@@ -2,9 +2,9 @@
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: exam@0.1.0
-# roles: 9
+# roles: 13
 # permissions: 9
-# rows: 81
+# rows: 117
 # columns: role permission allowed owner via
 AGENT_RUNNER ExamAuthoringWrite false module:exam -
 AGENT_RUNNER ExamCertificateIssue false module:exam -
@@ -24,6 +24,42 @@ CANDIDATE ExamSessionReportEvent true module:exam grant
 CANDIDATE ExamSessionSave true module:exam grant
 CANDIDATE ExamSessionStart true module:exam grant
 CANDIDATE ExamSessionSubmit true module:exam grant
+MES_OPERATOR ExamAuthoringWrite false module:exam -
+MES_OPERATOR ExamCertificateIssue false module:exam -
+MES_OPERATOR ExamGradingRead false module:exam -
+MES_OPERATOR ExamGradingWrite false module:exam -
+MES_OPERATOR ExamSessionRead false module:exam -
+MES_OPERATOR ExamSessionReportEvent false module:exam -
+MES_OPERATOR ExamSessionSave false module:exam -
+MES_OPERATOR ExamSessionStart false module:exam -
+MES_OPERATOR ExamSessionSubmit false module:exam -
+MES_QA_RELEASER ExamAuthoringWrite false module:exam -
+MES_QA_RELEASER ExamCertificateIssue false module:exam -
+MES_QA_RELEASER ExamGradingRead false module:exam -
+MES_QA_RELEASER ExamGradingWrite false module:exam -
+MES_QA_RELEASER ExamSessionRead false module:exam -
+MES_QA_RELEASER ExamSessionReportEvent false module:exam -
+MES_QA_RELEASER ExamSessionSave false module:exam -
+MES_QA_RELEASER ExamSessionStart false module:exam -
+MES_QA_RELEASER ExamSessionSubmit false module:exam -
+MES_QC_ANALYST ExamAuthoringWrite false module:exam -
+MES_QC_ANALYST ExamCertificateIssue false module:exam -
+MES_QC_ANALYST ExamGradingRead false module:exam -
+MES_QC_ANALYST ExamGradingWrite false module:exam -
+MES_QC_ANALYST ExamSessionRead false module:exam -
+MES_QC_ANALYST ExamSessionReportEvent false module:exam -
+MES_QC_ANALYST ExamSessionSave false module:exam -
+MES_QC_ANALYST ExamSessionStart false module:exam -
+MES_QC_ANALYST ExamSessionSubmit false module:exam -
+MES_SHIFT_LEAD ExamAuthoringWrite false module:exam -
+MES_SHIFT_LEAD ExamCertificateIssue false module:exam -
+MES_SHIFT_LEAD ExamGradingRead false module:exam -
+MES_SHIFT_LEAD ExamGradingWrite false module:exam -
+MES_SHIFT_LEAD ExamSessionRead false module:exam -
+MES_SHIFT_LEAD ExamSessionReportEvent false module:exam -
+MES_SHIFT_LEAD ExamSessionSave false module:exam -
+MES_SHIFT_LEAD ExamSessionStart false module:exam -
+MES_SHIFT_LEAD ExamSessionSubmit false module:exam -
 PLATFORM_ADMIN ExamAuthoringWrite true module:exam core
 PLATFORM_ADMIN ExamCertificateIssue true module:exam core
 PLATFORM_ADMIN ExamGradingRead true module:exam core
