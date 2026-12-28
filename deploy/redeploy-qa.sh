@@ -28,6 +28,12 @@ set -euo pipefail
 APP_DIR=/opt/apps/letflow-qa
 WEB_DIST_DIR="$APP_DIR/web-dist"
 COMPOSE="docker compose --project-directory $APP_DIR -f $APP_DIR/deploy/docker-compose.qa.yml"
+# T-5384 (decision 0096): the Word-to-PDF converter is OFF unless infra has created this marker file
+# on the host. With it, the override keeps the app on the converter network across deploys; this
+# script still starts only `db` and `app`, never the converter.
+if [[ -f "$APP_DIR/deploy/.pdf-converter-on" ]]; then
+  COMPOSE="$COMPOSE -f $APP_DIR/deploy/docker-compose.qa.converter.yml"
+fi
 DATE=$(date +%Y%m%d)
 # Sub-day timestamp for the web-dist backup specifically (step 5) -- a
 # same-day redeploy must not clobber an earlier same-day backup, unlike

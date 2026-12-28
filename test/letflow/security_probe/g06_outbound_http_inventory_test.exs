@@ -26,7 +26,7 @@ defmodule Letflow.SecurityProbe.G06OutboundHttpInventoryTest do
   instead of passing quietly.
 
     * **I1 inventory** -- the scan finds every outbound call site. The
-      inventory must not be empty, and it must contain exactly the seven real
+      inventory must not be empty, and it must contain exactly the real
       call sites the registry names (a completeness check: a scan that
       silently finds nothing would otherwise pass every rule below).
     * **I2 registration** -- every discovered call site is registered in
@@ -105,6 +105,13 @@ defmodule Letflow.SecurityProbe.G06OutboundHttpInventoryTest do
       client: ":httpc",
       url_source: ":platform_config",
       note: "the OSV advisory service of the platform operator (the Dart advisory source)"
+    },
+    %{
+      file: "lib/letflow/documents/pdf_converter.ex",
+      function: "send_and_collect/4",
+      client: ":httpc",
+      url_source: ":platform_config",
+      note: "the operator's Word-to-PDF converter on its internal network (decision 0096)"
     },
     %{
       file: "lib/letflow/webhooks.ex",
@@ -188,7 +195,7 @@ defmodule Letflow.SecurityProbe.G06OutboundHttpInventoryTest do
     :voice_url_validation_enabled
   ]
 
-  # The seven real call sites, named here so I1 can assert the inventory is
+  # The real call sites, named here so I1 can assert the inventory is
   # complete rather than merely non-empty.
   @expected_call_sites [
     {"lib/letflow/webhooks.ex", "do_dispatch_http/3"},
@@ -198,7 +205,8 @@ defmodule Letflow.SecurityProbe.G06OutboundHttpInventoryTest do
     {"lib/letflow/signup/realm_users.ex", "http/3"},
     {"lib/letflow/signup/realm_provisioner.ex", "http/5"},
     {"lib/letflow/obs/alerts.ex", "deliver_with_retry/4"},
-    {"lib/mix/tasks/letflow.advisory_gate.ex", "query_osv/1"}
+    {"lib/mix/tasks/letflow.advisory_gate.ex", "query_osv/1"},
+    {"lib/letflow/documents/pdf_converter.ex", "send_and_collect/4"}
   ]
 
   @rogue_fixture "test/fixtures/security_probes/rogue_outbound_client.ex"
@@ -806,7 +814,7 @@ defmodule Letflow.SecurityProbe.G06OutboundHttpInventoryTest do
 
       found = MapSet.new(found)
 
-      # the inventory is not empty, and it holds exactly the seven real sites
+      # the inventory is not empty, and it holds exactly the real sites
       assert MapSet.size(found) == length(@expected_call_sites)
       assert Enum.sort(MapSet.to_list(found)) == Enum.sort(@expected_call_sites)
     end
@@ -826,8 +834,8 @@ defmodule Letflow.SecurityProbe.G06OutboundHttpInventoryTest do
       assert violations(sources) == []
     end
 
-    test "the registry is not empty and names the eight call sites" do
-      assert length(@registry) == 8
+    test "the registry is not empty and names the nine call sites" do
+      assert length(@registry) == 9
 
       registered = Enum.map(@registry, &{&1.file, &1.function})
       assert Enum.sort(registered) == Enum.sort(@expected_call_sites)
