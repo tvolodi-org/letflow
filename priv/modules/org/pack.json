@@ -291,14 +291,17 @@
           },
           {
             "name": "name_kk",
+            "queried": true,
             "type": "string"
           },
           {
             "name": "name_ru",
+            "queried": true,
             "type": "string"
           },
           {
             "name": "materially_liable",
+            "queried": true,
             "type": "boolean"
           },
           {
@@ -343,7 +346,7 @@
       },
       "display_name": "Org Position",
       "entity_definition_id": "624e5c65-ba67-74b9-5bb3-2d3d80adb9ee",
-      "logical_shape_version": "7b82eab15251601334bfb8811b378a6789c36d5808f4ea315ef9989bf562e464",
+      "logical_shape_version": "f942290f195c61fd27f6991433597ecca88c59f12a848b0fcc54342e0169b1ec",
       "name": "org_position"
     },
     {

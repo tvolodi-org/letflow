@@ -125,6 +125,12 @@ In the standard labour contract the first renewal period fills clause 6.3.1 only
 `prolongation_range` slots of 6.3.2 and 6.3.3 name later periods and stay blank) and `term_length` of clause 6.1 is filled
 for a whole number of years, in Russian only when the number agrees with the fixed word of the clause.
 
+**Amendment (design T-5361 part b, T-5367).** A position has the optional `name_kk` and `name_ru`; every HR print takes
+the one of its language (also for `position.kk` / `position.ru`) and the position's `name` when it is empty. The labour
+contract offers `material_liability` (`.kk` / `.ru`): the owner's sentence with the position name, empty unless the
+contract was posted with the position marked materially liable. The mark is copied onto the contract register row when
+the contract is posted and is not rewritten by a later change of the position.
+
 ### D4. Sanitizer: one parse, a re-written package, allow-list only
 
 **Decision.** The upload is parsed once; the sanitizer writes a **new** package from allowed parts only, and those
