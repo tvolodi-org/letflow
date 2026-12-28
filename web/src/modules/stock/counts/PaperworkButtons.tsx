@@ -1,6 +1,7 @@
 /** PaperworkButtons — GH 3761 / REQ-720 criterion 4. One download button per issued paperwork document (order, sheet,
  *  differences). The xlsx comes through client.getBlob (bearer header) and is saved under the file name of the
  *  Content-Disposition header, else count-<kind>.xlsx. */
+import { useEffect } from 'react'
 import { useIntl } from 'react-intl'
 import { Banner } from '@/components/ui/Banner'
 import { getUiLocale } from '@/i18n/uiLocaleStore'
@@ -16,7 +17,9 @@ const KINDS: PaperworkKind[] = ['order', 'sheet', 'differences']
 export function PaperworkButtons({ order }: { order: CountOrder }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
-  const { busyKey, error, run } = usePdfDownload(parseFilename)
+  const { busyKey, error, run, wordOnly, reset } = usePdfDownload(parseFilename)
+  // The offer of a Word file belongs to the order it was asked for.
+  useEffect(() => reset(), [order.id, reset])
   const shown = KINDS.filter((k) => paperworkAvailable(order, k))
   if (shown.length === 0) return null
 
@@ -32,6 +35,9 @@ export function PaperworkButtons({ order }: { order: CountOrder }) {
       () => countsApi.printForm(order.id, k, form as CountForm, format, lang),
       `count-${label}-${form}.${format}`,
       printReasonMessageId,
+      format === 'pdf'
+        ? { fetch: () => countsApi.printForm(order.id, k, form as CountForm, 'docx', lang), fallbackName: `count-${label}-${form}.docx` }
+        : undefined,
     )
   }
   const download = (k: PaperworkKind) =>
@@ -43,6 +49,7 @@ export function PaperworkButtons({ order }: { order: CountOrder }) {
         <OfficialFormMenu
           forms={formsForOrder()}
           busyKey={busyKey}
+          wordOnly={wordOnly}
           plain={shown.flatMap((k) => [
             { key: k, label: t(`counts.paperwork.${k}`), testId: `paperwork-${k}`, onPick: () => void download(k) },
             { key: `print-${k}`, label: t(`counts.print.${k}`), testId: `print-${k}`, onPick: () => void print(k) },

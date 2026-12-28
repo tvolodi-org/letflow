@@ -165,3 +165,38 @@ describe('REQ-943 criterion 5 — the shared print helper and the fallback notic
     expect(layoutNoticeText(undefined, 'en')).toBeNull()
   })
 })
+
+describe('a PDF refused for the company own template', () => {
+  const refusal = () => Object.assign(new Error('422'), { status: 422, details: { detail: 'pdf_own_template' } })
+  const word = () => ({ fetch: vi.fn(async () => printedFile()), fallbackName: 'form.docx' })
+
+  it('W1: no error, the Word save is offered and saves the Word file; the offer then goes', async () => {
+    const { result } = renderHook(() => usePdfDownload(parseFilename))
+    const fallback = word()
+    await act(async () => {
+      await result.current.run('k', async () => Promise.reject(refusal()), 'form.pdf', () => 'print.failed', fallback)
+    })
+    expect(result.current.error).toBeNull()
+    expect(result.current.wordOnly).not.toBeNull()
+    await act(async () => {
+      result.current.wordOnly?.save()
+    })
+    expect(fallback.fetch).toHaveBeenCalledTimes(1)
+    expect(saveBlobMock).toHaveBeenCalledTimes(1)
+    expect(result.current.wordOnly).toBeNull()
+  })
+
+  it('W2: reset forgets the offer, and any other refusal stays an error', async () => {
+    const { result } = renderHook(() => usePdfDownload(parseFilename))
+    await act(async () => {
+      await result.current.run('k', async () => Promise.reject(refusal()), 'form.pdf', () => 'print.failed', word())
+    })
+    act(() => result.current.reset())
+    expect(result.current.wordOnly).toBeNull()
+    await act(async () => {
+      await result.current.run('k', async () => Promise.reject(new Error('x')), 'form.pdf', () => 'print.failed', word())
+    })
+    expect(result.current.error).toBe('print.failed')
+    expect(result.current.wordOnly).toBeNull()
+  })
+})

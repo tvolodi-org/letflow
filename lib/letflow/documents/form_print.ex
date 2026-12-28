@@ -929,7 +929,8 @@ defmodule Letflow.Documents.FormPrint do
   when that copy no longer passes the check (REQ-943; `:actor_id` in `opts` is the actor of the
   audit row). Such a print ignores a custom `:layout`. `:localize` (`lang -> data`) rebuilds
   `data` in another language from the same source; a company template that asks for `name.kk`
-  or `name.ru` is filled from it (without it, `data` serves every language). The PDF never uses the bytes of a copy.
+  or `name.ru` is filled from it (without it, `data` serves every language). The PDF never uses the bytes of a copy,
+  and is refused with `{:error, :pdf_own_template}` while the copy of that language is usable.
   `build_marked/5` also says which of these happened.
   """
   @spec build(String.t(), map(), String.t(), format(), keyword()) ::
@@ -960,16 +961,22 @@ defmodule Letflow.Documents.FormPrint do
     end
   end
 
-  # The PDF is the platform layout (0089 D6); with `tenant:` it also reports the copy's state.
+  # The PDF is the platform layout (0089 D6). It is refused while the Word print of the same form
+  # and language would use the company's own copy: the two files would carry different text.
   defp build_pdf(form, layout, data, lang, catalog, opts) do
-    with {:ok, bytes} <- render(Pdf, layout, data, lang, catalog) do
-      own =
-        case Keyword.fetch(opts, :tenant) do
-          {:ok, prefix} -> OfficialFormTemplates.own_state(prefix, form, lang, opts)
-          :error -> :none
-        end
+    own =
+      case Keyword.fetch(opts, :tenant) do
+        {:ok, prefix} -> OfficialFormTemplates.own_state(prefix, form, lang, opts)
+        :error -> :none
+      end
 
-      marked(bytes, "standard", own)
+    case own do
+      :usable ->
+        {:error, :pdf_own_template}
+
+      _ ->
+        with {:ok, bytes} <- render(Pdf, layout, data, lang, catalog),
+             do: marked(bytes, "standard", own)
     end
   end
 

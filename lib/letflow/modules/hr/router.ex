@@ -1367,6 +1367,9 @@ defmodule Letflow.Modules.Hr.Router do
   defp print_error(conn, :unsupported_glyph),
     do: Response.unprocessable(conn, "print_unsupported_character")
 
+  defp print_error(conn, :pdf_own_template),
+    do: Response.unprocessable(conn, "pdf_own_template")
+
   defp print_error(conn, {:render_failed, rules}) do
     Logger.error("hr order print render failed: " <> Enum.map_join(rules, ",", &inspect/1))
     Response.internal_error(conn)

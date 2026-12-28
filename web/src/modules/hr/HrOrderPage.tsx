@@ -365,6 +365,17 @@ export default function HrOrderPage({
       },
       `${of.record_id}.${format}`,
       printErrorId,
+      // the refused PDF did not move the order; the Word file does, as every print of it
+      format === 'pdf'
+        ? {
+            fetch: async () => {
+              const file = await hrApi.printOrder(of.record_id, 'docx', lang)
+              void queryClient.invalidateQueries({ queryKey: keys.all() })
+              return file
+            },
+            fallbackName: `${of.record_id}.docx`,
+          }
+        : undefined,
     )
   }
 
@@ -414,6 +425,7 @@ export default function HrOrderPage({
                 testId="hr-order-print"
                 groups={[{ id: 'filled' }]}
                 busy={pdf.busyKey !== null}
+                wordOnly={printedId === loaded.record_id ? pdf.wordOnly : null}
                 blockedReasonId={printBlockedReason(loaded.kind, loaded.state)}
                 onPick={(_group, format, lang) => printOrder(loaded, format, lang)}
               />

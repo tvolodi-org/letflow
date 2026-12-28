@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ChevronDown, FileText } from 'lucide-react'
 import { PortalMenu } from '@/components/ui/PortalMenu'
+import { OwnTemplateWordOnly, type WordOnlyOffer } from '@/components/ui/OwnTemplateWordOnly'
 import { getUiLocale } from '@/i18n/uiLocaleStore'
 import { OFFICIAL_FORMATS, OFFICIAL_FORMS, officialFormLang, type OfficialFormFormat, type OfficialFormId, type OfficialFormLang } from './officialForms'
 
@@ -26,11 +27,13 @@ export interface OfficialFormMenuProps {
   disabledForms?: Partial<Record<OfficialFormId, string>>
   /** T-2020: plain print / download items. With any, the trigger reads "Print" and one menu holds all of them. */
   plain?: PrintMenuItem[]
+  /** Set after a PDF refused for the company's own template: the line and the Word save, at the button. */
+  wordOnly?: WordOnlyOffer | null
   /** Opens at once (harness screenshots). */
   initialOpen?: boolean
 }
 
-export function OfficialFormMenu({ forms, busyKey, onPick, disabledForms, plain = [], initialOpen = false }: OfficialFormMenuProps) {
+export function OfficialFormMenu({ forms, busyKey, onPick, disabledForms, plain = [], initialOpen = false, wordOnly = null }: OfficialFormMenuProps) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string>) => intl.formatMessage({ id }, values)
   const [open, setOpen] = useState(initialOpen)
@@ -97,6 +100,7 @@ export function OfficialFormMenu({ forms, busyKey, onPick, disabledForms, plain 
         {label}
         <ChevronDown className="lf-icon" aria-hidden="true" />
       </button>
+      {wordOnly !== null && <OwnTemplateWordOnly offer={wordOnly} busy={busy} />}
       {open && (
         <PortalMenu anchor={trigger} menuRef={menu} label={label}>
           {plain.map((item) => (

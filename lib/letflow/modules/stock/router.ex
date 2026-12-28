@@ -109,9 +109,9 @@ defmodule Letflow.Modules.Stock.Router do
   | `GET /counts/:id` | `StockRead` | 200 order view |
   | `GET /counts/:id/document` | `StockRead` | 200 issued summary, no content bytes |
   | `GET /counts/:id/paperwork/:kind[?lang=ru\|kk\|en]` (`kind` exactly `order`, `sheet` or `differences`) | `StockRead` | 200 `.xlsx` of the issued document (labels and times localized with `lang`, snake_case keys without), 422 `document_not_issued` or `invalid_lang` |
-  | `GET /documents/:id/print[?lang=ru\|kk\|en]` (REQ-737; the plain act of an issued receipt, issue or write-off (`DocumentPrint.build/3`, T-4857) and of an issued transfer, hand over or return (`FormPrint.build_marked/5 (tenant:)`, the shipped layout, T-4733); `lang` default `ru`; with `form=z2&format=pdf\|docx&lang=ru\|kk` the official form Z-2 / Q-2 of an issued `issue`, T-1416; `form=z5` the form Z-5 / Q-5 of an issued `transfer`, `hand_over` or `return`, T-1417/T-1959; `form=z1` the form Z-1 / Қ-1 of an issued or posted `receipt`, T-1912; `form=z6` the form Z-6 / Қ-6 of an issued or posted `write_off`, T-1914) | `StockRead` | 200 `application/pdf` (or `.docx`) of the issued version, 404 as `GET /documents/:id`, 422 `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`; `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
-  | `GET /stock-card/print?sku&location[&lot]&format=pdf\|docx&lang=ru\|kk` (T-1417; official form Z-3 / Q-3, the stock card of one item at one place, from the ledger movements the caller may read) | `StockRead` | 200 `application/pdf` (or `.docx`), 404 when the caller sees no movement (absent and hidden look the same), 422 `invalid_filter`, `invalid_format`, `invalid_lang`, `card_too_long` (more than 1000 entries); `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
-  | `GET /stock-sheet/print?location&from&to&format=pdf\|docx&lang=ru\|kk` (T-1925; official form Z-7 / Q-7, the stock balances sheet of one location for one period: opening, income, expense, closing per item, from the ledger movements the caller may read) | `StockRead` | 200 `application/pdf` (or `.docx`), 404 when the caller sees no movement (absent and hidden look the same), 422 `invalid_filter`, `invalid_period`, `period_in_future`, `invalid_format`, `invalid_lang`, `sheet_too_long` (more than 5000 entries or 1000 rows); `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
+  | `GET /documents/:id/print[?lang=ru\|kk\|en]` (REQ-737; the plain act of an issued receipt, issue or write-off (`DocumentPrint.build/3`, T-4857) and of an issued transfer, hand over or return (`FormPrint.build_marked/5 (tenant:)`, the shipped layout, T-4733); `lang` default `ru`; with `form=z2&format=pdf\|docx&lang=ru\|kk` the official form Z-2 / Q-2 of an issued `issue`, T-1416; `form=z5` the form Z-5 / Q-5 of an issued `transfer`, `hand_over` or `return`, T-1417/T-1959; `form=z1` the form Z-1 / Қ-1 of an issued or posted `receipt`, T-1912; `form=z6` the form Z-6 / Қ-6 of an issued or posted `write_off`, T-1914) | `StockRead` | 200 `application/pdf` (or `.docx`) of the issued version, 404 as `GET /documents/:id`, 422 `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`, `pdf_own_template` (every official-form route: a PDF while the company's own template is usable); `print_unsupported_character`; `format=docx` without `form` answers the Word file of a two-sided act; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
+  | `GET /stock-card/print?sku&location[&lot]&format=pdf\|docx&lang=ru\|kk` (T-1417; official form Z-3 / Q-3, the stock card of one item at one place, from the ledger movements the caller may read) | `StockRead` | 200 `application/pdf` (or `.docx`), 404 when the caller sees no movement (absent and hidden look the same), 422 `invalid_filter`, `invalid_format`, `invalid_lang`, `card_too_long` (more than 1000 entries), `pdf_own_template`; `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
+  | `GET /stock-sheet/print?location&from&to&format=pdf\|docx&lang=ru\|kk` (T-1925; official form Z-7 / Q-7, the stock balances sheet of one location for one period: opening, income, expense, closing per item, from the ledger movements the caller may read) | `StockRead` | 200 `application/pdf` (or `.docx`), 404 when the caller sees no movement (absent and hidden look the same), 422 `invalid_filter`, `invalid_period`, `period_in_future`, `invalid_format`, `invalid_lang`, `sheet_too_long` (more than 5000 entries or 1000 rows), `pdf_own_template`; `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
   | `POST /stock-workbook/check?org_unit_id=` (REQ-884; an `.xlsx` body in the Qoimeks layout checked against the stock of one org unit, `StockWorkbookImport.check/3`, writes nothing; `docs/runbooks/stock-workbook-import.md`) | `StockRead` | 200 `sheet, rows_read, remarks, changes, unchanged_count, too_many_changes`, 404 for a scoped reader, 422 `org_unit_required`, `org_unit_not_found`, `invalid_filter`, `xlsx_unreadable`, `header_missing`, `workbook_too_large`, 413 over the 2 MiB body |
   | `GET /approval-access` (decision 0093 F2; writes nothing: does the caller hold the permission that the stock approve, post and reverse task nodes require) | `StockApprove` (administrators only, not the storekeeper) | 200 `can_approve: true`, 403 without the permission, 404 for a scoped caller |
   | `POST /stock-workbook/apply?org_unit_id=` (REQ-885; loads the checked workbook, writes a stock_quick_count document; `StockWorkbookImport.check_for_apply/3`, `Documents.workbook_apply/6`; `docs/runbooks/stock-workbook-import.md`) | `StockWorkbookApply` (T-2239: administrators only, not the storekeeper) | 201 `document_id, number, lines, remarks, approve_task_id`, 200 `applied false, changes 0, remarks` when no change, 404 for a scoped reader, 422 `org_unit_required`, `org_unit_not_found`, `invalid_filter`, `xlsx_unreadable`, `header_missing`, `workbook_too_large`, `too_many_changes`, `count_in_progress`, 409 `definition_not_active` (also a missing document type on a pre-0.20 install), 413 over the 2 MiB body |
@@ -124,7 +124,7 @@ defmodule Letflow.Modules.Stock.Router do
   | `POST /conclusions/:id/cancel` (T-4599; body `{reason}`, at most 500 bytes) | `StockReverse` | 200 the conclusion (state `cancelled`); 409 `conclusion_not_registered`, `conclusion_cancelled`; 422 `reason_required`, `reason_too_long` |
   | `GET /conclusions/:id/attachments`, `POST /conclusions/:id/attachments` (multipart, the part is named `file`), `PUT /conclusions/:id/attachments/:attachment_id`, `DELETE /conclusions/:id/attachments/:attachment_id`, `GET /conclusions/:id/attachments/:attachment_id/content` (T-4908, BP-STOCK-59, X4 slice X1; the files kept with a conclusion -- the scan of the paper the authority gave; `ConclusionAttachments` over the core attachment service; tenant-wide only) | `StockRead` (the list and the bytes), `StockPost` (add, replace, delete) | 200 the list, 201 the file, 200 the file, 204, 200 the bytes; 404 for a scoped caller, an unknown conclusion and a file of another conclusion; 409 `conclusion_registered`, `conclusion_cancelled`, `photo_locked`; 422 `file_required`, `field_not_allowed`, `document_too_large`, `document_type_not_allowed`, `document_malformed`, `file_name_invalid`, `owner_cap_reached`; 429 `upload_rate_exceeded`; 503 `scan_unavailable` |
   | `GET /stock-workbook` (REQ-865; the whole current stock in the Qoimeks import layout, `Letflow.Modules.Stock.StockWorkbook.build/1`; no query key accepted) | `StockRead` | 200 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` `stock-YYYY-MM-DD.xlsx`, 404 when the caller is a scoped reader (a full tenant-wide reader is required; a hidden unit's stock would otherwise appear as zero), 422 `invalid_filter` (any query key), `workbook_too_large` (more than 10 000 data rows) |
-  | `GET /counts/:id/print/:kind[?lang=ru\|kk\|en]` (REQ-736; `kind` as above, `lang` default `ru`; with `form=inv18` on `differences` or `form=inv10` on `sheet` and `format=pdf\|docx&lang=ru\|kk` the official form Inv-18 / Tug-18 or Inv-10 / Tug-10, T-1418) | `StockRead` | 200 `application/pdf` (or `.docx`) of the issued document, 422 `invalid_lang`, `invalid_form`, `invalid_format`, `document_not_issued`, `print_too_large`; `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints; T-1905: `kind` `worksheet` (also on `paperwork/:kind`, xlsx) with `expected=0\|1` prints the count worksheet of an `ordered` or `counting` order, 422 `worksheet_not_available`, `invalid_expected`, `ledger_read_not_allowed`, `ledger_read_failed`, `count_too_large` |
+  | `GET /counts/:id/print/:kind[?lang=ru\|kk\|en]` (REQ-736; `kind` as above, `lang` default `ru`; with `form=inv18` on `differences` or `form=inv10` on `sheet` and `format=pdf\|docx&lang=ru\|kk` the official form Inv-18 / Tug-18 or Inv-10 / Tug-10, T-1418) | `StockRead` | 200 `application/pdf` (or `.docx`) of the issued document, 422 `invalid_lang`, `invalid_form`, `invalid_format`, `document_not_issued`, `print_too_large`, `pdf_own_template` (official forms); `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints; T-1905: `kind` `worksheet` (also on `paperwork/:kind`, xlsx) with `expected=0\|1` prints the count worksheet of an `ordered` or `counting` order, 422 `worksheet_not_available`, `invalid_expected`, `ledger_read_not_allowed`, `ledger_read_failed`, `count_too_large` |
 
   The scope is the caller's allowed org-unit set for the route permission (`Scope.allowed_set/2`),
   so a scoped caller gets the same 404 for an order of another unit as for an unknown id. When the
@@ -1039,7 +1039,7 @@ defmodule Letflow.Modules.Stock.Router do
         print_form(conn, access.prefix, query)
       else
         case print_lang(query["lang"]) do
-          {:ok, lang} -> print_document(conn, access.prefix, lang)
+          {:ok, lang} -> print_document(conn, access.prefix, lang, act_format(query["format"]))
           :invalid_lang -> unprocessable(conn, "invalid_lang")
         end
       end
@@ -1633,7 +1633,12 @@ defmodule Letflow.Modules.Stock.Router do
   # answered the plain act of these three kinds as well). The two-sided acts (a transfer, a hand
   # over, a return) print through the platform print engine (`Letflow.Documents.FormPrint`) and the
   # shipped layout of the act (`priv/print_forms/stock_act_<kind>.json`, T-4733).
-  defp print_document(conn, prefix, lang) do
+  # A plain act is a PDF unless `format=docx` asks for the Word file of a two-sided act: the one way
+  # to print it once the company has its own template (the PDF is then refused).
+  defp act_format("docx"), do: :docx
+  defp act_format(_), do: :pdf
+
+  defp print_document(conn, prefix, lang, format) do
     tenant_id = conn.assigns |> Map.get(:auth_context, %{}) |> Map.get(:tenant_id)
 
     with {:ok, %{issued: issued, names: names}} <-
@@ -1641,13 +1646,18 @@ defmodule Letflow.Modules.Stock.Router do
              kinds: DocumentPrint.kinds() ++ FormAct.kinds()
            ),
          kind = issued.content["kind"],
-         {:ok, pdf, marks} <- plain_act(kind, issued, names, lang, prefix, actor_id(conn)) do
-      send_pdf(conn, pdf, CountPaperworkSource.file_name(issued.number_label, "pdf"), marks)
+         {:ok, bin, marks} <-
+           plain_act(kind, issued, names, lang, format, prefix, actor_id(conn)) do
+      # A one-sided act is code-built (no marks): it has no Word file and stays a PDF.
+      {type, ext} = form_type(if(marks, do: format, else: :pdf))
+      name = CountPaperworkSource.file_name(issued.number_label, ext)
+      send_binary(conn, bin, type, name, marks)
     else
       {:error, :not_found} ->
         Response.not_found(conn)
 
-      {:error, reason} when reason in [:print_not_available, :document_not_issued] ->
+      {:error, reason}
+      when reason in [:print_not_available, :document_not_issued, :pdf_own_template] ->
         unprocessable(conn, Atom.to_string(reason))
 
       {:error, :unsupported_glyph} ->
@@ -1670,7 +1680,7 @@ defmodule Letflow.Modules.Stock.Router do
   # so a company template of the tenant is used (0089 S3, T-1985). The marks of the answer are the
   # marks of the print (REQ-943): the one-sided acts carry none (a code-built act is not an
   # official form), the two-sided ones carry the layout and the state of the company's copy.
-  defp plain_act(kind, issued, names, lang, _prefix, _actor_id)
+  defp plain_act(kind, issued, names, lang, _format, _prefix, _actor_id)
        when kind in ~w(receipt issue write_off) do
     case DocumentPrint.build(issued, names, lang) do
       {:ok, pdf} -> {:ok, pdf, nil}
@@ -1678,13 +1688,13 @@ defmodule Letflow.Modules.Stock.Router do
     end
   end
 
-  defp plain_act(kind, issued, names, lang, prefix, actor_id),
+  defp plain_act(kind, issued, names, lang, format, prefix, actor_id),
     do:
       FormPrint.build_marked(
         FormAct.form(kind),
         FormAct.data(issued, names, kind, lang),
         Atom.to_string(lang),
-        :pdf,
+        format,
         tenant: prefix,
         actor_id: actor_id
       )
@@ -1735,6 +1745,8 @@ defmodule Letflow.Modules.Stock.Router do
 
   defp form_failure(conn, :unsupported_glyph),
     do: unprocessable(conn, "print_unsupported_character")
+
+  defp form_failure(conn, :pdf_own_template), do: unprocessable(conn, "pdf_own_template")
 
   # REQ-943: a company copy that no longer passes the check is NOT a refusal any more: the print
   # answers the standard layout and names the fallback in the headers. Only a copy that cannot be
@@ -1808,7 +1820,8 @@ defmodule Letflow.Modules.Stock.Router do
           {:error, :not_found} ->
             Response.not_found(conn)
 
-          {:error, reason} when reason in [:document_not_issued, :print_too_large] ->
+          {:error, reason}
+          when reason in [:document_not_issued, :print_too_large, :pdf_own_template] ->
             unprocessable(conn, Atom.to_string(reason))
 
           {:error, :unsupported_glyph} ->
@@ -2043,9 +2056,6 @@ defmodule Letflow.Modules.Stock.Router do
   end
 
   defp send_pdf(conn, binary, name), do: send_binary(conn, binary, "application/pdf", name)
-
-  defp send_pdf(conn, binary, name, marks),
-    do: send_binary(conn, binary, "application/pdf", name, marks)
 
   # The marks of an official form (REQ-943) are the two headers of the answer: the layout it
   # carries and the state of the company's own copy. A binary that is not an official form (a

@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ChevronDown, FileText } from 'lucide-react'
 import { PortalMenu } from '@/components/ui/PortalMenu'
+import { OwnTemplateWordOnly, type WordOnlyOffer } from '@/components/ui/OwnTemplateWordOnly'
 import type { PrintFormat, PrintLang } from './hrPrint'
 
 const CHOICES: ReadonlyArray<{ format: PrintFormat; lang: PrintLang }> = [
@@ -30,10 +31,12 @@ export interface HrPrintMenuProps {
   busy: boolean
   /** Message id: the whole button is disabled and this is why. */
   blockedReasonId?: string | null
+  /** Set after a PDF refused for the company's own template: the line and the Word save, at the button. */
+  wordOnly?: WordOnlyOffer | null
   onPick: (groupId: string, format: PrintFormat, lang: PrintLang) => void
 }
 
-export function HrPrintMenu({ label, testId, groups, busy, blockedReasonId, onPick }: HrPrintMenuProps) {
+export function HrPrintMenu({ label, testId, groups, busy, blockedReasonId, onPick, wordOnly = null }: HrPrintMenuProps) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const [open, setOpen] = useState(false)
@@ -102,6 +105,7 @@ export function HrPrintMenu({ label, testId, groups, busy, blockedReasonId, onPi
           {t(blockedReasonId)}
         </p>
       )}
+      {wordOnly !== null && <OwnTemplateWordOnly offer={wordOnly} busy={busy} />}
       {open && !blocked && (
         <PortalMenu anchor={trigger} menuRef={menu} label={label}>
           {groups.map((group, index) => (

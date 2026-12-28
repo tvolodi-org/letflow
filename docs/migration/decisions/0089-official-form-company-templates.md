@@ -202,6 +202,14 @@ Sources: REQ-943 of `docs/requirements.yaml`.
 office converter in the runtime image that parses untrusted files: that is slice S6, with its own decision record, its own
 security review and the owner's call. The screen says "PDF: standard layout" next to such a form (UAT assumption).
 
+**Amendment, 27 Dec 2026 (T-5368, `docs/design-document-templates.md` of the team, "Until A exists").** The sentence above
+about a PDF beside an active company template no longer holds. A PDF with the standard text next to a Word file with the
+company's text lets a person sign the wrong document. While the Word print of the same form and language would use the
+company's own template (`own_state/4` answers `:usable`), a PDF request is refused with 422 `pdf_own_template` and no PDF
+bytes are sent (one place: `FormPrint.build_marked/5`). In every other state (no copy, outdated, unknown) the PDF is the
+platform layout as before; a form the platform draws itself (the timesheet) keeps its PDF. The screens say that the form
+prints as Word (.docx) only and offer the Word file.
+
 ### D7. Difference to the options 0068 D2 rejected
 
 0068 D2 listed (a) a closed declarative layout, (b) a template language with substitution markers, (c) an uploaded file,
