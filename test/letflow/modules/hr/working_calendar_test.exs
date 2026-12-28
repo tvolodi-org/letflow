@@ -760,6 +760,132 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
     end
   end
 
+  # T-5312 (REQ-956, build row H9-5): the change log of a day of the calendar, read by the officer
+  # who keeps the calendar. The lines are the tenant's own audit chain; the day is read FIRST, so
+  # an id that is not a day of this tenant answers the plain 404 (INV-5).
+  describe "the change log of a day" do
+    test "the log of a day carries its three lines, newest first", %{a: a, o: o, o_name: o_name} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, created} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      assert {:ok, _} =
+               WorkingCalendar.update(
+                 a.schema_name,
+                 created["id"],
+                 %{"name" => "Corrected"},
+                 %{actor_id: o}
+               )
+
+      assert {:ok, _} = WorkingCalendar.cancel(a.schema_name, created["id"], %{actor_id: o})
+
+      assert {:ok, page} = WorkingCalendar.history(a.schema_name, created["id"])
+
+      assert page["truncated"] == false
+
+      assert [cancelled, changed, made] = page["items"]
+      assert cancelled["action"] == "hr_calendar_day.cancelled"
+      assert changed["action"] == "hr_calendar_day.changed"
+      assert made["action"] == "hr_calendar_day.created"
+
+      # the moment of the write is on every line, and the lines are the newest first
+      for line <- page["items"], do: assert(is_binary(line["timestamp"]))
+
+      assert DateTime.from_iso8601(cancelled["timestamp"]) >=
+               DateTime.from_iso8601(changed["timestamp"])
+
+      assert DateTime.from_iso8601(changed["timestamp"]) >=
+               DateTime.from_iso8601(made["timestamp"])
+
+      # the readable name of the actor, never a raw id
+      for line <- page["items"], do: assert(line["actor_name"] == o_name)
+
+      # the old and the new values of the day: the date, the kind and the state
+      assert made["before_state"] == nil
+      assert made["after_state"] == %{"date" => "2026-12-01", "kind" => "public_holiday", "state" => "active"}
+
+      # a correction of the NAME alone writes a line whose old and new date, kind and state are the
+      # same (the chain carries no name -- the open point 1 of the entry)
+      assert changed["before_state"] == changed["after_state"]
+
+      assert changed["after_state"] == %{"date" => "2026-12-01", "kind" => "public_holiday", "state" => "active"}
+
+      assert cancelled["before_state"] == %{"date" => "2026-12-01", "kind" => "public_holiday", "state" => "active"}
+
+      assert cancelled["after_state"] == %{"date" => "2026-12-01", "kind" => "public_holiday", "state" => "cancelled"}
+    end
+
+    test "the log of a day of another company is not reachable and reads no line", %{
+      a: a,
+      b: b,
+      o: o,
+      ob: ob
+    } do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, created} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      # the officer of the other company names the id of a day of this one: the plain 404
+      conn = hr_call(b, :get, "/working-calendar/#{created["id"]}/history", ob)
+      assert conn.status == 404
+
+      assert {:error, :not_found} = WorkingCalendar.history(b.schema_name, created["id"])
+
+      # no line of any company is read: the chain of the other company holds none of this day
+      refute Enum.any?(audit_entries(b.schema_name), &(&1.resource_id == created["id"]))
+    end
+
+    test "the log of a day of a taken-over year is empty", %{a: a, o: o} do
+      assert {:ok, taken} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert taken["days"] == 20
+
+      # the take-over writes ONE line on the YEAR, none on the days it brings
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2026"})
+      [first | _] = page["items"]
+
+      assert {:ok, log} = WorkingCalendar.history(a.schema_name, first["id"])
+      assert log == %{"items" => [], "truncated" => false}
+    end
+
+    test "a caller without HrAccess is refused 403 and reads no line", %{a: a, o: o, other: other} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, created} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      conn = hr_call_as(a, :get, "/working-calendar/#{created["id"]}/history", other, :STOREKEEPER)
+      assert conn.status == 403
+    end
+
+    test "an unknown id and a deleted day answer the same 404, so the id is no oracle", %{
+      a: a,
+      o: o
+    } do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, created} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      unknown = hr_call(a, :get, "/working-calendar/#{Ecto.UUID.generate()}/history", o)
+      assert unknown.status == 404
+
+      assert {:ok, _} = WorkingCalendar.delete(a.schema_name, created["id"], %{actor_id: o})
+
+      deleted = hr_call(a, :get, "/working-calendar/#{created["id"]}/history", o)
+      assert deleted.status == 404
+      assert deleted.resp_body == unknown.resp_body
+
+      # the line of the delete stays in the chain alone: the row is gone
+      assert Enum.any?(audit_entries(a.schema_name), &(&1.action == "hr_calendar_day.deleted"))
+    end
+
+    test "no credential answers 401", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, created} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      anonymous =
+        conn(:get, "/api/v1/modules/hr/working-calendar/#{created["id"]}/history")
+        |> put_req_header("x-tenant-slug", a.tenant.slug)
+        |> Letflow.Router.call(Letflow.Router.init([]))
+
+      assert anonymous.status == 401
+    end
+  end
+
   # -- helpers -----------------------------------------------------------------------------------
 
   defp day(date), do: %{"date" => date, "kind" => "public_holiday", "name" => "Day"}

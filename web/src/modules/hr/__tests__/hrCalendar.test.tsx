@@ -79,6 +79,29 @@ const NO_DEFAULT_YEAR = {
   source: 'country',
 }
 
+/** The change log of the open day (REQ-956): the lines of the tenant's own audit chain, newest first.
+ *  The correction of the NAME alone writes a line whose old and new values are the same (the chain
+ *  carries no name), so the line shows the actor, the moment and the action and no difference. */
+const HISTORY = {
+  items: [
+    {
+      action: 'hr_calendar_day.changed',
+      timestamp: `${TODAY}T09:30:00.000000Z`,
+      actor_name: 'Aigerim Sadykova',
+      before_state: { date: iso(1), kind: 'public_holiday', state: 'active' },
+      after_state: { date: iso(1), kind: 'public_holiday', state: 'active' },
+    },
+    {
+      action: 'hr_calendar_day.created',
+      timestamp: `${TODAY}T09:00:00.000000Z`,
+      actor_name: 'Aigerim Sadykova',
+      before_state: null,
+      after_state: { date: iso(1), kind: 'public_holiday', state: 'active' },
+    },
+  ],
+  truncated: false,
+}
+
 /** The problem of the server: the CODE is in the extension `reason` and `detail` is the constant
  *  "request refused" (`RouterKit.unprocessable/3` and `Error.serialise/1`); the client keeps the whole
  *  problem body in `details` (`web/src/api/client.ts`), so the code is `details.reason`. */
@@ -91,10 +114,12 @@ function problem(status: number, reason?: string) {
   }
 }
 
-/** The fake server of the screen: the days of the year, the day that is open and the take-over. */
-function fakeServer(year: unknown = OWN_YEAR, takeOverRefusal: unknown = null) {
+/** The fake server of the screen: the days of the year, the day that is open, the change log of the
+ *  open day and the take-over. */
+function fakeServer(year: unknown = OWN_YEAR, takeOverRefusal: unknown = null, history: unknown = HISTORY) {
   clientMock.get.mockImplementation(async (path: string) => {
     if (path === BASE) return year
+    if (path.endsWith('/history')) return history
     if (path.startsWith(`${BASE}/`)) return DAY
     return {}
   })
@@ -274,6 +299,40 @@ describe('H9-3 the working calendar of a year', () => {
     await screen.findByTestId('hr-calendar-month')
     const cell = document.querySelector(`[data-date="${TODAY}"]`)
     expect(cell?.className).toContain('lf-calendar__day--today')
+  })
+
+  // The change log of the open day (REQ-956, build row H9-5): the officer who keeps the calendar
+  // answers "who moved this holiday, and when" on the card of the day.
+  it('asks for the change log of the open day and shows its lines', async () => {
+    fakeServer()
+    renderPage()
+    fireEvent.click(await screen.findByTestId(`hr-calendar-row-${iso(1)}`))
+
+    const section = await screen.findByTestId('hr-calendar-history')
+    expect(clientMock.get).toHaveBeenCalledWith(`${BASE}/d-1/history`)
+
+    // the lines, newest first: the correction and then the create
+    const actions = within(section).getAllByTestId('datatable-cell-action')
+    expect(actions).toHaveLength(2)
+    expect(actions[0]).toHaveTextContent('Corrected')
+    expect(actions[1]).toHaveTextContent('Created')
+
+    // who wrote the line and when
+    const actors = within(section).getAllByTestId('datatable-cell-actor')
+    expect(actors[0]).toHaveTextContent('Aigerim Sadykova')
+    expect(actors[1]).toHaveTextContent('Aigerim Sadykova')
+    const moments = within(section).getAllByTestId('datatable-cell-when')
+    expect(moments[0].textContent).not.toBe('')
+  })
+
+  it('says that a day with no line of its own has an empty change log', async () => {
+    fakeServer(OWN_YEAR, null, { items: [], truncated: false })
+    renderPage()
+    fireEvent.click(await screen.findByTestId(`hr-calendar-row-${iso(1)}`))
+
+    expect(await screen.findByTestId('hr-calendar-history-empty')).toHaveTextContent(
+      'This day has no change yet.',
+    )
   })
 
   // The first open: the owner checklist 4 ("on first open the first item is selected"). The selection of the

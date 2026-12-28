@@ -46,7 +46,7 @@ import { parseFilename } from '@/lib/parseFilename'
 import { useToast } from '@/hooks/useToast'
 import { useUiMessages } from '@/components/ui/uiMessages'
 import type { RendererState } from '@/utils/classifyError'
-import { calendarRefusalId, hrCalendarApi, hrCalendarQueryKeys, type CalendarDay } from './hrCalendar.api'
+import { calendarRefusalId, hrCalendarApi, hrCalendarQueryKeys, type CalendarDay, type CalendarHistoryLine } from './hrCalendar.api'
 import { HrCalendarDayForm } from './HrCalendarDayForm'
 import { HrIntlProvider, MONTH_NAMES, WEEKDAY_LETTERS } from './hrMessages'
 
@@ -60,6 +60,14 @@ function mondayFirst(letters: string[]): string[] {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
+
+/** The words of the actions of the change log of a day (REQ-956): the three actions a day that still
+ *  exists carries. The line of a delete is not readable (the day is gone), so it has no word here. */
+const HISTORY_ACTION_KEYS: Record<string, string> = {
+  'hr_calendar_day.created': 'hr.calendar.history.action.created',
+  'hr_calendar_day.changed': 'hr.calendar.history.action.changed',
+  'hr_calendar_day.cancelled': 'hr.calendar.history.action.cancelled',
+}
 
 /** The month of a `YYYY-MM` string, as a number. */
 const monthOf = (month: string): number => Number(month.slice(5))
@@ -125,6 +133,16 @@ function HrCalendarInner() {
     retry: false,
   })
 
+  /** The change log of the open day (REQ-956, build row H9-5): the lines of the tenant's own audit
+   *  chain, newest first. A day of a taken-over year carries no line of its own, so the section says
+   *  so instead of showing a blank panel. */
+  const history = useQuery({
+    queryKey: hrCalendarQueryKeys.dayHistory(tenantId, openDayId ?? ''),
+    queryFn: () => hrCalendarApi.history(openDayId as string),
+    enabled: !!openDayId,
+    retry: false,
+  })
+
   const takeOver = useMutation({
     mutationFn: () => hrCalendarApi.takeOver(year),
     onSuccess: () => {
@@ -137,6 +155,10 @@ function HrCalendarInner() {
   const refreshCalendar = () => {
     void queryClient.invalidateQueries({ queryKey: hrCalendarQueryKeys.year(tenantId, year) })
     void queryClient.invalidateQueries({ queryKey: hrCalendarQueryKeys.days(tenantId) })
+    // the change log of the open day grows with every write of it
+    if (openDayId) {
+      void queryClient.invalidateQueries({ queryKey: hrCalendarQueryKeys.dayHistory(tenantId, openDayId) })
+    }
   }
   const [formDirty, setFormDirty] = useState(false)
   const [discarding, setDiscarding] = useState(false)
@@ -213,6 +235,35 @@ function HrCalendarInner() {
   /** The first day of the company's own year: the day the panel opens on the first open (the owner checklist
    *  4). The rows of the country default carry no id, so there is no day of them to open. */
   const firstDayId = ownYear ? (days.find((row) => row.id)?.id ?? null) : null
+
+  /** The states of the change log of the open day (REQ-956): the loading state and the refusal of the
+   *  request edge come from the boundary; the load error and the empty state are the section's own. */
+  const historyStatus = (history.error as { status?: number } | null | undefined)?.status
+  const historyForbidden = history.isError && (historyStatus === 401 || historyStatus === 403)
+  const historyFailed = !history.isLoading && !historyForbidden && history.isError
+  const historyLines = history.data?.items ?? null
+  const historyEmpty = historyLines !== null && historyLines.length === 0
+  /** The word of one line of the log: the action of the write. */
+  const historyAction = (line: CalendarHistoryLine): string => {
+    const key = HISTORY_ACTION_KEYS[line.action]
+    return key ? t(key) : line.action
+  }
+  /** What changed in one line: the date and the kind, when they differ. The chain holds no NAME of the
+   *  day, so a correction of the name shows no difference at all (the open point 1 of REQ-956); the
+   *  STATE of the day is carried by the action word (a cancelled day writes the action `cancelled`). */
+  const historyDifference = (line: CalendarHistoryLine): string | null => {
+    const before = line.before_state
+    const after = line.after_state
+    if (!before || !after) return null
+    const parts: string[] = []
+    if (before.date && after.date && before.date !== after.date) {
+      parts.push(`${before.date} → ${after.date}`)
+    }
+    if (before.kind && after.kind && before.kind !== after.kind) {
+      parts.push(`${t(`hr.calendar.kind.${before.kind}`)} → ${t(`hr.calendar.kind.${after.kind}`)}`)
+    }
+    return parts.length > 0 ? parts.join(' · ') : null
+  }
 
   const printYear = (kind: 'filled' | 'empty', format: 'pdf' | 'docx', lang: 'ru' | 'kk') => {
     const read = (as: 'pdf' | 'docx') => () =>
@@ -531,6 +582,74 @@ function HrCalendarInner() {
                       </>
                     )}
                   </dl>
+                  {/* The change log of the open day (REQ-956, build row H9-5): the lines of the tenant's
+                      own audit chain, who wrote the day, when and what changed. */}
+                  <section className="lf-card" aria-labelledby="hr-calendar-history-title" data-testid="hr-calendar-history">
+                    <div className="lf-card__head">
+                      <h3 className="lf-card__title" id="hr-calendar-history-title">
+                        {t('hr.calendar.history.title')}
+                      </h3>
+                    </div>
+                    <div className="lf-card__body">
+                      <QueryStateBoundary
+                        state={history.isLoading ? 'loading' : historyForbidden ? 'permission-denied' : 'success'}
+                        onRetry={() => void history.refetch()}
+                      >
+                        {historyFailed && (
+                          <Banner
+                            tone="danger"
+                            action={
+                              <Button variant="secondary" size="sm" onClick={() => void history.refetch()}>
+                                {ui.retry}
+                              </Button>
+                            }
+                          >
+                            {t('hr.calendar.history.loadError')}
+                          </Banner>
+                        )}
+                        {historyEmpty && (
+                          <p className="lf-hint" data-testid="hr-calendar-history-empty">
+                            {t('hr.calendar.history.empty')}
+                          </p>
+                        )}
+                        {historyLines && historyLines.length > 0 && (
+                          <DataTable
+                            data={historyLines}
+                            getRowId={(row) => `${row.action}-${row.timestamp}`}
+                            columns={[
+                              {
+                                key: 'action',
+                                label: t('hr.calendar.history.title'),
+                                render: row => (
+                                  <span>
+                                    {historyAction(row)}
+                                    {historyDifference(row) && (
+                                      <span className="lf-hint"> · {historyDifference(row)}</span>
+                                    )}
+                                  </span>
+                                ),
+                              },
+                              {
+                                key: 'actor',
+                                label: t('hr.calendar.history.actor'),
+                                // a write of the system and a person who is gone have no name: the screen
+                                // shows nothing, never a raw id
+                                render: row => row.actor_name ?? '—',
+                              },
+                              {
+                                key: 'when',
+                                label: t('hr.calendar.history.when'),
+                                mono: true,
+                                // the minute, not the second (the way the three languages of the
+                                // catalogue read it)
+                                render: row => formatDateTime(row.timestamp, { second: undefined }, intl.locale),
+                              },
+                            ]}
+                          />
+                        )}
+                      </QueryStateBoundary>
+                    </div>
+                  </section>
                 </>
               ) : null
             }
