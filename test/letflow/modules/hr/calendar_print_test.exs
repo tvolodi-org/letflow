@@ -150,7 +150,7 @@ defmodule Letflow.Modules.Hr.CalendarPrintTest do
     end
   end
 
-  test "C-7: the docx prints the tenant's own copy of the template, the pdf the platform layout",
+  test "C-7: the docx prints the tenant's own copy of the template, the pdf of that form is refused",
        %{t: t, o: o} do
     # the platform pdf of the year, before the tenant has a copy of the template
     platform = hr_call(t, :get, "/working-calendar/print?year=2026", o)
@@ -163,10 +163,60 @@ defmodule Letflow.Modules.Hr.CalendarPrintTest do
     assert conn.status == 200, conn.resp_body
     assert docx_text(conn.resp_body) =~ C.marker()
 
-    # the pdf is always the platform layout: the copy of the tenant changes nothing there
-    with_copy = hr_call(t, :get, "/working-calendar/print?year=2026", o)
-    assert with_copy.status == 200
-    assert with_copy.resp_body == platform.resp_body
+    # The PDF of a form that would print from the company's own template is refused (0089 D6 as
+    # amended on 27 Dec 2026, T-5368): the PDF would carry the platform text and the Word file
+    # the company's own, so a person could sign the wrong document. The route of the calendar
+    # answers the code in the `reason` of the body, like every other refusal of it
+    # (lib/letflow/modules/hr/router.ex::calendar_print_error/2): the reader of the calendar reads
+    # one refusal shape. The web reads the `reason` and the `detail` both
+    # (web/src/hooks/printLayoutNotice.ts::isPdfOwnTemplate).
+    refused = hr_call(t, :get, "/working-calendar/print?year=2026", o)
+    assert refused.status == 422
+    assert body_of(refused)["reason"] == "pdf_own_template"
+
+    # the empty sheet is the same form, so its PDF is refused the same way
+    empty = hr_call(t, :get, "/working-calendar/print-empty?year=2026", o)
+    assert empty.status == 422
+    assert body_of(empty)["reason"] == "pdf_own_template"
+
+    # a refused print prints nothing, so it writes no print log line: the two prints that
+    # answered 200 (the platform pdf and the docx) are the only lines
+    printed =
+      Enum.filter(audit_entries(t.schema_name), &(&1.action == "hr.working_calendar_printed"))
+
+    assert Enum.sort(Enum.map(printed, & &1.after_state["format"])) == ["docx", "pdf"]
+  end
+
+  test "C-12: the refusal follows the language of the print", %{t: t, o: o} do
+    # the copy of the Kazakh sheet of the calendar
+    C.active!(t.schema_name, @form, "kk")
+
+    # the Russian print is not the form of that copy: it stays the platform layout
+    ru = hr_call(t, :get, "/working-calendar/print?year=2026", o)
+    assert ru.status == 200
+    assert [content_type] = Plug.Conn.get_resp_header(ru, "content-type")
+    assert content_type =~ "application/pdf"
+
+    # the Kazakh print would use that copy: its PDF is refused
+    kk = hr_call(t, :get, "/working-calendar/print?year=2026&lang=kk", o)
+    assert kk.status == 422
+    assert body_of(kk)["reason"] == "pdf_own_template"
+  end
+
+  test "C-13: an outdated copy leaves the pdf the platform layout", %{t: t, o: o} do
+    # the copy of the template that does not pass the check any more
+    C.outdated!(t.schema_name, t.tenant_id, @form, "ru")
+
+    # the copy is not used, so the PDF is the platform layout as before
+    conn = hr_call(t, :get, "/working-calendar/print?year=2026", o)
+    assert conn.status == 200
+    assert [content_type] = Plug.Conn.get_resp_header(conn, "content-type")
+    assert content_type =~ "application/pdf"
+
+    # and the Word file falls back to the standard layout (the copy is not used either)
+    word = hr_call(t, :get, "/working-calendar/print?year=2026&format=docx", o)
+    assert word.status == 200
+    refute docx_text(word.resp_body) =~ C.marker()
   end
 
   test "C-8: the filled print writes the print log line, the empty print writes none",
