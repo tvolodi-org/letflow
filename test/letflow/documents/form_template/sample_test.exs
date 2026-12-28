@@ -71,6 +71,12 @@ defmodule Letflow.Documents.FormTemplate.SampleTest do
     end
   end
 
+  test "SA1b (REQ-778) the Z-2 sample shows amounts in columns 8 and 9" do
+    {:ok, %{"lines" => [first, second]}} = Sample.data("z2")
+    assert {first["sum_vat"], first["vat"]} == {"1.000000000", "1.000000000"}
+    assert {second["sum_vat"], second["vat"]} == {"2.000000000", "2.000000000"}
+  end
+
   @tag timeout: 60_000
   test "SA2 every starter preview matches the platform sample paragraphs" do
     for form <- FormPrint.forms(), lang <- ~w(ru kk) do
