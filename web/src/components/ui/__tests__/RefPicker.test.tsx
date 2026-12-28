@@ -42,6 +42,7 @@ interface HarnessProps {
   optional?: boolean
   required?: boolean
   permanent?: boolean
+  readOnly?: boolean
   allowUnmatched?: boolean
   width?: 's' | 'm' | 'l'
   name?: string
@@ -72,6 +73,7 @@ function Harness(props: HarnessProps): React.ReactElement {
         optional={props.optional}
         required={props.required}
         permanent={props.permanent}
+        readOnly={props.readOnly}
         allowUnmatched={props.allowUnmatched}
         width={props.width}
         name={props.name}
@@ -541,6 +543,54 @@ describe('RP-6 the keyboard', () => {
   })
 })
 
+/** A picker whose screen changes the value itself (a form reset, another record of the form). */
+function ScreenSetsValue(props: { next: string | null }): React.ReactElement {
+  const [value, setValue] = useState<string | null>(OPTIONS[0].value)
+  return (
+    <div>
+      <RefPicker label="Place" value={value} onChange={setValue} options={OPTIONS} />
+      <button type="button" data-testid="the-screen-sets" onClick={() => setValue(props.next)}>
+        set
+      </button>
+    </div>
+  )
+}
+
+describe('RP-9 the value of the caller', () => {
+  it.each([
+    ['resets the value', null],
+    ['sets a record the list does not hold', U(9)],
+  ])('forgets the remembered record when the screen %s', async (_name, next) => {
+    render(<ScreenSetsValue next={next} />)
+    await waitFor(() => expect(input().value).toBe('Safety helmet – ITM-0042'))
+    fireEvent.click(screen.getByTestId('the-screen-sets'))
+    expect(input().value).toBe('')
+  })
+
+  it('opens the list with the first row active again after it was closed', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    fireEvent.keyDown(input(), { key: 'Escape' })
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    const first = screen.getByRole('listbox').querySelector('[role="option"]')
+    expect(input()).toHaveAttribute('aria-activedescendant', first?.id)
+    expect(first).toHaveClass('is-active')
+  })
+
+  it('keeps the value of a read-only picker: no typing, no list, no clear action', () => {
+    render(<Harness initial={OPTIONS[0].value} readOnly permanent />)
+    expect(input()).toHaveAttribute('readonly')
+    fireEvent.focus(input())
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(input().value).toBe('Safety helmet – ITM-0042')
+    expect(screen.queryByTestId('ref-picker-clear')).not.toBeInTheDocument()
+  })
+})
+
 describe('RP-7 the touch target', () => {
   it('the row of the list carries the height rule of the product\'s own stylesheet', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/base.css'), 'utf8')
@@ -549,6 +599,15 @@ describe('RP-7 the touch target', () => {
     expect(css).toContain('.lf-ref--name .lf-ref__code { font: var(--type-mono-s); color: var(--ink-muted); }')
     // The width of the field: no width means the field fills the row (rule 1).
     expect(css).toContain('.lf-refpicker--fill .lf-refpicker__anchor { flex: 1 1 auto; }')
+  })
+})
+
+describe('RP-7 the long name in a narrow popup', () => {
+  it('lets the name shrink, keeps the code and cuts the sideways overflow', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/base.css'), 'utf8')
+    expect(css).toMatch(/\.lf-refpicker__pop \.lf-ref-pop__list \{[^}]*grid-template-columns: minmax\(0, 1fr\);[^}]*overflow-x: hidden/)
+    expect(css).toMatch(/\.lf-refpicker__pop \.lf-ref__title \{[^}]*min-width: 0/)
+    expect(css).toMatch(/\.lf-refpicker__pop \.lf-ref__code \{[^}]*flex-shrink: 0/)
   })
 })
 

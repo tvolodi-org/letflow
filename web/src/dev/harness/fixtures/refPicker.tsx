@@ -75,6 +75,7 @@ function Picker(props: {
   emptyState?: { text?: string; reason?: string; link?: React.ReactNode }
   loader?: RefPickerLoader
   disabled?: boolean
+  readOnly?: boolean
   error?: string
   hint?: string
   allowUnmatched?: boolean
@@ -84,7 +85,7 @@ function Picker(props: {
     // The width of the wrapper is the width of the row of the field: the state of the picker that stands
     // under the control belongs to the field, not to the whole form. The row is wider than the text of the
     // field, so the capture shows the rule of the width: a field that asks for no width takes the row.
-    <div className="lf-field" style={{ maxWidth: '480px' }}>
+    <div className="lf-field" style={{ width: '100%', maxWidth: '480px', minWidth: 0 }}>
       <RefPicker
         label={props.label}
         value={value}
@@ -96,6 +97,8 @@ function Picker(props: {
         emptyState={props.emptyState}
         loadOptions={props.loader}
         disabled={props.disabled}
+        readOnly={props.readOnly}
+        permanent={props.readOnly}
         error={props.error}
         hint={props.hint}
         allowUnmatched={props.allowUnmatched}
@@ -107,7 +110,7 @@ function Picker(props: {
 /** The pickers of a page stand in a grid: one column on a phone, several on a wide screen. */
 const grid = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(480px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(480px, 100%), 1fr))',
   gap: '1rem',
 } as const
 
@@ -154,6 +157,7 @@ export const refPickerScreens: HarnessScreen[] = [
             {/* A stored value that matches no record: the field shows it as unmatched. */}
             <Picker label="Place, the value matches no record" value="Kazakhstan, old text" allowUnmatched />
             <Picker label="Place, the picker is disabled" disabled />
+            <Picker label="Place, the saved value cannot be changed" value="loc-1" readOnly />
             <Picker label="Place, the list is loading" loader={neverAnswers} />
             <Picker label="Place, the list did not load" loader={fails} />
             <Picker label="Place, the server is busy" loader={busy} />

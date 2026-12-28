@@ -789,6 +789,12 @@ samp {
 @media (max-width: 640px) {
   .lf-refpicker__pop .lf-ref-opt { min-height: 48px; }
 }
+/* A long name in a narrow popup: the name is cut, the code stays in view and the list never scrolls sideways. */
+.lf-refpicker__pop .lf-ref-pop__list { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
+.lf-refpicker__pop .lf-ref { min-width: 0; }
+.lf-refpicker__pop .lf-ref__title { flex: 0 1 auto; min-width: 0; }
+.lf-refpicker__pop .lf-ref__sep,
+.lf-refpicker__pop .lf-ref__code { flex-shrink: 0; }
 
 /* T-5364: the how-to steps of the official forms are a sequence, so they show their numbers. */
 .lf-of-howto { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); }

@@ -87,6 +87,9 @@ export interface RefPickerProps {
   name?: string
   /** The value cannot be changed after saving: the Field says so under the control. */
   permanent?: boolean
+  /** The value cannot be edited (the Field's `readOnly`): no typing, no list, no clear action. `permanent`
+   *  only says so under the control; a screen that locks a saved value passes both, as with any Field. */
+  readOnly?: boolean
   /** The empty state of a picker whose list holds nothing to choose (REQ-959's prop): the text, the reason and
    *  the link to the screen that creates the missing record. */
   emptyState?: PickerEmptyState
@@ -104,7 +107,7 @@ export interface RefPickerProps {
 const NO_OPTIONS: RefPickerOption[] = []
 
 export function RefPicker(props: RefPickerProps): React.ReactElement {
-  const { value, onChange, display = 'name', allowUnmatched = false, disabled = false } = props
+  const { value, onChange, display = 'name', allowUnmatched = false, disabled = false, readOnly = false } = props
   const testId = props['data-testid'] ?? 'ref-picker'
   const msg = useRefPickerMessage()
   const ui = useUiMessages()
@@ -156,9 +159,10 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
 
   const allOptions = server ? loaded.options : props.options ?? NO_OPTIONS
 
-  // The chosen option: from the list the screen passed, or the one remembered from an earlier answer.
+  // The chosen option: from the list the screen passed, or the one remembered from an earlier answer. The
+  // remembered one counts only for its own value: the screen may reset the value or set another one.
   const chosen = useMemo(
-    () => allOptions.find((o) => o.value === value) ?? pinnedRef.current,
+    () => allOptions.find((o) => o.value === value) ?? (pinnedRef.current?.value === value ? pinnedRef.current : null),
     [allOptions, value],
   )
   useEffect(() => {
@@ -260,10 +264,13 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
   }, [open])
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (readOnly) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      if (!open) setOpen(true)
-      else setActive((i) => Math.min(i + 1, Math.max(visible.length - 1, 0)))
+      if (!open) {
+        setActive(0)
+        setOpen(true)
+      } else setActive((i) => Math.min(i + 1, Math.max(visible.length - 1, 0)))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActive((i) => Math.max(i - 1, 0))
@@ -281,7 +288,8 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
       }
     } else if (e.key === 'Tab') {
       // Tab leaves the field: the list closes (the focus goes on to the next control, in or out of
-      // the picker). The typed term stays: the user can come back to it.
+      // the picker). The typed term stays only while the focus is inside the picker: the blur handler of the
+      // wrapper drops it when the focus leaves.
       setOpen(false)
     }
   }
@@ -375,6 +383,7 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
             required={props.required}
             permanent={props.permanent}
             disabled={disabled}
+            readOnly={readOnly}
             width={props.width}
           >
             <input
@@ -392,6 +401,8 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
               placeholder={msg('placeholder')}
               value={shown()}
               onFocus={() => {
+                if (readOnly) return
+                setActive(0)
                 setOpen(true)
                 // A search field: the shown value is replaced by the typed term, never appended to.
                 if (!editing) {
@@ -409,7 +420,7 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
             />
           </Field>
         </div>
-        {value && !disabled && (
+        {value && !disabled && !readOnly && (
           <Button
             variant="ghost"
             size="sm"

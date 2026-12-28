@@ -63,12 +63,14 @@ describe('the harness screens of the picker', () => {
   it('the second screen of the states shows the value that matches no record, the disabled picker and the open list', async () => {
     renderHarness('ref-picker-states-more')
     const inputs = await screen.findAllByTestId('ref-picker-input')
-    expect(inputs).toHaveLength(6)
+    expect(inputs).toHaveLength(7)
     // A stored value that matches no record: the field shows it as unmatched (the rule of the reference).
     expect(inputs[0]).toHaveValue('unmatched: Kazakhstan, old text')
     expect(inputs[0]).toHaveAttribute('data-unmatched', 'true')
     // The disabled picker takes no input.
     expect(inputs[1]).toBeDisabled()
+    // The read-only picker keeps its saved value and says why.
+    expect(inputs[2]).toHaveAttribute('readonly')
     // The open list of the last picker: the rows are the options of the screen, with a name that is cut.
     const rows = await screen.findAllByRole('option')
     expect(rows.length).toBeGreaterThan(0)
