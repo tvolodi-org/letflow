@@ -214,13 +214,20 @@ function HrCalendarInner() {
    *  4). The rows of the country default carry no id, so there is no day of them to open. */
   const firstDayId = ownYear ? (days.find((row) => row.id)?.id ?? null) : null
 
-  const printYear = (kind: 'filled' | 'empty', format: 'pdf' | 'docx', lang: 'ru' | 'kk') =>
+  const printYear = (kind: 'filled' | 'empty', format: 'pdf' | 'docx', lang: 'ru' | 'kk') => {
+    const read = (as: 'pdf' | 'docx') => () =>
+      kind === 'filled' ? hrCalendarApi.print(year, as, lang) : hrCalendarApi.printEmpty(year, as, lang)
     void pdf.run(
       `${kind}-${format}-${lang}`,
-      () => (kind === 'filled' ? hrCalendarApi.print(year, format, lang) : hrCalendarApi.printEmpty(year, format, lang)),
+      read(format),
       `hr_working_calendar_${year}.${format}`,
       calendarRefusalId,
+      format === 'pdf' ? { fetch: read('docx'), fallbackName: `hr_working_calendar_${year}.docx` } : undefined,
     )
+  }
+  // The offer of a Word file belongs to the year it was asked for.
+  const resetPrint = pdf.reset
+  useEffect(() => resetPrint(), [year, resetPrint])
   // One Print menu: the filled calendar needs the company's own year with days; the empty form is always open.
   const canPrintFilled = ownYear && days.length > 0
   const printGroups = [
@@ -241,6 +248,7 @@ function HrCalendarInner() {
               testId="hr-calendar-print"
               groups={printGroups}
               busy={pdf.busyKey !== null}
+              wordOnly={pdf.wordOnly}
               onPick={(group, format, lang) => printYear(group === 'empty' ? 'empty' : 'filled', format, lang)}
             />
             {ownYear && (

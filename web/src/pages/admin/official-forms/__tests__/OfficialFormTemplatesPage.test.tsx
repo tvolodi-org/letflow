@@ -152,7 +152,7 @@ describe('W1 list and state pills', () => {
     // the count is derived from the fixture, so a form added to the registry does not move the pin.
     const ownTemplateForms = new Set(rows.filter((r) => r.status === 'active' || r.status === 'draft').map((r) => r.form)).size
     expect(within(list).getAllByText('Standard')).toHaveLength(OFFICIAL_TEMPLATE_FORMS.length - ownTemplateForms)
-    expect(screen.getByTestId('official-forms-notice')).toHaveTextContent(/Word prints use the active template of your company/)
+    expect(screen.getByTestId('official-forms-notice')).toHaveTextContent(/own active template prints as Word \(\.docx\) only/)
     expect(screen.getByTestId('detail-header')).toHaveTextContent('DA-1')
   })
 
@@ -494,10 +494,10 @@ describe('W-3 copy the standard form (T-4258)', () => {
 })
 
 describe('W-4 edit steps and the docx-only line (T-4258)', () => {
-  it('renders the how-to list and the pdfEdited line', async () => {
+  it('renders the how-to list and states the Word only rule once', async () => {
     await ready()
     expect(screen.getByTestId('official-forms-howto').querySelectorAll('li')).toHaveLength(6)
-    expect(screen.getByText(/An edited template prints as Word/)).toBeInTheDocument()
+    expect(screen.getAllByText(/prints as Word \(\.docx\) only/)).toHaveLength(1)
   })
 })
 

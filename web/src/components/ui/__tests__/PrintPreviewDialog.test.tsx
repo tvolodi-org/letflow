@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { IntlProvider } from 'react-intl'
 import { PrintAction, type PrintDocument } from '../PrintPreviewDialog'
 import { printPreviewMessages } from '../printPreviewMessages'
+import { printMessages } from '@/i18n/printMessages'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { clearAllToasts, getToastSnapshot } from '@/hooks/useToast'
 
@@ -540,49 +541,56 @@ function headed(own: string | null, layout: string | null, calls?: string[]): Pr
   })
 }
 
-const LINE = 'print-preview-own-template-line'
+const refusal = () => Object.assign(new Error('422'), { status: 422, details: { detail: 'pdf_own_template' } })
 
-describe('PrintAction — the own-template line (REQ-944 part 6)', () => {
+/** A document with its own template in Russian only: the ru PDF is refused, everything else is answered. */
+function ownRu(calls?: string[]): PrintDocument {
+  return doc({
+    id: 'contract',
+    name: 'Labour contract',
+    fetch: async (format, locale) => {
+      calls?.push(`${format}-${locale}`)
+      if (format === 'pdf' && locale === 'ru') throw refusal()
+      return { blob: new Blob([format]), contentDisposition: HEADERS[format], headers: new Headers() }
+    },
+  })
+}
+
+describe('PrintAction — a form with an own template prints as Word only', () => {
   beforeEach(() => clearAllToasts())
 
-  it('L1 PDF answer with own-template usable: the line is shown above the preview', async () => {
+  it('L1 the refused PDF shows the Word only state: the line, no frame, no Save PDF, no Print, no error; Save Word downloads', async () => {
     const user = userEvent.setup()
-    renderAction({ documents: [headed('usable', null)] })
+    const calls: string[] = []
+    const onError = vi.fn()
+    renderAction({ documents: [ownRu(calls)], onError })
     await openMenu(user)
     await user.click(screen.getByTestId('print-action-contract'))
-    expect((await screen.findByTestId(LINE)).textContent).toBe(
-      'This PDF is the standard layout; your own template is in the Word file.',
+    expect((await screen.findByTestId('print-action-word-only')).textContent).toBe(
+      "This form uses your company's own template and prints as Word (.docx) only.",
     )
+    expect(document.querySelector('iframe')).toBeNull()
+    expect(screen.queryByTestId('print-action-save-pdf')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('button', { name: /retry|try again/i })).toBeNull()
+    expect(screen.queryByTestId('print-action-print')).toBeNull()
+    expect(onError).not.toHaveBeenCalled()
+    await user.click(screen.getByTestId('print-action-save-word'))
+    await waitFor(() => expect(downloads).toEqual(['hiring-application.docx']))
+    expect(calls).toContain('docx-ru')
   })
 
-  it('L2 none, outdated, unknown and a missing header: no line', async () => {
-    for (const own of ['none', 'outdated', 'unknown', null]) {
-      const user = userEvent.setup()
-      const { unmount } = renderAction({ documents: [headed(own, null)] })
-      await openMenu(user)
-      await user.click(screen.getByTestId('print-action-contract'))
-      await screen.findByTestId('print-action-preview')
-      expect(screen.queryByTestId(LINE)).toBeNull()
-      unmount()
-    }
-  })
-
-  it('L3 a language change that re-reads the preview with a different state changes the line', async () => {
+  it('L3 a language change asks again: the other language still gives a PDF', async () => {
     const user = userEvent.setup()
-    const d = doc({
-      id: 'contract',
-      name: 'Labour contract',
-      fetch: async (_f, locale) => {
-        const h = new Headers({ 'x-letflow-own-template': locale === 'ru' ? 'usable' : 'none' })
-        return { blob: new Blob([locale]), contentDisposition: null, headers: h }
-      },
-    })
-    renderAction({ documents: [d] })
+    const calls: string[] = []
+    renderAction({ documents: [ownRu(calls)] })
     await openMenu(user)
     await user.click(screen.getByTestId('print-action-contract'))
-    await screen.findByTestId(LINE)
+    await screen.findByTestId('print-action-word-only')
     await user.selectOptions(screen.getByRole('combobox'), 'kk')
-    await waitFor(() => expect(screen.queryByTestId(LINE)).toBeNull())
+    await waitFor(() => expect(screen.queryByTestId('print-action-word-only')).toBeNull())
+    await screen.findByTestId('print-action-save-pdf')
+    expect(calls).toContain('pdf-kk')
   })
 
   it('L4 Save Word with layout header standard-fallback: file saved under its own name and one warning toast; with own or standard: no toast', async () => {
@@ -601,13 +609,15 @@ describe('PrintAction — the own-template line (REQ-944 part 6)', () => {
     }
   })
 
-  it('L5 the line in en, ru and kk, kk differs from ru', () => {
-    expect(printPreviewMessages.en['printPreview.ownTemplateLine']).toBe(
-      'This PDF is the standard layout; your own template is in the Word file.',
+  it('L5 the line in en, ru and kk', () => {
+    expect(printMessages.en['print.template.wordOnly']).toBe(
+      "This form uses your company's own template and prints as Word (.docx) only.",
     )
-    expect(printPreviewMessages.ru['printPreview.ownTemplateLine']).toContain('стандартный макет')
-    expect(printPreviewMessages.kk['printPreview.ownTemplateLine']).not.toBe(
-      printPreviewMessages.ru['printPreview.ownTemplateLine'],
+    expect(printMessages.ru['print.template.wordOnly']).toBe(
+      'Эта форма печатается по шаблону вашей организации, только в Word (.docx).',
+    )
+    expect(printMessages.kk['print.template.wordOnly']).toBe(
+      'Бұл нысан ұйымыңыздың үлгісі бойынша тек Word (.docx) түрінде басылады.',
     )
   })
 })

@@ -21,6 +21,7 @@ defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
   alias Letflow.Modules.Stock.CountPrintTest.PdfProbe
   alias Letflow.StockDocsFixture, as: D
   alias Letflow.StockPostingFixture, as: P
+  alias Letflow.StockTwoSideFixture, as: T
 
   @fallback "document.official_form_template_fallback"
 
@@ -107,13 +108,49 @@ defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
     assert docx_text(conn) =~ "kk=Зақымдалған;ru=Повреждено"
   end
 
-  test "R2 the PDF stays the platform layout", ctx do
+  test "R2 an own template refuses the PDF, answers Word, and leaves the other language a PDF",
+       ctx do
     C.active!(ctx.schema, "z2", "ru")
-    conn = print(ctx, issued(ctx)["id"], "form=z2&format=pdf&lang=ru")
-    assert conn.status == 200
-    refute Enum.join(PdfProbe.items(conn.resp_body), "\n") =~ C.marker()
-    assert header(conn, PrintHeaders.layout_header()) == "standard"
-    assert header(conn, PrintHeaders.own_header()) == "usable"
+    id = issued(ctx)["id"]
+
+    refused = print(ctx, id, "form=z2&format=pdf&lang=ru")
+    assert refused.status == 422, refused.resp_body
+    assert Jason.decode!(refused.resp_body)["reason"] == "pdf_own_template"
+
+    word = print(ctx, id, "form=z2&format=docx&lang=ru")
+    assert word.status == 200, word.resp_body
+    assert docx_text(word) =~ C.marker()
+
+    kk = print(ctx, id, "form=z2&format=pdf&lang=kk")
+    assert kk.status == 200, kk.resp_body
+    assert header(kk, PrintHeaders.own_header()) == "none"
+    refute Enum.join(PdfProbe.items(kk.resp_body), "\n") =~ C.marker()
+  end
+
+  test "R8 the plain act of a transfer: the PDF is refused and `format=docx` answers Word", ctx do
+    ctx = Map.put(ctx, :m2, T.b2!(ctx))
+
+    body =
+      T.body("transfer", ctx.ma, ctx.ma, ctx.m2, %{
+        "lines" => [
+          %{"catalog_item_id" => ctx.ma.item, "catalog_uom_id" => ctx.ma.uom, "quantity" => "4"}
+        ]
+      })
+
+    id = T.issue!(ctx, body)["id"]
+    before = print(ctx, id, "lang=ru")
+    assert before.status == 200, before.resp_body
+
+    C.active!(ctx.schema, "stock_act_transfer", "ru")
+    refused = print(ctx, id, "lang=ru")
+    assert refused.status == 422, refused.resp_body
+    assert Jason.decode!(refused.resp_body)["reason"] == "pdf_own_template"
+
+    word = print(ctx, id, "lang=ru&format=docx")
+    assert word.status == 200, word.resp_body
+    assert docx_text(word) =~ C.marker()
+    assert [disposition] = Plug.Conn.get_resp_header(word, "content-disposition")
+    assert disposition =~ ".docx"
   end
 
   test "R3 an outdated active template answers the standard bytes and the fallback headers; the audit keeps one row a day",

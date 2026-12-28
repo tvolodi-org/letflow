@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { OwnTemplateWordOnly } from '@/components/ui/OwnTemplateWordOnly'
 import { PrintAction } from '@/components/ui/PrintPreviewDialog'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
@@ -152,19 +153,23 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
    * ru: the official forms exist in ru and kk only).
    */
   const printRegister = (): void => {
+    const filters = {
+      series,
+      state: state === WAITING ? undefined : state || undefined,
+      year: year || undefined,
+      lang: (getUiLocale() === 'kk' ? 'kk' : 'ru') as 'kk' | 'ru',
+    }
     void register.run(
       'register',
-      () =>
-        hrApi.printRegister({
-          series,
-          state: state === WAITING ? undefined : state || undefined,
-          year: year || undefined,
-          lang: getUiLocale() === 'kk' ? 'kk' : 'ru',
-        }),
+      () => hrApi.printRegister(filters),
       `register-${series}.pdf`,
       () => 'hr.orders.printError',
+      { fetch: () => hrApi.printRegister({ ...filters, format: 'docx' }), fallbackName: `register-${series}.docx` },
     )
   }
+  // The offer of a Word file belongs to the filters it was asked for.
+  const resetRegister = register.reset
+  useEffect(() => resetRegister(), [series, state, year, resetRegister])
 
   const detail = creating ? (
     <HrOrderPage
@@ -198,6 +203,9 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
               >
                 {t('hr.orders.printRegister')}
               </Button>
+              {register.wordOnly !== null && (
+                <OwnTemplateWordOnly offer={register.wordOnly} busy={register.busyKey !== null} />
+              )}
               <PrintAction
                 label={t('hr.print.empty')}
                 testId="hr-orders-print-empty"

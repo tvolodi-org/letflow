@@ -217,6 +217,7 @@ export function DocumentView({ id, onBack, cardIds }: { id: string; onBack: () =
             <AssetFormMenu
               forms={formsForAssetDocument(doc)}
               busyKey={pdf.busyKey}
+              wordOnly={pdf.wordOnly}
               plain={
                 documentPrintable(doc)
                   ? [
@@ -224,7 +225,13 @@ export function DocumentView({ id, onBack, cardIds }: { id: string; onBack: () =
                         key: 'print',
                         label: t('assets.doc.print'),
                         testId: 'document-print',
-                        onPick: () => void pdf.run('print', () => assetDocumentsApi.print(doc.id, getUiLocale()), `${doc.number ?? doc.id}.pdf`, printErrorMessageId),
+                        onPick: () => {
+                          const lang = getUiLocale()
+                          void pdf.run('print', () => assetDocumentsApi.print(doc.id, lang), `${doc.number ?? doc.id}.pdf`, printErrorMessageId, {
+                            fetch: () => assetDocumentsApi.print(doc.id, lang, 'docx'),
+                            fallbackName: `${doc.number ?? doc.id}.docx`,
+                          })
+                        },
                       },
                     ]
                   : []
@@ -235,6 +242,12 @@ export function DocumentView({ id, onBack, cardIds }: { id: string; onBack: () =
                   () => assetDocumentsApi.printForm(doc.id, form, format, lang),
                   `${doc.number ?? doc.id}${ASSET_FORM_SUFFIX[form]}.${format}`,
                   printErrorMessageId,
+                  format === 'pdf'
+                    ? {
+                        fetch: () => assetDocumentsApi.printForm(doc.id, form, 'docx', lang),
+                        fallbackName: `${doc.number ?? doc.id}${ASSET_FORM_SUFFIX[form]}.docx`,
+                      }
+                    : undefined,
                 )
               }
             />
