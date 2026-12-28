@@ -201,6 +201,22 @@ defmodule Letflow.Modules.Hr.CalendarPrintTest do
     assert body_of(kk)["detail"] == "pdf_own_template"
   end
 
+  test "C-13: an outdated copy leaves the pdf the platform layout", %{t: t, o: o} do
+    # the copy of the template that does not pass the check any more
+    C.outdated!(t.schema_name, t.tenant_id, @form, "ru")
+
+    # the copy is not used, so the PDF is the platform layout as before
+    conn = hr_call(t, :get, "/working-calendar/print?year=2026", o)
+    assert conn.status == 200
+    assert [content_type] = Plug.Conn.get_resp_header(conn, "content-type")
+    assert content_type =~ "application/pdf"
+
+    # and the Word file falls back to the standard layout (the copy is not used either)
+    word = hr_call(t, :get, "/working-calendar/print?year=2026&format=docx", o)
+    assert word.status == 200
+    refute docx_text(word.resp_body) =~ C.marker()
+  end
+
   test "C-8: the filled print writes the print log line, the empty print writes none",
        %{t: t, o: o} do
     conn = hr_call(t, :get, "/working-calendar/print?year=2026", o)
