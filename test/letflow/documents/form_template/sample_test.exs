@@ -52,11 +52,14 @@ defmodule Letflow.Documents.FormTemplate.SampleTest do
 
             assert Enum.sort(Map.keys(row)) == Enum.sort(columns)
 
+            totals = b["totals"] || %{}
+            sums = (totals["sum"] || []) ++ (totals["sum_or_mark"] || [])
+
             for c <- b["columns"] do
               key = c["key"]
 
               expected =
-                if key in ((b["totals"] || %{})["sum"] || []),
+                if key in sums,
                   do: "#{n}.000000000",
                   else: "[#{key} #{n}]"
 
