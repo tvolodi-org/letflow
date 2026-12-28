@@ -25,6 +25,11 @@ defmodule Letflow.Modules.Assets.Documents.Checks do
   `Letflow.Modules.Assets.Documents.OpeningChecks` (every line, reasons per line; the first failure is
   the refusal). A master retired between this check and the
   posting is not caught until slice L7 (runbook).
+
+  REQ-777 / GH #3996: the commission of a write off (the chair and the members, appointed by an
+  order of the head) is checked after the sides and before the lines: every employee of the
+  commission must be active, and the refusal names the key (`commission_chair_id` or
+  `commission_member_ids`). A document without a commission is unchanged.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -102,9 +107,32 @@ defmodule Letflow.Modules.Assets.Documents.Checks do
          :ok <- side_org_unit(prefix, spec, from, :from),
          :ok <- side_org_unit(prefix, spec, to, :to),
          :ok <- side_employees(prefix, spec, from, :from),
-         :ok <- side_employees(prefix, spec, to, :to) do
+         :ok <- side_employees(prefix, spec, to, :to),
+         :ok <- commission(prefix, view) do
       sided_lines(prefix, spec, view, from, to)
     end
+  end
+
+  # REQ-777: the commission of the write off is appointed by an order of the head, so its chair and
+  # its members are employees and must be active at issue. A failure names the key of the
+  # commission it is about (not a side). A document without a commission passes.
+  defp commission(prefix, view) do
+    with :ok <- commission_employee(prefix, Map.get(view, :commission_chair_id)) do
+      commission_members(prefix, Map.get(view, :commission_member_ids))
+    end
+  end
+
+  defp commission_employee(_prefix, nil), do: :ok
+
+  defp commission_employee(prefix, id),
+    do: employee(prefix, id, "commission_chair_id")
+
+  defp commission_members(_prefix, nil), do: :ok
+
+  defp commission_members(prefix, ids) when is_list(ids) do
+    if Enum.all?(ids, &Org.active_employee?(prefix, &1)),
+      do: :ok,
+      else: {:error, {"employee_not_active", %{"field" => "commission_member_ids"}}}
   end
 
   defp sides_equal("change", from, to) do

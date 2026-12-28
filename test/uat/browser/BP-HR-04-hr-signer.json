@@ -101,6 +101,38 @@
         { "expect_text": "Периоды одной компании не могут пересекаться" }
       ],
       "wait_s": 60
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "Read the periods of the company of the run: the walk needs the id of the first period to open its row.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/signers?legal_entity_id=${company_id}" },
+      "expect": { "status": 200 },
+      "save": { "period_id": "$.items[?name=UAT Signer ${run_id}].record_id" }
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "Open the row of the first period and change its title: the form carries the values of that period (the start of it is shown and cannot be changed), and the table shows the changed period.",
+      "ui": [
+        { "click": { "id": "hr-signer-row-${period_id}" } },
+        { "fill": { "Должность": "Главный директор" } },
+        { "click": "Сохранить изменение" },
+        { "expect_row": "Главный директор" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "Open the first period again and give it an end date inside the next period of the company: the server refuses the overlapping periods and the screen says so in words; nothing changed.",
+      "ui": [
+        { "click": { "id": "hr-signer-row-${period_id}" } },
+        { "fill": { "Действует по": "15-06-2026" } },
+        { "click": "Сохранить изменение" },
+        { "expect_text": "Периоды одной компании не могут пересекаться" }
+      ],
+      "wait_s": 60
     }
   ],
   "cleanup": [

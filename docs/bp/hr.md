@@ -143,7 +143,7 @@ The Chief HR Officer creates an employee (the org employee record plus its HR ca
 
 ## BP-HR-04 -- Keep the company signer with a date range
 
-The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: the signer periods with a date range are built (task B5, lib/letflow/modules/hr/signers.ex); the panel is built (task W3: HrSignersPanel, web/src/modules/hr/recordPanels.tsx line 10 and 21, test web/src/modules/hr/__tests__/hrSigners.test.tsx). There is no route to correct or close a period: the router has GET and POST /signers only (router.ex line 345-354). Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
+The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: the signer periods with a date range are built (task B5, lib/letflow/modules/hr/signers.ex); the panel is built (task W3: HrSignersPanel, web/src/modules/hr/recordPanels.tsx line 10 and 21, test web/src/modules/hr/__tests__/hrSigners.test.tsx); the officer CORRECTS a period and closes it at a date since REQ-948 (task T-5311): the route PATCH /api/v1/modules/hr/signers/:id changes the name, the title and the end of the period (the company and the start of a period never change), one audit line per change, and a period that an order of the company names is not changed (a printed order is a snapshot). Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
 
 **Actors and their permissions.**
 
@@ -151,14 +151,16 @@ The Chief HR Officer keeps the printed signer of each company (the Director: nam
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `Company signer (the tab Signers of the legal-company record, HrSignersPanel)`, call `GET /api/v1/modules/hr/signers`, `POST /api/v1/modules/hr/signers`, function `Letflow.Modules.Hr.Signers create, list and signer_on/3 (task B5, built)`, `the panel of the Chief HR Officer on the legal-company record: the periods of that company and the form that names a signer from a date (task W3, built)`
-   Result: built (B5, W3): the new period is open from its date; the previous one is closed the day before; the panel is on the legal-company record; the walk is not recorded
+1. **Chief HR Officer**: screen `Company signer (the tab Signers of the legal-company record, HrSignersPanel)`, call `GET /api/v1/modules/hr/signers`, `POST /api/v1/modules/hr/signers`, `PATCH /api/v1/modules/hr/signers/:id`, function `Letflow.Modules.Hr.Signers create, list and signer_on/3 (task B5, built)`, `the panel of the Chief HR Officer on the legal-company record: the periods of that company and the form that names a signer from a date (task W3, built)`
+   Result: built (B5, W3): the new period is open from its date; the previous one is closed the day before; the panel is on the legal-company record; since REQ-948 (T-5311) the officer corrects a period and closes it at a date (PATCH /api/v1/modules/hr/signers/:id), one audit line per change; the walk is not recorded
 
 **Refusals.**
 
 - a caller without HrAccess gets 403
 - a period that overlaps another period of the same company is refused 422 (signer_period_overlap) and nothing is written
 - a valid from before the start of the open period is refused 422
+- a change that would make the periods of the company overlap, or leave it with two open periods, is refused 422 (signer_period_overlap) and nothing is written
+- a change of a period that an order of the company in the state approved, printed or closed names is refused 422 (signer_period_in_use): a printed order is a snapshot
 
 **Runner scenario.**
 
@@ -166,8 +168,8 @@ The Chief HR Officer keeps the printed signer of each company (the Director: nam
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline (test/uat/browser/BP-HR-04-hr-signer.json, D-275; not walked yet): add a signer from a date, add a second from a later date; the first period ends the day before; an overlapping date shows a readable refusal.
+- implementation: `partial` (requirement: REQ-948 (task T-5311, the change of a period of the company); before it: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline (test/uat/browser/BP-HR-04-hr-signer.json, D-275; not walked yet): add a signer from a date, add a second from a later date; the first period ends the day before; an overlapping date shows a readable refusal; the officer opens the row of a period, changes its title and sees the changed period, and an end date inside the next period shows the same readable refusal
 - security: no
 
 ## BP-HR-21 -- Make, approve and print a personnel order

@@ -23,6 +23,16 @@ defmodule Letflow.Modules.Assets.Documents.Shape do
   `asset_org_unit_id` is the header's org unit. `asset_card_id` is server-set and `field_not_allowed`.
   An opening (G5 part 1) has no `event_time`; its line is `asset_id`, `quantity`, `material_responsible_id`
   and the optional `location_id` and `actual_user_id` (an empty one is absent).
+
+  REQ-777 / GH #3996: the write off may carry the commission of the act of write-off (form DA-3):
+  `commission_order_number` (1..100 characters, NFC), `commission_order_date` (`YYYY-MM-DD`, year
+  2000..2100), `commission_chair_id` (an employee) and `commission_member_ids` (distinct employees, at
+  most 500, the chair not among them). The commission is optional as a whole, but when one of the
+  four keys is given the order number, the order date and the chair are all required
+  (`field_required`); a bad value of one of them is `field_invalid` with that key as the `field`,
+  and the same four keys on another kind are `field_not_allowed`. The member list is canonical
+  lowercase text and is SORTED, and a commission given without a list carries an empty one, so the
+  versioned content of the document holds the commission keys exactly as the view shows them.
   """
 
   alias Letflow.Modules.Assets.Documents.Kinds
@@ -39,6 +49,14 @@ defmodule Letflow.Modules.Assets.Documents.Shape do
   @optional_empty ~w(external_ref_system external_ref_id location_id actual_user_id from_location_id to_location_id from_actual_user_id to_actual_user_id)
   @reason_text_max 500
   @reason_codes ~w(disposed lost broken expired other)
+  # REQ-777: the commission of the act of write-off. The order number is 1..100 characters, so at
+  # most 400 bytes in UTF-8 (four bytes per code point); the byte bound comes before the character
+  # count. The member list holds at most 500 employees (as the count order's list). The order date
+  # is a real date of the years 2000..2100.
+  @commission_order_number_max 100
+  @commission_order_number_max_bytes 400
+  @commission_max_members 500
+  @commission_order_date ~r/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/
 
   @type refusal :: {:error, {String.t(), map()}}
 
@@ -56,7 +74,9 @@ defmodule Letflow.Modules.Assets.Documents.Shape do
          spec = Kinds.get(kind),
          :ok <- allowed(body, spec),
          :ok <- required(body, spec),
+         :ok <- commission_required(body, spec),
          {:ok, header} <- header(body, spec),
+         {:ok, header} <- commission_header(header, spec),
          {:ok, header} <- reason(header, spec),
          :ok <- ref_pair(header, %{"field" => "external_ref_id"}),
          {:ok, header} <- with_event_time(header, body, spec),
@@ -107,6 +127,37 @@ defmodule Letflow.Modules.Assets.Documents.Shape do
       key -> refuse("field_required", %{"field" => key})
     end
   end
+
+  # REQ-777: the commission of the write off is optional as a whole; when one of its four keys is
+  # given, the order number, the order date and the chair are all required (the order that
+  # appointed the commission names all three).
+  defp commission_required(body, %{kind: "writeoff"}) do
+    if Enum.any?(Kinds.commission_keys("writeoff"), &Map.has_key?(body, &1)) do
+      case Enum.find(Kinds.commission_header_keys("writeoff"), &(not Map.has_key?(body, &1))) do
+        nil -> :ok
+        key -> refuse("field_required", %{"field" => key})
+      end
+    else
+      :ok
+    end
+  end
+
+  defp commission_required(_body, _spec), do: :ok
+
+  # REQ-777: a commission that is given without a member list carries an EMPTY list, so the
+  # versioned content of the document holds the commission keys exactly as the view shows them
+  # (the view reads the list from the rows of the child type, and a commission without members
+  # has none).
+  defp commission_header(header, %{kind: "writeoff"}) do
+    if Map.has_key?(header, "commission_chair_id") and
+         not Map.has_key?(header, "commission_member_ids") do
+      {:ok, Map.put(header, "commission_member_ids", [])}
+    else
+      {:ok, header}
+    end
+  end
+
+  defp commission_header(header, _spec), do: {:ok, header}
 
   # -- header -------------------------------------------------------------------------------------
 
@@ -168,6 +219,48 @@ defmodule Letflow.Modules.Assets.Documents.Shape do
     end
   end
 
+  # REQ-777: the number of the order of the head that appointed the commission: 1..100
+  # characters, NFC. The byte bound comes before the character count.
+  defp header_value("commission_order_number", value, acc, _spec) when is_binary(value) do
+    text = String.valid?(value) && :unicode.characters_to_nfc_binary(value)
+
+    if is_binary(text) and byte_size(text) <= @commission_order_number_max_bytes and
+         String.length(text) in 1..@commission_order_number_max,
+       do: {:cont, {:ok, Map.put(acc, "commission_order_number", text)}},
+       else: {:halt, refuse("field_invalid", %{"field" => "commission_order_number"})}
+  end
+
+  # REQ-777: the date of that order, `YYYY-MM-DD`, year 2000..2100 (the same real-date rule the
+  # stock receipt date uses).
+  defp header_value("commission_order_date", value, acc, _spec) do
+    case order_date(value) do
+      {:ok, text} -> {:cont, {:ok, Map.put(acc, "commission_order_date", text)}}
+      :error -> {:halt, refuse("field_invalid", %{"field" => "commission_order_date"})}
+    end
+  end
+
+  # REQ-777: the chair of the commission, an employee.
+  defp header_value("commission_chair_id", value, acc, _spec) do
+    case uuid(value) do
+      {:ok, id} -> {:cont, {:ok, Map.put(acc, "commission_chair_id", id)}}
+      :error -> {:halt, refuse("field_invalid", %{"field" => "commission_chair_id"})}
+    end
+  end
+
+  # REQ-777: the members of the commission: distinct employees, at most 500, and the chair is not
+  # one of them (the chair is parsed before the list, so it is already in the accumulator).
+  defp header_value("commission_member_ids", value, acc, _spec) do
+    case member_ids(value) do
+      {:ok, ids} ->
+        if Map.get(acc, "commission_chair_id") in ids,
+          do: {:halt, refuse("field_invalid", %{"field" => "commission_member_ids"})},
+          else: {:cont, {:ok, Map.put(acc, "commission_member_ids", ids)}}
+
+      :error ->
+        {:halt, refuse("field_invalid", %{"field" => "commission_member_ids"})}
+    end
+  end
+
   defp header_value(key, value, acc, spec) do
     with true <- key in spec.id_keys,
          {:ok, id} <- uuid(value) do
@@ -185,6 +278,49 @@ defmodule Letflow.Modules.Assets.Documents.Shape do
   end
 
   defp reason(header, _spec), do: {:ok, header}
+
+  # REQ-777: the date of the head's order: `YYYY-MM-DD` of the years 2000..2100. The pattern comes
+  # first (a compact date or a date with a time is not this shape), the real date after it.
+  defp order_date(value) when is_binary(value) do
+    if Regex.match?(@commission_order_date, value) do
+      case Date.from_iso8601(value) do
+        {:ok, %Date{year: year}} when year in 2000..2100 -> {:ok, value}
+        _bad -> :error
+      end
+    else
+      :error
+    end
+  end
+
+  defp order_date(_other), do: :error
+
+  # REQ-777: the member list of the commission: distinct employee ids, at most 500. The ids are
+  # CAST FIRST (an id is canonical lowercase text, so the same id in two cases is the same id) and
+  # the duplicates are refused on the cast ids, not on the raw text. The list is sorted, so the
+  # versioned content of the document holds the members in the order the view shows them.
+  defp member_ids(value) when is_list(value) do
+    if length(value) <= @commission_max_members do
+      value
+      |> Enum.reduce_while({:ok, []}, fn item, {:ok, acc} ->
+        case uuid(item) do
+          {:ok, id} -> {:cont, {:ok, [id | acc]}}
+          :error -> {:halt, :error}
+        end
+      end)
+      |> case do
+        {:ok, ids} ->
+          ids = Enum.reverse(ids)
+          if length(Enum.uniq(ids)) == length(ids), do: {:ok, Enum.sort(ids)}, else: :error
+
+        :error ->
+          :error
+      end
+    else
+      :error
+    end
+  end
+
+  defp member_ids(_other), do: :error
 
   @doc "Canonical lowercase uuid text of a binary, else `:error`."
   @spec uuid(term()) :: {:ok, String.t()} | :error

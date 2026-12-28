@@ -17,11 +17,32 @@ defmodule Letflow.Modules.Assets.Documents.Kinds do
   `OpeningPosting` (G5 part 2: process `assets_opening`, submit then approve) and has per-line placement, so it has no
   `sides/2` or `side_fields/2` clause either. `line_keys` and `line_required` say which body
   keys a line accepts and needs, so `Shape` and `Documents` serve every kind from this table.
+
+  REQ-777 / GH #3996: the write off carries the commission of the act of write-off (form DA-3):
+  `commission_order_number`, `commission_order_date`, `commission_chair_id` and
+  `commission_member_ids`. The first three are fields of the `assets_writeoff` header; the member
+  list is a body key only (`member_keys/1`): its members are rows of the child type
+  `assets_writeoff_commission_member`, one row per member, scoped by `org_unit_id` like the header.
+  The commission is optional as a whole; when one of the four keys is given, the order number, the
+  order date and the chair are all required.
   """
 
   # The body keys of a change of kind line (REQ-759). `asset_card_id` is a stored, server-set field
   # (derived on read from the asset entry until REQ-760 part B stores it): it is rendered but never accepted.
   @kind_change_line_keys ~w(catalog_item_id catalog_uom_id catalog_lot_id quantity stock_location_id stock_responsible_id target_kind asset_org_unit_id asset_location_id material_responsible_id actual_user_id inventory_number asset_name)
+
+  # REQ-777 / GH #3996: the commission of the act of write-off (form DA-3) on the write-off
+  # document: the order of the head that appointed the commission (its number and its date), the
+  # chair and the members (all employees). The commission is optional as a whole; when one of
+  # these keys is given, the order number, the order date and the chair are all required.
+  #
+  # Three of the four keys are fields of the header record. The member list is NOT: its members
+  # are rows of the child type `assets_writeoff_commission_member`, so the list is a body key of
+  # the shape only (like a flag: it is kept in the versioned content of the document and is
+  # dropped from the record).
+  @commission_keys ~w(commission_order_number commission_order_date commission_chair_id commission_member_ids)
+  @commission_header_keys ~w(commission_order_number commission_order_date commission_chair_id)
+  @commission_member_key "commission_member_ids"
 
   @table [
     %{
@@ -90,10 +111,15 @@ defmodule Letflow.Modules.Assets.Documents.Kinds do
       cause: "writeoff",
       prefix: "AWO",
       device_id: "assets-writeoff",
+      # REQ-777: the commission of the act of write-off (form DA-3). The member list is the last
+      # key on purpose: the chair is parsed before the list, so the shape can refuse a list that
+      # holds the chair.
       header_keys:
-        ~w(org_unit_id location_id material_responsible_id actual_user_id reason_code reason_text event_time note),
+        ~w(org_unit_id location_id material_responsible_id actual_user_id reason_code reason_text event_time note) ++
+          @commission_keys,
       required: ~w(org_unit_id event_time material_responsible_id reason_code),
       id_keys: ~w(org_unit_id location_id material_responsible_id actual_user_id),
+      member_type: "assets_writeoff_commission_member",
       completion_node: "post",
       posts?: true,
       line_keys: ~w(asset_id quantity),
@@ -145,6 +171,7 @@ defmodule Letflow.Modules.Assets.Documents.Kinds do
           header_keys: [String.t()],
           required: [String.t()],
           id_keys: [String.t()],
+          member_type: String.t() | nil,
           completion_node: String.t() | nil,
           posts?: boolean(),
           line_keys: [String.t()],
@@ -179,6 +206,32 @@ defmodule Letflow.Modules.Assets.Documents.Kinds do
     end
   end
 
+  @doc """
+  REQ-777: the keys of the commission of a write-off (the order number, the order date, the chair
+  and the member list). `[]` for every kind but the write-off.
+  """
+  @spec commission_keys(term()) :: [String.t()]
+  def commission_keys("writeoff"), do: @commission_keys
+  def commission_keys(_kind), do: []
+
+  @doc """
+  REQ-777: the keys of the commission that are fields of the header record. The member list is not
+  one of them (its members are rows of a child type), so it is a body key only: `[]` for every kind
+  but the write-off.
+  """
+  @spec commission_header_keys(term()) :: [String.t()]
+  def commission_header_keys("writeoff"), do: @commission_header_keys
+  def commission_header_keys(_kind), do: []
+
+  @doc """
+  REQ-777: the keys of a kind that are body keys only: their rows are a child record type, so they
+  are kept in the versioned content of the document and are dropped from the header record. `[]` for
+  every kind but the write-off.
+  """
+  @spec member_keys(term()) :: [String.t()]
+  def member_keys("writeoff"), do: [@commission_member_key]
+  def member_keys(_kind), do: []
+
   @doc "The spec of `kind`, or `nil`."
   @spec get(term()) :: spec() | nil
   def get(kind), do: Enum.find(@table, &(&1.kind == kind))
@@ -202,6 +255,15 @@ defmodule Letflow.Modules.Assets.Documents.Kinds do
   @doc "The atom of a line key of the closed table (`spec.line_keys` or `asset_card_id`)."
   @spec line_atom(String.t()) :: atom()
   def line_atom(key), do: Map.fetch!(@line_atoms, key)
+
+  @doc """
+  REQ-777: the atom keys of the commission of a kind, as the view of
+  `Letflow.Modules.Assets.Documents` names them (the view of a write-off without a commission
+  carries none of them). `[]` for every kind but the write-off.
+  """
+  @spec commission_atoms(term()) :: [atom()]
+  def commission_atoms("writeoff"), do: Enum.map(@commission_keys, &Map.fetch!(@atoms, &1))
+  def commission_atoms(_kind), do: []
 
   @doc "The view (atom-key) map of a header field map `fv` (string keys), keys of `spec.header_keys`."
   @spec view_fields(spec(), map()) :: map()

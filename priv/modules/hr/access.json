@@ -25,6 +25,7 @@
     {"method": "POST", "path": "/employees/:id/leave-balance/corrections", "permission": "HrAccess"},
     {"method": "GET", "path": "/signers", "permission": "HrAccess"},
     {"method": "POST", "path": "/signers", "permission": "HrAccess"},
+    {"method": "PATCH", "path": "/signers/:id", "permission": "HrAccess"},
     {"method": "GET", "path": "/orders", "permission": "HrAccess"},
     {"method": "POST", "path": "/orders", "permission": "HrAccess"},
     {"method": "GET", "path": "/series", "permission": "HrAccess"},

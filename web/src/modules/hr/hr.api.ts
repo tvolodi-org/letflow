@@ -57,6 +57,15 @@ export interface HrSignerBody {
   valid_from: string
 }
 
+/** The body of a change of a period (REQ-948): the name, the title and the end of the period. An
+ *  empty `valid_to` opens the period again. The company and the start of the period never change,
+ *  so the server refuses them (422 `field_not_allowed`). */
+export interface HrSignerChangeBody {
+  name: string
+  title: string
+  valid_to: string
+}
+
 /** One order of the register. `number` is there only after the approval (the server adds it). */
 export interface HrOrder {
   record_id: string
@@ -343,6 +352,9 @@ export const hrApi = {
     client.get<HrSignerList>(`${BASE}/signers`, { legal_entity_id: legalEntityId }),
   /** Names a signer of a company from a date; the server closes the open period the day before. */
   createSigner: (body: HrSignerBody) => client.post<HrSignerPeriod>(`${BASE}/signers`, body),
+  /** Changes a period of the company: the name, the title and the end of the period (REQ-948). */
+  updateSigner: (id: string, body: HrSignerChangeBody) =>
+    client.patch<HrSignerPeriod>(`${BASE}/signers/${seg(id)}`, body),
   /** The register. The server reads the filters it knows and refuses an unknown value (422 `field_invalid`). */
   orders: (filters: HrOrderFilters) =>
     client.get<HrOrderList>(`${BASE}/orders`, {
