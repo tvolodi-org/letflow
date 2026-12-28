@@ -316,6 +316,11 @@ defmodule Letflow.Modules.Assets.Documents do
           spec = Kinds.get(locked.kind)
           Enum.each(locked.lines, &delete!(prefix, spec.line_type, &1.line_id, actor))
 
+          # REQ-777: the commission member rows of a write off go with the draft.
+          Enum.each(member_rows(prefix, spec, locked.header_id), fn {id, _fv} ->
+            delete!(prefix, spec.member_type, id, actor)
+          end)
+
           delete!(prefix, spec.type_key, locked.header_id, actor)
           :ok
         end)
