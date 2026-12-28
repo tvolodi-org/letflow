@@ -74,6 +74,40 @@ defmodule Letflow.Modules.Assets.FormTemplatePrintRouterTest do
     assert header(conn, PrintHeaders.own_header()) == "usable"
   end
 
+  test "A6 an own da2 template refuses the PDF of its language and answers Word", ctx do
+    C.active!(ctx.schema, "da2", "ru")
+    card = card!(ctx)
+
+    refused = print(ctx, card, "form=da2&format=pdf&lang=ru")
+    assert refused.status == 422, refused.resp_body
+    assert Jason.decode!(refused.resp_body)["reason"] == "pdf_own_template"
+
+    word = print(ctx, card, "form=da2&format=docx&lang=ru")
+    assert word.status == 200, word.resp_body
+    assert header(word, PrintHeaders.layout_header()) == "own"
+
+    kk = print(ctx, card, "form=da2&format=pdf&lang=kk")
+    assert kk.status == 200, kk.resp_body
+  end
+
+  test "A7 the plain act of a write-off: the PDF is refused and `format=docx` answers Word",
+       ctx do
+    card = card!(ctx)
+    ctx = %{ctx | ma: %{ctx.ma | fixed: card}}
+    doc = D.issue!(ctx, D.writeoff_body(ctx.ma, %{}))
+    C.active!(ctx.schema, "asset_act_writeoff", "ru")
+
+    refused = print_doc(ctx, doc["id"], "lang=ru")
+    assert refused.status == 422, refused.resp_body
+    assert Jason.decode!(refused.resp_body)["reason"] == "pdf_own_template"
+
+    word = print_doc(ctx, doc["id"], "lang=ru&format=docx")
+    assert word.status == 200, word.resp_body
+    {:ok, files} = :zip.unzip(word.resp_body, [:memory])
+    {_, xml} = Enum.find(files, fn {n, _} -> n == ~c"word/document.xml" end)
+    assert xml =~ C.marker()
+  end
+
   test "A2 an outdated da2 template answers the standard bytes and the fallback headers; the audit keeps one row a day",
        ctx do
     card = card!(ctx)
