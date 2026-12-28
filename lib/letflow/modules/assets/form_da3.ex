@@ -17,7 +17,9 @@ defmodule Letflow.Modules.Assets.FormDa3 do
   values at print time.
 
   Left out of the map, so it prints blank (never an invented value): the whole commission block
-  (order, chair, members, inspection, asset state, conclusion; REQ-777 stores it, not built yet),
+  (order, chair, members, inspection, asset state, conclusion; the order of the head, the chair and
+  the members are stored on the write-off document since REQ-777, the print does not show them yet;
+  the inspection, the asset state and the conclusion are not stored at all),
   the approver, release date, actual service life, factory number, accessories and precious
   materials, repairs, attached documents, costs and income of the write-off and the chief
   accountant mark. The line quantity is not printed: the form has no quantity column.

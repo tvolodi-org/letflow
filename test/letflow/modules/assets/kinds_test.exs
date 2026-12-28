@@ -271,7 +271,6 @@ defmodule Letflow.Modules.Assets.KindsTest do
   describe "REQ-777 the commission of the write off" do
     test "C1 the shape: the four keys, the required ones and the refusals", ctx do
       m = ctx.ma
-      third = D.employee!(ctx.schema, m.unit)
 
       # the four keys are accepted by a write off
       doc = D.save!(ctx, D.writeoff_body(m, commission_body(m)))
@@ -293,11 +292,15 @@ defmodule Letflow.Modules.Assets.KindsTest do
         )
       end
 
-      # a member list with a duplicate, a non-uuid item, more than 500 items or the chair
+      # a member list with a duplicate, a non-uuid item, more than 500 items or the chair.
+      # The 501 members are DISTINCT ids, so the refusal is the size limit and not the duplicate
+      # rule (a list of 501 copies of one id is refused either way and proves nothing).
+      too_many = for _ <- 1..501, do: Ecto.UUID.generate()
+
       for members <- [
             [m.employee2, m.employee2],
             ["nope"],
-            List.duplicate(third, 501),
+            too_many,
             [m.employee]
           ] do
         refused_at_save!(
@@ -328,13 +331,25 @@ defmodule Letflow.Modules.Assets.KindsTest do
         )
       end
 
-      # the four keys are not allowed on another kind
+      # each of the four keys on its own is not allowed on another kind (the refusal names the key)
       for {kind, body} <- [
-            {"commission", D.body(m, commission_body(m))},
-            {"change", D.change_body(m, commission_body(m))},
-            {"handover", D.handover_body(m, D.place!(ctx.schema), commission_body(m))}
+            {"commission", D.body(m)},
+            {"change", D.change_body(m)},
+            {"handover", D.handover_body(m, D.place!(ctx.schema))}
+          ],
+          {key, value} <- [
+            {"commission_order_number", "12/2026"},
+            {"commission_order_date", "2026-11-07"},
+            {"commission_chair_id", m.employee},
+            {"commission_member_ids", [m.employee2]}
           ] do
-        refused_at_save!(ctx, body, "field_not_allowed", %{"field" => "commission_chair_id"})
+        refused_at_save!(
+          ctx,
+          Map.put(body, key, value),
+          "field_not_allowed",
+          %{"field" => key}
+        )
+
         assert body["kind"] == kind
       end
     end
@@ -375,6 +390,17 @@ defmodule Letflow.Modules.Assets.KindsTest do
       refute Map.has_key?(plain, "commission_member_ids")
     end
 
+    test "C2b a discard takes the commission member rows with the draft", ctx do
+      m = ctx.ma
+
+      doc = D.save!(ctx, D.writeoff_body(m, commission_body(m)))
+      assert member_rows(ctx.schema) == 1
+
+      D.request(:delete, "/documents/#{doc["id"]}", ctx.tok_a) |> D.status!(204)
+
+      assert member_rows(ctx.schema) == 0
+    end
+
     test "C3 the issue: an inactive chair or member refuses it and issues nothing", ctx do
       m = ctx.ma
       third = D.employee!(ctx.schema, m.unit)
@@ -399,12 +425,13 @@ defmodule Letflow.Modules.Assets.KindsTest do
         %{"field" => "commission_chair_id"}
       )
 
-      # a member is retired
+      # a member is retired (the list holds an active member too, so a check that looks for ONE
+      # inactive member would pass it)
       refused!(
         ctx,
         D.writeoff_body(
           m,
-          commission_body(m, %{"commission_member_ids" => [third]})
+          commission_body(m, %{"commission_member_ids" => [m.employee2, third]})
         ),
         "employee_not_active",
         %{"field" => "commission_member_ids"}

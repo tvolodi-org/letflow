@@ -90,8 +90,10 @@ is still at the destination. A `low_value` card is not moved: its split by a par
 
 REQ-777 (GH #3996): the commission of the act of write-off (form DA-3) adds three optional header fields to the
 `writeoff` kind: `commission_order_number` (string; the number of the head's order), `commission_order_date` (date;
-the date of that order) and `commission_chair_id` (string; the record id of the chair, yes org_employee). When any
-of the three is given, all three are; a write-off without a commission carries none of them.
+the date of that order) and `commission_chair_id` (string; the record id of the chair, an `org_employee`). The
+commission is optional as a whole, but when any of the four keys is given - the member list alone included - the
+order number, the order date and the chair are all required; a write-off without a commission carries none of
+them.
 
 The members of the commission are **not** a header field: the body key `commission_member_ids` (a list of employee
 record ids) is kept in the versioned document and stored as one row of the child type

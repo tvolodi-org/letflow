@@ -79,7 +79,8 @@ defmodule Letflow.Modules.Assets do
   ДА-1 / ҰМА-1 (annex 16) of an issued commission or hand over (`FormDa1`, `priv/print_forms/da1.json`); code only, no
   version bump. T-1922: `form=da4` answers ДА-4 / ҰМА-4 (annex 19, `FormDa4`) of an issued change or hand over;
   T-1923: `form=da3` answers ДА-3 / ҰМА-3 (annex 18, `FormDa3`) of an issued write-off, the commission block
-  printing blank until REQ-777; the other official forms are later slices.
+  printing blank (REQ-777 stores the commission on the document, the print does not show it yet); the other
+  official forms are later slices.
 
   **Card print** (T-1924, version 0.25.0): `GET /cards/:id/print?form=da2&format=pdf|docx&lang=ru|kk` (`AssetsRead`, the
   guard of `GET /cards/:id/lock`) answers the official form ДА-2 / ҰМА-2 (annex 17) of a card (`CardPrintSource`,
