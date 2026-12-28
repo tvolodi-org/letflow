@@ -49,6 +49,41 @@ defmodule Letflow.Modules.Assets.KindsTest do
     assert D.written(ctx.schema) == before
   end
 
+  # The rows of the child type `assets_writeoff_commission_member` of the tenant (REQ-777).
+  defp member_rows(schema) do
+    Repo.aggregate(
+      from(r in Letflow.Entities.Record.Latest,
+        where: r.entity_type == "assets_writeoff_commission_member" and not r.deleted
+      ),
+      :count,
+      prefix: schema
+    )
+  end
+
+  # A body refused at save (REQ-777): 422 with the reason and the field, and nothing written.
+  defp refused_at_save!(ctx, body, want, extras \\ %{}) do
+    before = D.written(ctx.schema)
+
+    json = D.request(:post, "/documents", ctx.tok_a, body) |> D.status!(422)
+
+    assert json["reason"] == want, inspect({want, json})
+    for {k, v} <- extras, do: assert(json[k] == v, inspect({k, json}))
+    assert D.written(ctx.schema) == before
+  end
+
+  # The four commission keys of a write off (REQ-777).
+  defp commission_body(m, extra \\ %{}) do
+    Map.merge(
+      %{
+        "commission_order_number" => "12/2026",
+        "commission_order_date" => "2026-11-07",
+        "commission_chair_id" => m.employee,
+        "commission_member_ids" => [m.employee2]
+      },
+      extra
+    )
+  end
+
   describe "K1 save, K2 replace" do
     test "each kind is saved as a draft, listed by kind, and replaced as a whole", ctx do
       for body <- bodies(ctx) do
@@ -230,6 +265,175 @@ defmodule Letflow.Modules.Assets.KindsTest do
 
       doc = D.issue!(ctx, body)
       assert doc["state"] == "issued"
+    end
+  end
+
+  describe "REQ-777 the commission of the write off" do
+    test "C1 the shape: the four keys, the required ones and the refusals", ctx do
+      m = ctx.ma
+      third = D.employee!(ctx.schema, m.unit)
+
+      # the four keys are accepted by a write off
+      doc = D.save!(ctx, D.writeoff_body(m, commission_body(m)))
+      assert doc["commission_order_number"] == "12/2026"
+
+      # a commission key alone needs the order number, the order date and the chair
+      for {given, missing} <- [
+            {%{"commission_chair_id" => m.employee}, "commission_order_number"},
+            {%{"commission_order_number" => "12/2026"}, "commission_order_date"},
+            {%{"commission_order_number" => "12/2026", "commission_order_date" => "2026-11-07"},
+             "commission_chair_id"},
+            {%{"commission_member_ids" => [m.employee2]}, "commission_order_number"}
+          ] do
+        refused_at_save!(
+          ctx,
+          D.writeoff_body(m, given),
+          "field_required",
+          %{"field" => missing}
+        )
+      end
+
+      # a member list with a duplicate, a non-uuid item, more than 500 items or the chair
+      for members <- [
+            [m.employee2, m.employee2],
+            ["nope"],
+            List.duplicate(third, 501),
+            [m.employee]
+          ] do
+        refused_at_save!(
+          ctx,
+          D.writeoff_body(m, commission_body(m, %{"commission_member_ids" => members})),
+          "field_invalid",
+          %{"field" => "commission_member_ids"}
+        )
+      end
+
+      # a date of 1999-12-31 or no date at all
+      for date <- ["1999-12-31", "2026-13-01", "07.11.2026", "nope", 7] do
+        refused_at_save!(
+          ctx,
+          D.writeoff_body(m, commission_body(m, %{"commission_order_date" => date})),
+          "field_invalid",
+          %{"field" => "commission_order_date"}
+        )
+      end
+
+      # an order number that is empty or too long
+      for number <- ["", String.duplicate("x", 101)] do
+        refused_at_save!(
+          ctx,
+          D.writeoff_body(m, commission_body(m, %{"commission_order_number" => number})),
+          "field_invalid",
+          %{"field" => "commission_order_number"}
+        )
+      end
+
+      # the four keys are not allowed on another kind
+      for {kind, body} <- [
+            {"commission", D.body(m, commission_body(m))},
+            {"change", D.change_body(m, commission_body(m))},
+            {"handover", D.handover_body(m, D.place!(ctx.schema), commission_body(m))}
+          ] do
+        refused_at_save!(ctx, body, "field_not_allowed", %{"field" => "commission_chair_id"})
+        assert body["kind"] == kind
+      end
+    end
+
+    test "C2 the view, the member rows and the whole-document replace", ctx do
+      m = ctx.ma
+      third = D.employee!(ctx.schema, m.unit)
+
+      body =
+        D.writeoff_body(m, commission_body(m, %{"commission_member_ids" => [m.employee2, third]}))
+
+      doc = D.save!(ctx, body)
+
+      assert doc["commission_order_number"] == "12/2026"
+      assert doc["commission_order_date"] == "2026-11-07"
+      assert doc["commission_chair_id"] == m.employee
+      assert doc["commission_member_ids"] == Enum.sort([m.employee2, third])
+      assert member_rows(ctx.schema) == 2
+
+      # a replace without the commission keys removes the rows and the three header values
+      replaced =
+        Map.drop(
+          body,
+          ~w(commission_order_number commission_order_date commission_chair_id commission_member_ids)
+        )
+
+      again = D.request(:put, "/documents/#{doc["id"]}", ctx.tok_a, replaced) |> D.status!(200)
+
+      refute Map.has_key?(again, "commission_order_number")
+      refute Map.has_key?(again, "commission_order_date")
+      refute Map.has_key?(again, "commission_chair_id")
+      refute Map.has_key?(again, "commission_member_ids")
+      assert member_rows(ctx.schema) == 0
+
+      # a write off without a commission is unchanged: it carries no commission key at all
+      plain = D.save!(ctx, D.writeoff_body(m))
+      refute Map.has_key?(plain, "commission_chair_id")
+      refute Map.has_key?(plain, "commission_member_ids")
+    end
+
+    test "C3 the issue: an inactive chair or member refuses it and issues nothing", ctx do
+      m = ctx.ma
+      third = D.employee!(ctx.schema, m.unit)
+
+      {:ok, _} =
+        Letflow.Modules.Org.retire_employee(ctx.schema, third, %{
+          actor_id: Ecto.UUID.generate(),
+          idempotency_key: Ecto.UUID.generate()
+        })
+
+      # the chair is retired
+      refused!(
+        ctx,
+        D.writeoff_body(
+          m,
+          commission_body(m, %{
+            "commission_chair_id" => third,
+            "commission_member_ids" => [m.employee2]
+          })
+        ),
+        "employee_not_active",
+        %{"field" => "commission_chair_id"}
+      )
+
+      # a member is retired
+      refused!(
+        ctx,
+        D.writeoff_body(
+          m,
+          commission_body(m, %{"commission_member_ids" => [third]})
+        ),
+        "employee_not_active",
+        %{"field" => "commission_member_ids"}
+      )
+    end
+
+    test "C4 the issued content holds the commission keys as the view shows them", ctx do
+      m = ctx.ma
+      third = D.employee!(ctx.schema, m.unit)
+
+      body =
+        D.writeoff_body(
+          m,
+          commission_body(m, %{"commission_member_ids" => [m.employee2, third]})
+        )
+
+      doc = D.issue!(ctx, body)
+      assert doc["state"] == "issued"
+
+      version = Letflow.Modules.Assets.Documents.Posting.issued(ctx.schema, doc["id"])
+      header = version.content["header"]
+
+      assert header["commission_order_number"] == "12/2026"
+      assert header["commission_order_date"] == "2026-11-07"
+      assert header["commission_chair_id"] == m.employee
+      assert header["commission_member_ids"] == Enum.sort([m.employee2, third])
+
+      assert doc["commission_order_number"] == header["commission_order_number"]
+      assert doc["commission_member_ids"] == header["commission_member_ids"]
     end
   end
 

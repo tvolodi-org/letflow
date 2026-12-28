@@ -113,6 +113,16 @@ defmodule Letflow.Modules.Assets do
   task works as drawn. `AssetsApprove` is still checked at the completion and can only add refusals. The
   author's `submit` and `request` steps carry none. A running instance keeps its pinned drawing.
 
+  **The commission of a write off** (REQ-777 / GH #3996, version 0.35.0): the act of write-off of long-term
+  assets (form ДА-3, annex 18) is signed by a commission appointed by an order of the head, so the write
+  off document carries that commission: the header gains the three optional fields
+  `commission_order_number`, `commission_order_date` and `commission_chair_id`, and one more managed type,
+  `assets_writeoff_commission_member` (one row per member, scoped by `org_unit_id` like the header), holds
+  the members. The commission is optional as a whole; when one of its keys is given, the order number, the
+  order date and the chair are all required. At issue the chair and the members must be active employees
+  (`employee_not_active` with the key). No route, permission or migration. Assumption, owner may change at
+  GATE B: the order number is free text of 1..100 characters and the order date is a real date.
+
   **Approval permission** (T-2506, version 0.31.0, following decision 0093 F1/F2): `AssetsApprove`
   means "may approve, post or reverse an asset document that another person prepared". TENANT_ADMIN
   and PLATFORM_ADMIN hold it through their catch-alls; it is not in `role_grants` or the storekeeper
@@ -215,6 +225,7 @@ defmodule Letflow.Modules.Assets do
     "assets_handover_line",
     "assets_writeoff",
     "assets_writeoff_line",
+    "assets_writeoff_commission_member",
     "assets_posting_mark",
     "assets_kind_change",
     "assets_kind_change_line",
@@ -320,7 +331,7 @@ defmodule Letflow.Modules.Assets do
   @impl true
   defmanifest(
     id: "assets",
-    version: "0.34.0",
+    version: "0.35.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "codes", "locations", "org", "stock"],
@@ -359,6 +370,7 @@ defmodule Letflow.Modules.Assets do
       "assets_handover_line",
       "assets_writeoff",
       "assets_writeoff_line",
+      "assets_writeoff_commission_member",
       "assets_posting_mark",
       "assets_kind_change",
       "assets_kind_change_line",
@@ -381,6 +393,7 @@ defmodule Letflow.Modules.Assets do
       "assets_handover_line" => {:column, "org_unit_id"},
       "assets_writeoff" => {:column, "org_unit_id"},
       "assets_writeoff_line" => {:column, "org_unit_id"},
+      "assets_writeoff_commission_member" => {:column, "org_unit_id"},
       "assets_posting_mark" => {:column, "org_unit_id"},
       "assets_kind_change" => {:column, "org_unit_id"},
       "assets_kind_change_line" => {:column, "org_unit_id"},
