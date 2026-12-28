@@ -156,7 +156,8 @@ defmodule Letflow.Documents.FormTemplate.Keys do
           cols
           |> Enum.with_index()
           |> Enum.filter(fn {c, _} ->
-            c["key"] in ((b["totals"]["sum"] || []) ++ (b["totals"]["mark"] || []))
+            c["key"] in ((b["totals"]["sum"] || []) ++
+                           (b["totals"]["mark"] || []) ++ (b["totals"]["sum_or_mark"] || []))
           end)
           |> Enum.map(fn {c, i} -> {"total.#{t}.#{c["key"]}", i} end),
         else: []

@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 21 process(es): 18 implemented, 2 partial, 1 planned. Executed by: 21 direct, 0 definition.
+The area `mes` has 22 process(es): 19 implemented, 2 partial, 1 planned. Executed by: 22 direct, 0 definition.
 
 ## The processes of the area
 
@@ -32,6 +32,7 @@ The area `mes` has 21 process(es): 18 implemented, 2 partial, 1 planned. Execute
 | BP-MES-19 | Print the batch report as one document (MES-M8 part 2) | A QA releaser or an auditor prints the executed batch record over one route of mes_core on the platform print engine (FormPrint) and the... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-20 | Raise, sign and close a deviation on a running work order (MES-M9 parts 2 and 3) | A TENANT_ADMIN records a deviation (category process, material, equipment or other, and a description) against a work order that is in pr... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-21 | The four roles of the plant (operator, shift lead, QC analyst, QA releaser) and their grants (MES-M10) | The platform roles MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST and MES_QA_RELEASER are bound to groups through the role registry and hol... | MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST, MES_QA_RELEASER | implemented | direct | no | no | see report |
+| BP-MES-22 | Certificate of quality of a lot: one document over one read route (MES-M11) | A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry... | MES_QA_RELEASER, MES_SHIFT_LEAD | implemented | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -144,11 +145,11 @@ Negative process (D-170). The module-management routes (install, settings, unins
 
 ## BP-MES-04 -- Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet
 
-Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. mes_core has no screens, roles, uploads, webhooks or approval steps yet, so those negatives are PLANNED: each becomes a real process when its plan task (docs/design/mes/13-phase1-plan.md) adds the thing it tests. The negatives of the routes that exist are automated as router tests, listed next. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12. REQ-929 (MES M4b): the consume, produce and batch movement routes now exist; their negatives (crafted cause, sign, batch reference, org unit, mark, quality status; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/batch_movements_routes_test.exs, see BP-MES-14. REQ-931 part 1 (MES M6): the QC sample and result routes now exist; their negatives (crafted status, sample number, drawer, in_limits; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/qc_routes_test.exs, see BP-MES-16. REQ-932 (MES M7): the two lot trace routes now exist; their negatives (query parameters ignored, cross-company and unknown lot 404 with one body, an API token refused by the ledger authorization with the same 404 (the stock read needs a sign-in principal), permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/trace_routes_test.exs and trace_test.exs, see BP-MES-17. REQ-933 (MES M8): the batch report route now exists; its negatives (query parameters ignored, cross-company and unknown batch 404 with one body, permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/batch_report_routes_test.exs, see BP-MES-18. REQ-935 part 2 (MES M9b): the deviation raise and read routes now exist; their negatives (crafted deviation_no, status, raised_by, raised_at; cross-company 404; permission matrix; no credential; unknown host) are router tests in test/letflow/modules/mes_core/deviation_routes_test.exs, see BP-MES-20. REQ-935 part 3 (MES M9c): the sign and close routes now exist; their negatives (crafted signer_id, signed_at, deviation_id, status; free-text meaning; the same signer twice; closed deviation; close without a signature; cross-company 404; permission matrix; no credential; unknown host) are router tests in test/letflow/modules/mes_core/deviation_sign_routes_test.exs, see BP-MES-20.
+Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. mes_core has no screens, roles, uploads, webhooks or approval steps yet, so those negatives are PLANNED: each becomes a real process when its plan task (docs/design/mes/13-phase1-plan.md) adds the thing it tests. The negatives of the routes that exist are automated as router tests, listed next. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12. REQ-929 (MES M4b): the consume, produce and batch movement routes now exist; their negatives (crafted cause, sign, batch reference, org unit, mark, quality status; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/batch_movements_routes_test.exs, see BP-MES-14. REQ-931 part 1 (MES M6): the QC sample and result routes now exist; their negatives (crafted status, sample number, drawer, in_limits; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/qc_routes_test.exs, see BP-MES-16. REQ-932 (MES M7): the two lot trace routes now exist; their negatives (query parameters ignored, cross-company and unknown lot 404 with one body, an API token refused by the ledger authorization with the same 404 (the stock read needs a sign-in principal), permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/trace_routes_test.exs and trace_test.exs, see BP-MES-17. REQ-933 (MES M8): the batch report route now exists; its negatives (query parameters ignored, cross-company and unknown batch 404 with one body, permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/batch_report_routes_test.exs, see BP-MES-18. REQ-935 part 2 (MES M9b): the deviation raise and read routes now exist; their negatives (crafted deviation_no, status, raised_by, raised_at; cross-company 404; permission matrix; no credential; unknown host) are router tests in test/letflow/modules/mes_core/deviation_routes_test.exs, see BP-MES-20. REQ-935 part 3 (MES M9c): the sign and close routes now exist; their negatives (crafted signer_id, signed_at, deviation_id, status; free-text meaning; the same signer twice; closed deviation; close without a signature; cross-company 404; permission matrix; no credential; unknown host) are router tests in test/letflow/modules/mes_core/deviation_sign_routes_test.exs, see BP-MES-20. REQ-937 part 2 (MES M11): the certificate route now exists; its negatives (query parameters ignored, cross-company, unknown, other-type and malformed lot 404 with one body, permission matrix, no credential, unknown host, no write) are router tests in test/letflow/modules/mes_core/certificate_routes_test.exs, see BP-MES-22.
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesQcRead, MesQcManage, MesDeviationRead, MesDeviationManage (the plant roles hold their own subset, BP-MES-21)
+- `TENANT_ADMIN` -- MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesQcRead, MesQcManage, MesDeviationRead, MesDeviationManage, MesCertificateRead (the plant roles hold their own subset, BP-MES-21)
 
 **Refusals.**
 
@@ -315,7 +316,7 @@ A QA releaser or an auditor reads the executed batch record as one document: the
 
 **Gaps.**
 
-- OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1) and (2) of the earlier gap (print layout, print route) are closed; parts (3) and (4) remain open, as listed above.
+- OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1) and (2) of the earlier gap (print layout, print route) are closed; parts (3) and (4) remain open, as listed above. The printed certificate of quality of a lot (BP-MES-22 has the read route only) is a later slice.
 
 ## BP-MES-09 -- Hold a lot in quarantine until quality releases or rejects it (MES-L1)
 
@@ -841,9 +842,9 @@ The platform roles MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST and MES_QA_RELEA
 **Actors and their permissions.**
 
 - `MES_OPERATOR` -- MesRecipeRead, MesWorkOrderRead, MesWorkOrderManage, MesBatchPost, MesDeviationRead, MesDeviationManage, StockPost
-- `MES_SHIFT_LEAD` -- MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesQcRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, StockRead
+- `MES_SHIFT_LEAD` -- MesRecipeRead, MesRecipeManage, MesWorkOrderRead, MesWorkOrderManage, MesQcRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, MesCertificateRead, StockRead
 - `MES_QC_ANALYST` -- MesQcRead, MesQcManage, MesBatchReportRead, MesDeviationRead, MesTraceRead, StockRead
-- `MES_QA_RELEASER` -- MesQcRead, MesQcManage, MesWorkOrderRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, StockRead, CatalogLotQuality
+- `MES_QA_RELEASER` -- MesQcRead, MesQcManage, MesWorkOrderRead, MesTraceRead, MesBatchReportRead, MesDeviationRead, MesDeviationManage, MesCertificateRead, StockRead, CatalogLotQuality
 
 **Steps.**
 
@@ -882,11 +883,50 @@ The platform roles MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST and MES_QA_RELEA
 - A tenant that installed mes_core before the roles existed binds them with POST /api/v1/tenant/modules/mes_core/ensure-seeds (REQ-967, mes_core.ex::ensure_seeds); infra has to create the four realm roles and groups in an existing realm (QA only; production waits for the owner's go, D-290). The four-eyes rule and the independence of the releaser stay open (plan caveat C3). Who signs a deviation with which meaning is the owner's decision.
 - COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.5 and 8.6, EU GMP Part I chapter 5, ISA-95 (as quoted by REQ-936, editions not verified here). CORE / TENANT CUSTOMIZATION: CORE = the four roles and their grants; TENANT = group membership.
 
+## BP-MES-22 -- Certificate of quality of a lot: one document over one read route (MES-M11)
+
+A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry its lot code for its item, their QC samples with result lines and decisions, the deviations of those work orders with their signatures, and the release decision (the newest decided sample). Practice: certificate of analysis, 21 CFR 211.188 and 211.192, ISO 9001 clauses 7.5 and 8.6. It reads the same rows as the batch report (BP-MES-18). Customization points: none in this slice; a printed form and its layout are a later slice. Status: implemented (REQ-937).
+
+**Actors and their permissions.**
+
+- `MES_QA_RELEASER` -- MesCertificateRead
+- `MES_SHIFT_LEAD` -- MesCertificateRead
+
+**Steps.**
+
+1. **MES_QA_RELEASER**: call `GET /api/v1/modules/mes_core/lots/:lot_id/certificate`, function `MesCore.Certificate.read/2`
+   Result: the certificate of one lot of the tenant: lot, batches, QC samples with result lines, deviations with signatures, release decision; an unknown or another tenant's lot is the uniform 404; an empty section means nothing was recorded, not a pass
+
+**Refusals.**
+
+- unknown, malformed, other-type or another tenant's lot: uniform 404
+- a role without MesCertificateRead: 403
+
+**Tests.**
+
+- `test/letflow/modules/mes_core/certificate_routes_test.exs`
+- `test/letflow/modules/mes_core/certificate_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-937)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- No printable form (a later slice), no signature of the certificate, no screen; sample_no is per batch, so a lot of several batches has equal sample numbers (each sample carries its batch_no).
+- CORE / TENANT CUSTOMIZATION: CORE = the certificate content and the release rule; TENANT = group membership of the two roles.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 19 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15, BP-MES-16, BP-MES-17, BP-MES-18, BP-MES-19, BP-MES-20, BP-MES-21
+- 20 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15, BP-MES-16, BP-MES-17, BP-MES-18, BP-MES-19, BP-MES-20, BP-MES-21, BP-MES-22
 - 3 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-08

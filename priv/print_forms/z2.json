@@ -87,7 +87,9 @@
         ],
         "mark": [
           "qty_plan",
-          "price",
+          "price"
+        ],
+        "sum_or_mark": [
           "sum_vat",
           "vat"
         ]
@@ -140,6 +142,7 @@
         {
           "key": "vat",
           "label": "z2.c9",
+          "decimals": 2,
           "width": 14.4
         }
       ]

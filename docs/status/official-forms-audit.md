@@ -33,6 +33,10 @@ screen changed. The decision note for this task is `docs/uat/ba-decisions/T-1906
 > in that half: the DATA is stored on the document now. The PRINT of ДА-3 still shows the commission
 > block blank - the print was not part of that change - and the price and the VAT rate of an issue
 > line (REQ-778) are still not built.
+>
+> **Update (REQ-778, GH #3995).** The price and the VAT rate of an issue line are built (module stock 0.34.0) and
+> columns 7 to 9 of form З-2 print from them. The rows of this audit and the notes above that call the
+> issue price and VAT not built are out of date.
 
 ## Summary in plain English
 

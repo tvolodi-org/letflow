@@ -1,7 +1,7 @@
 defmodule Letflow.Modules.MesCore.Router do
   @moduledoc """
   MES M2 (REQ-926, version 0.6.0), M3 (REQ-927, version 0.7.0), M4b (REQ-929, version 0.9.0), M6 part 1
-  (REQ-931, version 0.10.0) and M7 (REQ-932, version 0.12.0) and M8 (REQ-933, version 0.13.0): the recipe, work order, batch record, batch
+  (REQ-931, version 0.10.0) and M7 (REQ-932, version 0.12.0), M8 (REQ-933, version 0.13.0) and M11 (REQ-937, version 0.19.0): the recipe, work order, batch record, batch
   movement, QC sample and lot trace routes of module `mes_core`, mounted by `Letflow.Routers.Modules` at `/api/v1/modules/mes_core`. A thin layer over
   the writers of `Letflow.Modules.MesCore.Recipes`, `Letflow.Modules.MesCore.WorkOrders` and
   `Letflow.Modules.MesCore.Qc`, which are called unchanged.
@@ -36,6 +36,7 @@ defmodule Letflow.Modules.MesCore.Router do
   | `POST /deviations/:id/close` (no body field) | `MesDeviationManage` | `Deviations.close_deviation/3` | 200 `status` closed |
   | `GET /deviations/:id` | `MesDeviationRead` | the deviation and its `signatures` ordered by `signed_at` | 200 |
   | `GET /work-orders/:id/deviations` | `MesDeviationRead` | the deviations of the order ordered by `deviation_no` | 200 `items` |
+  | `GET /lots/:lot_id/certificate` (M11, REQ-937) | `MesCertificateRead` | `Certificate.read/2` | 200 the certificate map |
   | `GET /batches/:batch_id/report/print[?lang=ru\|kk\|en&format=pdf\|docx]` (M8b2, REQ-934) | `MesBatchReportRead` | `BatchReport.read/2`, `FormBatchReport.data/2`, `FormPrint.build/5 (tenant:)` | 200 `application/pdf` (or `.docx`) |
 
   Deviations (M9 part 2, REQ-935): `deviation_no`, `status`, `raised_by` and `raised_at` are set by the writer only;
@@ -45,6 +46,9 @@ defmodule Letflow.Modules.MesCore.Router do
   Sign and close (M9 part 3, REQ-935): the signer is the acting user, never a body key; a body key outside
   `meaning` is 422 `field_not_allowed` and a close body with any key too. 409: `already_signed` (the same signer
   twice), `deviation_closed`, `not_signed` (close without a signature). 422: `meaning_invalid` (field `meaning`).
+
+  Certificate of a lot (M11): no body, no Idempotency-Key, no write; query parameters are ignored. An unknown,
+  other-type, malformed or foreign lot is the uniform 404.
 
   Batch report (M8): no body, no Idempotency-Key, no write; query parameters are ignored. An unknown,
   malformed or foreign batch is the uniform 404.
@@ -115,6 +119,7 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Documents.PrintHeaders
   alias Letflow.Modules.MesCore.BatchMovements
   alias Letflow.Modules.MesCore.BatchReport
+  alias Letflow.Modules.MesCore.Certificate
   alias Letflow.Modules.MesCore.Deviations
   alias Letflow.Modules.MesCore.FormBatchReport
   alias Letflow.Modules.MesCore.Qc
@@ -362,6 +367,13 @@ defmodule Letflow.Modules.MesCore.Router do
       Response.ok(conn, with_lines(prefix, sample))
     else
       _ -> Response.not_found(conn)
+    end
+  end
+
+  authz_get "/lots/:lot_id/certificate", :MesCertificateRead do
+    case Certificate.read(prefix!(conn), conn.params["lot_id"]) do
+      {:ok, certificate} -> Response.ok(conn, certificate)
+      {:error, _} -> Response.not_found(conn)
     end
   end
 
