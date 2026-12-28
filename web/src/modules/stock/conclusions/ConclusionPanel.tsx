@@ -15,10 +15,10 @@ import { Field } from '@/components/ui/Field'
 import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/hooks/useToast'
-import { SearchSelect } from '../documents/SearchSelect'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { stockQueryKeys } from '../register/stockQueryKeys'
 import { formatStockDateTime } from '../register/stockRegisterModel'
-import type { PickerOption } from '../register/stockPickers'
+import { refOptions, type PickerOption } from '../register/stockPickers'
 import { conclusionsApi, type ConclusionDraft, type ConclusionItem, type ConclusionView } from './conclusions.api'
 
 type Refusal = { field: string; message: string }
@@ -168,7 +168,7 @@ export function ConclusionForm({ conclusion, copy, items, onOpen, onDone, initia
       </FormSection>
       {!registered && (
         <FormSection>
-          <SearchSelect label={t('item.add')} error={error('items')} value="" onChange={add} placeholder={t('choose')} options={items.filter((o) => !chosen.has(o.value))} />
+          <RefPicker label={t('item.add')} error={error('items')} value="" onChange={(id) => { if (id !== null) add(id) }} options={refOptions(items.filter((o) => !chosen.has(o.value)))} display="codeName" data-testid="stock-picker-conclusion-item" />
           <DataTable
             data={values.items}
             getRowId={(i: ConclusionItem) => i.id}

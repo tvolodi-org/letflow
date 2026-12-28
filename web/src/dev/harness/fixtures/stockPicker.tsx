@@ -1,6 +1,8 @@
-/** T-3809 harness states (STOCK-55): the side group, the document header and the opening lines grid with the search
- *  box / searchable place cell. Invented data only. */
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+/** REQ-965 harness states: the side group of a two-sided stock document with the shared search-and-choose picker
+ *  (the department is the code first, the place and the responsible the name first), the document header with
+ *  many places to choose, and the opening lines grid whose place cell searches by itself. The states of the
+ *  picker itself live in the fixture of the shared picker (REQ-964). Invented data only. */
+import { useState, type ReactElement } from 'react'
 import { StockIntlProvider } from '@/modules/stock/StockIntlProvider'
 import { SideGroup } from '@/modules/stock/documents/SideGroup'
 import type { SideForm } from '@/modules/stock/documents/documentsModel'
@@ -15,26 +17,15 @@ import type { FixtureRoute } from '../types'
 import { routes as stockRoutes, withAuth } from './stockDocuments'
 import { routes as openingRoutes } from './stockOpening'
 
-const place = (i: number) => ({ value: `p${i}`, label: `P-${i} – Shelf ${i}` })
+/** The options of the pickers of the side group: the name and the code apart, as the loader carries them. */
+const place = (i: number) => ({ value: `p${i}`, label: `P-${i} – Shelf ${i}`, name: `Shelf ${i}`, code: `P-${i}` })
 
-function Host({ count, query, fixed, chosen }: { count: number; query: string; fixed?: boolean; chosen?: string }): ReactElement {
+function Host({ count, fixed, chosen }: { count: number; fixed?: boolean; chosen?: string }): ReactElement {
   const [value, setValue] = useState<SideForm>({ orgUnitId: 'p1', locationId: chosen ?? '', responsibleId: '' })
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (query === '') return
-    const t = window.setTimeout(() => {
-      const inputs = box.current?.querySelectorAll<HTMLInputElement>('input[type="search"]') ?? []
-      const input = inputs[1]
-      if (!input) return
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, query)
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    }, 100)
-    return () => window.clearTimeout(t)
-  }, [query])
   const list = Array.from({ length: count }, (_, i) => place(i + 1))
   return (
     <StockIntlProvider>
-      <div ref={box} style={{ maxWidth: 560, padding: 16 }}>
+      <div style={{ maxWidth: 560, padding: 16 }}>
         <SideGroup side="from" value={value} onChange={(p) => setValue({ ...value, ...p })} errors={{}} orgUnits={list} locations={list} employees={list.slice(0, 3)} orgUnitFixed={fixed} />
       </div>
     </StockIntlProvider>
@@ -43,20 +34,16 @@ function Host({ count, query, fixed, chosen }: { count: number; query: string; f
 
 const screen = (name: string, props: Parameters<typeof Host>[0]): HarnessScreen => ({ name, routes: [], render: () => <Host {...props} /> })
 
-export const stockSearchSelectScreens: HarnessScreen[] = [
-  screen('stock-search-empty', { count: 12, query: '' }),
-  screen('stock-search-filtered', { count: 12, query: 'shelf 7' }),
-  screen('stock-search-nomatch', { count: 12, query: 'zzz' }),
-  screen('stock-search-chosen', { count: 12, query: 'shelf 7', chosen: 'p3' }),
-  screen('stock-search-short', { count: 4, query: '' }),
-  screen('stock-search-fixed', { count: 12, query: '', fixed: true }),
+export const stockPickerScreens: HarnessScreen[] = [
+  screen('stock-picker-side', { count: 12 }),
+  screen('stock-picker-side-fixed', { count: 12, fixed: true }),
 ]
 
 const manyOf = (type: string, word: string): EntityRecord[] =>
   Array.from({ length: 12 }, (_, i) => ({
     record_id: `${type}-${i + 1}`,
     entity_type: type,
-    field_values: { active: true, name: `${word} ${i + 1}` },
+    field_values: { active: true, name: `${word} ${i + 1}`, code: `${type === 'org_unit' ? 'U' : 'S'}-${i + 1}` },
     deleted: false,
     entity_def_version: '1',
     last_event_global_seq: 1,
@@ -76,8 +63,8 @@ const withManyForm: FixtureRoute[] = stockRoutes.map((r) =>
     : r,
 )
 
-export const stockSearchFormScreens: HarnessScreen[] = [
-  { name: 'stock-search-form-receipt', routes: withManyForm, initialPath: '/?kind=receipt', render: () => withAuth(<DocumentNewPage />) },
+export const stockPickerFormScreens: HarnessScreen[] = [
+  { name: 'stock-picker-form-receipt', routes: withManyForm, initialPath: '/?kind=receipt', render: () => withAuth(<DocumentNewPage />) },
 ]
 
 const gridPlaces: EntityRecord[] = Array.from({ length: 12 }, (_, i) => ({
@@ -128,9 +115,9 @@ function GridHost(): ReactElement {
   )
 }
 
-export const stockSearchGridScreens: HarnessScreen[] = [
+export const stockPickerGridScreens: HarnessScreen[] = [
   {
-    name: 'stock-search-grid',
+    name: 'stock-picker-grid',
     routes: withGridPlaces,
     render: () => (
       <AuthContext.Provider value={AUTH}>

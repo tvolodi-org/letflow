@@ -35,6 +35,19 @@ function text(v: unknown): string {
   return typeof v === 'string' ? v.trim() : ''
 }
 
+/** The name and the code of a record, APART: what a reference picker draws (rule 17 of the design system).
+ *  The default display is the translated name first and the code small (mono) after it; the kinds people type
+ *  and search by (the item codes, the org unit codes) are shown `CODE - Title` by the picker that asks for it.
+ *  A type with no title field (a lot) has a code and no name: `name` is empty then. */
+export function partsOfRecord(type: ReferenceType, rec: Pick<EntityRecord, 'field_values'>): { name: string; code: string } {
+  const spec = REFERENCE_FIELDS[type]
+  const fv = rec.field_values ?? {}
+  const code = spec.code ? text(fv[spec.code]) : ''
+  const title = spec.title ? text(fv[spec.title]) : ''
+  const fallback = spec.fallback ? text(fv[spec.fallback]) : ''
+  return { name: title || fallback, code }
+}
+
 /** "code - title"; the one that exists when only one does; `null` when neither (the id is never a label). */
 export function labelOfRecord(type: ReferenceType, rec: Pick<EntityRecord, 'field_values'>): string | null {
   const spec = REFERENCE_FIELDS[type]

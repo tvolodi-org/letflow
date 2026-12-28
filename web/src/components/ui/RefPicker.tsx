@@ -85,6 +85,11 @@ export interface RefPickerProps {
   width?: 's' | 'm' | 'l'
   /** The name attribute of the field. */
   name?: string
+  /** A control that stands after the input INSIDE the box of the field (the microphone of the stock
+   *  document form, REQ-965). The shared Field's own slot. */
+  trailing?: React.ReactNode
+  /** Hide the label visually (it stays in the accessibility tree): a cell of a grid has no room for one. */
+  hideLabel?: boolean
   /** The value cannot be changed after saving: the Field says so under the control. */
   permanent?: boolean
   /** The value cannot be edited (the Field's `readOnly`): no typing, no list, no clear action. `permanent`
@@ -171,7 +176,7 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
   }, [allOptions, value])
 
   // The visible list: the ones that match the term, and the chosen one, which always stays in the list even
-  // when the term does not match it (the rule of the old SearchSelect).
+  // when the term does not match it (the rule of the picker this one replaces).
   const visible = useMemo(() => {
     const kept = server ? allOptions : allOptions.filter((o) => matchReference(o, term) || o.value === value)
     if (chosen && !kept.some((o) => o.value === chosen.value)) return [...kept, chosen]
@@ -385,6 +390,8 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
             disabled={disabled}
             readOnly={readOnly}
             width={props.width}
+            hideLabel={props.hideLabel}
+            trailing={props.trailing}
           >
             <input
               ref={inputRef}

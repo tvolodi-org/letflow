@@ -350,7 +350,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
             // The search field sits inside the popup (a panel must not clip it) and keeps its own keys.
             // It is the SHARED field of the system (`Field`): the box, the padding and the typeface of
             // the control come from `components.css`, not from a bare input (the system's own search
-            // field, `SearchSelect`, is built the same way).
+            // field of the shared picker, `RefPicker`, is built the same way).
             <div role="none">
               <Field label={msg('search')} hideLabel>
                 <input
