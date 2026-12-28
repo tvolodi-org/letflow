@@ -59,7 +59,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "stock"
-    assert m.version == "0.33.0"
+    assert m.version == "0.34.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
     assert m.pack == "modules/stock/pack.json"
 
@@ -356,6 +356,29 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "commission_chair_id" => {"string", false}
            }
 
+    # REQ-778: the issue line gains exactly the optional price and VAT rate.
+    assert field_types.("stock_issue_line") == %{
+             "header_id" => {"string", true},
+             "org_unit_id" => {"string", true},
+             "line_no" => {"integer", true},
+             "catalog_item_id" => {"string", true},
+             "catalog_uom_id" => {"string", true},
+             "catalog_lot_id" => {"string", false},
+             "quantity" => {"decimal", true},
+             "unit_price" => {"decimal", false},
+             "vat_rate" => {"enum", false}
+           }
+
+    vat_rate =
+      dir
+      |> Path.join("stock_issue_line.json")
+      |> File.read!()
+      |> Jason.decode!()
+      |> Map.fetch!("fields")
+      |> Enum.find(&(&1["name"] == "vat_rate"))
+
+    assert vat_rate["enum_values"] == ["16", "10", "5", "0", "none"]
+
     # The field set of every other type of the module is unchanged: the exact list of the fields
     # of every definition of the module, one line per type.
     actual =
@@ -391,7 +414,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_issue" =>
                "document_id event_time org_unit_id location_id responsible_id note reason_text",
              "stock_issue_line" =>
-               "header_id org_unit_id line_no catalog_item_id catalog_uom_id catalog_lot_id quantity",
+               "header_id org_unit_id line_no catalog_item_id catalog_uom_id catalog_lot_id quantity unit_price vat_rate",
              "stock_opening" =>
                "document_id org_unit_id note external_ref_system external_ref_id",
              "stock_opening_line" =>

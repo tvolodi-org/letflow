@@ -8,12 +8,21 @@ defmodule Letflow.Modules.Stock.FormZ2 do
 
   What Letflow holds is filled in (organisation name and BIN of the header org unit's legal
   entity, number, date, responsible person, line number, item name and code, unit, issued
-  quantity as the stored text). Everything else (receiver, transport, plan quantity, price, VAT,
-  amounts in words, the signatures other than the releaser's name, the power of attorney) is
-  absent from the issue document (mapping doc `docs/assets/kz-forms-mapping.md`, G3, G4, G5, G8,
-  G9, G10) and is left out of the map, so it prints as a blank line; nothing is invented. The IIN
+  quantity as the stored text, and for a priced line columns 7 to 9). Everything else (receiver,
+  transport, plan quantity, amounts in words, the signatures other than the releaser's name, the
+  power of attorney) is absent from the issue document (mapping doc
+  `docs/assets/kz-forms-mapping.md`, G3, G4, G8, G9, G10) and is left out of the map, so it prints
+  as a blank line; nothing is invented. The IIN
   is never stored (G1). The date is the date part of the header event time in the tenant zone,
   printed `DD.MM.YYYY`.
+
+  REQ-778 / GH #3995: a line with `unit_price` and `vat_rate` prints column 7 (`price`, the unit
+  price without VAT), column 8 (`sum_vat`, the sum with VAT) and column 9 (`vat`, the VAT sum;
+  blank for the rate `none`). net = quantity x unit_price rounded to 2 decimals half up; VAT sum =
+  net x rate / 100 rounded to 2 decimals half up; sum with VAT = net + VAT sum; amounts print with
+  2 decimals. A UAT assumption, to be confirmed by the process owner before production use. The
+  totals of columns 8 and 9 add the printed cells; with no priced line they stay as the form
+  shipped them (layout `sum_or_mark`).
   """
 
   alias Letflow.Modules.Stock.CountPaperwork
@@ -49,15 +58,54 @@ defmodule Letflow.Modules.Stock.FormZ2 do
       item = lookup(names, :items, line["catalog_item_id"])
       uom = lookup(names, :uoms, line["catalog_uom_id"])
 
-      %{
+      Map.merge(money(line), %{
         "no" => CountPaperwork.text(line["line_no"] || n),
         "name" => CountPaperwork.text(item[:name]),
         "nom" => CountPaperwork.text(item[:code]),
         "unit" => CountPaperwork.text(uom[:name] || uom[:code]),
         "qty_issued" => CountPaperwork.text(line["quantity"])
-      }
+      })
     end)
   end
+
+  # REQ-778: columns 7 to 9 of a priced line; a line without a price (or an unreadable stored text)
+  # leaves all three blank. The precision covers quantity x price of two 24-digit decimals.
+  defp money(%{"unit_price" => price, "vat_rate" => rate, "quantity" => quantity}) do
+    Decimal.Context.with(%Decimal.Context{precision: 60}, fn ->
+      with {:ok, price} <- decimal(price),
+           {:ok, quantity} <- decimal(quantity) do
+        net = cents(Decimal.mult(quantity, price))
+        vat = vat(net, rate)
+
+        cells = %{
+          "price" => text(cents(price)),
+          "sum_vat" => text(Decimal.add(net, vat || Decimal.new(0)))
+        }
+
+        if vat, do: Map.put(cells, "vat", text(vat)), else: cells
+      else
+        :error -> %{}
+      end
+    end)
+  end
+
+  defp money(_line), do: %{}
+
+  # `none` has no VAT sum (column 9 stays blank); the zero rate prints 0.00.
+  defp vat(_net, "none"), do: nil
+  defp vat(net, rate), do: cents(Decimal.div(Decimal.mult(net, Decimal.new(rate)), 100))
+
+  defp decimal(text) when is_binary(text) do
+    case Decimal.parse(text) do
+      {%Decimal{} = d, ""} -> {:ok, d}
+      _ -> :error
+    end
+  end
+
+  defp decimal(_other), do: :error
+
+  defp cents(d), do: Decimal.round(d, 2, :half_up)
+  defp text(d), do: Decimal.to_string(d, :normal)
 
   defp lookup(names, group, id) when is_binary(id),
     do: names |> Map.get(group, %{}) |> Map.get(id) |> map_atom()

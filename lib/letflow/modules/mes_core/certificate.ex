@@ -17,7 +17,8 @@ defmodule Letflow.Modules.MesCore.Certificate do
   The release is the decision of the sample with the greatest `decided_at`; it carries the lot's own
   `quality_status` (absent reads `released`, REQ-920 D2). No decided sample: `nil`.
 
-  Read only: every read goes through the tenant prefix; no write, no clock. The route is a later slice.
+  Read only: every read goes through the tenant prefix; no write, no clock. The route is
+  `GET /lots/:lot_id/certificate` of `Letflow.Modules.MesCore.Router` (REQ-937 part 2, `MesCertificateRead`).
   """
 
   alias Letflow.Modules.MesCore.BatchReport
