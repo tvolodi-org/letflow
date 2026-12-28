@@ -116,6 +116,11 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   @year_min 1900
   @year_max 2999
 
+  # The change log of one day: the limit of the read (the `@history_limit` of the module's own
+  # history reads, `cards.ex` and `orders.ex`) and the resource of the chain the lines carry.
+  @history_limit 200
+  @day_resource "hr_calendar_day"
+
   @type row :: %{
           id: String.t() | nil,
           date: Date.t(),
@@ -193,6 +198,45 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
 
       :error ->
         {:error, :not_found}
+    end
+  end
+
+  @doc """
+  The change log of one day of the calendar of this tenant (REQ-956, build row H9-5; design
+  `docs/bp/hr/h9-working-calendar.md` sections 3.3 and 4 D7).
+
+  The lines are the tenant's own audit chain (`Letflow.Audit.list_entries/1` with the filters
+  `resource_type` and `resource_id`), newest first. Every line carries the action, the moment of
+  the write, the readable name of the actor (never a raw id) and the old and the new values of the
+  day (the date, the kind and the state -- the three fields the chain carries today).
+
+  A day that came in with the take-over of its year carries NO line of its own (the take-over
+  writes one line on the YEAR), so the answer is an empty list. A day that was DELETED is not a day
+  any more, so the answer is the plain 404 (INV-5): the line of the delete stays in the chain
+  alone. The read writes nothing.
+  """
+  @spec history(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
+  def history(prefix, id) when is_binary(prefix) do
+    with {:ok, day} <- fetch(prefix, id) do
+      case Audit.list_entries(%{
+             prefix: prefix,
+             page_size: @history_limit + 1,
+             resource_type: @day_resource,
+             resource_id: day.id
+           }) do
+        {:ok, %{items: entries, has_more: has_more}} ->
+          {page, rest} = Enum.split(entries, @history_limit)
+          names = actor_names(page, prefix)
+
+          {:ok,
+           %{
+             "items" => Enum.map(page, &line(&1, names)),
+             "truncated" => rest != [] or has_more
+           }}
+
+        {:error, _reason} ->
+          {:error, :not_found}
+      end
     end
   end
 
@@ -622,6 +666,31 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   end
 
   # -- the change log ---------------------------------------------------------------------------
+
+  # One line of the change log of a day: the action, the moment, the readable name of the actor
+  # (never a raw id) and the old and the new values of the day. An actor that is not a known user
+  # (a system write) carries no name and no id.
+  defp line(entry, names) do
+    %{
+      "action" => entry.action,
+      "timestamp" => entry.timestamp && DateTime.to_iso8601(entry.timestamp),
+      "actor_name" => Map.get(names, entry.actor_id),
+      "before_state" => entry.before_state,
+      "after_state" => entry.after_state
+    }
+  end
+
+  # The readable names of the actors of the lines (the display name else the username, never a raw
+  # id): one query for the whole page.
+  defp actor_names(entries, prefix) do
+    ids =
+      entries
+      |> Enum.map(& &1.actor_id)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+
+    Audit.user_names(ids, prefix)
+  end
 
   # INV-8: Audit raises on a database failure; the rescue turns it into a refusal.
   defp audit_days(prefix, rows, action, before, opts) do

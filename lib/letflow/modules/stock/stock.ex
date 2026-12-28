@@ -212,6 +212,12 @@ defmodule Letflow.Modules.Stock do
   `post_kind_change_out` post the stock side of an assets change of kind (process definition
   `assets_kind_change` of module `assets`). `post_document` refuses that cause.
 
+  ## Change of kind, stock leg reversal (REQ-760 part B / GH #3901; version 0.35.0)
+
+  `reverse_document` also runs as the stock line of `assets_kind_change_reversal` (module `assets`): an
+  instance started with `stock_posting` binds the handler to that variable, so both entries of the pair
+  are reversed in one transaction.
+
   ## Count print (REQ-736 / GH #3861; version 0.12.0)
 
   One more read route, `GET /counts/:id/print/:kind?lang=ru|kk|en` (`StockRead`): the same three issued
@@ -496,7 +502,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.34.0",
+    version: "0.35.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],

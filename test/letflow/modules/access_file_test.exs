@@ -77,10 +77,12 @@ defmodule Letflow.Modules.AccessFileTest do
       # T-4836 adds the approval of a contract (P-12) on top of them.
       # T-5146 adds the two routes of the contract form of an employee (REQ-941 part 2) on top of them.
       # T-5311 adds the route that corrects a Company signer period (REQ-948) on top of them.
+      # T-5312 adds the route of the change log of a day of the working calendar (REQ-956) on top
+      # of them.
       # The pin is a hand number and it stands in two places on purpose: the assert below and the
       # message beside it. Change both when a route of the module is added.
-      assert length(parsed.routes) == 72,
-             routes_pin_message(parsed.routes, 72, pinned_routes())
+      assert length(parsed.routes) == 73,
+             routes_pin_message(parsed.routes, 73, pinned_routes())
 
       assert Map.delete(parsed, :routes) == %{
                grants_key: "role_grants",

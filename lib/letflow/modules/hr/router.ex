@@ -192,6 +192,7 @@ defmodule Letflow.Modules.Hr.Router do
   |---|---|
   | `GET /working-calendar?year=` | 200 `{"items": [...], "year": n, "source": "company"｜"country", "schedule": {...}, "today": "YYYY-MM-DD"}`; 422 `field_invalid` |
   | `GET /working-calendar/:id` | 200 the day; 404 for any id that is not a day of this tenant (INV-5) |
+  | `GET /working-calendar/:id/history` | 200 the change log of that day (`{"items": [...], "truncated": false}`); 404 for any id that is not a day of this tenant and for a day that was deleted (INV-5) |
   | `POST /working-calendar/:year/take-over` | 200 the year; 422 `calendar_year_taken`, `field_invalid` |
   | `POST /working-calendar` | 201 the day (the other half of a swap carries its `pair_id` and is read through `GET /working-calendar/:id`); 422 `calendar_year_not_taken`, `calendar_kind_unknown`, `calendar_name_required`, `calendar_name_too_long`, `calendar_day_exists`, `calendar_transfer_dates_required`, `calendar_transfer_same_date`, `field_invalid`, `field_not_allowed` |
   | `PATCH /working-calendar/:id` | 200 the day; 404 for an unknown id; 422 `calendar_day_cancelled`, `calendar_day_exists`, `calendar_transfer_dates_required`, `calendar_transfer_same_date`, `field_invalid`, `field_not_allowed` |
@@ -1017,6 +1018,17 @@ defmodule Letflow.Modules.Hr.Router do
   authz_get "/working-calendar/:id", :HrAccess, scope: :tenant_wide do
     case WorkingCalendar.read(prefix(conn), conn.params["id"]) do
       {:ok, day} -> Response.ok(conn, day)
+      {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  # T-5312 (REQ-956, build row H9-5): the change log of a day of the calendar (design
+  # `docs/bp/hr/h9-working-calendar.md` sections 3.3 and 4 D7). The lines are the tenant's own
+  # audit chain, read newest first; the day is read FIRST, so an id that is not a day of this
+  # tenant and a day that was DELETED answer the same plain 404 (INV-5). The read writes nothing.
+  authz_get "/working-calendar/:id/history", :HrAccess, scope: :tenant_wide do
+    case WorkingCalendar.history(prefix(conn), conn.params["id"]) do
+      {:ok, page} -> Response.ok(conn, page)
       {:error, :not_found} -> Response.not_found(conn)
     end
   end

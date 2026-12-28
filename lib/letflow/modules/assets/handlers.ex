@@ -2,7 +2,9 @@ defmodule Letflow.Modules.Assets.Handlers do
   @moduledoc """
   GH #3890 / REQ-752 (assets C10): the write handlers of module `assets`, called from the
   `module_writes` line of the HUMAN_TASK nodes of the process definitions `assets_commission`
-  (`post_document`) and `assets_reversal` (`reverse_document`). Each does exactly two things in the
+  (`post_document`) and `assets_reversal` (`reverse_document`; also the asset line of
+  `assets_kind_change_reversal`, where the `posting` argument names the cards to retire under
+  `"retire_cards"` and each one is set `active` false in the same transaction). Each does exactly two things in the
   completion transaction of the task: one `Letflow.Entities.HandlerWrites.create/3` of the
   bookkeeping record `assets_posting_mark`, and one `Letflow.Entities.HandlerWrites.post/3` of the
   posting. Mirrors `Letflow.Modules.Stock.Handlers`.
@@ -119,9 +121,11 @@ defmodule Letflow.Modules.Assets.Handlers do
     with true <- valid_args?(args, {mark, extra_keys}),
          {:ok, command} <- command(Map.get(args, "posting")),
          {:ok, moves} <- card_moves(Map.get(args, "posting"), args),
+         {:ok, retired} <- retired_cards(Map.get(args, "posting"), args),
          :ok <- check_instance(ctx, args, extra_keys),
          {:ok, multi} <- create_mark(multi, ctx, args, extra_keys),
-         {:ok, multi} <- move_cards(multi, ctx, posting_cause(args), moves) do
+         {:ok, multi} <- move_cards(multi, ctx, posting_cause(args), moves),
+         {:ok, multi} <- retire_cards(multi, ctx, retired) do
       case HandlerWrites.post(multi, ctx, command) do
         {:ok, multi} -> {:ok, multi}
         {:error, _contract_error} -> {:error, :not_permitted}
@@ -258,6 +262,43 @@ defmodule Letflow.Modules.Assets.Handlers do
         record_id: Map.get(move, "asset"),
         expect: %{"org_unit_id" => expect},
         set: %{"org_unit_id" => Map.get(move, "to")}
+      }
+
+      case HandlerWrites.update(multi, ctx, command) do
+        {:ok, multi} -> {:cont, {:ok, multi}}
+        {:error, _contract_error} -> {:halt, {:error, :not_permitted}}
+      end
+    end)
+  end
+
+  # -- REQ-760 part B: the cards a reversed change of kind retires ---------------------------------
+
+  # `"retire_cards"`: the card ids of the reversed entry, accepted only on the reversal of a change of
+  # kind. The handler reads nothing; the list is the one the instance was started with
+  # (`check_instance/3` compares the whole `posting`).
+  @max_retired 100
+  defp retired_cards(%{"retire_cards" => ids, "cause" => "reversal"}, %{
+         "document_type" => "assets_kind_change"
+       })
+       when is_list(ids) do
+    if ids != [] and length(ids) <= @max_retired and Enum.all?(ids, &uuid?/1) and
+         Enum.uniq(ids) == ids,
+       do: {:ok, ids},
+       else: {:error, :invalid_arguments}
+  end
+
+  defp retired_cards(%{"retire_cards" => _other}, _args), do: {:error, :invalid_arguments}
+  defp retired_cards(_posting, _args), do: {:ok, []}
+
+  # A card is retired, never deleted. Already inactive stays accepted: the balance decides whether
+  # the reversal may run, and the ledger refuses a card that has moved.
+  defp retire_cards(multi, ctx, ids) do
+    Enum.reduce_while(ids, {:ok, multi}, fn id, {:ok, multi} ->
+      command = %{
+        entity_type: "assets_card",
+        record_id: id,
+        expect: %{"active" => [true, false]},
+        set: %{"active" => false}
       }
 
       case HandlerWrites.update(multi, ctx, command) do

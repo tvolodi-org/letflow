@@ -674,7 +674,7 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
   describe "MI-MAN REQ-904 criterion 5: the manifest is unchanged" do
     test "MI-MAN-1 the stock manifest hash and version equal the pinned values" do
       m = Stock.manifest()
-      assert m.version == "0.34.0"
+      assert m.version == "0.35.0"
 
       # REQ-904 changed no declaration; re-pinned at 0.25.0 (T-3459: the StockWithdraw permission and route)
       # T-3453: the two inspection entity types and their scope declarations, same version
@@ -687,8 +687,9 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
       # REQ-936 part 4 (0.32.0): the MES role grants (D-290)
       # REQ-776 (0.33.0): the commission of a stock write-off (the child type and the scope declaration)
       # REQ-778 (0.34.0): unit_price and vat_rate on the issue line
+      # REQ-760 part 3B (0.35.0): reverse_document takes the pair reversal of a change of kind
       assert Catalog.manifest_hash("stock") ==
-               {:ok, "bf8b5240fc2b9c2f279e0e5979b0887f190b62dda2775d909f0d3ebac8cc0cbd"}
+               {:ok, "fb36e4019a7382ce6d3798b403d55a0b9d23cbe2b30e25ba0a3ef6231ff92074"}
     end
   end
 

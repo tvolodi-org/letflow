@@ -44,7 +44,7 @@ defmodule Letflow.Modules.Stock.TwoSideRegistrationTest do
   test "REG-1: the manifest gains the six types, each scoped by org_unit_id; catalog check ok" do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
-    assert m.version == "0.34.0"
+    assert m.version == "0.35.0"
 
     # the receipt pair, then the issue and write-off pairs (REQ-715), then the commission member
     # type of the write-off (REQ-776), then these six

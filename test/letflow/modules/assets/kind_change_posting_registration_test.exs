@@ -46,8 +46,24 @@ defmodule Letflow.Modules.Assets.KindChangePostingRegistrationTest do
 
     assert a["args"]["posting"] == %{"var" => "posting"}
     assert s["args"]["posting"] == %{"var" => "stock_posting"}
-    # the plain reversal definition is not the pair reversal (part B)
-    refute Enum.any?(pack["definitions"], &(&1["process_key"] == "assets_kind_change_reversal"))
+    # part B: the pair reversal, one task carrying the reversal line of each module
+    reversal =
+      Enum.find(pack["definitions"], &(&1["process_key"] == "assets_kind_change_reversal"))
+
+    assert [task] = Enum.filter(reversal["graph"]["nodes"], &(&1["node_type"] == "HUMAN_TASK"))
+    assert task["id"] == "reverse"
+    refute Map.has_key?(task["attributes"], "assignee")
+
+    assert [
+             %{"module" => "assets", "handler" => "reverse_document"} = a,
+             %{"module" => "stock", "handler" => "reverse_document"} = s
+           ] = task["attributes"]["module_writes"]
+
+    assert a["args"]["posting"] == %{"var" => "posting"}
+    assert s["args"]["posting"] == %{"var" => "stock_posting"}
+
+    handler = Enum.find(assets.write_handlers, &(&1.name == "reverse_document"))
+    assert "active" in handler.updates["assets_card"]
   end
 
   defp side(extra), do: Map.merge(%{org_unit: @org, location: @loc}, extra)
@@ -58,14 +74,15 @@ defmodule Letflow.Modules.Assets.KindChangePostingRegistrationTest do
 
     cmd = %{
       cause: "kind_change_in",
-      lines: [line],
+      lines: [line, %{line | quantity: "1"}],
       document_type: "d",
       document_id: "x",
       correlation_id: "c"
     }
 
     assert {:ok, posting} = A.declare(cmd, %{})
-    assert [leg] = posting.legs
+    assert [leg, second] = posting.legs
+    assert Decimal.equal?(second.quantity, 1) and second.unit_ref == "pcs"
     assert leg.k == [@id, @org, @loc, @resp, ""] and leg.unit_ref == "pcs"
     assert Decimal.equal?(leg.quantity, 20)
 
@@ -76,10 +93,12 @@ defmodule Letflow.Modules.Assets.KindChangePostingRegistrationTest do
   test "R2 stock kind_change_out: one negative leg at from; to is refused" do
     from = side(%{responsible: @resp})
     line = %{line_id: @line, sku: @id, lot: nil, unit: @id, quantity: "20", from: from, to: nil}
-    cmd = %{cause: "kind_change_out", lines: [line], document_type: "d", document_id: "x"}
+    two = [line, %{line | quantity: "1"}]
+    cmd = %{cause: "kind_change_out", lines: two, document_type: "d", document_id: "x"}
 
     assert {:ok, posting} = S.declare(cmd, %{})
-    assert [leg] = posting.legs
+    assert [leg, second] = posting.legs
+    assert Decimal.equal?(second.quantity, -1) and second.unit_ref == @id
     assert Decimal.equal?(leg.quantity, -20) and leg.unit_ref == @id
     assert {:error, _} = S.declare(put_in(cmd, [:lines, Access.at(0), :to], from), %{})
   end
