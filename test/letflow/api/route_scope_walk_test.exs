@@ -606,6 +606,11 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/official-form-templates/:id/activate", :tenant_wide},
                  {"POST", "/official-form-templates/:id/retire", :tenant_wide},
                  {"POST", "/official-form-templates/:id/rollback", :tenant_wide},
+                 # T-5365: the company's template constants.
+                 {"GET", "/official-form-constants", :tenant_wide},
+                 {"POST", "/official-form-constants", :tenant_wide},
+                 {"PUT", "/official-form-constants/:id", :tenant_wide},
+                 {"DELETE", "/official-form-constants/:id", :tenant_wide},
                  # REQ-555: the five saved-view routes are all tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"GET", "/:id", :tenant_wide},

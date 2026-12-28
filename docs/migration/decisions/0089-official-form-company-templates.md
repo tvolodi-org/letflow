@@ -138,6 +138,14 @@ supplies the data (`Letflow.Modules.Module.print_names/1` and the company facts)
 `renewal2_end_date`. The company holds the full name and the legal address in Kazakh and in Russian; `.kk` / `.ru` print
 them, and the single value when empty. No permission changes; the employee values keep the card's readers.
 
+**Amendment (owner direction of 28 Dec 2026, T-5365, design T-5359 part b).** A tenant keeps constants (`name` ->
+plain value, value in Kazakh, value in Russian) in its own schema (`official_form_constants`), edited on the Constants tab
+of Official forms under `OfficialFormTemplatesManage`; no new permission. A name is `[a-z0-9_]{1,60}`, at most 200 rows.
+Company templates print them: `{{x.kk}}` takes the Kazakh cell, then the plain cell, then the system value, then blank;
+`{{x}}` takes the plain cell first, then the cell of the print language. Only a set cell overrides. A name that the
+system fills too is marked on the row and warned about on save and on upload. Constants are company text, one for all
+forms; they read no record, so they widen nobody's access. Audit entries hold the name, never a value.
+
 ### D4. Sanitizer: one parse, a re-written package, allow-list only
 
 **Decision.** The upload is parsed once; the sanitizer writes a **new** package from allowed parts only, and those

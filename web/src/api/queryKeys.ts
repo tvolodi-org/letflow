@@ -407,6 +407,7 @@ export const queryKeys = {
     all: (tenantId: string) => ['tenant', tenantId, 'official-form-templates'] as const,
     list: (tenantId: string) => [...queryKeys.officialFormTemplates.all(tenantId), 'list'] as const,
     fields: (tenantId: string, form: string) => [...queryKeys.officialFormTemplates.all(tenantId), 'fields', form] as const,
+    constants: (tenantId: string) => [...queryKeys.officialFormTemplates.all(tenantId), 'constants'] as const,
   },
 
   /** REQ-384 §6.1 — the membership list a user consults in order to switch.

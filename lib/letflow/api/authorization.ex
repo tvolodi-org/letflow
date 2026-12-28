@@ -1541,6 +1541,19 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/documents/official-form-templates/:id/rollback"),
     do: :OfficialFormTemplatesManage
 
+  # T-5365 -- the company's template constants, the same permission as the templates.
+  def endpoint_policy_key("GET", "/documents/official-form-constants"),
+    do: :OfficialFormTemplatesManage
+
+  def endpoint_policy_key("POST", "/documents/official-form-constants"),
+    do: :OfficialFormTemplatesManage
+
+  def endpoint_policy_key("PUT", "/documents/official-form-constants/:id"),
+    do: :OfficialFormTemplatesManage
+
+  def endpoint_policy_key("DELETE", "/documents/official-form-constants/:id"),
+    do: :OfficialFormTemplatesManage
+
   # REQ-596 (GH #3353): tenant solution-pack overrides; reads need :DefinitionsRead, writes the Manage key.
   def endpoint_policy_key("GET", "/solution-packs/:pack_id/overrides"), do: :DefinitionsRead
 

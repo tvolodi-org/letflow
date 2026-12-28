@@ -68,7 +68,10 @@ defmodule Letflow.Documents.FormTemplate do
       summary =
         clean.summary
         |> Map.put(:placeholders, Map.merge(%{legal: 0, data: 0}, counts))
-        |> Map.put(:warnings, Check.warnings(clean.parts, clean.names, keys))
+        |> Map.put(
+          :warnings,
+          Check.warnings(clean.parts, clean.names, keys, Keyword.get(opts, :constants, %{}))
+        )
 
       {:ok,
        %{
@@ -90,7 +93,8 @@ defmodule Letflow.Documents.FormTemplate do
   catalog texts exist in): the platform's own words come from the catalog in that language, the
   company's own text prints as typed, in every language. A language the form has no text for is
   refused with `{:error, :lang_not_supported}` and no bytes. `opts[:localize]` (`lang -> data`)
-  builds the values of `name.kk` and `name.ru` from the same source as `data`.
+  builds the values of `name.kk` and `name.ru` from the same source as `data`, and
+  `opts[:constants]` holds the company's constants (`TemplateConstants.for_print/1`).
   """
   @spec fill(String.t(), binary(), map(), String.t(), keyword()) ::
           {:ok, binary()} | {:error, term()}

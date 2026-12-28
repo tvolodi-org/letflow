@@ -62240,6 +62240,9 @@ requirements:
       `employee_*` (older names keep filling, not listed); the company also holds the full name and legal address in
       Kazakh and Russian, country, post code and bank BIK, the card the employee's bank BIK; a second renewal period
       is offered too.
+      Amended by the same direction (T-5365, design T-5359 part b): the company keeps its own constants (name,
+      value, value in Kazakh, value in Russian) that its own templates print; a set cell wins over a system value of
+      the same name, an empty cell never does. No permission changes.
       The print keeps one language at a time. The file prints the Kazakh and the Russian side by side; the platform
       prints one language per print and the caller asks for it (the language select of the shared print dialog,
       REQ-938). The wording of BOTH languages is kept as the file has it -- the Russian text is the authoritative one
