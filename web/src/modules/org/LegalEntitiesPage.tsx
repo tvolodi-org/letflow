@@ -27,7 +27,17 @@ import { orgApi, type LegalEntityCreate, type LegalEntityUpdate } from './org.ap
 import { OrgIntlProvider } from './OrgIntlProvider'
 import { OrgErrorAlert, OrgTextField, fieldMarked, useOrgRows } from './OrgListShell'
 import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
-import { LEGAL_ENTITY, binValid, filterNodes, isActive, textOf, reasonOf } from './orgModel'
+import {
+  LEGAL_ENTITY,
+  LEGAL_REQUISITES,
+  binValid,
+  emailValid,
+  filterNodes,
+  isActive,
+  textOf,
+  reasonOf,
+  type LegalRequisiteKey,
+} from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
 
@@ -40,6 +50,34 @@ function run(cmd: Cmd, key: string) {
   if (cmd.op === 'create') return orgApi.createLegalEntity(cmd.body, key)
   if (cmd.op === 'update') return orgApi.updateLegalEntity(cmd.id, cmd.body, key)
   return orgApi.retireLegalEntity(cmd.id, key)
+}
+
+type LegalValues = { code: string; name: string; bin: string } & Record<LegalRequisiteKey, string>
+
+/** The values of the form for a record (all empty for a new company). */
+function legalValues(record: EntityRecord | null): LegalValues {
+  const of = (key: string) => (record ? textOf(record, key) : '')
+  return {
+    code: of('code'),
+    name: of('name'),
+    bin: of('bin'),
+    legal_address: of('legal_address'),
+    bank_name: of('bank_name'),
+    bank_account: of('bank_account'),
+    contact_email: of('contact_email'),
+  }
+}
+
+/** The requisites the officer changed: only these are sent, so an untouched field is never rewritten. */
+function changedRequisites(form: LegalValues, record: EntityRecord | null) {
+  const before = legalValues(record)
+  return Object.fromEntries(
+    LEGAL_REQUISITES.filter(({ key }) => form[key] !== before[key]).map(({ key }) => [
+      key,
+      // the e-mail is checked trimmed (`emailValid`), so it is sent trimmed; the server refuses spaces
+      key === 'contact_email' ? form[key].trim() : form[key],
+    ]),
+  )
 }
 
 type Panel = { kind: 'new' } | { kind: 'record'; id: string } | null
@@ -59,6 +97,7 @@ function LegalEntitiesInner() {
   const [panel, setPanel] = useState<Panel>(null)
   const [retiring, setRetiring] = useState<EntityRecord | null>(null)
   const [binError, setBinError] = useState(false)
+  const [emailError, setEmailError] = useState(false)
   const [tab, setTab] = useState('main')
 
   // The panels that other modules contribute to this record (T-4411). A tab shows only when the module
@@ -89,20 +128,28 @@ function LegalEntitiesInner() {
   function openPanel(next: Panel) {
     write.clearError()
     setBinError(false)
+    setEmailError(false)
     setPanel(next)
   }
 
-  async function save(form: { code: string; name: string; bin: string }) {
-    if (!binValid(form.bin)) {
-      setBinError(true)
-      return
-    }
-    setBinError(false)
+  async function save(form: LegalValues) {
+    const badBin = !binValid(form.bin)
+    const badEmail = !emailValid(form.contact_email)
+    setBinError(badBin)
+    setEmailError(badEmail)
+    if (badBin || badEmail) return
     const isNew = panel?.kind === 'new'
     const result = await write.submit(
       isNew || !selected
-        ? { op: 'create', body: { code: form.code, name: form.name, bin: form.bin } }
-        : { op: 'update', id: selected.record_id, body: { name: form.name, bin: form.bin } },
+        ? {
+            op: 'create',
+            body: { code: form.code, name: form.name, bin: form.bin, ...changedRequisites(form, null) },
+          }
+        : {
+            op: 'update',
+            id: selected.record_id,
+            body: { name: form.name, bin: form.bin, ...changedRequisites(form, selected) },
+          },
     )
     if (result === 'ok') {
       toast.success(t(isNew ? 'org.common.created' : 'org.common.saved'))
@@ -133,6 +180,7 @@ function LegalEntitiesInner() {
       readOnly={!canWrite || (selected !== undefined && !isActive(selected))}
       writeError={write.error}
       binError={binError}
+      emailError={emailError}
       saving={write.isPending}
       onSubmit={(f) => void save(f)}
       onCancel={() => openPanel(null)}
@@ -239,17 +287,14 @@ function LegalForm(props: {
   readOnly: boolean
   writeError: unknown
   binError: boolean
+  emailError: boolean
   saving: boolean
-  onSubmit: (form: { code: string; name: string; bin: string }) => void
+  onSubmit: (form: LegalValues) => void
   onCancel: () => void
 }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
-  const initial = {
-    code: props.record ? textOf(props.record, 'code') : '',
-    name: props.record ? textOf(props.record, 'name') : '',
-    bin: props.record ? textOf(props.record, 'bin') : '',
-  }
+  const initial = legalValues(props.record)
   const [form, setForm] = useState(initial)
   const isNew = props.record === null
   return (
@@ -257,7 +302,7 @@ function LegalForm(props: {
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
       error={<OrgErrorAlert error={props.writeError} create={isNew} />}
       readOnly={props.readOnly}
-      dirty={form.code !== initial.code || form.name !== initial.name || form.bin !== initial.bin}
+      dirty={Object.entries(form).some(([key, value]) => value !== initial[key as keyof LegalValues])}
       saving={props.saving}
       onSubmit={() => props.onSubmit(form)}
       onCancel={props.onCancel}
@@ -300,6 +345,22 @@ function LegalForm(props: {
             onChange={(v) => setForm({ ...form, bin: v })}
           />
         </FormRow>
+        {LEGAL_REQUISITES.map(({ key, maxLength }) => (
+          <FormRow key={key}>
+            <OrgTextField
+              name={key}
+              label={t(`org.legal.${key}`)}
+              value={form[key]}
+              readOnly={props.readOnly}
+              maxLength={maxLength}
+              mono={key === 'bank_account'}
+              width={key === 'legal_address' ? 'l' : 'm'}
+              error={key === 'contact_email' && props.emailError ? t('org.error.emailFormat') : undefined}
+              invalid={fieldMarked(props.writeError, key)}
+              onChange={(v) => setForm({ ...form, [key]: v })}
+            />
+          </FormRow>
+        ))}
       </FormSection>
     </OrgForm>
   )

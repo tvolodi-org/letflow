@@ -14,6 +14,7 @@
  *  column as before; the picker shows the name of the code in the language of the screen.
  *
  *  Invented people only: the screen never carries a name of a real person (D-261). */
+import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DateField } from '@/components/ui/DateField'
@@ -34,6 +35,9 @@ export interface HrFieldSpec {
   required?: boolean
   /** The IIN and the identity document number are numbers: they are shown in the mono style. */
   mono?: boolean
+  /** The text bound of the input (1000 without one; the server has the last word: it counts characters
+   *  for the personal e-mail, the bank and the account). */
+  maxLength?: number
   /** The dictionary of a field of the kind `dictionary` (the platform's reference dictionaries, T-5085). */
   dictionary?: string
 }
@@ -57,6 +61,10 @@ export const HR_CARD_FIELDS: HrFieldSpec[] = [
   { key: 'iin', kind: 'text', mono: true },
   { key: 'registration_address', kind: 'text' },
   { key: 'residence_address', kind: 'text' },
+  // The contract facts of the employee (T-5357): read by the same readers as the address and the IIN.
+  { key: 'personal_email', kind: 'text', maxLength: 254 },
+  { key: 'bank_name', kind: 'text', maxLength: 200 },
+  { key: 'bank_account', kind: 'text', mono: true, maxLength: 64 },
   { key: 'family_data', kind: 'text' },
   { key: 'education', kind: 'dictionary', dictionary: 'education_levels' },
   { key: 'pensioner', kind: 'bool' },
@@ -86,6 +94,9 @@ export function hrValue(values: HrEmployeeValues, key: string): string | boolean
   return value === undefined || value === null ? '' : value
 }
 
+/** The shape of an e-mail address as the server checks it; an empty value is allowed. */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 export default function HrEmployeeForm(props: HrEmployeeFormProps) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -102,7 +113,12 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
     { value: 'dismissed', label: t('hr.card.status.dismissed') },
   ]
 
-  const errorOf = (key: string): string | undefined => errors?.[key]
+  // The e-mail is trimmed as it is written; its shape is said after the officer leaves the field.
+  const [emailLeft, setEmailLeft] = useState(false)
+  const emailValue = String(values.personal_email ?? '')
+  const emailRefused = emailLeft && emailValue !== '' && !EMAIL.test(emailValue)
+  const errorOf = (key: string): string | undefined =>
+    key === 'personal_email' && emailRefused ? t('hr.card.error.emailFormat') : errors?.[key]
 
   // A retired unit or position is not offered: the server refuses it (`unit_inactive`, `position_inactive`).
   // The card of an employee still names the retired unit it belongs to (the list of the units is whole).
@@ -251,8 +267,11 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
             <input
               name={field.key}
               value={String(value)}
-              maxLength={1000}
-              onChange={e => onChange(field.key, e.target.value)}
+              maxLength={field.maxLength ?? 1000}
+              onChange={e =>
+                onChange(field.key, field.key === 'personal_email' ? e.target.value.trim() : e.target.value)
+              }
+              onBlur={field.key === 'personal_email' ? () => setEmailLeft(true) : undefined}
               disabled={disabled}
             />
           </Field>
