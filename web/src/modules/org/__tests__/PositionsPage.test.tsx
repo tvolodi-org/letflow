@@ -95,9 +95,9 @@ describe('REQ-959 empty picker of the unit', () => {
     fakeServer(clientMock, { org_unit: [unit('u-1', 'U1')], org_position: [] })
     renderOrg(PATH, withBothAtoms)
     fireEvent.click(await screen.findByTestId('org-empty-create'))
-    await screen.findByLabelText('Department')
+    await screen.findByLabelText(/^Department/)
     expect(screen.getByTestId('org-save')).toBeDisabled()
-    expect(screen.getByLabelText('Department')).toHaveAccessibleDescription(`Cannot be changed after saving ${orgMessages.en['org.positions.refMissing']}`)
+    expect(screen.getByLabelText(/^Department/)).toHaveAccessibleDescription(`Cannot be changed after saving ${orgMessages.en['org.positions.refMissing']}`)
     // a unit to pick: the empty picker is not drawn
     expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
   })
@@ -111,7 +111,7 @@ describe('REQ-959 empty picker of the unit', () => {
     })
     renderOrg(PATH, withBothAtoms)
     fireEvent.click(await screen.findByTestId('org-create'))
-    const picker = await screen.findByLabelText('Department')
+    const picker = await screen.findByLabelText(/^Department/)
     // a list that loads is not an empty list: no empty state and no link
     expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
     expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loading'])
@@ -127,7 +127,7 @@ describe('REQ-959 empty picker of the unit', () => {
     })
     renderOrg(PATH, withBothAtoms)
     fireEvent.click(await screen.findByTestId('org-create'))
-    const picker = await screen.findByLabelText('Department')
+    const picker = await screen.findByLabelText(/^Department/)
     // a list that failed is not an empty list: no empty state and no link
     expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
     expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loadError'])
@@ -143,13 +143,13 @@ describe('REQ-959 empty picker of the unit', () => {
     // the list of the unit is empty: the no-match state takes the place of the empty list, so the
     // form is opened with the action of the header
     fireEvent.click(await screen.findByTestId('org-create'))
-    const picker = await screen.findByLabelText('Department')
+    const picker = await screen.findByLabelText(/^Department/)
     // the retired unit is not among the options of the picker: it shows the placeholder
     await waitFor(() => expect((picker as HTMLSelectElement).options.length).toBe(2))
     expect((picker as HTMLSelectElement).value).toBe('')
     // the Save is blocked and the field says why
     expect(screen.getByTestId('org-save')).toBeDisabled()
-    expect(screen.getByLabelText('Department')).toHaveAccessibleDescription(`Cannot be changed after saving ${orgMessages.en['org.positions.refMissing']}`)
+    expect(screen.getByLabelText(/^Department/)).toHaveAccessibleDescription(`Cannot be changed after saving ${orgMessages.en['org.positions.refMissing']}`)
   })
 })
 
@@ -168,9 +168,9 @@ describe('W1 writes', () => {
     await screen.findByText('Pos P1')
 
     fireEvent.click(screen.getByTestId('org-create'))
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'P9' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Nine' } })
-    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-2' } })
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'P9' } })
+    fireEvent.change(screen.getByLabelText(/^Name(?! in)/i), { target: { value: 'Nine' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'u-2' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     const create = writeCalls(clientMock)[0]
@@ -180,10 +180,10 @@ describe('W1 writes', () => {
 
     await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
     pick('Pos P1')
-    expect(screen.getByLabelText('Code')).toHaveAttribute('readonly')
-    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    expect(screen.getByLabelText('Department')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } })
+    expect(screen.getByLabelText(/^Code/)).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    expect(screen.getByLabelText(/^Department/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    fireEvent.change(screen.getByLabelText(/^Name(?! in)/i), { target: { value: 'Renamed' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
     const edit = writeCalls(clientMock)[1]
@@ -224,9 +224,9 @@ describe('names per language and material liability (T-5367)', () => {
     expect(writeCalls(clientMock)[0].body).toMatchObject({ name_kk: '', name_ru: 'Кассир', materially_liable: false })
 
     fireEvent.click(screen.getByTestId('org-create'))
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'P9' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Nine' } })
-    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-2' } })
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'P9' } })
+    fireEvent.change(screen.getByLabelText(/^Name(?! in)/i), { target: { value: 'Nine' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'u-2' } })
     fireEvent.click(screen.getByLabelText('Materially liable'))
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
@@ -258,9 +258,9 @@ describe('E1 E3 refusals', () => {
     renderOrg(PATH, withEmployeesAtom)
     await screen.findByText('Pos P1')
     fireEvent.click(screen.getByTestId('org-create'))
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'P1' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Dup' } })
-    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'P1' } })
+    fireEvent.change(screen.getByLabelText(/^Name(?! in)/i), { target: { value: 'Dup' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'u-1' } })
     fireEvent.click(screen.getByTestId('org-save'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Fields: code')
     err = problem(403, {})
@@ -273,5 +273,20 @@ describe('E1 E3 refusals', () => {
     const notInstalled = uiMessages.en.moduleNotInstalled.replace('{module}', 'org')
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(notInstalled))
     await waitFor(() => expect(queryBodies(clientMock, 'org_position').length).toBeGreaterThan(before))
+  })
+})
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields and names no optional field', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withBothAtoms)
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const form = screen.getByRole('form')
+    // the server refuses a position without a code, a name and a department
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name(?! in)/i)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Department/)).toHaveAttribute('aria-required', 'true')
+    // the form holds three required fields and no optional one, so no field says it
+    expect(within(form).queryByText('optional')).toBeNull()
   })
 })

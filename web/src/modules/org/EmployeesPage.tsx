@@ -2,7 +2,7 @@
  *  left, the record in the detail panel on the right (create, edit name and user link, retire); the transfer to a unit
  *  and position is a short single-answer dialog. The user picker reads the tenant's users; without UsersManage that call
  *  is refused and the picker degrades to a note. Styling only: the writes and their rules are unchanged. */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Archive, ArrowRightLeft } from 'lucide-react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -26,6 +26,7 @@ import {
   labelOf,
   pickerEmptyState,
   pickerMissingHint,
+  useOrgRequired,
   useOrgRows,
   useUserSearch,
 } from './OrgListShell'
@@ -378,6 +379,28 @@ function EmployeeForm(props: {
   const [userSearch, setUserSearch] = useState('')
   const users = useUserSearch(userSearch, !props.readOnly)
   const isNew = r === null
+  const formRef = useRef<HTMLFormElement>(null)
+  // REQ-961: the fields the form declares and the rule of the required ones. The server refuses an
+  // employee without a code, a full name and a department (lib/letflow/modules/org/people.ex::create_employee);
+  // the position and the user account are optional.
+  const rule = useOrgRequired(
+    [
+      { name: 'code', label: t('org.employees.personnelNumber'), required: true },
+      { name: 'full_name', label: t('org.employees.fullName'), required: true },
+      { name: 'org_unit_id', label: t('org.employees.unit'), required: true },
+      { name: 'position_id', label: t('org.employees.position'), required: false },
+      { name: 'user_id', label: t('org.employees.user'), required: false },
+    ],
+    { code: form.code, full_name: form.full_name, org_unit_id: form.org_unit_id, position_id: form.position_id, user_id: form.user_id },
+    formRef,
+  )
+
+  // The Save is never inert (REQ-961): a press on a form whose required field is empty writes nothing and
+  // moves the focus to the first wrong field.
+  function submit() {
+    if (!rule.check()) return
+    props.onSubmit(form)
+  }
   const userOptions = (() => {
     const found = (users.data ?? []).map((u) => ({ value: u.id, label: `${u.display_name} — ${u.email}` }))
     if (form.user_id !== '' && !found.some((o) => o.value === form.user_id)) found.unshift({ value: form.user_id, label: form.user_id })
@@ -450,9 +473,11 @@ function EmployeeForm(props: {
       error={<OrgErrorAlert error={props.writeError} userLinked={props.userLinked} create={isNew} />}
       readOnly={props.readOnly}
       saveDisabled={missingUnit}
+      rule={rule}
+      formRef={formRef}
       dirty={(Object.keys(initial) as (keyof EmployeeValues)[]).some((k) => form[k] !== initial[k])}
       saving={props.saving}
-      onSubmit={() => props.onSubmit(form)}
+      onSubmit={submit}
       onCancel={props.onCancel}
     >
       <FormSection>
@@ -465,6 +490,7 @@ function EmployeeForm(props: {
             mono
             width="s"
             permanent
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'code')}
             onChange={(v) => setForm({ ...form, code: v })}
           />
@@ -474,6 +500,7 @@ function EmployeeForm(props: {
             value={form.full_name}
             readOnly={props.readOnly}
             width="m"
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'full_name')}
             onChange={(v) => setForm({ ...form, full_name: v })}
           />
@@ -489,6 +516,7 @@ function EmployeeForm(props: {
                 placeholder={t('org.units.choose')}
                 disabled={props.readOnly}
                 width="m"
+                rule={rule}
                 invalid={fieldMarked(props.writeError, 'org_unit_id')}
                 hint={unitHint}
                 emptyState={unitEmpty}
@@ -502,6 +530,7 @@ function EmployeeForm(props: {
                 placeholder={t('org.employees.noPosition')}
                 disabled={props.readOnly}
                 width="m"
+                rule={rule}
                 invalid={fieldMarked(props.writeError, 'position_id')}
                 emptyState={positionEmpty}
                 onChange={(v) => setForm({ ...form, position_id: v })}
@@ -515,6 +544,7 @@ function EmployeeForm(props: {
                 value={labelOf(props.units, form.org_unit_id, dash)}
                 readOnly
                 width="m"
+                rule={rule}
                 onChange={() => undefined}
               />
               <OrgTextField
@@ -523,6 +553,7 @@ function EmployeeForm(props: {
                 value={labelOf(props.positions, form.position_id, dash)}
                 readOnly
                 width="m"
+                rule={rule}
                 onChange={() => undefined}
               />
             </>
@@ -538,6 +569,7 @@ function EmployeeForm(props: {
               options={userOptions}
               placeholder={t('org.employees.noUser')}
               width="m"
+              rule={rule}
               invalid={fieldMarked(props.writeError, 'user_id')}
               emptyState={userEmpty}
               onChange={(v) => setForm({ ...form, user_id: v })}

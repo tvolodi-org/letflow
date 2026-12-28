@@ -1,6 +1,6 @@
 /** SitesPage — GH 3609 / REQ-669, style S1. Sites (module org): the list on the left, the record in the detail panel
  *  on the right (create, edit, retire). Styling only: the writes and their rules are unchanged. */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Archive } from 'lucide-react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { orgApi, type SiteCreate, type SiteUpdate } from './org.api'
 import { OrgIntlProvider } from './OrgIntlProvider'
-import { OrgErrorAlert, OrgSelectField, OrgTextField, fieldMarked, labelOf, pickerEmptyState, pickerMissingHint, useOrgRows } from './OrgListShell'
+import { OrgErrorAlert, OrgSelectField, OrgTextField, fieldMarked, labelOf, pickerEmptyState, pickerMissingHint, useOrgRequired, useOrgRows } from './OrgListShell'
 import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
 import { LEGAL_ENTITY, SITE, filterNodes, isActive, textOf, reasonOf } from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
@@ -215,6 +215,26 @@ function SiteForm(props: {
   }
   const [form, setForm] = useState(initial)
   const isNew = props.record === null
+  const formRef = useRef<HTMLFormElement>(null)
+  // REQ-961: the fields the form declares and the rule of the required ones. The server refuses a site
+  // without a code, a name and a legal company (lib/letflow/modules/org/masters.ex::create_site).
+  const rule = useOrgRequired(
+    [
+      { name: 'code', label: t('org.common.code'), required: true },
+      { name: 'name', label: t('org.common.name'), required: true },
+      { name: 'legal_entity_id', label: t('org.sites.company'), required: true },
+    ],
+    { code: form.code, name: form.name, legal_entity_id: form.legal_entity_id },
+    formRef,
+  )
+
+  // The Save is never inert (REQ-961): a press on a form whose required field holds no value writes
+  // nothing and moves the focus to the first wrong field.
+  function submit() {
+    if (!rule.check()) return
+    props.onSubmit(form)
+  }
+
   // REQ-959: a site needs a legal company. While it is missing the Save is blocked, and the field
   // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
   const missingCompany = isNew && !props.readOnly && form.legal_entity_id === ''
@@ -244,9 +264,11 @@ function SiteForm(props: {
       error={<OrgErrorAlert error={props.writeError} create={isNew} />}
       readOnly={props.readOnly}
       saveDisabled={missingCompany}
+      rule={rule}
+      formRef={formRef}
       dirty={form.code !== initial.code || form.name !== initial.name || form.legal_entity_id !== initial.legal_entity_id}
       saving={props.saving}
-      onSubmit={() => props.onSubmit(form)}
+      onSubmit={submit}
       onCancel={props.onCancel}
     >
       <FormSection>
@@ -259,6 +281,7 @@ function SiteForm(props: {
             mono
             width="s"
             permanent
+            rule={rule}
             onChange={(v) => setForm({ ...form, code: v })}
           />
           <OrgTextField
@@ -267,6 +290,7 @@ function SiteForm(props: {
             value={form.name}
             readOnly={props.readOnly}
             width="m"
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'name')}
             onChange={(v) => setForm({ ...form, name: v })}
           />
@@ -280,6 +304,7 @@ function SiteForm(props: {
             placeholder={t('org.units.choose')}
             disabled={props.readOnly}
             width="m"
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'legal_entity_id')}
             hint={companyHint}
             emptyState={companyEmpty}
