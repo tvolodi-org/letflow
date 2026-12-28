@@ -615,6 +615,7 @@ function HrCalendarInner() {
                         {historyLines && historyLines.length > 0 && (
                           <DataTable
                             data={historyLines}
+                            emptyMessage={t('hr.calendar.history.empty')}
                             getRowId={(row) => `${row.action}-${row.timestamp}`}
                             columns={[
                               {
