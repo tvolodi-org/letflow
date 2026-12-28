@@ -58,6 +58,7 @@ defmodule Letflow.Modules.Hr.Cards do
   import Ecto.Query, only: [from: 2]
 
   alias Letflow.Audit
+  alias Letflow.Entities.ImportRow
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.RecordHistory
@@ -77,7 +78,12 @@ defmodule Letflow.Modules.Hr.Cards do
   @history_limit 200
 
   @text_keys ~w(surname name patronymic birth_place citizenship id_doc_kind id_doc_number id_doc_issuer
-                iin registration_address residence_address family_data education)
+                iin registration_address residence_address family_data education
+                personal_email bank_name bank_account)
+  # The requisites of the employee (T-5357): optional, an empty text stays allowed; the bounds are
+  # characters, as the web inputs count them; a byte bound of four times as much comes before any
+  # per-character work (SF-01). Read by the readers of the card only.
+  @requisite_chars %{"personal_email" => 254, "bank_name" => 200, "bank_account" => 64}
   @date_keys ~w(birth_date id_doc_issue_date)
   @bool_keys ~w(pensioner disability)
   @enum_keys %{
@@ -718,6 +724,7 @@ defmodule Letflow.Modules.Hr.Cards do
          :ok <- first_error(Map.keys(@enum_keys), &check_enum(attrs, &1)),
          :ok <- first_error(@bool_keys, &check_bool(attrs, &1)),
          :ok <- check_iin(Map.get(attrs, "iin")),
+         :ok <- first_error(Map.keys(@requisite_chars), &check_requisite(attrs, &1)),
          {:ok, birth} <- check_date(attrs, "birth_date"),
          {:ok, issued} <- check_date(attrs, "id_doc_issue_date") do
       cond do
@@ -751,6 +758,23 @@ defmodule Letflow.Modules.Hr.Cards do
       nil -> :ok
       v when is_binary(v) and byte_size(v) <= @max_text_bytes -> :ok
       _ -> {:error, {:field_invalid, key}}
+    end
+  end
+
+  defp check_requisite(attrs, key) do
+    value = Map.get(attrs, key)
+
+    cond do
+      value in [nil, ""] ->
+        :ok
+
+      is_binary(value) and byte_size(value) <= @requisite_chars[key] * 4 and String.valid?(value) and
+        String.length(value) <= @requisite_chars[key] and
+          (key != "personal_email" or ImportRow.email?(value)) ->
+        :ok
+
+      true ->
+        {:error, {:field_invalid, key}}
     end
   end
 

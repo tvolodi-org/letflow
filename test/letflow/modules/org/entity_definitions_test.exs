@@ -31,6 +31,10 @@ defmodule Letflow.Modules.Org.EntityDefinitionsTest do
         {"code", "string", true, true},
         {"name", "string", true, false},
         {"bin", "string", true, false},
+        {"legal_address", "string", false, false},
+        {"bank_name", "string", false, false},
+        {"bank_account", "string", false, false},
+        {"contact_email", "string", false, false},
         @active
       ] ++ @external_ref,
     "org_site" =>
