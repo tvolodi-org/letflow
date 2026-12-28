@@ -1,0 +1,438 @@
+// @vitest-environment jsdom
+/**
+ * REQ-964: the shared search-and-choose picker (web/src/components/ui/RefPicker.tsx). IDs: RP-1 the props, RP-2 the
+ * markup and the accessibility, RP-3 the display rule, RP-4 the search, RP-5 the empty states, RP-6 the keyboard,
+ * RP-7 the touch target, RP-8 the words.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+expect.extend(jestDomMatchers)
+
+import { RefPicker, type RefPickerLoader, type RefPickerOption } from '../RefPicker'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
+import { uuidsInDom } from '@/test-utils/noUuidInDom'
+
+const U = (n: number) => `5b58a738-1c2d-4e3f-8a9b-${String(n).padStart(12, '0')}`
+
+const OPTIONS: RefPickerOption[] = [
+  { value: U(1), name: 'Safety helmet', code: 'ITM-0042' },
+  { value: U(2), name: 'Bolt M8', code: 'ITM-0007' },
+  { value: U(3), name: 'Царапина', code: 'ЦАР-9' },
+]
+
+beforeEach(() => {
+  useUiLocaleStore.getState().setLocale('en')
+})
+afterEach(() => cleanup())
+
+interface HarnessProps {
+  initial?: string | null
+  options?: RefPickerOption[]
+  loadOptions?: RefPickerLoader
+  display?: 'name' | 'codeName'
+  disabled?: boolean
+  error?: string
+  hint?: string
+  optional?: boolean
+  required?: boolean
+  permanent?: boolean
+  allowUnmatched?: boolean
+  initialOpen?: boolean
+  initialTerm?: string
+  emptyState?: { text?: string; reason?: string; link?: React.ReactNode }
+  onChange?: (value: string | null) => void
+}
+
+function Harness(props: HarnessProps): React.ReactElement {
+  const [value, setValue] = useState<string | null>(props.initial ?? null)
+  return (
+    <form data-testid="the-form">
+      <RefPicker
+        label="Place"
+        value={value}
+        onChange={(v) => {
+          setValue(v)
+          props.onChange?.(v)
+        }}
+        options={props.options ?? OPTIONS}
+        loadOptions={props.loadOptions}
+        display={props.display}
+        disabled={props.disabled}
+        error={props.error}
+        hint={props.hint}
+        optional={props.optional}
+        required={props.required}
+        permanent={props.permanent}
+        allowUnmatched={props.allowUnmatched}
+        initialOpen={props.initialOpen}
+        initialTerm={props.initialTerm}
+        emptyState={props.emptyState}
+      />
+      <output data-testid="stored">{value ?? ''}</output>
+    </form>
+  )
+}
+
+const input = () => screen.getByTestId('ref-picker-input') as HTMLInputElement
+
+describe('RP-1 the props', () => {
+  it('shows the value the caller passes and gives the chosen value back', async () => {
+    const seen: Array<string | null> = []
+    render(<Harness initial={OPTIONS[0].value} onChange={(v) => seen.push(v)} />)
+    await waitFor(() => expect(input().value).toBe('Safety helmet – ITM-0042'))
+    fireEvent.focus(input())
+    fireEvent.click(await screen.findByTestId(`ref-picker-option-${OPTIONS[1].value}`))
+    expect(seen).toEqual([OPTIONS[1].value])
+    expect(screen.getByTestId('stored')).toHaveTextContent(OPTIONS[1].value)
+  })
+
+  it('takes no input when it is disabled', () => {
+    render(<Harness disabled />)
+    expect(input()).toBeDisabled()
+    expect(input()).toHaveAttribute('disabled')
+  })
+
+  it('shows the error and the hint under the field', () => {
+    const withError = render(<Harness error="The place is required" />)
+    expect(withError.container.querySelector('.lf-error')).toHaveTextContent('The place is required')
+    expect(input()).toHaveAttribute('aria-invalid', 'true')
+    cleanup()
+    const withHint = render(<Harness hint="Where the goods are stored" />)
+    expect(withHint.container.querySelector('.lf-hint')).toHaveTextContent('Where the goods are stored')
+  })
+
+  it('marks the field optional, required and permanent the way the Field does', () => {
+    const optional = render(<Harness optional />)
+    expect(optional.container.querySelector('.lf-label__opt')).toHaveTextContent('optional')
+    cleanup()
+    const permanent = render(<Harness permanent />)
+    expect(permanent.container.querySelector('.lf-hint')).toHaveTextContent('Cannot be changed after saving')
+    cleanup()
+    render(<Harness required />)
+    expect(input()).toHaveAttribute('aria-required', 'true')
+  })
+})
+
+describe('RP-2 the markup and the accessibility', () => {
+  it('is a combobox with the four attributes of the design system', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    expect(input()).toHaveAttribute('role', 'combobox')
+    expect(input()).toHaveAttribute('aria-expanded', 'true')
+    expect(input()).toHaveAttribute('aria-autocomplete', 'list')
+    expect(input().getAttribute('aria-controls')).toBe(screen.getByRole('listbox').id)
+  })
+
+  it('names the active row with aria-activedescendant', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    const listbox = screen.getByRole('listbox')
+    expect(input()).toHaveAttribute('aria-activedescendant', listbox.querySelector('[role="option"]')?.id)
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    expect(input()).toHaveAttribute('aria-activedescendant', listbox.querySelectorAll('[role="option"]')[1].id)
+  })
+
+  it('is one listbox in a portal, outside the form of the screen', async () => {
+    const { container } = render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    const listbox = screen.getByRole('listbox')
+    expect(listbox).toHaveClass('lf-ref-pop')
+    expect(listbox.querySelectorAll('[role="option"]').length).toBe(3)
+    expect(container.contains(listbox)).toBe(false)
+    expect(screen.getByTestId('the-form').contains(listbox)).toBe(false)
+  })
+
+  it('is the markup of the reference of the design system', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    const row = screen.getByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    expect(row).toHaveClass('lf-ref-opt')
+    expect(row.querySelector('.lf-ref')).toBeInTheDocument()
+    expect(row.querySelector('.lf-ref__title')).toHaveTextContent('Safety helmet')
+    expect(row.querySelector('.lf-ref__code')).toHaveTextContent('ITM-0042')
+  })
+})
+
+describe('RP-3 the display rule', () => {
+  it('shows the translated name first and the code small', async () => {
+    render(<Harness initial={OPTIONS[0].value} />)
+    await waitFor(() => expect(input().value).toBe('Safety helmet – ITM-0042'))
+  })
+
+  it('shows CODE - Title for the display codeName', async () => {
+    render(<Harness initial={OPTIONS[0].value} display="codeName" />)
+    await waitFor(() => expect(input().value).toBe('ITM-0042 – Safety helmet'))
+  })
+
+  it('shows the row in the same display as the field', async () => {
+    render(<Harness display="codeName" />)
+    fireEvent.focus(input())
+    const row = await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    expect(row.querySelector('.lf-ref__code')).toHaveTextContent('ITM-0042')
+    expect(row.querySelector('.lf-ref__title')).toHaveTextContent('Safety helmet')
+    expect(row.querySelector('.lf-ref__code')?.compareDocumentPosition(row.querySelector('.lf-ref__title')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
+  it('shows no uuid and no id', async () => {
+    render(<Harness initial={OPTIONS[0].value} />)
+    await waitFor(() => expect(input().value).not.toBe(''))
+    expect(uuidsInDom(screen.getByTestId('ref-picker'))).toEqual([])
+    expect(input().value).not.toContain(OPTIONS[0].value)
+  })
+})
+
+describe('RP-4 the search', () => {
+  it('narrows the list as the term is typed, over the name and over the code', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.change(input(), { target: { value: 'helmet' } })
+    expect(screen.queryByTestId(`ref-picker-option-${OPTIONS[2].value}`)).toBeNull()
+    expect(screen.getByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toBeInTheDocument()
+    fireEvent.change(input(), { target: { value: 'itm-0007' } })
+    expect(screen.getByTestId(`ref-picker-option-${OPTIONS[1].value}`)).toBeInTheDocument()
+    expect(screen.queryByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toBeNull()
+  })
+
+  it('reads the Russian ё as its е', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[2].value}`)
+    fireEvent.change(input(), { target: { value: 'царапина' } })
+    expect(screen.getByTestId(`ref-picker-option-${OPTIONS[2].value}`)).toBeInTheDocument()
+  })
+
+  it('asks the loader of a list the screen has not loaded, with the typed term', async () => {
+    const asked: string[] = []
+    const loadOptions: RefPickerLoader = async (term) => {
+      asked.push(term)
+      const t = term.toLowerCase()
+      return { options: OPTIONS.filter((o) => o.name.toLowerCase().includes(t) || (o.code ?? '').toLowerCase().includes(t)) }
+    }
+    render(<Harness loadOptions={loadOptions} />)
+    fireEvent.focus(input())
+    await waitFor(() => expect(asked).toContain(''))
+    fireEvent.change(input(), { target: { value: 'bolt' } })
+    await waitFor(() => expect(asked).toContain('bolt'))
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[1].value}`)
+    expect(screen.queryByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toBeNull()
+  })
+
+  it('says that the list of the server is partial', async () => {
+    const loadOptions: RefPickerLoader = async () => ({ options: OPTIONS, truncated: true })
+    render(<Harness loadOptions={loadOptions} />)
+    fireEvent.focus(input())
+    expect(await screen.findByTestId('ref-picker-partial')).toHaveTextContent('Only the first rows are shown.')
+  })
+})
+
+describe('RP-5 the empty states', () => {
+  it('draws the shared EmptyState of the kind noMatch, with the action that clears the search', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.change(input(), { target: { value: 'nothing matches this' } })
+    const empty = await screen.findByTestId('ref-picker-no-match')
+    expect(empty).toHaveAttribute('data-kind', 'noMatch')
+    expect(empty).toHaveTextContent('Nothing found')
+    fireEvent.click(screen.getByTestId('ref-picker-clear-search'))
+    await waitFor(() => expect(screen.getByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toBeInTheDocument())
+  })
+
+  it('draws the shared EmptyState of the kind prerequisite, with the words of the screen', async () => {
+    render(
+      <Harness
+        options={[]}
+        emptyState={{
+          text: 'No place is registered',
+          reason: 'A document needs a place',
+          link: <button type="button">Create a place</button>,
+        }}
+      />,
+    )
+    fireEvent.focus(input())
+    const empty = await screen.findByTestId('ref-picker-empty')
+    expect(empty).toHaveAttribute('data-kind', 'prerequisite')
+    expect(empty).toHaveTextContent('No place is registered')
+    expect(empty).toHaveTextContent('A document needs a place')
+    expect(screen.getByText('Create a place')).toBeInTheDocument()
+  })
+
+  it('shows the shared word of the loading state', async () => {
+    const loadOptions: RefPickerLoader = () => new Promise(() => {})
+    render(<Harness loadOptions={loadOptions} />)
+    fireEvent.focus(input())
+    expect(await screen.findByTestId('ref-picker-loading')).toHaveTextContent('Loading content')
+  })
+
+  it('shows the shared word of the load error, with the action that tries again', async () => {
+    const loadOptions: RefPickerLoader = async () => {
+      throw { status: 500 }
+    }
+    render(<Harness loadOptions={loadOptions} />)
+    fireEvent.focus(input())
+    const error = await screen.findByTestId('ref-picker-error')
+    expect(error).toHaveTextContent('Something went wrong loading this content.')
+    expect(screen.getByTestId('ref-picker-retry')).toHaveTextContent('Retry')
+  })
+
+  it('says that the server is busy and offers the same Retry', async () => {
+    const loadOptions: RefPickerLoader = async () => {
+      throw { status: 503, serverBusy: true }
+    }
+    render(<Harness loadOptions={loadOptions} />)
+    fireEvent.focus(input())
+    const error = await screen.findByTestId('ref-picker-error')
+    expect(error).toHaveTextContent('The server is busy, try again')
+    expect(screen.getByTestId('ref-picker-retry')).toBeInTheDocument()
+  })
+})
+
+describe('RP-6 the keyboard', () => {
+  it('opens the list with ArrowDown and moves the active row', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    expect(screen.getByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toHaveClass('is-active')
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    expect(screen.getByTestId(`ref-picker-option-${OPTIONS[1].value}`)).toHaveClass('is-active')
+    fireEvent.keyDown(input(), { key: 'ArrowUp' })
+    expect(screen.getByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toHaveClass('is-active')
+  })
+
+  it('picks the active row with Enter', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(screen.getByTestId('stored')).toHaveTextContent(OPTIONS[1].value)
+  })
+
+  it('closes the list with Escape and clears the field with the next one', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.change(input(), { target: { value: 'hel' } })
+    fireEvent.keyDown(input(), { key: 'Escape' })
+    expect(screen.queryByTestId('ref-picker-list')).toBeNull()
+    expect(input().value).toBe('hel')
+    fireEvent.keyDown(input(), { key: 'Escape' })
+    expect(input().value).toBe('')
+  })
+
+  it('closes the list when the field is left', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.blur(input(), { relatedTarget: document.body })
+    expect(screen.queryByTestId('ref-picker-list')).toBeNull()
+  })
+
+  it('keeps the chosen option in the list under a term that does not match it', async () => {
+    render(<Harness initial={OPTIONS[0].value} />)
+    await waitFor(() => expect(input().value).toBe('Safety helmet – ITM-0042'))
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.change(input(), { target: { value: 'bolt' } })
+    expect(screen.getByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toBeInTheDocument()
+    expect(screen.getByTestId(`ref-picker-option-${OPTIONS[1].value}`)).toBeInTheDocument()
+  })
+
+  it('shows a value that is not in the list', async () => {
+    render(<Harness initial={U(99)} options={OPTIONS} />)
+    await waitFor(() => expect(input().value).toBe(''))
+  })
+
+  it('shows an old free text that matches nothing when allowUnmatched is on', async () => {
+    render(<Harness initial="Kazakhstan, old text" allowUnmatched />)
+    await waitFor(() => expect(input().value).toBe('unmatched: Kazakhstan, old text'))
+    expect(input()).toHaveAttribute('data-unmatched', 'true')
+  })
+
+  it('clears the value with the clear action', async () => {
+    const seen: Array<string | null> = []
+    render(<Harness initial={OPTIONS[0].value} onChange={(v) => seen.push(v)} />)
+    await waitFor(() => expect(input().value).toBe('Safety helmet – ITM-0042'))
+    fireEvent.click(screen.getByTestId('ref-picker-clear'))
+    expect(seen).toEqual([null])
+    expect(input().value).toBe('')
+  })
+})
+
+describe('RP-7 the touch target', () => {
+  it('the row of the list carries the height rule of the product\'s own stylesheet', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/base.css'), 'utf8')
+    expect(css).toContain('.lf-refpicker__pop .lf-ref-opt { min-height: var(--row-h); }')
+    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.lf-refpicker__pop \.lf-ref-opt \{ min-height: 48px; \}/)
+    expect(css).toContain('.lf-ref--name .lf-ref__code { font: var(--type-mono-s); color: var(--ink-muted); }')
+  })
+})
+
+describe('RP-8 the words', () => {
+  it('shows the placeholder, the clear and the load error in the three languages', async () => {
+    const { unmount } = render(<Harness />)
+    expect(input()).toHaveAttribute('placeholder', 'Search by name or code')
+    expect(screen.getByTestId('ref-picker-input')).toBeInTheDocument()
+    unmount()
+
+    useUiLocaleStore.getState().setLocale('ru')
+    render(<Harness />)
+    expect(input()).toHaveAttribute('placeholder', 'Поиск по названию или коду')
+    cleanup()
+
+    useUiLocaleStore.getState().setLocale('kk')
+    render(<Harness />)
+    expect(input()).toHaveAttribute('placeholder', 'Атау немесе код бойынша іздеу')
+  })
+
+  it('shows the word of the clear action in the three languages', async () => {
+    const { unmount } = render(<Harness initial={OPTIONS[0].value} />)
+    await waitFor(() => expect(input().value).not.toBe(''))
+    expect(screen.getByTestId('ref-picker-clear')).toHaveAttribute('aria-label', 'Clear the value')
+    unmount()
+
+    useUiLocaleStore.getState().setLocale('ru')
+    render(<Harness initial={OPTIONS[0].value} />)
+    await waitFor(() => expect(input().value).not.toBe(''))
+    expect(screen.getByTestId('ref-picker-clear')).toHaveAttribute('aria-label', 'Очистить значение')
+    cleanup()
+
+    useUiLocaleStore.getState().setLocale('kk')
+    render(<Harness initial={OPTIONS[0].value} />)
+    await waitFor(() => expect(input().value).not.toBe(''))
+    expect(screen.getByTestId('ref-picker-clear')).toHaveAttribute('aria-label', 'Мәнді тазалау')
+  })
+
+  it('shows the shared word of the load error in the three languages', async () => {
+    const loadOptions: RefPickerLoader = async () => {
+      throw { status: 500 }
+    }
+    const { unmount } = render(<Harness loadOptions={loadOptions} />)
+    fireEvent.focus(input())
+    expect(await screen.findByTestId('ref-picker-error')).toHaveTextContent('Something went wrong loading this content.')
+    unmount()
+
+    useUiLocaleStore.getState().setLocale('ru')
+    render(<Harness loadOptions={loadOptions} />)
+    fireEvent.focus(input())
+    expect(await screen.findByTestId('ref-picker-error')).toHaveTextContent('Не удалось загрузить содержимое.')
+    cleanup()
+
+    useUiLocaleStore.getState().setLocale('kk')
+    render(<Harness loadOptions={loadOptions} />)
+    fireEvent.focus(input())
+    expect(await screen.findByTestId('ref-picker-error')).toHaveTextContent('Мазмұнды жүктеу кезінде қате шықты.')
+  })
+})

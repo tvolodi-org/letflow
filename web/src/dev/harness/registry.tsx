@@ -60,6 +60,7 @@ import { stockInspectionScreens } from './fixtures/stockInspection'
 import { registerTenantEntryScreens } from './fixtures/registerTenantEntry'
 import { editTenantPageScreens } from './fixtures/editTenantPage'
 import { tenantsFirstAdminScreens } from './fixtures/tenantsFirstAdmin'
+import { refPickerScreens } from './fixtures/refPicker'
 import { layoutBaseScreens } from './fixtures/layoutBase'
 import { officialFormsScreens } from './fixtures/officialForms'
 import { hrScreens } from './fixtures/hr'
@@ -615,5 +616,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...platformOperatorScreens2,
     ...printWordOnlyScreens,
     ...stockInspectionScreens,
+    ...refPickerScreens,
   ].map(s => [s.name, s]),
 )

@@ -740,3 +740,28 @@ samp {
   .lf-usermenu { min-width: 0; width: 100%; }
   .lf-usermenu__item { min-height: 48px; }
 }
+
+/* REQ-964: the shared search-and-choose picker (RefPicker). The rules of a NEW component of the web application
+   live here and not in the generated components.css (that file is the released copy of the design system, D-080,
+   and web/tests/unit/designSystemCopy.test.ts holds the two copies byte for byte equal). */
+
+/* The display of the default (rule 17): the translated name first and the code small. The code of the name-first
+   display is the small one (the mono of the captions); the code of the code-first display keeps the size of the
+   system's own lf-ref__code. */
+.lf-ref--name .lf-ref__code { font: var(--type-mono-s); color: var(--ink-muted); }
+
+/* The picker: the field and the clear action stand in one row (the shape of the DictionaryPicker). */
+.lf-refpicker { display: flex; align-items: flex-end; gap: var(--space-2); }
+.lf-refpicker__anchor { flex: 0 1 auto; min-width: 0; }
+.lf-refpicker .lf-control:has(input[data-unmatched='true']) { border-color: var(--warning); }
+.lf-refpicker input[data-unmatched='true'] { font-style: italic; }
+
+/* The touch target of a row of the list (rule 21): the row token of the product (44 px), and 48 px on a phone
+   (under 640 px). The popup stands in a portal, so the rule names the popup of this picker and not the field. */
+.lf-refpicker__pop .lf-ref-opt { min-height: var(--row-h); }
+@media (max-width: 640px) {
+  .lf-refpicker__pop .lf-ref-opt { min-height: 48px; }
+}
+
+/* The empty state of the list stands in the list area of the popup: it keeps the padding of a state line. */
+.lf-refpicker__pop .lf-empty { padding: var(--space-4); justify-items: start; text-align: start; background: transparent; }
