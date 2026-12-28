@@ -556,13 +556,14 @@ const KK_SAME_AS_RU_OK: Record<string, string> = {
 function kkRussianCopies(
   name: string,
   catalog: Record<Locale, unknown>,
+  allowed: Record<string, string> = KK_SAME_AS_RU_OK,
 ): string[] {
   const ru = new Map(flattenStrings(catalog.ru))
   const en = new Map(flattenStrings(catalog.en))
   return flattenStrings(catalog.kk)
     .filter(([key, kk]) => kk === ru.get(key) && kk !== en.get(key))
     .map(([key, kk]) => [`${name}:${key}`, kk])
-    .filter(([id]) => !(id in KK_SAME_AS_RU_OK))
+    .filter(([id]) => !(id in allowed))
     .map(([id, kk]) => `${id} = '${kk}'`)
 }
 
@@ -993,6 +994,17 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       copies,
       'kk is a copy of ru: write Kazakh or allowlist with a reason',
     ).toEqual([])
+
+    // T-5364: an allowlist entry names a key the catalogue holds with that copy; a stale one
+    // would silently allow the next Russian copy written under its name.
+    const real = new Set(
+      flat.flatMap(([name, cat]) => kkRussianCopies(name, cat, {}))
+        .map((line) => line.slice(0, line.indexOf(' = '))),
+    )
+    const stale = Object.keys(KK_SAME_AS_RU_OK).filter(
+      (id) => id.startsWith('hr:') && !real.has(id),
+    )
+    expect(stale, 'allowlisted keys that are no copy').toEqual([])
   })
 
   it('kkRussianCopies flags a Russian copy (seeded fixture)', () => {
