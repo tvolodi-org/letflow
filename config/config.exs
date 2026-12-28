@@ -236,6 +236,9 @@ config :letflow, :asset_notifications_enabled, false
 # answer the ordinary 404 until a deployment turns it on.
 config :letflow, :tenant_logo_upload_enabled, false
 
+# T-5384 (decision 0096): the Word-to-PDF converter client is off unless the runtime turns it on.
+config :letflow, Letflow.Documents.PdfConverter, enabled: false
+
 # GH 2534 PR 7c-1 SECURITY note: the build environment, read by Letflow.Application.start/2's
 # boot guard (Letflow.Scripts.Runtime.boot_check/2 refuses :scripts_test_hooks in :prod).
 config :letflow, :config_env, config_env()
