@@ -26,6 +26,7 @@ defmodule Letflow.Modules.Hr.ContractForm do
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Modules.Hr.Hiring
+  alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
@@ -129,9 +130,14 @@ defmodule Letflow.Modules.Hr.ContractForm do
   # -- the contract register row ----------------------------------------------------------------
 
   defp write_register(prefix, contract, actor) do
-    new = register_values(contract)
+    row = one(prefix, @register, "contract_id", contract["record_id"])
 
-    case one(prefix, @register, "contract_id", contract["record_id"]) do
+    new =
+      contract
+      |> register_values()
+      |> put_liability(prefix, row)
+
+    case row do
       nil ->
         entry = %{
           entity_type: @register,
@@ -157,6 +163,20 @@ defmodule Letflow.Modules.Hr.ContractForm do
     end
   end
 
+  # The mark of a contract is fixed when its position is posted (T-5367): a row that already names
+  # this position keeps what it holds (marked or not); a new position is read now.
+  defp put_liability(values, prefix, row) do
+    position = values["position_id"]
+
+    marked? =
+      case row do
+        %{field_values: %{"position_id" => ^position} = old} -> old["materially_liable"] == true
+        _ -> PrintValues.materially_liable?(prefix, position)
+      end
+
+    if marked?, do: Map.put(values, "materially_liable", true), else: values
+  end
+
   defp rewrite_register(prefix, row, new, actor) do
     old = row.field_values
     changed = changed_fields(old, new)
@@ -164,7 +184,7 @@ defmodule Letflow.Modules.Hr.ContractForm do
     if changed == [] do
       {:ok, row.record_id, :updated, []}
     else
-      values = old |> Map.drop(@terms ++ ["end_date"]) |> Map.merge(new)
+      values = old |> Map.drop(@terms ++ ["end_date", "materially_liable"]) |> Map.merge(new)
 
       attrs = %{
         entity_type: @register,
@@ -196,7 +216,7 @@ defmodule Letflow.Modules.Hr.ContractForm do
   defp changed_fields(old, new) do
     old = if Map.get(old, "source") == "card", do: old, else: Map.put(old, "source", "card")
 
-    (@dates ++ @terms ++ ["source"])
+    (@dates ++ @terms ++ ["materially_liable", "source"])
     |> Enum.filter(&(norm(&1, Map.get(old, &1)) != norm(&1, Map.get(new, &1))))
     |> Enum.sort()
   end

@@ -16,6 +16,18 @@
       "queried": true
     },
     {
+      "name": "name_kk",
+      "type": "string"
+    },
+    {
+      "name": "name_ru",
+      "type": "string"
+    },
+    {
+      "name": "materially_liable",
+      "type": "boolean"
+    },
+    {
       "name": "org_unit_id",
       "type": "string",
       "required": true,

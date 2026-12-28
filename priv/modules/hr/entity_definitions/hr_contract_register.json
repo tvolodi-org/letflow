@@ -46,6 +46,10 @@
       "type": "string"
     },
     {
+      "name": "materially_liable",
+      "type": "boolean"
+    },
+    {
       "name": "unit_id",
       "type": "string"
     },

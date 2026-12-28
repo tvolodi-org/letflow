@@ -62,6 +62,9 @@ defmodule Letflow.Modules.Org.EntityDefinitionsTest do
       [
         {"code", "string", true, true},
         {"name", "string", true, true},
+        {"name_kk", "string", false, false},
+        {"name_ru", "string", false, false},
+        {"materially_liable", "boolean", false, false},
         {"org_unit_id", "string", true, true},
         @active
       ] ++ @external_ref,

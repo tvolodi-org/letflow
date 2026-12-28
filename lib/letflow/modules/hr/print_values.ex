@@ -27,7 +27,7 @@ defmodule Letflow.Modules.Hr.PrintValues do
   T-4459 (HR slice H5, build task H5-4) adds the values of the two leave templates: the name of
   a leave type in the wording of the template (`type_name/2`), the counted days in figures and in
   Russian words (`days_text/1`, `days_words/1`) and the position and the unit of the employee of a
-  card (`position_of/2`, `unit_of/2`). The wording of a leave type is the template's text, so the
+  card (`position_of/3`, `unit_of/2`). The wording of a leave type is the template's text, so the
   tenant's own copy carries it.
   """
 
@@ -324,11 +324,51 @@ defmodule Letflow.Modules.Hr.PrintValues do
     end
   end
 
+  @doc """
+  The name of a position in the language of the print (T-5367): its `name_kk` for `kk`, its
+  `name_ru` otherwise, and the position's `name` when that one is empty. Blank when the platform
+  holds no such position.
+  """
+  @spec position_name(String.t(), term(), String.t()) :: String.t()
+  def position_name(prefix, id, lang) when is_binary(prefix) and is_binary(id) do
+    case ReadApi.lookup(prefix, id, ["org_position"]) do
+      {:ok, position} ->
+        own = text(position[if(lang == "kk", do: "name_kk", else: "name_ru")])
+        if String.trim(own) == "", do: text(position["name"]), else: own
+
+      _ ->
+        ""
+    end
+  end
+
+  def position_name(_prefix, _id, _lang), do: ""
+
+  @doc "Whether the position is marked materially liable now (read when a contract is posted)."
+  @spec materially_liable?(String.t(), term()) :: boolean()
+  def materially_liable?(prefix, id) when is_binary(prefix) and is_binary(id) do
+    match?(
+      {:ok, %{"materially_liable" => true}},
+      ReadApi.lookup(prefix, id, ["org_position"])
+    )
+  end
+
+  def materially_liable?(_prefix, _id), do: false
+
+  @doc """
+  The sentence of the material liability of a contract (the owner's wording, the catalog holds it):
+  empty when the contract is not marked or names no position.
+  """
+  @spec material_liability(term(), String.t(), String.t()) :: String.t()
+  def material_liability(true, position, lang) when is_binary(position) and position != "",
+    do: String.replace(word_of("hr_contract.material_liability", lang), "<position>", position)
+
+  def material_liability(_marked, _position, _lang), do: ""
+
   @doc "The position of the employee of a card; blank when the platform holds none."
-  @spec position_of(String.t(), map()) :: String.t()
-  def position_of(prefix, card) when is_binary(prefix) and is_map(card) do
+  @spec position_of(String.t(), map(), String.t()) :: String.t()
+  def position_of(prefix, card, lang) when is_binary(prefix) and is_map(card) do
     with {:ok, employee} <- ReadApi.lookup(prefix, card["org_employee_id"], ["org_employee"]) do
-      name_of(prefix, employee["position_id"], "org_position")
+      position_name(prefix, employee["position_id"], lang)
     else
       _ -> ""
     end
