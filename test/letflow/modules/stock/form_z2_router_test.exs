@@ -182,6 +182,54 @@ defmodule Letflow.Modules.Stock.FormZ2RouterTest do
     end
   end
 
+  defp priced_lines(ctx) do
+    base = %{"catalog_item_id" => ctx.ma.item, "catalog_uom_id" => ctx.ma.uom}
+
+    for {quantity, money} <- [
+          {"3", %{"unit_price" => "1250.50", "vat_rate" => "16"}},
+          {"2.5", %{"unit_price" => "99.99", "vat_rate" => "5"}},
+          {"1", %{"unit_price" => "10", "vat_rate" => "none"}},
+          {"4", %{}}
+        ] do
+      base |> Map.put("quantity", quantity) |> Map.merge(money)
+    end
+  end
+
+  @money ~w(1250.50 4351.74 600.24 99.99 262.48 12.50 10.00 4624.22 612.74)
+
+  describe "R7 priced lines (REQ-778)" do
+    test "the values show in docx and pdf, ru and kk; the view returns price and rate", ctx do
+      doc = P.issue!(ctx, issue_body(ctx, %{"lines" => priced_lines(ctx)}))
+
+      assert [
+               %{"unit_price" => "1250.500000000", "vat_rate" => "16"},
+               %{"vat_rate" => "5"},
+               %{"vat_rate" => "none"},
+               %{"unit_price" => nil, "vat_rate" => nil}
+             ] = P.get!(ctx, doc["id"])["lines"]
+
+      for lang <- ["ru", "kk"] do
+        docx = print(ctx, doc["id"], "form=z2&format=docx&lang=#{lang}")
+        assert docx.status == 200, docx.resp_body
+        text = docx_text(docx)
+        for value <- @money, do: assert(text =~ value, "docx #{lang}: missing #{value}")
+
+        pdf = print(ctx, doc["id"], "form=z2&format=pdf&lang=#{lang}")
+        assert pdf.status == 200, pdf.resp_body
+        items = PdfProbe.items(pdf.resp_body)
+        for value <- @money, do: assert(value in items, "pdf #{lang}: missing #{value}")
+      end
+    end
+
+    test "an issue without prices prints no money value", ctx do
+      doc = issued(ctx)
+      conn = print(ctx, doc["id"], "form=z2&format=docx&lang=ru")
+      assert conn.status == 200, conn.resp_body
+      # no two-decimal amount anywhere (a date such as 05.11.2026 is not one)
+      refute docx_text(conn) =~ ~r/\d+\.\d{2}(?![\.\d])/
+    end
+  end
+
   describe "R6 without form" do
     test "an issue without form prints the plain act; a transfer prints as before", ctx do
       doc = issued(ctx)

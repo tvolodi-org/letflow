@@ -51,7 +51,7 @@ defmodule Letflow.Routers.MeMenuRoutesTest do
     %TenantModule{}
     |> TenantModule.insert_changeset(%{
       module_id: id,
-      version: "0.33.0",
+      version: "0.34.0",
       installed_at: DateTime.utc_now()
     })
     |> Repo.insert!(prefix: tenant.schema_name)

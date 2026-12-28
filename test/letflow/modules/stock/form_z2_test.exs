@@ -95,6 +95,69 @@ defmodule Letflow.Modules.Stock.FormZ2Test do
     assert total.(issued(%{}, bad)) == ""
   end
 
+  defp priced(no, quantity, extra),
+    do:
+      Map.merge(
+        %{
+          "line_no" => no,
+          "catalog_item_id" => "i-1",
+          "catalog_uom_id" => "m-1",
+          "quantity" => quantity
+        },
+        extra
+      )
+
+  defp money(price, rate), do: %{"unit_price" => price, "vat_rate" => rate}
+
+  defp totals(lines) do
+    {:ok, layout} = FormPrint.layout("z2")
+    data = FormZ2.data(issued(%{}, lines), names())
+    model = FormPrint.resolve(layout, data, "ru", FormPrint.catalog())
+    {:table, t} = List.keyfind(model, :table, 0)
+    Map.take(t.total, ~w(price sum_vat vat))
+  end
+
+  test "Z2 columns 7 to 9 and the totals of 8 and 9 (REQ-778)" do
+    lines = [
+      priced(1, "3.000000000", money("1250.500000000", "16")),
+      priced(2, "2.500000000", money("99.990000000", "5")),
+      priced(3, "1.000000000", money("10.000000000", "none")),
+      priced(4, "4.000000000", %{})
+    ]
+
+    cells =
+      for l <- FormZ2.data(issued(%{}, lines), names())["lines"],
+          do: {l["price"], l["sum_vat"], l["vat"]}
+
+    assert cells == [
+             {"1250.50", "4351.74", "600.24"},
+             {"99.99", "262.48", "12.50"},
+             {"10.00", "10.00", nil},
+             {nil, nil, nil}
+           ]
+
+    assert totals(lines) == %{"price" => "x", "sum_vat" => "4624.22", "vat" => "612.74"}
+  end
+
+  test "Z2 the zero rate prints 0.00; no priced line leaves the columns and totals as before" do
+    zero = [priced(1, "2", money("5", "0"))]
+
+    assert [%{"price" => "5.00", "sum_vat" => "10.00", "vat" => "0.00"}] =
+             FormZ2.data(issued(%{}, zero), names())["lines"]
+
+    assert totals([priced(1, "4", %{})]) == %{"price" => "x", "sum_vat" => "x", "vat" => "x"}
+  end
+
+  test "Z2 a large amount keeps every digit" do
+    lines = [priced(1, "999999999999999.000000000", money("999999999999999.000000000", "16"))]
+
+    assert [%{"sum_vat" => sum, "vat" => vat}] =
+             FormZ2.data(issued(%{}, lines), names())["lines"]
+
+    assert vat == "159999999999999680000000000000.16"
+    assert sum == "1159999999999997680000000000001.16"
+  end
+
   test "Z1 missing names and header values give blanks, never an id" do
     d =
       FormZ2.data(

@@ -27,7 +27,8 @@ defmodule Letflow.Documents.FormTemplate.Sample do
          |> Map.put(key <> "_position", label(key <> "_position"))
 
   defp block(%{"type" => "table"} = b, data) do
-    sums = (b["totals"] || %{})["sum"] || []
+    totals = b["totals"] || %{}
+    sums = (totals["sum"] || []) ++ (totals["sum_or_mark"] || [])
 
     rows =
       for n <- 1..2 do
