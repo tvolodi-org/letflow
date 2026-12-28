@@ -762,8 +762,12 @@ the code that holds it; paths are cited without line numbers.
 7. **The binding gap is detected, not prevented.** The posting command is built at issue and carried in the instance
    variables; a changed variable posts but the document reads `posting_check` "mismatch" (decision 0078 D5, until
    L7). The handler never reads, so the refusal `asset_already_in_register` is a check at issue only.
-8. **No cancel and no post-retry route yet.** A lost start of the posting instance after issue leaves an issued
-   document with no task; a draft can be discarded, an issued one cannot be cancelled (follow-up of REQ-752). The same
+8. **Post-retry and cancel exist, and write no ledger row (REQ-752).** A lost start of the posting instance after issue leaves an
+   issued document with no task; `POST /documents/:id/post` (`AssetsPost`) restarts it (409 `posting_pending`,
+   `document_posted` or `document_cancelled` otherwise), and `POST /documents/:id/cancel` (`AssetsReverse`, never
+   grantable) cancels a reversed document or an issued one with no posting and no pending task (409 `document_posted`
+   for a posted one that is not reversed). Neither route writes a ledger row: the entry is written only when the
+   commission task is completed. The web screen offers neither yet (REQ-756). The same
    holds for a change, hand over or write off whose from key matches no balance row: it is issued, completing the
    `post` task is refused by the ledger (`insufficient_balance`), nothing is written and the task stays pending. A
    reversal of a two-leg document is refused the same way when the asset has moved on since.
@@ -791,7 +795,7 @@ the code that holds it; paths are cited without line numbers.
    (the org unit is checked at issue); `asset_card_id` of a line is derived on read from the asset entry; the stored
    field stays empty; `posting_check` needs `StockRead` (else `null`) and detects a forged `posting` variable as
    `mismatch`. `POST /documents/:id/reverse` of a posted change of kind answers 409 `posting_inconsistent` (the pair
-   reversal is part 3B); there is no cancel or retry route. A change of kind issued on QA under assets 0.8.0 has no
+   reversal is part 3B). `POST /documents/:id/post` (`AssetsPost`) restarts the posting of an issued document whose start was lost (409 `posting_pending`, `document_posted`, `document_cancelled`, `document_not_issued`) and `POST /documents/:id/cancel` (`AssetsReverse`, never grantable) cancels a reversed document or an issued one with no posting (409 `document_posted`, `posting_pending`); neither writes a ledger row. A change of kind issued on QA under assets 0.8.0 has no
    instance and the next issue answers 409 `definition_not_active` until the module is reinstalled: redraft it.
    Module `assets` needs `catalog_items` and `stock` installed. Two issued documents with the same inventory
    number are not told apart until the card is created (the unique constraint settles it).
