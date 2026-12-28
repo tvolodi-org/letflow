@@ -5,8 +5,9 @@
  *  first use of the form (no receipt chosen yet), a receipt without lines (nothing to inspect), the empty list
  *  of receipts, the loading and the load error of the picker, the refusal of a user without the atom
  *  StockInspect, the New menu of the documents list (the entry point of the inspection) and the read-only view
- *  of a saved inspection. Two more are the arrangement of the tabs (the header pane and the lines pane) and the
- *  refusal of the server on a save (the banner of the form). */
+ *  of a saved inspection. Three more are the arrangement of the tabs (the header pane and the lines pane), the
+ *  refusal of the server on a save (the banner of the form) and the invalid form (the error of every field
+ *  that carries one). */
 import { useEffect, useRef, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -289,6 +290,38 @@ function WithRefusedSave({ children }: { children: ReactElement }): ReactElement
   return children
 }
 
+/** Harness only: writes a damaged quantity above the received one and leaves the second line empty, then
+ *  presses Save. The form refuses before the call, so the shot shows the error of every field that carries
+ *  one (the damage above the received quantity and the empty damage). */
+async function fillInvalidAndSave(): Promise<void> {
+  await chooseReceipt('r1')
+  for (let i = 0; i < 100; i++) {
+    const inputs = [...document.querySelectorAll<HTMLInputElement>('[data-testid^="inspection-damaged-"]')]
+    if (inputs.length > 0) {
+      // The received quantity of the first line of the receipt is 12: a damage of 999 is above it.
+      inputs.forEach((input, index) => writeInput(input, index === 0 ? '999' : ''))
+      await new Promise((r) => window.setTimeout(r, 300))
+      const save = document.querySelector<HTMLElement>('[data-testid="inspection-save"]')
+      save?.click()
+      await new Promise((r) => window.setTimeout(r, 600))
+      return
+    }
+    await new Promise((r) => window.setTimeout(r, 50))
+  }
+}
+
+/** Harness only: the form is invalid and shows the error of every field that carries one. */
+function WithInvalidSave({ children }: { children: ReactElement }): ReactElement {
+  const running = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    const release = holdHarnessReady()
+    running.current ??= fillInvalidAndSave()
+    void running.current.finally(() => window.setTimeout(release, 400))
+    return release
+  }, [])
+  return children
+}
+
 export const stockInspectionScreens: HarnessScreen[] = [
   // The states of the form: the picker with a receipt chosen (the rows of the receipt), the first use of the
   // form (no receipt chosen yet), a receipt without lines (nothing to inspect), the empty list of the receipts,
@@ -305,6 +338,9 @@ export const stockInspectionScreens: HarnessScreen[] = [
   { name: 'stock-inspection-form-tabs', routes: [...routes, ...preferencesRoutes('tabs')], initialPath: '/?kind=inspection', render: () => withAccess(<WithReceipt><DocumentNewPage /></WithReceipt>, WITH_INSPECT) },
   { name: 'stock-inspection-form-tabs-lines', routes: [...routes, ...preferencesRoutes('tabs')], initialPath: '/?kind=inspection', render: () => withAccess(<WithReceipt><WithLinesTab><DocumentNewPage /></WithLinesTab></WithReceipt>, WITH_INSPECT) },
   { name: 'stock-inspection-form-refused-save', routes: [...routes, ...refusedSaveRoutes()], initialPath: '/?kind=inspection', render: () => withAccess(<WithRefusedSave><DocumentNewPage /></WithRefusedSave>, WITH_INSPECT) },
+  // The invalid form: the error of every field that carries one (the damage above the received quantity and
+  // the empty damage of the second line). The form refuses before the call, so the shot shows no banner.
+  { name: 'stock-inspection-form-invalid', routes, initialPath: '/?kind=inspection', render: () => withAccess(<WithInvalidSave><DocumentNewPage /></WithInvalidSave>, WITH_INSPECT) },
   // The entry point of the inspection: the New menu of the documents list, opened.
   { name: 'stock-inspection-new-menu', routes, initialPath: '/', render: () => withAccess(<WithOpenMenu><DocumentsPage /></WithOpenMenu>, WITH_INSPECT) },
   { name: 'stock-inspection-view', routes, initialPath: '/ins1', routePattern: '/:id', render: () => withAccess(<DocumentPage />, WITH_INSPECT) },
