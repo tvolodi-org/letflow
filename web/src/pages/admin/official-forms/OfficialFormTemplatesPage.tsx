@@ -59,6 +59,8 @@ export interface OfficialFormTemplatesPageProps {
   initialConstant?: string
   /** Harness only. */
   initialConstantDelete?: boolean
+  /** Harness only: the name typed into a new constant. */
+  initialConstantName?: string
   /** Harness only: submit the open constant form once. */
   submitConstantOnMount?: boolean
   /** Harness only. */
@@ -316,15 +318,16 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
         onChange={setTab}
       />
       {tab === 'constants' ? (
-        <div role="tabpanel" id="official-forms-panel-constants" aria-labelledby="official-forms-tab-constants">
+        <div className="lf-tabpanel" role="tabpanel" id="official-forms-panel-constants" aria-labelledby="official-forms-tab-constants">
           <TemplateConstantsTab
             initialConstant={props.initialConstant}
             initialDelete={props.initialConstantDelete}
+            initialName={props.initialConstantName}
             submitOnMount={props.submitConstantOnMount}
           />
         </div>
       ) : (
-        <div role="tabpanel" id="official-forms-panel-forms" aria-labelledby="official-forms-tab-forms">
+        <div className="lf-tabpanel" role="tabpanel" id="official-forms-panel-forms" aria-labelledby="official-forms-tab-forms">
         <Banner tone="info">
           <span data-testid="official-forms-notice">
             {selected && !usesCompanyTemplate(selected.id)

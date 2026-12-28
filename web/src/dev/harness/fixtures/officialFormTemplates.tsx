@@ -217,7 +217,7 @@ function routesOf(spec: Spec): FixtureRoute[] {
       reply: () => ({ status: 200, body: { constants: spec.constants ?? CONSTANTS } }),
     },
     {
-      // The only write a shot makes: the refusal of an empty name.
+      // The only write a shot makes: the refusal of a name with a capital letter and a dot.
       match: (path, method) => path === constantsBase && method === 'POST',
       reply: () => ({ status: 422, body: { status: 422, detail: 'constant refused', errors: [{ field: 'name', code: 'invalid_name' }] } }),
     },
@@ -317,7 +317,7 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   mkScreen('official-forms-constants', { props: { initialTab: 'constants' } }),
   mkScreen('official-forms-constants-empty', { constants: [], props: { initialTab: 'constants' } }),
   mkScreen('official-forms-constants-edit', { props: { initialTab: 'constants', initialConstant: ID(1) } }),
-  mkScreen('official-forms-constants-refused', { props: { initialTab: 'constants', initialConstant: 'new', submitConstantOnMount: true } }),
+  mkScreen('official-forms-constants-refused', { props: { initialTab: 'constants', initialConstant: 'new', initialConstantName: 'Signer.Preamble', submitConstantOnMount: true } }),
   mkScreen('official-forms-constants-delete', { props: { initialTab: 'constants', initialConstant: ID(2), initialConstantDelete: true } }),
   mkScreen('official-forms-constants-fields', { constantsGroup: true, props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-first-use', { rows: [], props: { initialSelectedKey: 'da1' } }),

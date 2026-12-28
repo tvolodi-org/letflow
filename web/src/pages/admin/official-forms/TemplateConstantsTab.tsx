@@ -1,7 +1,7 @@
 /** TemplateConstantsTab — T-5365 (design T-5359 part b). The company's name -> value table of the Official forms
  *  screen: every company copy of a form prints the value of a constant where the Word file names it. A set cell
  *  wins over the system value of the same name (the row is marked); an empty cell never does.
- *  Server: /api/v1/documents/official-form-constants. `initialConstant`, `initialDelete` and `submitOnMount`
+ *  Server: /api/v1/documents/official-form-constants. `initialConstant`, `initialDelete`, `initialName` and `submitOnMount`
  *  are HARNESS-ONLY props (the screenshot tool cannot click). */
 import React, { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -29,6 +29,7 @@ const CELLS = [
 export interface TemplateConstantsTabProps {
   initialConstant?: string
   initialDelete?: boolean
+  initialName?: string
   submitOnMount?: boolean
 }
 
@@ -121,6 +122,7 @@ export function TemplateConstantsTab(props: TemplateConstantsTabProps): React.Re
                 <ConstantForm
                   key={creating ? NEW : selected!.id}
                   row={creating ? null : selected}
+                  initialName={props.initialName}
                   submitOnMount={props.submitOnMount}
                   onSaved={(id) => sel.saved(creating ? { kind: 'create', id } : { kind: 'edit' })}
                   onDelete={() => {
@@ -158,6 +160,7 @@ export function TemplateConstantsTab(props: TemplateConstantsTabProps): React.Re
 
 function ConstantForm(props: {
   row: TemplateConstant | null
+  initialName?: string
   submitOnMount?: boolean
   onSaved: (id: string) => void
   onDelete: () => void
@@ -166,7 +169,7 @@ function ConstantForm(props: {
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
   const save = useSaveTemplateConstant()
-  const [name, setName] = useState(props.row?.name ?? '')
+  const [name, setName] = useState(props.row?.name ?? props.initialName ?? '')
   const [cells, setCells] = useState({
     value: props.row?.value ?? '',
     value_kk: props.row?.value_kk ?? '',
