@@ -284,6 +284,35 @@ kind_change_definition = fn ->
   }
 end
 
+# GH #3901 / REQ-760 part B: the pair reversal. ONE task completion reverses the asset entry (mark,
+# the created cards retired) and the stock entry (mark); the stock line takes `stock_posting`.
+kind_change_reversal_definition = fn ->
+  args = base_args ++ ["reason_code"]
+  stock_args = Map.put(posting_args.(args), "posting", %{"var" => "stock_posting"})
+
+  definition =
+    process_definition.(
+      "00501000-0000-0040-0087-000000003901",
+      "assets_kind_change_reversal",
+      "reverse",
+      "reverse_document",
+      args
+    )
+
+  update_in(definition, ["graph", "nodes"], fn nodes ->
+    Enum.map(nodes, fn
+      %{"id" => "reverse"} = node ->
+        update_in(node, ["attributes", "module_writes"], fn lines ->
+          lines ++
+            [%{"module" => "stock", "handler" => "reverse_document", "args" => stock_args}]
+        end)
+
+      node ->
+        node
+    end)
+  end)
+end
+
 # G5 part 2 (GH #4037, decision 0083): the opening posts in two steps, as the stock opening does: a
 # `submit` task (completed by the issuing user at issue; its role is a label that differs from
 # approve's) and an `approve` task kept apart from it by distinct_from; completing `approve` posts.
@@ -438,6 +467,7 @@ process_definitions = [
     base_args
   ),
   kind_change_definition.(),
+  kind_change_reversal_definition.(),
   opening_definition.(),
   acquire_definition.("00501000-0000-0040-0086-000000002849", "assets_acquire")
 ]

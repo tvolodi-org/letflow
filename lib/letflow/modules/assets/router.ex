@@ -397,8 +397,15 @@ defmodule Letflow.Modules.Assets.Router do
           Response.not_found(conn)
 
         authorized ->
-          who = %{actor_id: access.actor_id, activator: Letflow.Api.Context.activator(conn)}
-          opts = [stock_authorized: read_authorized_stock(conn)]
+          stock = read_authorized_stock(conn)
+
+          who = %{
+            actor_id: access.actor_id,
+            activator: Letflow.Api.Context.activator(conn),
+            stock_authorized: stock
+          }
+
+          opts = [stock_authorized: stock]
           fetch = fn prefix, id -> Documents.fetch(prefix, id, authorized, opts) end
 
           result =

@@ -53,11 +53,45 @@ export interface CalendarDayBody {
   second_kind?: CalendarKind
 }
 
+/** The three fields of a day the change log carries (the date, the kind and the state). The chain
+ *  holds no name of the day, so a correction of the name writes a line whose old and new values are
+ *  the same (the open point 1 of REQ-956). */
+export interface CalendarDayState {
+  date?: string
+  kind?: string
+  state?: string
+}
+
+/** One line of the change log of a day: the tenant's own audit chain, read newest first. */
+export interface CalendarHistoryLine {
+  /** The write the line carries: `hr_calendar_day.created`, `.changed` or `.cancelled`. */
+  action: string
+  /** The moment of the write (the server's own clock). */
+  timestamp: string
+  /** The readable name of the person who wrote the line; a write of the system carries none. */
+  actor_name: string | null
+  /** The old values of the day; the line of a create carries none. */
+  before_state: CalendarDayState | null
+  /** The new values of the day. */
+  after_state: CalendarDayState | null
+}
+
+/** The change log of a day. */
+export interface CalendarHistoryPage {
+  items: CalendarHistoryLine[]
+  /** The log holds more lines than this page shows. */
+  truncated: boolean
+}
+
 export const hrCalendarApi = {
   /** The effective days of the year: the company's own rows after the take-over, the country rows before it. */
   year: (year: number) => client.get<CalendarYear>(BASE, { year: String(year) }),
   /** One day of the calendar of this tenant (404 for an id that is not a day of it, INV-5). */
   day: (id: string) => client.get<CalendarDay>(`${BASE}/${seg(id)}`),
+  /** The change log of a day: the lines of the tenant's own audit chain, newest first (REQ-956).
+   *  A day of a taken-over year carries no line, so the answer is an empty list; a day that was
+   *  deleted is not a day any more, so the answer is the 404 of the day itself. */
+  history: (id: string) => client.get<CalendarHistoryPage>(`${BASE}/${seg(id)}/history`),
   /** Writes a day (one row), or the two linked rows of a swap when the body carries `second_date`. */
   create: (body: CalendarDayBody) => client.post<CalendarDay>(BASE, body),
   /** Corrects a day; `second_date` moves the other half of a swap with it. */
@@ -81,6 +115,7 @@ export const hrCalendarQueryKeys = {
   year: (tenantId: string, year: number) => ['tenant', tenantId, 'hr', 'calendar', year] as const,
   days: (tenantId: string) => ['tenant', tenantId, 'hr', 'calendar-day'] as const,
   day: (tenantId: string, id: string) => ['tenant', tenantId, 'hr', 'calendar-day', id] as const,
+  dayHistory: (tenantId: string, id: string) => ['tenant', tenantId, 'hr', 'calendar-day-history', id] as const,
 }
 
 /** The refusals of the calendar routes the server names in the problem detail. */

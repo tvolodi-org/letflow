@@ -114,6 +114,20 @@
       "wait_s": 60
     },
     {
+      "id": "U3a",
+      "actor": "hr_officer",
+      "says": "The card of the day shows the change log of that day: the line of the correction the officer has just made (who changed the day and when). The officer answers the question a company's own audit asks: who moved this holiday, and when.",
+      "ui": [
+        {
+          "expect_visible": "Журнал изменений"
+        },
+        {
+          "expect_visible": "Изменён"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
       "id": "U4",
       "actor": "hr_officer",
       "says": "Delete the day after the confirm: the row goes back to the weekday rule.",

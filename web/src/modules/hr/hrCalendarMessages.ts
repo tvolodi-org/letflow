@@ -98,6 +98,16 @@ const en: Record<string, string> = {
   'hr.calendar.refusal.calendar_transfer_dates_required': 'A swap needs two dates.',
   'hr.calendar.refusal.calendar_transfer_same_date': 'The two dates of a swap must differ.',
   'hr.calendar.refusal.field_invalid': 'A date is not valid, or it is not in the year of the list.',
+  // -- the change log of a day (REQ-956, build row H9-5) --
+  'hr.calendar.history.title': 'Change log',
+  'hr.calendar.history.column.action': 'Action',
+  'hr.calendar.history.column.actor': 'Who',
+  'hr.calendar.history.column.when': 'When',
+  'hr.calendar.history.action.created': 'Created',
+  'hr.calendar.history.action.changed': 'Corrected',
+  'hr.calendar.history.action.cancelled': 'Cancelled',
+  'hr.calendar.history.empty': 'This day has no change yet.',
+  'hr.calendar.history.loadError': 'The change log of the day could not be loaded.',
 }
 
 const ru: Record<string, string> = {
@@ -193,6 +203,16 @@ const ru: Record<string, string> = {
   'hr.calendar.refusal.calendar_transfer_dates_required': 'Для обмена нужны две даты.',
   'hr.calendar.refusal.calendar_transfer_same_date': 'Две даты обмена должны различаться.',
   'hr.calendar.refusal.field_invalid': 'Дата неверна или не относится к году списка.',
+  // -- журнал изменений дня (REQ-956, build row H9-5) --
+  'hr.calendar.history.title': 'Журнал изменений',
+  'hr.calendar.history.column.action': 'Действие',
+  'hr.calendar.history.column.actor': 'Кто',
+  'hr.calendar.history.column.when': 'Когда',
+  'hr.calendar.history.action.created': 'Создан',
+  'hr.calendar.history.action.changed': 'Изменён',
+  'hr.calendar.history.action.cancelled': 'Отменён',
+  'hr.calendar.history.empty': 'У этого дня ещё нет изменений.',
+  'hr.calendar.history.loadError': 'Не удалось загрузить журнал изменений дня.',
 }
 
 const kk: Record<string, string> = {
@@ -287,6 +307,16 @@ const kk: Record<string, string> = {
   'hr.calendar.refusal.calendar_transfer_dates_required': 'Ауыстыру үшін екі күн керек.',
   'hr.calendar.refusal.calendar_transfer_same_date': 'Ауыстырудың екі күні әртүрлі болуы керек.',
   'hr.calendar.refusal.field_invalid': 'Күн жарамсыз немесе тізім жылына жатпайды.',
+  // -- күннің өзгерістер журналы (REQ-956, build row H9-5) --
+  'hr.calendar.history.title': 'Өзгерістер журналы',
+  'hr.calendar.history.column.action': 'Әрекет',
+  'hr.calendar.history.column.actor': 'Кім',
+  'hr.calendar.history.column.when': 'Қашан',
+  'hr.calendar.history.action.created': 'Жасалды',
+  'hr.calendar.history.action.changed': 'Өзгертілді',
+  'hr.calendar.history.action.cancelled': 'Бас тартылды',
+  'hr.calendar.history.empty': 'Бұл күнде әлі өзгеріс жоқ.',
+  'hr.calendar.history.loadError': 'Күннің өзгерістер журналын жүктеу мүмкін болмады.',
 }
 
 /** The words of the working calendar in the three languages of the screen. */

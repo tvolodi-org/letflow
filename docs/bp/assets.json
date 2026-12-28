@@ -968,6 +968,23 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [],
+        "functions": [
+          "assets_kind_change_reversal/reverse",
+          "assets.reverse_document"
+        ],
+        "route": [
+          "POST /api/v1/tasks/:id/claim",
+          "POST /api/v1/tasks/:id/complete"
+        ],
+        "code_refs": [
+          "priv/modules/assets/pack.json::assets_kind_change_reversal/reverse",
+          "lib/letflow/modules/assets/assets.ex"
+        ],
+        "result": "for a posted change of kind (needs AssetsReverse and StockReverse): in one transaction both the asset and the stock entry are reversed, both marks read reversed and the created cards are retired (active false)"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
         "functions": [],
         "route": "POST /api/v1/modules/assets/documents/:id/post",
         "code_refs": [
