@@ -63,6 +63,12 @@ defmodule Letflow.Modules.Org do
   the file's system, every write through the functions above. Legal entities and sites are not
   imported.
 
+  ## Company requisites (T-5357, version 0.4.0)
+
+  A legal entity also holds the optional `legal_address`, `bank_name`, `bank_account` and
+  `contact_email` that the printed labour contract carries. The audit entries name the changed
+  requisites and never their values.
+
   ## Read API contract (GH #2662)
 
   `prefix` must be derived server-side from the authenticated tenant, never from HTTP input:
@@ -102,7 +108,7 @@ defmodule Letflow.Modules.Org do
   @impl true
   defmanifest(
     id: "org",
-    version: "0.3.0",
+    version: "0.4.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: [],

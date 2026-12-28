@@ -24,7 +24,7 @@ const rec = (id: string, type: string, fields: Record<string, unknown>): EntityR
 })
 
 const LEGAL = [
-  rec('le-1', 'org_legal_entity', { code: 'GATEA-LE1', name: 'Demo Holding LLP', bin: '163956876601' }),
+  rec('le-1', 'org_legal_entity', { code: 'GATEA-LE1', name: 'Demo Holding LLP', bin: '163956876601', legal_address: 'Inventedland, Almaty, Invented street 1', bank_name: 'Invented Bank', bank_account: 'KZ000000000000000000', contact_email: 'office@example.test' }),
   rec('le-2', 'org_legal_entity', { code: 'GATEA-LE2', name: 'Demo Service LLP', bin: '210940012345' }),
   rec('le-3', 'org_legal_entity', { code: 'GATEA-LE0', name: 'Old Trading LLP', bin: '050140001234', active: false }),
 ]

@@ -30,6 +30,10 @@ defmodule Letflow.Entities.ImportRow do
   @spec text?(term()) :: boolean()
   def text?(v), do: is_binary(v) and String.trim(v) != ""
 
+  @doc "The shape of an e-mail address: one `@`, a dot in the domain, no white space (`\\z`: no newline)."
+  @spec email?(term()) :: boolean()
+  def email?(v), do: is_binary(v) and Regex.match?(~r/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/, v)
+
   @doc """
   Refuses a retired-flag column and any column outside `importable` and `ignored`:
   `{:error, {:field_not_allowed, "active"}}` first, then `{:error, :field_not_allowed}`.

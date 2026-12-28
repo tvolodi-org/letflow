@@ -20,8 +20,8 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
   @headings 11
 
   # The facts the clauses of the file name, and the values the print of a contract carries for
-  # them. A fact the platform holds no value for (the length of the term, the range of a
-  # prolongation) carries an empty text: nothing is invented.
+  # them. A slot the data carries no value for (here the length of the term and the two renewal
+  # ranges) carries an empty text: nothing is invented.
   #
   # The values are INVENTED (D-261): the position and the city of the reference contract are
   # facts of that person and of that employer and are in no file of this repository.
@@ -36,6 +36,7 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     "salary_words" => "сто пятьдесят тысяч",
     "term_length" => "",
     "end_date" => "14 марта 2027 года",
+    "renewal_range" => "",
     "prolongation_range" => ""
   }
 
@@ -179,10 +180,20 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     end
   end
 
+  test "C4b the first renewal period prints in clause 6.3.1 alone" do
+    layout = layout()
+    range = "с 15 марта 2027 года по 14 марта 2028 года"
+    printed = texts(layout, Map.put(@facts, "renewal_range", range), "ru")
+
+    assert Enum.find(printed, &String.starts_with?(&1, "6.3.1.")) =~ range
+    refute Enum.find(printed, &String.starts_with?(&1, "6.3.2.")) =~ range
+    refute Enum.find(printed, &String.starts_with?(&1, "6.3.3.")) =~ range
+  end
+
   test "C5 a fact the source holds no value for prints blank and not a word" do
     layout = layout()
 
-    # the length of the term and the range of a prolongation: the platform holds neither
+    # the data carries no length of the term and no renewal range
     printed = texts(layout, @facts, "ru")
 
     clause_61 = Enum.find(printed, &String.starts_with?(&1, "6.1."))
@@ -191,7 +202,7 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
 
     clause_631 = Enum.find(printed, &String.starts_with?(&1, "6.3.1."))
     assert clause_631 =~ "на срок с ."
-    refute clause_631 =~ "prolongation_range"
+    refute clause_631 =~ "renewal_range"
 
     # a data map that carries no value at all prints the blanks and no name
     printed = texts(layout, %{}, "ru")

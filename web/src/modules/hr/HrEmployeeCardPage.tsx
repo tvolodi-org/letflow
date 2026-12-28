@@ -77,6 +77,9 @@ const CLEARABLE = new Set([
   'id_doc_issuer',
   'registration_address',
   'residence_address',
+  'personal_email',
+  'bank_name',
+  'bank_account',
   'family_data',
   'education',
 ])
