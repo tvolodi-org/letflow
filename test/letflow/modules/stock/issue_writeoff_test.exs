@@ -121,7 +121,13 @@ defmodule Letflow.Modules.Stock.IssueWriteoffTest do
       "quantity" => {"decimal", true}
     }
 
-    assert fields.("stock_issue_line") == line_fields
+    # REQ-778: the issue line alone carries the optional price and VAT rate.
+    assert fields.("stock_issue_line") ==
+             Map.merge(line_fields, %{
+               "unit_price" => {"decimal", false},
+               "vat_rate" => {"enum", false}
+             })
+
     assert fields.("stock_writeoff_line") == line_fields
 
     # REQ-776: the child type of the commission of a write-off.

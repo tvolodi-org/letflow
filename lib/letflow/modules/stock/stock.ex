@@ -47,7 +47,7 @@ defmodule Letflow.Modules.Stock do
   (all scoped by `org_unit_id`), the document types `stock_issue` (ISS) and `stock_writeoff` (WOF),
   numbered per year, and the process definitions `stock_issue` and `stock_writeoff`. They post with the
   same `post_document` handler; the legs are negative and the ledger refuses a posting below zero
-  (`insufficient_stock`). A line has no price or value. A write-off carries `reason_code` (`lost`,
+  (`insufficient_stock`). A line has no value; only an issue line may carry a price (REQ-778, below). A write-off carries `reason_code` (`lost`,
   `damaged`, `used_up`, `other`) and an optional `reason_text`. An existing installation gets the new
   types through the additive seed repair on upgrade and boot. No route, permission or
   migration. Assumptions, owner may change at GATE B: the prefixes, the reason list, no counterparty.
@@ -63,6 +63,13 @@ defmodule Letflow.Modules.Stock do
   the members must be active employees (`employee_not_active` with the key). No route, permission or
   migration. Assumption, owner may change at GATE B: the order number is free text of 1..100
   characters and the order date is a real date.
+
+  ## Price and VAT rate on an issue line (REQ-778 / GH #3995; version 0.34.0)
+
+  `stock_issue_line` gains the two optional fields `unit_price` (the price per unit without VAT) and
+  `vat_rate` (`16`, `10`, `5`, `0`, `none`), given together. They are kept on the document only and
+  fill columns 7 to 9 of form Z-2 (`Letflow.Modules.Stock.FormZ2`). An additive definition change;
+  no route, permission or migration.
 
   ## Negative balances (REQ-836 / GH #4545, decision 0090; version 0.19.0)
 
@@ -489,7 +496,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.33.0",
+    version: "0.34.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
