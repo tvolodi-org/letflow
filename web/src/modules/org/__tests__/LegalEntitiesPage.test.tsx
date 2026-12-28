@@ -2,8 +2,8 @@
 /** L1, W1 — GH 3609 / REQ-669: the legal companies screen (list, switch, create, edit, retire). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { fakeServer, queryBodies, rec, renderOrg, writeCalls } from './orgTestKit'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fakeServer, problem, queryBodies, rec, renderOrg, writeCalls } from './orgTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -50,10 +50,10 @@ describe('W1 writes', () => {
     const listCalls = () => queryBodies(clientMock, 'org_legal_entity').length
 
     fireEvent.click(screen.getByTestId('org-create'))
-    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'LE9' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New LLP' } })
-    fireEvent.change(screen.getByLabelText('BIN'), { target: { value: '111111111111' } })
+    expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'LE9' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New LLP' } })
+    fireEvent.change(screen.getByLabelText(/^BIN/), { target: { value: '111111111111' } })
     const before = listCalls()
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
@@ -67,9 +67,9 @@ describe('W1 writes', () => {
 
     // the record opens in the detail panel (no modal): click its row
     fireEvent.click(screen.getByText('Alpha LLP'))
-    expect(screen.getByLabelText('Code')).toHaveAttribute('readonly')
-    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Alpha 2' } })
+    expect(screen.getByLabelText(/^Code/)).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Alpha 2' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
     call = writeCalls(clientMock)[1]
@@ -90,10 +90,62 @@ describe('W1 writes', () => {
     fakeServer(clientMock, { org_legal_entity: [] })
     renderOrg('/admin/org/legal-entities')
     fireEvent.click(await screen.findByTestId('org-create'))
-    fireEvent.change(screen.getByLabelText('BIN'), { target: { value: '12345678901' } })
+    // the rule of the required fields comes first (REQ-961): the two other required fields are filled,
+    // so the press reaches the rule of the shape of the BIN
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'LE9' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New LLP' } })
+    fireEvent.change(screen.getByLabelText(/^BIN/), { target: { value: '12345678901' } })
     fireEvent.click(screen.getByTestId('org-save'))
     expect(await screen.findByText('The BIN must be 12 digits.')).toBeInTheDocument()
     expect(writeCalls(clientMock)).toHaveLength(0)
+  })
+})
+
+
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields and never leaves the Save inert', async () => {
+    fakeServer(clientMock, { org_legal_entity: [] })
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByTestId('org-create'))
+    const form = screen.getByRole('form')
+    // the server refuses a legal company without a code, a name and a BIN: the three carry the mark
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^BIN/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Code/).closest('.lf-field')?.querySelector('.lf-label__req')).toHaveAttribute('aria-hidden', 'true')
+    // the requisites of the company are optional on the server and the form holds more optional fields
+    // than required ones, so no field of it says 'optional'
+    expect(within(form).queryByText('optional')).toBeNull()
+    // the Save is not disabled on an empty form, and a press on it writes nothing
+    expect(screen.getByTestId('org-save')).not.toBeDisabled()
+    fireEvent.click(screen.getByTestId('org-save'))
+    expect(writeCalls(clientMock)).toHaveLength(0)
+    // the focus is on the first wrong field and its error names it
+    const code = within(form).getByLabelText(/^Code/)
+    expect(document.activeElement).toBe(code)
+    const describedBy = code.getAttribute('aria-describedby')
+    expect(document.getElementById(describedBy ?? '')?.textContent).toContain('Code: enter a value')
+    // the form declares seven fields (three required, four optional), so the summary of the long form
+    // stands at its top with one entry per wrong field
+    const summary = await screen.findByTestId('form-error-summary')
+    expect(summary).toHaveTextContent('Fix 3 fields to save')
+    expect(within(summary).getByText('Code: enter a value')).toBeInTheDocument()
+  })
+
+  it('a field the server refused carries an error that names the field', async () => {
+    fakeServer(clientMock, { org_legal_entity: [] }, () => {
+      throw problem(422, { reason: 'field_invalid', field: 'name' })
+    })
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByTestId('org-create'))
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'LE9' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New LLP' } })
+    fireEvent.change(screen.getByLabelText(/^BIN/), { target: { value: '111111111111' } })
+    fireEvent.click(screen.getByTestId('org-save'))
+    expect(await screen.findByText('Name: A value is not valid.')).toBeInTheDocument()
+    // the banner of the write keeps the generic word: it speaks about the write, not about one field
+    expect(screen.getByRole('alert')).toHaveTextContent('A value is not valid.')
   })
 })
 
@@ -128,9 +180,9 @@ describe('T-5357 the requisites of a legal company', () => {
     fakeServer(clientMock, { org_legal_entity: [] })
     renderOrg('/admin/org/legal-entities')
     fireEvent.click(await screen.findByTestId('org-create'))
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'LE9' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New LLP' } })
-    fireEvent.change(screen.getByLabelText('BIN'), { target: { value: '111111111111' } })
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'LE9' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New LLP' } })
+    fireEvent.change(screen.getByLabelText(/^BIN/), { target: { value: '111111111111' } })
     fireEvent.change(screen.getByLabelText('Contact e-mail'), { target: { value: ' new@example.test ' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
@@ -162,5 +214,6 @@ describe('T-5357 the requisites of a legal company', () => {
     fireEvent.change(account, { target: { value: 'KZ1' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(screen.getByLabelText('Bank account (IBAN)')).toHaveAttribute('aria-invalid', 'true'))
+
   })
 })
