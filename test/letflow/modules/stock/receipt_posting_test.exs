@@ -112,9 +112,11 @@ defmodule Letflow.Modules.Stock.ReceiptPostingTest do
     ledger = Letflow.Modules.Stock.manifest().ledger["stock"]
     refute inspect(ledger) =~ ~r/price|value|amount/i
 
-    # form_z1.ex prints the stored price and line value on the official form (read only).
+    # form_z1.ex prints the stored price and line value on the official form (read only);
+    # form_z2.ex prints the stored price of an issue line the same way (REQ-778).
     allowed =
-      ~w(documents.ex shape.ex checks.ex stock.ex opening_shape.ex opening_import.ex form_z1.ex)
+      ~w(documents.ex shape.ex checks.ex stock.ex opening_shape.ex opening_import.ex) ++
+        ~w(form_z1.ex form_z2.ex)
 
     hits =
       "lib/letflow/modules/stock/**/*.ex"
