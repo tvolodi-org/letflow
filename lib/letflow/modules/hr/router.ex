@@ -1418,6 +1418,14 @@ defmodule Letflow.Modules.Hr.Router do
   defp calendar_print_error(conn, {:field_invalid, key}),
     do: RouterKit.unprocessable(conn, "field_invalid", %{"field" => key})
 
+  # The refusal of the PDF while the company's own copy of the template is usable for the language
+  # of the print (0089 D6 as amended on 27 Dec 2026, T-5368): the PDF would carry the platform text
+  # and the Word file the company's own, so a person could sign the wrong document. The shape is
+  # the shape of the calendar's own refusals: the code is the `reason` of the body, like
+  # `calendar_year_empty` above and like the same code in the stock and assets modules.
+  defp calendar_print_error(conn, :pdf_own_template),
+    do: RouterKit.unprocessable(conn, "pdf_own_template", %{})
+
   defp calendar_print_error(conn, reason), do: print_error(conn, reason)
 
   defp prefix(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
