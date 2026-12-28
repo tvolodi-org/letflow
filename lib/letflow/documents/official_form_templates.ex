@@ -341,7 +341,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
 
       {:ok, row} ->
         # The company facts of the one engine path, for every language the template asks for.
-        data = CompanyFacts.add(prefix, data)
+        data = CompanyFacts.add(prefix, data, lang)
         opts = localize_with_company(prefix, opts)
 
         case FormTemplate.fill(
@@ -378,7 +378,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   defp localize_with_company(prefix, opts) do
     case Keyword.get(opts, :localize) do
       nil -> opts
-      localize -> Keyword.put(opts, :localize, &CompanyFacts.add(prefix, localize.(&1)))
+      localize -> Keyword.put(opts, :localize, &CompanyFacts.add(prefix, localize.(&1), &1))
     end
   end
 

@@ -98,6 +98,10 @@
       "type": "string"
     },
     {
+      "name": "bank_bik",
+      "type": "string"
+    },
+    {
       "name": "family_data",
       "type": "string"
     },

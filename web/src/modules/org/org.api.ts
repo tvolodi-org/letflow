@@ -9,7 +9,19 @@ export const DELETED_FALSE: EntityQueryFilterClause = { field: 'deleted', op: 'e
 export const ACTIVE_TRUE: EntityQueryFilterClause = { field: 'active', op: 'eq', value: true }
 
 /** The requisites of the company that a labour contract prints (T-5357). An empty value clears the field. */
-export interface LegalRequisites { legal_address?: string; bank_name?: string; bank_account?: string; contact_email?: string }
+export interface LegalRequisites {
+  name_kk?: string
+  name_ru?: string
+  country?: string
+  post_code?: string
+  legal_address?: string
+  legal_address_kk?: string
+  legal_address_ru?: string
+  bank_name?: string
+  bank_bik?: string
+  bank_account?: string
+  contact_email?: string
+}
 export interface LegalEntityCreate extends LegalRequisites { code: string; name: string; bin: string }
 export interface LegalEntityUpdate extends LegalRequisites { name: string; bin: string }
 export interface SiteCreate { code: string; name: string; legal_entity_id: string }

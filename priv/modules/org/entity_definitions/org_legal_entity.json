@@ -50,6 +50,34 @@
     {
       "name": "contact_email",
       "type": "string"
+    },
+    {
+      "name": "name_kk",
+      "type": "string"
+    },
+    {
+      "name": "name_ru",
+      "type": "string"
+    },
+    {
+      "name": "country",
+      "type": "string"
+    },
+    {
+      "name": "post_code",
+      "type": "string"
+    },
+    {
+      "name": "legal_address_kk",
+      "type": "string"
+    },
+    {
+      "name": "legal_address_ru",
+      "type": "string"
+    },
+    {
+      "name": "bank_bik",
+      "type": "string"
     }
   ],
   "constraints": [

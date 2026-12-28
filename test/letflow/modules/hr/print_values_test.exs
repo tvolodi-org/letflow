@@ -14,6 +14,8 @@ defmodule Letflow.Modules.Hr.PrintValuesTest do
     assert term.years == 1
     assert term.renewal_start == "2027-03-15"
     assert term.renewal_end == "2028-03-14"
+    assert term.renewal2_start == "2028-03-15"
+    assert term.renewal2_end == "2029-03-14"
   end
 
   test "the words follow the language and its plural forms" do
