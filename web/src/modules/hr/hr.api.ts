@@ -187,6 +187,8 @@ export interface HrRegisterPrint {
   state?: string
   year?: string
   lang?: string
+  /** Absent: the PDF. */
+  format?: 'docx'
 }
 
 /** One step of a hiring: its state (`open`, `done`, `not_needed`, `pending`) and the reason of a step
@@ -391,6 +393,7 @@ export const hrApi = {
       state: filters.state,
       year: filters.year,
       lang: filters.lang,
+      format: filters.format,
     }),
   /** The director's list: approved and printed orders, oldest first (needs `HrOrdersSignRead`). */
   signOrders: () => client.get<HrSignOrderList>(`${BASE}/orders-for-signature`),

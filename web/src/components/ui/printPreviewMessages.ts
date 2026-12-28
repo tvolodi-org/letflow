@@ -22,11 +22,6 @@ const UI = {
   close: ['Close', 'Закрыть', 'Жабу'],
   retry: ['Try again', 'Повторить', 'Қайта көріңіз'],
   loadError: ['The document could not be loaded.', 'Не удалось загрузить документ.', 'Құжатты жүктеу мүмкін болмады.'],
-  ownTemplateLine: [
-    'This PDF is the standard layout; your own template is in the Word file.',
-    'Этот PDF — стандартный макет; ваш собственный шаблон — в файле Word.',
-    'Бұл PDF – стандартты макет; өз үлгіңіз Word файлында.',
-  ],
   noResults: ['No document matches this search.', 'Ни один документ не найден по этому запросу.', 'Бұл сұранысқа сәйкес құжат табылмады.'],
 } as const satisfies Record<string, Triple>
 

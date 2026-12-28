@@ -709,6 +709,8 @@ samp {
 @media (max-width: 899px) {
   .lf-svc-actions { flex-direction: column; align-items: stretch; }
 }
+/* The line and the Word save at a print button after `pdf_own_template` (T-5368). */
+.lf-word-only { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-2); }
 
 /* REQ-949 (BP-STOCK-46): the damaged quantity of every line of the inspection form. The lines table of the
    platform shrinks the controls of a row (the small control height, 32 px), but the damaged quantity is a

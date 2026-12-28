@@ -34,6 +34,10 @@ defmodule Letflow.Modules.Stock.Documents do
     cannot change on a draft (`Letflow.Documents.edit_draft/4` keeps it): a body with another
     `org_unit_id` is `field_invalid`; discard the draft and create a new one. Assumption, owner may
     change at GATE B.
+  * REQ-776: the commission of a write-off (form Z-6) is optional as a whole: the three header
+    values and the rows of the child type `stock_writeoff_commission_member` are written with the
+    document and a replace without the commission keys removes them. A write-off without a
+    commission carries no commission key in its view.
   * Replace and discard lock the `documents` row (`FOR UPDATE`) first, the same lock
     `Letflow.Documents` takes, so concurrent replace, discard and issue serialise; a draft re-read under
     the lock decides `document_not_draft`.
@@ -237,6 +241,7 @@ defmodule Letflow.Modules.Stock.Documents do
         ref_free!(prefix, spec, id, doc)
         write_header!(prefix, spec, :update, locked.header_id, id, doc, actor)
         write_lines!(prefix, spec, locked, doc, actor)
+        write_members!(prefix, spec, locked.header_id, doc, actor)
 
         case Documents.edit_draft(prefix, id, content(doc), actor) do
           {:ok, _version} -> :ok
@@ -1177,6 +1182,11 @@ defmodule Letflow.Modules.Stock.Documents do
 
           spec = Kinds.get(locked.kind)
           Enum.each(locked.lines, &delete!(prefix, spec.line_type, &1.line_id, actor))
+
+          Enum.each(member_rows(prefix, spec, locked.header_id), fn {id, _fv} ->
+            delete!(prefix, spec.member_type, id, actor)
+          end)
+
           delete!(prefix, spec.type_key, locked.header_id, actor)
           :ok
         end)
@@ -1349,6 +1359,8 @@ defmodule Letflow.Modules.Stock.Documents do
       create_line!(prefix, spec, header_id, doc.header["org_unit_id"], line, actor)
     end
 
+    write_members!(prefix, spec, header_id, doc, actor)
+
     fetch!(prefix, document_id)
   end
 
@@ -1429,6 +1441,61 @@ defmodule Letflow.Modules.Stock.Documents do
     end
   end
 
+  # REQ-776: the rows of the commission of a write-off, one per member. They are the child type
+  # `stock_writeoff_commission_member`, scoped by the header's org unit like the header itself.
+  defp member_rows(prefix, spec, header_id) do
+    case Map.get(spec, :member_type) do
+      nil ->
+        []
+
+      type ->
+        query =
+          from(r in Latest,
+            where:
+              r.entity_type == ^type and not r.deleted and
+                fragment("?->>'header_id' = ?", r.field_values, ^header_id),
+            select: {r.record_id, r.field_values}
+          )
+
+        Repo.all(query, prefix: prefix)
+    end
+  end
+
+  # REQ-776: a whole-document replace of the commission: the rows of the old commission go, the
+  # rows of the new one come (a write-off without a commission keeps none).
+  defp write_members!(prefix, spec, header_id, doc, actor) do
+    for {id, _fv} <- member_rows(prefix, spec, header_id) do
+      delete!(prefix, spec.member_type, id, actor)
+    end
+
+    unit = doc.header["org_unit_id"]
+
+    for member <- Map.get(doc.header, "commission_member_ids", []) do
+      create_member!(prefix, spec, header_id, unit, member, actor)
+    end
+
+    :ok
+  end
+
+  defp create_member!(prefix, spec, header_id, unit, employee_id, actor) do
+    attrs = %{
+      entity_type: spec.member_type,
+      field_values: %{
+        "header_id" => header_id,
+        "employee_id" => employee_id,
+        "org_unit_id" => unit
+      },
+      actor_id: actor,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (stock module, own-record system path of a managed type)
+    case Records.create_record(attrs, prefix, ManagedTypes.owner_for!(Stock)) do
+      {:ok, %{record: record}} -> record.record_id
+      {:error, reason} -> Repo.rollback(record_error(reason))
+    end
+  end
+
   # Line `n` of the new document updates existing line `n`, or is created; lines beyond the new
   # count are deleted. The header's org unit never changes on a draft (checked before).
   defp write_lines!(prefix, spec, locked, doc, actor) do
@@ -1491,10 +1558,16 @@ defmodule Letflow.Modules.Stock.Documents do
     # document (the issue path reads it from there). The REQ-885 workbook metadata is the same case.
     doc.header
     |> drop_flags(doc.kind)
+    |> drop_member_keys(doc.kind)
     |> Map.put("document_id", document_id)
   end
 
   defp drop_flags(header, kind), do: Enum.reduce(Kinds.flags(kind), header, &Map.delete(&2, &1))
+
+  # REQ-776: the member list of the commission is not a field of the header record either: its
+  # members are the rows of the child type `stock_writeoff_commission_member` (`write_members!/5`).
+  defp drop_member_keys(header, kind),
+    do: Enum.reduce(Kinds.member_keys(kind), header, &Map.delete(&2, &1))
 
   defp line_values(line, header_id, unit) do
     line |> Map.put("header_id", header_id) |> Map.put("org_unit_id", unit)
@@ -1713,6 +1786,39 @@ defmodule Letflow.Modules.Stock.Documents do
       lines: prefix |> lines(spec, header_id) |> with_line_reason(ext)
     })
     |> Map.merge(workbook_header(ext))
+    |> Map.merge(member_view(prefix, spec, header_id))
+    |> drop_commission(spec, fv)
+  end
+
+  # REQ-776: a write-off without a commission carries NO commission key in its view (not even a
+  # nil one), so a write-off saved before the commission existed looks exactly as it did.
+  # The chair decides: when one of the four keys is given, the chair is required (the shape
+  # refuses the rest), so the chair is there exactly when there is a commission.
+  defp drop_commission(view, spec, fv) do
+    if Map.get(spec, :member_type) && is_nil(Map.get(fv, "commission_chair_id")) do
+      Enum.reduce(Kinds.commission_atoms(spec.kind), view, &Map.delete(&2, &1))
+    else
+      view
+    end
+  end
+
+  # REQ-776: the member list of the commission is not a field of the header record: it is read
+  # from the rows of the child type, sorted (the order of the ids is not the order of the rows).
+  defp member_view(prefix, spec, header_id) do
+    case Map.get(spec, :member_type) do
+      nil ->
+        %{}
+
+      _type ->
+        ids =
+          prefix
+          |> member_rows(spec, header_id)
+          |> Enum.map(fn {_id, fv} -> fv["employee_id"] end)
+          |> Enum.reject(&is_nil/1)
+          |> Enum.sort()
+
+        %{commission_member_ids: ids}
+    end
   end
 
   # REQ-885: a workbook-load quick count keeps `source`, `file_name`, `sheet`, `rows_read`,

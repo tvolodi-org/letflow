@@ -194,7 +194,8 @@ Document types: `stock_receipt`, `stock_opening`, `stock_quick_count`, `stock_is
 `count.posting`.
 
 Entity tables: `entity_stock_receipt`, `entity_stock_receipt_line`, `entity_stock_issue`,
-`entity_stock_issue_line`, `entity_stock_writeoff`, `entity_stock_writeoff_line`, `entity_stock_transfer`,
+`entity_stock_issue_line`, `entity_stock_writeoff`, `entity_stock_writeoff_line`,
+`entity_stock_writeoff_commission_member`, `entity_stock_transfer`,
 `entity_stock_transfer_line`, `entity_stock_handover`, `entity_stock_handover_line`, `entity_stock_return`,
 `entity_stock_return_line`, `entity_count_order`, `entity_count_order_scope`, `entity_count_commission_member`,
 `entity_count_sheet_line`, `entity_count_entry`, `entity_count_signature`, `entity_count_freeze_location`,

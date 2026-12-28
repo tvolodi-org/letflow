@@ -213,7 +213,7 @@ export const printPreviewScreens: HarnessScreen[] = [
       ),
   },
   {
-    // The PDF answer says the company has a usable own template: the line above the preview (REQ-944 part 6).
+    // The PDF is refused because the company has its own template: the Word only state with its line.
     name: 'print-action-own-template',
     routes: [],
     render: () =>
@@ -224,11 +224,9 @@ export const printPreviewScreens: HarnessScreen[] = [
             testId="print-action"
             documents={[
               doc('hr_contract', 'Labour contract', {
-                fetch: async (_format, locale) => ({
-                  blob: new Blob([PDF], { type: 'application/pdf' }),
-                  contentDisposition: `attachment; filename="hr_contract-${locale}.pdf"`,
-                  headers: new Headers({ 'x-letflow-own-template': 'usable' }),
-                }),
+                fetch: async () => {
+                  throw Object.assign(new Error('422'), { details: { detail: 'pdf_own_template' } })
+                },
               }),
             ]}
             defaultLocale="ru"
@@ -257,7 +255,7 @@ export const printPreviewScreens: HarnessScreen[] = [
                   contentDisposition: `attachment; filename="hr_contract-${locale}.${format === 'pdf' ? 'pdf' : 'docx'}"`,
                   headers: new Headers(
                     format === 'pdf'
-                      ? { 'x-letflow-own-template': 'usable' }
+                      ? { 'x-letflow-own-template': 'outdated' }
                       : { 'x-letflow-template-layout': 'standard-fallback' },
                   ),
                 }),

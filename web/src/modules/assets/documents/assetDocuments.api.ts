@@ -101,7 +101,8 @@ export const assetDocumentsApi = {
   reverse: (id: string, body: { reason_code: string; reason_text?: string }) =>
     client.post<AssetDocument>(`${BASE}/${encodeURIComponent(id)}/reverse`, body),
   /** T-1915: the printed act (PDF) of an issued document; no tenant identifier is sent. */
-  print: (id: string, lang: UiLocale) => client.getBlob(`${BASE}/${encodeURIComponent(id)}/print`, { lang }),
+  /** The plain act, a PDF; `format: 'docx'` is its Word file (the company's own template refuses the PDF). */
+  print: (id: string, lang: UiLocale, format?: 'docx') => client.getBlob(`${BASE}/${encodeURIComponent(id)}/print`, { lang, format }),
   /** T-1921: an official form (`form=da1`, .docx or PDF) of an issued commission or hand over; no tenant identifier. */
   printForm: (id: string, form: string, format: string, lang: string) =>
     client.getBlob(`${BASE}/${encodeURIComponent(id)}/print`, { form, format, lang }),
