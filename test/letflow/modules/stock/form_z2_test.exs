@@ -158,6 +158,17 @@ defmodule Letflow.Modules.Stock.FormZ2Test do
     assert sum == "1159999999999997680000000000001.16"
   end
 
+  test "Z2 the company template keeps the two VAT totals and samples them as numbers" do
+    {:ok, keys} = Letflow.Documents.FormTemplate.Keys.for_form("z2")
+    known = Letflow.Documents.FormTemplate.Keys.known(keys)
+
+    for column <- ~w(sum_vat vat),
+        do: assert(Enum.any?(known, &(&1 =~ ~r/total\.\d+\.#{column}$/)), column)
+
+    {:ok, %{"lines" => [first | _]}} = Letflow.Documents.FormTemplate.Sample.data("z2")
+    assert first["sum_vat"] == "1.000000000" and first["vat"] == "1.000000000"
+  end
+
   test "Z1 missing names and header values give blanks, never an id" do
     d =
       FormZ2.data(

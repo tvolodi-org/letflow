@@ -24,7 +24,10 @@ screen changed. The decision note for this task is `docs/uat/ba-decisions/T-1906
 > audit that say the write-off commission is not built are out of date in that half: the DATA is
 > stored on the document now (module stock 0.33.0). The PRINT of З-6 still shows the commission
 > block blank - the print was not part of that change - and the asset write-off commission
-> (REQ-777) and the price and the VAT rate of an issue line (REQ-778) are still not built.
+> (REQ-777) is still not built.
+>
+> **Update (REQ-778, GH #3995).** The price and the VAT rate of an issue line are built (module stock 0.34.0) and
+> columns 7 to 9 of form З-2 print from them. The rows below that call issue price/VAT not built are out of date.
 
 ## Summary in plain English
 

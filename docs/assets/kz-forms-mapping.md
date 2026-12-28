@@ -52,7 +52,7 @@ written from this file after the owner has answered the questions in section 4.
 | Item, unit, lot | `catalog_item`, `catalog_uom`, `catalog_lot` | `catalog_item.code`, `name`, `base_uom_id`; `catalog_uom.code`, `name`; `catalog_lot.code`, `producer`, `mark`, `expiry_date` |
 | Location | location tree (`location_node`) | name and code |
 | Stock document header (receipt, issue, transfer, hand over, return, write off) | `stock_<kind>` records | `org_unit_id`, `location_id` or `from_/to_location_id`, `responsible_id` or `from_/to_responsible_id`, `to_org_unit_id`, `note`, `reason_code`, `reason_text`; receipt also `counterparty_id`, `supplier_document_ref`, `received_on` |
-| Stock document line | `stock_<kind>_line` | `line_no`, `catalog_item_id`, `catalog_uom_id`, `catalog_lot_id`, `quantity`; receipt line also `unit_price`, `line_value` |
+| Stock document line | `stock_<kind>_line` | `line_no`, `catalog_item_id`, `catalog_uom_id`, `catalog_lot_id`, `quantity`; receipt line also `unit_price`, `line_value`; issue line also `unit_price`, `vat_rate` (REQ-778) |
 | Count | `count_order`, `count_commission_member`, `count_sheet_line`, `count_entry`, `count_signature` | order: `number`, `issued_at`, `planned_start`, `planned_end`, `cut_off_at`, `chair_employee_id`; line: `location_id`, `responsible_employee_id`, `catalog_item_id`, `catalog_lot_id`, `unit_ref`, `book_quantity`, `counted_quantity` |
 | Asset card | `assets_card` | `inventory_number`, `name`, `kind`, `org_unit_id`, `acquisition_date`, `currency`, `acquisition_cost`, `accumulated_depreciation`, `book_value`, `depreciation_as_of`, `depreciation_method`, `depreciation_rate`, `valid_until`, `active` |
 | Asset documents | commission, change of responsible or user, hand over, write off (specified in `asset-workflow-documents.md`) | `material_responsible_id`, `actual_user_id`, `from_/to_` pairs, `location_id`, `reason_code`, `reason_text` |
@@ -118,10 +118,10 @@ Title in the file: "Накладная на отпуск запасов на с�
 | Table col 4 | Единица измерения | `catalog_uom.name` through line `catalog_uom_id` | have |
 | Table col 5 | Количество, подлежит отпуску | none apart from `quantity` | **missing** (G9) |
 | Table col 6 | Количество, отпущено | line `quantity` (decimal text unchanged) | have |
-| Table col 7 | Цена за единицу, в теңге | not on the issue line | **missing** (G5) |
-| Table col 8 | Сумма с НДС, в теңге | none | **missing** (G5) |
-| Table col 9 | Сумма НДС, в теңге | none | **missing** (G5) |
-| Table | Итого (quantity, sums) | quantity sum computed at print time; sums none | quantity have, sums missing (G5) |
+| Table col 7 | Цена за единицу, в теңге | issue line `unit_price` (without VAT, REQ-778) | have when the line is priced |
+| Table col 8 | Сумма с НДС, в теңге | computed from `quantity`, `unit_price`, `vat_rate` | have when the line is priced |
+| Table col 9 | Сумма НДС, в теңге | computed; blank for the rate `none` | have when the line is priced |
+| Table | Итого (quantity, sums) | sums of quantity and of the printed cells of columns 8 and 9, computed at print time | have |
 | Words | Всего отпущено количество запасов (прописью), на сумму (прописью) | computed at print time | **missing** (G10, G5) |
 | Signers | Отпуск разрешил (position, signature, name) | none | **missing** (G4); blank line |
 | Signers | Главный бухгалтер (signature, name), М.П. | none | **missing** (G4, G17); blank line |
@@ -336,7 +336,7 @@ of section 2 with the owner question.
 
 | Form | Document | Fields we have | Fields missing | Owner question |
 |---|---|---|---|---|
-| Z-2 | issue | number, date, organisation name, BIN, responsible, item, unit, quantity | recipient, IIN, transport, TTN, "to release" quantity, price, VAT, sums, words, signers, power of attorney | Q1, Q3, Q4, Q5, Q7 to Q10 |
+| Z-2 | issue | number, date, organisation name, BIN, responsible, item, unit, quantity | recipient, IIN, transport, TTN, "to release" quantity, words, signers, power of attorney (price, VAT and sums print for a priced line, REQ-778) | Q1, Q3, Q4, Q5, Q7 to Q10 |
 | Z-5 | transfer, hand over, return (Q19 yes, T-1959) | number, date, both units, responsible persons, item, unit, quantity | basis, "to release" quantity, price, sums, words, approver and checker | Q1, Q4, Q5, Q7, Q9, Q10, Q19 |
 | Inv-18 | count differences sheet | number, dates, order, item, unit, surplus and shortage quantity, responsible person | sums, accounting corrections, regrading, accountant, IIN | Q1, Q4, Q5, Q6, Q15 |
 | Z-1 | receipt | number, date, supplier, accompanying document, items, quantity, price, sum, accepting employee | account, payment document, quantity by document versus accepted, mass, passport, card entry, "Сдал" | Q4, Q6, Q7, Q13 |
@@ -391,9 +391,14 @@ The same layout serves ru and kk; no new wording or stored data is introduced.
   draft, the ru side is changed in the catalog and layout, and the operator is asked first.
 * **Filled from Letflow:** organisation name and BIN (legal entity of the document's org unit), number, date,
   responsible person (also the "released by" name), line number, item name and code, unit, issued quantity, total of
-  issued quantity. **Blank lines for the signer:** receiver, transport, transport invoice, planned quantity, price,
-  VAT amounts, amounts in words, the other signers, the power of attorney (gaps G3, G4, G5, G8, G9, G10 stay open);
-  the IIN is never stored (G1). Nothing is invented.
+  issued quantity. **Columns 7 to 9 (REQ-778):** an issue line may carry `unit_price` (price per unit without VAT)
+  and `vat_rate` (`16`, `10`, `5`, `0`, `none`), both or neither. A priced line prints the unit price, the sum with
+  VAT and the VAT sum, and the totals row adds the printed cells of columns 8 and 9. Arithmetic (UAT assumption, to
+  be confirmed by the process owner before production use): net = quantity x `unit_price` rounded to 2 decimals half
+  up; VAT sum = net x rate / 100 rounded to 2 decimals half up; sum with VAT = net + VAT sum; amounts print with 2
+  decimals. The rate `none` leaves column 9 blank; a line without a price leaves all three blank. **Blank lines for
+  the signer:** receiver, transport, transport invoice, planned quantity, amounts in words, the other signers, the
+  power of attorney (gaps G3, G4, G8, G9, G10 stay open); the IIN is never stored (G1). Nothing is invented.
 * **G16 (Kazakh wording) is answered** for every form the Adilet text covers (all 51 annexes): the kk labels of a form
   are taken from the official text. Annex numbers are the same in both languages. Kazakh form codes: Q- = Z- (stock),
   Tug- = Inv- (counts), UMA- = DA- (assets), E- = T- (labour), NQ- = OS-.
@@ -550,9 +555,10 @@ prints neither name nor position (INV-2, section 6.1).
 * Only **two** of the 51 forms have a VAT field (script search for "НДС" in the 41 Russian files and for "ҚҚС" in the
   Kazakh text found hits in annexes 16 and 26 only):
   * **З-2 / Қ-2** (annex 26), columns 8 "Сумма с НДС" and 9 "Сумма НДС": a sale of stock to a third party is a
-    taxable turnover; the rate is the one of article 503 that applies to the goods (16, 5 or 10, 0) or none. Letflow
-    has no price or rate on the issue: **REQ-778** (price without VAT and rate per issue line, columns 7 to 9 and their
-    totals; rounding is a UAT assumption to be confirmed by the process owner).
+    taxable turnover; the rate is the one of article 503 that applies to the goods (16, 5 or 10, 0) or none. Built by
+    **REQ-778**: `unit_price` (without VAT) and `vat_rate` per issue line fill columns 7 to 9 and the totals of 8 and
+    9 (arithmetic in section 6; rounding is a UAT assumption to be confirmed by the process owner). The web editor
+    has no fields for them yet.
   * **ҰМА-1 / ДА-1** (annex 16), "Стоимость реализации с НДС": filled only when the transfer is a sale to another
     organisation, at the rate of item 1 unless the asset falls under item 2, 3 or 4 or is exempt. An asset hand over
     inside one tenant is not a sale, so the cell stays blank; a sale between organisations is open question Q21 and
