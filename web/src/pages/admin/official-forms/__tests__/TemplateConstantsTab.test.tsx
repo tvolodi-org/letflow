@@ -2,7 +2,7 @@
 /**
  * T-5365 — the Constants tab of Official forms. TC1 the table and the mark, TC2 create (body, clash toast),
  * TC3 a refusal at its field, TC4 clearing a cell sends null, TC5 delete asks first, TC6 empty state and the
- * Forms tab, TC7 load error, TC8 every constants message has en, ru and kk.
+ * Forms tab, TC7 load error, TC8 every constants message has en, ru and kk, TC9 the value hint wording and the one-line mark.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
@@ -163,6 +163,20 @@ describe('Official forms — Constants tab', () => {
     show()
     expect(await screen.findByRole('button', { name: /retry|try again/i })).toBeInTheDocument()
     expect(screen.queryByTestId('constants-empty')).toBeNull()
+  })
+
+  it('TC9 the value hint says in ru and kk when the space stays blank, and the mark is not set to wrap', async () => {
+    expect(officialFormsMessages.ru['officialForms.constants.value.hint']).toBe(
+      'Если поле пустое, печатается значение системы, а если его нет, остаётся пустое место.',
+    )
+    expect(officialFormsMessages.kk['officialForms.constants.value.hint']).toBe(
+      'Өріс бос болса, жүйе мәні басылады, ол да жоқ болса, бос орын қалады.',
+    )
+    show()
+    const row = await screen.findByTestId('constant-row-signer_preamble')
+    const mark = within(row).getByText('Replaces a system value')
+    expect(mark.closest('.lf-const-mark')).not.toBeNull()
+    expect(mark.closest('.lf-pill-wrap')).toBeNull()
   })
 
   it('TC8 every message of the tab exists in en, ru and kk', () => {

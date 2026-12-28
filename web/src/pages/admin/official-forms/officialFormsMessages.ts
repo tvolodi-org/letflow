@@ -175,8 +175,8 @@ const UI: Record<string, Triple> = {
   ],
   'officialForms.constants.value.hint': [
     'An empty cell is not set: the system value or a blank is printed instead.',
-    'Пустое поле не задано: печатается значение системы или пустое место.',
-    'Бос өріс берілмеген: орнына жүйе мәні немесе бос орын басылады.',
+    'Если поле пустое, печатается значение системы, а если его нет, остаётся пустое место.',
+    'Өріс бос болса, жүйе мәні басылады, ол да жоқ болса, бос орын қалады.',
   ],
   'officialForms.constants.save': ['Save', 'Сохранить', 'Сақтау'],
   'officialForms.constants.delete': ['Delete', 'Удалить', 'Жою'],

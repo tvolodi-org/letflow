@@ -63,7 +63,7 @@ export function TemplateConstantsTab(props: TemplateConstantsTabProps): React.Re
       header: t('officialForms.constants.col.mark'),
       render: (c) =>
         c.replaces_system_value ? (
-          <span className="lf-pill-wrap">
+          <span className="lf-const-mark">
             <StatusPill tone="warning" glyph="dot">
               {t('officialForms.constants.replaces')}
             </StatusPill>

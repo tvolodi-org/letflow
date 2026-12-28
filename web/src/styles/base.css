@@ -769,3 +769,6 @@ samp {
 
 /* T-5365: a tab panel of a page keeps the page's gap between its blocks (the panel is one child of .lf-content). */
 .lf-tabpanel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); min-width: 0; }
+
+/* T-5365: the constants mark stays on one line. On a phone card it takes the whole row, under its label. */
+@media (max-width: 640px) { .lf-table--stack td:has(> .lf-const-mark) { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
