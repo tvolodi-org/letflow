@@ -62,7 +62,9 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   employee is in today (the OLD unit: the move has not happened yet).
   """
 
+  alias Letflow.Documents.CompanyFacts
   alias Letflow.Documents.FormPrint
+  alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.Hr.Signers
@@ -141,7 +143,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
            Map.merge(leave(prefix, order, lang, words), dismissal(prefix, order, words)),
          transfer_data = transfer(prefix, order) do
       {:ok, form,
-       Map.merge(
+       CompanyFacts.of(company_data)
+       |> Map.merge(
          Map.merge(
            %{
              "org_name" => text(company_data["name"]),
@@ -158,11 +161,28 @@ defmodule Letflow.Modules.Hr.OrderPrint do
              "signer_position" => text(signer_data["title"])
            },
            Map.merge(hiring_data, time_data(order))
-         ),
-         Map.merge(leave_data, transfer_data)
-       )}
+         )
+       )
+       |> Map.merge(Map.merge(leave_data, transfer_data))}
     end
   end
+
+  @doc """
+  The personal facts of the employee of an order that names exactly ONE employee, else none.
+
+  `data/4` never carries them: the director's print of an order waiting for signature
+  (`:HrOrdersSignRead`) reads no card. Only the print of a caller who reads the card
+  (`:HrAccess`) merges them into its data.
+  """
+  @spec personal_facts(String.t(), map()) :: map()
+  def personal_facts(prefix, %{"employees" => [id]}) when is_binary(prefix) do
+    case ReadApi.lookup(prefix, id, [@card]) do
+      {:ok, card} -> PrintValues.employee_facts(card)
+      _ -> %{}
+    end
+  end
+
+  def personal_facts(_prefix, _order), do: %{}
 
   @doc """
   The form and the data of the PRINTED REGISTER of one series: the filtered list of the orders of

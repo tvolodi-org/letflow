@@ -58,6 +58,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
 
   require Logger
 
+  alias Letflow.Documents.CompanyFacts
   alias Letflow.Audit
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.FormTemplate
@@ -339,6 +340,10 @@ defmodule Letflow.Documents.OfficialFormTemplates do
         :standard
 
       {:ok, row} ->
+        # The company facts of the one engine path, for every language the template asks for.
+        data = CompanyFacts.add(prefix, data)
+        opts = localize_with_company(prefix, opts)
+
         case FormTemplate.fill(
                form,
                row.content,
@@ -367,6 +372,13 @@ defmodule Letflow.Documents.OfficialFormTemplates do
             log_refused(form, row, "write_failed")
             {:error, :form_template_unavailable}
         end
+    end
+  end
+
+  defp localize_with_company(prefix, opts) do
+    case Keyword.get(opts, :localize) do
+      nil -> opts
+      localize -> Keyword.put(opts, :localize, &CompanyFacts.add(prefix, localize.(&1)))
     end
   end
 

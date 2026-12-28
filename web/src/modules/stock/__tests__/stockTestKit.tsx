@@ -16,6 +16,10 @@ function access(...permissions: string[]): AccessState {
   return { status: 'ready', info: { roles: [], platform_tenant: false, permissions } }
 }
 export const withPost = access('StockRead', 'StockPost')
+/** REQ-949: a holder of the atom of the inspection (the administrators; the storekeeper holds no such atom). */
+export const withInspect = access('StockRead', 'StockInspect')
+/** REQ-949: the administrator of the stock: it holds the atoms of the document and of the inspection. */
+export const withPostAndInspect = access('StockRead', 'StockPost', 'StockInspect')
 export const withReverse = access('StockRead', 'StockReverse')
 export const withAll = access('StockRead', 'StockPost', 'StockReverse')
 export const withoutAtom: AccessState = {

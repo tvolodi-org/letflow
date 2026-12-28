@@ -31,6 +31,9 @@ export interface HrCard {
   iin?: string | null
   registration_address?: string | null
   residence_address?: string | null
+  personal_email?: string | null
+  bank_name?: string | null
+  bank_account?: string | null
   family_data?: string | null
   education?: string | null
   pensioner?: boolean | null
