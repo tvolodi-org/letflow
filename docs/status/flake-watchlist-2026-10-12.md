@@ -97,3 +97,23 @@ passing again; status as that note records it. A second occurrence is filed with
 - Cause: the click writes the search parameters in two steps -- the component state the query reads, and the router's location context -- and the assertions read the location right after the `waitFor` on the request filters. Under load the location context is one render behind, so the file stands at 12059 ms in a whole-suite run (764 files, load ~20) against 3.81 s in isolation.
 - Seen in: the `checks` step of T-5077, attempt 2 (the web check of the lane, 25 Dec 2026 13:34 UTC); the branch of that task touches none of the tenants files, and the file is green in isolation on the same tree (`Test Files 1 passed (1) / Tests 17 passed (17)`).
 - Status: first occurrence; no product file was changed for it (a red in no file of the diff is the trunk's). A second occurrence is filed with a citation of this entry.
+
+### web/src/modules/stock/__tests__/inspectionForm.test.tsx: "REQ-949 the save > is one call with the exact body of the server, and it lands on the read-only view" (T-5380, 2026-12-28)
+
+- File: web/src/modules/stock/__tests__/inspectionForm.test.tsx
+- Failure: `expect(element).toBeInTheDocument()` answered "element could not be found in the document" at the
+  landing assertion of the save -- the element was DETACHED from the document, not a missing text.
+- Cause: the assertion queried the WHOLE document (`screen.findByText('RCP-000042')`), and the number of the
+  receipt is also the LABEL of the option of the picker's select of the create form. The query was therefore
+  answered by that option before the landing was on the screen; the navigation of the save unmounted the form,
+  which detached the option from the document, and the assertion read the document after the detach. The landing
+  view was never wrong: it renders the receipt number once it mounts (the header card of the read-only view of
+  the document, `web/src/modules/stock/documents/DocumentsWorkspace.tsx`). The old assertion was a false green --
+  it never tested the landing at all.
+- Seen in: the push run 52246660852 (sha 7982f642b, 28 Dec 2026 12:28 UTC, frontend gate, 1 of 8332 tests) and
+  the Extended run 52248160780 (the same sha, 28 Dec 2026 13:22 UTC) -- the same test red in both runs; the
+  re-run of the push job and the nightly of the same sha were green.
+- Status: cause found and fixed in T-5380: the test waits for the landing (the `document-header` of the
+  read-only view) and reads the receipt number INSIDE that view, so the option of the picker can never answer
+  the query; the file is green in 20 runs in a row and with the whole stock test directory. A second
+  occurrence is filed with a citation of this entry.

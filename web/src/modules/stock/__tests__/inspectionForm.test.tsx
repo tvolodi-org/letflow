@@ -294,8 +294,15 @@ describe('REQ-949 the save', () => {
       INSPECTIONS,
       { receipt_document_id: 'r1', lines: [{ line_no: 1, damaged_quantity: '1' }, { line_no: 2, damaged_quantity: '0' }] },
     ])
-    // The landing: the read-only view of the document that was saved (the receipt by its number).
-    expect(await screen.findByText('RCP-000042')).toBeInTheDocument()
+    // The landing: the read-only view of the document that was saved (the receipt by its number). The wait is
+    // for the VIEW and the number is read inside it: the picker of the form carries the number of the receipt
+    // too (it is the option the person chose), and the form leaves with the save — so the text of the picker
+    // answered the query before the landing was on the screen, and the element of the picker was detached from
+    // the document by the time the assertion read it (the red of T-5380).
+    const header = await screen.findByTestId('document-header')
+    expect(await within(header).findByText('RCP-000042')).toBeInTheDocument()
+    // The view is the view of the document that was saved (the inspection the server answered with).
+    expect(within(header).getByText('INS-000001')).toBeInTheDocument()
   })
 
   it('an invalid form shows the error of every field that carries one and makes no call', async () => {
