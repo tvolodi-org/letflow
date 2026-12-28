@@ -19,6 +19,9 @@ export interface FieldProps {
   permanent?: boolean
   error?: string
   optional?: boolean
+  /** The server refuses the record without this field (REQ-961): the label carries the mark `*` and the
+   *  control carries aria-required. The prop is opt-in: a field that does not pass it draws no mark. */
+  required?: boolean
   width?: 's' | 'm' | 'l'
   readOnly?: boolean
   disabled?: boolean
@@ -36,7 +39,7 @@ export interface FieldProps {
 }
 
 export function Field(props: FieldProps): React.ReactElement {
-  const { label, hint, permanent, error, optional, width, readOnly, disabled, leadingIcon, mono, hideLabel, trailing, children } = props
+  const { label, hint, permanent, error, optional, required, width, readOnly, disabled, leadingIcon, mono, hideLabel, trailing, children } = props
   const group = props.group ?? false
   const msgs = useFormMessages(props.locale)
   const autoId = useId()
@@ -60,32 +63,43 @@ export function Field(props: FieldProps): React.ReactElement {
     id,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': describedBy || undefined,
+    ...(required ? { 'aria-required': true } : {}),
     ...(group ? { role: 'group', 'aria-labelledby': labelId } : {}),
     ...(readOnly ? { readOnly: true } : {}),
     ...(disabled ? { disabled: true } : {}),
   } as Record<string, unknown>)
 
+  // The label of a required field carries the mark `*` (the eye sees the star) and, beside it, the word
+  // of the required state for the speech reader alone ("Code, required" while the page shows "Code *").
+  // A field that is not required carries neither (the prop is opt-in, so the other forms keep their markup).
+  const labelContent = (
+    <>
+      {label}
+      {required && (
+        <>
+          {' '}
+          <span className="lf-label__req" aria-hidden="true">*</span>
+          <span className="sr-only">{msgs.required}</span>
+        </>
+      )}
+      {optional && (
+        <>
+          {' '}
+          <span className="lf-label__opt">{msgs.optional}</span>
+        </>
+      )}
+    </>
+  )
+
   return (
     <div className={fieldClasses.join(' ')} data-testid={props['data-testid']}>
       {group ? (
         <span className={hideLabel ? 'lf-label sr-only' : 'lf-label'} id={labelId}>
-          {label}
-          {optional && (
-            <>
-              {' '}
-              <span className="lf-label__opt">{msgs.optional}</span>
-            </>
-          )}
+          {labelContent}
         </span>
       ) : (
         <label className={hideLabel ? 'lf-label sr-only' : 'lf-label'} htmlFor={id}>
-          {label}
-          {optional && (
-            <>
-              {' '}
-              <span className="lf-label__opt">{msgs.optional}</span>
-            </>
-          )}
+          {labelContent}
         </label>
       )}
       {group ? (
@@ -103,10 +117,22 @@ export function Field(props: FieldProps): React.ReactElement {
           {error}
         </span>
       ) : hint || permanent ? (
+        // The permanent note and the hint of the field are two texts: they stand on two lines, so the
+        // reader gets two sentences and not one run-on ("Cannot be changed after saving A department is
+        // required: pick one."). The space between them keeps the description of the control one text.
         <span className="lf-hint" id={hintId}>
-          {permanent ? msgs.permanent : null}
-          {permanent && hint ? ' ' : null}
-          {hint}
+          {permanent ? (
+            <>
+              {msgs.permanent}
+              {hint ? (
+                <>
+                  <br /> {hint}
+                </>
+              ) : null}
+            </>
+          ) : (
+            hint
+          )}
         </span>
       ) : null}
     </div>

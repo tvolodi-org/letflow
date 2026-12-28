@@ -2,8 +2,8 @@
 /** T1–T6 — GH 3607 / REQ-671: the location tree screen. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { fakeServer, queryBodies, rec, renderLocations, writeCalls } from './locationsTestKit'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fakeServer, problem, queryBodies, rec, renderLocations, writeCalls } from './locationsTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -69,10 +69,10 @@ describe('T2 T3 create', () => {
   it('compose mode sends address_pattern and segment and no address key', async () => {
     await openPage()
     fireEvent.click(screen.getByTestId('loc-create'))
-    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'N1' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New' } })
-    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'shelf' } })
+    expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'N1' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New' } })
+    fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'shelf' } })
     fireEvent.change(screen.getByLabelText('Segment'), { target: { value: '7' } })
     fireEvent.click(screen.getByLabelText('Compose the address from the segments'))
     expect(screen.queryByLabelText('Address', { selector: 'input[type=text], input:not([type])' })).not.toBeInTheDocument()
@@ -87,9 +87,9 @@ describe('T2 T3 create', () => {
   it('free mode sends address only when filled; a child sends parent_id', async () => {
     await openPage()
     fireEvent.click(screen.getByTestId('loc-create'))
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'R' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Root' } })
-    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'zone' } })
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'R' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Root' } })
+    fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'zone' } })
     fireEvent.click(screen.getByTestId('loc-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     expect(Object.keys(writeCalls(clientMock)[0].body).sort()).toEqual(['code', 'idempotency_key', 'name', 'node_kind'])
@@ -98,9 +98,9 @@ describe('T2 T3 create', () => {
     selectRow('B')
     fireEvent.click(screen.getByRole('button', { name: 'Add child' }))
     expect((screen.getByLabelText('Parent') as HTMLSelectElement).value).toBe('n-b')
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'B1' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Child' } })
-    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'bin' } })
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'B1' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Child' } })
+    fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'bin' } })
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'B-1' } })
     fireEvent.change(screen.getByLabelText('Location type'), { target: { value: 'ship' } })
     fireEvent.click(screen.getByTestId('loc-save'))
@@ -138,9 +138,9 @@ describe('T5 edit and retire', () => {
     await openPage()
     const before = queryBodies(clientMock, 'location_node').length
     selectRow('A1')
-    expect((screen.getByLabelText('Code') as HTMLInputElement).readOnly).toBe(true)
-    expect(screen.getByLabelText('Code')).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } })
+    expect((screen.getByLabelText(/^Code/) as HTMLInputElement).readOnly).toBe(true)
+    expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Renamed' } })
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: '' } })
     fireEvent.click(screen.getByTestId('loc-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
@@ -168,6 +168,48 @@ describe('T6 kinds', () => {
     fireEvent.click(screen.getByTestId('loc-create'))
     const list = document.getElementById('locations-kinds') as HTMLDataListElement
     expect([...list.options].map((o) => o.value)).toEqual(['bin', 'zone'])
-    expect(screen.getByLabelText('Kind')).toHaveAttribute('list', 'locations-kinds')
+    expect(screen.getByLabelText(/^Kind/)).toHaveAttribute('list', 'locations-kinds')
+  })
+})
+
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields and draws the summary of the long form', async () => {
+    await openPage()
+    fireEvent.click(screen.getByTestId('loc-create'))
+    const form = screen.getByRole('form')
+    // the server refuses a node without a kind, a code and a name
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Kind/)).toHaveAttribute('aria-required', 'true')
+    // the form holds more optional fields than required ones, so no field of it says 'optional'
+    expect(within(form).queryByText('optional')).toBeNull()
+    // the Save is not disabled, and a press on it writes nothing
+    expect(screen.getByTestId('loc-save')).not.toBeDisabled()
+    fireEvent.click(screen.getByTestId('loc-save'))
+    expect(writeCalls(clientMock)).toHaveLength(0)
+    // the summary stands at the top of the form with one entry per wrong field
+    const summary = await screen.findByTestId('form-error-summary')
+    expect(summary).toHaveTextContent('Fix 3 fields to save')
+    expect(within(summary).getByText('Code: enter a value')).toBeInTheDocument()
+    // the focus is on the first wrong field and its error names it
+    const code = within(form).getByLabelText(/^Code/)
+    expect(document.activeElement).toBe(code)
+    const describedBy = code.getAttribute('aria-describedby')
+    expect(document.getElementById(describedBy ?? '')?.textContent).toContain('Code: enter a value')
+  })
+
+  it('a field the server refused carries an error that names the field', async () => {
+    fakeServer(clientMock, DATA, () => {
+      throw problem(422, { reason: 'field_invalid', field: 'node_kind' })
+    })
+    renderLocations('/admin/locations')
+    await screen.findByTitle('A')
+    fireEvent.click(screen.getByTestId('loc-create'))
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'N1' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New' } })
+    fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'shelf' } })
+    fireEvent.click(screen.getByTestId('loc-save'))
+    expect(await screen.findByText(/^Kind: /)).toBeInTheDocument()
   })
 })

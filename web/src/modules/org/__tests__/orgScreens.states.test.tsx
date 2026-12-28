@@ -12,7 +12,7 @@ import { clearAllToasts } from '@/hooks/useToast'
 import LegalEntitiesPage from '../LegalEntitiesPage'
 import SitesPage from '../SitesPage'
 import UnitsPage from '../UnitsPage'
-import { fakeServer, problem, rec, renderOrg, typeSearch, withAtom, withoutAtom } from './orgTestKit'
+import { fakeServer, problem, rec, renderOrg, typeSearch, withAtom, withoutAtom, writeCalls } from './orgTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -81,7 +81,7 @@ describe('S1 states', () => {
     renderOrg('/admin/org/legal-entities')
     fireEvent.click(await screen.findByText('Alpha LLP'))
     fireEvent.click(screen.getByTestId('org-save'))
-    const name = await screen.findByLabelText('Name')
+    const name = await screen.findByLabelText(/^Name/)
     await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'true'))
     expect(name.closest('.lf-field')).toHaveTextContent('A value is not valid.')
     expect(screen.getByRole('alert')).toHaveTextContent('A value is not valid.')
@@ -91,7 +91,7 @@ describe('S1 states', () => {
     fakeServer(clientMock, DATA)
     renderOrg('/admin/org/legal-entities')
     fireEvent.click(await screen.findByText('Alpha LLP'))
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Alpha 2' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Alpha 2' } })
     expect(screen.getByTestId('form-actions-hint')).toHaveTextContent('Unsaved changes')
     fireEvent.click(screen.getByTestId('org-save'))
     expect(await screen.findByTestId('toast-message')).toHaveTextContent('Saved')
@@ -104,7 +104,7 @@ describe('S1 states', () => {
     expect(screen.queryByTestId('org-create')).not.toBeInTheDocument()
     expect(screen.queryByTestId('org-retire')).not.toBeInTheDocument()
     expect(screen.queryByTestId('org-save')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Name')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/^Name/)).toHaveAttribute('readonly')
   })
 
   it('hides the unit actions and the empty-state action without the permission', async () => {
@@ -250,14 +250,14 @@ describe('S1 panel', () => {
     expect(screen.getByTestId('detail-header')).toHaveTextContent('Alpha LLP')
     fireEvent.click(within(tree).getByText('Beta LLP'))
     expect(screen.getByTestId('detail-header')).toHaveTextContent('Beta LLP')
-    expect((screen.getByLabelText('BIN') as HTMLInputElement).value).toBe('210987654321')
+    expect((screen.getByLabelText(/^BIN/) as HTMLInputElement).value).toBe('210987654321')
 
     fireEvent.click(screen.getByRole('button', { name: 'Close panel' }))
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
     expect(screen.getByTestId('org-pick')).toBeInTheDocument()
 
     fireEvent.click(within(tree).getByText('Alpha LLP'))
-    fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Escape' })
+    fireEvent.keyDown(screen.getByLabelText(/^Name/), { key: 'Escape' })
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
   })
 
@@ -282,5 +282,29 @@ describe('S1 panel', () => {
     await waitFor(() => expect(second).toHaveFocus())
     fireEvent.keyDown(second, { key: 'Enter' })
     expect(screen.getByTestId('detail-header')).toHaveTextContent('Beta LLP')
+  })
+})
+
+describe('REQ-961 required fields', () => {
+  it('marks the required fields of the create form and never leaves the Save inert', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/legal-entities')
+    await screen.findByText('Alpha LLP')
+    fireEvent.click(screen.getByTestId('org-create'))
+    const form = screen.getByRole('form')
+    // the server refuses a legal company without a code, a name and a BIN: the three carry the mark
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^BIN/)).toHaveAttribute('aria-required', 'true')
+    // the Save is not disabled on an empty form, and a press on it writes nothing
+    expect(screen.getByTestId('org-save')).not.toBeDisabled()
+    fireEvent.click(screen.getByTestId('org-save'))
+    expect(writeCalls(clientMock)).toHaveLength(0)
+    // the error of the first wrong field names it
+    const code = within(form).getByLabelText(/^Code/)
+    const describedBy = code.getAttribute('aria-describedby')
+    expect(document.getElementById(describedBy ?? '')?.textContent).toContain('Code: enter a value')
+    // the form declares seven fields, so the summary of the long form stands at its top
+    expect(await screen.findByTestId('form-error-summary')).toHaveTextContent('Fix 3 fields to save')
   })
 })

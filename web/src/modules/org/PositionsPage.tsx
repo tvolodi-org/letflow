@@ -1,7 +1,7 @@
 /** PositionsPage — GH 3608 / REQ-670, style S2. Positions of the departments: the list (optionally of one unit) on the
  *  left, the record in the detail panel on the right (create, edit the name, retire). Code and unit are fixed after
  *  creation. Styling only: the writes and their rules are unchanged. */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Archive } from 'lucide-react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -25,6 +25,7 @@ import {
   labelOf,
   pickerEmptyState,
   pickerMissingHint,
+  useOrgRequired,
   useOrgRows,
 } from './OrgListShell'
 import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
@@ -265,6 +266,26 @@ function PositionForm(props: {
   const initial = valuesOf(props.record, props.presetUnit)
   const [form, setForm] = useState(initial)
   const isNew = props.record === null
+  const formRef = useRef<HTMLFormElement>(null)
+  // REQ-961: the fields the form declares and the rule of the required ones. The server refuses a
+  // position without a code, a name and a department (lib/letflow/modules/org/people.ex::create_position).
+  const rule = useOrgRequired(
+    [
+      { name: 'code', label: t('org.common.code'), required: true },
+      { name: 'name', label: t('org.common.name'), required: true },
+      { name: 'org_unit_id', label: t('org.positions.unit'), required: true },
+    ],
+    { code: form.code, name: form.name, org_unit_id: form.org_unit_id },
+    formRef,
+  )
+
+  // The Save is never inert (REQ-961): a press on a form whose required field holds no value writes
+  // nothing and moves the focus to the first wrong field.
+  function submit() {
+    if (!rule.check()) return
+    props.onSubmit(form)
+  }
+
   // REQ-959: a position needs a department. While it is missing the Save is blocked, and the field
   // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
   // The department the form holds is one the picker can offer: the filter may name a retired unit, and a
@@ -300,6 +321,8 @@ function PositionForm(props: {
       error={<OrgErrorAlert error={props.writeError} create={isNew} />}
       readOnly={props.readOnly}
       saveDisabled={missingUnit}
+      rule={rule}
+      formRef={formRef}
       dirty={
         form.code !== initial.code ||
         form.name !== initial.name ||
@@ -307,7 +330,7 @@ function PositionForm(props: {
         Object.keys(changedExtras(form, initial)).length > 0
       }
       saving={props.saving}
-      onSubmit={() => props.onSubmit(form)}
+      onSubmit={submit}
       onCancel={props.onCancel}
     >
       <FormSection>
@@ -320,6 +343,7 @@ function PositionForm(props: {
             mono
             width="s"
             permanent
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'code')}
             onChange={(v) => setForm({ ...form, code: v })}
           />
@@ -329,6 +353,7 @@ function PositionForm(props: {
             value={form.name}
             readOnly={props.readOnly}
             width="m"
+            rule={rule}
             invalid={fieldMarked(props.writeError, 'name')}
             onChange={(v) => setForm({ ...form, name: v })}
           />
@@ -378,6 +403,7 @@ function PositionForm(props: {
               permanent
               disabled={props.readOnly}
               width="m"
+              rule={rule}
               invalid={fieldMarked(props.writeError, 'org_unit_id')}
               hint={unitHint}
               emptyState={unitEmpty}
@@ -391,6 +417,7 @@ function PositionForm(props: {
               readOnly
               permanent
               width="m"
+              rule={rule}
               onChange={() => undefined}
             />
           )}

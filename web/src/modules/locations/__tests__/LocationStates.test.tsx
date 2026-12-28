@@ -76,14 +76,14 @@ describe('S4 detail panel', () => {
     expect(screen.getByTestId('loc-pick-hint')).toBeInTheDocument()
     select('A')
     expect(screen.getByRole('heading', { level: 2, name: 'Loc A' })).toBeInTheDocument()
-    expect((screen.getByLabelText('Code') as HTMLInputElement).value).toBe('A')
+    expect((screen.getByLabelText(/^Code/) as HTMLInputElement).value).toBe('A')
     select('B')
     expect(screen.getByRole('heading', { level: 2, name: 'Loc B' })).toBeInTheDocument()
     expect((screen.getByLabelText('Location type') as HTMLSelectElement).value).toBe('pick')
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.getByTestId('loc-pick-hint')).toBeInTheDocument()
     select('A')
-    fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Escape' })
+    fireEvent.keyDown(screen.getByLabelText(/^Name/), { key: 'Escape' })
     expect(screen.getByTestId('loc-pick-hint')).toBeInTheDocument()
   })
 
@@ -132,7 +132,7 @@ describe('S6 success toast and busy state', () => {
     await screen.findByTitle('A')
     select('A')
     expect(screen.getByTestId('form-actions-hint')).toHaveTextContent(/no unsaved|saved/i)
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Other' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Other' } })
     expect(screen.getByTestId('form-actions-hint')).toHaveTextContent(/unsaved/i)
   })
 })
@@ -231,5 +231,22 @@ describe('S10 links page states', () => {
     clientMock.post.mockRejectedValue(problem(500, {}))
     renderLocations('/admin/locations/links')
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+})
+
+describe('REQ-961 required fields', () => {
+  it('marks the three required fields of the location form and leaves the optional ones unmarked', async () => {
+    fakeServer(clientMock, DATA)
+    renderLocations('/admin/locations')
+    await screen.findByTitle('A')
+    select('A')
+    const form = await screen.findByRole('form')
+    // the server refuses a location without a kind, a code and a name: the three carry the mark
+    expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Kind/)).toHaveAttribute('aria-required', 'true')
+    // the form holds more optional fields than required ones, so no field says 'optional'
+    expect(within(form).getByLabelText(/^Segment/)).not.toHaveAttribute('aria-required')
+    expect(within(form).queryByText('optional')).toBeNull()
   })
 })

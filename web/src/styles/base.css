@@ -712,6 +712,24 @@ samp {
 /* The line and the Word save at a print button after `pdf_own_template` (T-5368). */
 .lf-word-only { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-2); }
 
+/* REQ-961 (design rule 23): the mark of a required field and the summary of a long form. The mark takes
+   the tokens of the mark of the optional field (web/src/styles/components.css: .lf-label__opt) — the eye
+   reads it as a note, not as an alarm. The summary sits at the top of a form of more than five fields:
+   the list of the wrong fields, each entry a link to its own field. The generated components.css is not
+   edited; the rules of the app live here. */
+.lf-label__req { font-weight: 400; color: var(--ink-faint); }
+
+/* REQ-961: the note of a narrow field stays in the column of its field. The generated stylesheet gives the
+   hint and the error of a narrow field the width of their text (max-content), so the note of the Code field
+   ran under the error of the field next to it (the gui review of 27 Dec 2026 saw the two texts on top of
+   each other on the create form of a legal company). The text of the note wraps in its column instead. */
+.lf-field--s .lf-hint, .lf-field--s .lf-error { width: auto; max-width: 100%; }
+
+.lf-form-summary { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--danger); border-radius: var(--radius-sm); background: var(--paper-raised); }
+.lf-form-summary__title { font: var(--type-label); color: var(--danger); }
+.lf-form-summary__list { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-4); }
+.lf-form-summary__item a { color: var(--danger); }
+
 /* REQ-949 (BP-STOCK-46): the damaged quantity of every line of the inspection form. The lines table of the
    platform shrinks the controls of a row (the small control height, 32 px), but the damaged quantity is a
    control a person writes in: it keeps the height of the control of the product (40 px at the desktop width,
