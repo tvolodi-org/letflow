@@ -232,6 +232,8 @@ defmodule Letflow.Modules.Assets.DocumentsRouterTest do
       {:delete, "/documents/#{id}", nil},
       {:post, "/documents/#{id}/issue", nil},
       {:post, "/documents/#{id}/reverse", %{"reason_code" => "wrong_document"}},
+      {:post, "/documents/#{id}/post", nil},
+      {:post, "/documents/#{id}/cancel", nil},
       {:get, "/documents", nil},
       {:get, "/documents/#{id}", nil}
     ]
