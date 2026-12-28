@@ -780,7 +780,7 @@ the code that holds it; paths are cited without line numbers.
    record id; the balances export (`GET /api/v1/modules/assets/balances?format=xlsx`) holds one page of the rows the
    caller reads, and the `next_cursor` row of its `report` sheet continues (GH #3898, REQ-763,
    `lib/letflow/modules/assets/xlsx_export.ex`).
-11. **A change of kind posts two entries and creates the cards (C15 parts 2 and 3A, REQ-759, REQ-760).** The document `kind_change` (number `AKC` +
+11. **A change of kind posts two entries and creates the cards, and is reversed as one pair (C15 parts 2, 3A and 3B, REQ-759, REQ-760).** The document `kind_change` (number `AKC` +
    `-<year>-<n>`) is drafted and issued on the `/documents` routes; at issue it checks the item, unit, lot,
    tracking, both locations, the asset org unit, the links, the employees, the quantity and the inventory number
    (`lib/letflow/modules/assets/documents/kind_change_checks.ex`). Issue starts the process definition
@@ -794,8 +794,11 @@ the code that holds it; paths are cited without line numbers.
    and the `ledger.posted` audit entries carry the actor) and the `Cards` rules beyond field validation are not run
    (the org unit is checked at issue); `asset_card_id` of a line is derived on read from the asset entry; the stored
    field stays empty; `posting_check` needs `StockRead` (else `null`) and detects a forged `posting` variable as
-   `mismatch`. `POST /documents/:id/reverse` of a posted change of kind answers 409 `posting_inconsistent` (the pair
-   reversal is part 3B). `POST /documents/:id/post` (`AssetsPost`) restarts the posting of an issued document whose start was lost (409 `posting_pending`, `document_posted`, `document_cancelled`, `document_not_issued`) and `POST /documents/:id/cancel` (`AssetsReverse`, never grantable) cancels a reversed document or an issued one with no posting (409 `document_posted`, `posting_pending`); neither writes a ledger row. A change of kind issued on QA under assets 0.8.0 has no
+   `mismatch`. `POST /documents/:id/reverse` of a posted change of kind (`AssetsReverse`) starts
+   `assets_kind_change_reversal` (modules `assets` 0.36.0 and `stock` 0.35.0); completing its task runs both
+   `reverse_document` handlers in ONE transaction: both entries are reversed, both marks become `reversed` and the
+   created cards are retired (`active` false). It needs `AssetsReverse` and `StockReverse`. A reversal of one of the two
+   entries alone is `posting_is_paired`. `POST /documents/:id/post` (`AssetsPost`) restarts the posting of an issued document whose start was lost (409 `posting_pending`, `document_posted`, `document_cancelled`, `document_not_issued`) and `POST /documents/:id/cancel` (`AssetsReverse`, never grantable) cancels a reversed document or an issued one with no posting (409 `document_posted`, `posting_pending`); neither writes a ledger row. A change of kind issued on QA under assets 0.8.0 has no
    instance and the next issue answers 409 `definition_not_active` until the module is reinstalled: redraft it.
    Module `assets` needs `catalog_items` and `stock` installed. Two issued documents with the same inventory
    number are not told apart until the card is created (the unique constraint settles it).

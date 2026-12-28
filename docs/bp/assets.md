@@ -358,9 +358,11 @@ A posted asset document is reversed by the tenant administrator (AssetsReverse i
    Result: the reversal instance starts
 2. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_reversal/reverse`, `assets.reverse_document`
    Result: the document reads reversed; the placement is removed from the register
-3. **TENANT_ADMIN**: call `POST /api/v1/modules/assets/documents/:id/post`
+3. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_kind_change_reversal/reverse`, `assets.reverse_document`
+   Result: for a posted change of kind (needs AssetsReverse and StockReverse): in one transaction both the asset and the stock entry are reversed, both marks read reversed and the created cards are retired (active false)
+4. **TENANT_ADMIN**: call `POST /api/v1/modules/assets/documents/:id/post`
    Result: retry of a lost posting start (REQ-752 criterion 4): an issued document with no posting instance gets one; 409 posting_pending, document_posted or document_cancelled otherwise; no ledger row is written
-4. **TENANT_ADMIN**: call `POST /api/v1/modules/assets/documents/:id/cancel`
+5. **TENANT_ADMIN**: call `POST /api/v1/modules/assets/documents/:id/cancel`
    Result: a reversed document, or an issued one with no posting and no pending task, reads cancelled (AssetsReverse, never grantable); 409 document_posted for a posted one that is not reversed; no ledger row is written
 
 **Refusals.**

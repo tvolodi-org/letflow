@@ -42,8 +42,11 @@ defmodule Letflow.Modules.Assets do
   process definition `assets_kind_change`; completing its task runs two write handlers in ONE transaction:
   `post_kind_change` (this module: the mark, one `assets_card` per line, the asset entry with cause `kind_change_in`)
   and `post_kind_change_out` (module `stock`: the mark and the stock entry with cause `kind_change_out`), both with the
-  same `correlation_id`. The card ids are derived by the platform (`HandlerWrites.next_record_id/1`). The reversal of the
-  pair is part 3B.
+  same `correlation_id`. The card ids are derived by the platform (`HandlerWrites.next_record_id/1`). 
+  **The pair reversal** (C15 part 3B, version 0.36.0, REQ-760): `POST /documents/:id/reverse` of a posted change of kind
+  starts `assets_kind_change_reversal`; completing its task runs `reverse_document` of this module and then of module
+  `stock` in ONE transaction: both entries are reversed, both marks become `reversed` and the cards the posting created
+  are retired (`active` false, not deleted). A reversal of one of the two entries alone is `posting_is_paired`.
 
   **Asset opening document** (G5 part 1, version 0.10.0, GH #4037, decision 0083, proposed): a sixth document kind
   `opening` (existing cards enter the register at their posting time) on the same `/documents` routes, with record

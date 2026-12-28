@@ -31,11 +31,15 @@ defmodule Letflow.Modules.Assets.KindsRegistrationTest do
       assert m.scope_declarations[type] == {:column, "org_unit_id"}
     end
 
-    # G2 (T-1489): the post and reverse handlers also update the card's org unit, and only that field
-    for name <- ["post_document", "reverse_document"] do
+    # G2 (T-1489): the post and reverse handlers also update the card's org unit; REQ-760 part B: the
+    # reverse handler also retires (active false) the cards of a reversed change of kind
+    for {name, fields} <- [
+          {"post_document", ["org_unit_id"]},
+          {"reverse_document", ["org_unit_id", "active"]}
+        ] do
       handler = Enum.find(m.write_handlers, &(&1.name == name))
       assert handler.targets == ["assets_posting_mark", "assets_card"]
-      assert handler.updates == %{"assets_card" => ["org_unit_id"]}
+      assert handler.updates == %{"assets_card" => fields}
     end
   end
 
