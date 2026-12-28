@@ -936,6 +936,10 @@
             "type": "string"
           },
           {
+            "name": "materially_liable",
+            "type": "boolean"
+          },
+          {
             "name": "unit_id",
             "type": "string"
           },
@@ -989,7 +993,7 @@
       },
       "display_name": "HR Contract Register",
       "entity_definition_id": "c4529878-d08d-1ffe-e85b-40e1e97d8284",
-      "logical_shape_version": "16ed84ea3555383c771fd3eecbacbb0ae96f8dfbf12a25a4eb4c1ac9a1ae0fd8",
+      "logical_shape_version": "3cf51ba3e992bcd8f94e3da38f084a7f4b0e3e8f489f9134681fdae1fa54f6f4",
       "name": "hr_contract_register"
     },
     {
@@ -1310,5 +1314,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.15.0"
+  "version": "0.16.0"
 }
