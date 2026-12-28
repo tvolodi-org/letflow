@@ -413,6 +413,100 @@
       "version": "1.0.0"
     },
     {
+      "definition_id": "00501000-0000-0040-0087-000000003901",
+      "graph": {
+        "edges": [
+          {
+            "id": "e1",
+            "source": "start",
+            "target": "reverse"
+          },
+          {
+            "id": "e2",
+            "source": "reverse",
+            "target": "end"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "node_type": "START"
+          },
+          {
+            "attributes": {
+              "approval_route": true,
+              "module_writes": [
+                {
+                  "args": {
+                    "document_id": {
+                      "var": "document_id"
+                    },
+                    "document_type": {
+                      "var": "document_type"
+                    },
+                    "mark": {
+                      "var": "mark"
+                    },
+                    "org_unit_id": {
+                      "var": "org_unit_id"
+                    },
+                    "posting": {
+                      "var": "posting"
+                    },
+                    "reason_code": {
+                      "var": "reason_code"
+                    },
+                    "version_no": {
+                      "var": "version_no"
+                    }
+                  },
+                  "handler": "reverse_document",
+                  "module": "assets"
+                },
+                {
+                  "args": {
+                    "document_id": {
+                      "var": "document_id"
+                    },
+                    "document_type": {
+                      "var": "document_type"
+                    },
+                    "mark": {
+                      "var": "mark"
+                    },
+                    "org_unit_id": {
+                      "var": "org_unit_id"
+                    },
+                    "posting": {
+                      "var": "stock_posting"
+                    },
+                    "reason_code": {
+                      "var": "reason_code"
+                    },
+                    "version_no": {
+                      "var": "version_no"
+                    }
+                  },
+                  "handler": "reverse_document",
+                  "module": "stock"
+                }
+              ],
+              "required_permission": "AssetsApprove",
+              "role": "TENANT_ADMIN"
+            },
+            "id": "reverse",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "id": "end",
+            "node_type": "END"
+          }
+        ]
+      },
+      "process_key": "assets_kind_change_reversal",
+      "version": "1.0.0"
+    },
+    {
       "definition_id": "00501000-0000-0040-0085-000000004037",
       "graph": {
         "edges": [

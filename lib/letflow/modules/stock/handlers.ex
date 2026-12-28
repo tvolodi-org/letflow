@@ -52,7 +52,8 @@ defmodule Letflow.Modules.Stock.Handlers do
   their resolved arguments with the variables the instance was STARTED with
   (`HandlerWrites.read_instance_start/1`, the `INSTANCE_STARTED` event of `ctx.instance_id`): the
   document id, type, version, org unit, the mark, the `reason_code` of a reversal and the whole `posting`
-  (for `post_kind_change_out` the start variable `stock_posting`) must be equal. The instance variables
+  (for `post_kind_change_out`, and for `reverse_document` in an instance started with a
+  `stock_posting`, i.e. the pair reversal of a change of kind, the start variable `stock_posting`) must be equal. The instance variables
   merge the completer's output, so this is the check that the document and the posting are the ones this
   instance was made for: one document cannot be posted from another document's task, a four-eyes pair of
   one instance cannot be bypassed with the values of another, and the quantities of a count, the
@@ -189,7 +190,7 @@ defmodule Letflow.Modules.Stock.Handlers do
       do: {:error, :invalid_arguments}
 
   def reverse_document(multi, ctx, args),
-    do: run(multi, ctx, args, "reversed", ["reason_code"], false)
+    do: run(multi, ctx, args, "reversed", ["reason_code"], false, :reversal)
 
   @spec prepare_writeoff(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) ::
           {:ok, Ecto.Multi.t(), map()} | {:error, :invalid_arguments | :not_permitted}
@@ -319,7 +320,8 @@ defmodule Letflow.Modules.Stock.Handlers do
   end
 
   # `posting_var`: the instance variable the `posting` argument is read from at the start request
-  # (`stock_posting` for the stock leg of a change of kind, `posting` for every other line).
+  # (`stock_posting` for the stock leg of a change of kind, `posting` for every other line;
+  # `:reversal`: whichever of the two the instance was started with, `stock_posting` first).
   defp run(multi, ctx, args, mark, extra_keys, binding?, posting_var \\ "posting")
 
   defp run(multi, ctx, args, mark, extra_keys, binding?, posting_var) when is_map(args) do
@@ -456,7 +458,7 @@ defmodule Letflow.Modules.Stock.Handlers do
 
         same? =
           Enum.all?(keys, fn key -> same_value?(Map.get(start, key), Map.get(args, key)) end) and
-            same_value?(Map.get(start, posting_var), Map.get(args, "posting"))
+            same_value?(Map.get(start, start_key(start, posting_var)), Map.get(args, "posting"))
 
         if same?, do: :ok, else: {:error, :invalid_arguments}
 
@@ -470,6 +472,11 @@ defmodule Letflow.Modules.Stock.Handlers do
         {:error, :invalid_arguments}
     end
   end
+
+  # The start variables are module-built (the public start is refused), so a completer cannot choose.
+  defp start_key(%{"stock_posting" => _}, :reversal), do: "stock_posting"
+  defp start_key(_start, :reversal), do: "posting"
+  defp start_key(_start, key), do: key
 
   defp same_value?(nil, _arg), do: false
   defp same_value?(expected, arg), do: expected == arg

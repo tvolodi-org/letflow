@@ -28,7 +28,7 @@ defmodule Letflow.Modules.Assets.Documents.Kinds do
   """
 
   # The body keys of a change of kind line (REQ-759). `asset_card_id` is a stored, server-set field
-  # (derived on read from the asset entry until REQ-760 part B stores it): it is rendered but never accepted.
+  # (derived on read from the asset entry until a later part stores it): it is rendered but never accepted.
   @kind_change_line_keys ~w(catalog_item_id catalog_uom_id catalog_lot_id quantity stock_location_id stock_responsible_id target_kind asset_org_unit_id asset_location_id material_responsible_id actual_user_id inventory_number asset_name)
 
   # REQ-777 / GH #3996: the commission of the act of write-off (form DA-3) on the write-off

@@ -50,9 +50,11 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
 
     for h <- Enum.take(handlers, 2) do
       assert h.posts_ledger == "assets"
-      # G2 (T-1489): the card is also a target, updated on its org unit field only
+      # G2 (T-1489): the card is also a target, updated on its org unit field; REQ-760 part B: the
+      # reverse handler also retires the cards of a reversed change of kind (`active`)
       assert h.targets == ["assets_posting_mark", "assets_card"]
-      assert h.updates == %{"assets_card" => ["org_unit_id"]}
+      extra = if h.name == "reverse_document", do: ["active"], else: []
+      assert h.updates == %{"assets_card" => ["org_unit_id"] ++ extra}
       assert {Letflow.Modules.Assets.Handlers, fun} = h.function
       assert fun == String.to_existing_atom(h.name)
     end
@@ -147,6 +149,7 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
              "assets_handover",
              "assets_writeoff",
              "assets_kind_change",
+             "assets_kind_change_reversal",
              "assets_opening",
              "assets_acquire"
            ]

@@ -31,11 +31,15 @@ defmodule Letflow.Modules.Assets.KindsRegistrationTest do
       assert m.scope_declarations[type] == {:column, "org_unit_id"}
     end
 
-    # G2 (T-1489): the post and reverse handlers also update the card's org unit, and only that field
-    for name <- ["post_document", "reverse_document"] do
+    # G2 (T-1489): the post and reverse handlers also update the card's org unit; REQ-760 part B: the
+    # reverse handler also retires (active false) the cards of a reversed change of kind
+    for {name, fields} <- [
+          {"post_document", ["org_unit_id"]},
+          {"reverse_document", ["org_unit_id", "active"]}
+        ] do
       handler = Enum.find(m.write_handlers, &(&1.name == name))
       assert handler.targets == ["assets_posting_mark", "assets_card"]
-      assert handler.updates == %{"assets_card" => ["org_unit_id"]}
+      assert handler.updates == %{"assets_card" => fields}
     end
   end
 
@@ -100,9 +104,9 @@ defmodule Letflow.Modules.Assets.KindsRegistrationTest do
   test "R5 the commission of the write off (REQ-777): one member type, three optional header fields" do
     m = Assets.manifest()
 
-    # the version moves one minor step above the value on origin/main (0.34.0 there)
-    assert m.version == "0.35.0"
-    assert Version.compare(m.version, "0.34.0") == :gt
+    # the version moves one minor step above the value on origin/main (0.35.0 there)
+    assert m.version == "0.36.0"
+    assert Version.compare(m.version, "0.35.0") == :gt
 
     # the member type is managed and scoped by the org unit like the header
     assert "assets_writeoff_commission_member" in m.manages_entity_types

@@ -69,7 +69,7 @@ defmodule Letflow.Modules.Assets.AssetsApproveTasksTest do
 
   test "AA-1 every real assets post, reverse and approve node names AssetsApprove" do
     defs = definitions()
-    assert length(defs) == 7
+    assert length(defs) == 8
 
     for definition <- defs do
       node = approver_node(definition)
