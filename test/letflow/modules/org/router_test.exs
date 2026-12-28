@@ -185,6 +185,48 @@ defmodule Letflow.Modules.Org.RouterTest do
     end
   end
 
+  describe "names of a position and the material liability mark (T-5367)" do
+    test "create and update write them; an empty name clears; bad values are refused", ctx do
+      unit = unit!(ctx)["record_id"]
+
+      pos =
+        post!(ctx, "/positions", %{
+          "code" => "PNAMES",
+          "name" => "Engineer",
+          "org_unit_id" => unit,
+          "name_kk" => "Инженер",
+          "name_ru" => "",
+          "materially_liable" => true
+        })
+
+      id = pos["record_id"]
+      rec = lookup!(ctx, id)
+      assert rec["name_kk"] == "Инженер"
+      assert rec["materially_liable"] == true
+      refute Map.has_key?(rec, "name_ru")
+
+      patch!(ctx, "/positions/#{id}", %{"name_kk" => "", "materially_liable" => false})
+      rec = lookup!(ctx, id)
+      assert rec["name_kk"] in [nil, ""]
+      assert rec["materially_liable"] == false
+
+      for {field, value} <- [
+            {"name_kk", String.duplicate("б", 201)},
+            {"name_ru", 7},
+            {"materially_liable", "yes"}
+          ] do
+        conn =
+          call(:patch, "/positions/#{id}", ctx.admin, %{
+            field => value,
+            "idempotency_key" => key()
+          })
+
+        assert conn.status == 422, "#{field}: #{conn.status} #{conn.resp_body}"
+        assert conn.resp_body =~ field
+      end
+    end
+  end
+
   describe "routes R1..R17" do
     test "R1-R3 legal entity create, update, retire", ctx do
       le = le!(ctx)

@@ -169,7 +169,7 @@ describe('W1 writes', () => {
 
     fireEvent.click(screen.getByTestId('org-create'))
     fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'P9' } })
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Nine' } })
+    fireEvent.change(screen.getByLabelText(/^Name(?! in)/i), { target: { value: 'Nine' } })
     fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'u-2' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
@@ -183,7 +183,7 @@ describe('W1 writes', () => {
     expect(screen.getByLabelText(/^Code/)).toHaveAttribute('readonly')
     expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
     expect(screen.getByLabelText(/^Department/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Renamed' } })
+    fireEvent.change(screen.getByLabelText(/^Name(?! in)/i), { target: { value: 'Renamed' } })
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
     const edit = writeCalls(clientMock)[1]
@@ -196,6 +196,44 @@ describe('W1 writes', () => {
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(3))
     expect(writeCalls(clientMock)[2].path).toBe('/api/v1/modules/org/positions/p-2/retire')
     expect(Object.keys(writeCalls(clientMock)[2].body)).toEqual(['idempotency_key'])
+  })
+})
+
+describe('names per language and material liability (T-5367)', () => {
+  it('sends the new fields only when set, and clears a name with an empty value', async () => {
+    const marked = rec('p-1', 'org_position', {
+      code: 'P1',
+      name: 'Pos P1',
+      name_kk: 'Кассир',
+      materially_liable: true,
+      org_unit_id: 'u-1',
+      active: true,
+    })
+    fakeServer(clientMock, { ...DATA, org_position: [marked] })
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Pos P1')
+
+    pick('Pos P1')
+    expect(screen.getByLabelText('Name in Kazakh')).toHaveValue('Кассир')
+    expect(screen.getByLabelText('Materially liable')).toBeChecked()
+    fireEvent.change(screen.getByLabelText('Name in Kazakh'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Name in Russian'), { target: { value: 'Кассир' } })
+    fireEvent.click(screen.getByLabelText('Materially liable'))
+    fireEvent.click(screen.getByTestId('org-save'))
+    await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
+    expect(writeCalls(clientMock)[0].body).toMatchObject({ name_kk: '', name_ru: 'Кассир', materially_liable: false })
+
+    fireEvent.click(screen.getByTestId('org-create'))
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'P9' } })
+    fireEvent.change(screen.getByLabelText(/^Name(?! in)/i), { target: { value: 'Nine' } })
+    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'u-2' } })
+    fireEvent.click(screen.getByLabelText('Materially liable'))
+    fireEvent.click(screen.getByTestId('org-save'))
+    await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
+    const create = writeCalls(clientMock)[1].body
+    expect(create['materially_liable']).toBe(true)
+    expect(create).not.toHaveProperty('name_kk')
+    expect(create).not.toHaveProperty('name_ru')
   })
 })
 
@@ -221,7 +259,7 @@ describe('E1 E3 refusals', () => {
     await screen.findByText('Pos P1')
     fireEvent.click(screen.getByTestId('org-create'))
     fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'P1' } })
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Dup' } })
+    fireEvent.change(screen.getByLabelText(/^Name(?! in)/i), { target: { value: 'Dup' } })
     fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'u-1' } })
     fireEvent.click(screen.getByTestId('org-save'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Fields: code')
@@ -246,7 +284,7 @@ describe('REQ-961 required fields', () => {
     const form = screen.getByRole('form')
     // the server refuses a position without a code, a name and a department
     expect(within(form).getByLabelText(/^Code/)).toHaveAttribute('aria-required', 'true')
-    expect(within(form).getByLabelText(/^Name/)).toHaveAttribute('aria-required', 'true')
+    expect(within(form).getByLabelText(/^Name(?! in)/i)).toHaveAttribute('aria-required', 'true')
     expect(within(form).getByLabelText(/^Department/)).toHaveAttribute('aria-required', 'true')
     // the form holds three required fields and no optional one, so no field says it
     expect(within(form).queryByText('optional')).toBeNull()

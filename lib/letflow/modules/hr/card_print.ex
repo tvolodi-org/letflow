@@ -94,7 +94,9 @@ defmodule Letflow.Modules.Hr.CardPrint do
       full_name: 1,
       name_of: 3,
       no_pay_clause?: 1,
-      position_of: 2,
+      material_liability: 3,
+      position_name: 3,
+      position_of: 3,
       salary_text: 1,
       salary_words: 2,
       text: 1,
@@ -121,7 +123,6 @@ defmodule Letflow.Modules.Hr.CardPrint do
   @contract_register "hr_contract_register"
   @employee "org_employee"
   @unit "org_unit"
-  @position "org_position"
   @company "org_legal_entity"
   @forms ~w(hr_app_dismissal hr_app_hire hr_app_leave hr_contract hr_notice_dismissal
             hr_pers_sheet hr_tax_ded)
@@ -178,10 +179,10 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   defp card_data(form, prefix, card, lang, words) do
     case form do
-      "hr_app_hire" -> {:ok, form, application(prefix, card, words)}
+      "hr_app_hire" -> {:ok, form, application(prefix, card, lang, words)}
       "hr_app_leave" -> {:ok, form, leave_application(prefix, card, lang, words)}
-      "hr_app_dismissal" -> {:ok, form, dismissal_application(prefix, card, words)}
-      "hr_notice_dismissal" -> {:ok, form, dismissal_notice(prefix, card, words)}
+      "hr_app_dismissal" -> {:ok, form, dismissal_application(prefix, card, lang, words)}
+      "hr_notice_dismissal" -> {:ok, form, dismissal_notice(prefix, card, lang, words)}
       "hr_tax_ded" -> {:ok, form, statement(prefix, card, lang, words)}
       "hr_contract" -> {:ok, form, contract(prefix, card, lang)}
       "hr_pers_sheet" -> {:ok, form, personal_sheet(prefix, card, lang, words)}
@@ -191,7 +192,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   # --- the hiring application -------------------------------------------------------------------
 
-  defp application(prefix, card, words) do
+  defp application(prefix, card, lang, words) do
     application = application_of(prefix, card["record_id"])
     company = company(prefix, card)
     signer = signer(prefix, company, application["application_date"])
@@ -200,7 +201,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "org_name" => text(company["name"]),
       "director" => text(signer["name"]),
       "employee" => full_name(card),
-      "position" => name_of(prefix, application["wished_position_id"], @position),
+      "position" => position_name(prefix, application["wished_position_id"], lang),
       "unit" => name_of(prefix, application["wished_unit_id"], @unit),
       "start_date" => date_words(application["wished_start_date"], words),
       "application_date" => date_words(application["application_date"], words),
@@ -225,7 +226,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "org_name" => text(company["name"]),
       "director" => text(signer["name"]),
       "employee" => full_name(card),
-      "position" => position_of(prefix, card),
+      "position" => position_of(prefix, card, lang),
       "unit" => unit_of(prefix, card),
       "leave_type" => type_name(application["leave_type"], lang),
       "date_from" => date_words(application["date_from"], words),
@@ -275,17 +276,17 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   # --- the basis documents of a dismissal (T-4453, H4-3) ----------------------------------------
 
-  defp dismissal_application(prefix, card, words) do
+  defp dismissal_application(prefix, card, lang, words) do
     document = dismissal_document(prefix, card, "application")
 
-    Map.merge(dismissal_common(prefix, card, document), %{
+    Map.merge(dismissal_common(prefix, card, document, lang), %{
       "director" => text(signer_of(prefix, card, document)["name"]),
       "applicant" => full_name(card),
       "application_date" => date_words(document["document_date"], words)
     })
   end
 
-  defp dismissal_notice(prefix, card, words) do
+  defp dismissal_notice(prefix, card, lang, words) do
     document = dismissal_document(prefix, card, "notice")
     signer = signer_of(prefix, card, document)
 
@@ -295,7 +296,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       |> Enum.with_index(1)
       |> Enum.map(fn {line, no} -> %{"no" => Integer.to_string(no), "ground" => text(line)} end)
 
-    Map.merge(dismissal_common(prefix, card, document), %{
+    Map.merge(dismissal_common(prefix, card, document, lang), %{
       "number" => notice_number(prefix, document),
       "notice_date" => date_words(document["document_date"], words),
       "postal_address" => text(document["postal_address"]),
@@ -310,13 +311,13 @@ defmodule Letflow.Modules.Hr.CardPrint do
     })
   end
 
-  defp dismissal_common(prefix, card, document) do
+  defp dismissal_common(prefix, card, document, lang) do
     company = company(prefix, card)
 
     position =
       if document["position_id"],
-        do: name_of(prefix, document["position_id"], @position),
-        else: position_of(prefix, card)
+        do: position_name(prefix, document["position_id"], lang),
+        else: position_of(prefix, card, lang)
 
     unit =
       if document["unit_id"],
@@ -407,7 +408,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
     terms = row || %{}
     company = company(prefix, card)
     signer = signer(prefix, company, terms["contract_date"])
-    position = name_of(prefix, terms["position_id"], @position)
+    position = position_name(prefix, terms["position_id"], lang)
     term = contract_term(terms, lang)
 
     %{
@@ -422,6 +423,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "employee" => full_name(card),
       "employee_position" => position,
       "position" => position,
+      # The owner's sentence, only for a contract posted with the mark of its position (T-5367).
+      "material_liability" => material_liability(terms["materially_liable"], position, lang),
       "unit" => name_of(prefix, terms["unit_id"], @unit),
       "iin" => text(card["iin"]),
       "id_doc_kind" => dictionary_name(prefix, "legal_document_types", card["id_doc_kind"], lang),
@@ -605,7 +608,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "education" => dictionary_name(prefix, "education_levels", card["education"], lang),
       "pensioner" => flag(card["pensioner"], lang),
       "disability" => flag(card["disability"], lang),
-      "position" => name_of(prefix, employee["position_id"], @position),
+      "position" => position_name(prefix, employee["position_id"], lang),
       "unit" => name_of(prefix, employee["org_unit_id"], @unit),
       "status" => status_word(card, lang)
     }

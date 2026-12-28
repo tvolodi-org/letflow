@@ -118,7 +118,7 @@ defmodule Letflow.Modules.Org.PackDriftTest do
 
     assert idx.("org_unit") < idx.("org_position")
     assert idx.("org_position") < idx.("org_employee")
-    assert pack()["version"] == "0.4.0"
+    assert pack()["version"] == "0.5.0"
   end
 
   test "P-04: every logical_shape_version is the digest of the source's logical shape" do
