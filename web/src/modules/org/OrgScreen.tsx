@@ -8,7 +8,7 @@
  *  REQ-959 (design rule 25): the empty list is the shared EmptyState with a kind, drawn in the LIST pane
  *  (see OrgEmptyList), and the empty right pane ("Nothing selected") is drawn only when the list holds a
  *  record: a list that is empty reads one state, not two. */
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { Plus, X } from 'lucide-react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -20,7 +20,10 @@ import { DetailHeader } from '@/components/ui/DetailHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { FetchError } from '@/components/ui/FetchError'
 import { Field } from '@/components/ui/Field'
+import { FormErrorSummary } from '@/components/ui/FormErrorSummary'
 import { FormActions } from '@/components/ui/FormSection'
+import { fieldErrorText, type FormRequired } from '@/components/ui/formRequired'
+import { useFormMessages, useSummaryTitle } from '@/components/ui/formMessages'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -349,7 +352,12 @@ export function OrgTree(props: {
 }
 
 /** The form of the panel: fields as children, then Save and Cancel with the unsaved-changes hint.
- *  A retired record is shown read-only (`readOnly`): no Save. */
+ *  A retired record is shown read-only (`readOnly`): no Save.
+ *
+ *  REQ-961: the Save is never inert. A press on a form whose required field holds no value writes
+ *  nothing: the focus moves to the first wrong field, its error is drawn and a form of more than five
+ *  fields draws the summary at its top. The block that exists for a missing required reference
+ *  (`saveDisabled`, REQ-959 criterion 9) stays: the screen says why. */
 export function OrgForm(props: {
   label: string
   error?: ReactNode
@@ -358,21 +366,37 @@ export function OrgForm(props: {
   saveDisabled?: boolean
   dirty: boolean
   saving: boolean
+  /** The rule of the required fields of the form (REQ-961). */
+  rule?: FormRequired
+  /** The ref of the form element: the focus and the summary find the control of a field in it. */
+  formRef?: RefObject<HTMLFormElement>
   onSubmit: () => void
   onCancel: () => void
   children: ReactNode
 }) {
   const intl = useIntl()
   const locale = useOrgLocale()
+  const msgs = useFormMessages(locale)
+  const wrong = props.rule?.missing ?? []
+  const summaryTitle = useSummaryTitle(wrong.length, locale)
   return (
     <form
       className="lf-form"
       aria-label={props.label}
+      ref={props.formRef}
       onSubmit={(e) => {
         e.preventDefault()
-        if (!props.readOnly && !props.saveDisabled) props.onSubmit()
+        if (props.readOnly || props.saveDisabled) return
+        props.onSubmit()
       }}
     >
+      {props.rule && props.rule.attempted && props.rule.count > 5 && (
+        <FormErrorSummary
+          title={summaryTitle}
+          errors={wrong.map((f) => ({ name: f.name, text: fieldErrorText(f.label, msgs.requiredReason) }))}
+          formRef={props.formRef}
+        />
+      )}
       {props.error}
       {props.children}
       {!props.readOnly && (

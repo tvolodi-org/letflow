@@ -4,12 +4,14 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { Link } from 'react-router-dom'
+import type { RefObject } from 'react'
 import { usersApi } from '@/api/identity'
 import { useAuth } from '@/auth/AuthContext'
 import { Banner } from '@/components/ui/Banner'
 import { Field } from '@/components/ui/Field'
 import { ModuleNotInstalledBanner } from '@/components/ui/ModuleNotInstalledBanner'
 import { Select, type PickerEmptyState } from '@/components/ui/Select'
+import { fieldErrorText, useFormRequired, type FormRequired, type RequiredField } from '@/components/ui/formRequired'
 import type { EntityRecord, User } from '@/types/api'
 import { ACTIVE_TRUE, DELETED_FALSE, fetchAllRecords } from './org.api'
 import { orgQueryKeys } from './orgQueryKeys'
@@ -67,13 +69,19 @@ export function fieldMarked(error: unknown, name: string): boolean {
   )
 }
 
-/** A text input in the design system's Field. `invalid` marks it with the generic field message;
- *  `error` (a ready text) wins over it and is shown next to the field. */
+/** A text input in the design system's Field.
+ *
+ *  `rule` is the rule of the required fields of the form (REQ-961): the field reads its own mark, its
+ *  word 'optional' and its error from it. `invalid` marks it with the message of the family, and the
+ *  message names the field ("<the label of the field>: <the reason>");
+ *  `error` (a ready text) wins over both and is shown next to the field. */
 export function OrgTextField(props: {
   name: string
   label: string
   value: string
   onChange: (v: string) => void
+  /** The rule of the required fields of the form (REQ-961). */
+  rule?: FormRequired
   invalid?: boolean
   error?: string
   hint?: string
@@ -86,7 +94,11 @@ export function OrgTextField(props: {
 }) {
   const intl = useIntl()
   const locale = useOrgLocale()
-  const error = props.error ?? (props.invalid ? intl.formatMessage({ id: 'org.error.field_invalid' }) : undefined)
+  const field = props.rule?.fields.find((f) => f.name === props.name)
+  const error =
+    props.error ??
+    props.rule?.errorFor(props.name) ??
+    (props.invalid ? fieldErrorText(props.label, intl.formatMessage({ id: 'org.error.field_invalid' })) : undefined)
   return (
     <Field
       label={props.label}
@@ -97,6 +109,8 @@ export function OrgTextField(props: {
       mono={props.mono}
       width={props.width}
       locale={locale}
+      required={field?.required}
+      optional={props.rule !== undefined && field !== undefined ? props.rule.optionalFor(props.name) : undefined}
     >
       <input
         id={`org-field-${props.name}`}
@@ -117,7 +131,11 @@ export function OrgSelectField(props: {
   onChange: (v: string) => void
   options: { value: string; label: string }[]
   placeholder: string
+  /** The rule of the required fields of the form (REQ-961). */
+  rule?: FormRequired
   invalid?: boolean
+  /** A ready error text: it wins over the error of the rule and over the one of the server. */
+  error?: string
   disabled?: boolean
   hint?: string
   permanent?: boolean
@@ -128,6 +146,11 @@ export function OrgSelectField(props: {
 }) {
   const intl = useIntl()
   const locale = useOrgLocale()
+  const field = props.rule?.fields.find((f) => f.name === props.name)
+  const error =
+    props.error ??
+    props.rule?.errorFor(props.name) ??
+    (props.invalid ? fieldErrorText(props.label, intl.formatMessage({ id: 'org.error.field_invalid' })) : undefined)
   return (
     <Select
       name={props.name}
@@ -136,15 +159,28 @@ export function OrgSelectField(props: {
       options={props.options}
       placeholder={props.placeholder}
       onChange={props.onChange}
-      error={props.invalid ? intl.formatMessage({ id: 'org.error.field_invalid' }) : undefined}
+      error={error}
       hint={props.hint}
       permanent={props.permanent}
       disabled={props.disabled}
       width={props.width}
       locale={locale}
+      required={field?.required}
+      optional={props.rule !== undefined && field !== undefined ? props.rule.optionalFor(props.name) : undefined}
       emptyState={props.emptyState}
     />
   )
+}
+
+/** The rule of a required field for an Organization form (REQ-961): the fields the form declares and the
+ *  values they hold. The helper of the shared components answers the three questions of the rule (which
+ *  fields are wrong, which is the first wrong one, how many fields the form declares). */
+export function useOrgRequired(
+  fields: readonly RequiredField[],
+  values: Record<string, string>,
+  formRef: RefObject<HTMLFormElement>,
+): FormRequired {
+  return useFormRequired(fields, values, formRef, useOrgLocale())
 }
 
 /** The empty state of a picker (REQ-959, design rule 25): what is missing, why it is needed and the
