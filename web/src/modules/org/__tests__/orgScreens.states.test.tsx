@@ -301,6 +301,10 @@ describe('REQ-961 required fields', () => {
     fireEvent.click(screen.getByTestId('org-save'))
     expect(writeCalls(clientMock)).toHaveLength(0)
     // the error of the first wrong field names it
-    expect(within(form).getByText('Code: enter a value')).toBeInTheDocument()
+    const code = within(form).getByLabelText(/^Code/)
+    const describedBy = code.getAttribute('aria-describedby')
+    expect(document.getElementById(describedBy ?? '')?.textContent).toContain('Code: enter a value')
+    // the form declares seven fields, so the summary of the long form stands at its top
+    expect(await screen.findByTestId('form-error-summary')).toHaveTextContent('Fix 3 fields to save')
   })
 })
