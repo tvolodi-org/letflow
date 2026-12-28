@@ -60,6 +60,8 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
              {"POST", "/documents/:id/issue", :AssetsPost},
              {"POST", "/documents/:id/check", :AssetsPost},
              {"POST", "/documents/:id/reverse", :AssetsReverse},
+             {"POST", "/documents/:id/post", :AssetsPost},
+             {"POST", "/documents/:id/cancel", :AssetsReverse},
              {"POST", "/documents/:id/withdraw", :AssetsWithdraw},
              {"GET", "/documents", :AssetsRead},
              {"GET", "/documents/:id", :AssetsRead},

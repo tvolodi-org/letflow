@@ -879,7 +879,7 @@ The platform roles MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST and MES_QA_RELEA
 
 **Gaps.**
 
-- Existing tenants need Letflow.Identity.RoleBackfill.run/0 and infra has to create the four realm roles and groups (QA only; production waits for the owner's go, D-290). The four-eyes rule and the independence of the releaser stay open (plan caveat C3). Who signs a deviation with which meaning is the owner's decision.
+- A tenant that installed mes_core before the roles existed binds them with POST /api/v1/tenant/modules/mes_core/ensure-seeds (REQ-967, mes_core.ex::ensure_seeds); infra has to create the four realm roles and groups in an existing realm (QA only; production waits for the owner's go, D-290). The four-eyes rule and the independence of the releaser stay open (plan caveat C3). Who signs a deviation with which meaning is the owner's decision.
 - COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.5 and 8.6, EU GMP Part I chapter 5, ISA-95 (as quoted by REQ-936, editions not verified here). CORE / TENANT CUSTOMIZATION: CORE = the four roles and their grants; TENANT = group membership.
 
 ## Orphans (docs/bp/orphans-mes.md)
