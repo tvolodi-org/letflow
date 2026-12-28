@@ -31,6 +31,9 @@ defmodule Letflow.Documents.FormTemplate.Filler do
           Enum.any?(used, &String.ends_with?(&1, "." <> code)) do
         localize = Keyword.get(opts, :localize)
         own = if localize, do: localize.(code), else: data
+        # The values the data holds in this language only (`CompanyFacts`): a language without
+        # its own value keeps the single one.
+        own = Map.merge(own, get_in(own, ["localized", code]) || %{})
         {code, values(layout, keys, own, code, catalog)}
       end
 
@@ -97,7 +100,7 @@ defmodule Letflow.Documents.FormTemplate.Filler do
 
     # The facts beside the layout (`FormTemplate.Facts`): empty when the data holds none.
     extra =
-      Map.new(keys.extra, fn name ->
+      Map.new(keys.extra ++ keys.older, fn name ->
         value = data[name]
         {name, if(is_binary(value), do: value, else: "")}
       end)

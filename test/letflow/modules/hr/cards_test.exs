@@ -378,7 +378,8 @@ defmodule Letflow.Modules.Hr.CardsTest do
     @facts %{
       "personal_email" => "person@example.test",
       "bank_name" => "Invented Bank",
-      "bank_account" => "KZ000000000000000000"
+      "bank_account" => "KZ000000000000000000",
+      "bank_bik" => "INVTKZKA"
     }
 
     test "written, read, cleared; the audit line carries the names, never the values", ctx do

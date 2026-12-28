@@ -99,7 +99,7 @@ defmodule Letflow.Documents.FormPrint do
     "grid" => ["type", "grid_rows", "grid_columns", "grid_days", "grid_totals"]
   }
   @parts ["position", "signature", "name"]
-  @layout_keys ["form_layout_version", "form", "annex", "page", "blocks", "extra_names"]
+  @layout_keys ["form_layout_version", "form", "annex", "page", "blocks"]
   @page_keys ["orientation", "margins_mm", "font_pt", "table_font_pt"]
   # The page a layout without a "page" key gets: the Ministry templates are A4 portrait.
   @default_page %{
@@ -189,8 +189,7 @@ defmodule Letflow.Documents.FormPrint do
          :ok <- check(layout["form_layout_version"] == 1, :bad_version, []),
          :ok <- check(is_binary(layout["form"]), :bad_form, []),
          :ok <- check(is_list(layout["blocks"]) and layout["blocks"] != [], :bad_blocks, []),
-         :ok <- page_rules(layout["page"]),
-         :ok <- extra_name_rules(layout["extra_names"], catalog) do
+         :ok <- page_rules(layout["page"]) do
       layout["blocks"]
       |> Enum.with_index()
       |> Enum.reduce_while(:ok, fn {b, i}, :ok ->
@@ -203,28 +202,6 @@ defmodule Letflow.Documents.FormPrint do
   end
 
   def validate_layout(_, _), do: {:error, {:bad_layout, []}}
-
-  # The names a company's own template may use beside the data of the blocks
-  # (`FormTemplate.Facts`): each one needs its caption `template_name.<name>` in the catalog.
-  defp extra_name_rules(nil, _catalog), do: :ok
-
-  defp extra_name_rules(names, catalog) when is_list(names) do
-    names
-    |> Enum.with_index()
-    |> Enum.reduce_while(:ok, fn {name, i}, :ok ->
-      case extra_name(name, catalog, ["extra_names", i]) do
-        :ok -> {:cont, :ok}
-        err -> {:halt, err}
-      end
-    end)
-  end
-
-  defp extra_name_rules(_, _), do: {:error, {:bad_layout, ["extra_names"]}}
-
-  defp extra_name(name, catalog, path) when is_binary(name),
-    do: label_present("template_name." <> name, catalog, path)
-
-  defp extra_name(_name, _catalog, path), do: {:error, {:bad_layout, path}}
 
   defp page_rules(nil), do: :ok
 

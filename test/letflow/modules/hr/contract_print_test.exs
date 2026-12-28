@@ -26,6 +26,7 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.FormTemplate
   alias Letflow.Entities.EventTypes
   alias Letflow.Entities.ManagedTypes
   alias Letflow.FormTemplateDocx, as: D
@@ -1537,6 +1538,48 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert [["", ""], ["", ""], ["", ""]] = table_cells(bin)
   end
 
+  # A form whose data code builds no company fact: the plain name takes the language of the print.
+  @tag :tmp_dir
+  test "T-5364: a form of no HR data code prints the country in the language of the print", ctx do
+    %{a: a, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    opts = %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
+
+    {:ok, _} =
+      Org.update_legal_entity(
+        a.schema_name,
+        org.company["record_id"],
+        %{"country" => "KZ"},
+        opts
+      )
+
+    own_template!(
+      ctx,
+      "hr_working_calendar",
+      two_columns([{"{{company_country}}", "{{company_country.kk}}"}]),
+      tmp
+    )
+
+    print = fn lang ->
+      assert {:ok, bin} =
+               Letflow.Documents.OfficialFormTemplates.print_docx(
+                 a.schema_name,
+                 "hr_working_calendar",
+                 %{"org_bin" => org.company["bin"]},
+                 lang,
+                 localize: fn _ -> %{"org_bin" => org.company["bin"]} end
+               )
+
+      [[plain, kazakh]] = table_cells(bin)
+      {plain, kazakh}
+    end
+
+    {russian, _} = print.("ru")
+    {plain, kazakh} = print.("kk")
+    assert plain == kazakh
+    assert kazakh != russian
+  end
+
   @tag :tmp_dir
   test "T-5357: an order print shows the personal facts to the card reader only", ctx do
     %{a: a, o: o, director: director, stranger: stranger, tmp_dir: tmp} = ctx
@@ -1580,6 +1623,137 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
              ["Company Bank", "KZPERSON0000000000"],
              ["person@example.test", "Invented Street 9"]
            ] = table_cells(conn.resp_body)
+  end
+
+  # --- T-5364: one name per fact, the new fields, every offered name fills --------------------
+
+  @t5364_company %{
+    "name_kk" => "Ойдан алынған компания ЖШС",
+    "name_ru" => "ТОО Выдуманная компания",
+    "country" => "KZ",
+    "post_code" => "050000",
+    "legal_address" => "Invented city, Company street 1",
+    "legal_address_kk" => "Ойдан алынған қала, 1",
+    "legal_address_ru" => "Выдуманный город, 1",
+    "bank_name" => "Company Bank",
+    "bank_bik" => "COMPKZKA",
+    "bank_account" => "KZCOMPANY000000000",
+    "contact_email" => "office@example.test"
+  }
+
+  @t5364_card %{
+    "personal_email" => "person@example.test",
+    "bank_name" => "Person Bank",
+    "bank_bik" => "PERSKZKA",
+    "bank_account" => "KZPERSON0000000000",
+    "residence_address" => "Invented Street 9",
+    "registration_address" => "Invented Street 1",
+    "citizenship" => "KZ",
+    "id_doc_kind" => "identity_card",
+    "id_doc_number" => "000000000",
+    "id_doc_issuer" => "Invented office",
+    "id_doc_issue_date" => "2020-01-10"
+  }
+
+  @older ~w(employer employer_position employee_position employer_address employer_bank
+            employer_email employee_email employee_bank residence_address term_length
+            renewal_range)
+
+  defp offered_names do
+    {:ok, %{groups: groups}} = FormTemplate.Fields.catalog("hr_contract")
+    for g <- groups, e <- g.entries, do: e.name
+  end
+
+  defp full_contract!(ctx, company_values, card_values) do
+    org = org!(ctx.a.schema_name)
+
+    opts = %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
+
+    {:ok, _} =
+      Org.update_legal_entity(ctx.a.schema_name, org.company["record_id"], company_values, opts)
+
+    mark_position!(ctx.a.schema_name, org, %{"materially_liable" => true})
+    signer!(ctx, org)
+    card = card!(ctx.a.schema_name, org, card_values)
+
+    # Saved through the route: the posting copies the position's material liability mark.
+    save_contract!(ctx, card, org, %{
+      "kind" => "fixed_term",
+      "start_date" => "2026-03-15",
+      "end_date" => "2027-03-14",
+      "conclusion_place" => "Almaty"
+    })
+
+    card
+  end
+
+  @tag :tmp_dir
+  test "T-5364: an own template finds a value for every offered name; older names fill unlisted",
+       ctx do
+    %{o: o, tmp_dir: tmp} = ctx
+    card = full_contract!(ctx, @t5364_company, @t5364_card)
+
+    offered = offered_names()
+
+    for name <- ~w(company_country company_post_code company_bank_bik employee_bank_bik
+                   renewal2_start_date renewal2_end_date term_words) do
+      assert name in offered
+    end
+
+    for name <- @older, do: refute(name in offered, name)
+
+    names = offered ++ @older
+    rows = Enum.map(names, &{"{{#{&1}}}", "{{#{&1}.kk}}"})
+    answer = own_template!(ctx, "hr_contract", two_columns(rows), tmp)
+    assert answer["summary"]["warnings"] == []
+
+    conn = print(ctx, card, o, %{"lang" => "ru"})
+    assert conn.status == 200, conn.resp_body
+    cells = Map.new(Enum.zip(names, table_cells(conn.resp_body)))
+
+    empty = for {name, [a, b]} <- cells, a == "" or b == "", do: name
+    assert empty == []
+
+    for {name, [value, _]} <- cells, do: refute(value =~ "{{", name)
+
+    # the plain name prints the single value, `.kk` the Kazakh one
+    assert [name, "Ойдан алынған компания ЖШС"] = cells["org_name"]
+    assert name =~ "Company "
+
+    assert cells["company_legal_address"] ==
+             ["Invented city, Company street 1", "Ойдан алынған қала, 1"]
+
+    assert cells["employer_address"] == cells["company_legal_address"]
+    assert [country_ru, country_kk] = cells["company_country"]
+    assert country_ru != "KZ" and country_kk != "KZ"
+    assert cells["company_post_code"] == ["050000", "050000"]
+    assert cells["company_bank_bik"] == ["COMPKZKA", "COMPKZKA"]
+    assert cells["employee_bank_bik"] == ["PERSKZKA", "PERSKZKA"]
+    assert hd(cells["employer_bank"]) =~ "COMPKZKA"
+    assert hd(cells["employee_bank"]) =~ "PERSKZKA"
+    assert ["14 марта 2029 года", _] = cells["renewal2_end_date"]
+    assert ["15 марта 2028 года", "2028 жылғы 15 наурыз"] = cells["renewal2_start_date"]
+  end
+
+  @tag :tmp_dir
+  test "T-5364: a language without its own name or address prints the single value", ctx do
+    %{o: o, tmp_dir: tmp} = ctx
+
+    company = Map.drop(@t5364_company, ~w(name_kk name_ru legal_address_kk legal_address_ru))
+    card = full_contract!(ctx, company, @t5364_card)
+
+    rows = [
+      {"{{org_name.kk}}", "{{org_name.ru}}"},
+      {"{{company_legal_address.kk}}", "{{company_legal_address.ru}}"}
+    ]
+
+    own_template!(ctx, "hr_contract", two_columns(rows), tmp)
+    conn = print(ctx, card, o, %{"lang" => "ru"})
+    assert conn.status == 200, conn.resp_body
+
+    assert [[name, name], [address, address]] = table_cells(conn.resp_body)
+    assert name =~ "Company "
+    assert address == "Invented city, Company street 1"
   end
 
   # --- T-5367: the names of a position per language and the material liability mark -------------

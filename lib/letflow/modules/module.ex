@@ -245,7 +245,19 @@ defmodule Letflow.Modules.Module do
   """
   @callback owned_setting_keys() :: [String.t()]
 
+  @typedoc """
+  The template names a module's print builder supplies for a form (T-5364): `employee` and
+  `document` are offered in the field picker under those groups, `older` names still fill an
+  uploaded template but are not listed (one name per fact). A name may also be a data name of the
+  form's layout; `employee` then only moves it into the Employee group.
+  """
+  @type print_names :: %{employee: [String.t()], document: [String.t()], older: [String.t()]}
+
+  @doc "The template names this module supplies for `form`; `nil` for a form it does not print."
+  @callback print_names(form :: String.t()) :: print_names() | nil
+
   @optional_callbacks ensure_seeds: 2,
+                      print_names: 1,
                       router: 0,
                       on_install: 2,
                       on_install: 3,

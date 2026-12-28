@@ -9,8 +9,8 @@ defmodule Letflow.Documents.FormTemplate.Fields do
   message catalog), never tenant data. `tenant.logo` is left out: the filler always prints it
   blank, so listing it would promise a logo that never prints.
   """
+  alias Letflow.Documents.CompanyFacts
   alias Letflow.Documents.FormPrint
-  alias Letflow.Documents.FormTemplate.Facts
   alias Letflow.Documents.FormTemplate.Keys
 
   @company ["org_name", "org_bin"]
@@ -29,25 +29,17 @@ defmodule Letflow.Documents.FormTemplate.Fields do
         )
 
       data = Enum.reject(keys.data, &(&1 == keys.logo))
+      listed = data ++ keys.extra
+      company = Enum.filter(listed, &(&1 in @company or &1 in CompanyFacts.names()))
+      employee = Enum.filter(keys.employee, &(&1 in listed))
 
       groups =
         [
-          group(
-            :company,
-            nil,
-            Enum.filter(data, &(&1 in @company)) ++
-              Enum.filter(keys.extra, &(&1 in Facts.company_names())),
-            captions
-          )
+          group(:company, nil, company, captions),
+          group(:employee, nil, employee, captions),
+          group(:document, nil, document_names(listed, company ++ employee, keys), captions),
+          group(:signature, nil, Enum.filter(data, &String.starts_with?(&1, "sig.")), captions)
         ] ++
-          [
-            group(
-              :document,
-              nil,
-              document_names(data, keys) ++ (keys.extra -- Facts.company_names()),
-              captions
-            )
-          ] ++
           Enum.map(keys.tables, fn t ->
             group(:table, t.index, Enum.filter(data, &(&1 in t.lines)), captions)
           end) ++
@@ -55,26 +47,19 @@ defmodule Letflow.Documents.FormTemplate.Fields do
             names = Enum.filter(data, &(&1 in Enum.map(t.totals, fn {n, _} -> n end)))
             group(:total, t.index, names, captions)
           end) ++
-          [
-            group(
-              :signature,
-              nil,
-              Enum.filter(data, &String.starts_with?(&1, "sig.")),
-              captions
-            ),
-            legal_group(keys, messages)
-          ]
+          [legal_group(keys, messages)]
 
       {:ok, %{form: form, groups: Enum.reject(groups, &(&1.entries == []))}}
     end
   end
 
-  defp document_names(data, keys) do
+  # The names of the form that no other group holds.
+  defp document_names(listed, grouped, keys) do
     table_names =
       Enum.flat_map(keys.tables, fn t -> t.lines ++ Enum.map(t.totals, &elem(&1, 0)) end)
 
-    Enum.reject(data, fn n ->
-      n in @company or n in table_names or String.starts_with?(n, "sig.")
+    Enum.reject(listed, fn n ->
+      n in grouped or n in table_names or String.starts_with?(n, "sig.")
     end)
   end
 
@@ -112,8 +97,14 @@ defmodule Letflow.Documents.FormTemplate.Fields do
 
   defp caption_of(id, messages) do
     case Map.get(messages, id) do
-      %{"ru" => ru, "kk" => kk} when is_binary(ru) and is_binary(kk) -> %{ru: ru, kk: kk}
-      _ -> nil
+      %{"ru" => ru, "kk" => kk} = text when is_binary(ru) and is_binary(kk) ->
+        case text["en"] do
+          en when is_binary(en) -> %{ru: ru, kk: kk, en: en}
+          _ -> %{ru: ru, kk: kk}
+        end
+
+      _ ->
+        nil
     end
   end
 

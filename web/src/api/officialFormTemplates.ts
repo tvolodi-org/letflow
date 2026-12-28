@@ -58,12 +58,13 @@ export interface FetchedTemplateFile {
 export interface TemplateFieldEntry {
   name: string
   placeholder: string
-  caption: { ru: string; kk: string } | null
+  /** `en` is sent for the names that have an English caption. */
+  caption: { ru: string; kk: string; en?: string } | null
   /** The same name in Kazakh and in Russian: `{{name.kk}}`, `{{name.ru}}`. */
   localized: string[]
 }
 export interface TemplateFieldGroup {
-  group: 'company' | 'document' | 'table' | 'total' | 'signature' | 'legal'
+  group: 'company' | 'employee' | 'document' | 'table' | 'total' | 'signature' | 'legal'
   table: number | null
   entries: TemplateFieldEntry[]
 }

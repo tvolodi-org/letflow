@@ -783,3 +783,11 @@ samp {
 
 /* The empty state of the list stands in the list area of the popup: it keeps the padding of a state line. */
 .lf-refpicker__pop .lf-empty { padding: var(--space-4); justify-items: start; text-align: start; background: transparent; }
+
+/* T-5364: the how-to steps of the official forms are a sequence, so they show their numbers. */
+.lf-of-howto { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); }
+.lf-of-name { align-items: center; }
+.lf-of-name__copy { flex-wrap: nowrap; }
+/* T-5364: every group of the employee card shares one label column, so the values line up. Under 640 px the
+   list is one column (components.css), so the rule stays above that width. */
+@media (min-width: 641px) { .lf-hr-facts .lf-dl { grid-template-columns: 16rem minmax(0, 1fr); } }

@@ -34,6 +34,7 @@ const CARD = {
   residence_address: 'Invented Street 1',
   personal_email: 'person@example.test',
   bank_name: 'Invented Bank',
+  bank_bik: 'INVNKZKA',
   bank_account: 'KZ000000000000000000',
   family_data: 'Invented family',
   education: 'Invented education',

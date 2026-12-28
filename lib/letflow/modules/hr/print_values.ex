@@ -236,9 +236,16 @@ defmodule Letflow.Modules.Hr.PrintValues do
 
   def count_words(_count, _lang), do: ""
 
+  @employee_names ~w(employee_personal_email employee_bank_name employee_bank_bik
+                     employee_bank_account employee_residence_address)
+
+  @doc "The template names of the facts `employee_facts/1` supplies."
+  @spec employee_names() :: [String.t()]
+  def employee_names, do: @employee_names
+
   @doc """
   The personal facts of the employee of a card as template values: the personal e-mail, the bank
-  and the account, the residence address. ONLY a print of a caller who reads the card may add
+  with its BIK and the account, the residence address. ONLY a print of a caller who reads the card may add
   them; a fact the card does not hold is empty.
   """
   @spec employee_facts(map()) :: map()
@@ -246,6 +253,7 @@ defmodule Letflow.Modules.Hr.PrintValues do
     %{
       "employee_personal_email" => text(card["personal_email"]),
       "employee_bank_name" => text(card["bank_name"]),
+      "employee_bank_bik" => text(card["bank_bik"]),
       "employee_bank_account" => text(card["bank_account"]),
       "employee_residence_address" => text(card["residence_address"])
     }
@@ -254,7 +262,8 @@ defmodule Letflow.Modules.Hr.PrintValues do
   @doc """
   The term of a contract DERIVED from its first and last day (both included): the length in words
   (`ru` or `kk`) and the first and last day of the automatic renewal, which follows the last day
-  and lasts the same term (clause 6.3.1 of the contract). `years` is the length in years when the
+  and lasts the same term (clause 6.3.1 of the contract), and of the second renewal, which follows
+  the first one by the same rule. `years` is the length in years when the
   term is a whole number of years, else `nil`. `:none` without two dates in order.
   """
   @spec term(term(), term(), String.t()) ::
@@ -263,7 +272,9 @@ defmodule Letflow.Modules.Hr.PrintValues do
              words: String.t(),
              years: pos_integer() | nil,
              renewal_start: String.t(),
-             renewal_end: String.t()
+             renewal_end: String.t(),
+             renewal2_start: String.t(),
+             renewal2_end: String.t()
            }}
           | :none
   def term(start_date, end_date, lang) do
@@ -273,19 +284,26 @@ defmodule Letflow.Modules.Hr.PrintValues do
       next = Date.add(last, 1)
       months = whole_months(first, next)
       days = Date.diff(next, Date.shift(first, month: months))
-      renewal_end = next |> Date.shift(month: months, day: days) |> Date.add(-1)
+      renewal_end = last_day(next, months, days)
+      next2 = Date.add(renewal_end, 1)
 
       {:ok,
        %{
          words: term_words(div(months, 12), rem(months, 12), days, lang),
          years: whole_years(months, days),
          renewal_start: Date.to_iso8601(next),
-         renewal_end: Date.to_iso8601(renewal_end)
+         renewal_end: Date.to_iso8601(renewal_end),
+         renewal2_start: Date.to_iso8601(next2),
+         renewal2_end: Date.to_iso8601(last_day(next2, months, days))
        }}
     else
       _ -> :none
     end
   end
+
+  # The last day of a term of `months` and `days` that begins on `first`.
+  defp last_day(first, months, days),
+    do: first |> Date.shift(month: months, day: days) |> Date.add(-1)
 
   defp whole_years(months, 0) when months > 0 and rem(months, 12) == 0, do: div(months, 12)
   defp whole_years(_months, _days), do: nil
