@@ -409,6 +409,29 @@ defmodule Letflow.Modules.Hr.SignersTest do
     )
   end
 
+  # A period that already has an end: the route adds an OPEN period only, so the fixture writes the
+  # closed one the way the module writes it (the fields of the type, the company of the test).
+  defp closed_period!(ctx, valid_to) do
+    attrs = %{
+      entity_type: "hr_company_signer",
+      field_values: %{
+        "legal_entity_id" => ctx.company["record_id"],
+        "name" => "Invented Director",
+        "title" => "Director",
+        "valid_from" => "2026-01-01",
+        "valid_to" => valid_to
+      },
+      actor_id: Ecto.UUID.generate(),
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (test fixture: the invented closed period of the company)
+    {:ok, %{record: r}} =
+      Records.create_record(attrs, ctx.a.schema_name, ManagedTypes.owner_for!(Hr))
+
+    r.record_id
+  end
+
   defp audit_lines(ctx) do
     {:ok, %{items: items}} =
       Audit.list_entries(%{
@@ -687,5 +710,30 @@ defmodule Letflow.Modules.Hr.SignersTest do
 
     assert conn.status == 200, conn.resp_body
     assert json(conn)["valid_to"] == "2026-02-01"
+  end
+
+  test "C-10: an extension of a closed period over the date of an order of the company is refused",
+       ctx do
+    # the period has an end (2026-03-31), so the order below carries a date AFTER it: the order
+    # has no signer today, and the extension would give it one
+    id = closed_period!(ctx, "2026-03-31")
+    card = card_of_company!(ctx.a.schema_name, ctx.company["record_id"])
+    order = approved_order!(ctx, card, "2026-06-15")
+
+    conn = as_officer(ctx, :patch, "/signers/#{id}", change_body(%{"valid_to" => "2026-12-31"}))
+    assert conn.status == 422
+    assert reason(conn) == "signer_period_in_use"
+
+    # nothing is written: the period keeps its fields and no audit line is written
+    listed = json(as_officer(ctx, :get, "/signers"))["items"]
+    kept = Enum.find(listed, &(&1["record_id"] == id))
+    assert kept["valid_to"] == "2026-03-31"
+    assert kept["name"] == "Invented Director"
+    assert kept["title"] == "Director"
+    assert audit_lines(ctx) == []
+
+    # the order keeps its own state: it is the order of the company that blocks the extension
+    {:ok, order_map} = Orders.get(ctx.a.schema_name, order)
+    assert order_map["state"] == "approved"
   end
 end

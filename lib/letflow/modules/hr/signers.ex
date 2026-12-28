@@ -221,6 +221,11 @@ defmodule Letflow.Modules.Hr.Signers do
   defp put_valid_to(values, nil), do: Map.delete(values, "valid_to")
   defp put_valid_to(values, valid_to), do: Map.put(values, "valid_to", Date.to_iso8601(valid_to))
 
+  # The end of a period as the periods carry it: an ISO date, and nothing at all for an open
+  # period. Every comparison of two ends of periods is done in this one form.
+  defp iso_end(nil), do: nil
+  defp iso_end(valid_to), do: Date.to_iso8601(valid_to)
+
   defp write(prefix, company, attrs, from, opts) do
     actor = Map.get(opts, :actor_id)
 
@@ -404,7 +409,7 @@ defmodule Letflow.Modules.Hr.Signers do
 
   # The names of the fields that changed, never their values.
   defp changed_fields(period, name, title, valid_to) do
-    new_to = if valid_to, do: Date.to_iso8601(valid_to), else: nil
+    new_to = iso_end(valid_to)
 
     [
       {"name", period["name"], name},
@@ -419,7 +424,7 @@ defmodule Letflow.Modules.Hr.Signers do
   # The periods of one company never overlap, and the company keeps one open period at a time: the
   # new range of the changed period may not share a day with the range of another period.
   defp check_change_overlap(periods, period, valid_to) do
-    new_to = if valid_to, do: Date.to_iso8601(valid_to), else: nil
+    new_to = iso_end(valid_to)
     others = Enum.reject(periods, &(&1["record_id"] == period["record_id"]))
 
     if Enum.any?(others, &overlaps?({period["valid_from"], new_to}, range(&1))) do
@@ -442,10 +447,20 @@ defmodule Letflow.Modules.Hr.Signers do
   defp reaches?(from, to), do: from <= to
 
   # The last day the change can reach: the open period reaches every later day, a period that is
-  # open again reaches every later day.
+  # open again reaches every later day. BOTH ends are ISO dates (`YYYY-MM-DD`), so the later of
+  # the two is the later of the two strings (the ISO form sorts as the dates do). A `%Date{}` and
+  # a string are NOT comparable: a map sorts below a binary, so the bound would always be the old
+  # end and an extended period would reach no order.
   defp upper_bound(nil, _new), do: nil
   defp upper_bound(_old, nil), do: nil
-  defp upper_bound(old, new), do: if(new > old, do: new, else: old)
+
+  defp upper_bound(old, new) when is_binary(old) and is_binary(new) do
+    if(new > old, do: new, else: old)
+  end
+
+  # An end that is not an ISO date (a stored value this module never writes) must not hide an
+  # order: the search then reaches every later day.
+  defp upper_bound(_old, _new), do: nil
 
   # A period that an order of the company names is not changed. The guard is by STATE: the orders
   # in the state approved, printed or closed block the change, the others do not (a draft can be
@@ -483,7 +498,7 @@ defmodule Letflow.Modules.Hr.Signers do
   # change can reach (the start of the period never changes, so a date before it is untouched).
   defp blocking_orders(prefix, company, period, valid_to) do
     from_iso = period["valid_from"]
-    upper = upper_bound(period["valid_to"], valid_to)
+    upper = upper_bound(period["valid_to"], iso_end(valid_to))
 
     query =
       from(r in Latest,
@@ -732,9 +747,13 @@ defmodule Letflow.Modules.Hr.Signers do
 
   # -- read -------------------------------------------------------------------------------------
 
+  # The period of this tenant. The id goes through the cast of the module first, so an id that is
+  # not a uuid is the same 404 as an unknown one (INV-5), never a raise.
   defp read(prefix, id) do
-    case ReadApi.lookup(prefix, id, [@signer]) do
-      {:ok, period} -> {:ok, Map.delete(period, "entity_type")}
+    with {:ok, id} <- cast_uuid(id),
+         {:ok, period} <- ReadApi.lookup(prefix, id, [@signer]) do
+      {:ok, Map.delete(period, "entity_type")}
+    else
       _ -> {:error, :not_found}
     end
   end

@@ -129,6 +129,9 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
       setName(saved.name)
       setTitle(saved.title)
       setTo(saved.valid_to ?? '')
+      // The change is a write like the add: the officer is told that the period was written (the
+      // design rule 3, the state "success").
+      toast.success(t('hr.signers.saved'))
       void queryClient.invalidateQueries({ queryKey: keys.signers(recordId) })
     },
   })
