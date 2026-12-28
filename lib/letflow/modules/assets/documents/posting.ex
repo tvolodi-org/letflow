@@ -2,7 +2,12 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
   @moduledoc """
   GH #3890 / REQ-752 (assets C10): posting and reversal of an issued asset document. Mirrors
   `Letflow.Modules.Stock.Documents.Posting` reduced to the commission (module `assets` cannot call
-  `stock`, boundary Rule 4). Public functions: `ensure_active/3`, `issued/2`, `start_post/4`,
+  `stock`, boundary Rule 4).
+
+  A change of kind is reversed as ONE PAIR (REQ-760 part B): the reverse starts
+  `assets_kind_change_reversal`, whose one task runs `reverse_document` of `assets` and of `stock`, so
+  both entries are reversed in one transaction (the ledger refuses a half of a pair) and the cards the
+  posting created are retired (`active` false), never deleted. Public functions: `ensure_active/3`, `issued/2`, `start_post/4`,
   `start_reversal/5`, `reverse/6` (the route's work), `state_fields/3` and `states_for/2` (the read
   side), `marks/2`, `pending/2`. The tenant is the `prefix` argument and nothing else (INV-1).
 
@@ -57,6 +62,8 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
 
   @acquire_definition "assets_acquire"
   @reversal_definition "assets_reversal"
+  @kind_change_reversal_definition "assets_kind_change_reversal"
+  @reversal_definitions [@reversal_definition, @kind_change_reversal_definition]
   @post_nodes ["post", "submit", "approve"]
   @mark_type "assets_posting_mark"
   @reasons ~w(wrong_document wrong_quantity wrong_master_data other)
@@ -308,27 +315,46 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
 
   defp with_card_moves(_prefix, _spec, _issued, command), do: {:ok, command}
 
-  @doc "Starts one `assets_reversal` instance (see the moduledoc)."
+  @doc """
+  Starts one reversal instance (see the moduledoc): `assets_reversal`, or for a change of kind
+  `assets_kind_change_reversal`, whose `reversal` also names the stock entry and the cards to retire.
+  """
   @spec start_reversal(String.t(), map(), map(), map(), String.t()) ::
           {:ok, String.t()} | {:error, term()}
   def start_reversal(prefix, view, issued, reversal, actor) do
     type_key = Kinds.get(view.kind).type_key
 
     with {:ok, command} <- reversal_command(prefix, view, issued, reversal, type_key) do
-      vars = %{
-        "document_id" => view.id,
-        "document_type" => type_key,
-        "version_no" => issued.version_no,
-        "org_unit_id" => view.org_unit_id,
-        "mark" => "reversed",
-        "reason_code" => reversal.reason_code,
-        "reason_text" => reversal.reason_text,
-        "posting" => command
-      }
+      {command, extra} = pair_commands(command, reversal)
 
-      start(prefix, @reversal_definition, "assets-rev", issued.version_id, view.id, vars, actor)
+      vars =
+        Map.merge(extra, %{
+          "document_id" => view.id,
+          "document_type" => type_key,
+          "version_no" => issued.version_no,
+          "org_unit_id" => view.org_unit_id,
+          "mark" => "reversed",
+          "reason_code" => reversal.reason_code,
+          "reason_text" => reversal.reason_text,
+          "posting" => command
+        })
+
+      name = reversal_definition(view.kind)
+      start(prefix, name, "assets-rev", issued.version_id, view.id, vars, actor)
     end
   end
+
+  defp reversal_definition("kind_change"), do: @kind_change_reversal_definition
+  defp reversal_definition(_kind), do: @reversal_definition
+
+  # A change of kind: the stock entry is reversed by the same task (variable `stock_posting`, same
+  # header as the asset command), and the asset command names the cards it retires.
+  defp pair_commands(command, %{stock_entry_id: stock_entry_id, card_ids: card_ids}) do
+    stock = %{command | "reverses_entry_id" => stock_entry_id}
+    {Map.put(command, "retire_cards", card_ids), %{"stock_posting" => stock}}
+  end
+
+  defp pair_commands(command, _reversal), do: {command, %{}}
 
   # G2: the reversal of a hand over carries the moves that restore the cards still at the destination.
   defp reversal_command(prefix, view, %{content: content}, reversal, type_key) do
@@ -529,27 +555,27 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
   @doc """
   Reverse route. `body` is the decoded JSON map. Reasons: `:reason_invalid`, `:not_found`,
   `:document_not_posted`, `:document_reversed`, `:reversal_pending`, `:posting_inconsistent`,
-  `:definition_not_active`, `:internal`.
+  `:definition_not_active`, `:internal`. A change of kind also needs `who.stock_authorized`, the
+  caller's stock ledger read authorization, to find the stock half of the pair.
   """
   @spec reverse(String.t(), term(), term(), map(), term(), term()) ::
           {:ok, map()} | {:error, atom()}
-  def reverse(prefix, id, body, %{actor_id: actor, activator: activator}, authorized, fetch) do
+  def reverse(prefix, id, body, %{actor_id: actor, activator: activator} = who, authorized, fetch) do
     with {:ok, reason_code, reason_text} <- reversal_reason(body),
          {:ok, view} <- fetch.(prefix, id),
          marks = marks(prefix, [view.id]) |> Map.get(view.id, %{}),
          :ok <- reversible(prefix, view, marks),
-         # REQ-760 part A: the pair reversal of a change of kind is part B; the plain reversal
-         # would reverse only the asset entry and the ledger refuses a half of a pair.
-         :ok <- not_kind_change(view),
-         {:ok, entry_id} <- posting_entry(authorized, view),
-         :ok <- active(prefix, @reversal_definition, activator),
+         {:ok, posted} <- posting_entry(authorized, view.id, Kinds.get(view.kind).cause),
+         {:ok, pair} <- pair_of(view, posted, Map.get(who, :stock_authorized)),
+         :ok <- active(prefix, reversal_definition(view.kind), activator),
          %{} = issued <- issued(prefix, view.id) || {:error, :internal},
-         reversal = %{
-           entry_id: entry_id,
-           mark_id: marks["posted"].record_id,
-           reason_code: reason_code,
-           reason_text: reason_text
-         },
+         reversal =
+           Map.merge(pair, %{
+             entry_id: posted.entry_id,
+             mark_id: marks["posted"].record_id,
+             reason_code: reason_code,
+             reason_text: reason_text
+           }),
          {:ok, _instance} <- start_reversal(prefix, view, issued, reversal, actor) do
       fetch.(prefix, id)
     else
@@ -558,8 +584,17 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
     end
   end
 
-  defp not_kind_change(%{kind: "kind_change"}), do: {:error, :posting_inconsistent}
-  defp not_kind_change(_view), do: :ok
+  # The other half of a change of kind: its one stock entry, and the cards the asset legs name.
+  defp pair_of(%{kind: "kind_change"}, _posted, nil), do: {:error, :posting_inconsistent}
+
+  defp pair_of(%{kind: "kind_change", id: id}, posted, stock_authorized) do
+    with {:ok, stock} <- posting_entry(stock_authorized, id, "kind_change_out") do
+      card_ids = posted |> KindChangePosting.card_ids() |> Map.values() |> Enum.sort()
+      {:ok, %{stock_entry_id: stock.entry_id, card_ids: card_ids}}
+    end
+  end
+
+  defp pair_of(_view, _posted, _stock_authorized), do: {:ok, %{}}
 
   defp active(prefix, name, activator) do
     case ensure_active(prefix, name, activator) do
@@ -602,15 +637,13 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
     end
   end
 
-  # The one posting entry (cause of the kind) of the document, read through the caller's
-  # tenant-wide authorization.
-  defp posting_entry(authorized, view) do
-    cause = Kinds.get(view.kind).cause
-
-    case entries(authorized, view.id) do
+  # The one posting entry of `cause` of the document, read through the caller's tenant-wide
+  # authorization of that ledger.
+  defp posting_entry(authorized, id, cause) do
+    case entries(authorized, id) do
       {:ok, rows} ->
         case Enum.filter(rows, &(&1.cause == cause)) do
-          [%{entry_id: entry_id}] -> {:ok, entry_id}
+          [%{entry_id: _} = entry] -> {:ok, entry}
           _none_or_many -> {:error, :posting_inconsistent}
         end
 
@@ -650,7 +683,7 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
   def pending(prefix, id) do
     ids =
       Enum.flat_map(
-        Kinds.definition_names() ++ [@reversal_definition],
+        Kinds.definition_names() ++ @reversal_definitions,
         &definition_ids(prefix, &1)
       )
 
@@ -765,6 +798,11 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
 
   defp posted_row(_unavailable, _cause), do: nil
 
+  defp kind_change_check(prefix, base, marks, asset_rows, stock_rows) do
+    reversed? = Map.has_key?(marks, "reversed")
+    KindChangePosting.check(prefix, base, asset_rows, stock_rows, reversed?)
+  end
+
   defp posting_check(_base, _state, _marks, :error, _prefix, _kind, _opts), do: nil
   defp posting_check(_base, _state, _marks, :truncated, _prefix, _kind, _opts), do: "mismatch"
 
@@ -786,7 +824,7 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
       state == "draft" -> "mismatch"
       stock_rows == :error -> nil
       not Map.has_key?(marks, "posted") -> "mismatch"
-      true -> KindChangePosting.check(prefix, base, asset_rows, stock_rows)
+      true -> kind_change_check(prefix, base, marks, asset_rows, stock_rows)
     end
   end
 

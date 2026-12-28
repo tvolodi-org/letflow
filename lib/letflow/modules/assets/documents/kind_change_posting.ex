@@ -9,12 +9,12 @@ defmodule Letflow.Modules.Assets.Documents.KindChangePosting do
     * `commands/2` builds the two posting commands from the frozen issued content (the same
       line-record join as `Posting`). The asset lines carry the card fields the handler reads
       (`inventory_number`, `asset_name`, `target_kind`) and NO `asset`: the handler derives the card ids.
-    * `check/4` is the `posting_check` of the document (`"ok"` / `"mismatch"`). The binding of the
+    * `check/5` is the `posting_check` of the document (`"ok"` / `"mismatch"`). The binding of the
       task variables to the issued content is detected here, not enforced (decision 0078 D5).
     * `card_ids/1` maps each line record id to the card its asset leg names (the stored
       `asset_card_id` stays empty until part B; it is derived on read).
 
-  Pure apart from the reads of `check/4` (the tenant `prefix` is always passed, INV-1).
+  Pure apart from the reads of `check/5` (the tenant `prefix` is always passed, INV-1).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -143,20 +143,30 @@ defmodule Letflow.Modules.Assets.Documents.KindChangePosting do
   @doc """
   The `posting_check` of a posted change of kind: `"ok"` when the asset entry (card component left
   out), the stock entry and the cards all equal what the issued content asks for, one entry each, and
-  both share the document's `correlation_id`; else `"mismatch"`. `nil` when the stock rows are not
-  readable (`:error`).
+  both share the document's `correlation_id`; else `"mismatch"`. `reversed?` (the document carries the
+  reversed mark): each register then holds exactly one reversal of its posting entry, and none
+  otherwise. `nil` when the stock rows are not readable (`:error`).
   """
-  @spec check(String.t(), map(), term(), term()) :: String.t() | nil
-  def check(prefix, base, asset_rows, stock_rows) do
+  @spec check(String.t(), map(), term(), term(), boolean()) :: String.t() | nil
+  def check(prefix, base, asset_rows, stock_rows, reversed?) do
     with {:ok, a_rows} <- ok_rows(asset_rows),
          {:ok, s_rows} <- ok_rows(stock_rows),
          %{content: content} <- Posting.issued(prefix, base.id),
          [asset] <- Enum.filter(a_rows, &(&1.cause == "kind_change_in")),
-         [stock] <- Enum.filter(s_rows, &(&1.cause == "kind_change_out")) do
+         [stock] <- Enum.filter(s_rows, &(&1.cause == "kind_change_out")),
+         true <- reversal_ok?(a_rows, asset, reversed?) and reversal_ok?(s_rows, stock, reversed?) do
       verdict(prefix, base, content, asset, stock)
     else
       :error -> nil
       _other -> "mismatch"
+    end
+  end
+
+  defp reversal_ok?(rows, posted, reversed?) do
+    case Enum.filter(rows, &(&1.cause == "reversal")) do
+      [] -> not reversed?
+      [reversal] -> reversed? and reversal.reverses_entry_id == posted.entry_id
+      _many -> false
     end
   end
 

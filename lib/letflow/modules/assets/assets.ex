@@ -332,7 +332,7 @@ defmodule Letflow.Modules.Assets do
   @impl true
   defmanifest(
     id: "assets",
-    version: "0.35.0",
+    version: "0.36.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "codes", "locations", "org", "stock"],
@@ -427,7 +427,7 @@ defmodule Letflow.Modules.Assets do
         name: "reverse_document",
         function: {Letflow.Modules.Assets.Handlers, :reverse_document},
         targets: ["assets_posting_mark", "assets_card"],
-        updates: %{"assets_card" => ["org_unit_id"]},
+        updates: %{"assets_card" => ["org_unit_id", "active"]},
         args: %{
           "document_id" => %{required: true},
           "document_type" => %{required: true},

@@ -147,6 +147,7 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
              "assets_handover",
              "assets_writeoff",
              "assets_kind_change",
+             "assets_kind_change_reversal",
              "assets_opening",
              "assets_acquire"
            ]

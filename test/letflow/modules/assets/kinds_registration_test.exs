@@ -100,9 +100,9 @@ defmodule Letflow.Modules.Assets.KindsRegistrationTest do
   test "R5 the commission of the write off (REQ-777): one member type, three optional header fields" do
     m = Assets.manifest()
 
-    # the version moves one minor step above the value on origin/main (0.34.0 there)
-    assert m.version == "0.35.0"
-    assert Version.compare(m.version, "0.34.0") == :gt
+    # the version moves one minor step above the value on origin/main (0.35.0 there)
+    assert m.version == "0.36.0"
+    assert Version.compare(m.version, "0.35.0") == :gt
 
     # the member type is managed and scoped by the org unit like the header
     assert "assets_writeoff_commission_member" in m.manages_entity_types
