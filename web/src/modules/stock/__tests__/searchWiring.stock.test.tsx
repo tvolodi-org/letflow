@@ -2,8 +2,8 @@
 /** T-3809 (STOCK-55) through the real document form and lines editor: place and org-unit search, item default place. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
-import { LIST, MASTERS, addFirstLine, fakeMasters, pickItem, rec, renderStock, withPost } from './stockTestKit'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import {LIST, MASTERS, addFirstLine, fakeMasters, pickFromList, pickItem, rec, renderStock, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -30,48 +30,55 @@ beforeEach(() => {
 })
 afterEach(() => cleanup())
 
-const optionTexts = (select: HTMLElement) => within(select).getAllByRole('option').map((o) => o.textContent ?? '')
+/** The rows of the list of an open picker of the family. */
+const optionTexts = (testId: string) => within(screen.getByTestId(`${testId}-pop`)).getAllByRole('option').map((o) => o.textContent ?? '')
+/** The rows of the list of an open cell of the grid. */
+const cellOptionTexts = (prefix: string) => within(screen.getByTestId(new RegExp(`^${prefix}-.*-pop$`))).getAllByRole('option').map((o) => o.textContent ?? '')
 
-describe('header drop-downs of the real receipt form', () => {
-  it('W1 the place and the department are searched by name or code', async () => {
+describe('the pickers of the real receipt form', () => {
+  it('W1 the place and the department are searched in the field itself', async () => {
     renderStock(`${LIST}/new?kind=receipt`, withPost)
-    // T-5113: the list pane beside the form has its own search by the number of a document, so the page
-    // holds three search boxes now (the two of the form and the one of the list). The wait is on the two
-    // of the form, whose pickers load their masters; the search of the list stands there from the start.
-    const unitBox = await screen.findByRole('searchbox', { name: /Department/ })
-    const placeBox = await screen.findByRole('searchbox', { name: /Location/ })
-    expect(screen.getAllByRole('searchbox')).toHaveLength(3)
-    fireEvent.change(placeBox, { target: { value: 'shelf 7' } })
-    const placeSelect = screen.getByRole('combobox', { name: /Location/ })
-    expect(optionTexts(placeSelect).filter((t) => /Shelf/.test(t))).toHaveLength(1)
-    fireEvent.change(unitBox, { target: { value: 'unit 11' } })
-    const unitSelect = screen.getAllByRole('combobox', { name: /Department/ }).find((c) => optionTexts(c)[0] === 'Choose')!
+    // REQ-965: the pickers of the form have no search box of their own any more; they search in the field
+    // where the value is shown. The list pane beside the form keeps its own search by the number.
+    const form = () => within(screen.getByTestId('document-form'))
+    await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('Unit 1'))
+    expect(screen.getAllByRole('searchbox')).toHaveLength(1)
+    const place = form().getByLabelText('Location')
+    fireEvent.focus(place)
+    fireEvent.change(place, { target: { value: 'shelf 7' } })
+    await waitFor(() => expect(optionTexts('stock-picker-location').filter((t) => /Shelf/.test(t))).toHaveLength(1))
+    const unit = form().getByLabelText('Department')
+    fireEvent.focus(unit)
+    fireEvent.change(unit, { target: { value: 'unit 11' } })
     // the chosen default (Unit 1) stays; every other non-matching unit is hidden
-    expect(optionTexts(unitSelect).filter((t) => /^Unit/.test(t))).toEqual(['Unit 1', 'Unit 11'])
+    await waitFor(() => expect(optionTexts('stock-picker-org-unit').filter((t) => /^Unit/.test(t))).toEqual(['Unit 1', 'Unit 11']))
   })
 })
 
 describe('opening lines', () => {
-  it('W2 picking an item proposes its default place; the place column is searchable with many places', async () => {
+  it('W2 picking an item proposes its default place; the cell of the place searches by itself', async () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
     const row = await addFirstLine()
     await pickItem(row, 'i1')
-    const cell = within(row).getByLabelText('Location') as HTMLSelectElement
-    expect(cell.tagName).toBe('SELECT')
-    expect(cell.selectedOptions[0].textContent).toMatch(/Shelf 7/)
-    // the header filter narrows the place list of the lines; the chosen place stays listed
-    fireEvent.change(screen.getByRole('searchbox', { name: /Location/ }), { target: { value: 'shelf 2' } })
-    const texts = optionTexts(cell).filter((t) => /Shelf/.test(t))
-    expect(texts.some((t) => /Shelf 7$/.test(t))).toBe(true)
-    expect(texts.some((t) => /Shelf 2$/.test(t))).toBe(true)
+    const cell = within(row).getByLabelText('Location') as HTMLInputElement
+    expect(cell.tagName).toBe('INPUT')
+    expect(cell.value).toMatch(/Shelf 7/)
+    // The search box above the grid is gone (REQ-965): the cell of the place searches by itself.
+    expect(screen.queryByRole('searchbox', { name: /Location/ })).toBeNull()
+    fireEvent.focus(cell)
+    fireEvent.change(cell, { target: { value: 'shelf 2' } })
+    await waitFor(() => expect(cellOptionTexts('stock-picker-line-location').filter((t) => /Shelf/.test(t))).toHaveLength(2))
+    // The chosen place (Shelf 7) stays in the list; the term finds Shelf 2; no other place is there.
+    const texts = cellOptionTexts('stock-picker-line-location')
+    expect(texts.some((t) => /Shelf 7/.test(t))).toBe(true)
+    expect(texts.some((t) => /Shelf 2/.test(t))).toBe(true)
     expect(texts.some((t) => /Shelf 3/.test(t))).toBe(false)
   })
   it('W3 an explicit place is kept when the item is picked', async () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
     const row = await addFirstLine()
-    const cell = within(row).getByLabelText('Location') as HTMLSelectElement
-    fireEvent.change(cell, { target: { value: 'l2' } })
+    await pickFromList(row, 'Location', 'Shelf 2')
     await pickItem(row, 'i1')
-    expect((within(row).getByLabelText('Location') as HTMLSelectElement).selectedOptions[0].textContent).toMatch(/Shelf 2/)
+    expect((within(row).getByLabelText('Location') as HTMLInputElement).value).toMatch(/Shelf 2/)
   })
 })

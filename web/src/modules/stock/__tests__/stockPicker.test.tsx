@@ -2,7 +2,7 @@
 /** REQ-965: the pickers of the stock family are the shared search-and-choose picker of REQ-964.
  *  SP-1 the search happens in the field itself (the name and the code, whichever is shown first);
  *  SP-2 the display follows the kind (the department is the code first, the place the name first);
- *  SP-3 the value that is stored is the id of the record, never its code;
+ *  SP-3 the value that is chosen is the id of the record and the field shows its display;
  *  SP-4 the empty list of a picker says what is missing (the state of REQ-959). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
@@ -43,22 +43,37 @@ describe('REQ-965 the pickers of the stock family', () => {
     renderStock(NEW, withPost)
     await waitFor(() => expect(picker('Department')).toBeInTheDocument())
     fireEvent.focus(picker('Department'))
-    expect(await screen.findByRole('option', { name: 'MS – Main store' })).toBeInTheDocument()
-    fireEvent.focus(picker('Place'))
-    expect(await screen.findByRole('option', { name: 'Shelf A – RACK-01' })).toBeInTheDocument()
+    const unit = await screen.findByTestId('stock-picker-org-unit-option-u1')
+    expect(unit).toHaveTextContent('MS')
+    expect(unit).toHaveTextContent('Main store')
+    // The code comes first in the display of the department (rule 17: the org unit codes are typed and searched by).
+    expect((unit.textContent ?? '').indexOf('MS')).toBeLessThan((unit.textContent ?? '').indexOf('Main store'))
+    fireEvent.focus(picker('Location'))
+    const place = await screen.findByTestId('stock-picker-location-option-l1')
+    expect(place).toHaveTextContent('Shelf A')
+    expect(place).toHaveTextContent('RACK-01')
+    // The name comes first in the display of the place.
+    expect((place.textContent ?? '').indexOf('Shelf A')).toBeLessThan((place.textContent ?? '').indexOf('RACK-01'))
   })
 
   it('SP-1 the field searches by itself: the name and the code, whichever is shown first', async () => {
     renderStock(NEW, withPost)
-    await waitFor(() => expect(picker('Department')).toBeInTheDocument())
-    const place = picker('Place')
+    await waitFor(() => expect(picker('Location')).toBeInTheDocument())
+    const place = picker('Location')
     fireEvent.focus(place)
-    await screen.findByRole('option', { name: 'Shelf A – RACK-01' })
+    await screen.findByTestId('stock-picker-location-option-l1')
+    // The code of the place finds it.
     fireEvent.change(place, { target: { value: 'rack' } })
-    await waitFor(() => expect(screen.queryByRole('option', { name: 'Shelf A – RACK-01' })).not.toBeNull())
-    expect(screen.queryByRole('option', { name: 'MS – Main store' })).toBeNull()
+    await waitFor(() => expect(within(screen.getByTestId('stock-picker-location-pop')).getAllByRole('option')).toHaveLength(1))
+    expect(screen.getByTestId('stock-picker-location-option-l1')).toBeInTheDocument()
+    // The name of the place finds it too.
     fireEvent.change(place, { target: { value: 'shelf' } })
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Shelf A – RACK-01' })).toBeInTheDocument())
+    await waitFor(() => expect(within(screen.getByTestId('stock-picker-location-pop')).getAllByRole('option')).toHaveLength(1))
+    expect(screen.getByTestId('stock-picker-location-option-l1')).toBeInTheDocument()
+    // A term that matches nothing leaves no option, and the picker says so.
+    fireEvent.change(place, { target: { value: 'nothing here' } })
+    await waitFor(() => expect(screen.queryByTestId('stock-picker-location-pop')).toBeNull())
+    expect(screen.getByTestId('stock-picker-location-no-match')).toBeInTheDocument()
   })
 
   it('SP-3 the chosen value is the id of the record and the field shows its display', async () => {
@@ -66,7 +81,7 @@ describe('REQ-965 the pickers of the stock family', () => {
     await waitFor(() => expect(picker('Department')).toBeInTheDocument())
     fireEvent.focus(picker('Department'))
     fireEvent.click(await screen.findByTestId('stock-picker-org-unit-option-u1'))
-    await waitFor(() => expect(picker('Department').value).toBe('MS – Main store'))
+    await waitFor(() => expect(picker('Department').value).toContain('Main store'))
   })
 
   it('SP-4 the empty list of a picker says what is missing', async () => {

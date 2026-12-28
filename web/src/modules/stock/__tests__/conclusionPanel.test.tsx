@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
-import { fakeMasters, refusal, renderStock, withAll, withAtom, withPost, withReverse } from './stockTestKit'
+import { fakeMasters, pickOption, refusal, renderStock, withAll, withAtom, withPost, withReverse } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -58,8 +58,7 @@ describe('new and draft', () => {
     }
     fireEvent.change(form.getByLabelText('Kind of conclusion'), { target: { value: 'import' } })
     fireEvent.change(form.getByLabelText(/TN VED code/), { target: { value: '8481' } })
-    await form.findByRole('option', { name: 'Nut M8' })
-    fireEvent.change(form.getByLabelText('Add an item'), { target: { value: 'i2' } })
+    await pickOption('stock-picker-conclusion-item', 'i2')
     click('Save draft')
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(URL, {
       number: 'N-1', conclusion_date: '2026-02-01', kind: 'import', tnved_code: '8481', valid_from: '2026-02-02', valid_to: '2027-02-02', issued_by: '', note: '', items: ['i2'],

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
-import { fakeMasters, problem, renderStock, withAll } from './stockTestKit'
+import { fakeMasters, pickOption, problem, renderStock, withAll } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -64,8 +64,10 @@ describe('list', () => {
   ])('%s = %s is sent as %s', async (label, value, key) => {
     renderStock(PATH)
     await screen.findByText('KZ-18 от 11.01.2026')
-    await screen.findByRole('option', { name: 'Nut M8' })
-    choose(label, value)
+    await screen.findByTestId('stock-picker-conclusion-filter-item-input')
+    // REQ-965: the item filter is the shared picker; its option is chosen from its list.
+    if (label === 'Item') await pickOption('stock-picker-conclusion-filter-item', value)
+    else choose(label, value)
     await waitFor(() => expect(listCalls().at(-1)?.[key]).toBe(value))
   })
 

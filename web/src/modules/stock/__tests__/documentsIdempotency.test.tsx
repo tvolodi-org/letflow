@@ -5,7 +5,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { stockMessages } from '../stockMessages'
-import { DOCS, LIST, addFirstLine, fakeDocument, fakeMasters, pickItem, refusal, renderStock, stockDoc, withAll, withPost } from './stockTestKit'
+import { DOCS, LIST, addFirstLine, fakeDocument, fakeMasters, pickItem, pickOption, refusal, renderStock, stockDoc, withAll, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -49,24 +49,32 @@ afterEach(() => {
 })
 
 const form = () => within(screen.getByTestId('document-form'))
-const pick = (label: string | RegExp, value: string, scope?: HTMLElement) =>
-  fireEvent.change(
+
+/** REQ-965: a picker of a record is chosen from its list (the shared picker of REQ-964); the other fields are typed. */
+const HEADER_PICKER: Record<string, string> = {
+  Department: 'stock-picker-org-unit', Location: 'stock-picker-location', Responsible: 'stock-picker-responsible',
+}
+const pick = (label: string | RegExp, value: string, scope?: HTMLElement) => {
+  const key = typeof label === 'string' ? label : label.source.replace(/[\^$]/g, '')
+  if (HEADER_PICKER[key]) return pickOption(HEADER_PICKER[key], value, scope)
+  return Promise.resolve(fireEvent.change(
     (scope ? within(scope) : form()).getByLabelText(label),
     { target: { value } },
-  )
+  ))
+}
 
 /** Fill the minimum receipt header fields in the new-doc form then click Save draft. */
 async function fillAndSave() {
   await screen.findByTestId('document-form')
-  await form().findByRole('option', { name: 'Main store' })
+  await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('Main store'))
   fireEvent.change(form().getByLabelText('Event time, date'), { target: { value: '2026-11-04' } })
   fireEvent.change(form().getByLabelText('Event time, time'), { target: { value: '10:00' } })
-  pick('Department', 'u1')
-  pick('Location', 'l1')
-  pick('Responsible', 'e1')
+  await pick('Department', 'u1')
+  await pick('Location', 'l1')
+  await pick('Responsible', 'e1')
   const row = await addFirstLine()
   await pickItem(row, 'i1')
-  pick('Quantity', '1', row)
+  await pick('Quantity', '1', row)
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
 }
 

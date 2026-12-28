@@ -31,7 +31,8 @@ describe('the microphone sits inside the box of its field', () => {
     const btn = screen.getByTestId(`field-mic-${target}-btn`)
     expect(box(btn)).not.toBeNull()
     expect(btn.closest('[data-testid="field-mic-' + target + '"]')).toBeNull()
-    expect(box(btn)!.querySelector('select, textarea')).not.toBeNull()
+    // REQ-965: the pickers of the family are the shared picker, whose control is an input.
+    expect(box(btn)!.querySelector('input, select, textarea')).not.toBeNull()
   })
   it('AC2 the button is the last element inside the box', async () => {
     await open('receipt')

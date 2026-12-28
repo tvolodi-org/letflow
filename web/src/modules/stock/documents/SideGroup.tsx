@@ -59,7 +59,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
           hint={hints.orgUnitId ?? (orgUnitFixed ? t('stock.doc.orgUnitFixed') : undefined)}
           emptyState={value.orgUnitId === '' ? emptyStates.orgUnit : undefined}
           trailing={mic.button}
-          data-testid="stock-picker-org-unit"
+          data-testid={`stock-picker-org-unit-${side}`}
         />
             {mic.block}
           </>
@@ -76,7 +76,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         disabled={orgUnitFixed}
         hint={hints.orgUnitId ?? (orgUnitFixed ? t('stock.doc.orgUnitFixed') : undefined)}
         emptyState={value.orgUnitId === '' ? emptyStates.orgUnit : undefined}
-        data-testid="stock-picker-org-unit"
+        data-testid={`stock-picker-org-unit-${side}`}
       />
       )}
       <FieldMic target="location" field={t('stock.col.location')} options={locations} onPick={(id) => onChange({ locationId: id })}>
@@ -91,7 +91,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
           hint={hints.locationId}
           emptyState={value.locationId === '' ? emptyStates.location : undefined}
           trailing={mic.button}
-          data-testid="stock-picker-location"
+          data-testid={`stock-picker-location-${side}`}
         />
             {mic.block}
           </>
@@ -109,7 +109,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
           hint={hints.responsibleId}
           emptyState={value.responsibleId === '' ? emptyStates.responsible : undefined}
           trailing={mic.button}
-          data-testid="stock-picker-responsible"
+          data-testid={`stock-picker-responsible-${side}`}
         />
             {mic.block}
           </>

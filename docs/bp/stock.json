@@ -4188,10 +4188,10 @@
           "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/counts/:id/print/:kind",
           "apps/mobile/lib/features/stock/documents/document_pickers.dart",
           "apps/mobile/lib/features/stock/documents/document_pickers.dart",
-          "web/src/modules/stock/documents/DocumentForm.tsx::DocumentForm",
-          "web/src/modules/stock/documents/SideGroup.tsx::SideGroup",
-          "web/src/modules/stock/documents/LinesEditor.tsx::LinesEditor",
-          "web/src/components/ui/RefPicker.tsx::RefPicker"
+          "web/src/modules/stock/documents/DocumentForm.tsx",
+          "web/src/modules/stock/documents/SideGroup.tsx",
+          "web/src/modules/stock/documents/LinesEditor.tsx",
+          "web/src/components/ui/RefPicker.tsx"
         ],
         "result": "labels shown, no UUID"
       }

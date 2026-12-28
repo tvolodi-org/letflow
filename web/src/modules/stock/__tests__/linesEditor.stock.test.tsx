@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { DOCS, LIST, addFirstLine, fakeDocument, fakeMasters, pickItem, queryBodies, renderStock, stockDoc, withPost } from './stockTestKit'
+import {DOCS, LIST, addFirstLine, fakeDocument, fakeMasters, pickItem, pickOption, queryBodies, renderStock, stockDoc, withPost } from './stockTestKit'
 import { incrementQuantity, scanLines } from '../documents/LinesEditor'
 import { buildCatalog } from '../documents/linesCatalog'
 
@@ -73,11 +73,11 @@ describe('S2 line by line sends the same body as the grid', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and close' }))
     expect(screen.getByTestId('line-saved-row')).toBeInTheDocument()
     // header fields come from the form; the lines part of the body is what is compared
-    const orgUnit = within(screen.getByTestId('document-form')).getByLabelText('Department')
-    await within(orgUnit).findByRole('option', { name: 'Main store' })
-    fireEvent.change(orgUnit, { target: { value: 'u1' } })
-    fireEvent.change(within(screen.getByTestId('document-form')).getByLabelText('Location'), { target: { value: 'l1' } })
-    fireEvent.change(within(screen.getByTestId('document-form')).getByLabelText('Responsible'), { target: { value: 'e1' } })
+    // REQ-965: the pickers of the header are the shared picker; the option is chosen from its list.
+    const header = screen.getByTestId('document-form')
+    await pickOption('stock-picker-org-unit', 'u1', header)
+    await pickOption('stock-picker-location', 'l1', header)
+    await pickOption('stock-picker-responsible', 'e1', header)
     fireEvent.change(screen.getByLabelText('Event time, date'), { target: { value: '2026-11-04' } })
     fireEvent.change(screen.getByLabelText('Event time, time'), { target: { value: '10:00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))

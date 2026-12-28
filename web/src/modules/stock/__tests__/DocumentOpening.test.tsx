@@ -5,7 +5,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { stockMessages } from '../stockMessages'
-import { DOCS, LIST, MOV, addFirstLine, fakeDocument, pickItem, fakeMasters, refusal, renderStock, stockDoc, withPost } from './stockTestKit'
+import { DOCS, LIST, MOV, addFirstLine, fakeDocument, fakeMasters, pickFromList, pickItem, pickOption, refusal, renderStock, stockDoc, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -40,15 +40,22 @@ afterEach(() => {
 })
 
 const form = () => within(screen.getByTestId('document-form'))
-// Waits for the form to render before the first sync access (slow shards).
-const formReady = async () => within(await screen.findByTestId('document-form'))
-const pick = (label: string | RegExp, value: string, scope?: HTMLElement) =>
-  fireEvent.change((scope ? within(scope) : form()).getByLabelText(label), { target: { value } })
+
+/** REQ-965: a picker of a record is chosen from its list (the shared picker of REQ-964); the other fields are typed. */
+const HEADER_PICKER: Record<string, string> = { Department: 'stock-picker-org-unit' }
+const CELL_PICKER = ['Location', 'Responsible']
+const pick = (label: string | RegExp, value: string, scope?: HTMLElement) => {
+  const key = typeof label === 'string' ? label : label.source.replace(/[\^$]/g, '')
+  if (HEADER_PICKER[key]) return pickOption(HEADER_PICKER[key], value, scope)
+  if (scope && CELL_PICKER.includes(key)) return pickFromList(scope, key, DISPLAY[value] ?? value)
+  return Promise.resolve(fireEvent.change((scope ? within(scope) : form()).getByLabelText(label), { target: { value } }))
+}
+const DISPLAY: Record<string, string> = { l1: 'Shelf A', l2: 'Shelf B', e1: 'Aigul B.', e2: 'Marat K.' }
 
 describe('T1410 line card title', () => {
   it('the index cell label is the bare word, so the card reads Line 1 once', async () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
-    await (await formReady()).findByRole('option', { name: 'Main store' })
+    await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('Main store'))
     // T-1448: the grid has one header word for the index column; rows carry only the number.
     await addFirstLine()
     const heads = Array.from(document.querySelectorAll('th.is-idx')).map((h) => h.textContent)
@@ -61,20 +68,20 @@ describe('O1 create', () => {
   it('shows the opening fields and posts exactly the opening body', async () => {
     clientMock.postWithHeaders.mockResolvedValue(stockDoc({ id: 'dn', kind: 'opening' }))
     renderStock(`${LIST}/new?kind=opening`, withPost)
-    await (await formReady()).findByRole('option', { name: 'Main store' })
+    await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('Main store'))
     expect(form().queryByLabelText('Event time')).not.toBeInTheDocument()
     expect(form().getByLabelText('Department')).toBeInTheDocument()
     expect(screen.queryAllByLabelText('Location')).toHaveLength(0)
-    pick('Department', 'u1')
+    await pick('Department', 'u1')
     const row = await addFirstLine()
     expect(screen.getAllByLabelText('Location')).toHaveLength(1)
-    await within(row).findByRole('option', { name: 'Shelf A' })
-    await within(row).findByRole('option', { name: 'Aigul B.' })
+    await pickFromList(row, 'Location', 'Shelf A')
+    await pickFromList(row, 'Responsible', 'Aigul B.')
     await pickItem(row, 'i1')
-    pick('Quantity', '3', row)
-    pick('Location', 'l1', row)
-    pick('Responsible', 'e1', row)
-    pick('Real receipt date', '2026-09-15', row)
+    await pick('Quantity', '3', row)
+    await pick('Location', 'l1', row)
+    await pick('Responsible', 'e1', row)
+    await pick('Real receipt date', '2026-09-15', row)
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     await waitFor(() => expect(clientMock.postWithHeaders.mock.calls.filter(([p]: string[]) => p === DOCS)).toHaveLength(1))
     expect(clientMock.postWithHeaders.mock.calls.find(([p]: string[]) => p === DOCS)?.[1]).toEqual({
@@ -85,22 +92,22 @@ describe('O1 create', () => {
   it('W6 shows the external id fields on an opening form only, posts the pair and places a taken refusal', async () => {
     clientMock.postWithHeaders.mockRejectedValue(refusal(409, 'external_ref_taken', { field: 'external_ref_id' }))
     renderStock(`${LIST}/new?kind=opening`, withPost)
-    await (await formReady()).findByRole('option', { name: 'Main store' })
+    await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('Main store'))
     expect(form().getByLabelText(/External system/)).toBeInTheDocument()
-    pick('Department', 'u1')
-    pick(/External system/, 'erp')
+    await pick('Department', 'u1')
+    await pick(/External system/, 'erp')
     const row = await addFirstLine()
-    await within(row).findByRole('option', { name: 'Shelf A' })
-    await within(row).findByRole('option', { name: 'Aigul B.' })
+    await pickFromList(row, 'Location', 'Shelf A')
+    await pickFromList(row, 'Responsible', 'Aigul B.')
     await pickItem(row, 'i1')
-    pick('Quantity', '3', row)
-    pick('Location', 'l1', row)
-    pick('Responsible', 'e1', row)
-    pick('Real receipt date', '2026-09-15', row)
+    await pick('Quantity', '3', row)
+    await pick('Location', 'l1', row)
+    await pick('Responsible', 'e1', row)
+    await pick('Real receipt date', '2026-09-15', row)
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     expect(await screen.findByText('Give both the external system and the external id, or neither.')).toBeInTheDocument()
     expect(clientMock.postWithHeaders.mock.calls.filter(([p]: string[]) => p === DOCS)).toHaveLength(0)
-    pick(/External id/, 'OB-7')
+    await pick(/External id/, 'OB-7')
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     await waitFor(() => expect(clientMock.postWithHeaders.mock.calls.filter(([p]: string[]) => p === DOCS)).toHaveLength(1))
     expect(clientMock.postWithHeaders.mock.calls.find(([p]: string[]) => p === DOCS)?.[1]).toMatchObject({ external_ref_system: 'erp', external_ref_id: 'OB-7' })
@@ -108,13 +115,13 @@ describe('O1 create', () => {
   })
   it('W6b a receipt form has no external id fields', async () => {
     renderStock(`${LIST}/new?kind=receipt`, withPost)
-    await (await formReady()).findByRole('option', { name: 'Main store' })
+    await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('Main store'))
     expect(form().queryByLabelText(/External system/)).not.toBeInTheDocument()
   })
   it('sends nothing when the receipt date is missing', async () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
-    await (await formReady()).findByRole('option', { name: 'Main store' })
-    pick('Department', 'u1')
+    await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('Main store'))
+    await pick('Department', 'u1')
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     // The lines editor lists the failing lines in its badge; the row's messages show in the status line when it is focused.
     expect(await screen.findByText('1 line has errors', { exact: false })).toBeInTheDocument()

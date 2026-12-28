@@ -4,7 +4,7 @@
  *  pass where the names lookup fails: the text is then "Unknown record", still no uuid. Network mocked. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { noUuidInDom, uuidsInDom } from '@/test-utils/noUuidInDom'
 import { isUuid } from '@/lib/references/referenceLabel'
@@ -141,13 +141,17 @@ describe('N1 stock register screens', () => {
     expect(page.container).toHaveTextContent('Another user')
   })
 
-  it('new document form: select options read "code - title"', async () => {
+  it('new document form: the pickers read "code - title"', async () => {
     stockServer({})
     const { container } = renderStock(`${DOC_LIST}/new`, withPost)
-    // The store is offered by the org-unit and the location select alike; which one loads first is a race.
-    await screen.findAllByRole('option', { name: 'MS - Main store' })
-    await screen.findByRole('option', { name: 'RACK-01 - Rack 01' })
-    await screen.findByRole('option', { name: 'E-1 - Aigul B.' })
+    // REQ-965: the pickers of the form are the shared picker; its list is drawn while it is open.
+    const form = within(screen.getByTestId('document-form'))
+    fireEvent.focus(await waitFor(() => form.getByLabelText('Department')))
+    await screen.findByRole('option', { name: /Main store/ })
+    fireEvent.focus(form.getByLabelText('Location'))
+    await screen.findByRole('option', { name: /Rack 01/ })
+    fireEvent.focus(form.getByLabelText('Responsible'))
+    await screen.findByRole('option', { name: /Aigul B\./ })
     expect(noUuidInDom(container)).toBe(true)
   })
 

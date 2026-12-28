@@ -391,7 +391,7 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
             readOnly={readOnly}
             width={props.width}
             hideLabel={props.hideLabel}
-            trailing={props.trailing}
+            trailing={props.trailing !== undefined && props.trailing !== null ? <span className="lf-trail">{props.trailing}</span> : undefined}
           >
             <input
               ref={inputRef}
