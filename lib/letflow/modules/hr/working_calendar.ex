@@ -226,10 +226,11 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
            }) do
         {:ok, %{items: entries, has_more: has_more}} ->
           {page, rest} = Enum.split(entries, @history_limit)
+          names = actor_names(page, prefix)
 
           {:ok,
            %{
-             "items" => Enum.map(page, &line(&1, actor_names(page, prefix))),
+             "items" => Enum.map(page, &line(&1, names)),
              "truncated" => rest != [] or has_more
            }}
 
