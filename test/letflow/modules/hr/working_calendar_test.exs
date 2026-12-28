@@ -766,7 +766,9 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
   describe "the change log of a day" do
     test "the log of a day carries its three lines, newest first", %{a: a, o: o, o_name: o_name} do
       assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
-      assert {:ok, created} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      assert {:ok, created} =
+               WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
 
       assert {:ok, _} =
                WorkingCalendar.update(
@@ -801,17 +803,34 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
 
       # the old and the new values of the day: the date, the kind and the state
       assert made["before_state"] == nil
-      assert made["after_state"] == %{"date" => "2026-12-01", "kind" => "public_holiday", "state" => "active"}
+
+      assert made["after_state"] == %{
+               "date" => "2026-12-01",
+               "kind" => "public_holiday",
+               "state" => "active"
+             }
 
       # a correction of the NAME alone writes a line whose old and new date, kind and state are the
       # same (the chain carries no name -- the open point 1 of the entry)
       assert changed["before_state"] == changed["after_state"]
 
-      assert changed["after_state"] == %{"date" => "2026-12-01", "kind" => "public_holiday", "state" => "active"}
+      assert changed["after_state"] == %{
+               "date" => "2026-12-01",
+               "kind" => "public_holiday",
+               "state" => "active"
+             }
 
-      assert cancelled["before_state"] == %{"date" => "2026-12-01", "kind" => "public_holiday", "state" => "active"}
+      assert cancelled["before_state"] == %{
+               "date" => "2026-12-01",
+               "kind" => "public_holiday",
+               "state" => "active"
+             }
 
-      assert cancelled["after_state"] == %{"date" => "2026-12-01", "kind" => "public_holiday", "state" => "cancelled"}
+      assert cancelled["after_state"] == %{
+               "date" => "2026-12-01",
+               "kind" => "public_holiday",
+               "state" => "cancelled"
+             }
     end
 
     test "the log of a day of another company is not reachable and reads no line", %{
@@ -821,7 +840,9 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
       ob: ob
     } do
       assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
-      assert {:ok, created} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      assert {:ok, created} =
+               WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
 
       # the officer of the other company names the id of a day of this one: the plain 404
       conn = hr_call(b, :get, "/working-calendar/#{created["id"]}/history", ob)
@@ -847,9 +868,13 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
 
     test "a caller without HrAccess is refused 403 and reads no line", %{a: a, o: o, other: other} do
       assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
-      assert {:ok, created} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
 
-      conn = hr_call_as(a, :get, "/working-calendar/#{created["id"]}/history", other, :STOREKEEPER)
+      assert {:ok, created} =
+               WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      conn =
+        hr_call_as(a, :get, "/working-calendar/#{created["id"]}/history", other, :STOREKEEPER)
+
       assert conn.status == 403
     end
 
@@ -858,7 +883,9 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
       o: o
     } do
       assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
-      assert {:ok, created} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      assert {:ok, created} =
+               WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
 
       unknown = hr_call(a, :get, "/working-calendar/#{Ecto.UUID.generate()}/history", o)
       assert unknown.status == 404
@@ -875,7 +902,9 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
 
     test "no credential answers 401", %{a: a, o: o} do
       assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
-      assert {:ok, created} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      assert {:ok, created} =
+               WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
 
       anonymous =
         conn(:get, "/api/v1/modules/hr/working-calendar/#{created["id"]}/history")
