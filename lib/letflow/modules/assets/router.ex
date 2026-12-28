@@ -14,7 +14,7 @@ defmodule Letflow.Modules.Assets.Router do
   | `PATCH /cards/:id` | `AssetsCardWrite` | `update_card/4` | 200 |
   | `POST /cards/:id/retire` | `AssetsCardWrite` | `retire_card/3` | 200 |
   | `GET /cards/:id/lock` | `AssetsRead` | `CardLocks.posted?/2` | 200 `{"posted": bool, "held": bool}` |
-  | `GET /cards/:id/print[?form=da2&format=pdf\|docx&lang=ru\|kk]` (T-1924) | `AssetsRead` | `CardPrintSource.read/3`, `FormDa2.data/3`, `FormPrint.build_marked/5 (`tenant:`)` | 200 `application/pdf` or `.docx`; 404 as an unknown card; 422 `invalid_form`, `invalid_format`, `invalid_lang`, `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
+  | `GET /cards/:id/print[?form=da2&format=pdf\|docx&lang=ru\|kk]` (T-1924) | `AssetsRead` | `CardPrintSource.read/3`, `FormDa2.data/3`, `FormPrint.build_marked/5 (`tenant:`)` | 200 `application/pdf` or `.docx`; 404 as an unknown card; 422 `pdf_own_template`, `invalid_form`, `invalid_format`, `invalid_lang`, `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
   | `GET /cards/:id/photos` (T-2041, P2) | `AssetsRead` | `CardPhotos.list/1` | 200 photo list, capabilities and limits |
   | `POST /cards/:id/photos` (multipart original, optional thumbnail and caption) | `AssetsRead` + in-handler `PhotosAdd` | `CardPhotos.upload/1` | 201 photo, 200 on replay |
   | `GET /cards/:id/photos/:photo_id/original`, `GET .../thumbnail` | `AssetsRead` | `CardPhotos.content/2` | 200 stored bytes; 404 as an unknown photo |
@@ -47,7 +47,7 @@ defmodule Letflow.Modules.Assets.Router do
   | `GET /documents/:id` | `AssetsRead` | `Documents.fetch/3` | 200 document |
   | `POST /counts`, `PUT /counts/:id` (whole-document replace of a draft), `POST /counts/:id/issue`, `POST /counts/:id/cancel` (empty bodies; REQ-816) | `AssetsCountOrder` | 201 / 200 `Counts` order view |
   | `GET /counts` (`status`, `org_unit_id`, `limit`, `cursor`), `GET /counts/:id` (REQ-816) | `AssetsRead` | 200 `rows, next_cursor` / order view |
-  | `GET /documents/:id/print[?lang=ru\|kk\|en]` (T-1915; the acts of T-4734) | `AssetsRead` | `DocumentPrintSource.read/4`, `FormAct.data/4`, `FormPrint.build_marked/5 (`tenant:`)`; with `form=da1\|da3\|da4&format=pdf\|docx&lang=ru\|kk` (T-1921, T-1922) `FormDa1.data/3`, `FormDa3.data/3`, `FormDa4.data/3`, `FormPrint.build_marked/5 (`tenant:`)` | 200 `application/pdf` (or `.docx` for the form) of the issued version; 404 as `GET /documents/:id`; 422 `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`, `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
+  | `GET /documents/:id/print[?lang=ru\|kk\|en]` (T-1915; the acts of T-4734) | `AssetsRead` | `DocumentPrintSource.read/4`, `FormAct.data/4`, `FormPrint.build_marked/5 (`tenant:`)`; with `form=da1\|da3\|da4&format=pdf\|docx&lang=ru\|kk` (T-1921, T-1922) `FormDa1.data/3`, `FormDa3.data/3`, `FormDa4.data/3`, `FormPrint.build_marked/5 (`tenant:`)` | 200 `application/pdf` (or `.docx` for the form) of the issued version; 404 as `GET /documents/:id`; `format=docx` without `form` answers the Word file of the act; 422 `pdf_own_template`, `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`, `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
 
   Asset count routes (REQ-816, K1): after the `authz_*` permission check (403 for a caller whose roles lack it) every
   count route asks `Access.check/2` and then the flag `Settings.count_enabled?/1`; a refusal or a flag that is off is
@@ -66,7 +66,7 @@ defmodule Letflow.Modules.Assets.Router do
   | `POST /counts/:id/scan` (REQ-818, K3; body `{"text"}`) | `AssetsCountRecord` | `scan/4` | 200 scan answer |
   | `GET /counts/:id/lines`, `GET /counts/:id/entries` (`limit`, `cursor`) | `AssetsRead` | `lines/4`, `entries/4` | 200 `rows, next_cursor` |
   | `GET /counts/:id/sheet-document` | `AssetsRead` | `sheet_document/3` | 200 summary / 404 |
-  | `GET /counts/:id/print/sheet[?lang=ru\|kk\|en]` (REQ-821, K6; with `form=inv8&format=pdf\|docx&lang=ru\|kk` the official form Inv-8 / Түг-8) | `AssetsRead` | `CountPrintSource.read/3`, `CountSheetPrint.build/3`; `FormCountInv8.data/2`, `FormPrint.build_marked/5 (`tenant:`)` | 200 `application/pdf` (or `.docx` for the form) of the issued sheet; 404 as `GET /counts/:id`; 422 `invalid_lang`, `invalid_form`, `invalid_format`, `document_not_issued`, `print_too_large`, `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
+  | `GET /counts/:id/print/sheet[?lang=ru\|kk\|en]` (REQ-821, K6; with `form=inv8&format=pdf\|docx&lang=ru\|kk` the official form Inv-8 / Түг-8) | `AssetsRead` | `CountPrintSource.read/3`, `CountSheetPrint.build/3`; `FormCountInv8.data/2`, `FormPrint.build_marked/5 (`tenant:`)` | 200 `application/pdf` (or `.docx` for the form) of the issued sheet; 404 as `GET /counts/:id`; 422 `pdf_own_template`, `invalid_lang`, `invalid_form`, `invalid_format`, `document_not_issued`, `print_too_large`, `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
 
   REQ-819 (K4) count result routes, a thin layer over `Letflow.Modules.Assets.CountResult` (also need a
   tenant-wide ledger read, else 404; the decision and the signature need the signer (the first stage of the `assets` approval route, else the `count_signer_role` setting),
@@ -514,7 +514,7 @@ defmodule Letflow.Modules.Assets.Router do
         print_form(conn, access.prefix, query)
       else
         case print_lang(query["lang"]) do
-          {:ok, lang} -> print_document(conn, access.prefix, lang)
+          {:ok, lang} -> print_document(conn, access.prefix, lang, act_format(query["format"]))
           :invalid_lang -> unprocessable(conn, "invalid_lang")
         end
       end
@@ -960,27 +960,35 @@ defmodule Letflow.Modules.Assets.Router do
   # platform print engine (`Letflow.Documents.FormPrint`) and the shipped layout of the act
   # (`priv/print_forms/asset_act_<kind>.json`). The engine call names the tenant, so a company
   # template of the tenant is used (0089 S3, T-1985).
-  defp print_document(conn, prefix, lang) do
+  # An act is a PDF unless `format=docx` asks for its Word file: the one way to print it once the
+  # company has its own template (the PDF is then refused).
+  defp act_format("docx"), do: :docx
+  defp act_format(_), do: :pdf
+
+  defp print_document(conn, prefix, lang, format) do
     tenant_id = conn.assigns |> Map.get(:auth_context, %{}) |> Map.get(:tenant_id)
 
     with {:ok, %{issued: issued, names: names}} <-
            DocumentPrintSource.read(prefix, conn.params["id"], tenant_id),
          kind = issued.content["kind"],
-         {:ok, pdf, marks} <-
+         {:ok, bin, marks} <-
            FormPrint.build_marked(
              FormAct.form(kind),
              FormAct.data(issued, names, kind, lang),
              Atom.to_string(lang),
-             :pdf,
+             format,
              tenant: prefix,
              actor_id: actor_id(conn)
            ) do
-      send_pdf(conn, pdf, file_name(issued.number_label), marks)
+      {type, ext} = form_type(format)
+      name = Path.rootname(file_name(issued.number_label)) <> "." <> ext
+      send_binary(conn, bin, type, name, marks)
     else
       {:error, :not_found} ->
         Response.not_found(conn)
 
-      {:error, reason} when reason in [:print_not_available, :document_not_issued] ->
+      {:error, reason}
+      when reason in [:print_not_available, :document_not_issued, :pdf_own_template] ->
         unprocessable(conn, Atom.to_string(reason))
 
       {:error, :unsupported_glyph} ->
@@ -999,9 +1007,6 @@ defmodule Letflow.Modules.Assets.Router do
   end
 
   defp send_pdf(conn, binary, name), do: send_binary(conn, binary, "application/pdf", name)
-
-  defp send_pdf(conn, binary, name, marks),
-    do: send_binary(conn, binary, "application/pdf", name, marks)
 
   # The marks of an official form (REQ-943) are the two headers of the answer: the layout it
   # carries and the state of the company's own copy. A binary that is not an official form (a
@@ -1104,6 +1109,8 @@ defmodule Letflow.Modules.Assets.Router do
 
   defp form_failure(conn, :unsupported_glyph),
     do: unprocessable(conn, "print_unsupported_character")
+
+  defp form_failure(conn, :pdf_own_template), do: unprocessable(conn, "pdf_own_template")
 
   # REQ-943: a company copy that no longer passes the check is NOT a refusal any more: the print
   # answers the standard layout and names the fallback in the headers. Only a copy that cannot be

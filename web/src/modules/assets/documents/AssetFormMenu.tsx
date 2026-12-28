@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ChevronDown, FileText } from 'lucide-react'
 import { PortalMenu } from '@/components/ui/PortalMenu'
+import { OwnTemplateWordOnly, type WordOnlyOffer } from '@/components/ui/OwnTemplateWordOnly'
 import { getUiLocale } from '@/i18n/uiLocaleStore'
 import { ASSET_FORMS, ASSET_FORM_FORMATS, assetFormLang, type AssetFormFormat, type AssetFormId, type AssetFormLang } from './assetForms'
 
@@ -24,11 +25,13 @@ export interface AssetFormMenuProps {
   onPick: (form: AssetFormId, format: AssetFormFormat, lang: AssetFormLang) => void
   /** T-2020: plain print items. With any, the trigger reads "Print" and one menu holds all of them. */
   plain?: AssetPrintMenuItem[]
+  /** Set after a PDF refused for the company's own template: the line and the Word save, at the button. */
+  wordOnly?: WordOnlyOffer | null
   /** Opens at once (harness screenshots). */
   initialOpen?: boolean
 }
 
-export function AssetFormMenu({ forms, busyKey, onPick, plain = [], initialOpen = false }: AssetFormMenuProps) {
+export function AssetFormMenu({ forms, busyKey, onPick, plain = [], initialOpen = false, wordOnly = null }: AssetFormMenuProps) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string>) => intl.formatMessage({ id }, values)
   const [open, setOpen] = useState(initialOpen)
@@ -95,6 +98,7 @@ export function AssetFormMenu({ forms, busyKey, onPick, plain = [], initialOpen 
         {label}
         <ChevronDown className="lf-icon" aria-hidden="true" />
       </button>
+      {wordOnly !== null && <OwnTemplateWordOnly offer={wordOnly} busy={busy} />}
       {open && (
         <PortalMenu anchor={trigger} menuRef={menu} label={label}>
           {plain.map((item) => (
