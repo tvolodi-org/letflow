@@ -86,7 +86,7 @@ defmodule Letflow.Modules.Assets.DocumentPrintTest do
       "Нақты пайдаланушы"
     ],
     en: [
-      "Org unit",
+      "Department",
       "UA Alpha",
       "Location",
       "LA ShelfA",
@@ -279,7 +279,7 @@ defmodule Letflow.Modules.Assets.DocumentPrintTest do
     test "the two-sided acts print the from and the to side of the kind, the one-sided acts one column" do
       handover = FormAct.data(issued("handover"), names(), "handover", :en)
       [org, place, responsible, user] = handover["sides"]
-      assert org["what"] == "Org unit"
+      assert org["what"] == "Department"
       assert org["from"] == "UA Alpha" and org["to"] == "UB Beta"
       # the fixture's header of the hand over carries no to_location_id: the place of the to side
       # is empty, as it was before the change

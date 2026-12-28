@@ -133,7 +133,7 @@ defmodule Letflow.Modules.Stock.CountWorksheetTest do
             "Count order: CO-2026-000012",
             "Organisation: Acme LLP",
             "BIN/IIN: 123456789012",
-            "Organisation unit: U1 Main store",
+            "Department: U1 Main store",
             "Order date: 2026-11-03 10:00 (UTC+05:00)",
             "Planned start: 2026-11-04 10:00 (UTC+05:00)",
             "Chair Person",
