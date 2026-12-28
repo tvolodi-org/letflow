@@ -1512,7 +1512,7 @@
     "status": "implemented",
     "partial_reason": "Not scripted: no screen; covered by the router tests in test/letflow/modules/mes_core/mes_role_matrix_test.exs.",
     "requirement": "REQ-936",
-    "gap": "Existing tenants need Letflow.Identity.RoleBackfill.run/0 and infra has to create the four realm roles and groups (QA only; production waits for the owner's go, D-290). The four-eyes rule and the independence of the releaser stay open (plan caveat C3). Who signs a deviation with which meaning is the owner's decision.",
+    "gap": "A tenant that installed mes_core before the roles existed binds them with POST /api/v1/tenant/modules/mes_core/ensure-seeds (REQ-967, mes_core.ex::ensure_seeds); infra has to create the four realm roles and groups in an existing realm (QA only; production waits for the owner's go, D-290). The four-eyes rule and the independence of the releaser stay open (plan caveat C3). Who signs a deviation with which meaning is the owner's decision.",
     "note": "COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.5 and 8.6, EU GMP Part I chapter 5, ISA-95 (as quoted by REQ-936, editions not verified here). CORE / TENANT CUSTOMIZATION: CORE = the four roles and their grants; TENANT = group membership.",
     "code_refs": [
       "lib/letflow/modules/mes_core/mes_core.ex",
@@ -1521,7 +1521,8 @@
       "lib/letflow/api/authorization.ex",
       "test/letflow/modules/mes_core/mes_role_matrix_test.exs",
       "test/letflow/modules/stock/mes_role_grants_test.exs",
-      "test/letflow/modules/catalog_items/mes_role_grants_test.exs"
+      "test/letflow/modules/catalog_items/mes_role_grants_test.exs",
+      "test/letflow/modules/mes_core/mes_role_seeds_test.exs"
     ]
   },
   {

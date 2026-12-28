@@ -65,6 +65,12 @@ defmodule Letflow.Modules.MesCore do
   (D-290). The role x permission table is in `docs/roles.md`; the two administrators keep every permission.
   The stock and lot quality rights the routes also ask for are granted by `stock` and `catalog_items`.
 
+  M10b (REQ-967, no version bump): `ensure_seeds/2` binds the four MES roles to their groups for one
+  tenant (`Letflow.Identity.RoleBackfill.bind_roles/2`, which also re-opens the role-claim sync of the
+  tenant's users when it bound something). `on_install/3` calls it, and a tenant that installed the
+  module before the roles existed runs `POST /api/v1/tenant/modules/mes_core/ensure-seeds`. It writes
+  no record, setting, permission or grant, and the manifest (so its hash) is unchanged.
+
   M11 part 2 (REQ-937, version 0.19.0): `GET /lots/:lot_id/certificate`, the certificate of quality of one lot over
   `Letflow.Modules.MesCore.Certificate.read/2`, with the permission `MesCertificateRead`, granted to MES_QA_RELEASER
   and MES_SHIFT_LEAD (signed `grants_widening`, D-290). No write, no migration.
@@ -77,8 +83,12 @@ defmodule Letflow.Modules.MesCore do
 
   import Letflow.Modules.Module, only: [defmanifest: 1]
 
+  alias Letflow.Identity.RoleBackfill
   alias Letflow.Modules.EntityActivation
   alias Letflow.Modules.MesCore.LotHold
+
+  # REQ-967: the roles `ensure_seeds/2` binds, the QA releaser first (the lot release depends on it).
+  @plant_roles ["MES_QA_RELEASER", "MES_OPERATOR", "MES_SHIFT_LEAD", "MES_QC_ANALYST"]
 
   # Must stay equal to `manages_entity_types` in the manifest (defmanifest takes literals).
   @types [
@@ -299,7 +309,19 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   def on_install(prefix, _settings, ctx) do
     with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types),
-         do: LotHold.switch_on(prefix, ctx.actor_id)
+         :ok <- LotHold.switch_on(prefix, ctx.actor_id) do
+      ensure_seeds(prefix, ctx)
+    end
+  end
+
+  @impl true
+  def ensure_seeds(prefix, ctx) do
+    opts = [prefix: prefix, audit_context: %{actor_id: ctx.actor_id}]
+
+    case RoleBackfill.bind_roles(@plant_roles, opts) do
+      {:ok, _result} -> :ok
+      {:error, _reason} = error -> error
+    end
   end
 
   defdelegate create_recipe(prefix, attrs, opts), to: Letflow.Modules.MesCore.Recipes

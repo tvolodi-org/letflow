@@ -33,7 +33,7 @@ defmodule Letflow.Modules.Assets.CountSheetPrint do
     },
     organisation: %{en: "Organisation", ru: "Организация", kk: "Ұйым"},
     bin: %{en: "BIN", ru: "БИН", kk: "БСН"},
-    org_unit: %{en: "Org unit", ru: "Подразделение", kk: "Бөлімше"},
+    org_unit: %{en: "Department", ru: "Подразделение", kk: "Бөлімше"},
     number: %{en: "Number", ru: "Номер", kk: "Нөмірі"},
     issued_at: %{en: "Issued at", ru: "Выдан", kk: "Берілген уақыты"},
     order_no: %{en: "Count order", ru: "Приказ на инвентаризацию", kk: "Түгендеу бұйрығы"},
