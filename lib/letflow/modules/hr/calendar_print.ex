@@ -7,8 +7,10 @@ defmodule Letflow.Modules.Hr.CalendarPrint do
   sheet (the months table and the register of the days) and the wording is
   `priv/print_forms/messages.json`. The platform renders it (`Letflow.Documents.FormPrint.build/5`);
   the `.docx` of a tenant that has an own active copy of the template is filled from that copy
-  (0089 S3, `Letflow.Documents.OfficialFormTemplates.print_docx/5`), while the PDF is always the
-  platform layout.
+  (0089 S3, `Letflow.Documents.OfficialFormTemplates.print_docx/5`), while the PDF of a form with
+  such a copy is refused (0089 D6 as amended on 27 Dec 2026, T-5368: the PDF would carry the
+  platform text and the Word file the company's own, so the sheet prints as Word only). With no
+  copy, an outdated one or an unknown state the PDF is the platform layout as before.
 
   The sheet of a year carries two tables. The MONTHS table has the 31 rows of a day of a month and
   the 12 columns of the months; the cell carries the LETTER of the kind of that day (the weekdays
