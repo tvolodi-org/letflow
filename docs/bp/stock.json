@@ -3719,7 +3719,7 @@
     "id": "BP-STOCK-46",
     "area": "stock",
     "title": "Inspection document of an issued receipt (the damaged quantity per receipt line)",
-    "description": "An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.28.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child.",
+    "description": "An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.28.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child. The web half of the row is the form of the inspection (the route admin/stock/documents/new with the kind inspection): it picks the receipt, writes the damaged quantity of every line of it and saves and issues in one call; the runner scenario walks the API (the receipt, the inspection, the refusals and the cleanup) and does not walk the form.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -3749,7 +3749,7 @@
       "409 definition_not_active when the tenant has no stock_inspection document type",
       "a role without StockInspect is refused 403"
     ],
-    "status": "partial",
+    "status": "implemented",
     "tasks": [
       {
         "actor": "TENANT_ADMIN",
@@ -3760,12 +3760,25 @@
         ],
         "route": "POST /api/v1/modules/stock/inspections",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/reconcile",
+          "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/inspections",
           "lib/letflow/modules/stock/documents.ex",
           "lib/letflow/modules/stock/documents/inspection_shape.ex",
           "lib/letflow/modules/stock/documents/checks.ex::Letflow.Modules.Stock.Documents.Checks.inspection"
         ],
         "result": "the document is saved and issued with the receipt it names; nothing is posted"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "admin/stock/documents/new",
+          "InspectionForm"
+        ],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "web/src/modules/stock/stockRoutes.tsx::admin/stock/documents/new -> DocumentNewPage"
+        ],
+        "result": "the web form of the inspection: the picker of the receipt (the issued and the posted ones), one damaged quantity per line of it and Save and issue in one call; a holder of StockInspect only"
       },
       {
         "actor": "system",
@@ -3840,7 +3853,8 @@
         "result": "stock_receive_inspect/writeoff: SUB_PROCESS child that posts the approved write-off (definition stock_writeoff)"
       }
     ],
-    "scenario": "test/uat/processes/BP-STOCK-46-inspection-document.json"
+    "scenario": "test/uat/processes/BP-STOCK-46-inspection-document.json",
+    "requirement": "REQ-949 (the web form of the inspection of an issued receipt; the server half of the row is merged)"
   },
   {
     "id": "BP-STOCK-47",

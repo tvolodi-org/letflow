@@ -6,6 +6,9 @@ export const stockQueryKeys = {
   movements: (tenantId: string, params: string) => ['stock', tenantId, 'movements', params] as const,
   documents: (tenantId: string, params: string) => ['stock', tenantId, 'documents', params] as const,
   documentsAll: (tenantId: string) => ['stock', tenantId, 'documents'] as const,
+  /** REQ-949: the receipts the picker of the inspection offers (the issued ones and the posted ones). The
+   *  key sits under the documents, so a new document invalidates the list of the picker too. */
+  inspectionReceipts: (tenantId: string) => ['stock', tenantId, 'documents', 'inspection-receipts'] as const,
   document: (tenantId: string, id: string) => ['stock', tenantId, 'document', id] as const,
   movementDocument: (tenantId: string, id: string) => ['stock', tenantId, 'movement-document', id] as const,
   names: (tenantId: string, type: string, ids: string) => ['stock', tenantId, 'names', type, ids] as const,
