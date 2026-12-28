@@ -712,6 +712,12 @@ samp {
 /* The line and the Word save at a print button after `pdf_own_template` (T-5368). */
 .lf-word-only { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-2); }
 
+/* REQ-949 (BP-STOCK-46): the damaged quantity of every line of the inspection form. The lines table of the
+   platform shrinks the controls of a row (the small control height, 32 px), but the damaged quantity is a
+   control a person writes in: it keeps the height of the control of the product (40 px at the desktop width,
+   44 px at 640 px and below, the token --control-h). The rule is scoped to the inspection form, the tables of
+   the standard document form keep their own size. */
+.lf-inspection-lines .lf-lines .lf-control { min-height: var(--control-h); }
 /* REQ-957: the menu of the person of the shell. The rules of a NEW component of the web application live here
    and not in the generated components.css: that file is the released copy of the design system (D-080) and
    web/tests/unit/designSystemCopy.test.ts holds the two copies byte for byte equal. The item of the menu
