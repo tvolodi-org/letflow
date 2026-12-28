@@ -1,0 +1,45 @@
+# T-5384 (decision 0096): the separate Word-to-PDF converter, QA (the test environment) only.
+# An OVERRIDE of docker-compose.qa.yml, used only when infra turns it on (deploy/.pdf-converter-on,
+# see the decision record). Production compose and configuration are not touched.
+#
+# Network: `converter` is internal AND has no gateway address on the host (gateway_mode_ipv4:
+# isolated, Docker Engine 28 or newer). `internal: true` alone still lets a container reach host
+# services on the bridge gateway address. No port is published, so nothing outside reaches it.
+services:
+  app:
+    networks:
+      - converter
+  converter:
+    # gotenberg/gotenberg 9.17.1 (LibreOffice behind a small HTTP service), pinned by digest.
+    image: gotenberg/gotenberg:9.17.1@sha256:8772395cc48750c25e42b6b7bc0285bc0b10778a559f55b20d8590c33c6c9277
+    profiles: ["converter"]
+    networks:
+      - converter
+    environment:
+      API_TIMEOUT: 60s
+      API_BODY_LIMIT: 6MB
+      API_DISABLE: chromium,webhook,download-from,pdf,convert
+      LIBREOFFICE_AUTO_START: "true"
+      LIBREOFFICE_MAX_QUEUE_SIZE: "5"
+      OUTBOUND_DENY: all
+    mem_limit: 1024m
+    # memory + swap in total; never equal to mem_limit on this host (see docker-compose.qa.yml).
+    memswap_limit: 1536m
+    cpus: 1.0
+    pids_limit: 512
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+networks:
+  converter:
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
