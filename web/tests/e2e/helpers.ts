@@ -27,12 +27,12 @@ export const BPM_IDP_CLIENT_ID = process.env.BPM_IDP_CLIENT_ID ?? 'letflow-web'
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', 'host.docker.internal'])
 
-function isLocalUrl(raw: string | undefined): boolean {
+function isLocalUrl(raw: string | undefined, env: NodeJS.ProcessEnv): boolean {
   if (!raw) return true
   try {
     const host = new URL(raw).hostname.toLowerCase()
     // E2E_LOCAL_HOSTS: extra comma-separated hosts (the CI service host name).
-    const extra = (process.env.E2E_LOCAL_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
+    const extra = (env.E2E_LOCAL_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
     return LOCAL_HOSTS.has(host) || extra.includes(host)
   } catch {
     return false
@@ -43,14 +43,21 @@ function isLocalUrl(raw: string | undefined): boolean {
  * T-2947: specs that write data refuse a non-local target. A run against QA left a draft
  * definition on the shared tenant. Checks the backend URL and the web base URL
  * (`E2E_BASE_URL`); `E2E_ALLOW_REMOTE=1` lifts it, only for a throwaway stack.
+ *
+ * T-5373: `env` is the environment the guard READS — all three variables
+ * (`E2E_ALLOW_REMOTE`, `E2E_BASE_URL`, `E2E_LOCAL_HOSTS`) come from it, and from the
+ * process environment only when the caller passes none (the default). Before, the web
+ * base URL came from a default parameter (`process.env.E2E_BASE_URL`) and the extra
+ * local hosts from `process.env` — even when the caller passed an env object: the
+ * verdict of the guard then depended on the machine the call ran on.
  */
 export function assertLocalTarget(
   apiBaseUrl?: string,
-  webBaseUrl: string | undefined = process.env.E2E_BASE_URL,
+  webBaseUrl?: string,
   env: NodeJS.ProcessEnv = process.env,
 ): void {
   if (env.E2E_ALLOW_REMOTE === '1') return
-  const remote = [apiBaseUrl, webBaseUrl].filter((u) => !isLocalUrl(u))
+  const remote = [apiBaseUrl, webBaseUrl ?? env.E2E_BASE_URL].filter((u) => !isLocalUrl(u, env))
   if (remote.length > 0) {
     throw new Error(
       `this spec writes data; QA is not a target; set E2E_ALLOW_REMOTE=1 only on a throwaway stack (remote: ${remote.join(', ')})`,
