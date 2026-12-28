@@ -264,8 +264,12 @@ defmodule Letflow.Modules.CatalogItems.RouterTest do
       assert lookup!(ctx, lot)["active"] == true
     end
 
-    test "H3 the module permission is held by TENANT_ADMIN and PLATFORM_ADMIN only" do
+    test "H3 each module permission is held by the two administrators; CatalogLotQuality also by MES_QA_RELEASER" do
       alias Letflow.Api.Authorization
+
+      admins = ["PLATFORM_ADMIN", "TENANT_ADMIN"]
+      # D-290 (REQ-936 part 4): the one grant of this module; every other atom stays admin-only.
+      extra = %{CatalogLotQuality: ["MES_QA_RELEASER"]}
 
       for atom <- Letflow.Modules.Catalog.permissions_of(CatalogItems.manifest()) do
         holders =
@@ -276,7 +280,7 @@ defmodule Letflow.Modules.CatalogItems.RouterTest do
               ),
               do: role
 
-        assert Enum.sort(holders) == ["PLATFORM_ADMIN", "TENANT_ADMIN"], inspect(atom)
+        assert Enum.sort(holders) == Enum.sort(admins ++ Map.get(extra, atom, [])), inspect(atom)
       end
     end
   end
