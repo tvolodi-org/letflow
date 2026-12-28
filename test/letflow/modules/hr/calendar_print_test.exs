@@ -165,17 +165,19 @@ defmodule Letflow.Modules.Hr.CalendarPrintTest do
 
     # The PDF of a form that would print from the company's own template is refused (0089 D6 as
     # amended on 27 Dec 2026, T-5368): the PDF would carry the platform text and the Word file
-    # the company's own, so a person could sign the wrong document. The print route of the
-    # module answers the code in `detail` (the module's print shape); the web reads both that
-    # and the `reason` of the calendar's own refusals (web/src/hooks/printLayoutNotice.ts).
+    # the company's own, so a person could sign the wrong document. The route of the calendar
+    # answers the code in the `reason` of the body, like every other refusal of it
+    # (lib/letflow/modules/hr/router.ex::calendar_print_error/2): the reader of the calendar reads
+    # one refusal shape. The web reads the `reason` and the `detail` both
+    # (web/src/hooks/printLayoutNotice.ts::isPdfOwnTemplate).
     refused = hr_call(t, :get, "/working-calendar/print?year=2026", o)
     assert refused.status == 422
-    assert body_of(refused)["detail"] == "pdf_own_template"
+    assert body_of(refused)["reason"] == "pdf_own_template"
 
     # the empty sheet is the same form, so its PDF is refused the same way
     empty = hr_call(t, :get, "/working-calendar/print-empty?year=2026", o)
     assert empty.status == 422
-    assert body_of(empty)["detail"] == "pdf_own_template"
+    assert body_of(empty)["reason"] == "pdf_own_template"
 
     # a refused print prints nothing, so it writes no print log line: the two prints that
     # answered 200 (the platform pdf and the docx) are the only lines
@@ -198,7 +200,7 @@ defmodule Letflow.Modules.Hr.CalendarPrintTest do
     # the Kazakh print would use that copy: its PDF is refused
     kk = hr_call(t, :get, "/working-calendar/print?year=2026&lang=kk", o)
     assert kk.status == 422
-    assert body_of(kk)["detail"] == "pdf_own_template"
+    assert body_of(kk)["reason"] == "pdf_own_template"
   end
 
   test "C-13: an outdated copy leaves the pdf the platform layout", %{t: t, o: o} do
