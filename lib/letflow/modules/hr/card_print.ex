@@ -59,8 +59,12 @@ defmodule Letflow.Modules.Hr.CardPrint do
   number and its dates and no salary, no position, no probation and no place of work. The place
   where the contract is concluded is the optional `conclusion_place` of the register row and prints
   blank when the row names none. The citizenship and the registration and residence addresses are the
-  card's. The facts the platform does not hold (the address and the bank details of the employer, the
-  electronic addresses of both parties and the bank details of the employee) print blank: nothing is
+  card's, and so are the personal e-mail and the bank of the employee. The legal address, the bank and
+  the contact e-mail are the company record's (T-5357). The term (clause 6.1, `term_length`, whole
+  years only and in Russian only when the number agrees with "год"), the term in words (a template
+  name) and the automatic renewal (`renewal_range`, the same term after the last day, clause 6.3.1)
+  are derived from the dates of a fixed-term row. The `prolongation_range` slots of clauses 6.3.2 and
+  6.3.3 name later periods and stay blank. A fact the platform does not hold prints blank: nothing is
   invented.
 
   The FILLED print of the PERSONAL SHEET is the card itself (the personal sheet is not a
@@ -100,6 +104,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
     ]
 
   alias Letflow.Dictionaries
+  alias Letflow.Documents.CompanyFacts
+  alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Entities.Record.Latest
   alias Letflow.Modules.Hr.Leave
   alias Letflow.Modules.Hr.Registers
@@ -156,17 +162,30 @@ defmodule Letflow.Modules.Hr.CardPrint do
   @spec data(term(), String.t(), term(), String.t(), String.t()) ::
           {:ok, String.t(), map()} | {:error, term()}
   def data(form, prefix, id, lang \\ "ru", words \\ "ru") when is_binary(prefix) do
-    with {:ok, card} <- card(prefix, id) do
-      case form do
-        "hr_app_hire" -> {:ok, form, application(prefix, card, words)}
-        "hr_app_leave" -> {:ok, form, leave_application(prefix, card, lang, words)}
-        "hr_app_dismissal" -> {:ok, form, dismissal_application(prefix, card, words)}
-        "hr_notice_dismissal" -> {:ok, form, dismissal_notice(prefix, card, words)}
-        "hr_tax_ded" -> {:ok, form, statement(prefix, card, lang, words)}
-        "hr_contract" -> {:ok, form, contract(prefix, card, lang)}
-        "hr_pers_sheet" -> {:ok, form, personal_sheet(prefix, card, lang, words)}
-        _ -> {:error, :invalid_form}
-      end
+    with {:ok, card} <- card(prefix, id),
+         {:ok, form, data} <- card_data(form, prefix, card, lang, words) do
+      # The facts of the company and of the employee, for every card document: the caller of a
+      # card document reads the card (`:HrAccess`).
+      facts =
+        prefix
+        |> company(card)
+        |> CompanyFacts.of()
+        |> Map.merge(PrintValues.employee_facts(card))
+
+      {:ok, form, Map.merge(data, facts)}
+    end
+  end
+
+  defp card_data(form, prefix, card, lang, words) do
+    case form do
+      "hr_app_hire" -> {:ok, form, application(prefix, card, words)}
+      "hr_app_leave" -> {:ok, form, leave_application(prefix, card, lang, words)}
+      "hr_app_dismissal" -> {:ok, form, dismissal_application(prefix, card, words)}
+      "hr_notice_dismissal" -> {:ok, form, dismissal_notice(prefix, card, words)}
+      "hr_tax_ded" -> {:ok, form, statement(prefix, card, lang, words)}
+      "hr_contract" -> {:ok, form, contract(prefix, card, lang)}
+      "hr_pers_sheet" -> {:ok, form, personal_sheet(prefix, card, lang, words)}
+      _ -> {:error, :invalid_form}
     end
   end
 
@@ -389,6 +408,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
     company = company(prefix, card)
     signer = signer(prefix, company, terms["contract_date"])
     position = name_of(prefix, terms["position_id"], @position)
+    term = contract_term(terms, lang)
 
     %{
       "org_name" => text(company["name"]),
@@ -420,14 +440,21 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "citizenship" => dictionary_name(prefix, "countries", card["citizenship"], lang),
       "registration_address" => text(card["registration_address"]),
       "residence_address" => text(card["residence_address"]),
-      # The facts the platform holds nowhere (REQ-960 criterion 7): the company record carries the
-      # name and the BIN only and the card carries no bank detail or electronic address. They print
-      # BLANK here and are typed in the tenant's own copy of the form.
-      "employer_address" => "",
-      "employer_bank" => "",
-      "employer_email" => "",
-      "employee_email" => "",
-      "employee_bank" => "",
+      # The requisites of both parties (REQ-960 clause wording): the company record and the card.
+      "employer_address" => text(company["legal_address"]),
+      "employer_bank" => requisites(company["bank_account"], company["bank_name"]),
+      "employer_email" => text(company["contact_email"]),
+      "employee_email" => text(card["personal_email"]),
+      "employee_bank" => requisites(card["bank_account"], card["bank_name"]),
+      # The term and the automatic renewal, derived from the dates of a fixed-term row. The
+      # renewal period fills clause 6.3.1 only: the slots of 6.3.2 and 6.3.3 name LATER periods,
+      # which no date of the row states, so they stay blank.
+      "term_length" => term.length,
+      "term_words" => term.words,
+      "renewal_start_date" => term.renewal_start,
+      "renewal_end_date" => term.renewal_end,
+      "renewal_range" => term.range,
+      "prolongation_range" => "",
       "employer" => text(signer["name"]),
       "employer_position" => text(signer["title"]),
       # The clauses that state a TERM are printed only for a fixed-term row, and the clauses that
@@ -440,6 +467,47 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "hide_term_clauses" => hide_term_clauses(terms, row),
       "hide_probation_clauses" => hide_probation_clauses(terms, row)
     }
+  end
+
+  # The account and the bank of one party, what of the two is held.
+  defp requisites(account, bank),
+    do: [text(account), text(bank)] |> Enum.reject(&(&1 == "")) |> Enum.join(", ")
+
+  # The term of a fixed-term row, in the words of the print language. `range` fills the clause
+  # 6.3.1 "... на срок с {{renewal_range}}" ("X по Y"; the Kazakh clause takes the two dates with a
+  # dash). `length` fills the clause 6.1 "сроком на {{term_length}} год". An open-ended contract, or one without two dates, has no term: nothing is printed.
+  defp contract_term(%{"kind" => "fixed_term"} = terms, lang) do
+    case PrintValues.term(terms["start_date"], terms["end_date"], lang) do
+      {:ok, term} ->
+        from = date_words(term.renewal_start, lang)
+        to = date_words(term.renewal_end, lang)
+        join = if lang == "kk", do: " – ", else: " по "
+
+        %{
+          length: term_length(term.years, lang),
+          words: term.words,
+          renewal_start: from,
+          renewal_end: to,
+          range: from <> join <> to
+        }
+
+      :none ->
+        no_term()
+    end
+  end
+
+  defp contract_term(_terms, _lang), do: no_term()
+
+  defp no_term, do: %{length: "", words: "", renewal_start: "", renewal_end: "", range: ""}
+
+  # The number of the clause 6.1, whose unit word is fixed: "жыл" agrees with every number, "год"
+  # only with a number that ends in 1 (not 11). Any other term (parts of a year, or 2 years in
+  # Russian) prints the slot blank rather than a broken sentence.
+  defp term_length(nil, _lang), do: ""
+  defp term_length(years, "kk"), do: Integer.to_string(years)
+
+  defp term_length(years, _lang) do
+    if rem(years, 10) == 1 and rem(years, 100) != 11, do: Integer.to_string(years), else: ""
   end
 
   # The clauses that state a term are printed only for a fixed-term row. A card without a

@@ -10,6 +10,7 @@ defmodule Letflow.Documents.FormTemplate.Keys do
   require one data name for each summed or marked column (S2).
   """
   alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.FormTemplate.Facts
 
   # The languages a name can be asked in by suffix (`name.kk`, `name.ru`).
   @suffixes ["kk", "ru"]
@@ -20,6 +21,7 @@ defmodule Letflow.Documents.FormTemplate.Keys do
             data: [],
             tables: [],
             signatures: [],
+            extra: [],
             blocks: [],
             sources: %{},
             logo: "tenant.logo"
@@ -40,7 +42,7 @@ defmodule Letflow.Documents.FormTemplate.Keys do
            }, seen}
         end)
 
-      {:ok, keys}
+      {:ok, %{keys | extra: Facts.for_layout(keys.data, layout["extra_names"])}}
     end
   end
 
@@ -51,7 +53,7 @@ defmodule Letflow.Documents.FormTemplate.Keys do
   @doc "Every name the filler has a value for: the form's names, plain and per language."
   @spec known(t()) :: MapSet.t(String.t())
   def known(%__MODULE__{} = keys) do
-    plain = keys.legal ++ keys.data
+    plain = keys.legal ++ keys.data ++ keys.extra
     suffixed = for name <- plain, code <- @suffixes, do: name <> "." <> code
     MapSet.new([keys.logo | plain] ++ suffixed)
   end

@@ -4,11 +4,14 @@ defmodule Letflow.Documents.FormTemplate.Sample do
   Values show bracketed key names. Each table has two lines, with sum columns 1 and 2.
   """
   alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.FormTemplate.Keys
 
   @spec data(String.t()) :: {:ok, map()} | :error
   def data(form) do
     with {:ok, layout} <- FormPrint.layout(form) do
-      {:ok, Enum.reduce(layout["blocks"], %{}, &block/2)}
+      {:ok, keys} = Keys.for_form(form)
+      extra = Map.new(keys.extra, &{&1, label(&1)})
+      {:ok, Enum.reduce(layout["blocks"], extra, &block/2)}
     end
   end
 
