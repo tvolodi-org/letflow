@@ -85,17 +85,24 @@ export const refPickerScreens: HarnessScreen[] = [
         <main className="lf-content">
           {/* The gap leaves room for the popup of a picker: the list of a combobox is drawn over the
            *  content below it, so the states are readable one by one in the capture. */}
-          <div className="lf-form" style={{ display: 'flex', flexDirection: 'column', gap: '7rem' }}>
+          <div className="lf-form" style={{ display: 'flex', flexDirection: 'column', gap: '4rem' }}>
             <Picker label="Place" value="loc-1" />
             <Picker label="Place, the search matched nothing" initialTerm="nothing matches this" initialOpen />
             <Picker
-              label="Place, the list is empty"
+              label="Place, the list is empty, the list open"
               options={[]}
               initialOpen
               emptyState={{ text: 'No place is registered', reason: 'A document needs a place' }}
             />
             <Picker label="Place, the code first" value="loc-3" display="codeName" />
             <Picker label="Place, the list open" value="loc-2" initialOpen />
+            {/* The same empty list, closed: the prerequisite state stands under the control, the way the
+             *  shared Select draws it. */}
+            <Picker
+              label="Place, the list is empty, the state under the control"
+              options={[]}
+              emptyState={{ text: 'No place is registered', reason: 'A document needs a place' }}
+            />
           </div>
         </main>
       </div>

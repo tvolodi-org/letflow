@@ -18,7 +18,10 @@
  *
  *  The list comes from the screen: `options` for a list the screen has already loaded (filtered in the client),
  *  `loadOptions` for a list the screen has NOT loaded (asked of the server as the user types; the list it shows
- *  is then partial, and the picker says so). A screen passes one of the two, never both. */
+ *  is then partial, and the picker says so). A screen passes one of the two, never both.
+ *
+ *  The label, the error, the hint and the mark of a required field are the shared Field's (REQ-961): the picker
+ *  holds no rule of its own. */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
@@ -29,6 +32,7 @@ import { useRefPickerMessage } from './refPickerMessages'
 import { useUiMessages } from './uiMessages'
 import type { PickerEmptyState } from './Select'
 import { matchReference } from '@/lib/references/refMatch'
+import { isUuid } from '@/lib/references/referenceLabel'
 import { isServerBusy } from '@/api/busyRetry'
 
 /** One choice of the picker: the id of the record (or the code of a dictionary value), its translated name and,
@@ -42,6 +46,9 @@ export interface RefPickerOption {
 /** The display of a reference: `name` (the default) is the translated name first and the code small;
  *  `codeName` is `CODE - Title`. */
 export type RefPickerDisplay = 'name' | 'codeName'
+
+/** One part of a reference row: the code, the name or the separator between them. */
+type RefPart = { kind: 'code' | 'sep' | 'title'; text: string }
 
 /** What the loader of a list the screen has not loaded answers. */
 export interface RefPickerLoaderResult {
@@ -67,8 +74,8 @@ export interface RefPickerProps {
   /** The display of the reference; the default is the translated name first and the code small. */
   display?: RefPickerDisplay
   optional?: boolean
-  /** The mark of a required field is the Field's (REQ-961, not landed yet): until then the field says so to a
-   *  screen reader. */
+  /** The mark of a required field is the Field's (REQ-961): the label carries the `*` and the word for the
+   *  speech reader, and the control carries `aria-required`. The picker holds no rule of its own. */
   required?: boolean
   error?: string
   hint?: string
@@ -81,7 +88,9 @@ export interface RefPickerProps {
   /** The empty state of a picker whose list holds nothing to choose (REQ-959's prop): the text, the reason and
    *  the link to the screen that creates the missing record. */
   emptyState?: PickerEmptyState
-  /** Show a stored value that matches no option as "unmatched: <text>" instead of dropping it. */
+  /** Show a stored value that matches no option as "unmatched: <text>" instead of dropping it. The stored value
+   *  of an unmatched reference carries a code or a free text: a record id (a uuid) is never shown, because the
+   *  component shows no internal id (the caller passes the record in the option list). */
   allowUnmatched?: boolean
   /** Harness only: the list starts open (the screenshot tool cannot click). */
   initialOpen?: boolean
@@ -106,13 +115,15 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
   const [active, setActive] = useState(0)
   const [rect, setRect] = useState<DOMRect | null>(null)
   const [loaded, setLoaded] = useState<{ options: RefPickerOption[]; truncated: boolean }>({ options: NO_OPTIONS, truncated: false })
-  const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<{ busy: boolean } | null>(null)
   const requestRef = useRef(0)
   // The option of the chosen value, remembered: a value that is not in the list is still shown.
   const pinnedRef = useRef<RefPickerOption | null>(null)
 
+  // A screen passes either the list it has loaded or the loader of a list it has not (criterion 1).
   const server = props.loadOptions !== undefined
+  // A picker with a loader asks the server at once: it is loading before the first answer.
+  const [loading, setLoading] = useState(server)
   // The loader is kept in a ref: a screen that writes it inline (a new function on every render) must not ask
   // the server again on every render.
   const loaderRef = useRef<RefPickerLoader | undefined>(props.loadOptions)
@@ -161,20 +172,31 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
     return kept
   }, [allOptions, chosen, server, term, value])
 
+  /** The parts of a reference in the order the display shows them: the code and the name, and the
+   *  separator between them only when both are there (a lot has a code and no name at all). */
+  const rowParts = (o: RefPickerOption): RefPart[] => {
+    const code = o.code ?? ''
+    const title = o.name ?? ''
+    if (!title) return code ? [{ kind: 'code', text: code }] : []
+    if (!code) return [{ kind: 'title', text: title }]
+    return display === 'codeName'
+      ? [{ kind: 'code', text: code }, { kind: 'sep', text: '–' }, { kind: 'title', text: title }]
+      : [{ kind: 'title', text: title }, { kind: 'sep', text: '–' }, { kind: 'code', text: code }]
+  }
+
   /** The reference as it is shown: the translated name first and the code small, or `CODE - Title`. */
   const optionText = (o: RefPickerOption): string =>
-    display === 'codeName'
-      ? o.code
-        ? `${o.code} – ${o.name}`
-        : o.name
-      : o.code
-        ? `${o.name} – ${o.code}`
-        : o.name
+    rowParts(o)
+      .filter((p) => p.kind !== 'sep')
+      .map((p) => p.text)
+      .join(' – ')
 
   const shown = (): string => {
     if (editing) return term
     if (chosen) return optionText(chosen)
-    if (allowUnmatched && value) return msg('unmatched', { text: value })
+    // An unmatched value is shown as it is: a code of a dictionary or a free text. A record id is
+    // never shown (rule 9 of the reference): the caller passes the record in the option list.
+    if (allowUnmatched && value && !isUuid(value)) return msg('unmatched', { text: value })
     return ''
   }
 
@@ -255,10 +277,16 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
         setEditing(false)
         setTerm('')
       }
+    } else if (e.key === 'Tab') {
+      // Tab leaves the field: the list closes (the focus goes on to the next control, in or out of
+      // the picker). The typed term stays: the user can come back to it.
+      setOpen(false)
     }
   }
 
-  const unmatchedShown = !editing && !chosen && allowUnmatched && !!value
+  // The flag of the unmatched value: it stands on the value that is shown as unmatched, so a value
+  // that is not shown at all (a record id) carries no flag.
+  const unmatchedShown = !editing && !chosen && allowUnmatched && !!value && !isUuid(value)
   const above = rect !== null && rect.top > window.innerHeight - rect.bottom
   const popupWidth = Math.min(Math.max(rect?.width ?? 0, 280), window.innerWidth)
   const nothingToChoose = visible.length === 0 && term.trim() === ''
@@ -321,18 +349,12 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
               onClick={() => pick(o)}
             >
               <span className={`lf-ref${display === 'name' ? ' lf-ref--name' : ''}`}>
-                {display === 'codeName' ? (
-                  <>
-                    {o.code && <span className="lf-ref__code">{o.code}</span>}
-                    {o.code && <span className="lf-ref__sep" aria-hidden="true">–</span>}
-                    <span className="lf-ref__title">{o.name}</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="lf-ref__title">{o.name}</span>
-                    {o.code && <span className="lf-ref__sep" aria-hidden="true">–</span>}
-                    {o.code && <span className="lf-ref__code">{o.code}</span>}
-                  </>
+                {rowParts(o).map((p) =>
+                  p.kind === 'sep' ? (
+                    <span key="sep" className="lf-ref__sep" aria-hidden="true">–</span>
+                  ) : (
+                    <span key={p.kind} className={`lf-ref__${p.kind}`}>{p.text}</span>
+                  ),
                 )}
               </span>
             </div>
@@ -344,73 +366,87 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
   )
 
   return (
-    <div
-      className="lf-refpicker"
-      data-testid={testId}
-      onBlur={(e) => {
-        const next = e.relatedTarget as Node | null
-        if (!next || !e.currentTarget.contains(next)) {
-          setOpen(false)
-          setEditing(false)
-          setTerm('')
-        }
-      }}
-    >
-      <div className="lf-refpicker__anchor">
-        <Field
-          label={props.label}
-          hint={props.hint}
-          error={props.error}
-          optional={props.optional}
-          permanent={props.permanent}
-          disabled={disabled}
-          width={props.width}
-        >
-          <input
-            ref={inputRef}
-            name={props.name}
-            type="text"
-            role="combobox"
-            aria-expanded={open}
-            aria-controls={open ? listId : undefined}
-            aria-activedescendant={open && visible[active] ? `${listId}-opt-${active}` : undefined}
-            aria-autocomplete="list"
-            aria-required={props.required || undefined}
-            autoComplete="off"
-            data-testid={`${testId}-input`}
-            data-unmatched={unmatchedShown ? 'true' : undefined}
-            placeholder={msg('placeholder')}
-            value={shown()}
-            onFocus={() => {
-              setOpen(true)
-              // A search field: the shown value is replaced by the typed term, never appended to.
-              if (!editing) {
+    <>
+      <div
+        className="lf-refpicker"
+        data-testid={testId}
+        onBlur={(e) => {
+          const next = e.relatedTarget as Node | null
+          if (!next || !e.currentTarget.contains(next)) {
+            setOpen(false)
+            setEditing(false)
+            setTerm('')
+          }
+        }}
+      >
+        <div className="lf-refpicker__anchor">
+          <Field
+            label={props.label}
+            hint={props.hint}
+            error={props.error}
+            optional={props.optional}
+            required={props.required}
+            permanent={props.permanent}
+            disabled={disabled}
+            width={props.width}
+          >
+            <input
+              ref={inputRef}
+              name={props.name}
+              type="text"
+              role="combobox"
+              aria-expanded={open}
+              aria-controls={open ? listId : undefined}
+              aria-activedescendant={open && visible[active] ? `${listId}-opt-${active}` : undefined}
+              aria-autocomplete="list"
+              autoComplete="off"
+              data-testid={`${testId}-input`}
+              data-unmatched={unmatchedShown ? 'true' : undefined}
+              placeholder={msg('placeholder')}
+              value={shown()}
+              onFocus={() => {
+                setOpen(true)
+                // A search field: the shown value is replaced by the typed term, never appended to.
+                if (!editing) {
+                  setEditing(true)
+                  setTerm('')
+                }
+              }}
+              onChange={(e) => {
                 setEditing(true)
-                setTerm('')
-              }
-            }}
-            onChange={(e) => {
-              setEditing(true)
-              setTerm(e.target.value)
-              setActive(0)
-              setOpen(true)
-            }}
-            onKeyDown={onKeyDown}
+                setTerm(e.target.value)
+                setActive(0)
+                setOpen(true)
+              }}
+              onKeyDown={onKeyDown}
+            />
+          </Field>
+        </div>
+        {value && !disabled && (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            label={msg('clear')}
+            icon={<X className="lf-icon" aria-hidden="true" />}
+            data-testid={`${testId}-clear`}
+            onClick={clear}
           />
-        </Field>
+        )}
+        {popup}
       </div>
-      {value && !disabled && (
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          label={msg('clear')}
-          icon={<X className="lf-icon" aria-hidden="true" />}
-          data-testid={`${testId}-clear`}
-          onClick={clear}
+      {/* The prerequisite state stands under the control, the way the shared Select draws it (rule 25):
+       *  a screen whose list holds nothing to choose says so without a click. The copy inside the open
+       *  list is the one the user reads while the list is open. */}
+      {nothingToChoose && !loading && !loadError && props.emptyState && (
+        <EmptyState
+          kind="prerequisite"
+          title={props.emptyState.text}
+          text={props.emptyState.reason}
+          action={props.emptyState.link}
+          data-testid={`${testId}-empty-under-control`}
         />
       )}
-      {popup}
-    </div>
+    </>
   )
 }

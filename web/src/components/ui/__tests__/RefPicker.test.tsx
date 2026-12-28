@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -42,6 +42,8 @@ interface HarnessProps {
   required?: boolean
   permanent?: boolean
   allowUnmatched?: boolean
+  width?: 's' | 'm' | 'l'
+  name?: string
   initialOpen?: boolean
   initialTerm?: string
   emptyState?: { text?: string; reason?: string; link?: React.ReactNode }
@@ -59,7 +61,8 @@ function Harness(props: HarnessProps): React.ReactElement {
           setValue(v)
           props.onChange?.(v)
         }}
-        options={props.options ?? OPTIONS}
+        // A screen passes either the list it has loaded or the loader of a list it has not, never both.
+        options={props.loadOptions ? undefined : props.options ?? OPTIONS}
         loadOptions={props.loadOptions}
         display={props.display}
         disabled={props.disabled}
@@ -69,6 +72,8 @@ function Harness(props: HarnessProps): React.ReactElement {
         required={props.required}
         permanent={props.permanent}
         allowUnmatched={props.allowUnmatched}
+        width={props.width}
+        name={props.name}
         initialOpen={props.initialOpen}
         initialTerm={props.initialTerm}
         emptyState={props.emptyState}
@@ -127,8 +132,19 @@ describe('RP-1 the props', () => {
     const permanent = render(<Harness permanent />)
     expect(permanent.container.querySelector('.lf-hint')).toHaveTextContent('Cannot be changed after saving')
     cleanup()
-    render(<Harness required />)
+    const required = render(<Harness required />)
+    // The mark of a required field is the Field's (REQ-961): the star, the word for the speech reader
+    // and aria-required on the control. The picker holds no rule of its own.
+    expect(required.container.querySelector('.lf-label__req')).toHaveTextContent('*')
+    expect(required.container.querySelector('.lf-label__req')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByText('required')).toHaveClass('sr-only')
     expect(input()).toHaveAttribute('aria-required', 'true')
+  })
+
+  it('carries the width of the Field and the name attribute of the field', () => {
+    const { container } = render(<Harness width="s" name="place_id" />)
+    expect(container.querySelector('.lf-field--s')).toBeInTheDocument()
+    expect(input()).toHaveAttribute('name', 'place_id')
   })
 })
 
@@ -230,6 +246,19 @@ describe('RP-3 the display rule', () => {
     expect(uuidsInDom(screen.getByTestId('ref-picker'))).toEqual([])
     expect(input().value).not.toContain(OPTIONS[0].value)
   })
+
+  it('shows the code alone when the reference has a code and no name', async () => {
+    // A lot is one of the name-first kinds of a reference and has a code and no name at all: no
+    // dangling separator and no empty title.
+    const lot: RefPickerOption[] = [{ value: U(4), name: '', code: 'LOT-7' }]
+    render(<Harness options={lot} initial={U(4)} />)
+    await waitFor(() => expect(input().value).toBe('LOT-7'))
+    fireEvent.focus(input())
+    const row = await screen.findByTestId(`ref-picker-option-${U(4)}`)
+    expect(row.querySelector('.lf-ref__code')).toHaveTextContent('LOT-7')
+    expect(row.querySelector('.lf-ref__sep')).toBeNull()
+    expect(row.querySelector('.lf-ref__title')).toBeNull()
+  })
 })
 
 describe('RP-4 the search', () => {
@@ -301,12 +330,18 @@ describe('RP-5 the empty states', () => {
         }}
       />,
     )
+    // The state stands under the control, the way the shared Select draws it: a screen whose list
+    // holds nothing to choose says so without a click.
+    const under = screen.getByTestId('ref-picker-empty-under-control')
+    expect(under).toHaveAttribute('data-kind', 'prerequisite')
+    expect(under).toHaveTextContent('No place is registered')
+    expect(under).toHaveTextContent('A document needs a place')
+    expect(within(under).getByText('Create a place')).toBeInTheDocument()
     fireEvent.focus(input())
     const empty = await screen.findByTestId('ref-picker-empty')
     expect(empty).toHaveAttribute('data-kind', 'prerequisite')
     expect(empty).toHaveTextContent('No place is registered')
     expect(empty).toHaveTextContent('A document needs a place')
-    expect(screen.getByText('Create a place')).toBeInTheDocument()
   })
 
   it('shows the shared word of the loading state', async () => {
@@ -380,6 +415,17 @@ describe('RP-6 the keyboard', () => {
     expect(screen.queryByTestId('ref-picker-list')).toBeNull()
   })
 
+  it('closes the list when the Tab key leaves the field', async () => {
+    // Tab leaves the field: the list closes, whether the focus goes on to the clear action of the
+    // picker or out of it.
+    render(<Harness initial={OPTIONS[0].value} />)
+    await waitFor(() => expect(input().value).toBe('Safety helmet – ITM-0042'))
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.keyDown(input(), { key: 'Tab' })
+    expect(screen.queryByTestId('ref-picker-list')).toBeNull()
+  })
+
   it('keeps the chosen option in the list under a term that does not match it', async () => {
     render(<Harness initial={OPTIONS[0].value} />)
     await waitFor(() => expect(input().value).toBe('Safety helmet – ITM-0042'))
@@ -409,6 +455,14 @@ describe('RP-6 the keyboard', () => {
     render(<Harness initial="Kazakhstan, old text" allowUnmatched />)
     await waitFor(() => expect(input().value).toBe('unmatched: Kazakhstan, old text'))
     expect(input()).toHaveAttribute('data-unmatched', 'true')
+  })
+
+  it('shows no record id when the value is not in the list', async () => {
+    // The stored value of a reference is a record id: the component shows no internal id (rule 9).
+    // The caller passes the record in the option list.
+    render(<Harness initial={U(99)} allowUnmatched />)
+    await waitFor(() => expect(input().value).toBe(''))
+    expect(input()).not.toHaveAttribute('data-unmatched')
   })
 
   it('clears the value with the clear action', async () => {
