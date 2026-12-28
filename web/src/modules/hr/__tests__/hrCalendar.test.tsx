@@ -323,6 +323,11 @@ describe('H9-3 the working calendar of a year', () => {
     expect(actors[1]).toHaveTextContent('Aigerim Sadykova')
     const moments = within(section).getAllByTestId('datatable-cell-when')
     expect(moments[0].textContent).not.toBe('')
+
+    // the head of the first column names the COLUMN, not the card: the card is the "Change log" and the
+    // column holds what was done (the gui_review finding of 28 Dec 2026)
+    expect(within(section).getByTestId('datatable-header-action')).toHaveTextContent('Action')
+    expect(within(section).getByTestId('datatable-header-action')).not.toHaveTextContent('Change log')
   })
 
   it('says that a day with no line of its own has an empty change log', async () => {

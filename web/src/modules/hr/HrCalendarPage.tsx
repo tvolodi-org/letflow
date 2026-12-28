@@ -620,7 +620,7 @@ function HrCalendarInner() {
                             columns={[
                               {
                                 key: 'action',
-                                label: t('hr.calendar.history.title'),
+                                label: t('hr.calendar.history.column.action'),
                                 render: row => (
                                   <span>
                                     {historyAction(row)}
@@ -632,14 +632,14 @@ function HrCalendarInner() {
                               },
                               {
                                 key: 'actor',
-                                label: t('hr.calendar.history.actor'),
+                                label: t('hr.calendar.history.column.actor'),
                                 // a write of the system and a person who is gone have no name: the screen
                                 // shows nothing, never a raw id
                                 render: row => row.actor_name ?? '—',
                               },
                               {
                                 key: 'when',
-                                label: t('hr.calendar.history.when'),
+                                label: t('hr.calendar.history.column.when'),
                                 mono: true,
                                 // the minute, not the second (the way the three languages of the
                                 // catalogue read it)
