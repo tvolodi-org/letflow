@@ -5,10 +5,37 @@
 # Network: `converter` is internal AND has no gateway address on the host (gateway_mode_ipv4:
 # isolated, Docker Engine 28 or newer). `internal: true` alone still lets a container reach host
 # services on the bridge gateway address. No port is published, so nothing outside reaches it.
+#
+# T-5386: the app and the converter share NO network. A Docker network works both ways, so the app
+# reaches the converter through `converter-relay`, which only forwards to it: a connection the
+# converter opens can reach the relay (and so itself), never the app.
 services:
   app:
     networks:
+      - converter_app
+  converter-relay:
+    # nginx as a plain TCP forwarder (deploy/converter-relay.conf), pinned by digest.
+    image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    profiles: ["converter"]
+    networks:
+      - converter_app
       - converter
+    # Skips the image's start scripts; the configuration below is the whole configuration.
+    entrypoint: ["nginx", "-e", "/dev/stderr", "-c", "/etc/nginx/converter-relay.conf", "-g", "daemon off;"]
+    volumes:
+      - ./deploy/converter-relay.conf:/etc/nginx/converter-relay.conf:ro
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /tmp:size=1m,mode=1777
+    mem_limit: 64m
+    memswap_limit: 128m
+    pids_limit: 32
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
   converter:
     # gotenberg/gotenberg 9.17.1 (LibreOffice behind a small HTTP service), pinned by digest.
     image: gotenberg/gotenberg:9.17.1@sha256:8772395cc48750c25e42b6b7bc0285bc0b10778a559f55b20d8590c33c6c9277
@@ -31,13 +58,45 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # T-5386: no document outlives the container. The root file system is read-only and the two
+    # places the service writes to are in memory, emptied whenever the container stops (an
+    # out-of-memory kill included). No core dump.
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /home/gotenberg:size=64m,mode=0700,uid=1001,gid=1001
+    ulimits:
+      core: 0
+    # T-5386: nothing the service writes is kept, so no document content can stay in a log.
+    logging:
+      driver: none
+    # T-5386: Docker does not restart an unhealthy container, so the check does it itself: after 3
+    # failures in a row it kills every process of the container (pid 1 is exempt and then exits), and
+    # `restart` starts it again. $$1 is what to kill (-1 = all), $$2 counts the failures.
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      test:
+        - CMD
+        - sh
+        - -c
+        - |
+          if curl -fsS --max-time 4 -o /dev/null http://localhost:3000/health; then rm -f "$$2"; exit 0; fi
+          echo x >> "$$2"
+          if [ "$$(wc -l < "$$2")" -ge 3 ]; then rm -f "$$2"; kill -s KILL -- "$$1"; fi
+          exit 1
+        - healthcheck
+        - "-1"
+        - /tmp/health-failures
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 30s
     restart: unless-stopped
 networks:
+  converter_app:
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
   converter:
     internal: true
     enable_ipv6: false

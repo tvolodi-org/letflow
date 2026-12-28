@@ -12,6 +12,12 @@ defmodule Letflow.Documents.PdfConverter do
   The converter is platform configuration (never a tenant value), reached over an internal network
   with no outside route. The request is bounded in time, the document that is sent and the PDF that
   comes back are bounded in size, redirects are not followed, and no document content is logged.
+  The 20 MiB cap covers only a 200 or 206 answer; `:httpc` takes any other body whole, and the
+  relay in front of the converter bounds that by its download rate.
+
+  **One tenant cannot take the whole converter.** Every call names its tenant, and at most
+  `:max_per_tenant` conversions of one tenant run at once; a further one is refused with `:busy`.
+  A slot is a `:global` name held by the calling process, so it is freed even when that process dies.
   """
   alias Letflow.Documents.FormTemplate
 
@@ -21,15 +27,18 @@ defmodule Letflow.Documents.PdfConverter do
   @docx_type "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   @defaults [
     enabled: false,
-    url: "http://converter:3000",
+    url: "http://converter-relay:3000",
     timeout_ms: 70_000,
     max_input_bytes: 5_242_880,
-    max_output_bytes: 20_971_520
+    max_output_bytes: 20_971_520,
+    max_per_tenant: 2
   ]
 
   @type reason ::
           :converter_disabled
           | :bad_url
+          | :tenant_required
+          | :busy
           | :input_too_large
           | :output_too_large
           | :timeout
@@ -51,6 +60,8 @@ defmodule Letflow.Documents.PdfConverter do
   @doc """
   Fills `template` of `form` with `data` in `lang` and converts the result to PDF.
 
+  `opts[:tenant]` (required, a non-empty string) is the tenant the conversion is for. It must come
+  from the authenticated context, never from the request; it is used only to count and is not sent.
   `opts[:fill]` are the options of `FormTemplate.fill/5`; `opts[:config]` overrides the settings
   (tests and the proof script). Returns the filled Word file and the PDF made from exactly those
   bytes. A fill refusal is returned as the engine gives it.
@@ -62,11 +73,39 @@ defmodule Letflow.Documents.PdfConverter do
 
     with :ok <- check_enabled(settings),
          {:ok, url} <- endpoint(settings[:url]),
-         {:ok, docx} <-
-           FormTemplate.fill(form, template, data, lang, Keyword.get(opts, :fill, [])),
-         :ok <- check_input(docx, settings),
-         {:ok, pdf} <- request(url, docx, settings) do
-      {:ok, %{docx: docx, pdf: pdf}}
+         {:ok, tenant} <- tenant(opts) do
+      with_slot(tenant, settings[:max_per_tenant], fn ->
+        with {:ok, docx} <-
+               FormTemplate.fill(form, template, data, lang, Keyword.get(opts, :fill, [])),
+             :ok <- check_input(docx, settings),
+             {:ok, pdf} <- request(url, docx, settings) do
+          {:ok, %{docx: docx, pdf: pdf}}
+        end
+      end)
+    end
+  end
+
+  defp tenant(opts) do
+    case Keyword.get(opts, :tenant) do
+      tenant when is_binary(tenant) and tenant != "" -> {:ok, tenant}
+      _ -> {:error, :tenant_required}
+    end
+  end
+
+  defp with_slot(tenant, max, fun) do
+    taken =
+      Enum.find(1..max//1, fn slot ->
+        :global.register_name({__MODULE__, tenant, slot}, self()) == :yes
+      end)
+
+    if taken do
+      try do
+        fun.()
+      after
+        :global.unregister_name({__MODULE__, tenant, taken})
+      end
+    else
+      {:error, :busy}
     end
   end
 
