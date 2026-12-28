@@ -95,7 +95,14 @@ defmodule Letflow.Documents.FormTemplate.Filler do
     fields =
       Map.new(values.fields, fn {k, v} -> {k, if(v == "", do: FormPrint.Pdf.blank(), else: v)} end)
 
-    all = Map.merge(legal, fields) |> Map.put(keys.logo, "")
+    # The facts beside the layout (`FormTemplate.Facts`): empty when the data holds none.
+    extra =
+      Map.new(keys.extra, fn name ->
+        value = data[name]
+        {name, if(is_binary(value), do: value, else: "")}
+      end)
+
+    all = legal |> Map.merge(fields) |> Map.merge(extra) |> Map.put(keys.logo, "")
 
     {all, rows} =
       Enum.zip(keys.tables, values.tables)

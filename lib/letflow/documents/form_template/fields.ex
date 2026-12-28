@@ -10,6 +10,7 @@ defmodule Letflow.Documents.FormTemplate.Fields do
   blank, so listing it would promise a logo that never prints.
   """
   alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.FormTemplate.Facts
   alias Letflow.Documents.FormTemplate.Keys
 
   @company ["org_name", "org_bin"]
@@ -19,16 +20,34 @@ defmodule Letflow.Documents.FormTemplate.Fields do
   def catalog(form) do
     with {:ok, keys} <- Keys.for_form(form),
          {:ok, layout} <- FormPrint.layout(form) do
-      captions = captions(layout, keys)
       messages = FormPrint.catalog()
+
+      captions =
+        Map.merge(
+          captions(layout, keys),
+          Map.new(keys.extra, &{&1, caption_of("template_name." <> &1, messages)})
+        )
 
       data = Enum.reject(keys.data, &(&1 == keys.logo))
 
       groups =
         [
-          group(:company, nil, Enum.filter(data, &(&1 in @company)), captions)
+          group(
+            :company,
+            nil,
+            Enum.filter(data, &(&1 in @company)) ++
+              Enum.filter(keys.extra, &(&1 in Facts.company_names())),
+            captions
+          )
         ] ++
-          [group(:document, nil, document_names(data, keys), captions)] ++
+          [
+            group(
+              :document,
+              nil,
+              document_names(data, keys) ++ (keys.extra -- Facts.company_names()),
+              captions
+            )
+          ] ++
           Enum.map(keys.tables, fn t ->
             group(:table, t.index, Enum.filter(data, &(&1 in t.lines)), captions)
           end) ++

@@ -230,3 +230,20 @@ export function unitPath(rows: EntityRecord[], id: string): string {
   }
   return names.join(' / ')
 }
+
+/** The requisites of a legal company (T-5357), in the order of the form, with the text bound of each input (the
+ *  server holds the same number of characters and has the last word). */
+export const LEGAL_REQUISITES = [
+  { key: 'legal_address', maxLength: 1000 },
+  { key: 'bank_name', maxLength: 200 },
+  { key: 'bank_account', maxLength: 64 },
+  { key: 'contact_email', maxLength: 254 },
+] as const
+
+export type LegalRequisiteKey = (typeof LEGAL_REQUISITES)[number]['key']
+
+/** The shape of an e-mail address as the server checks it; an empty value is allowed. */
+export function emailValid(value: string): boolean {
+  const text = value.trim()
+  return text === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
+}

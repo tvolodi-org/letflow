@@ -8,8 +8,10 @@ const BASE = '/api/v1/modules/org'
 export const DELETED_FALSE: EntityQueryFilterClause = { field: 'deleted', op: 'eq', value: false }
 export const ACTIVE_TRUE: EntityQueryFilterClause = { field: 'active', op: 'eq', value: true }
 
-export interface LegalEntityCreate { code: string; name: string; bin: string }
-export interface LegalEntityUpdate { name: string; bin: string }
+/** The requisites of the company that a labour contract prints (T-5357). An empty value clears the field. */
+export interface LegalRequisites { legal_address?: string; bank_name?: string; bank_account?: string; contact_email?: string }
+export interface LegalEntityCreate extends LegalRequisites { code: string; name: string; bin: string }
+export interface LegalEntityUpdate extends LegalRequisites { name: string; bin: string }
 export interface SiteCreate { code: string; name: string; legal_entity_id: string }
 export interface SiteUpdate { name: string; legal_entity_id: string }
 /** `parent` is the parent unit's id; absent for a root. */
