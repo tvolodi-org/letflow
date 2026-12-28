@@ -1672,10 +1672,12 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     {:ok, _} =
       Org.update_legal_entity(ctx.a.schema_name, org.company["record_id"], company_values, opts)
 
+    mark_position!(ctx.a.schema_name, org, %{"materially_liable" => true})
     signer!(ctx, org)
     card = card!(ctx.a.schema_name, org, card_values)
 
-    contract!(ctx, card, org, %{
+    # Saved through the route: the posting copies the position's material liability mark.
+    save_contract!(ctx, card, org, %{
       "kind" => "fixed_term",
       "start_date" => "2026-03-15",
       "end_date" => "2027-03-14",
