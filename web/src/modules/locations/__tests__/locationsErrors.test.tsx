@@ -107,11 +107,11 @@ describe('E2 generic answers', () => {
     })
     renderLocations('/admin/locations')
     fireEvent.click(await screen.findByTitle('L1'))
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Renamed' } })
     fireEvent.click(screen.getByTestId('loc-save'))
     expect(await screen.findByRole('alert')).toHaveTextContent(en['locations.error.notFound'])
     await waitFor(() => expect(screen.queryByTitle('L1')).not.toBeInTheDocument())
-    expect(screen.getByLabelText('Name')).toHaveValue('Renamed')
+    expect(screen.getByLabelText(/^Name/)).toHaveValue('Renamed')
   })
 
   it('a create answered 404 says the module is not installed and keeps the form (T-4553)', async () => {
@@ -121,10 +121,23 @@ describe('E2 generic answers', () => {
     renderLocations('/admin/locations')
     await screen.findByTitle('L1')
     fireEvent.click(screen.getAllByRole('button', { name: en['locations.common.create'] })[0]!)
-    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'L9' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Nine' } })
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'L9' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Nine' } })
+    // REQ-961: the server is asked only when the required fields hold a value (the kind is one of them)
+    fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'zone' } })
     fireEvent.click(screen.getByTestId('loc-save'))
     expect(await screen.findByRole('alert')).toHaveTextContent(uiMessages.en.moduleNotInstalled.replace('{module}', 'locations'))
-    expect(screen.getByLabelText('Name')).toHaveValue('Nine')
+    expect(screen.getByLabelText(/^Name/)).toHaveValue('Nine')
+  })
+})
+
+describe('REQ-961 required fields', () => {
+  it('a field the server refused carries an error that names the field', async () => {
+    await saveNodeWith(problem(422, { reason: 'field_invalid', field: 'address', fields: ['code', 'address'] }))
+    await screen.findByRole('alert')
+    // the error under the field names the field and the reason of that field
+    expect(screen.getByLabelText(/^Address/)).toHaveAccessibleDescription(/^Address: /)
+    // the banner of the write keeps the generic word: it speaks about the write, not about one field
+    expect(screen.getByRole('alert')).toHaveTextContent(en['locations.error.field_invalid'])
   })
 })

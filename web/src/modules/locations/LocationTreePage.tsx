@@ -8,7 +8,7 @@
 import { RecordCodes } from "@/components/record-codes/RecordCodes"
 import { useCodesAvailable, useRecordCodes } from "@/hooks/useRecordCodes"
 import { DetailTabs } from "@/components/ui/listDetail/DetailTabs"
-import { Fragment, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Plus, X } from 'lucide-react'
 import { Banner } from '@/components/ui/Banner'
@@ -19,6 +19,9 @@ import { Dialog } from '@/components/ui/Dialog'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Field } from '@/components/ui/Field'
+import { FormErrorSummary } from '@/components/ui/FormErrorSummary'
+import { fieldErrorText, useFormRequired } from '@/components/ui/formRequired'
+import { useFormMessages, useSummaryTitle } from '@/components/ui/formMessages'
 import { ModuleNotInstalledBanner } from '@/components/ui/ModuleNotInstalledBanner'
 import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
 import { ListDetail, useListSelection } from '@/components/ui/listDetail'
@@ -26,6 +29,7 @@ import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { TreeView } from '@/components/ui/TreeView'
 import { useKeptRecord } from '@/hooks/useKeptRecord'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { ACTIVE_TRUE, DELETED_FALSE, locationsApi, type NodeCreate, type NodeUpdate } from './locations.api'
@@ -70,6 +74,17 @@ interface Form {
 }
 const EMPTY: Form = { code: '', name: '', node_kind: '', segment: '', mode: 'free', address: '', location_type: '', parent_id: '' }
 
+/** The message id of the label of every field of the form. The error of a field names it (REQ-961). */
+const FIELD_LABELS: Record<string, string> = {
+  code: 'locations.common.code',
+  name: 'locations.common.name',
+  node_kind: 'locations.common.kind',
+  segment: 'locations.common.segment',
+  parent_id: 'locations.common.parent',
+  location_type: 'locations.common.locationType',
+  address: 'locations.common.address',
+}
+
 function formOf(record: EntityRecord | null, parent: string): Form {
   if (record === null) return { ...EMPTY, parent_id: parent }
   return {
@@ -103,9 +118,46 @@ function NodeForm(props: {
   const dirty = JSON.stringify(form) !== JSON.stringify(initial)
   const isNew = record === null
   const kinds = kindSuggestions(nodes)
-  const invalid = (name: string) => (fieldMarked(write.error, name) ? t('locations.common.fieldInvalid') : undefined)
+  const locale = useUiLocale()
+  const msgs = useFormMessages(locale)
+  const formRef = useRef<HTMLFormElement>(null)
+  // REQ-961: the fields the form declares and the rule of the required ones. The server refuses a node
+  // without a kind, a code and a name (lib/letflow/modules/locations/tree.ex::check_required); the parent,
+  // the segment, the type and the address are optional, so the form holds more optional fields than
+  // required ones and no field of it carries the word 'optional'.
+  const rule = useFormRequired(
+    [
+      { name: 'code', label: t('locations.common.code'), required: true },
+      { name: 'name', label: t('locations.common.name'), required: true },
+      { name: 'node_kind', label: t('locations.common.kind'), required: true },
+      { name: 'parent_id', label: t('locations.common.parent'), required: false },
+      { name: 'location_type', label: t('locations.common.locationType'), required: false },
+      { name: 'segment', label: t('locations.common.segment'), required: false },
+      { name: 'address', label: t('locations.common.address'), required: false },
+    ],
+    {
+      code: form.code,
+      name: form.name,
+      node_kind: form.node_kind,
+      parent_id: form.parent_id,
+      location_type: form.location_type,
+      segment: form.segment,
+      address: form.address,
+    },
+    formRef,
+  )
+  const summaryTitle = useSummaryTitle(rule.missing.length, locale)
+  // The error of a field names the field and the reason of that field (REQ-961).
+  const invalid = (name: string) =>
+    fieldMarked(write.error, name)
+      ? fieldErrorText(t(FIELD_LABELS[name] ?? ''), t('locations.common.fieldInvalid'))
+      : undefined
+  const errorOf = (name: string) => rule.errorFor(name) ?? invalid(name)
 
   async function save() {
+    // The Save is never inert (REQ-961): a press on a form whose required field is empty writes nothing;
+    // the focus moves to the first wrong field and the summary is drawn.
+    if (!rule.check()) return
     const result = await write.submit(
       record === null
         ? {
@@ -143,22 +195,30 @@ function NodeForm(props: {
     <form
       className="lf-form"
       aria-label={isNew ? t('locations.tree.createTitle') : form.name || form.code}
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault()
         void save()
       }}
     >
+      {rule.attempted && rule.count > 5 && (
+        <FormErrorSummary
+          title={summaryTitle}
+          errors={rule.missing.map((f) => ({ name: f.name, text: fieldErrorText(f.label, msgs.requiredReason) }))}
+          formRef={formRef}
+        />
+      )}
       <FormSection>
         <FormRow>
-          <Field label={t('locations.common.code')} width="s" mono readOnly={!isNew} permanent error={invalid('code')}>
+          <Field label={t('locations.common.code')} width="s" mono readOnly={!isNew} permanent required error={errorOf('code')}>
             <input name="code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
           </Field>
-          <Field label={t('locations.common.name')} width="m" error={invalid('name')}>
+          <Field label={t('locations.common.name')} width="m" required error={errorOf('name')}>
             <input name="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
         </FormRow>
         <FormRow>
-          <Field label={t('locations.common.kind')} width="m" error={invalid('node_kind')}>
+          <Field label={t('locations.common.kind')} width="m" required error={errorOf('node_kind')}>
             <input name="node_kind" list="locations-kinds" value={form.node_kind} onChange={(e) => setForm({ ...form, node_kind: e.target.value })} />
           </Field>
           <datalist id="locations-kinds">
@@ -166,7 +226,7 @@ function NodeForm(props: {
               <option key={k} value={k} />
             ))}
           </datalist>
-          <Field label={t('locations.common.segment')} width="s" mono error={invalid('segment')}>
+          <Field label={t('locations.common.segment')} width="s" mono error={errorOf('segment')}>
             <input name="segment" value={form.segment} onChange={(e) => setForm({ ...form, segment: e.target.value })} />
           </Field>
         </FormRow>
@@ -181,7 +241,7 @@ function NodeForm(props: {
               value={form.parent_id}
               options={treeOptions(nodes, 'parent_id')}
               placeholder={t('locations.tree.noParent')}
-              error={invalid('parent_id')}
+              error={errorOf('parent_id')}
               onChange={(v) => setForm({ ...form, parent_id: v })}
             />
           </FormRow>
@@ -194,7 +254,7 @@ function NodeForm(props: {
             value={form.location_type}
             options={LOCATION_TYPES.map((v) => ({ value: v, label: t(`locations.type.${v}`) }))}
             placeholder={t('locations.tree.noType')}
-            error={invalid('location_type')}
+            error={errorOf('location_type')}
             onChange={(v) => setForm({ ...form, location_type: v })}
           />
         </FormRow>
@@ -208,7 +268,7 @@ function NodeForm(props: {
         )}
         {(!isNew || form.mode === 'free') && (
           <FormRow>
-            <Field label={t('locations.common.address')} width="l" mono error={invalid('address')}>
+            <Field label={t('locations.common.address')} width="l" mono error={errorOf('address')}>
               <input name="address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
             </Field>
           </FormRow>
