@@ -645,6 +645,24 @@ mail_adapter =
               "(none only for a loopback host and never in :prod)."
   end
 
+# T-5384 (decision 0096): the OPTIONAL Word-to-PDF converter client. Every variable unset writes
+# nothing, so the converter stays OFF. QA proof only; not set in production.
+pdf_converter_env =
+  ~w(LETFLOW_PDF_CONVERTER_ENABLED LETFLOW_PDF_CONVERTER_URL LETFLOW_PDF_CONVERTER_TIMEOUT_MS
+     LETFLOW_PDF_CONVERTER_MAX_INPUT_BYTES LETFLOW_PDF_CONVERTER_MAX_OUTPUT_BYTES)
+  |> Map.new(fn name -> {name, System.get_env(name)} end)
+
+case Letflow.Documents.PdfConverter.Config.parse(pdf_converter_env) do
+  {:ok, []} ->
+    :ok
+
+  {:ok, pdf_converter} ->
+    config :letflow, Letflow.Documents.PdfConverter, pdf_converter
+
+  {:error, pdf_converter_var} ->
+    raise "environment variable #{pdf_converter_var} is invalid; the value is not echoed."
+end
+
 # REQ-572 / GH 3252 (decision 0072 D6): the tenant provisioner credential, QA only. ALL variables are
 # OPTIONAL and unset writes nothing (`/admin/v1` then answers 404). Only SHA-256 hashes are configured,
 # never the credential. Every raise names the variable, never a value (INV-4). Parsed by the single
