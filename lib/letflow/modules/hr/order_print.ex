@@ -143,7 +143,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
            Map.merge(leave(prefix, order, lang, words), dismissal(prefix, order, words)),
          transfer_data = transfer(prefix, order) do
       {:ok, form,
-       CompanyFacts.of(company_data)
+       CompanyFacts.of(prefix, company_data, lang)
        |> Map.merge(
          Map.merge(
            %{
@@ -166,6 +166,19 @@ defmodule Letflow.Modules.Hr.OrderPrint do
        |> Map.merge(Map.merge(leave_data, transfer_data))}
     end
   end
+
+  @doc """
+  The template names the order forms supply beside their layouts
+  (`Letflow.Modules.Module.print_names/1`): the personal facts of the one employee of an order.
+  The printed register names no one employee. `nil` for a form that is not an order.
+  """
+  @spec print_names(String.t()) :: Letflow.Modules.Module.print_names() | nil
+  def print_names(@register_form), do: nil
+
+  def print_names("hr_order_" <> _),
+    do: %{employee: PrintValues.employee_names(), document: [], older: []}
+
+  def print_names(_form), do: nil
 
   @doc """
   The personal facts of the employee of an order that names exactly ONE employee, else none.

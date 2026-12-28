@@ -1301,6 +1301,22 @@ defmodule Letflow.Modules.Catalog do
   def all_manifests, do: Enum.map(entry_modules(), & &1.manifest())
 
   @doc """
+  The template names the modules' print builders supply for `form` (T-5364), of every compiled
+  module: tenant-free, like the form layouts themselves.
+  """
+  @spec print_names(form :: String.t()) :: Module.print_names()
+  def print_names(form) do
+    Enum.reduce(entry_modules(), %{employee: [], document: [], older: []}, fn entry, acc ->
+      with true <- Code.ensure_loaded?(entry) and function_exported?(entry, :print_names, 1),
+           %{} = names <- entry.print_names(form) do
+        Map.merge(acc, names, fn _key, a, b -> a ++ b end)
+      else
+        _ -> acc
+      end
+    end)
+  end
+
+  @doc """
   The setting keys the module writes itself, through its own audited setter
   (`Letflow.Modules.Module`'s optional `owned_setting_keys/0`). The generic module-settings
   route (`PUT /api/v1/tenant/modules/:module_id/settings`) refuses those keys and keeps their

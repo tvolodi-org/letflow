@@ -63,6 +63,13 @@ defmodule Letflow.Modules.Org do
   the file's system, every write through the functions above. Legal entities and sites are not
   imported.
 
+  ## Full names, country and BIK (T-5364, version 0.5.0)
+
+  A legal entity also holds the optional `name_kk`, `name_ru` (the full name with the legal form),
+  `country` (a code of the `countries` dictionary), `post_code`, `legal_address_kk`,
+  `legal_address_ru` and `bank_bik`. The `.kk` / `.ru` template names print the value of the
+  language, or the single one when it is empty.
+
   ## Company requisites (T-5357, version 0.4.0)
 
   A legal entity also holds the optional `legal_address`, `bank_name`, `bank_account` and
@@ -108,7 +115,7 @@ defmodule Letflow.Modules.Org do
   @impl true
   defmanifest(
     id: "org",
-    version: "0.4.0",
+    version: "0.5.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: [],

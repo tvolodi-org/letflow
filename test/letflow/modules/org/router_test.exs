@@ -145,6 +145,35 @@ defmodule Letflow.Modules.Org.RouterTest do
           do: refute(text =~ value)
     end
 
+    test "T-5364: the names per language, country, post code and BIK are stored and bounded", ctx do
+      id = le!(ctx)["record_id"]
+
+      values = %{
+        "name_kk" => "Ойдан алынған компания ЖШС",
+        "name_ru" => "ТОО Выдуманная компания",
+        "country" => "KZ",
+        "post_code" => "050000",
+        "legal_address_kk" => "Ойдан алынған қала",
+        "legal_address_ru" => "Выдуманный город",
+        "bank_bik" => "INVTKZKA"
+      }
+
+      patch!(ctx, "/legal-entities/#{id}", values)
+      rec = lookup!(ctx, id)
+      for {key, value} <- values, do: assert(rec[key] == value)
+
+      patch!(ctx, "/legal-entities/#{id}", %{"name_kk" => ""})
+      assert lookup!(ctx, id)["name_kk"] in [nil, ""]
+
+      assert {:error, {:field_invalid, "bank_bik"}} =
+               Letflow.Modules.Org.update_legal_entity(
+                 ctx.a.schema,
+                 id,
+                 %{"bank_bik" => String.duplicate("A", 12)},
+                 %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
+               )
+    end
+
     test "the bounds count characters, as the web inputs do", ctx do
       id = le!(ctx)["record_id"]
       name = String.duplicate("б", 200)

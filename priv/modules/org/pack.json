@@ -71,13 +71,41 @@
           {
             "name": "contact_email",
             "type": "string"
+          },
+          {
+            "name": "name_kk",
+            "type": "string"
+          },
+          {
+            "name": "name_ru",
+            "type": "string"
+          },
+          {
+            "name": "country",
+            "type": "string"
+          },
+          {
+            "name": "post_code",
+            "type": "string"
+          },
+          {
+            "name": "legal_address_kk",
+            "type": "string"
+          },
+          {
+            "name": "legal_address_ru",
+            "type": "string"
+          },
+          {
+            "name": "bank_bik",
+            "type": "string"
           }
         ],
         "name": "org_legal_entity"
       },
       "display_name": "Org Legal Entity",
       "entity_definition_id": "bf6b91c9-b34a-5734-5ef7-9af4b725fccd",
-      "logical_shape_version": "efe858e2579457098e6ae61b2fad95a6c83bf0e04070dfa2ebdd44d5d840aa9f",
+      "logical_shape_version": "42bc87572d91bda95e09ad9bb131d46b0f123e2701fdd1fb5be109d1fcd06de9",
       "name": "org_legal_entity"
     },
     {
@@ -449,5 +477,5 @@
   "pack_id": "letflow-org",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

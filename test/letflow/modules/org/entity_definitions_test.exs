@@ -35,6 +35,13 @@ defmodule Letflow.Modules.Org.EntityDefinitionsTest do
         {"bank_name", "string", false, false},
         {"bank_account", "string", false, false},
         {"contact_email", "string", false, false},
+        {"name_kk", "string", false, false},
+        {"name_ru", "string", false, false},
+        {"country", "string", false, false},
+        {"post_code", "string", false, false},
+        {"legal_address_kk", "string", false, false},
+        {"legal_address_ru", "string", false, false},
+        {"bank_bik", "string", false, false},
         @active
       ] ++ @external_ref,
     "org_site" =>
