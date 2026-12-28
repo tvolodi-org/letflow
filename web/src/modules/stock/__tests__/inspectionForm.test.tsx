@@ -63,9 +63,17 @@ type Clause = { field: string; op: string; value?: unknown }
 
 /** The server of the form: the list of the receipts (the issued and the posted ones), the receipt itself, the
  *  names of the masters and the one call of the save. `overlap`: both answers of the list carry the same
- *  receipt (the client joins them). */
-function fakeServer(opts: { receipts?: boolean; save?: () => Promise<unknown>; overlap?: boolean } = {}) {
+ *  receipt (the client joins them). `layout`: the arrangement of the document form the user chose (the tabs
+ *  arrangement hides the pane that is not open, so the tab list has to be there). */
+function fakeServer(opts: { receipts?: boolean; save?: () => Promise<unknown>; overlap?: boolean; layout?: 'row' | 'tabs' } = {}) {
   clientMock.get.mockImplementation(async (path: string, params?: Record<string, string>) => {
+    if (path === '/api/v1/me/preferences') {
+      return {
+        preferences: {},
+        effective: { 'ui.document_layout': opts.layout ?? 'row' },
+        tenant_defaults: { 'ui.document_layout_default': opts.layout ?? 'row' },
+      }
+    }
     if (path === DOCS) {
       if (opts.receipts === false) return { next_cursor: null, rows: [] }
       const state = params?.['state']
@@ -311,5 +319,39 @@ describe('REQ-949 the save', () => {
     fireEvent.change(screen.getByTestId('inspection-damaged-2'), { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: stockMessages.en['stock.doc.inspection.save'] }))
     expect(await screen.findByText(stockMessages.en['stock.doc.error.receipt_not_found'])).toBeInTheDocument()
+  })
+})
+
+describe('REQ-949 the arrangement of the document form', () => {
+  it('the tabs arrangement shows the tab list, so the lines of the receipt are reachable', async () => {
+    fakeServer({ layout: 'tabs' })
+    renderStock(FORM, withInspect)
+    // The tab list of the document form: without it the tabs arrangement hides the lines pane (the damaged
+    // quantity of every line) and there is no way to reach it.
+    const tabs = await screen.findByTestId('document-tabs')
+    expect(within(tabs).getByTestId('document-tab-header')).toBeInTheDocument()
+    expect(within(tabs).getByTestId('document-tab-lines')).toBeInTheDocument()
+    await pickReceipt()
+    // The Lines tab carries the count of the lines of the receipt.
+    expect(within(tabs).getByTestId('document-tab-lines')).toHaveTextContent('2')
+  })
+
+  it('the Lines tab carries the problems of the lines of the receipt', async () => {
+    fakeServer({ layout: 'tabs' })
+    renderStock(FORM, withInspect)
+    const tabs = await screen.findByTestId('document-tabs')
+    await pickReceipt()
+    fireEvent.click(screen.getByRole('button', { name: stockMessages.en['stock.doc.inspection.save'] }))
+    // The damaged quantity of every line is empty: the Lines tab says how many problems it holds.
+    await waitFor(() =>
+      expect(within(tabs).getByTestId('document-tab-lines-problems')).toHaveTextContent('2'),
+    )
+  })
+
+  it('the row arrangement shows no tab list (the panes stand side by side)', async () => {
+    fakeServer({ layout: 'row' })
+    renderStock(FORM, withInspect)
+    await screen.findByTestId('inspection-form')
+    expect(screen.queryByTestId('document-tabs')).not.toBeInTheDocument()
   })
 })

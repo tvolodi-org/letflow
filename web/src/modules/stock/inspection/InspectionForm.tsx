@@ -23,11 +23,13 @@ import { Select } from '@/components/ui/Select'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { DocBar, DocCard, DocEdit, DocFields } from '@/components/ui/doc/DocLayout'
 import { DocLinesTable, type DocColumn } from '@/components/ui/doc/DocLines'
+import { problemsByPane } from '@/components/ui/doc/docLayouts'
 import { useNames } from '../register/stockNames'
 import { stockQueryKeys } from '../register/stockQueryKeys'
 import { STOCK_INSPECT } from '../stockPermissions'
 import { documentsApi, type StockDocument } from '../documents/documents.api'
 import { documentErrorMessageId } from '../documents/documentsModel'
+import { DocumentTabs } from '../documents/DocumentTabs'
 import { DOCUMENTS_PATH } from '../documents/DocumentList'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { inspectionsApi } from './inspection.api'
@@ -180,6 +182,10 @@ export function InspectionForm({ onDone, onCancel, onBack }: InspectionFormProps
       >
         {banner && <Banner tone="danger">{banner}</Banner>}
       </DocBar>
+      {/* The tab list of the document form (owner checklist item 21: every panel obeys the layout setting). The
+          standard form renders it in the same place; without it the tabs arrangement hides the lines of the
+          receipt (the damaged quantity of every line) and there is no way to reach them. */}
+      <DocumentTabs lineCount={lines.length} problems={problemsByPane(errors)} />
       <DocCard area="header" title={t('stock.doc.header')} data-testid="inspection-form">
         <DocFields editing>
           <E full>

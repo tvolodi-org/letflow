@@ -5,7 +5,8 @@
  *  first use of the form (no receipt chosen yet), a receipt without lines (nothing to inspect), the empty list
  *  of receipts, the loading and the load error of the picker, the refusal of a user without the atom
  *  StockInspect, the New menu of the documents list (the entry point of the inspection) and the read-only view
- *  of a saved inspection. */
+ *  of a saved inspection. Two more are the arrangement of the tabs (the header pane and the lines pane) and the
+ *  refusal of the server on a save (the banner of the form). */
 import { useEffect, useRef, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -110,6 +111,40 @@ function pickerRoutes(reply: FixtureRoute['reply'], pending = false): FixtureRou
   ]
 }
 
+/** The preferences route of the tabs arrangement: the user chose the tabs layout for the document form
+ *  (owner checklist item 21: every panel obeys the layout setting). The screens without this route get the
+ *  default arrangement (`row`). */
+function preferencesRoutes(layout: 'row' | 'tabs'): FixtureRoute[] {
+  return [
+    {
+      match: (path, method) => path === '/api/v1/me/preferences' && method === 'GET',
+      reply: () => ({
+        status: 200,
+        body: {
+          preferences: { 'ui.document_layout': layout },
+          effective: { 'ui.document_layout': layout },
+          tenant_defaults: { 'ui.document_layout_default': layout },
+        },
+      }),
+    },
+  ]
+}
+
+/** The save of the inspection is refused: the receipt already has an inspection that is not cancelled. The
+ *  refusal of the server is the banner of the form (the design system is silent on a refusal that names no
+ *  field, so it goes to the banner of the bar of the document). */
+function refusedSaveRoutes(): FixtureRoute[] {
+  return [
+    {
+      match: (path, method) => path === '/api/v1/modules/stock/inspections' && method === 'POST',
+      reply: () => ({
+        status: 409,
+        body: { title: 'Conflict', type: 'about:blank', status: 409, reason: 'receipt_already_inspected' },
+      }),
+    },
+  ]
+}
+
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
   isAuthenticated: true,
@@ -191,6 +226,69 @@ function WithOpenMenu({ children }: { children: ReactElement }): ReactElement {
   return children
 }
 
+/** Harness only: opens the Lines tab of the tabs arrangement, so the shot shows the lines pane of the form
+ *  (the tab list itself is in the shot: the arrangement is what the owner checklist item 21 asks for). */
+async function openLinesTab(): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    const tab = document.querySelector<HTMLElement>('[data-testid="document-tab-lines"]')
+    if (tab) {
+      tab.click()
+      await new Promise((r) => window.setTimeout(r, 500))
+      return
+    }
+    await new Promise((r) => window.setTimeout(r, 50))
+  }
+}
+
+/** Harness only: the Lines tab of the tabs arrangement is open. */
+function WithLinesTab({ children }: { children: ReactElement }): ReactElement {
+  const running = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    const release = holdHarnessReady()
+    running.current ??= openLinesTab()
+    void running.current.finally(() => window.setTimeout(release, 400))
+    return release
+  }, [])
+  return children
+}
+
+/** Harness only: writes a value into a controlled input (React reads the `input` event). */
+function writeInput(input: HTMLInputElement, value: string): void {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  setter?.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/** Harness only: writes the damaged quantity of every line of the receipt and saves, so the shot shows the
+ *  refusal of the server (the banner of the form). */
+async function fillAndSave(): Promise<void> {
+  await chooseReceipt('r1')
+  for (let i = 0; i < 100; i++) {
+    const inputs = [...document.querySelectorAll<HTMLInputElement>('[data-testid^="inspection-damaged-"]')]
+    if (inputs.length > 0) {
+      inputs.forEach((input, index) => writeInput(input, index === 0 ? '2' : '0'))
+      await new Promise((r) => window.setTimeout(r, 300))
+      const save = document.querySelector<HTMLElement>('[data-testid="inspection-save"]')
+      save?.click()
+      await new Promise((r) => window.setTimeout(r, 600))
+      return
+    }
+    await new Promise((r) => window.setTimeout(r, 50))
+  }
+}
+
+/** Harness only: the form is filled and saved, and the server refused it. */
+function WithRefusedSave({ children }: { children: ReactElement }): ReactElement {
+  const running = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    const release = holdHarnessReady()
+    running.current ??= fillAndSave()
+    void running.current.finally(() => window.setTimeout(release, 400))
+    return release
+  }, [])
+  return children
+}
+
 export const stockInspectionScreens: HarnessScreen[] = [
   // The states of the form: the picker with a receipt chosen (the rows of the receipt), the first use of the
   // form (no receipt chosen yet), a receipt without lines (nothing to inspect), the empty list of the receipts,
@@ -202,6 +300,11 @@ export const stockInspectionScreens: HarnessScreen[] = [
   { name: 'stock-inspection-picker-loading', routes: pickerRoutes(() => ({ status: 200, body: { next_cursor: null, rows: RECEIPT_ROWS } }), true), initialPath: '/?kind=inspection', render: () => withAccess(<DocumentNewPage />, WITH_INSPECT) },
   { name: 'stock-inspection-picker-error', routes: pickerRoutes(() => ({ status: 500, body: { type: 'about:blank', title: 'Fixture error', status: 500 } })), initialPath: '/?kind=inspection', render: () => withAccess(<DocumentNewPage />, WITH_INSPECT) },
   { name: 'stock-inspection-form-refused', routes, initialPath: '/?kind=inspection', render: () => withAccess(<DocumentNewPage />, WITHOUT_INSPECT) },
+  // The form in the tabs arrangement (the layout setting of the user): the header pane, the lines pane and the
+  // refusal of the server (the banner of the form).
+  { name: 'stock-inspection-form-tabs', routes: [...routes, ...preferencesRoutes('tabs')], initialPath: '/?kind=inspection', render: () => withAccess(<WithReceipt><DocumentNewPage /></WithReceipt>, WITH_INSPECT) },
+  { name: 'stock-inspection-form-tabs-lines', routes: [...routes, ...preferencesRoutes('tabs')], initialPath: '/?kind=inspection', render: () => withAccess(<WithReceipt><WithLinesTab><DocumentNewPage /></WithLinesTab></WithReceipt>, WITH_INSPECT) },
+  { name: 'stock-inspection-form-refused-save', routes: [...routes, ...refusedSaveRoutes()], initialPath: '/?kind=inspection', render: () => withAccess(<WithRefusedSave><DocumentNewPage /></WithRefusedSave>, WITH_INSPECT) },
   // The entry point of the inspection: the New menu of the documents list, opened.
   { name: 'stock-inspection-new-menu', routes, initialPath: '/', render: () => withAccess(<WithOpenMenu><DocumentsPage /></WithOpenMenu>, WITH_INSPECT) },
   { name: 'stock-inspection-view', routes, initialPath: '/ins1', routePattern: '/:id', render: () => withAccess(<DocumentPage />, WITH_INSPECT) },
