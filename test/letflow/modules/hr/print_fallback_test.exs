@@ -440,6 +440,27 @@ defmodule Letflow.Modules.Hr.PrintFallbackTest do
     assert_marks(conn, "standard", "outdated")
   end
 
+  test "H13 an own template refuses the PDF of its language; the order stays approved",
+       ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org, "male")
+    id = approved_hiring!(ctx, card, org)
+    C.active!(a.schema_name, "hr_order_hire", "ru")
+
+    refused = hr_call(a, :post, "/orders/#{id}/print", o, %{}, %{"lang" => "ru"})
+    assert refused.status == 422, refused.resp_body
+    assert Jason.decode!(refused.resp_body)["detail"] == "pdf_own_template"
+    assert {:ok, %{"state" => "approved"}} = Hr.Orders.get(a.schema_name, id)
+
+    word = hr_call(a, :post, "/orders/#{id}/print", o, %{}, @docx)
+    assert_marks(word, "own", "usable")
+
+    kk = hr_call(a, :post, "/orders/#{id}/print", o, %{}, %{"lang" => "kk"})
+    assert_marks(kk, "standard", "none")
+  end
+
   test "H10 the copy of company A never changes the answer of company B", ctx do
     %{a: a, b: b, ob: ob} = ctx
     C.outdated!(a.schema_name, a.tenant_id, "hr_app_hire", "default")
@@ -483,12 +504,17 @@ defmodule Letflow.Modules.Hr.PrintFallbackTest do
     assert hr_call(a, :post, sign, d).status == 200
   end
 
-  test "H12 the two timesheet routes carry no header", %{a: a, o: o} do
+  test "H12 the two timesheet routes carry no header and keep their PDF", %{a: a, o: o} do
+    for lang <- ["ru", "kk"], do: C.active!(a.schema_name, "hr_timesheet", lang)
+
     for path <- ["/timesheets/print-empty", "/timesheets/2026/3/print"] do
       conn = hr_call(a, :get, path, o, %{}, Map.merge(@docx, %{"year" => "2026", "month" => "3"}))
       assert conn.status == 200, "#{path}: #{conn.resp_body}"
       assert get_resp_header(conn, PrintHeaders.layout_header()) == []
       assert get_resp_header(conn, PrintHeaders.own_header()) == []
+
+      pdf = hr_call(a, :get, path, o, %{}, %{"year" => "2026", "month" => "3", "lang" => "ru"})
+      assert pdf.status == 200, "#{path}: #{pdf.resp_body}"
     end
   end
 end

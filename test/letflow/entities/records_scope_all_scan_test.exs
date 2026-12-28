@@ -124,7 +124,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/hr/timesheets.ex" => 7,
     "lib/letflow/modules/org/masters.ex" => 2,
     # REQ-712: the stock document context (header and line create and update, soft delete)
-    "lib/letflow/modules/stock/documents.ex" => 5,
+    # REQ-776: the commission member rows of a write-off (create and soft delete)
+    "lib/letflow/modules/stock/documents.ex" => 6,
     # REQ-700: the count order writers (create, update, delete of the child rows) of module stock
     "lib/letflow/modules/stock/counts.ex" => 3,
     # REQ-701: the count sheet writers (create and update of lines, entries and the order header)

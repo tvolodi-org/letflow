@@ -203,6 +203,7 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
             <OfficialFormMenu
               forms={formsForDocument(doc)}
               busyKey={pdf.busyKey}
+              wordOnly={pdf.wordOnly}
               plain={
                 documentPrintable(doc)
                   ? [
@@ -210,7 +211,13 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
                         key: 'print',
                         label: t('stock.doc.print'),
                         testId: 'document-print',
-                        onPick: () => void pdf.run('print', () => documentsApi.print(doc.id, getUiLocale()), `${doc.number ?? doc.id}.pdf`, printErrorMessageId),
+                        onPick: () => {
+                          const lang = getUiLocale()
+                          void pdf.run('print', () => documentsApi.print(doc.id, lang), `${doc.number ?? doc.id}.pdf`, printErrorMessageId, {
+                            fetch: () => documentsApi.print(doc.id, lang, 'docx'),
+                            fallbackName: `${doc.number ?? doc.id}.docx`,
+                          })
+                        },
                       },
                     ]
                   : []
@@ -222,6 +229,12 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
                   () => documentsApi.printForm(doc.id, form, format, lang),
                   `${doc.number ?? doc.id}${DOCUMENT_FORM_SUFFIX[form]}.${format}`,
                   printErrorMessageId,
+                  format === 'pdf'
+                    ? {
+                        fetch: () => documentsApi.printForm(doc.id, form, 'docx', lang),
+                        fallbackName: `${doc.number ?? doc.id}${DOCUMENT_FORM_SUFFIX[form]}.docx`,
+                      }
+                    : undefined,
                 )
               }}
             />
