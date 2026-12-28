@@ -1153,7 +1153,7 @@
     },
     {
       "definition_json": {
-        "description": "GH #3889 / REQ-753 (assets C11), docs/assets/asset-workflow-documents.md. The header of a write off of assets (cause writeoff, prefix AWO). It is written only by module assets (managed type), same shape rules as assets_commission: document_id is the id of the versioned document that carries state and number; org_unit_id is the issuing (handing) org unit, the scope column. Master ids are record ids of other modules (no foreign key; checked at issue). After issue nothing of the header changes. No price or value is stored.",
+        "description": "GH #3889 / REQ-753 (assets C11), docs/assets/asset-workflow-documents.md. The header of a write off of assets (cause writeoff, prefix AWO). It is written only by module assets (managed type), same shape rules as assets_commission: document_id is the id of the versioned document that carries state and number; org_unit_id is the issuing (handing) org unit, the scope column. Master ids are record ids of other modules (no foreign key; checked at issue). REQ-777 / GH #3996 adds the commission of the act of write-off (form DA-3): commission_order_number (the number of the head's order, 1..100 characters), commission_order_date (the date of that order, YYYY-MM-DD) and commission_chair_id (the record id of the chair); the members are the rows of the child type assets_writeoff_commission_member. The three keys are optional; when any of them is given all three are (a member list alone requires them too). After issue nothing of the header changes. No price or value is stored.",
         "display_name": "Asset write off (header)",
         "fields": [
           {
@@ -1205,6 +1205,18 @@
           {
             "name": "note",
             "type": "string"
+          },
+          {
+            "name": "commission_order_number",
+            "type": "string"
+          },
+          {
+            "name": "commission_order_date",
+            "type": "date"
+          },
+          {
+            "name": "commission_chair_id",
+            "type": "string"
           }
         ],
         "indexes": [
@@ -1219,7 +1231,7 @@
       },
       "display_name": "Asset write off (header)",
       "entity_definition_id": "4c507871-b38f-45fe-b1e0-3a4c0803d68e",
-      "logical_shape_version": "e684051352ac72fc986cf1c1531ad38d06936dd2bd4d25322f0079f20050d6d3",
+      "logical_shape_version": "371319d7c72e00901a913a677cf6ed4acc610757bdfdfe50ad6d44c18fbc41be",
       "name": "assets_writeoff"
     },
     {
@@ -1279,6 +1291,52 @@
       "entity_definition_id": "d2a1ac9d-33bf-c4b1-3c36-6abb83461ba1",
       "logical_shape_version": "ad864aeb6498c298a68c188ce6ebe65ac74558d51b899a1fc098eb4bcf841158",
       "name": "assets_writeoff_line"
+    },
+    {
+      "definition_json": {
+        "description": "REQ-777 / GH #3996. One member (not the chair) of the commission of an asset write off. header_id is the record_id of the assets_writeoff header (not the document id); the foreign_keys entry fk_assets_writeoff_commission_member_header_id promotes it to a uuid column with ON DELETE RESTRICT (inert on the soft-delete path). org_unit_id is the header's value copied by the module (queried; the scope column of decision 0076 R7). employee_id is the record id of an org employee (no foreign key; the module checks the employee is active at issue). Written only by module assets; after issue nothing of a member row changes.",
+        "display_name": "Asset write off commission member",
+        "fields": [
+          {
+            "name": "header_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "org_unit_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "header_id",
+            "name": "fk_assets_writeoff_commission_member_header_id",
+            "references_entity": "assets_writeoff"
+          }
+        ],
+        "indexes": [
+          {
+            "fields": [
+              "header_id"
+            ],
+            "name": "idx_assets_writeoff_commission_member_header_id"
+          }
+        ],
+        "name": "assets_writeoff_commission_member"
+      },
+      "display_name": "Asset write off commission member",
+      "entity_definition_id": "9369dd5e-7fbf-2edc-9197-419bd1f8a841",
+      "logical_shape_version": "6e21300b0c322814c97cc119b7da754669ba307bb2590cc9e8f83e44b0bbb8e7",
+      "name": "assets_writeoff_commission_member"
     },
     {
       "definition_json": {

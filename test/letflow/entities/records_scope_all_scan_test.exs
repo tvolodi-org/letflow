@@ -93,7 +93,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     # REQ-816: the asset count order writers (create, update, delete of the child rows)
     "lib/letflow/modules/assets/counts.ex" => 3,
     # REQ-751: the asset document context (header and line create and update, soft delete)
-    "lib/letflow/modules/assets/documents.ex" => 5,
+    # REQ-777: the commission member rows of a write off (create and soft delete)
+    "lib/letflow/modules/assets/documents.ex" => 6,
     # T-4406: the HR employee card writer (create); T-4407: the change of a card (update);
     # T-4434: the tax-deduction ticks of the card (update)
     "lib/letflow/modules/hr/cards.ex" => 3,

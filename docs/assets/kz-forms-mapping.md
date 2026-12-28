@@ -31,8 +31,8 @@ written from this file after the owner has answered the questions in section 4.
   `lib/letflow/modules/assets/document_print_source.ex`; the wording of the acts is in
   `priv/print_forms/messages.json`).
 * Section 8 (T-1453, owner decisions of 2026-11-07) gives every one of the 51 forms its checked ru/kk code pair, its
-  BIN/IIN source, its signer rule and its VAT rule, or the requirement registered for the gap (REQ-777 to REQ-778; the
-  commission of a stock write-off was built by REQ-776);
+  BIN/IIN source, its signer rule and its VAT rule, or the requirement registered for the gap (REQ-778; the
+  commission of a stock write-off was built by REQ-776 and the commission of an asset write-off by REQ-777);
   it settles G1 for printing and the signer and VAT parts of G4 and G5 that decisions (b) to (d) cover.
 * Marks: **proposal** = the business analyst's proposal; **default** = what the print does until the owner answers
   (always: leave the field blank, never invent a value). No answer is given here to any owner question.
@@ -226,7 +226,7 @@ and no print yet.
 |---|---|---|---|---|---|
 | DA-1 (annex 16) | Акт приемки-передачи долгосрочных активов | asset hand over (and commissioning) | transferor and receiver (name, BIN/IIN); approvals of both heads; basis (document, number, date); responsible person of the transferor; name, characteristic; date of acquisition, release, construction, registration; initial cost; useful life; accumulated depreciation; book value; inventory and factory number; debit and credit accounts; passport number; sale price with VAT; inspection by order (date, number); location; transferor, receiver, power of attorney, custody; accounting notes (chief accountant) | card name, `inventory_number`, `acquisition_date`, `acquisition_cost`, `accumulated_depreciation`, `book_value`; hand over header (`from_/to_material_responsible_id`, `to_org_unit_id`, `to_location_id`, `reason`); legal entities with BIN | transferor and receiver as separate organisations when it is a transfer between legal entities (the stock/asset document is inside one tenant), useful life, factory number, passport, accounts, sale price and VAT (G5, G6, G11), basis and power of attorney (G7), approvals and chief accountant (G4); Q21: is inter-organisation transfer in scope? |
 | DA-2 (annex 17) | Инвентарная карточка учета долгосрочных активов | the asset card (`assets_card`) with its register rows | org, unit, responsible person, BIN/IIN; number, date; full name and purpose; manufacturer; kind, model, brand; cost; act of commissioning (date, number); year of release; inventory, factory, passport number; date and document of acquisition; useful life; accumulated depreciation; liquidation value; impairment; ownership sign; disposal (document, reason, income); book value; precious materials; repairs, modernisation (entries); revaluation; internal movement; characteristic elements; filled in by | name, `inventory_number`, `kind`, `acquisition_date`, `acquisition_cost`, `accumulated_depreciation`, `book_value`, `depreciation_as_of`, unit, responsible person (register), movement history (the register entries) | manufacturer, model, factory and passport numbers, year of release, useful life, liquidation value, impairment, ownership sign, precious materials, repair and revaluation history, characteristics, filled-in-by signer (G11, G4), disposal income (G5) |
-| DA-3 (annex 18) | Акт на выбытие (списание) долгосрочных активов | asset write off | approver; number, date; lines: name, characteristic, release and acquisition dates, actual service life, initial cost, accumulated depreciation, book value, factory and inventory number; accessories; precious materials; commission order, inspection result, reason; commission; accounting notes | card fields as above, `reason_code`, `reason_text` of the write-off document, responsible person | actual service life, accessories, precious materials, commission and inspection result, approver (G11, G14, G4) |
+| DA-3 (annex 18) | Акт на выбытие (списание) долгосрочных активов | asset write off | approver; number, date; lines: name, characteristic, release and acquisition dates, actual service life, initial cost, accumulated depreciation, book value, factory and inventory number; accessories; precious materials; commission order, inspection result, reason; commission; accounting notes | card fields as above, `reason_code`, `reason_text` of the write-off document, responsible person, the commission of the write-off (`commission_order_number`, `commission_order_date`, `commission_chair_id` and the members, REQ-777) | actual service life, accessories, precious materials, the commission on the form and the inspection result, approver (G11, G14, G4; the commission is stored on the document by REQ-777, the print does not show it yet) |
 | DA-4 (annex 19) | Накладная на внутреннее перемещение долгосрочных активов | asset hand over (internal) / change of responsible | org, BIN/IIN; sender and receiver unit; responsible person; basis; number, date; lines: name, characteristic, acquisition date, inventory, factory, passport number, unit, quantity, price, cost; totals, words; notes; handed over (position, signature, name, date); received; accounting mark in the card | sender and receiver unit (`org_unit_id`, `to_org_unit_id`), locations, responsible persons (`from_/to_material_responsible_id`), card name, inventory number, acquisition date, quantity (register), cost (`book_value` or `acquisition_cost`, Q22) | factory and passport numbers (G11), price (the card has cost, Q22), basis (G7), words (G10), accountant mark (G4) |
 | Inv-8 (annex 39) | Инвентаризационная опись долгосрочных активов | asset count sheet (count of the asset register; count paperwork is specified for stock only) | org, BIN/IIN; number, date; object kind, location; receipt of responsible persons; order; accounts; start, end; lines: name, account, release date, acquisition date, inventory, factory, passport number, actual quantity and cost, accounting quantity and cost, note; totals; commission; statement; checker | the count mechanism (order, commission, signatures) is generic; card fields; location | counts of assets are not built for the asset register (phase C/D scope); factory and passport numbers, accounts, actual cost (G11, G6, G5), actual start and end (G12) |
 | Inv-16 (annex 47) | Сличительная ведомость результатов инвентаризации долгосрочных активов | asset differences sheet | org, BIN/IIN; number, date; count date; order; responsible person; start, end; lines: name, characteristic, release date, acquisition date, inventory, factory, passport number, surplus and shortage (quantity, cost); totals; accountant; responsible persons' agreement | as Inv-18: surplus and shortage quantity derived from book and counted quantity, responsible person, card fields | cost of surplus and shortage (G5), factory and passport numbers (G11), accountant (G4), actual start and end (G12) |
@@ -524,7 +524,7 @@ Signer kinds used in the table of 8.5, with where Letflow takes each from:
 
 | Code | Signer on the form | Letflow source |
 |---|---|---|
-| C | commission: chair and members ("Председатель комиссии", "Члены комиссии" / `Комиссия төрағасы`, `Комиссия мүшелері`), appointed by the head's order | count: `count_order.chair_employee_id` and `count_commission_member` (the count order is the order; its `number` and `issued_at`); stock write-off: the commission of the write-off document (`commission_order_number`, `commission_order_date`, `commission_chair_id` and the members of `stock_writeoff_commission_member`, REQ-776, built); asset write-off: REQ-777; any other form: no Letflow document |
+| C | commission: chair and members ("Председатель комиссии", "Члены комиссии" / `Комиссия төрағасы`, `Комиссия мүшелері`), appointed by the head's order | count: `count_order.chair_employee_id` and `count_commission_member` (the count order is the order; its `number` and `issued_at`); stock write-off: the commission of the write-off document (`commission_order_number`, `commission_order_date`, `commission_chair_id` and the members of `stock_writeoff_commission_member`, REQ-776, built); asset write-off: the commission of the write-off document (`commission_order_number`, `commission_order_date`, `commission_chair_id` and the members of `assets_writeoff_commission_member`, REQ-777, built); any other form: no Letflow document |
 | M | materially responsible person(s) ("Материально-ответственное лицо", "лицо, ответственное за сохранность" / `Материалдық жауапты тұлға`): the person by whom the assets are counted or who is accountable | count: `count_sheet_line.responsible_employee_id` of the lines; stock document: `responsible_id`; asset card and asset documents: `material_responsible_id` |
 | P | the persons who hand over and receive ("Сдал" / "Принял", "Отпустил" / "Получил", "Запасы получил") | `from_responsible_id` and `to_responsible_id` of a transfer, hand over or return; `responsible_id` of a receipt ("Принял") or issue ("Отпустил"); a receiver outside the organisation (Z-2) is not stored (G3): blank line |
 | H | head of the organisation ("УТВЕРЖДАЮ Руководитель", "Отпуск разрешил", "Руководитель") | not in decision (c) and no slot in Letflow: a blank line, signed by hand (default of G4) |
@@ -585,7 +585,7 @@ them. Signer codes from 8.3 in the order of the form; a code in brackets is a bl
 | 15 | А-5 | А-5 | act of acceptance of repaired or modernised assets | none | LE | (H), M, C, P, (A) | no VAT field |
 | 16 | ДА-1 | ҰМА-1 | act of acceptance and transfer of long-term assets | asset hand over (REQ-753) | LE; receiver: CP or the other legal entity's `bin` | (H) of both parties, M, P | sale value with VAT: rate of art. 503 when it is a sale; internal hand over: blank (8.4) |
 | 17 | ДА-2 | ҰМА-2 | inventory card of long-term assets | asset card | LE | M, filled in by (A) | no VAT field |
-| 18 | ДА-3 | ҰМА-3 | act of disposal (write-off) of long-term assets | asset write-off (REQ-753) | LE | (H), C (REQ-777), M, (A) | no VAT field |
+| 18 | ДА-3 | ҰМА-3 | act of disposal (write-off) of long-term assets | asset write-off (REQ-753) | LE | (H), C (built, REQ-777), M, (A) | no VAT field |
 | 19 | ДА-4 | ҰМА-4 | internal movement invoice of long-term assets | asset hand over or change of responsible (REQ-753) | LE | P, (A) | no VAT field |
 | 20 | БА-1 | БА-1 | act of acceptance and transfer of biological assets | none | LE | (H) of both parties, M, P, (A) | no VAT field |
 | 21 | БА-2 | БА-2 | inventory card of biological assets | none | LE | M | no VAT field |
@@ -627,12 +627,15 @@ edition (8.1) and its signers are read from the Kazakh text.
 
 | Gap | Forms | Requirement |
 |---|---|---|
-| commission of an asset write-off | ДА-3 / ҰМА-3 | REQ-777 (after REQ-753) |
 | price and VAT rate on an issue line, Z-2 columns 7 to 9 | З-2 / Қ-2 | REQ-778 |
 
 The commission of a stock write-off (З-6 / Қ-6) is no longer a gap: REQ-776 built it on the write-off
 document (the order of the head, its date, the chair and the members; 8.3). The print of Z-6 does not
 show the commission yet (section 7.2), so the form itself is still incomplete.
+
+The commission of an asset write-off (ДА-3 / ҰМА-3) is no longer a gap either: REQ-777 built it on the
+asset write-off document (the order of the head, its date, the chair and the members; 8.3). The print of
+ДА-3 does not show the commission yet (section 7.5), so the form itself is still incomplete.
 
 Not registered, with the reason: the IIN (8.2: covered by the existing `bin` and `tax_id`); the head, accountant
 and cashier lines (8.3: outside decision (c), blank lines by hand); VAT on ДА-1 (8.4: no inter-organisation sale in
@@ -762,8 +765,10 @@ write-off reason in the form language (label, then the free text), the materiall
 and per card the name, acquisition date, inventory number, original cost, accumulated depreciation and book value
 (the ДА-1 rule: KZT cards only; depreciation and book value only when `depreciation_as_of` is not after the act date).
 
-**Blank (never invented):** the whole commission block (order, chair, members, inspection, asset state, conclusion)
-until **REQ-777** stores it; the approver and date, release date, actual service life (the commissioning date is not
+**Blank (never invented):** the whole commission block (order, chair, members, inspection, asset state, conclusion):
+the order of the head, the chair and the members are stored on the write-off document since **REQ-777**, but the
+print does not show them yet; the inspection, the asset state and the conclusion are not stored at all; the
+approver and date, release date, actual service life (the commissioning date is not
 stored), factory number, accessories and precious materials, repairs, the attached document list, the costs and income
 of the write-off and the chief accountant mark. Layout limits: the engine has one header level, so the nested header
 "Запасы" of the costs/income table is folded into its column labels, and the "Итого" row of that table is left out
