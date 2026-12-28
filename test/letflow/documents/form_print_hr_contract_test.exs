@@ -180,6 +180,16 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     end
   end
 
+  test "C4b the first renewal period prints in clause 6.3.1 alone" do
+    layout = layout()
+    range = "с 15 марта 2027 года по 14 марта 2028 года"
+    printed = texts(layout, Map.put(@facts, "renewal_range", range), "ru")
+
+    assert Enum.find(printed, &String.starts_with?(&1, "6.3.1.")) =~ range
+    refute Enum.find(printed, &String.starts_with?(&1, "6.3.2.")) =~ range
+    refute Enum.find(printed, &String.starts_with?(&1, "6.3.3.")) =~ range
+  end
+
   test "C5 a fact the source holds no value for prints blank and not a word" do
     layout = layout()
 
