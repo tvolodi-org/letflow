@@ -28,7 +28,7 @@ defmodule Letflow.Documents.FormTemplate.FieldsTest do
     company = Enum.find(groups, &(&1.group == :company))
 
     assert Enum.map(company.entries, & &1.name) ==
-             ["org_name", "org_bin"] ++ Letflow.Documents.FormTemplate.Facts.company_names()
+             ["org_name", "org_bin"] ++ Letflow.Documents.CompanyFacts.names()
 
     assert Enum.any?(groups, &(&1.group == :table and &1.table == 1))
     assert Enum.any?(groups, &(&1.group == :total))
@@ -67,6 +67,23 @@ defmodule Letflow.Documents.FormTemplate.FieldsTest do
 
       assert ru != "" and kk != ""
     end
+  end
+
+  test "T-5364 hr_contract lists company, employee, document and signature groups in order" do
+    {:ok, %{groups: groups}} = Fields.catalog("hr_contract")
+    assert [:company, :employee, :document, :signature, :legal] = Enum.map(groups, & &1.group)
+
+    for g <- groups, g.group != :legal, e <- g.entries do
+      assert e.caption != nil, e.name
+    end
+
+    employee = Enum.find(groups, &(&1.group == :employee))
+    assert "iin" in Enum.map(employee.entries, & &1.name)
+    assert "employee_bank_bik" in Enum.map(employee.entries, & &1.name)
+  end
+
+  test "T-5364 a form no module supplies personal facts for offers no employee names" do
+    refute Enum.any?(names("z2"), &String.starts_with?(&1, "employee_"))
   end
 
   test "F-7 every name of the starter is a picker name" do

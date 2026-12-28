@@ -239,6 +239,10 @@
             "type": "string"
           },
           {
+            "name": "bank_bik",
+            "type": "string"
+          },
+          {
             "name": "family_data",
             "type": "string"
           },
@@ -334,7 +338,7 @@
       },
       "display_name": "HR Employee Card",
       "entity_definition_id": "1c00ddd1-1f26-76cd-c7c4-4893d41aaad7",
-      "logical_shape_version": "b340c9e2f722eb39e6253bf6be8757872c10c09f119dfbeb0ea75bd2da39b350",
+      "logical_shape_version": "c3751241c793854f9f19989473f770659ec9237ddcf495015dc8d3c59e1226b1",
       "name": "hr_employee_card"
     },
     {
@@ -1314,5 +1318,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.16.0"
+  "version": "0.17.0"
 }
