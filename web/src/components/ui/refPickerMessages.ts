@@ -1,11 +1,13 @@
 /** refPickerMessages — the fixed strings of `RefPicker` (REQ-964), en/ru/kk. The kk wording is a
  *  machine draft: a native speaker checks it (the same note as dictionaryPickerMessages.ts).
  *
- *  The words of the loading state and of the load error are the SHARED words of the platform
- *  (uiMessages.ts): the picker writes no word of its own for a state the platform owns (the rule of the
- *  empty states, REQ-959). The words of the placeholder, of the clear actions, of the unmatched value,
- *  of the partial list and of the accessible name are the picker's own: the glossary (docs/glossary-ui.md)
- *  carries no word for 'search' and none for 'clear' today. */
+ *  The words of the loading state, of the load error and of the busy server are the SHARED words of the
+ *  platform (uiMessages.ts): this file CARRIES them (their values are the platform's own) so that the
+ *  picker reads every word of its popup in one place, and the picker writes no word of its own for a
+ *  state the platform owns (the rule of the empty states, REQ-959). The words of the placeholder, of the
+ *  clear actions, of the unmatched value, of the partial list and of the accessible name are the
+ *  picker's own: the glossary (docs/glossary-ui.md) carries no word for 'search' and none for 'clear'
+ *  today. */
 import { useUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
 import { uiMessages } from './uiMessages'
 
@@ -17,6 +19,7 @@ const UI = {
   clearSearch: ['Clear the search', 'Очистить поиск', 'Іздеуді тазарту'],
   loading: [uiMessages.en.loadingContent, uiMessages.ru.loadingContent, uiMessages.kk.loadingContent],
   loadError: [uiMessages.en.loadError, uiMessages.ru.loadError, uiMessages.kk.loadError],
+  serverBusy: [uiMessages.en.serverBusy, uiMessages.ru.serverBusy, uiMessages.kk.serverBusy],
   partial: ['Only the first rows are shown. Narrow the search.', 'Показаны только первые строки. Уточните поиск.', 'Тек бірінші жолдар көрсетілген. Іздеуді нақтылаңыз.'],
   unmatched: ['unmatched: {text}', 'не сопоставлено: {text}', 'сәйкес келмейді: {text}'],
   accessibleName: ['Reference picker', 'Выбор значения', 'Мәнді таңдау'],

@@ -281,11 +281,11 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
       >
         <div className="lf-ref-pop__list" data-testid={`${testId}-list`}>
           {loading && (
-            <div className="lf-ref-pop__state" role="status" data-testid={`${testId}-loading`}>{ui.loadingContent}</div>
+            <div className="lf-ref-pop__state" role="status" data-testid={`${testId}-loading`}>{msg('loading')}</div>
           )}
           {loadError && (
             <div className="lf-ref-pop__state lf-ref-pop__state--error" role="alert" data-testid={`${testId}-error`}>
-              <span>{loadError.busy ? ui.serverBusy : ui.loadError}</span>
+              <span>{loadError.busy ? msg('serverBusy') : msg('loadError')}</span>
               <Button variant="ghost" size="sm" data-testid={`${testId}-retry`} onClick={reload}>{ui.retry}</Button>
             </div>
           )}

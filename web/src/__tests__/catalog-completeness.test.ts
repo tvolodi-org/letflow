@@ -47,6 +47,7 @@ import { approvalRoutesMessages } from '@/pages/admin/approval-routes/approvalRo
 import { numberSequencesMessages } from '@/pages/admin/number-sequences/numberSequencesMessages'
 import { dictionariesMessages } from '@/pages/admin/dictionaries/dictionariesMessages'
 import { dictionaryPickerMessages } from '@/components/ui/dictionaryPickerMessages'
+import { refPickerMessages } from '@/components/ui/refPickerMessages'
 import { printPreviewMessages } from '@/components/ui/printPreviewMessages'
 import { printMessages } from '@/i18n/printMessages'
 import { timeCodesMessages } from '@/pages/admin/time-codes/timeCodesMessages'
@@ -930,6 +931,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['currencies', currenciesMessages],
       ['dictionaries', dictionariesMessages],
       ['dictionaryPicker', dictionaryPickerMessages],
+      ['refPicker', refPickerMessages],
       ['printPreview', printPreviewMessages],
       ['print', printMessages],
       ['integrationMappings', integrationMappingsMessages],

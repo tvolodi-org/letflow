@@ -46,7 +46,8 @@ const loadPlaces: RefPickerLoader = async (term) => {
   return { options: options.filter((o) => matchReference(o, term)) }
 }
 
-/** One picker of the page, with the value it holds. */
+/** One picker of the page, with the value it holds. The picker takes EITHER the list the screen has
+ *  loaded OR the loader of a list it has not (criterion 1 of REQ-964: never both). */
 function Picker(props: {
   label: string
   value?: string | null
@@ -64,7 +65,7 @@ function Picker(props: {
         label={props.label}
         value={value}
         onChange={setValue}
-        options={props.options ?? PLACES}
+        options={props.loader ? undefined : props.options ?? PLACES}
         display={props.display}
         initialOpen={props.initialOpen}
         initialTerm={props.initialTerm}

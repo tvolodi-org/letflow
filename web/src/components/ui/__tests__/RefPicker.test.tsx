@@ -4,7 +4,7 @@
  * markup and the accessibility, RP-3 the display rule, RP-4 the search, RP-5 the empty states, RP-6 the keyboard,
  * RP-7 the touch target, RP-8 the words.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
@@ -79,6 +79,20 @@ function Harness(props: HarnessProps): React.ReactElement {
 }
 
 const input = () => screen.getByTestId('ref-picker-input') as HTMLInputElement
+
+/** A picker whose screen loses the chosen option from the list (the record was hidden later). */
+function LosingList(): React.ReactElement {
+  const [value, setValue] = useState<string | null>(OPTIONS[0].value)
+  const [options, setOptions] = useState<RefPickerOption[]>(OPTIONS)
+  return (
+    <div>
+      <RefPicker label="Place" value={value} onChange={setValue} options={options} />
+      <button type="button" data-testid="the-list-loses-it" onClick={() => setOptions([OPTIONS[2]])}>
+        the list loses it
+      </button>
+    </div>
+  )
+}
 
 describe('RP-1 the props', () => {
   it('shows the value the caller passes and gives the chosen value back', async () => {
@@ -159,6 +173,32 @@ describe('RP-2 the markup and the accessibility', () => {
     expect(row.querySelector('.lf-ref')).toBeInTheDocument()
     expect(row.querySelector('.lf-ref__title')).toHaveTextContent('Safety helmet')
     expect(row.querySelector('.lf-ref__code')).toHaveTextContent('ITM-0042')
+  })
+
+  it('moves the popup with the field when the page scrolls', async () => {
+    render(<Harness />)
+    const field = input()
+    const at = (top: number) =>
+      ({
+        x: 0,
+        y: top,
+        width: 240,
+        height: 40,
+        top,
+        right: 240,
+        bottom: top + 40,
+        left: 0,
+        toJSON: () => ({}),
+      }) as DOMRect
+    const rect = vi.spyOn(field, 'getBoundingClientRect')
+    rect.mockReturnValue(at(100))
+    fireEvent.focus(field)
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    expect(screen.getByRole('listbox').style.top).toBe('142px')
+    // The page scrolls and the field moves up: the popup follows it.
+    rect.mockReturnValue(at(20))
+    fireEvent.scroll(window)
+    await waitFor(() => expect(screen.getByRole('listbox').style.top).toBe('62px'))
   })
 })
 
@@ -350,7 +390,17 @@ describe('RP-6 the keyboard', () => {
     expect(screen.getByTestId(`ref-picker-option-${OPTIONS[1].value}`)).toBeInTheDocument()
   })
 
-  it('shows a value that is not in the list', async () => {
+  it('still shows the chosen value when the list of the screen loses it', async () => {
+    // The rule of the DictionaryPicker: a value that is not in the list any more (the record was hidden
+    // later) is still shown. The picker remembers the option it was chosen from.
+    render(<LosingList />)
+    await waitFor(() => expect(input().value).toBe('Safety helmet – ITM-0042'))
+    fireEvent.click(screen.getByTestId('the-list-loses-it'))
+    await waitFor(() => expect(input().value).toBe('Safety helmet – ITM-0042'))
+  })
+
+  it('does not show a value the caller never passed in', async () => {
+    // The hidden value's own read is gone (criterion 1 of REQ-964): the caller passes the value in the list.
     render(<Harness initial={U(99)} options={OPTIONS} />)
     await waitFor(() => expect(input().value).toBe(''))
   })
