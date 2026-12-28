@@ -146,6 +146,9 @@ describe('REQ-961 required fields', () => {
     expect(await screen.findByText('Name: A value is not valid.')).toBeInTheDocument()
     // the banner of the write keeps the generic word: it speaks about the write, not about one field
     expect(screen.getByRole('alert')).toHaveTextContent('A value is not valid.')
+  })
+})
+
 describe('T-5357 the requisites of a legal company', () => {
   const FULL = rec('le-1', 'org_legal_entity', {
     code: 'LE1',
