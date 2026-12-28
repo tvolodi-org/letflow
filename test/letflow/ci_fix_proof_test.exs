@@ -541,11 +541,35 @@ defmodule Letflow.CiFixProofTest do
           ]
         end)
 
+      partitions =
+        Keyword.get(opts, :partitions, [
+          "partition 1: 3 tests, 0 properties, 0 failures, exit 0",
+          "partition 2: 2 tests, 0 properties, 0 failures, exit 0",
+          "partition 3: 2 tests, 1 property, 0 failures, exit 0",
+          "partition 4: 2 tests, 0 properties, #{failures} failures, exit 2"
+        ])
+
       stamp(
-        [
-          "combined: 9 tests, 0 properties, #{failures} failures (8/9 passed) -- #{reported} partitions reported (slice 1..4 of 32)"
-        ] ++ headings
+        partitions ++
+          [
+            "combined: 9 tests, 0 properties, #{failures} failures (8/9 passed) -- #{reported} partitions reported (slice 1..4 of 32)"
+          ] ++ headings
       )
+    end
+
+    # a readable failure in partition 4 next to a partition 2 that failed for its own reason
+    defp other_failure(partition_2, runner_line) do
+      runner_line_stamped = stamp([runner_line])
+
+      runner_line_stamped <>
+        red_log([@cal],
+          partitions: [
+            "partition 1: 3 tests, 0 properties, 0 failures, exit 0",
+            partition_2,
+            "partition 3: 2 tests, 0 properties, 0 failures, exit 0",
+            "partition 4: 2 tests, 0 properties, 1 failures, exit 2"
+          ]
+        )
     end
 
     # a green push shard log: the files ExUnit ran are in the slowest-modules block
@@ -668,6 +692,33 @@ defmodule Letflow.CiFixProofTest do
           red_log([@cal]) <>
             stamp(["  2) Letflow.XTest: failure on setup_all callback, all tests invalidated"])
         ),
+        # a partition failed for a reason its parsed failures do not explain
+        Map.put(
+          ok,
+          1,
+          other_failure(
+            "partition 2: 382 tests, 0 properties, 0 failures, exit 1",
+            "test_parallel: ERROR partition 2 was killed by this script's watchdog after 900s: x"
+          )
+        ),
+        Map.put(
+          ok,
+          1,
+          other_failure(
+            "partition 2: 2 tests, 0 properties, 0 failures, exit 2",
+            "test_parallel: WARNING partition 2 exit 2 but 0 parsed failures (see design section 2.2/OQ-5)"
+          )
+        ),
+        Map.put(
+          ok,
+          1,
+          other_failure(
+            "partition 2: 2 tests, 0 properties, 1 failures, exit 1",
+            "test_parallel: WARNING partition 2 exit code / parsed count mismatch (exit=1, failures=1)"
+          )
+        ),
+        # the per-partition lines are missing, so no partition outcome can be checked
+        Map.put(ok, 1, red_log([@cal], partitions: [])),
         # the twin's log could not be fetched or lists no ran file
         Map.drop(ok, [11, 12]),
         Map.merge(ok, %{11 => stamp(["ok"]), 12 => stamp(["ok"])}),

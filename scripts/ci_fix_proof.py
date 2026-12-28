@@ -29,7 +29,8 @@ the scheme as pure functions plus a small CLI the workflow calls, so each rule h
                   run runs a bounded selection. The failed tests come from the failed shard jobs' logs
                   (--logs-dir/<job id>.log); what ran comes from the slowest-modules block ExUnit printed in
                   a successful push shard job (a plan or manifest line is no proof). Fail closed: a failed
-                  job whose failed tests cannot all be read (crash, unreported partition, setup_all,
+                  job whose failed tests cannot all be read (crash, unreported partition, a partition failed for
+                  a reason its parsed failures do not explain such as a watchdog kill, setup_all,
                   non-test job), a cancelled or timed-out job, or a failed test file no green push log lists
                   keeps the tag. The aggregate `Backend gate` is derived: ignored only when its log blames
                   backend_shard alone. A red PUSH run never reaches this check (the marker always sets the
@@ -138,6 +139,8 @@ def flake_decision(sha, this_run_id, runs_json):
 AGGREGATE_JOB = "Backend gate (mix letflow.check)"
 LOG_STAMP_RE = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ")
 COMBINED_RE = re.compile(r"^combined: \d+ tests?, \d+ propert\w+, (\d+) failures? .*-- (\d+)/(\d+) partitions reported")
+# scripts/test_parallel.sh's line per partition: its parsed failure count and its exit code
+PARTITION_RE = re.compile(r"^partition \d+: \d+ tests?, \d+ propert\w+, (\d+) failures?, exit (\d+)(?: \(retried .*\))?$")
 HEADING_RE = re.compile(r"^\s+\d+\) ((?:test|property|doctest) .+)$")
 LOCATION_RE = re.compile(r"^(?:##\[error\])?\s+(test/\S+\.exs):\d+\s*$")
 RAN_RE = re.compile(r"^test_parallel: partition \d+ slowest:\s+\[(test/\S+\.exs)\]$")
@@ -149,10 +152,20 @@ def _log_lines(text):
 
 
 def failed_files(text):
-    """The test files that failed in a shard job log, or None when they cannot ALL be read."""
+    """The test files that failed in a shard job log, or None when they cannot ALL be read.
+
+    None also when a partition's outcome is not explained by its parsed failures (only exit 0 with
+    0 failures, or exit 2 with some): test_parallel.sh fails such a partition for another reason
+    (watchdog kill, exit code / count mismatch) that no other run has been shown to pass.
+    """
     lines = _log_lines(text)
     counts = [m.groups() for m in map(COMBINED_RE.match, lines) if m]
     if not counts or any(got != want for _, got, want in counts):
+        return None
+    partitions = [(int(m.group(1)), int(m.group(2))) for m in map(PARTITION_RE.match, lines) if m]
+    if len(partitions) != sum(int(got) for _, got, _ in counts):
+        return None
+    if any(not ((code == 0 and f == 0) or (code == 2 and f > 0)) for f, code in partitions):
         return None
     if any("failure on setup_all callback" in x for x in lines):
         return None
