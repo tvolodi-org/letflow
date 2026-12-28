@@ -24,19 +24,26 @@ the scheme as pure functions plus a small CLI the workflow calls, so each rule h
                   of the SAME sha is a flake: exit 0 and print the `flake:` line, so the marker sets no
                   tag. Anything else (no green run, other sha, bounded push, unreadable answer) exits 1:
                   fail closed, the tag is set as before.
-  twin-check      T-4818: a red dispatched/extended run sets no tag when EVERY failed job of it has a job of
-                  the SAME NAME that passed in a PUSH run of the same sha (the twin). A failed job with no
-                  green twin (it exists only in the extended run, or its push twin is red or missing)
-                  still sets the tag; an empty failed list is not proof; a red PUSH run never reaches this
-                  check (the marker always sets the tag). With --clear the same decision, run when a green
-                  push twin appears AFTER the tag was set, prints the `cleared:` line naming BOTH run ids.
-                  F2 of T-4739 stays true: a push run is bounded and proves nothing for the jobs it does
-                  not run, so only a same-named job that really ran green counts.
+  twin-check      T-4818, T-5377: a red dispatched/extended run sets no tag only when a PUSH run of the same
+                  sha RAN AND PASSED every test that failed. A job of the same name proves nothing: a push
+                  run runs a bounded selection. The failed tests come from the failed shard jobs' logs
+                  (--logs-dir/<job id>.log); what ran comes from the slowest-modules block ExUnit printed in
+                  a successful push shard job (a plan or manifest line is no proof). Fail closed: a failed
+                  job whose failed tests cannot all be read (crash, unreported partition, setup_all,
+                  non-test job), a cancelled or timed-out job, or a failed test file no green push log lists
+                  keeps the tag. The aggregate `Backend gate` is derived: ignored only when its log blames
+                  backend_shard alone. A red PUSH run never reaches this check (the marker always sets the
+                  tag). With --clear the same decision, run when a green push twin appears AFTER the tag was
+                  set, prints the `cleared:` line naming BOTH run ids.
+                  flake-check needs no such rule: its twin is a green FULL run, whose gate required every
+                  shard of the whole suite.
   proof-line      the `Extended proof: run <id> <conclusion>` line for the PR body, from the status.
 
 The status `extended-proof` is written only by the workflow with its own GITHUB_TOKEN.
 """
 import argparse
+import json
+import os
 import re
 import subprocess
 import sys
@@ -128,28 +135,90 @@ def flake_decision(sha, this_run_id, runs_json):
     return "red", ""
 
 
-def twin_decision(failed_names, twin_jobs):
-    """T-4818: ('twin', {job name: push run id}) when every failed job has a green PUSH twin.
+AGGREGATE_JOB = "Backend gate (mix letflow.check)"
+LOG_STAMP_RE = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ")
+COMBINED_RE = re.compile(r"^combined: \d+ tests?, \d+ propert\w+, (\d+) failures? .*-- (\d+)/(\d+) partitions reported")
+HEADING_RE = re.compile(r"^\s+\d+\) ((?:test|property|doctest) .+)$")
+LOCATION_RE = re.compile(r"^(?:##\[error\])?\s+(test/\S+\.exs):\d+\s*$")
+RAN_RE = re.compile(r"^test_parallel: partition \d+ slowest:\s+\[(test/\S+\.exs)\]$")
+GATE_ERROR_RE = re.compile(r"^##\[error\](.+?) result is '")
 
-    `twin_jobs` is a list of {"run_id", "event", "name", "conclusion"}; only event == push and
-    conclusion == success count. Empty or unreadable input is NOT a twin: fail closed.
+
+def _log_lines(text):
+    return [LOG_STAMP_RE.sub("", x) for x in (text or "").splitlines()]
+
+
+def failed_files(text):
+    """The test files that failed in a shard job log, or None when they cannot ALL be read."""
+    lines = _log_lines(text)
+    counts = [m.groups() for m in map(COMBINED_RE.match, lines) if m]
+    if not counts or any(got != want for _, got, want in counts):
+        return None
+    if any("failure on setup_all callback" in x for x in lines):
+        return None
+    found = set()
+    for i, line in enumerate(lines):
+        head = HEADING_RE.match(line)
+        if head:
+            where = LOCATION_RE.match(lines[i + 1]) if i + 1 < len(lines) else None
+            if not where:
+                return None
+            found.add((head.group(1), where.group(1)))
+    total = sum(int(f) for f, _, _ in counts)
+    if total < 1 or len(found) < total:
+        return None
+    return {path for _, path in found}
+
+
+def ran_files(text):
+    """The test files ExUnit reports as run in a job log."""
+    return {m.group(1) for m in map(RAN_RE.match, _log_lines(text)) if m}
+
+
+def gate_blames_shards_only(text):
+    legs = [m.group(1) for m in map(GATE_ERROR_RE.match, _log_lines(text)) if m]
+    return bool(legs) and all(leg == "backend_shard" for leg in legs)
+
+
+def twin_decision(jobs, twin_jobs, read_log):
+    """T-4818, T-5377: ('twin', {failed test file: push run id}) when a PUSH run ran and passed them all.
+
+    `jobs` is the red run's [{"id", "name", "conclusion"}], `twin_jobs` a list of
+    {"id", "run_id", "event", "name", "conclusion"}; `read_log(job id)` is the job log text or ''.
+    Anything empty or unreadable is NOT a twin: fail closed.
     """
-    names = [n for n in (failed_names or []) if n]
-    if not names or not isinstance(twin_jobs, list):
-        return "red", {}
-    green = {}
+    red = ("red", {})
+    if not isinstance(jobs, list) or not isinstance(twin_jobs, list):
+        return red
+    if not all(isinstance(j, dict) for j in jobs):
+        return red
+    # a null conclusion is a job still running (the marker itself)
+    if any(j.get("conclusion") not in (None, "success", "skipped", "failure") for j in jobs):
+        return red
+    failed = [j for j in jobs if j.get("conclusion") == "failure"]
+    legs = [j for j in failed if j.get("name") != AGGREGATE_JOB]
+    if not legs:
+        return red
+    for gate in failed:
+        if gate.get("name") == AGGREGATE_JOB and not gate_blames_shards_only(read_log(gate.get("id"))):
+            return red
+    ran = {}
     for j in twin_jobs:
-        if (isinstance(j, dict) and j.get("event") == "push"
-                and j.get("conclusion") == "success" and j.get("name")):
-            green.setdefault(j["name"], str(j.get("run_id")))
-    if all(n in green for n in names):
-        return "twin", {n: green[n] for n in names}
-    return "red", {}
+        if isinstance(j, dict) and j.get("event") == "push" and j.get("conclusion") == "success":
+            for path in ran_files(read_log(j.get("id"))):
+                ran.setdefault(path, str(j.get("run_id")))
+    proven = {}
+    for leg in legs:
+        files = failed_files(read_log(leg.get("id")))
+        if files is None or not files <= set(ran):
+            return red
+        proven.update({path: ran[path] for path in files})
+    return "twin", proven
 
 
 def twin_line(sha, red_id, twins, clear=False):
     green_ids = sorted(set(twins.values()))
-    return "%s: sha %s red in run %s, every failed job (%s) green in push run %s" % (
+    return "%s: sha %s red in run %s, every failed test file (%s) ran green in push run %s" % (
         "cleared" if clear else "twin", sha, red_id, ", ".join(sorted(twins)), ", ".join(green_ids))
 
 
@@ -194,19 +263,28 @@ def main(argv):
     t = sub.add_parser("twin-check")
     t.add_argument("--sha", required=True)
     t.add_argument("--run-id", required=True)
-    t.add_argument("--failed-file", default="")
+    t.add_argument("--jobs-file", default="")
+    t.add_argument("--logs-dir", default="")
     t.add_argument("--twins-file", default="")
     t.add_argument("--clear", action="store_true")
     a = p.parse_args(argv)
 
     if a.cmd == "twin-check":
-        import json
+        def read_log(job_id):
+            try:
+                with open(os.path.join(a.logs_dir, "%d.log" % int(job_id)), errors="replace") as fh:
+                    return fh.read()
+            except (OSError, ValueError, TypeError):
+                return ""
+
         try:
-            failed = [x.strip() for x in open(a.failed_file).read().splitlines() if x.strip()]
-            jobs = json.loads(open(a.twins_file).read())
+            with open(a.jobs_file) as fh:
+                jobs = json.load(fh)
+            with open(a.twins_file) as fh:
+                pushed = json.load(fh)
         except (OSError, ValueError):
-            failed, jobs = [], None
-        kind, twins = twin_decision(failed, jobs)
+            jobs, pushed = None, None
+        kind, twins = twin_decision(jobs, pushed, read_log)
         if kind == "twin":
             print(twin_line(a.sha, a.run_id, twins, a.clear))
             return 0

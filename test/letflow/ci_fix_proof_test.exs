@@ -8,6 +8,7 @@ defmodule Letflow.CiFixProofTest do
     * R: a fix let into the queue while its proof ran, whose proof then turned RED, sets the tag
       again on the fix's merge commit (`reopen:<sha>`);
     * G: the merge-queue guard accepts success/pending only;
+    * T: a red extended run is a flake only when a push run ran and passed the very tests (T-5377);
     * W: the wiring in ci.yml.
   """
 
@@ -515,80 +516,200 @@ defmodule Letflow.CiFixProofTest do
     end
   end
 
-  describe "green push twin rule (T-4818)" do
+  describe "green push twin rule (T-4818, T-5377)" do
     @sha String.duplicate("a", 40)
-    @jobs ["Backend shard 8/8", "Backend gate (mix letflow.check)"]
+    @cal "test/letflow/modules/hr/calendar_print_test.exs"
+    @cat "test/letflow/modules/catalog_items/router_test.exs"
+    @other "test/letflow/security_probe/g04_dlq_surface_test.exs"
+    @gate "Backend gate (mix letflow.check)"
 
-    defp pjob(run, name, conclusion, event \\ "push"),
-      do: %{run_id: run, event: event, name: name, conclusion: conclusion}
+    # the shapes of a real job log: every line carries the runner's timestamp
+    defp stamp(lines), do: Enum.map_join(lines, "", &"2026-12-28T01:02:50.9760064Z #{&1}\n")
 
-    defp twin(tmp, failed, twins, extra \\ []) do
-      f = Path.join(tmp, "failed.txt")
-      j = Path.join(tmp, "twins.json")
-      File.write!(f, Enum.join(failed, "\n"))
-      File.write!(j, Jason.encode!(twins))
+    defp red_log(tests, opts \\ []) do
+      reported = Keyword.get(opts, :reported, "4/4")
+      failures = Keyword.get(opts, :failures, length(tests))
 
-      py(
-        ["twin-check", "--sha", @sha, "--run-id", "200", "--failed-file", f, "--twins-file", j] ++
-          extra
+      headings =
+        tests
+        |> Enum.with_index(1)
+        |> Enum.flat_map(fn {path, i} ->
+          [
+            "  #{i}) test case #{i} (Letflow.T#{i}Test)",
+            "##[error]     #{path}:153",
+            "     Assertion failed"
+          ]
+        end)
+
+      stamp(
+        [
+          "combined: 9 tests, 0 properties, #{failures} failures (8/9 passed) -- #{reported} partitions reported (slice 1..4 of 32)"
+        ] ++ headings
       )
     end
 
-    test "T1 dispatch red, every failed job has a green push twin: no marker", %{tmp_dir: t} do
-      twins = Enum.map(@jobs, &pjob(100, &1, "success"))
-      {out, 0} = twin(t, @jobs, twins)
+    # a green push shard log: the files ExUnit ran are in the slowest-modules block
+    defp green_log(files) do
+      stamp(
+        Enum.flat_map(files, fn f ->
+          [
+            "test_parallel: partition 1 slowest: Letflow.SomeTest (5.0ms)",
+            "test_parallel: partition 1 slowest:  [#{f}]"
+          ]
+        end)
+      )
+    end
+
+    defp gate_log(leg \\ "backend_shard"),
+      do: stamp(["##[error]#{leg} result is 'failure', expected 'success'"])
+
+    defp rjob(id, name, conclusion \\ "failure"),
+      do: %{id: id, name: name, conclusion: conclusion}
+
+    defp pjob(id, run, name, conclusion \\ "success", event \\ "push"),
+      do: %{id: id, run_id: run, event: event, name: name, conclusion: conclusion}
+
+    defp twin(tmp, jobs, twins, logs, extra \\ []) do
+      dir = Path.join(tmp, "logs")
+      File.rm_rf!(dir)
+      File.mkdir_p!(dir)
+      Enum.each(logs, fn {id, text} -> File.write!(Path.join(dir, "#{id}.log"), text) end)
+      f = Path.join(tmp, "failed.json")
+      j = Path.join(tmp, "twins.json")
+      File.write!(f, Jason.encode!(jobs))
+      File.write!(j, Jason.encode!(twins))
+
+      py(
+        [
+          "twin-check",
+          "--sha",
+          @sha,
+          "--run-id",
+          "200",
+          "--jobs-file",
+          f,
+          "--twins-file",
+          j,
+          "--logs-dir",
+          dir
+        ] ++ extra
+      )
+    end
+
+    # the live shape of 28 Dec: two shards and the aggregate gate red, the push run green
+    defp live do
+      jobs = [
+        rjob(1, "Backend shard 1/8"),
+        rjob(2, "Backend shard 7/8"),
+        rjob(3, @gate),
+        rjob(4, "Frontend gate (npm run check)", "success"),
+        %{id: 5, name: "Selective CI markers (main)", conclusion: nil}
+      ]
+
+      twins = [pjob(11, 100, "Backend shard 1/8"), pjob(12, 100, "Backend shard 7/8")]
+      logs = %{1 => red_log([@cal]), 2 => red_log([@cat]), 3 => gate_log()}
+      {jobs, twins, logs}
+    end
+
+    test "T1 the push run ran and passed every failed test: no marker", %{tmp_dir: t} do
+      {jobs, twins, logs} = live()
+      # the file may have run in another shard of the push run than the red one
+      logs = Map.merge(logs, %{11 => green_log([@other]), 12 => green_log([@cal, @cat])})
+      {out, 0} = twin(t, jobs, twins, logs)
       assert out =~ "twin: sha #{@sha} red in run 200"
       assert out =~ "push run 100"
     end
 
-    test "T2 a failed job without a twin (extended-only, red or missing twin): marker", %{
+    test "T2 green same-named jobs that did NOT select the red test: marker (the live case)", %{
       tmp_dir: t
     } do
-      only_extended = @jobs ++ ["Extended only job"]
-      twins = Enum.map(@jobs, &pjob(100, &1, "success"))
-      assert {"red\n", 1} = twin(t, only_extended, twins)
+      {jobs, twins, logs} = live()
+      not_selected = Map.merge(logs, %{11 => green_log([@other]), 12 => green_log([@other])})
+      assert {"red\n", 1} = twin(t, jobs, twins, not_selected)
 
-      red_twin = [
-        pjob(100, "Backend shard 8/8", "failure"),
-        pjob(100, "Backend gate (mix letflow.check)", "success")
-      ]
+      # one of the two ran, the other did not
+      half = Map.merge(logs, %{11 => green_log([@cal]), 12 => green_log([@other])})
+      assert {"red\n", 1} = twin(t, jobs, twins, half)
 
-      assert {"red\n", 1} = twin(t, @jobs, red_twin)
-      assert {"red\n", 1} = twin(t, @jobs, [])
+      # a manifest or plan line that names the file is no proof that it ran
+      named = stamp(["test_parallel: unlisted file #{@cal} -> partition 4"])
+      logs = Map.merge(logs, %{11 => named, 12 => green_log([@cat])})
+      assert {"red\n", 1} = twin(t, jobs, twins, logs)
     end
 
-    test "T3 a push run is the only twin source; a red push run never reaches the check", %{
-      tmp_dir: t
-    } do
-      # green jobs of a dispatched/PR run are no twin; an empty failed list is no proof
-      twins = Enum.map(@jobs, &pjob(100, &1, "success", "workflow_dispatch"))
-      assert {"red\n", 1} = twin(t, @jobs, twins)
-      assert {"red\n", 1} = twin(t, [], [pjob(100, "x", "success")])
-      ci = File.read!(@ci_yml)
+    test "T3 only a successful PUSH job proves anything", %{tmp_dir: t} do
+      {jobs, _, logs} = live()
+      logs = Map.merge(logs, %{11 => green_log([@cal, @cat])})
 
-      # the twin check sits only in the schedule|workflow_dispatch failure branch, after the lookup
+      for twins <- [
+            [pjob(11, 100, "Backend shard 1/8", "failure")],
+            [pjob(11, 100, "Backend shard 1/8", "success", "workflow_dispatch")],
+            []
+          ] do
+        assert {"red\n", 1} = twin(t, jobs, twins, logs)
+      end
+    end
+
+    test "T4 unreadable failed tests or ran tests fail closed", %{tmp_dir: t} do
+      {jobs, twins, logs} = live()
+      ok = Map.merge(logs, %{11 => green_log([@cal]), 12 => green_log([@cat])})
+      assert {_, 0} = twin(t, jobs, twins, ok)
+
+      broken = [
+        # the red job's log could not be fetched, or names no failed test
+        Map.delete(ok, 1),
+        Map.put(ok, 1, stamp(["** (CompileError) boom"])),
+        # a partition did not report; a failure without a heading; a setup_all failure
+        Map.put(ok, 1, red_log([@cal], reported: "3/4")),
+        Map.put(ok, 1, red_log([@cal], failures: 2)),
+        Map.put(
+          ok,
+          1,
+          red_log([@cal]) <>
+            stamp(["  2) Letflow.XTest: failure on setup_all callback, all tests invalidated"])
+        ),
+        # the twin's log could not be fetched or lists no ran file
+        Map.drop(ok, [11, 12]),
+        Map.merge(ok, %{11 => stamp(["ok"]), 12 => stamp(["ok"])}),
+        # the gate failed for another leg, or its log is unreadable
+        Map.put(ok, 3, gate_log("uat_tooling")),
+        Map.delete(ok, 3)
+      ]
+
+      for logs <- broken, do: assert({"red\n", 1} = twin(t, jobs, twins, logs))
+
+      # a failed job with no tests to read, a cancelled job, or the gate alone
+      for extra <- [rjob(6, "Frontend gate (npm run check)"), rjob(6, "x", "cancelled")] do
+        assert {"red\n", 1} =
+                 twin(t, jobs ++ [extra], twins, Map.put(ok, 6, stamp(["npm ERR!"])))
+      end
+
+      assert {"red\n", 1} = twin(t, [rjob(3, @gate)], twins, ok)
+
+      {out, 1} =
+        py(["twin-check", "--sha", @sha, "--run-id", "1", "--jobs-file", "/nonexistent/x"])
+
+      assert out =~ "red"
+    end
+
+    test "T5 marker set, a push twin that ran the test appears later: cleared", %{tmp_dir: t} do
+      {jobs, twins, logs} = live()
+      logs = Map.merge(logs, %{11 => green_log([@cal]), 12 => green_log([@cat])})
+      {out, 0} = twin(t, jobs, twins, logs, ["--clear"])
+      assert out =~ "cleared: sha #{@sha} red in run 200"
+      assert out =~ "green in push run 100"
+    end
+
+    test "T6 ci.yml feeds both paths with the job logs, before the tag is set" do
+      ci = File.read!(@ci_yml)
       {a, _} = :binary.match(ci, "ci_fix_proof.py twin-check --sha")
       {b, _} = :binary.match(ci, ~s(bash scripts/ci_mark_main_red.sh "$sha"))
       assert a < b
-    end
-
-    test "T4 marker set, a green twin appears later: cleared, the line names both run ids", %{
-      tmp_dir: t
-    } do
-      twins = Enum.map(@jobs, &pjob(101, &1, "success"))
-      {out, 0} = twin(t, @jobs, twins, ["--clear"])
-      assert out =~ "cleared: sha #{@sha} red in run 200"
-      assert out =~ "green in push run 101"
-      ci = File.read!(@ci_yml)
       assert ci =~ "twin-check --clear"
-    end
-
-    test "T5 unreadable input fails closed", %{tmp_dir: t} do
-      {out, 1} =
-        py(["twin-check", "--sha", @sha, "--run-id", "1", "--failed-file", "/nonexistent/x"])
-
-      assert out =~ "red"
-      _ = t
+      assert length(String.split(ci, ~s(--logs-dir "$tmp/logs"))) == 3
+      assert ci =~ "actions/jobs/$1/logs"
+      # the list of ran files must not be cut below the size of a partition
+      assert ci =~ "--slowest-modules 1000"
     end
   end
 end
