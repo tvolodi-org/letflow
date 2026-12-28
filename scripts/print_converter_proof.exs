@@ -174,7 +174,8 @@ report =
 
           case PdfConverter.convert_filled(form, template, data.(lang), lang,
                  fill: opts,
-                 config: config
+                 config: config,
+                 tenant: "proof"
                ) do
             {:ok, %{pdf: pdf}} ->
               path = Path.join(out, "#{name}.pdf")
