@@ -10,7 +10,7 @@ import type { AccessState } from '@/auth/access/types'
 import OfficialFormTemplatesPage, {
   type OfficialFormTemplatesPageProps,
 } from '@/pages/admin/official-forms/OfficialFormTemplatesPage'
-import type { OfficialFormTemplateMeta, TemplateRefusal } from '@/api/officialFormTemplates'
+import type { OfficialFormTemplateMeta, TemplateConstant, TemplateRefusal } from '@/api/officialFormTemplates'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
@@ -173,7 +173,32 @@ const REFUSALS: TemplateRefusal[] = [
   { code: 'future_rule', rule: 'D9', place: null, name: null, category: null },
 ]
 
+// T-5365: the company's constants. 40 rows: two that replace a system value, the rest plain.
+const constant = (n: number, over: Partial<TemplateConstant>): TemplateConstant => ({
+  id: ID(n),
+  name: `company_note_${n}`,
+  value: `Value ${n}`,
+  value_kk: null,
+  value_ru: null,
+  replaces_system_value: false,
+  ...over,
+})
+const CONSTANTS: TemplateConstant[] = [
+  constant(1, {
+    name: 'signer_preamble',
+    value: null,
+    value_kk: 'Жарғы негізінде әрекет ететін директор атынан',
+    value_ru: 'в лице директора, действующего на основании устава',
+    replaces_system_value: true,
+  }),
+  constant(2, { name: 'work_schedule', value: '5/2, 09:00-18:00' }),
+  constant(3, { name: 'org_name', value: null, value_kk: 'Үлгі ұйым', value_ru: 'Образец организации', replaces_system_value: true }),
+  ...Array.from({ length: 37 }, (_, i) => constant(i + 4, {})),
+]
+
 interface Spec {
+  constants?: TemplateConstant[]
+  constantsGroup?: boolean
   rows?: OfficialFormTemplateMeta[]
   get?: { status: number; body?: unknown } | 'pending'
   post?: { status: number; body: unknown }
@@ -185,7 +210,17 @@ function routesOf(spec: Spec): FixtureRoute[] {
   const base = '/api/v1/documents/official-form-templates'
   // A 201 answer adds its row to the list the next GET returns (the screen refetches after an upload).
   const added: OfficialFormTemplateMeta[] = []
+  const constantsBase = '/api/v1/documents/official-form-constants'
   return [
+    {
+      match: (path, method) => path === constantsBase && method === 'GET',
+      reply: () => ({ status: 200, body: { constants: spec.constants ?? CONSTANTS } }),
+    },
+    {
+      // The only write a shot makes: the refusal of an empty name.
+      match: (path, method) => path === constantsBase && method === 'POST',
+      reply: () => ({ status: 422, body: { status: 422, detail: 'constant refused', errors: [{ field: 'name', code: 'invalid_name' }] } }),
+    },
     {
       match: (path, method) => path === base && method === 'GET',
       pending: spec.get === 'pending',
@@ -201,6 +236,9 @@ function routesOf(spec: Spec): FixtureRoute[] {
         body: {
           form: 'z1',
           groups: [
+            ...(spec.constantsGroup
+              ? [{ group: 'constants', table: null, entries: [{ name: 'signer_preamble', placeholder: '{{signer_preamble}}', localized: ['{{signer_preamble.kk}}', '{{signer_preamble.ru}}'], caption: { ru: 'в лице директора', kk: 'директор атынан', en: 'represented by the director' } }] }]
+              : []),
             { group: 'company', table: null, entries: [{ name: 'org_name', placeholder: '{{org_name}}', localized: ['{{org_name.kk}}', '{{org_name.ru}}'], caption: { ru: 'Организация', kk: 'Ұйым' } }] },
             { group: 'employee', table: null, entries: [{ name: 'employee_bank_bik', placeholder: '{{employee_bank_bik}}', localized: ['{{employee_bank_bik.kk}}', '{{employee_bank_bik.ru}}'], caption: { ru: 'БИК банка работника', kk: 'Қызметкер банкінің БСК', en: 'Employee bank BIC' } }] },
             { group: 'document', table: null, entries: [{ name: 'doc_number', placeholder: '{{doc_number}}', localized: ['{{doc_number.kk}}', '{{doc_number.ru}}'], caption: { ru: 'Номер', kk: 'Нөмір' } }] },
@@ -274,6 +312,14 @@ const refused = (body: unknown) => ({ status: 422, body })
 const REFUSED = { status: 422, detail: 'template refused', refusals: REFUSALS }
 
 export const officialFormTemplatesScreens: HarnessScreen[] = [
+  // T-5365: the Constants tab with 40 rows, with none, a row open, a refused save and the delete question;
+  // and the Constants group of the fields list of a form.
+  mkScreen('official-forms-constants', { props: { initialTab: 'constants' } }),
+  mkScreen('official-forms-constants-empty', { constants: [], props: { initialTab: 'constants' } }),
+  mkScreen('official-forms-constants-edit', { props: { initialTab: 'constants', initialConstant: ID(1) } }),
+  mkScreen('official-forms-constants-refused', { props: { initialTab: 'constants', initialConstant: 'new', submitConstantOnMount: true } }),
+  mkScreen('official-forms-constants-delete', { props: { initialTab: 'constants', initialConstant: ID(2), initialConstantDelete: true } }),
+  mkScreen('official-forms-constants-fields', { constantsGroup: true, props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-first-use', { rows: [], props: { initialSelectedKey: 'da1' } }),
   // T-5164 (REQ-944 part 5): the copy of a form whose standard moved: the panel offers the new
   // standard in one click and says what the print does until the new draft is activated.

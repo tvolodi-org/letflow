@@ -68,7 +68,11 @@ defmodule Letflow.Documents.TemplateConstantsTest do
              TC.create(ctx.schema, %{"name" => "v", "value_kk" => long}, @alice)
 
     assert {:error, {:invalid, "value", :too_long}} =
-             TC.create(ctx.schema, %{"name" => "v", "value" => String.duplicate("a", 9_000)}, @alice)
+             TC.create(
+               ctx.schema,
+               %{"name" => "v", "value" => String.duplicate("a", 9_000)},
+               @alice
+             )
 
     assert {:error, {:invalid, "value_ru", :invalid_value}} =
              TC.create(ctx.schema, %{"name" => "v", "value_ru" => <<255>>}, @alice)

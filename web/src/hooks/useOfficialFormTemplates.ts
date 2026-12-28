@@ -1,6 +1,12 @@
 /** T-1983 — query hooks of the Official forms screen. Mutations refetch the one list on settle (a 409 means stale). */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { officialFormTemplatesApi, type TemplateAction, type TemplateLocale } from '@/api/officialFormTemplates'
+import {
+  officialFormTemplatesApi,
+  templateConstantsApi,
+  type TemplateAction,
+  type TemplateConstantInput,
+  type TemplateLocale,
+} from '@/api/officialFormTemplates'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 
 export function useOfficialFormTemplatesList() {
@@ -47,6 +53,34 @@ export function useCopyOfficialFormDefault() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (v: { form: string; locale: TemplateLocale }) => officialFormTemplatesApi.copyDefault(v.form, v.locale),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.officialFormTemplates.all() }),
+  })
+}
+
+/** T-5365 — the company's constants. A write refetches the list and the field picker (both under `all()`). */
+export function useTemplateConstants() {
+  const keys = useTenantScopedQueryKeys()
+  return useQuery({
+    queryKey: keys.officialFormTemplates.constants(),
+    queryFn: () => templateConstantsApi.list(),
+  })
+}
+
+export function useSaveTemplateConstant() {
+  const keys = useTenantScopedQueryKeys()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { id: string | null; input: TemplateConstantInput }) =>
+      v.id === null ? templateConstantsApi.create(v.input) : templateConstantsApi.update(v.id, v.input),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.officialFormTemplates.all() }),
+  })
+}
+
+export function useDeleteTemplateConstant() {
+  const keys = useTenantScopedQueryKeys()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => templateConstantsApi.remove(id),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.officialFormTemplates.all() }),
   })
 }

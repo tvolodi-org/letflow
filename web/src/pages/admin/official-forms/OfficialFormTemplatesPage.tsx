@@ -22,6 +22,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { ListDetail, useListSelection } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { Tabs } from '@/components/ui/Tabs'
 import { StatusPill } from '@/components/ui/StatusPill'
 import {
   useOfficialFormTemplateTransition,
@@ -36,6 +37,7 @@ import type { UiLocale } from '@/i18n/uiLocaleStore'
 import { OfficialFormDetail, type CopyNewStandardResult, type CopyResult, type UploadResult } from './OfficialFormDetail'
 import { OfficialFormsIntlProvider } from './OfficialFormsIntlProvider'
 import { ReasonDialog } from './ReasonDialog'
+import { TemplateConstantsTab } from './TemplateConstantsTab'
 import {
   OFFICIAL_TEMPLATE_FORMS,
   conflictKey,
@@ -51,6 +53,14 @@ import {
 
 export interface OfficialFormTemplatesPageProps {
   locale?: UiLocale
+  /** Harness only. */
+  initialTab?: 'forms' | 'constants'
+  /** Harness only: the constant open in the panel, or 'new'. */
+  initialConstant?: string
+  /** Harness only. */
+  initialConstantDelete?: boolean
+  /** Harness only: submit the open constant form once. */
+  submitConstantOnMount?: boolean
   /** Harness only. */
   initialSelectedKey?: string
   /** Harness only. */
@@ -102,6 +112,7 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
       : null,
   )
   const [busy, setBusy] = useState(false)
+  const [tab, setTab] = useState<string>(props.initialTab ?? 'forms')
   const flying = useRef(false)
 
   const rows = useMemo(() => list.data?.templates ?? [], [list.data])
@@ -294,48 +305,70 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
   return (
     <>
       <PageHeader eyebrow={t('officialForms.eyebrow')} title={t('officialForms.title')} lede={t('officialForms.lede')} />
-      <Banner tone="info">
-        <span data-testid="official-forms-notice">
-          {selected && !usesCompanyTemplate(selected.id)
-            ? t('officialForms.notice.platformRenderedShort')
-            : t('officialForms.notice.printsPending')}
-        </span>
-      </Banner>
-      <QueryStateBoundary
-        state={list.isError ? classifyError(list.error) : 'success'}
-        onRetry={() => void list.refetch()}
-      >
-        <ListDetail
-          screen="admin.official-forms"
-          listLabel={t('officialForms.list.label')}
-          listDefault={45}
-          defaultSelectId={OFFICIAL_TEMPLATE_FORMS[0].id}
-          onDefaultSelect={sel.select}
-          detailOpen={selected !== null}
-          onClose={sel.close}
-          escapeCloses={dialog === null}
-          list={
-            <DataTable
-              density="compact"
-              columns={columns}
-              data={[...OFFICIAL_TEMPLATE_FORMS]}
-              isLoading={list.isLoading}
-              getRowId={(f) => f.id}
-              rowProps={(f) => ({ 'data-testid': `official-form-row-${f.id}` })}
-              selectedId={sel.selectedId}
-              onRowClick={(f) => sel.select(f.id)}
-              emptyMessage={t('officialForms.pick')}
-              labels={{ loading: t('officialForms.loading'), retry: t('officialForms.retry') }}
-            />
-          }
-          detail={detail}
-          empty={
-            <div className="lf-card__body">
-              <EmptyState title={t('officialForms.pick')} data-testid="official-forms-pick" />
-            </div>
-          }
-        />
-      </QueryStateBoundary>
+      <Tabs
+        idPrefix="official-forms"
+        aria-label={t('officialForms.tabs.label')}
+        items={[
+          { id: 'forms', label: t('officialForms.tabs.forms') },
+          { id: 'constants', label: t('officialForms.tabs.constants') },
+        ]}
+        selected={tab}
+        onChange={setTab}
+      />
+      {tab === 'constants' ? (
+        <div role="tabpanel" id="official-forms-panel-constants" aria-labelledby="official-forms-tab-constants">
+          <TemplateConstantsTab
+            initialConstant={props.initialConstant}
+            initialDelete={props.initialConstantDelete}
+            submitOnMount={props.submitConstantOnMount}
+          />
+        </div>
+      ) : (
+        <div role="tabpanel" id="official-forms-panel-forms" aria-labelledby="official-forms-tab-forms">
+        <Banner tone="info">
+          <span data-testid="official-forms-notice">
+            {selected && !usesCompanyTemplate(selected.id)
+              ? t('officialForms.notice.platformRenderedShort')
+              : t('officialForms.notice.printsPending')}
+          </span>
+        </Banner>
+        <QueryStateBoundary
+          state={list.isError ? classifyError(list.error) : 'success'}
+          onRetry={() => void list.refetch()}
+        >
+          <ListDetail
+            screen="admin.official-forms"
+            listLabel={t('officialForms.list.label')}
+            listDefault={45}
+            defaultSelectId={OFFICIAL_TEMPLATE_FORMS[0].id}
+            onDefaultSelect={sel.select}
+            detailOpen={selected !== null}
+            onClose={sel.close}
+            escapeCloses={dialog === null}
+            list={
+              <DataTable
+                density="compact"
+                columns={columns}
+                data={[...OFFICIAL_TEMPLATE_FORMS]}
+                isLoading={list.isLoading}
+                getRowId={(f) => f.id}
+                rowProps={(f) => ({ 'data-testid': `official-form-row-${f.id}` })}
+                selectedId={sel.selectedId}
+                onRowClick={(f) => sel.select(f.id)}
+                emptyMessage={t('officialForms.pick')}
+                labels={{ loading: t('officialForms.loading'), retry: t('officialForms.retry') }}
+              />
+            }
+            detail={detail}
+            empty={
+              <div className="lf-card__body">
+                <EmptyState title={t('officialForms.pick')} data-testid="official-forms-pick" />
+              </div>
+            }
+          />
+        </QueryStateBoundary>
+        </div>
+      )}
       {dialog && dialogRow && (
         <ReasonDialog
           action={dialog.action}

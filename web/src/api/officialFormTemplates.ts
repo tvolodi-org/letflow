@@ -64,7 +64,7 @@ export interface TemplateFieldEntry {
   localized: string[]
 }
 export interface TemplateFieldGroup {
-  group: 'company' | 'employee' | 'document' | 'table' | 'total' | 'signature' | 'legal'
+  group: 'constants' | 'company' | 'employee' | 'document' | 'table' | 'total' | 'signature' | 'legal'
   table: number | null
   entries: TemplateFieldEntry[]
 }
@@ -113,4 +113,35 @@ export function refusalsOf(err: unknown): TemplateRefusal[] | null {
       category: str(o.category),
     }
   })
+}
+
+const CONSTANTS = '/api/v1/documents/official-form-constants'
+
+/** A company constant (T-5365): a name and its value, plain and per language. `null` = not set. */
+export interface TemplateConstant {
+  id: string
+  name: string
+  value: string | null
+  value_kk: string | null
+  value_ru: string | null
+  /** The name is one the system fills too: a set cell wins over the system value. */
+  replaces_system_value: boolean
+}
+
+export type TemplateConstantInput = Pick<TemplateConstant, 'name' | 'value' | 'value_kk' | 'value_ru'>
+
+export const templateConstantsApi = {
+  list: () => client.get<{ constants: TemplateConstant[] }>(CONSTANTS),
+  create: (input: TemplateConstantInput) => client.post<TemplateConstant>(CONSTANTS, input),
+  update: (id: string, input: TemplateConstantInput) =>
+    client.put<TemplateConstant>(`${CONSTANTS}/${encodeURIComponent(id)}`, input),
+  remove: (id: string) => client.delete<void>(`${CONSTANTS}/${encodeURIComponent(id)}`),
+}
+
+/** The field and code of a 422 `constant refused` answer, else null. */
+export function constantRefusalOf(err: unknown): { field: string; code: string } | null {
+  const e = err as { status?: unknown; details?: unknown } | null
+  if (e?.status !== 422 || !Array.isArray(e.details)) return null
+  const first = (e.details as unknown[])[0] as { field?: unknown; code?: unknown } | undefined
+  return typeof first?.field === 'string' && typeof first?.code === 'string' ? { field: first.field, code: first.code } : null
 }
