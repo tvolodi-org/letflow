@@ -101,12 +101,16 @@ function SignOrderPanel({ id }: { id: string }) {
               testId="hr-sign-order-print"
               groups={[{ id: 'filled' }]}
               busy={pdf.busyKey !== null}
+              wordOnly={pdf.wordOnly}
               onPick={(_g, format: PrintFormat, l: PrintLang) =>
                 void pdf.run(
                   `${loaded.id}-${format}-${l}`,
                   () => hrApi.printSignOrder(loaded.id, format, l),
                   `${loaded.id}.${format}`,
                   printErrorId,
+                  format === 'pdf'
+                    ? { fetch: () => hrApi.printSignOrder(loaded.id, 'docx', l), fallbackName: `${loaded.id}.docx` }
+                    : undefined,
                 )
               }
             />

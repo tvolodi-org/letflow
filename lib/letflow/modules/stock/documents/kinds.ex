@@ -51,6 +51,14 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
   the composite `stock_receive_inspect` posts it with its own `receipt` child, after the inspection of
   the goods. The flag is on the receipt, so the decision is made once, at issue, and the document says
   why it is not posted.
+
+  REQ-776 / GH #3997: the write-off carries the commission of the act of write-off (form Z-6):
+  `commission_order_number`, `commission_order_date`, `commission_chair_id` and
+  `commission_member_ids`. The first three are fields of the `stock_writeoff` header; the member
+  list is a body key only (`member_keys/1`): its members are rows of the child type
+  `stock_writeoff_commission_member`, one row per member, scoped by `org_unit_id` like the header.
+  The commission is optional as a whole; when one of the four keys is given, the order number, the
+  order date and the chair are all required.
   """
 
   alias Letflow.Modules.Stock.Documents.OpeningShape
@@ -64,7 +72,21 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
   # and it is dropped from the record.
   @receipt_flags ~w(inspection)
   @issue_keys ~w(org_unit_id location_id responsible_id event_time note reason_text)
-  @write_off_keys @issue_keys ++ ["reason_code"]
+
+  # REQ-776 / GH #3997: the commission of the act of write-off (form Z-6) on the write-off
+  # document: the order of the head that appointed the commission (its number and its date), the
+  # chair and the members (all employees). The commission is optional as a whole; when one of
+  # these keys is given, the order number, the order date and the chair are all required.
+  #
+  # Three of the four keys are fields of the header record. The member list is NOT: its members
+  # are rows of the child type `stock_writeoff_commission_member`, so the list is a body key of
+  # the shape only (like a flag: it is kept in the versioned content of the document and is
+  # dropped from the record).
+  @commission_keys ~w(commission_order_number commission_order_date commission_chair_id commission_member_ids)
+  @commission_header_keys ~w(commission_order_number commission_order_date commission_chair_id)
+  @commission_member_key "commission_member_ids"
+
+  @write_off_keys @issue_keys ++ ["reason_code"] ++ @commission_keys
   @two_side_common ~w(org_unit_id event_time note from_location_id from_responsible_id)
   @transfer_keys @two_side_common ++ ~w(to_org_unit_id to_location_id to_responsible_id)
   @return_keys @two_side_common ++ ~w(from_org_unit_id to_location_id to_responsible_id)
@@ -112,6 +134,7 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
       prefix: "WOF",
       device_id: "stock-writeoff",
       header_keys: @write_off_keys,
+      member_type: "stock_writeoff_commission_member",
       required: ~w(org_unit_id location_id responsible_id event_time reason_code),
       id_keys: ~w(org_unit_id location_id responsible_id),
       two_sided?: false,
@@ -261,6 +284,32 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
     end
   end
 
+  @doc """
+  REQ-776: the keys of the commission of a write-off (the order number, the order date, the chair
+  and the member list). `[]` for every kind but the write-off.
+  """
+  @spec commission_keys(term()) :: [String.t()]
+  def commission_keys("write_off"), do: @commission_keys
+  def commission_keys(_kind), do: []
+
+  @doc """
+  REQ-776: the keys of a kind that are fields of its header record. The member list of the
+  commission is not one of them (its members are rows of a child type), so it is a body key only:
+  `[]` for every kind but the write-off.
+  """
+  @spec commission_header_keys(term()) :: [String.t()]
+  def commission_header_keys("write_off"), do: @commission_header_keys
+  def commission_header_keys(_kind), do: []
+
+  @doc """
+  REQ-776: the keys of a kind that are body keys only: their rows are a child record type, so
+  they are kept in the versioned content of the document and are dropped from the header record.
+  `[]` for every kind but the write-off.
+  """
+  @spec member_keys(term()) :: [String.t()]
+  def member_keys("write_off"), do: [@commission_member_key]
+  def member_keys(_kind), do: []
+
   # The kinds that are created by a route of their own only.
   @own_route_kinds ~w(quick_count inspection)
 
@@ -306,6 +355,15 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
          |> Enum.flat_map(& &1.header_keys)
          |> Enum.uniq()
          |> Map.new(&{&1, String.to_atom(&1)})
+
+  @doc """
+  REQ-776: the atom keys of the commission of a kind, as the view of
+  `Letflow.Modules.Stock.Documents` names them (the view of a write-off without a commission
+  carries none of them). `[]` for every kind but the write-off.
+  """
+  @spec commission_atoms(term()) :: [atom()]
+  def commission_atoms("write_off"), do: Enum.map(@commission_keys, &Map.fetch!(@atoms, &1))
+  def commission_atoms(_kind), do: []
 
   @doc """
   The view (atom-key) map of a header field map `fv` (string keys): the keys of `spec.header_keys`

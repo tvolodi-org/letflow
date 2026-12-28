@@ -52,6 +52,18 @@ defmodule Letflow.Modules.Stock do
   types through the additive seed repair on upgrade and boot. No route, permission or
   migration. Assumptions, owner may change at GATE B: the prefixes, the reason list, no counterparty.
 
+  ## The commission of a write-off (REQ-776 / GH #3997; version 0.33.0)
+
+  The act of write-off (form Z-6, annex 30) is signed by a commission appointed by an order of the
+  head, so the write-off document carries that commission: the header gains the three optional
+  fields `commission_order_number`, `commission_order_date` and `commission_chair_id`, and one more
+  managed type, `stock_writeoff_commission_member` (one row per member, scoped by `org_unit_id` like
+  the header), holds the members. The commission is optional as a whole; when one of its keys is
+  given, the order number, the order date and the chair are all required. At issue the chair and
+  the members must be active employees (`employee_not_active` with the key). No route, permission or
+  migration. Assumption, owner may change at GATE B: the order number is free text of 1..100
+  characters and the order date is a real date.
+
   ## Negative balances (REQ-836 / GH #4545, decision 0090; version 0.19.0)
 
   The `stock` ledger registration declares `negative_balance: :tenant_setting`: every posting and
@@ -175,7 +187,8 @@ defmodule Letflow.Modules.Stock do
 
   `GET /documents/:id/print?form=z6&format=pdf|docx&lang=ru|kk` prints the issued or posted write-off on Z-6 / Қ-6
   (annex 30), the act of writing off stock. The mapper `FormZ6` and layout `priv/print_forms/z6.json` follow Z-1;
-  the commission block, approver, price and sum and the "in words" lines print blank (REQ-776 is not built; mapping
+  the commission block, approver, price and sum and the "in words" lines print blank (the commission is stored on
+  the write-off document since REQ-776, but the print does not show it yet; mapping
   doc section 7.2). The web offers the menu on write-offs in issued, posted and reversed state.
 
   ## Document print (REQ-737 / GH #3860; version 0.13.0)
@@ -476,7 +489,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.32.0",
+    version: "0.33.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
@@ -526,6 +539,7 @@ defmodule Letflow.Modules.Stock do
       "stock_issue_line",
       "stock_writeoff",
       "stock_writeoff_line",
+      "stock_writeoff_commission_member",
       "stock_transfer",
       "stock_transfer_line",
       "stock_handover",
@@ -556,6 +570,7 @@ defmodule Letflow.Modules.Stock do
       "stock_issue_line" => {:column, "org_unit_id"},
       "stock_writeoff" => {:column, "org_unit_id"},
       "stock_writeoff_line" => {:column, "org_unit_id"},
+      "stock_writeoff_commission_member" => {:column, "org_unit_id"},
       "stock_transfer" => {:column, "org_unit_id"},
       "stock_transfer_line" => {:column, "org_unit_id"},
       "stock_handover" => {:column, "org_unit_id"},

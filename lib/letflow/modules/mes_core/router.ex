@@ -51,7 +51,7 @@ defmodule Letflow.Modules.MesCore.Router do
 
   Batch report print (M8b2): `lang` default `ru`, `format` default `pdf`; no body, no Idempotency-Key, no write;
   the tenant comes from the token only. An unknown, malformed or foreign batch is the uniform 404. 422:
-  `invalid_lang`, `invalid_format`, `print_unsupported_character`. The two headers of REQ-943
+  `invalid_lang`, `invalid_format`, `print_unsupported_character`, `pdf_own_template`. The two headers of REQ-943
   (`x-letflow-template-layout`, `x-letflow-own-template`; `FormPrint.build_marked/5`, as the stock prints): a docx
   print of a company copy that no longer passes the check answers 200 with the standard layout (`standard-fallback`,
   `outdated`; REQ-943 supersedes the 422 `form_template_outdated` of REQ-934); a copy that cannot be checked is a 500.
@@ -394,6 +394,9 @@ defmodule Letflow.Modules.MesCore.Router do
 
         {:error, :lang_not_supported} ->
           RouterKit.unprocessable(conn, "invalid_lang", %{})
+
+        {:error, :pdf_own_template} ->
+          RouterKit.unprocessable(conn, "pdf_own_template", %{})
 
         {:error, _} ->
           Response.internal_error(conn)
