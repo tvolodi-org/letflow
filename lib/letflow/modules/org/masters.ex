@@ -49,6 +49,13 @@ defmodule Letflow.Modules.Org.Masters do
   # times as much comes before any per-character work (SF-01).
   @requisite_chars %{
     "legal_address" => 1000,
+    "name_kk" => 500,
+    "name_ru" => 500,
+    "country" => 64,
+    "post_code" => 20,
+    "legal_address_kk" => 1000,
+    "legal_address_ru" => 1000,
+    "bank_bik" => 11,
     "bank_name" => 200,
     "bank_account" => 64,
     "contact_email" => 254
@@ -65,7 +72,8 @@ defmodule Letflow.Modules.Org.Masters do
 
   @doc """
   Creates a legal company. `attrs` (string keys): `code`, `name`, `bin` required;
-  `external_ref_system`, `external_ref_id` and the requisites `legal_address`, `bank_name`,
+  `external_ref_system`, `external_ref_id` and the requisites `name_kk`, `name_ru`, `country`,
+  `post_code`, `legal_address`, `legal_address_kk`, `legal_address_ru`, `bank_name`, `bank_bik`,
   `bank_account`, `contact_email` optional (nil and an empty text are dropped). Refusals, in order:
   `{:field_not_allowed, key}`, `{:field_invalid, key}` (code, name, bin format, ext texts),
   `:bin_taken`, then the `Records` errors (`{:record_payload_invalid, violations}` for a duplicate

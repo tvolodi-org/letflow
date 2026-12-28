@@ -131,6 +131,13 @@ contract offers `material_liability` (`.kk` / `.ru`): the owner's sentence with 
 contract was posted with the position marked materially liable. The mark is copied onto the contract register row when
 the contract is posted and is not rewritten by a later change of the position.
 
+**Amendment (owner direction of 28 Dec 2026, T-5364, design T-5359 part a).** One name per fact: the offered names are
+`company_*` and `employee_*`; the older names keep filling and are not listed. The list of names belongs to the code that
+supplies the data (`Letflow.Modules.Module.print_names/1` and the company facts), not to the layout file. New names:
+`company_country`, `company_post_code`, `company_bank_bik`, `employee_bank_bik`, `renewal2_start_date`,
+`renewal2_end_date`. The company holds the full name and the legal address in Kazakh and in Russian; `.kk` / `.ru` print
+them, and the single value when empty. No permission changes; the employee values keep the card's readers.
+
 ### D4. Sanitizer: one parse, a re-written package, allow-list only
 
 **Decision.** The upload is parsed once; the sanitizer writes a **new** package from allowed parts only, and those

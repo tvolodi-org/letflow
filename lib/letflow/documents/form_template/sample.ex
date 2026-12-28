@@ -10,7 +10,7 @@ defmodule Letflow.Documents.FormTemplate.Sample do
   def data(form) do
     with {:ok, layout} <- FormPrint.layout(form) do
       {:ok, keys} = Keys.for_form(form)
-      extra = Map.new(keys.extra, &{&1, label(&1)})
+      extra = Map.new(keys.extra ++ keys.older, &{&1, label(&1)})
       {:ok, Enum.reduce(layout["blocks"], extra, &block/2)}
     end
   end

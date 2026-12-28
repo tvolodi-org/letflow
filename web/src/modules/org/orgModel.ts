@@ -234,8 +234,15 @@ export function unitPath(rows: EntityRecord[], id: string): string {
 /** The requisites of a legal company (T-5357), in the order of the form, with the text bound of each input (the
  *  server holds the same number of characters and has the last word). */
 export const LEGAL_REQUISITES = [
+  { key: 'name_kk', maxLength: 500 },
+  { key: 'name_ru', maxLength: 500 },
+  { key: 'country', maxLength: 64 },
+  { key: 'post_code', maxLength: 20 },
   { key: 'legal_address', maxLength: 1000 },
+  { key: 'legal_address_kk', maxLength: 1000 },
+  { key: 'legal_address_ru', maxLength: 1000 },
   { key: 'bank_name', maxLength: 200 },
+  { key: 'bank_bik', maxLength: 11 },
   { key: 'bank_account', maxLength: 64 },
   { key: 'contact_email', maxLength: 254 },
 ] as const

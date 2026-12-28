@@ -361,7 +361,7 @@ export function OfficialFormDetail(props: Props) {
 
         {ownTemplate && (
           <FormSection title={t('officialForms.howto.title')}>
-            <ol data-testid="official-forms-howto">
+            <ol className="lf-of-howto" data-testid="official-forms-howto">
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <li key={n}>{t(`officialForms.howto.${n}`)}</li>
               ))}

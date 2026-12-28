@@ -12,7 +12,9 @@ defmodule Letflow.Modules.Assets.KindChangePostingTest do
   P1 the whole path (two cards, one stock entry, one asset entry, both marks, derived `asset_card_id`,
   balances); P2 the cards; B1 insufficient stock, B2 an unauthorised completer, B3 an inventory number
   taken after issue, B4 a second instance, B5 the second line fails: each leaves NOTHING (both or
-  neither); P3 `posting_check` detects a changed variable; the pair reversal is `kind_change_reversal_test.exs`; T1 and T2 tenancy and authority. Committed tenants, Sandbox `:auto`, `async: false`.
+  neither); P3 `posting_check` detects a changed variable; R3 the reverse route accepts a posted change of kind (the
+  pair reversal itself is `kind_change_reversal_test.exs`); T1 and T2 tenancy and authority.
+  Committed tenants, Sandbox `:auto`, `async: false`.
   """
 
   use Letflow.DataCase, async: false
@@ -342,6 +344,22 @@ defmodule Letflow.Modules.Assets.KindChangePostingTest do
              complete_as(ctx, task, admin(ctx), %{"posting" => Map.put(posting, "lines", lines)})
 
     assert D.get!(ctx, id)["state"] == "issued"
+  end
+
+  test "R3 a posted change of kind is reversible: the reverse route opens one task, posts nothing",
+       ctx do
+    m = ctx.ka
+    receive_stock!(ctx.schema, ctx.tok_a, m, "25")
+    id = issue!(ctx, m)["id"]
+    D.run_task!(ctx, id)
+    before = snapshot(ctx, id)
+
+    conn =
+      D.request(:post, "/documents/#{id}/reverse", ctx.tok_a, %{"reason_code" => "wrong_document"})
+
+    assert status!(conn, 200)["state"] == "posted"
+    assert D.pending_task(ctx, id, "reverse")
+    assert snapshot(ctx, id) == before
   end
 
   test "T1 tenant B sees nothing of tenant A's posted change of kind (INV-1, INV-5)", ctx do

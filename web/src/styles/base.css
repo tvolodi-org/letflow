@@ -758,3 +758,11 @@ samp {
   .lf-usermenu { min-width: 0; width: 100%; }
   .lf-usermenu__item { min-height: 48px; }
 }
+
+/* T-5364: the how-to steps of the official forms are a sequence, so they show their numbers. */
+.lf-of-howto { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); }
+.lf-of-name { align-items: center; }
+.lf-of-name__copy { flex-wrap: nowrap; }
+/* T-5364: every group of the employee card shares one label column, so the values line up. Under 640 px the
+   list is one column (components.css), so the rule stays above that width. */
+@media (min-width: 641px) { .lf-hr-facts .lf-dl { grid-template-columns: 16rem minmax(0, 1fr); } }

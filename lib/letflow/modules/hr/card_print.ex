@@ -127,6 +127,37 @@ defmodule Letflow.Modules.Hr.CardPrint do
   @forms ~w(hr_app_dismissal hr_app_hire hr_app_leave hr_contract hr_notice_dismissal
             hr_pers_sheet hr_tax_ded)
 
+  # The names of the labour contract beyond its layout (T-5364): the offered ones and the older
+  # ones that still fill a company's own template.
+  @contract_document ~w(probation_months probation_months_words term_words renewal_start_date
+                        renewal_end_date renewal2_start_date renewal2_end_date
+                        material_liability)
+  @contract_older ~w(employer employer_position employee_position employer_address employer_bank
+                     employer_email employee_email employee_bank residence_address term_length
+                     renewal_range prolongation_range)
+  # The data names of the card documents that are facts of the employee: the field picker lists
+  # them in the Employee group.
+  @person_names ~w(employee iin id_doc_kind id_doc_number id_doc_issuer id_doc_issue_date
+                   citizenship registration_address)
+
+  @doc """
+  The template names the card documents supply beside their layouts
+  (`Letflow.Modules.Module.print_names/1`); `nil` for a form this module does not print.
+  """
+  @spec print_names(String.t()) :: Letflow.Modules.Module.print_names() | nil
+  def print_names("hr_contract") do
+    %{
+      employee: @person_names ++ PrintValues.employee_names(),
+      document: @contract_document,
+      older: @contract_older
+    }
+  end
+
+  def print_names(form) when form in @forms,
+    do: %{employee: PrintValues.employee_names(), document: [], older: []}
+
+  def print_names(_form), do: nil
+
   # The box of a deduction line: the line is ticked by the employee, so the mark is the form's own
   # furniture and not the data of the card.
   @box_off "☐"
@@ -167,15 +198,28 @@ defmodule Letflow.Modules.Hr.CardPrint do
          {:ok, form, data} <- card_data(form, prefix, card, lang, words) do
       # The facts of the company and of the employee, for every card document: the caller of a
       # card document reads the card (`:HrAccess`).
-      facts =
-        prefix
-        |> company(card)
-        |> CompanyFacts.of()
-        |> Map.merge(PrintValues.employee_facts(card))
+      company_facts = CompanyFacts.of(prefix, company(prefix, card), lang)
+      facts = Map.merge(company_facts, PrintValues.employee_facts(card))
 
-      {:ok, form, Map.merge(data, facts)}
+      {:ok, form, older_localized(Map.merge(data, facts))}
     end
   end
+
+  # The older name of the legal address follows the language of `.kk` / `.ru` like the offered one.
+  defp older_localized(%{"employer_address" => _, "localized" => localized} = data) do
+    localized =
+      Map.new(localized, fn
+        {code, %{"company_legal_address" => address} = values} ->
+          {code, Map.put(values, "employer_address", address)}
+
+        other ->
+          other
+      end)
+
+    %{data | "localized" => localized}
+  end
+
+  defp older_localized(data), do: data
 
   defp card_data(form, prefix, card, lang, words) do
     case form do
@@ -445,10 +489,11 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "residence_address" => text(card["residence_address"]),
       # The requisites of both parties (REQ-960 clause wording): the company record and the card.
       "employer_address" => text(company["legal_address"]),
-      "employer_bank" => requisites(company["bank_account"], company["bank_name"]),
+      "employer_bank" =>
+        requisites([company["bank_account"], company["bank_name"], company["bank_bik"]]),
       "employer_email" => text(company["contact_email"]),
       "employee_email" => text(card["personal_email"]),
-      "employee_bank" => requisites(card["bank_account"], card["bank_name"]),
+      "employee_bank" => requisites([card["bank_account"], card["bank_name"], card["bank_bik"]]),
       # The term and the automatic renewal, derived from the dates of a fixed-term row. The
       # renewal period fills clause 6.3.1 only: the slots of 6.3.2 and 6.3.3 name LATER periods,
       # which no date of the row states, so they stay blank.
@@ -456,6 +501,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "term_words" => term.words,
       "renewal_start_date" => term.renewal_start,
       "renewal_end_date" => term.renewal_end,
+      "renewal2_start_date" => term.renewal2_start,
+      "renewal2_end_date" => term.renewal2_end,
       "renewal_range" => term.range,
       "prolongation_range" => "",
       "employer" => text(signer["name"]),
@@ -472,9 +519,9 @@ defmodule Letflow.Modules.Hr.CardPrint do
     }
   end
 
-  # The account and the bank of one party, what of the two is held.
-  defp requisites(account, bank),
-    do: [text(account), text(bank)] |> Enum.reject(&(&1 == "")) |> Enum.join(", ")
+  # The account, the bank and the BIK of one party, what of the three is held.
+  defp requisites(values),
+    do: values |> Enum.map(&text/1) |> Enum.reject(&(&1 == "")) |> Enum.join(", ")
 
   # The term of a fixed-term row, in the words of the print language. `range` fills the clause
   # 6.3.1 "... на срок с {{renewal_range}}" ("X по Y"; the Kazakh clause takes the two dates with a
@@ -491,6 +538,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
           words: term.words,
           renewal_start: from,
           renewal_end: to,
+          renewal2_start: date_words(term.renewal2_start, lang),
+          renewal2_end: date_words(term.renewal2_end, lang),
           range: from <> join <> to
         }
 
@@ -501,7 +550,16 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   defp contract_term(_terms, _lang), do: no_term()
 
-  defp no_term, do: %{length: "", words: "", renewal_start: "", renewal_end: "", range: ""}
+  defp no_term,
+    do: %{
+      length: "",
+      words: "",
+      renewal_start: "",
+      renewal_end: "",
+      renewal2_start: "",
+      renewal2_end: "",
+      range: ""
+    }
 
   # The number of the clause 6.1, whose unit word is fixed: "жыл" agrees with every number, "год"
   # only with a number that ends in 1 (not 11). Any other term (parts of a year, or 2 years in

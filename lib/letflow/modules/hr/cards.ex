@@ -79,11 +79,16 @@ defmodule Letflow.Modules.Hr.Cards do
 
   @text_keys ~w(surname name patronymic birth_place citizenship id_doc_kind id_doc_number id_doc_issuer
                 iin registration_address residence_address family_data education
-                personal_email bank_name bank_account)
+                personal_email bank_name bank_bik bank_account)
   # The requisites of the employee (T-5357): optional, an empty text stays allowed; the bounds are
   # characters, as the web inputs count them; a byte bound of four times as much comes before any
   # per-character work (SF-01). Read by the readers of the card only.
-  @requisite_chars %{"personal_email" => 254, "bank_name" => 200, "bank_account" => 64}
+  @requisite_chars %{
+    "personal_email" => 254,
+    "bank_name" => 200,
+    "bank_bik" => 11,
+    "bank_account" => 64
+  }
   @date_keys ~w(birth_date id_doc_issue_date)
   @bool_keys ~w(pensioner disability)
   @enum_keys %{

@@ -20,6 +20,7 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { DateField } from '@/components/ui/DateField'
 import { DictionaryPicker } from '@/components/ui/DictionaryPicker'
 import { Field } from '@/components/ui/Field'
+import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { Select } from '@/components/ui/Select'
 import type { HrOrgOption } from '@/hooks/useHrOrgOptions'
 
@@ -48,12 +49,12 @@ export const HR_CARD_FIELDS: HrFieldSpec[] = [
   { key: 'name', kind: 'text', required: true },
   { key: 'patronymic', kind: 'text' },
   { key: 'gender', kind: 'gender', required: true },
-  { key: 'status', kind: 'status', required: true },
   { key: 'birth_date', kind: 'date' },
   { key: 'birth_place', kind: 'text' },
   // The four fields the platform dictionaries serve (T-5085, SR-19): the card stores the CODE of the value
   // and the picker shows its name in the language of the screen.
   { key: 'citizenship', kind: 'dictionary', dictionary: 'countries' },
+  { key: 'status', kind: 'status', required: true },
   { key: 'id_doc_kind', kind: 'dictionary', dictionary: 'legal_document_types' },
   { key: 'id_doc_number', kind: 'text', mono: true },
   { key: 'id_doc_issuer', kind: 'dictionary', dictionary: 'state_organizations' },
@@ -64,12 +65,40 @@ export const HR_CARD_FIELDS: HrFieldSpec[] = [
   // The contract facts of the employee (T-5357): read by the same readers as the address and the IIN.
   { key: 'personal_email', kind: 'text', maxLength: 254 },
   { key: 'bank_name', kind: 'text', maxLength: 200 },
+  { key: 'bank_bik', kind: 'text', mono: true, maxLength: 11 },
   { key: 'bank_account', kind: 'text', mono: true, maxLength: 64 },
   { key: 'family_data', kind: 'text' },
   { key: 'education', kind: 'dictionary', dictionary: 'education_levels' },
   { key: 'pensioner', kind: 'bool' },
   { key: 'disability', kind: 'bool' },
 ]
+
+/** The groups of the card, in view and in edit (design T-5359, screen 1): each inner list is one row. */
+export const HR_CARD_GROUPS: { id: string; rows: string[][] }[] = [
+  {
+    id: 'person',
+    rows: [
+      ['surname', 'name', 'patronymic'],
+      ['gender', 'birth_date', 'birth_place'],
+      ['citizenship'],
+      ['status'],
+    ],
+  },
+  {
+    id: 'identity',
+    rows: [['id_doc_kind', 'id_doc_number'], ['id_doc_issuer', 'id_doc_issue_date'], ['iin']],
+  },
+  { id: 'contacts', rows: [['registration_address'], ['residence_address'], ['personal_email']] },
+  { id: 'bank', rows: [['bank_name', 'bank_bik', 'bank_account']] },
+  { id: 'other', rows: [['family_data'], ['education'], ['pensioner', 'disability']] },
+]
+
+/** The field of the card with this key (every key of the groups is one). */
+export function hrFieldByKey(key: string): HrFieldSpec {
+  const field = HR_CARD_FIELDS.find(f => f.key === key)
+  if (!field) throw new Error(`unknown card field ${key}`)
+  return field
+}
 
 export interface HrEmployeeFormProps {
   values: HrEmployeeValues
@@ -133,6 +162,99 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
     p => p.active && (chosenUnit === '' || p.unitId === undefined || p.unitId === chosenUnit),
   )
 
+  const renderField = (field: HrFieldSpec) => {
+    // The four fields the server insists on carry the marker of a required field (the convention of the task
+    // form, `TaskDetail.tsx`); every other field of the sheet is optional and carries no marker.
+    const label = field.required ? `${t(`hr.card.field.${field.key}`)} *` : t(`hr.card.field.${field.key}`)
+    const error = errorOf(field.key)
+    const value = hrValue(values, field.key)
+
+    if (field.kind === 'bool') {
+      return (
+        <div key={field.key}>
+          <Checkbox
+            name={field.key}
+            label={label}
+            checked={value === true}
+            onChange={checked => onChange(field.key, checked)}
+            disabled={disabled}
+          />
+          {error && <div className="lf-error">{error}</div>}
+        </div>
+      )
+    }
+
+    if (field.kind === 'gender' || field.kind === 'status') {
+      // The empty value of an enum field is shown as empty: a select without a placeholder draws its first
+      // option (the browser shows "Female" while the form holds nothing), so a field that looks filled is
+      // a field the form has not got (gui_review of T-4410).
+      const placeholder = field.kind === 'gender' ? t('hr.card.chooseGender') : t('hr.card.chooseStatus')
+      return (
+        <Select
+          key={field.key}
+          name={`hr-${field.key}`}
+          label={label}
+          error={error}
+          value={String(value)}
+          options={field.kind === 'gender' ? genderOptions : statusOptions}
+          placeholder={placeholder}
+          onChange={v => onChange(field.key, v)}
+          width="m"
+          disabled={disabled}
+        />
+      )
+    }
+
+    if (field.kind === 'date') {
+      return (
+        <DateField
+          key={field.key}
+          label={label}
+          value={String(value)}
+          onChange={v => onChange(field.key, v)}
+          error={error}
+          disabled={disabled}
+        />
+      )
+    }
+
+    if (field.kind === 'dictionary' && field.dictionary) {
+      // The card stores the CODE of the value of the dictionary (the server writes the same text column
+      // as before: no migration, no new route); the picker shows the name of the code in the language of
+      // the screen. An old free-text value that matches no code stays as it is and is marked as
+      // unmatched: nothing is rewritten silently (the officer replaces it with a value of the list).
+      return (
+        <DictionaryPicker
+          key={field.key}
+          dictionary={field.dictionary}
+          label={label}
+          value={typeof value === 'string' ? value : ''}
+          onChange={code => onChange(field.key, code ?? '')}
+          error={error}
+          width="m"
+          disabled={disabled}
+          allowUnmatched
+          data-testid={`hr-dict-${field.key}`}
+        />
+      )
+    }
+
+    return (
+      <Field key={field.key} label={label} error={error} width="m" mono={field.mono}>
+        <input
+          name={field.key}
+          value={String(value)}
+          maxLength={field.maxLength ?? 1000}
+          onChange={e =>
+            onChange(field.key, field.key === 'personal_email' ? e.target.value.trim() : e.target.value)
+          }
+          onBlur={field.key === 'personal_email' ? () => setEmailLeft(true) : undefined}
+          disabled={disabled}
+        />
+      </Field>
+    )
+  }
+
   return (
     <div className="lf-form">
       {withOrg && (
@@ -185,98 +307,13 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
         </>
       )}
 
-      {HR_CARD_FIELDS.map(field => {
-        // The four fields the server insists on carry the marker of a required field (the convention of the task
-        // form, `TaskDetail.tsx`); every other field of the sheet is optional and carries no marker.
-        const label = field.required ? `${t(`hr.card.field.${field.key}`)} *` : t(`hr.card.field.${field.key}`)
-        const error = errorOf(field.key)
-        const value = hrValue(values, field.key)
-
-        if (field.kind === 'bool') {
-          return (
-            <div key={field.key}>
-              <Checkbox
-                name={field.key}
-                label={label}
-                checked={value === true}
-                onChange={checked => onChange(field.key, checked)}
-                disabled={disabled}
-              />
-              {error && <div className="lf-error">{error}</div>}
-            </div>
-          )
-        }
-
-        if (field.kind === 'gender' || field.kind === 'status') {
-          // The empty value of an enum field is shown as empty: a select without a placeholder draws its first
-          // option (the browser shows "Female" while the form holds nothing), so a field that looks filled is
-          // a field the form has not got (gui_review of T-4410).
-          const placeholder = field.kind === 'gender' ? t('hr.card.chooseGender') : t('hr.card.chooseStatus')
-          return (
-            <Select
-              key={field.key}
-              name={`hr-${field.key}`}
-              label={label}
-              error={error}
-              value={String(value)}
-              options={field.kind === 'gender' ? genderOptions : statusOptions}
-              placeholder={placeholder}
-              onChange={v => onChange(field.key, v)}
-              width="m"
-              disabled={disabled}
-            />
-          )
-        }
-
-        if (field.kind === 'date') {
-          return (
-            <DateField
-              key={field.key}
-              label={label}
-              value={String(value)}
-              onChange={v => onChange(field.key, v)}
-              error={error}
-              disabled={disabled}
-            />
-          )
-        }
-
-        if (field.kind === 'dictionary' && field.dictionary) {
-          // The card stores the CODE of the value of the dictionary (the server writes the same text column
-          // as before: no migration, no new route); the picker shows the name of the code in the language of
-          // the screen. An old free-text value that matches no code stays as it is and is marked as
-          // unmatched: nothing is rewritten silently (the officer replaces it with a value of the list).
-          return (
-            <DictionaryPicker
-              key={field.key}
-              dictionary={field.dictionary}
-              label={label}
-              value={typeof value === 'string' ? value : ''}
-              onChange={code => onChange(field.key, code ?? '')}
-              error={error}
-              width="m"
-              disabled={disabled}
-              allowUnmatched
-              data-testid={`hr-dict-${field.key}`}
-            />
-          )
-        }
-
-        return (
-          <Field key={field.key} label={label} error={error} width="m" mono={field.mono}>
-            <input
-              name={field.key}
-              value={String(value)}
-              maxLength={field.maxLength ?? 1000}
-              onChange={e =>
-                onChange(field.key, field.key === 'personal_email' ? e.target.value.trim() : e.target.value)
-              }
-              onBlur={field.key === 'personal_email' ? () => setEmailLeft(true) : undefined}
-              disabled={disabled}
-            />
-          </Field>
-        )
-      })}
+      {HR_CARD_GROUPS.map(group => (
+        <FormSection key={group.id} title={t(`hr.card.group.${group.id}`)}>
+          {group.rows.map(row => (
+            <FormRow key={row.join('-')}>{row.map(key => renderField(hrFieldByKey(key)))}</FormRow>
+          ))}
+        </FormSection>
+      ))}
     </div>
   )
 }

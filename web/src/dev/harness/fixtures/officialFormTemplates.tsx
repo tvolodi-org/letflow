@@ -202,6 +202,7 @@ function routesOf(spec: Spec): FixtureRoute[] {
           form: 'z1',
           groups: [
             { group: 'company', table: null, entries: [{ name: 'org_name', placeholder: '{{org_name}}', localized: ['{{org_name.kk}}', '{{org_name.ru}}'], caption: { ru: 'Организация', kk: 'Ұйым' } }] },
+            { group: 'employee', table: null, entries: [{ name: 'employee_bank_bik', placeholder: '{{employee_bank_bik}}', localized: ['{{employee_bank_bik.kk}}', '{{employee_bank_bik.ru}}'], caption: { ru: 'БИК банка работника', kk: 'Қызметкер банкінің БСК', en: 'Employee bank BIC' } }] },
             { group: 'document', table: null, entries: [{ name: 'doc_number', placeholder: '{{doc_number}}', localized: ['{{doc_number.kk}}', '{{doc_number.ru}}'], caption: { ru: 'Номер', kk: 'Нөмір' } }] },
           ],
         },

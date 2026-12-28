@@ -22,6 +22,8 @@ defmodule Letflow.Documents.FormTemplate.Keys do
             tables: [],
             signatures: [],
             extra: [],
+            employee: [],
+            older: [],
             blocks: [],
             sources: %{},
             logo: "tenant.logo"
@@ -42,7 +44,7 @@ defmodule Letflow.Documents.FormTemplate.Keys do
            }, seen}
         end)
 
-      {:ok, %{keys | extra: Facts.for_layout(keys.data, layout["extra_names"])}}
+      {:ok, struct!(keys, Facts.for_form(form, keys.data))}
     end
   end
 
@@ -53,7 +55,7 @@ defmodule Letflow.Documents.FormTemplate.Keys do
   @doc "Every name the filler has a value for: the form's names, plain and per language."
   @spec known(t()) :: MapSet.t(String.t())
   def known(%__MODULE__{} = keys) do
-    plain = keys.legal ++ keys.data ++ keys.extra
+    plain = keys.legal ++ keys.data ++ keys.extra ++ keys.older
     suffixed = for name <- plain, code <- @suffixes, do: name <> "." <> code
     MapSet.new([keys.logo | plain] ++ suffixed)
   end

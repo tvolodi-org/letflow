@@ -148,7 +148,7 @@ no steps, declares `min_upgradable_from` and `from` lies in `[min_upgradable_fro
 |---|---|---|---|---|
 | `stock` 0.15.0 | `min_upgradable_from: "0.10.0"` | 0.10.0 .. 0.15.0 | 0.1.0 .. 0.9.0: no path | stock writes refused (409) until the demo is re-seeded on a rebuilt database |
 | `org` 0.4.0 | `min_upgradable_from: "0.1.0"` | 0.1.0 .. 0.4.0 | none below 0.1.0 | 0.4.0 (T-5357) adds four optional requisite fields to the legal entity; class A, no `min_data_version`. A tenant still on the 0.3.0 definition already sees the four inputs, and a save that carries a requisite is refused until the tenant is upgraded |
-| `org` 0.5.0 | `min_upgradable_from: "0.1.0"` | 0.1.0 .. 0.5.0 | none below 0.1.0 | 0.5.0 (T-5367) adds three optional fields to the position; class A, no `min_data_version`. A save that carries one of them is refused until the tenant is upgraded. `hr` 0.16.0 (the contract register row carries the mark) has `min_data_version`, so an un-upgraded tenant's HR routes answer 503 |
+| `org` 0.6.0 | `min_upgradable_from: "0.1.0"` | 0.1.0 .. 0.6.0 | none below 0.1.0 | 0.6.0 (T-5364) adds seven optional fields to the legal entity (full name and legal address in kk and ru, country, post code, bank BIK); class A, no `min_data_version`. A save that carries a new field is refused until the tenant is upgraded. 0.5.0 (T-5367) adds three optional fields to the position; class A, no `min_data_version`. A save that carries one of them is refused until the tenant is upgraded. `hr` 0.16.0 (the contract register row carries the mark) has `min_data_version`, so an un-upgraded tenant's HR routes answer 503 |
 | `locations` 0.5.0 | `min_upgradable_from: "0.1.0"` (T-1860, was 0.4.0 from T-1840) | 0.1.0 .. 0.5.0 | none below 0.1.0 | none |
 | `catalog_items` 0.3.0 | none | 0.3.0 only | 0.1.0, 0.2.0: no path | same |
 | `codes` 0.4.0 | `min_upgradable_from: "0.1.0"` (T-1485) | 0.1.0 .. 0.4.0 | none below 0.1.0 | none: a QA tenant on 0.3.0 (gate-b5) now plans and applies |
@@ -207,6 +207,8 @@ unless a window or step was declared with it. Builds that bumped (commit, date, 
 | org | `12ae85d3d`, `eaa1f1e49`, `acf6be347` | 2026-10-19 .. 2026-11-03 | 0.1.0 > 0.3.0 | employees as records, routes and write permissions |
 | org | T-5357 | 2026-12-27 | 0.3.0 > 0.4.0 | legal address, bank, account and contact e-mail of a company (optional fields) |
 | org | T-5367 | 2026-12-28 | 0.4.0 > 0.5.0 | names of a position in Kazakh and Russian, material liability mark (optional fields) |
+| org | T-5364 | 2026-12-28 | 0.5.0 > 0.6.0 | full name and legal address in kk and ru, country, post code, bank BIK of a company (optional fields); class A |
+| hr | T-5364 | 2026-12-28 | 0.16.0 > 0.17.0 | the employee's bank BIK on the card (optional field); class A, `min_data_version` 0.17.0: hr answers 503 until the tenant is upgraded |
 | catalog_items | `e6650bb86`, `83589a94e`, `e77837a71` | 2026-10-19 .. 2026-11-03 | 0.1.0 > 0.3.0 | routes, item tracking policy (none, lot, serial, expiry) |
 | codes | `d9f967f71`, `94d21b5e4`, `e8df61e8f`, `e38844c84` | 2026-11-02 .. 2026-11-08 | 0.1.0 > 0.4.0 | routes, scan lookup route `POST /resolve`, label route `POST /labels` |
 
