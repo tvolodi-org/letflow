@@ -35,8 +35,10 @@ POST /modules/assets/counts/:id/scan AssetsCountRecord
 POST /modules/assets/counts/:id/sheet-signatures AssetsCountRecord
 POST /modules/assets/counts/:id/surplus-lines AssetsCountRecord
 POST /modules/assets/documents AssetsPost
+POST /modules/assets/documents/:id/cancel AssetsReverse
 POST /modules/assets/documents/:id/check AssetsPost
 POST /modules/assets/documents/:id/issue AssetsPost
+POST /modules/assets/documents/:id/post AssetsPost
 POST /modules/assets/documents/:id/reverse AssetsReverse
 POST /modules/assets/documents/:id/withdraw AssetsWithdraw
 PUT /modules/assets/cards/:id/photos/order AssetsRead
