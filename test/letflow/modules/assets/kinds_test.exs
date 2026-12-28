@@ -61,7 +61,7 @@ defmodule Letflow.Modules.Assets.KindsTest do
   end
 
   # A body refused at save (REQ-777): 422 with the reason and the field, and nothing written.
-  defp refused_at_save!(ctx, body, want, extras \\ %{}) do
+  defp refused_at_save!(ctx, body, want, extras) do
     before = D.written(ctx.schema)
 
     json = D.request(:post, "/documents", ctx.tok_a, body) |> D.status!(422)

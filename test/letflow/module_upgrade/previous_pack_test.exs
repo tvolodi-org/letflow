@@ -369,7 +369,11 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
   @tag timeout: 180_000
   test "DA2 upgrade preserves existing cards and accepts new attributes", ctx do
-    assert ["assets_card"] = downgrade!(ctx.schema, "assets", "0.28.0", "assets_0_28_0.json")
+    # REQ-777: the write-off header of 0.35.0 carries the three commission fields, so its shape
+    # differs from the one of the 0.28.0 pack and the downgrade rolls it back too.
+    assert ["assets_card", "assets_writeoff"] =
+             downgrade!(ctx.schema, "assets", "0.28.0", "assets_0_28_0.json")
+
     actor = Ecto.UUID.generate()
     opts = fn -> %{actor_id: actor, idempotency_key: Ecto.UUID.generate()} end
     cards = Letflow.Modules.Assets.Cards
