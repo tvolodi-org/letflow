@@ -21,7 +21,7 @@ defmodule Letflow.Documents.PdfConverterTest do
         {:received, conn.method, conn.request_path, get_req_header(conn, "content-type"), body}
       )
 
-      answer(conn, mode)
+      answer(put_private(conn, :test, test), mode)
     end
 
     defp answer(conn, :pdf), do: send_resp(conn, 200, "%PDF-1.7 stand-in")
@@ -31,6 +31,15 @@ defmodule Letflow.Documents.PdfConverterTest do
 
     defp answer(conn, :redirect),
       do: conn |> put_resp_header("location", "/elsewhere") |> send_resp(302, "")
+
+    # Says which request it holds and answers when told to.
+    defp answer(%{private: %{test: test}} = conn, :held) do
+      send(test, {:held, self()})
+
+      receive do
+        :release -> send_resp(conn, 200, "%PDF-held")
+      end
+    end
 
     defp answer(conn, :slow) do
       Process.sleep(2_000)
@@ -43,11 +52,13 @@ defmodule Letflow.Documents.PdfConverterTest do
     %{template: template}
   end
 
-  defp serve(mode) do
-    {:ok, server} =
-      start_supervised(
-        {Bandit, plug: {StandIn, {self(), mode}}, ip: {127, 0, 0, 1}, port: 0, startup_log: false}
-      )
+  defp serve(mode), do: serve_as(mode, mode)
+
+  defp serve_as(id, mode) do
+    spec =
+      {Bandit, plug: {StandIn, {self(), mode}}, ip: {127, 0, 0, 1}, port: 0, startup_log: false}
+
+    {:ok, server} = start_supervised(Supervisor.child_spec(spec, id: id))
 
     {:ok, {_, port}} = ThousandIsland.listener_info(server)
     "http://127.0.0.1:#{port}"
@@ -55,8 +66,83 @@ defmodule Letflow.Documents.PdfConverterTest do
 
   defp convert(template, url, config \\ []) do
     PdfConverter.convert_filled("z2", template, %{"number" => "INVENTED-77"}, "ru",
-      config: Keyword.merge([enabled: true, url: url, timeout_ms: 5_000], config)
+      config: Keyword.merge([enabled: true, url: url, timeout_ms: 5_000], config),
+      tenant: unique_tenant()
     )
+  end
+
+  defp unique_tenant, do: "tenant-#{System.unique_integer([:positive])}"
+
+  defp convert_for(tenant, template, url) do
+    PdfConverter.convert_filled("z2", template, %{}, "ru",
+      config: [enabled: true, url: url, timeout_ms: 10_000, max_per_tenant: 1],
+      tenant: tenant
+    )
+  end
+
+  test "a call that names no tenant sends nothing", %{template: template} do
+    url = serve(:pdf)
+
+    for opts <- [[], [tenant: nil], [tenant: ""]] do
+      assert {:error, :tenant_required} =
+               PdfConverter.convert_filled(
+                 "z2",
+                 template,
+                 %{},
+                 "ru",
+                 [config: [enabled: true, url: url]] ++ opts
+               )
+    end
+
+    refute_received {:received, _, _, _, _}
+  end
+
+  test "one tenant cannot run more than its bound; another tenant still can", %{
+    template: template
+  } do
+    url = serve(:held)
+    one = unique_tenant()
+    first = Task.async(fn -> convert_for(one, template, url) end)
+    assert_receive {:held, first_request}, 5_000
+
+    assert {:error, :busy} = convert_for(one, template, url)
+
+    other = Task.async(fn -> convert_for(unique_tenant(), template, url) end)
+    assert_receive {:held, other_request}, 5_000
+
+    send(first_request, :release)
+    send(other_request, :release)
+    assert {:ok, _} = Task.await(first, 15_000)
+    assert {:ok, _} = Task.await(other, 15_000)
+  end
+
+  test "a slot is freed after success, after a failure and when the caller dies", %{
+    template: template
+  } do
+    one = unique_tenant()
+    assert {:error, {:converter_status, 503}} = convert_for(one, template, serve_as(:a, :busy))
+
+    ok = serve_as(:b, :pdf)
+    assert {:ok, _} = convert_for(one, template, ok)
+    assert {:ok, _} = convert_for(one, template, ok)
+
+    held = serve_as(:c, :held)
+    {caller, monitor} = spawn_monitor(fn -> convert_for(one, template, held) end)
+    assert_receive {:held, request}, 5_000
+    Process.exit(caller, :kill)
+    assert_receive {:DOWN, ^monitor, :process, ^caller, :killed}
+    send(request, :release)
+    # :global drops the name of a dead process asynchronously.
+    assert eventually(fn -> match?({:ok, _}, convert_for(one, template, ok)) end)
+  end
+
+  defp eventually(fun, tries \\ 100) do
+    fun.() or
+      (tries > 0 and
+         receive do
+         after
+           20 -> eventually(fun, tries - 1)
+         end)
   end
 
   test "it is off by default and then sends nothing", %{template: template} do
@@ -128,6 +214,10 @@ defmodule Letflow.Documents.PdfConverterTest do
     {:ok, port} = :inet.port(socket)
     :ok = :gen_tcp.close(socket)
     assert {:error, :unavailable} = convert(template, "http://127.0.0.1:#{port}")
+  end
+
+  test "the default address is the one-way relay, not the converter itself" do
+    assert PdfConverter.config()[:url] == "http://converter-relay:3000"
   end
 
   test "an address that is not a plain http(s) base address", %{template: template} do
