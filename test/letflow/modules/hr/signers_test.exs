@@ -569,6 +569,20 @@ defmodule Letflow.Modules.Hr.SignersTest do
     conn = as_officer(ctx, :patch, "/signers/#{id}", change_body(%{"valid_to" => "2026-03-01"}))
     assert conn.status == 200, conn.resp_body
     assert length(audit_lines(ctx)) == 2
+
+    # and in the state closed: an order that is closed is on paper, so it blocks like the state
+    # approved (criterion 3 names the states approved, printed and closed as the ones that block)
+    closed_order = approved_order!(ctx, card, "2026-02-10")
+    state!(ctx, closed_order, "closed")
+
+    conn = as_officer(ctx, :patch, "/signers/#{id}", change_body(%{"valid_to" => "2026-01-15"}))
+    assert conn.status == 422
+    assert reason(conn) == "signer_period_in_use"
+
+    # nothing is written by the refusal: the period keeps its end and no audit line is written
+    listed = json(as_officer(ctx, :get, "/signers"))["items"]
+    assert Enum.find(listed, &(&1["record_id"] == id))["valid_to"] == "2026-03-01"
+    assert length(audit_lines(ctx)) == 2
   end
 
   test "C-5: the name of a period that an order of the company names is not corrected", ctx do

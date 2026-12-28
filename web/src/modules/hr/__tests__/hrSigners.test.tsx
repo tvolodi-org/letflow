@@ -300,6 +300,10 @@ describe('W3 the change of a period (REQ-948)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('hr-signer-row-s-1')).toHaveAttribute('aria-current', 'true'),
     )
+
+    // The change is a write like the add: the officer is told that the period was written (the
+    // design rule 3, the state "success"; the finding of the review gate of 27 Dec).
+    expect(await screen.findByText('Saved. The period before it ends the day before this date.')).toBeInTheDocument()
   })
 
   it('does not send an end that is not a day, and names the reason', async () => {
