@@ -357,8 +357,6 @@ export function OfficialFormDetail(props: Props) {
               )
             })}
           </ul>
-          {ownTemplate && <p className="caption lf-faint">{t('officialForms.current.pdf')}</p>}
-          {ownTemplate && <p className="caption lf-faint">{t('officialForms.current.pdfEdited')}</p>}
         </FormSection>
 
         {ownTemplate && (

@@ -18,9 +18,9 @@ const UI: Record<string, Triple> = {
     'Ресми нысанды өз Word үлгіңізбен ауыстырыңыз: өріс атауларын мәндер тұратын жерге қойыңыз.',
   ],
   'officialForms.notice.printsPending': [
-    'Word prints use the active template of your company. The PDF always keeps the standard layout.',
-    'Печать в Word идёт по активному шаблону вашей организации. PDF всегда остаётся по стандартной форме.',
-    'Word форматындағы баспа ұйымыңыздың белсенді үлгісі бойынша жасалады. PDF әрқашан стандартты түрде қалады.',
+    "A form with your company's own active template prints as Word (.docx) only, in the language of that template. Other forms also print as PDF, in the standard layout.",
+    'Форма, для которой действует шаблон вашей организации, печатается только в Word (.docx) на языке этого шаблона. Остальные формы печатаются и в PDF по стандартной форме.',
+    'Ұйымыңыздың белсенді үлгісі бар нысан сол үлгі тілінде тек Word (.docx) түрінде басылады. Қалған нысандар стандартты түрде PDF болып та басылады.',
   ],
   // The forms the platform prints itself (T-4415, the month sheet): the print reads the KZ default
   // layout and not an own copy of the template, so the screen says that instead of the banner above.
@@ -109,11 +109,6 @@ const UI: Record<string, Triple> = {
     'Чтобы вернуться к стандартной форме, используйте «Вернуть стандартную».',
     'Стандартты нысанға оралу үшін «Стандартқа қайтару» батырмасын пайдаланыңыз.',
   ],
-  'officialForms.current.pdfEdited': [
-    'An edited template prints as Word (.docx); PDF always uses the standard layout.',
-    'Изменённый шаблон печатается в Word (.docx); PDF всегда по стандартной форме.',
-    'Өзгертілген үлгі Word (.docx) түрінде басылады; PDF әрқашан стандартты түрде.',
-  ],
   'officialForms.fields.title': ['Fields you can insert', 'Поля для вставки', 'Енгізуге болатын өрістер'],
   'officialForms.fields.search': ['Search', 'Поиск', 'Іздеу'],
   'officialForms.fields.none': ['No field matches', 'Нет подходящих полей', 'Сәйкес өріс жоқ'],
@@ -152,7 +147,6 @@ const UI: Record<string, Triple> = {
     'Метка в двойных фигурных скобках не является именем поля или разбита форматированием; она напечатается как набрана.',
     'Қос жақшадағы белгі өріс атауы емес немесе пішімдеумен бөлінген; ол терілген күйінде басылады.',
   ],
-  'officialForms.current.pdf': ['PDF: standard layout', 'PDF: стандартная форма', 'PDF: стандартты түр'],
 
   'officialForms.upload.language': ['Language of the template', 'Язык шаблона', 'Үлгі тілі'],
   'officialForms.upload.drop': ['Drop a .docx file here', 'Перетащите файл .docx сюда', '.docx файлын осында тастаңыз'],

@@ -59,7 +59,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "stock"
-    assert m.version == "0.32.0"
+    assert m.version == "0.33.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
     assert m.pack == "modules/stock/pack.json"
 
@@ -70,6 +70,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_issue_line",
              "stock_writeoff",
              "stock_writeoff_line",
+             "stock_writeoff_commission_member",
              "stock_transfer",
              "stock_transfer_line",
              "stock_handover",
@@ -141,6 +142,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_issue_line" => {:column, "org_unit_id"},
              "stock_writeoff" => {:column, "org_unit_id"},
              "stock_writeoff_line" => {:column, "org_unit_id"},
+             "stock_writeoff_commission_member" => {:column, "org_unit_id"},
              "stock_transfer" => {:column, "org_unit_id"},
              "stock_transfer_line" => {:column, "org_unit_id"},
              "stock_handover" => {:column, "org_unit_id"},
@@ -308,6 +310,115 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
 
     hashes = Enum.map(variants, hash)
     assert length(Enum.uniq([hash.(base) | hashes])) == 7
+  end
+
+  test "T-RG-4: the commission of the write-off, in the definitions of the module" do
+    dir = Path.join([File.cwd!(), "priv", "modules", "stock", "entity_definitions"])
+
+    field_names = fn name ->
+      dir
+      |> Path.join(name <> ".json")
+      |> File.read!()
+      |> Jason.decode!()
+      |> Map.fetch!("fields")
+      |> Enum.map(& &1["name"])
+    end
+
+    field_types = fn name ->
+      dir
+      |> Path.join(name <> ".json")
+      |> File.read!()
+      |> Jason.decode!()
+      |> Map.fetch!("fields")
+      |> Map.new(&{&1["name"], {&1["type"], &1["required"] == true}})
+    end
+
+    # REQ-776: the child type of the commission carries exactly three fields.
+    assert field_types.("stock_writeoff_commission_member") == %{
+             "header_id" => {"string", true},
+             "employee_id" => {"string", true},
+             "org_unit_id" => {"string", true}
+           }
+
+    # REQ-776: the header of the write-off gains exactly the three optional fields of the
+    # commission, and keeps the fields it had.
+    assert field_types.("stock_writeoff") == %{
+             "document_id" => {"string", true},
+             "event_time" => {"datetime", true},
+             "org_unit_id" => {"string", true},
+             "location_id" => {"string", true},
+             "responsible_id" => {"string", true},
+             "note" => {"string", false},
+             "reason_code" => {"enum", true},
+             "reason_text" => {"string", false},
+             "commission_order_number" => {"string", false},
+             "commission_order_date" => {"date", false},
+             "commission_chair_id" => {"string", false}
+           }
+
+    # The field set of every other type of the module is unchanged: the exact list of the fields
+    # of every definition of the module, one line per type.
+    actual =
+      dir
+      |> Path.join("*.json")
+      |> Path.wildcard()
+      |> Enum.map(&Path.basename(&1, ".json"))
+      |> Map.new(fn name -> {name, name |> field_names.() |> Enum.join(" ")} end)
+
+    assert %{
+             "count_commission_member" => "count_order_id employee_id org_unit_id",
+             "count_entry" =>
+               "count_order_id entry_no line_no org_unit_id method quantity_before quantity_after entered_by entered_by_employee_id entered_at scan_id code_id scanned_text location_id",
+             "count_freeze_location" => "count_order_id location_id org_unit_id",
+             "count_order" =>
+               "org_unit_id kind planned_start planned_end chair_employee_id note status document_id number issued_at issued_by cancelled_at cancelled_by cut_off_at cutoff_seq sheet_document_id sheet_signed_at differences_document_id differences_number differences_issued_at differences_signed_at posting_document_id posting_number posting_issued_at freeze_locations freeze_state freeze_started_at freeze_until freeze_ended_at freeze_end_reason",
+             "count_order_scope" => "count_order_id location_id org_unit_id",
+             "count_sheet_line" =>
+               "count_order_id line_no kind org_unit_id location_id responsible_employee_id catalog_item_id catalog_lot_id unit_ref book_quantity counted_quantity",
+             "count_signature" =>
+               "count_order_id document_kind document_id version_no employee_id signer_role org_unit_id marked_by marked_at",
+             "stock_conclusion" =>
+               "number conclusion_date name kind tnved_code valid_from valid_to state issued_by note cancelled_at cancel_reason",
+             "stock_conclusion_item" => "conclusion_id catalog_item_id line_no",
+             "stock_handover" =>
+               "document_id event_time org_unit_id from_location_id from_responsible_id to_org_unit_id to_location_id to_responsible_id note",
+             "stock_handover_line" =>
+               "header_id org_unit_id line_no catalog_item_id catalog_uom_id catalog_lot_id quantity",
+             "stock_inspection" =>
+               "document_id org_unit_id receipt_document_id receipt_version_no note",
+             "stock_inspection_line" =>
+               "header_id org_unit_id line_no catalog_item_id catalog_uom_id catalog_lot_id received_quantity damaged_quantity",
+             "stock_issue" =>
+               "document_id event_time org_unit_id location_id responsible_id note reason_text",
+             "stock_issue_line" =>
+               "header_id org_unit_id line_no catalog_item_id catalog_uom_id catalog_lot_id quantity",
+             "stock_opening" =>
+               "document_id org_unit_id note external_ref_system external_ref_id",
+             "stock_opening_line" =>
+               "header_id org_unit_id line_no location_id responsible_id catalog_item_id catalog_uom_id catalog_lot_id quantity received_on unit_price line_value external_ref_system external_ref_id",
+             "stock_posting_mark" =>
+               "document_id document_type version_no mark org_unit_id reason_code",
+             "stock_quick_count" => "document_id org_unit_id reason_code reason_text",
+             "stock_quick_count_line" =>
+               "header_id org_unit_id line_no location_id responsible_id catalog_item_id catalog_uom_id catalog_lot_id counted_quantity book_quantity difference",
+             "stock_receipt" =>
+               "document_id event_time org_unit_id location_id responsible_id counterparty_id note supplier_document_ref received_on",
+             "stock_receipt_line" =>
+               "header_id org_unit_id line_no catalog_item_id catalog_uom_id catalog_lot_id quantity unit_price line_value",
+             "stock_return" =>
+               "document_id event_time org_unit_id from_org_unit_id from_location_id from_responsible_id to_location_id to_responsible_id note",
+             "stock_return_line" =>
+               "header_id org_unit_id line_no catalog_item_id catalog_uom_id catalog_lot_id quantity",
+             "stock_transfer" =>
+               "document_id event_time org_unit_id from_location_id from_responsible_id to_org_unit_id to_location_id to_responsible_id note",
+             "stock_transfer_line" =>
+               "header_id org_unit_id line_no catalog_item_id catalog_uom_id catalog_lot_id quantity",
+             "stock_writeoff" =>
+               "document_id event_time org_unit_id location_id responsible_id note reason_code reason_text commission_order_number commission_order_date commission_chair_id",
+             "stock_writeoff_commission_member" => "header_id employee_id org_unit_id",
+             "stock_writeoff_line" =>
+               "header_id org_unit_id line_no catalog_item_id catalog_uom_id catalog_lot_id quantity"
+           } == actual
   end
 
   test "T-APP-1: the boot registry carries stock with its permissions" do
