@@ -456,7 +456,7 @@ defmodule Letflow.Modules.Assets.Documents do
   defp opening?(_view), do: {:error, {"unknown_kind", %{}}}
 
   # A failed start after the issue committed is not an error: the number is spent (gap-free
-  # numbering) and the document stays issued (no retry route in C10; the runbook says so).
+  # numbering) and the document stays issued (`POST /documents/:id/post` retries the start).
   defp start_posting(prefix, id, actor) do
     with {:ok, view} <- fetch(prefix, id),
          %{} = version <- Posting.issued(prefix, id),

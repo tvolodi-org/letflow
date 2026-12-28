@@ -35,6 +35,8 @@
     {"method": "POST", "path": "/documents/:id/issue", "permission": "AssetsPost"},
     {"method": "POST", "path": "/documents/:id/check", "permission": "AssetsPost"},
     {"method": "POST", "path": "/documents/:id/reverse", "permission": "AssetsReverse"},
+    {"method": "POST", "path": "/documents/:id/post", "permission": "AssetsPost"},
+    {"method": "POST", "path": "/documents/:id/cancel", "permission": "AssetsReverse"},
     {"method": "POST", "path": "/documents/:id/withdraw", "permission": "AssetsWithdraw"},
     {"method": "GET", "path": "/documents", "permission": "AssetsRead"},
     {"method": "GET", "path": "/documents/:id", "permission": "AssetsRead"},
