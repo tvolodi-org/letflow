@@ -39,6 +39,10 @@ defmodule Letflow.Modules.Assets.Documents do
     completes `approve` (G5 part 2).
   * Replace and discard lock the `documents` row (`FOR UPDATE`) first, the lock `Letflow.Documents`
     takes, so concurrent replace, discard and issue serialise; the draft is re-read under the lock.
+  * REQ-777: the commission of a write off (form DA-3) is optional as a whole: the three header
+    values and the rows of the child type `assets_writeoff_commission_member` are written with the
+    document and a replace without the commission keys removes them. A write off without a
+    commission carries no commission key in its view.
   * Issue takes a per-tenant advisory lock (a bound text parameter), runs the checks inside it, makes
     the process definition `assets_commission` active with the request's activator
     (`{:error, :definition_not_active}` otherwise), then calls `Letflow.Documents.issue/2` once, all in
@@ -134,6 +138,7 @@ defmodule Letflow.Modules.Assets.Documents do
         ref_free!(prefix, spec, id, doc)
         write_header!(prefix, spec, :update, locked.header_id, id, doc, actor)
         write_lines!(prefix, spec, locked, doc, actor)
+        write_members!(prefix, spec, locked.header_id, doc, actor)
 
         case Documents.edit_draft(prefix, id, content(doc), actor) do
           {:ok, _version} -> :ok
@@ -310,6 +315,12 @@ defmodule Letflow.Modules.Assets.Documents do
 
           spec = Kinds.get(locked.kind)
           Enum.each(locked.lines, &delete!(prefix, spec.line_type, &1.line_id, actor))
+
+          # REQ-777: the commission member rows of a write off go with the draft.
+          Enum.each(member_rows(prefix, spec, locked.header_id), fn {id, _fv} ->
+            delete!(prefix, spec.member_type, id, actor)
+          end)
+
           delete!(prefix, spec.type_key, locked.header_id, actor)
           :ok
         end)
@@ -527,6 +538,8 @@ defmodule Letflow.Modules.Assets.Documents do
       create_line!(prefix, spec, header_id, doc.header["org_unit_id"], line, actor)
     end
 
+    write_members!(prefix, spec, header_id, doc, actor)
+
     fetch!(prefix, document_id)
   end
 
@@ -628,11 +641,69 @@ defmodule Letflow.Modules.Assets.Documents do
     :ok
   end
 
+  # REQ-777: the rows of the commission of a write off, one per member. They are the child type
+  # `assets_writeoff_commission_member`, scoped by the header's org unit like the header itself.
+  defp member_rows(prefix, spec, header_id) do
+    case Map.get(spec, :member_type) do
+      nil ->
+        []
+
+      type ->
+        query =
+          from(r in Latest,
+            where:
+              r.entity_type == ^type and not r.deleted and
+                fragment("?->>'header_id' = ?", r.field_values, ^header_id),
+            select: {r.record_id, r.field_values}
+          )
+
+        Repo.all(query, prefix: prefix)
+    end
+  end
+
+  # REQ-777: a whole-document replace of the commission: the rows of the old commission go, the
+  # rows of the new one come (a write off without a commission keeps none).
+  defp write_members!(prefix, spec, header_id, doc, actor) do
+    for {id, _fv} <- member_rows(prefix, spec, header_id) do
+      delete!(prefix, spec.member_type, id, actor)
+    end
+
+    unit = doc.header["org_unit_id"]
+
+    for member <- Map.get(doc.header, "commission_member_ids", []) do
+      create_member!(prefix, spec, header_id, unit, member, actor)
+    end
+
+    :ok
+  end
+
+  defp create_member!(prefix, spec, header_id, unit, employee_id, actor) do
+    attrs = %{
+      entity_type: spec.member_type,
+      field_values: %{
+        "header_id" => header_id,
+        "employee_id" => employee_id,
+        "org_unit_id" => unit
+      },
+      actor_id: actor,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (assets module, own-record system path of a managed type)
+    case Records.create_record(attrs, prefix, ManagedTypes.owner_for!(Assets)) do
+      {:ok, %{record: record}} -> record.record_id
+      {:error, reason} -> Repo.rollback(log_internal(reason))
+    end
+  end
+
   defp header_values(doc, document_id) do
     # T-2849: a kind's FLAGS are routing switches of the issue, not fields of the record (the entity
     # definition refuses unknown keys); the issued content keeps them.
     doc.header
     |> Map.drop(Kinds.flags(doc.kind))
+    # REQ-777: the member list of the commission is not a field of the header record either: its
+    # members are the rows of the child type `assets_writeoff_commission_member`.
+    |> Map.drop(Kinds.member_keys(doc.kind))
     |> Map.put("document_id", document_id)
   end
 
@@ -772,6 +843,39 @@ defmodule Letflow.Modules.Assets.Documents do
       header_id: header_id,
       lines: lines(prefix, spec, header_id)
     })
+    |> Map.merge(member_view(prefix, spec, header_id))
+    |> drop_commission(spec, fv)
+  end
+
+  # REQ-777: the member list of the commission is not a field of the header record: it is read
+  # from the rows of the child type, sorted (the order of the ids is not the order of the rows).
+  defp member_view(prefix, spec, header_id) do
+    case Map.get(spec, :member_type) do
+      nil ->
+        %{}
+
+      _type ->
+        ids =
+          prefix
+          |> member_rows(spec, header_id)
+          |> Enum.map(fn {_id, fv} -> fv["employee_id"] end)
+          |> Enum.reject(&is_nil/1)
+          |> Enum.sort()
+
+        %{commission_member_ids: ids}
+    end
+  end
+
+  # REQ-777: a write off without a commission carries NO commission key in its view (not even a
+  # nil one), so a write off saved before the commission existed looks exactly as it did. The
+  # chair decides: when one of the four keys is given, the chair is required (the shape refuses
+  # the rest), so the chair is there exactly when there is a commission.
+  defp drop_commission(view, spec, fv) do
+    if Map.get(spec, :member_type) && is_nil(Map.get(fv, "commission_chair_id")) do
+      Enum.reduce(Kinds.commission_atoms(spec.kind), view, &Map.delete(&2, &1))
+    else
+      view
+    end
   end
 
   defp state(:draft), do: "draft"

@@ -22,6 +22,7 @@ entity_types = ~w(
   assets_handover_line
   assets_writeoff
   assets_writeoff_line
+  assets_writeoff_commission_member
   assets_posting_mark
   assets_kind_change
   assets_kind_change_line
