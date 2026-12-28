@@ -164,3 +164,37 @@ describe('T-5357 the requisites of a legal company', () => {
     await waitFor(() => expect(screen.getByLabelText('Bank account (IBAN)')).toHaveAttribute('aria-invalid', 'true'))
   })
 })
+
+describe('T-5364 the new requisites of a legal company', () => {
+  it('shows the section and sends the new fields; the server may refuse one of them', async () => {
+    fakeServer(clientMock, { org_legal_entity: [ACTIVE] }, () => {
+      throw Object.assign(new Error('refused'), {
+        status: 422,
+        details: { reason: 'field_invalid', field: 'bank_bik' },
+      })
+    })
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByText('Alpha LLP'))
+    expect(screen.getByRole('heading', { name: 'Requisites' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Full name in Kazakh'), { target: { value: 'Alpha ZhShS' } })
+    fireEvent.change(screen.getByLabelText('Full name in Russian'), { target: { value: 'TOO Alpha' } })
+    fireEvent.change(screen.getByLabelText('Post code'), { target: { value: '050000' } })
+    fireEvent.change(screen.getByLabelText('Legal address in Kazakh'), { target: { value: 'Invented 1' } })
+    fireEvent.change(screen.getByLabelText('Legal address in Russian'), { target: { value: 'Invented 2' } })
+    fireEvent.change(screen.getByLabelText('Bank BIC'), { target: { value: 'X' } })
+    fireEvent.click(screen.getByTestId('org-save'))
+    await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
+    expect(Object.keys(writeCalls(clientMock)[0].body).sort()).toEqual([
+      'bank_bik',
+      'bin',
+      'idempotency_key',
+      'legal_address_kk',
+      'legal_address_ru',
+      'name',
+      'name_kk',
+      'name_ru',
+      'post_code',
+    ])
+    await waitFor(() => expect(screen.getByLabelText('Bank BIC')).toHaveAttribute('aria-invalid', 'true'))
+  })
+})

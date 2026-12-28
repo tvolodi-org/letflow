@@ -8,7 +8,7 @@
  *  Invented people only (D-261). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -635,6 +635,19 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     fireEvent.click(screen.getByTestId('hr-employee-card-save'))
     await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(1))
     expect(clientMock.patch.mock.calls[0][1]).toMatchObject({ personal_email: 'person@example.test' })
+  })
+
+  it('T-5364: the card is grouped in view and in edit, and the bank BIC stands next to the bank', async () => {
+    fakeServer({ card: CARD })
+    renderPage('/admin/hr/employees/card-1')
+    const facts = await screen.findByTestId('hr-employee-card-facts')
+    const headings = ['Person', 'Identity document', 'Contacts', 'Bank', 'Other']
+    expect(within(facts).getAllByRole('heading').map(h => h.textContent)).toEqual(headings)
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    for (const name of headings) expect(screen.getByRole('heading', { name })).toBeInTheDocument()
+    const row = screen.getByLabelText('Bank BIC').closest('.lf-form__row') as HTMLElement
+    expect(within(row).getByLabelText('Bank')).toBeInTheDocument()
+    expect(within(row).getByLabelText('Bank account (IBAN)')).toBeInTheDocument()
   })
 
   it('keeps a dismissed card read-only', async () => {

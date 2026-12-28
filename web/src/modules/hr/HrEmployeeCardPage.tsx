@@ -25,6 +25,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { DataTable } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
+import { FormSection } from '@/components/ui/FormSection'
 import { NewMenu } from '@/components/ui/NewMenu'
 import { PrintAction } from '@/components/ui/PrintPreviewDialog'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
@@ -37,7 +38,7 @@ import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDate, formatDateTime } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
-import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
+import HrEmployeeForm, { HR_CARD_FIELDS, HR_CARD_GROUPS, hrFieldByKey, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
 import { HR_ORDER_TONES, hrApi, type HrOrderKind } from './hr.api'
 import {
   hrEmployeesApi,
@@ -54,6 +55,20 @@ import { HrLeaveTab } from './HrLeaveTab'
 import { HrIntlProvider } from './hrMessages'
 import { printErrorId } from './hrPrint'
 import { cardPrintDocuments } from './hrPrintDocuments'
+
+/** One list of facts of the card: label and value, an empty value is a dash. */
+function CardFacts({ rows }: { rows: [string, string, boolean][] }) {
+  return (
+    <dl className="lf-dl">
+      {rows.map(([label, value, mono]) => (
+        <Fragment key={label}>
+          <dt>{label}</dt>
+          <dd className={mono ? 'mono' : undefined}>{value === '' ? '—' : value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  )
+}
 
 /** The raw value of a card field: what the change form fills its fields with. */
 function rawValue(card: HrCard, key: string): string | boolean {
@@ -79,6 +94,7 @@ const CLEARABLE = new Set([
   'residence_address',
   'personal_email',
   'bank_name',
+  'bank_bik',
   'bank_account',
   'family_data',
   'education',
@@ -533,12 +549,22 @@ function HrEmployeeCardInner({
         [t('hr.employees.column.personnelNumber'), current.personnel_number ?? '', true],
         [t('hr.card.field.org_unit_id'), org.units.find(u => u.id === current.org_unit_id)?.label ?? '', false],
         [t('hr.card.field.position_id'), org.positions.find(p => p.id === current.position_id)?.label ?? '', false],
-        ...HR_CARD_FIELDS.map(field => [
-          t(`hr.card.field.${field.key}`),
-          displayValue(field, (current as unknown as Record<string, unknown>)[field.key]),
-          field.mono === true,
-        ] as [string, string, boolean]),
       ]
+    : []
+
+  /** The rows of each group of the card, in the order of the form (design T-5359, screen 1). */
+  const groupRows: { id: string; rows: [string, string, boolean][] }[] = current
+    ? HR_CARD_GROUPS.map(group => ({
+        id: group.id,
+        rows: group.rows.flat().map(key => {
+          const field = hrFieldByKey(key)
+          return [
+            t(`hr.card.field.${field.key}`),
+            displayValue(field, (current as unknown as Record<string, unknown>)[field.key]),
+            field.mono === true,
+          ]
+        }),
+      }))
     : []
 
   const name = current ? [current.surname, current.name, current.patronymic].filter(Boolean).join(' ') : ''
@@ -793,14 +819,14 @@ function HrEmployeeCardInner({
                       </div>
                     </>
                   ) : (
-                    <dl className="lf-dl" data-testid="hr-employee-card-facts">
-                      {rows.map(([label, value, mono]) => (
-                        <Fragment key={label}>
-                          <dt>{label}</dt>
-                          <dd className={mono ? 'mono' : undefined}>{value === '' ? '—' : value}</dd>
-                        </Fragment>
+                    <div className="lf-form" data-testid="hr-employee-card-facts">
+                      <CardFacts rows={rows} />
+                      {groupRows.map(group => (
+                        <FormSection key={group.id} title={t(`hr.card.group.${group.id}`)}>
+                          <CardFacts rows={group.rows} />
+                        </FormSection>
                       ))}
-                    </dl>
+                    </div>
                   )}
                 </div>
               </section>

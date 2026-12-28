@@ -740,3 +740,7 @@ samp {
   .lf-usermenu { min-width: 0; width: 100%; }
   .lf-usermenu__item { min-height: 48px; }
 }
+
+/* T-5364: the how-to steps of the official forms are a sequence, so they show their numbers. */
+.lf-of-howto { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); }
+.lf-of-name { align-items: center; }

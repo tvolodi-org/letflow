@@ -108,7 +108,7 @@ defmodule Letflow.Documents.FormPrintTest do
       {:ok, layout} = FormPrint.layout("hr_contract")
       refute Map.has_key?(layout, "extra_names")
 
-      assert {:error, {:bad_layout, _}} =
+      assert {:error, {:unknown_key, _}} =
                FormPrint.validate_layout(
                  Map.put(layout, "extra_names", ["term_words"]),
                  FormPrint.catalog()

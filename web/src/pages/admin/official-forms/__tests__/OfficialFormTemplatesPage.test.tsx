@@ -461,6 +461,19 @@ describe('W-1 field picker (T-4258)', () => {
   })
 })
 
+describe('T-5364 one line per name', () => {
+  it('a name has its caption and three buttons Copy, kk, ru on one line', async () => {
+    await ready()
+    const picker = await screen.findByTestId('official-forms-fields')
+    const line = (await within(picker).findByText('{{org_name}}')).closest('li') as HTMLElement
+    expect(within(line).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Copy org_name',
+      'kk org_name.kk',
+      'ru org_name.ru',
+    ])
+  })
+})
+
 describe('W-1b copy button name (T-4258)', () => {
   it('each Copy button names its placeholder for a screen reader', async () => {
     await ready()

@@ -125,6 +125,13 @@ In the standard labour contract the first renewal period fills clause 6.3.1 only
 `prolongation_range` slots of 6.3.2 and 6.3.3 name later periods and stay blank) and `term_length` of clause 6.1 is filled
 for a whole number of years, in Russian only when the number agrees with the fixed word of the clause.
 
+**Amendment (owner direction of 28 Dec 2026, T-5364, design T-5359 part a).** One name per fact: the offered names are
+`company_*` and `employee_*`; the older names keep filling and are not listed. The list of names belongs to the code that
+supplies the data (`Letflow.Modules.Module.print_names/1` and the company facts), not to the layout file. New names:
+`company_country`, `company_post_code`, `company_bank_bik`, `employee_bank_bik`, `renewal2_start_date`,
+`renewal2_end_date`. The company holds the full name and the legal address in Kazakh and in Russian; `.kk` / `.ru` print
+them, and the single value when empty. No permission changes; the employee values keep the card's readers.
+
 ### D4. Sanitizer: one parse, a re-written package, allow-list only
 
 **Decision.** The upload is parsed once; the sanitizer writes a **new** package from allowed parts only, and those

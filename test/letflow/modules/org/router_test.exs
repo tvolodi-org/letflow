@@ -145,7 +145,8 @@ defmodule Letflow.Modules.Org.RouterTest do
           do: refute(text =~ value)
     end
 
-    test "T-5364: the names per language, country, post code and BIK are stored and bounded", ctx do
+    test "T-5364: the names per language, country, post code and BIK are stored and bounded",
+         ctx do
       id = le!(ctx)["record_id"]
 
       values = %{

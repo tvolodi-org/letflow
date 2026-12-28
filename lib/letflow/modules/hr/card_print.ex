@@ -489,8 +489,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
         requisites([company["bank_account"], company["bank_name"], company["bank_bik"]]),
       "employer_email" => text(company["contact_email"]),
       "employee_email" => text(card["personal_email"]),
-      "employee_bank" =>
-        requisites([card["bank_account"], card["bank_name"], card["bank_bik"]]),
+      "employee_bank" => requisites([card["bank_account"], card["bank_name"], card["bank_bik"]]),
       # The term and the automatic renewal, derived from the dates of a fixed-term row. The
       # renewal period fills clause 6.3.1 only: the slots of 6.3.2 and 6.3.3 name LATER periods,
       # which no date of the row states, so they stay blank.

@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import type { TemplateFieldEntry } from '@/api/officialFormTemplates'
 import { useOfficialFormFields } from '@/hooks/useOfficialFormTemplates'
 import { useToast } from '@/hooks/useToast'
 import { classifyError } from '@/utils/classifyError'
@@ -16,7 +17,10 @@ export function FieldPicker({ form }: { form: string }) {
   const q = useOfficialFormFields(form)
   const [search, setSearch] = useState('')
   const needle = search.trim().toLowerCase()
-  const captionOf = (c: { ru: string; kk: string } | null) => (c == null ? '' : intl.locale === 'kk' ? c.kk : c.ru)
+  // An English screen shows the English caption when the name has one, else the Russian text of the form.
+  const captionOf = (c: TemplateFieldEntry['caption']) =>
+    c == null ? '' : intl.locale === 'kk' ? c.kk : intl.locale === 'en' && c.en ? c.en : c.ru
+  const isFormText = (c: TemplateFieldEntry['caption']) => intl.locale === 'en' && c != null && !c.en
 
   const copy = async (placeholder: string) => {
     try {
@@ -36,7 +40,7 @@ export function FieldPicker({ form }: { form: string }) {
 
   return (
     <QueryStateBoundary state={q.isError ? classifyError(q.error) : 'success'} onRetry={() => void q.refetch()}>
-      <div data-testid="official-forms-fields" aria-busy={q.isLoading || undefined}>
+      <div className="lf-form" data-testid="official-forms-fields" aria-busy={q.isLoading || undefined}>
         <p className="caption lf-faint">{t('officialForms.fields.hint')}</p>
         <Field label={t('officialForms.fields.search')} width="m">
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -48,26 +52,23 @@ export function FieldPicker({ form }: { form: string }) {
             {g.group === 'table' && <p className="caption lf-faint">{t('officialForms.fields.note.table')}</p>}
             <ul>
               {g.entries.map((e) => (
-                <li key={e.name}>
-                  <span className="mono">{e.placeholder}</span>{' '}
+                <li key={e.name} className="lf-form__row lf-of-name">
+                  <span className="mono">{e.placeholder}</span>
                   {e.caption && (
                     <span className="caption lf-faint">
                       {captionOf(e.caption)}
-                      {intl.locale === 'en' ? ` ${t('officialForms.fields.formText')}` : ''}
+                      {isFormText(e.caption) ? ` ${t('officialForms.fields.formText')}` : ''}
                     </span>
-                  )}{' '}
+                  )}
                   <Button variant="ghost" size="sm" onClick={() => void copy(e.placeholder)} data-testid={`official-forms-field-copy-${e.name}`}>
                     {t('officialForms.fields.copy')}
                     <span className="sr-only"> {e.name}</span>
                   </Button>
                   {e.localized.map((placeholder) => (
-                    <div key={placeholder}>
-                      <span className="mono">{placeholder}</span>{' '}
-                      <Button variant="ghost" size="sm" onClick={() => void copy(placeholder)} data-testid={`official-forms-field-copy-${placeholder.slice(2, -2)}`}>
-                        {t('officialForms.fields.copy')}
-                        <span className="sr-only"> {placeholder.slice(2, -2)}</span>
-                      </Button>
-                    </div>
+                    <Button key={placeholder} variant="ghost" size="sm" title={placeholder} onClick={() => void copy(placeholder)} data-testid={`official-forms-field-copy-${placeholder.slice(2, -2)}`}>
+                      {placeholder.slice(-4, -2)}
+                      <span className="sr-only"> {placeholder.slice(2, -2)}</span>
+                    </Button>
                   ))}
                 </li>
               ))}

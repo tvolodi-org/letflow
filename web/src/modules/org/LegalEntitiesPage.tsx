@@ -15,6 +15,7 @@ import { useAccess } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
+import { DictionaryPicker } from '@/components/ui/DictionaryPicker'
 import { DetailTabs } from '@/components/ui/listDetail'
 import { useRecordPanels } from '@/components/routing/RecordPanelsProvider'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
@@ -61,7 +62,14 @@ function legalValues(record: EntityRecord | null): LegalValues {
     code: of('code'),
     name: of('name'),
     bin: of('bin'),
+    name_kk: of('name_kk'),
+    name_ru: of('name_ru'),
+    country: of('country'),
+    post_code: of('post_code'),
     legal_address: of('legal_address'),
+    legal_address_kk: of('legal_address_kk'),
+    legal_address_ru: of('legal_address_ru'),
+    bank_bik: of('bank_bik'),
     bank_name: of('bank_name'),
     bank_account: of('bank_account'),
     contact_email: of('contact_email'),
@@ -345,20 +353,35 @@ function LegalForm(props: {
             onChange={(v) => setForm({ ...form, bin: v })}
           />
         </FormRow>
+      </FormSection>
+      <FormSection title={t('org.legal.requisites')}>
         {LEGAL_REQUISITES.map(({ key, maxLength }) => (
           <FormRow key={key}>
-            <OrgTextField
-              name={key}
-              label={t(`org.legal.${key}`)}
-              value={form[key]}
-              readOnly={props.readOnly}
-              maxLength={maxLength}
-              mono={key === 'bank_account'}
-              width={key === 'legal_address' ? 'l' : 'm'}
-              error={key === 'contact_email' && props.emailError ? t('org.error.emailFormat') : undefined}
-              invalid={fieldMarked(props.writeError, key)}
-              onChange={(v) => setForm({ ...form, [key]: v })}
-            />
+            {key === 'country' ? (
+              <DictionaryPicker
+                dictionary="countries"
+                label={t('org.legal.country')}
+                value={form.country}
+                onChange={(code) => setForm({ ...form, country: code ?? '' })}
+                disabled={props.readOnly}
+                width="m"
+                allowUnmatched
+                data-testid="org-legal-country"
+              />
+            ) : (
+              <OrgTextField
+                name={key}
+                label={t(`org.legal.${key}`)}
+                value={form[key]}
+                readOnly={props.readOnly}
+                maxLength={maxLength}
+                mono={key === 'bank_account' || key === 'bank_bik'}
+                width={key.startsWith('legal_address') || key.startsWith('name_') ? 'l' : 'm'}
+                error={key === 'contact_email' && props.emailError ? t('org.error.emailFormat') : undefined}
+                invalid={fieldMarked(props.writeError, key)}
+                onChange={(v) => setForm({ ...form, [key]: v })}
+              />
+            )}
           </FormRow>
         ))}
       </FormSection>
