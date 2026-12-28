@@ -759,6 +759,43 @@ samp {
   .lf-usermenu__item { min-height: 48px; }
 }
 
+/* REQ-964: the shared search-and-choose picker (RefPicker). The rules of a NEW component of the web application
+   live here and not in the generated components.css (that file is the released copy of the design system, D-080,
+   and web/tests/unit/designSystemCopy.test.ts holds the two copies byte for byte equal). */
+
+/* The display of the default (rule 17): the translated name first and the code small. The code of the name-first
+   display is the small one (the mono of the captions); the code of the code-first display keeps the size of the
+   system's own lf-ref__code. */
+.lf-ref--name .lf-ref__code { font: var(--type-mono-s); color: var(--ink-muted); }
+
+/* The picker: the field and the clear action stand in one row (the shape of the DictionaryPicker), and the
+   states of the list stand under the control. */
+.lf-refpicker { display: grid; gap: var(--space-2); }
+.lf-refpicker__row { display: flex; align-items: flex-end; gap: var(--space-2); }
+.lf-refpicker__anchor { flex: 0 1 auto; min-width: 0; }
+/* The width of the field is the width the screen asks for: no width means the field fills the row (rule 1). */
+.lf-refpicker--fill .lf-refpicker__anchor { flex: 1 1 auto; }
+.lf-refpicker .lf-control:has(input[data-unmatched='true']) { border-color: var(--warning); }
+.lf-refpicker input[data-unmatched='true'] { font-style: italic; }
+
+/* The states of the list stand under the control: the words and the action of a state (the Retry of the
+   load error, the action that clears the search) are in the ordinary Tab order of the screen. */
+.lf-refpicker__state { display: grid; justify-items: start; gap: var(--space-2); color: var(--ink-muted); font: var(--type-body-s); }
+.lf-refpicker__state--error { color: var(--danger); }
+
+/* The touch target of a row of the list (rule 21): the row token of the product (44 px), and 48 px on a phone
+   (under 640 px). The popup stands in a portal, so the rule names the popup of this picker and not the field. */
+.lf-refpicker__pop .lf-ref-opt { min-height: var(--row-h); }
+@media (max-width: 640px) {
+  .lf-refpicker__pop .lf-ref-opt { min-height: 48px; }
+}
+/* A long name in a narrow popup: the name is cut, the code stays in view and the list never scrolls sideways. */
+.lf-refpicker__pop .lf-ref-pop__list { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
+.lf-refpicker__pop .lf-ref { min-width: 0; }
+.lf-refpicker__pop .lf-ref__title { flex: 0 1 auto; min-width: 0; }
+.lf-refpicker__pop .lf-ref__sep,
+.lf-refpicker__pop .lf-ref__code { flex-shrink: 0; }
+
 /* T-5364: the how-to steps of the official forms are a sequence, so they show their numbers. */
 .lf-of-howto { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); }
 .lf-of-name { align-items: center; }
