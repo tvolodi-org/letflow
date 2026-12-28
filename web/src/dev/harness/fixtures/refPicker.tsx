@@ -60,7 +60,9 @@ function Picker(props: {
 }): React.ReactElement {
   const [value, setValue] = useState<string | null>(props.value ?? null)
   return (
-    <div className="lf-field">
+    // The width of the wrapper is the width of the field: the state of the picker that stands under the
+    // control belongs to the field, not to the whole form.
+    <div className="lf-field" style={{ maxWidth: '280px' }}>
       <RefPicker
         label={props.label}
         value={value}
@@ -88,21 +90,16 @@ export const refPickerScreens: HarnessScreen[] = [
           <div className="lf-form" style={{ display: 'flex', flexDirection: 'column', gap: '4rem' }}>
             <Picker label="Place" value="loc-1" />
             <Picker label="Place, the search matched nothing" initialTerm="nothing matches this" initialOpen />
+            {/* The empty list, closed: the prerequisite state stands under the control, the way the shared
+             *  Select draws it (the copy inside the open list is the one the user reads while the list is
+             *  open; the case RP-5 of the component covers it). */}
             <Picker
-              label="Place, the list is empty, the list open"
+              label="Place, the list is empty"
               options={[]}
-              initialOpen
               emptyState={{ text: 'No place is registered', reason: 'A document needs a place' }}
             />
             <Picker label="Place, the code first" value="loc-3" display="codeName" />
             <Picker label="Place, the list open" value="loc-2" initialOpen />
-            {/* The same empty list, closed: the prerequisite state stands under the control, the way the
-             *  shared Select draws it. */}
-            <Picker
-              label="Place, the list is empty, the state under the control"
-              options={[]}
-              emptyState={{ text: 'No place is registered', reason: 'A document needs a place' }}
-            />
           </div>
         </main>
       </div>

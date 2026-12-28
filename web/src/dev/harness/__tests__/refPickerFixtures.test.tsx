@@ -35,7 +35,7 @@ describe('the harness screens of the picker', () => {
   it('the screen of the states shows the chosen value, the code-first display and the open list', async () => {
     renderHarness('ref-picker-states')
     const inputs = await screen.findAllByTestId('ref-picker-input')
-    expect(inputs).toHaveLength(6)
+    expect(inputs).toHaveLength(5)
     // The chosen value is shown in the display of the kind: the name first, the code small.
     expect(inputs[0]).toHaveValue('Central warehouse – RACK-01')
     // The display codeName shows the code first.
@@ -54,19 +54,11 @@ describe('the harness screens of the picker', () => {
     expect(noMatch).toHaveTextContent('Nothing found')
     expect(screen.getByTestId('ref-picker-clear-search')).toBeInTheDocument()
     // The empty list: the shared empty state of the kind prerequisite, with the words of the screen.
-    const empty = screen.getByTestId('ref-picker-empty')
-    expect(empty).toHaveAttribute('data-kind', 'prerequisite')
-    expect(empty).toHaveTextContent('No place is registered')
-    expect(empty).toHaveTextContent('A document needs a place')
-    // The state stands under the control as well: a screen whose list holds nothing to choose says
-    // so without a click (the open list of the picker above covers its own copy).
-    const under = await screen.findAllByTestId('ref-picker-empty-under-control')
-    expect(under).toHaveLength(2)
-    for (const state of under) {
-      expect(state).toHaveAttribute('data-kind', 'prerequisite')
-      expect(state).toHaveTextContent('No place is registered')
-      expect(state).toHaveTextContent('A document needs a place')
-    }
+    // It stands under the control, the way the shared Select draws it.
+    const under = screen.getByTestId('ref-picker-empty-under-control')
+    expect(under).toHaveAttribute('data-kind', 'prerequisite')
+    expect(under).toHaveTextContent('No place is registered')
+    expect(under).toHaveTextContent('A document needs a place')
   })
 
   it('the screen of the server shows the list the picker loads from the server', async () => {
