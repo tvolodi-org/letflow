@@ -57,17 +57,20 @@ defmodule Letflow.Documents.CompanyFacts do
     }
   end
 
-  @doc "`data` with the facts of the company its `org_bin` names, without overwriting a value."
-  @spec add(String.t(), map()) :: map()
-  def add(prefix, %{"org_bin" => bin} = data)
+  @doc """
+  `data` with the facts of the company its `org_bin` names, without overwriting a value. `lang`
+  is the language of the data, for the name of the country.
+  """
+  @spec add(String.t(), map(), String.t()) :: map()
+  def add(prefix, %{"org_bin" => bin} = data, lang)
       when is_binary(prefix) and is_binary(bin) and bin != "" do
     case by_bin(prefix, bin) do
       nil -> data
-      record -> Map.merge(of(prefix, record), data)
+      record -> Map.merge(of(prefix, record, lang), data)
     end
   end
 
-  def add(_prefix, data), do: data
+  def add(_prefix, data, _lang), do: data
 
   # Only what the record holds in the language: the others keep the single value of the data.
   defp localized(record, countries, code) do

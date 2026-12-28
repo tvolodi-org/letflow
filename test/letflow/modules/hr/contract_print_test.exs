@@ -1538,6 +1538,48 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert [["", ""], ["", ""], ["", ""]] = table_cells(bin)
   end
 
+  # A form whose data code builds no company fact: the plain name takes the language of the print.
+  @tag :tmp_dir
+  test "T-5364: a form of no HR data code prints the country in the language of the print", ctx do
+    %{a: a, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    opts = %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
+
+    {:ok, _} =
+      Org.update_legal_entity(
+        a.schema_name,
+        org.company["record_id"],
+        %{"country" => "KZ"},
+        opts
+      )
+
+    own_template!(
+      ctx,
+      "hr_working_calendar",
+      two_columns([{"{{company_country}}", "{{company_country.kk}}"}]),
+      tmp
+    )
+
+    print = fn lang ->
+      assert {:ok, bin} =
+               Letflow.Documents.OfficialFormTemplates.print_docx(
+                 a.schema_name,
+                 "hr_working_calendar",
+                 %{"org_bin" => org.company["bin"]},
+                 lang,
+                 localize: fn _ -> %{"org_bin" => org.company["bin"]} end
+               )
+
+      [[plain, kazakh]] = table_cells(bin)
+      {plain, kazakh}
+    end
+
+    {russian, _} = print.("ru")
+    {plain, kazakh} = print.("kk")
+    assert plain == kazakh
+    assert kazakh != russian
+  end
+
   @tag :tmp_dir
   test "T-5357: an order print shows the personal facts to the card reader only", ctx do
     %{a: a, o: o, director: director, stranger: stranger, tmp_dir: tmp} = ctx
