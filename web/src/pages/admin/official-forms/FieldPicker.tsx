@@ -60,16 +60,18 @@ export function FieldPicker({ form }: { form: string }) {
                       {isFormText(e.caption) ? ` ${t('officialForms.fields.formText')}` : ''}
                     </span>
                   )}
-                  <Button variant="ghost" size="sm" onClick={() => void copy(e.placeholder)} data-testid={`official-forms-field-copy-${e.name}`}>
-                    {t('officialForms.fields.copy')}
-                    <span className="sr-only"> {e.name}</span>
-                  </Button>
-                  {e.localized.map((placeholder) => (
-                    <Button key={placeholder} variant="ghost" size="sm" title={placeholder} onClick={() => void copy(placeholder)} data-testid={`official-forms-field-copy-${placeholder.slice(2, -2)}`}>
-                      {placeholder.slice(-4, -2)}
-                      <span className="sr-only"> {placeholder.slice(2, -2)}</span>
+                  <span className="lf-btn-row lf-of-name__copy">
+                    <Button variant="ghost" size="sm" onClick={() => void copy(e.placeholder)} data-testid={`official-forms-field-copy-${e.name}`}>
+                      {t('officialForms.fields.copy')}
+                      <span className="sr-only"> {e.name}</span>
                     </Button>
-                  ))}
+                    {e.localized.map((placeholder) => (
+                      <Button key={placeholder} variant="ghost" size="sm" title={placeholder} onClick={() => void copy(placeholder)} data-testid={`official-forms-field-copy-${placeholder.slice(2, -2)}`}>
+                        {placeholder.slice(-4, -2)}
+                        <span className="sr-only"> {placeholder.slice(2, -2)}</span>
+                      </Button>
+                    ))}
+                  </span>
                 </li>
               ))}
             </ul>

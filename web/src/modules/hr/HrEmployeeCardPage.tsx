@@ -779,7 +779,7 @@ function HrEmployeeCardInner({
                 </div>
                 <div className="lf-card__body">
                   {editing ? (
-                    <>
+                    <div className="lf-form">
                       <HrEmployeeForm
                         values={values}
                         onChange={change}
@@ -817,9 +817,9 @@ function HrEmployeeCardInner({
                           {t('hr.employees.card.cancel')}
                         </Button>
                       </div>
-                    </>
+                    </div>
                   ) : (
-                    <div className="lf-form" data-testid="hr-employee-card-facts">
+                    <div className="lf-form lf-hr-facts" data-testid="hr-employee-card-facts">
                       <CardFacts rows={rows} />
                       {groupRows.map(group => (
                         <FormSection key={group.id} title={t(`hr.card.group.${group.id}`)}>

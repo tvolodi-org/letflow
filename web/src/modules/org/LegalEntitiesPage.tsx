@@ -42,6 +42,9 @@ import {
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
 
+/** The fields that exist once per language: each says what prints when it is empty. */
+const LANGUAGE_FIELD = /_(kk|ru)$/
+
 type Cmd =
   | { op: 'create'; body: LegalEntityCreate }
   | { op: 'update'; id: string; body: LegalEntityUpdate }
@@ -377,6 +380,7 @@ function LegalForm(props: {
                 maxLength={maxLength}
                 mono={key === 'bank_account' || key === 'bank_bik'}
                 width={key.startsWith('legal_address') || key.startsWith('name_') ? 'l' : 'm'}
+                hint={LANGUAGE_FIELD.test(key) ? t('org.legal.languageHint') : undefined}
                 error={key === 'contact_email' && props.emailError ? t('org.error.emailFormat') : undefined}
                 invalid={fieldMarked(props.writeError, key)}
                 onChange={(v) => setForm({ ...form, [key]: v })}

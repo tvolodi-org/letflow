@@ -471,6 +471,10 @@ describe('T-5364 one line per name', () => {
       'kk org_name.kk',
       'ru org_name.ru',
     ])
+    // the three buttons are one group, so a narrow screen moves them to the next line together
+    const groups = new Set(within(line).getAllByRole('button').map((b) => b.closest('.lf-of-name__copy')))
+    expect(groups.size).toBe(1)
+    expect(groups.has(null)).toBe(false)
   })
 })
 

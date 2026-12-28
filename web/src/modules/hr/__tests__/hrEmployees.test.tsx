@@ -643,8 +643,13 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     const facts = await screen.findByTestId('hr-employee-card-facts')
     const headings = ['Person', 'Identity document', 'Contacts', 'Bank', 'Other']
     expect(within(facts).getAllByRole('heading').map(h => h.textContent)).toEqual(headings)
+    // one label column for every group of the view (the rule of base.css hangs on this class)
+    expect(facts).toHaveClass('lf-hr-facts')
     fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
     for (const name of headings) expect(screen.getByRole('heading', { name })).toBeInTheDocument()
+    // the fields and the button row are items of one form, so the form's gap stands between them
+    const buttons = screen.getByTestId('hr-employee-card-save').closest('.lf-btn-row') as HTMLElement
+    expect(buttons.parentElement).toHaveClass('lf-form')
     const row = screen.getByLabelText('Bank BIC').closest('.lf-form__row') as HTMLElement
     expect(within(row).getByLabelText('Bank')).toBeInTheDocument()
     expect(within(row).getByLabelText('Bank account (IBAN)')).toBeInTheDocument()
