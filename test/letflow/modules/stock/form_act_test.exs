@@ -97,7 +97,7 @@ defmodule Letflow.Modules.Stock.FormActTest do
     assert data["hide_note"] == true
 
     assert [org, place, person] = data["sides"]
-    assert org["what"] == "Organisation unit"
+    assert org["what"] == "Department"
     assert org["from"] == "UA Alpha" and org["to"] == "UB Beta"
     assert place["what"] == "Location"
     assert place["from"] == "LA ShelfA" and place["to"] == "LB ShelfB"
