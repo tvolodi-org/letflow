@@ -89,9 +89,10 @@ const SIGNER_ACCESS = {
 const SIGNER_TAB_LABELS = ['Signers', 'Подписанты', 'Қол тайпалары']
 
 /** The record of the legal company with its tab `Signers` open; `step` says how far the fixture drives it:
- *  `tab` opens the record and the tab, `form` writes the name, the title and the date, `save` presses the save. */
-function SignerRecord({ step }: { step: 'tab' | 'form' | 'save' }): ReactElement {
-  const end = step === 'tab' ? 2 : step === 'form' ? 4 : 5
+ *  `tab` opens the record and the tab, `form` writes the name, the title and the date, `save` presses the save,
+ *  `edit` opens the row of the period, so the form carries its values (REQ-948: the change of a period). */
+function SignerRecord({ step }: { step: 'tab' | 'form' | 'save' | 'edit' }): ReactElement {
+  const end = step === 'tab' ? 2 : step === 'form' ? 4 : step === 'save' ? 5 : 4
   useEffect(() => {
     let done = 0
     let tries = 0
@@ -101,7 +102,36 @@ function SignerRecord({ step }: { step: 'tab' | 'form' | 'save' }): ReactElement
       release()
     }
     const timer = window.setInterval(() => {
-      if (done === 0) {
+      if (step === 'edit') {
+        // the edit mode of REQ-948: the row of the period opens the form with its values
+        if (done === 0) {
+          const row = document.querySelector<HTMLElement>('.lf-tree__row')
+          if (row) {
+            row.click()
+            done = 1
+          }
+        } else if (done === 1) {
+          const tab = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((b) =>
+            SIGNER_TAB_LABELS.includes(b.textContent?.trim() ?? ''),
+          )
+          if (tab) {
+            tab.click()
+            done = 2
+          }
+        } else if (done === 2) {
+          const row = document.querySelector<HTMLElement>('[data-testid="hr-signer-row-s-1"]')
+          if (row) {
+            row.click()
+            done = 3
+          }
+        } else if (done === 3) {
+          const title = document.querySelector<HTMLInputElement>('[data-testid="hr-signer-title"]')
+          if (title) {
+            setInputValue(title, 'Chief Director')
+            done = 4
+          }
+        }
+      } else if (done === 0) {
         // the record of the company opens the panel of the screen
         const row = document.querySelector<HTMLElement>('.lf-tree__row')
         if (row) {
@@ -152,7 +182,7 @@ function SignerRecord({ step }: { step: 'tab' | 'form' | 'save' }): ReactElement
 }
 
 /** The legal-company screen (the access of a named officer; the `hr` module is installed). */
-function SignerPage({ step }: { step: 'tab' | 'form' | 'save' }): ReactElement {
+function SignerPage({ step }: { step: 'tab' | 'form' | 'save' | 'edit' }): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={SIGNER_ACCESS}>
@@ -179,6 +209,11 @@ export const hrSignerScreens: HarnessScreen[] = [
     name: 'hr-signers-draft',
     routes: [...signerRoutes, createSignerRoute(201, PERIOD)],
     render: () => <SignerPage step="form" />,
+  },
+  {
+    name: 'hr-signers-edit',
+    routes: signerRoutes,
+    render: () => <SignerPage step="edit" />,
   },
   {
     name: 'hr-signers-refused',
