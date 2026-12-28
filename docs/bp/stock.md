@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 60 process(es): 55 implemented, 4 partial, 1 planned. Executed by: 60 direct, 0 definition.
+The area `stock` has 60 process(es): 56 implemented, 3 partial, 1 planned. Executed by: 60 direct, 0 definition.
 
 ## The processes of the area
 
@@ -56,7 +56,7 @@ The area `stock` has 60 process(es): 55 implemented, 4 partial, 1 planned. Execu
 | BP-STOCK-43 | Retry and replay never act twice (security) | A repeated create with the same client key answers the same document, a changed body with the key is 409 idempotency_key_reuse; a repeate... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-44 | A completer cannot redirect a post or reversal task to another document or entry (security) | The storekeeper (no StockApprove) cannot claim or complete a post task (404). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-45 | The generic record routes refuse a stock-owned type (security) | On a company with the stock module installed, a write of a stock-owned record type (stock_receipt, stock_issue) through the generic recor... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | partial | direct | yes | no | see report |
+| BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-47 | Voice fill of a stock document form (mobile voice panel) | Built (merged): in the open new-document form of kind receipt, issue or transfer the storekeeper says one phrase; the panel shows 'I hear... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-48 | Add a line by voice ('добавь позицию ...') | Partial: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part); what is missing is a runner scenario, not the code. | STOREKEEPER | partial | direct | no | no | see report |
 | BP-STOCK-49 | Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice | Partly built, the rest is queued: the registry of implemented commands holds 'fill', 'line', 'save' and 'post' (apps/mobile/lib/features/... | STOREKEEPER | planned | direct | no | no | see report |
@@ -1700,7 +1700,7 @@ On a company with the stock module installed, a write of a stock-owned record ty
 
 ## BP-STOCK-46 -- Inspection document of an issued receipt (the damaged quantity per receipt line)
 
-An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.28.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child.
+An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.28.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child. The web half of the row is the form of the inspection (the route admin/stock/documents/new with the kind inspection): it picks the receipt, writes the damaged quantity of every line of it and saves and issues in one call; the runner scenario walks the API (the receipt, the inspection, the refusals and the cleanup) and does not walk the form.
 
 **Actors and their permissions.**
 
@@ -1710,19 +1710,21 @@ An inspector records the damaged quantity of one issued receipt, one number per 
 
 1. **TENANT_ADMIN**: call `POST /api/v1/modules/stock/inspections`, function `Letflow.Modules.Stock.Documents.inspection`, `Letflow.Modules.Stock.Documents.Checks.inspection`
    Result: the document is saved and issued with the receipt it names; nothing is posted
-2. **system**.
+2. **TENANT_ADMIN**: screen `admin/stock/documents/new`, `InspectionForm`
+   Result: the web form of the inspection: the picker of the receipt (the issued and the posted ones), one damaged quantity per line of it and Save and issue in one call; a holder of StockInspect only
+3. **system**.
    Result: stock_receive_inspect/receipt: SUB_PROCESS child that posts the inspected receipt (definition stock_receipt)
-3. **STOREKEEPER**.
+4. **STOREKEEPER**.
    Result: stock_receive_inspect/inspect: HUMAN_TASK: the storekeeper records the inspection of the received goods
-4. **system**.
+5. **system**.
    Result: stock_receive_inspect/gw_damage: EXCLUSIVE_GATEWAY: damaged quantity over the threshold goes to prepare_writeoff, else the process ends
-5. **system**: function `stock.prepare_writeoff`
+6. **system**: function `stock.prepare_writeoff`
    Result: stock_receive_inspect/prepare_writeoff: SERVICE_TASK stock.prepare_writeoff: prepares the write-off draft of the damaged quantity
-6. **system**.
+7. **system**.
    Result: stock_receive_inspect/gw_size: EXCLUSIVE_GATEWAY: routes the write-off to the approval step
-7. **TENANT_ADMIN**.
+8. **TENANT_ADMIN**.
    Result: stock_receive_inspect/approve: HUMAN_TASK: another person (StockApprove, distinct from inspect) approves the write-off
-8. **system**.
+9. **system**.
    Result: stock_receive_inspect/writeoff: SUB_PROCESS child that posts the approved write-off (definition stock_writeoff)
 
 **Refusals.**
@@ -1740,7 +1742,7 @@ An inspector records the damaged quantity of one issued receipt, one number per 
 
 **Status.**
 
-- implementation: `partial`
+- implementation: `implemented` (requirement: REQ-949 (the web form of the inspection of an issued receipt; the server half of the row is merged))
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
@@ -2178,4 +2180,4 @@ This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
 ## Gaps of the area
 
 - 11 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
-- 5 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-60
+- 4 process(es) are not implemented: BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-60

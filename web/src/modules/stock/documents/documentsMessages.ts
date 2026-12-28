@@ -56,6 +56,10 @@ export const docEn: Record<string, string> = {
   'stock.doc.inspection.receipt': 'Inspected receipt',
   'stock.doc.inspection.pickReceipt': 'Choose the issued receipt',
   'stock.doc.inspection.receiptEmpty': 'No issued receipt to inspect.',
+  // REQ-949 (BP-STOCK-46): the receipt of an inspection always has lines, so a receipt without lines has
+  // nothing to inspect. The empty state of the lines card says that (the server refuses such an inspection:
+  // `InspectionShape` refuses an empty list of lines with `lines_count`).
+  'stock.doc.inspection.noLines': 'The receipt has no lines to inspect.',
   'stock.doc.inspection.lines': 'Lines of the receipt',
   'stock.doc.inspection.line': 'Line {line}',
   'stock.doc.inspection.receivedQuantity': 'Received',
@@ -286,6 +290,7 @@ export const docRu: Record<string, string> = {
   'stock.doc.inspection.receipt': 'Проверяемый приход',
   'stock.doc.inspection.pickReceipt': 'Выберите выданный приход',
   'stock.doc.inspection.receiptEmpty': 'Нет выданного прихода для проверки.',
+  'stock.doc.inspection.noLines': 'У прихода нет строк для проверки.',
   'stock.doc.inspection.lines': 'Строки прихода',
   'stock.doc.inspection.line': 'Строка {line}',
   'stock.doc.inspection.receivedQuantity': 'Принято',
@@ -514,6 +519,7 @@ export const docKk: Record<string, string> = {
   'stock.doc.inspection.receipt': 'Тексерілетін кіріс',
   'stock.doc.inspection.pickReceipt': 'Шығарылған кірісті таңдаңыз',
   'stock.doc.inspection.receiptEmpty': 'Тексеруге шығарылған кіріс жоқ.',
+  'stock.doc.inspection.noLines': 'Кірістің тексерілетін жолдары жоқ.',
   'stock.doc.inspection.lines': 'Кірістің жолдары',
   'stock.doc.inspection.line': 'Жол {line}',
   'stock.doc.inspection.receivedQuantity': 'Қабылданған',
