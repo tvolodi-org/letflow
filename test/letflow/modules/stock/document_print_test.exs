@@ -56,7 +56,7 @@ defmodule Letflow.Modules.Stock.DocumentPrintTest do
       "Number: TR-2026-000007",
       "Issued at: 2026-11-04 10:00 (UTC+05:00)",
       "Event time: 2026-11-04 10:00 (UTC+05:00)",
-      "Organisation unit",
+      "Department",
       "Location",
       "Responsible"
     ]

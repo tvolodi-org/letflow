@@ -73,7 +73,7 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
     what: %{en: "Party", ru: "Сторона", kk: "Тарап"},
     from: %{en: "From", ru: "Откуда", kk: "Қайдан"},
     to: %{en: "To", ru: "Куда", kk: "Қайда"},
-    org_unit: %{en: "Organisation unit", ru: "Подразделение", kk: "Бөлімше"},
+    org_unit: %{en: "Department", ru: "Подразделение", kk: "Бөлімше"},
     location: %{en: "Location", ru: "Место хранения", kk: "Сақтау орны"},
     responsible: %{
       en: "Responsible",
@@ -100,7 +100,7 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
     },
     unknown_lot: %{en: "unknown lot", ru: "неизвестная партия", kk: "белгісіз партия"},
     unknown_org_unit: %{
-      en: "unknown organisation unit",
+      en: "unknown department",
       ru: "неизвестное подразделение",
       kk: "белгісіз бөлімше"
     },
