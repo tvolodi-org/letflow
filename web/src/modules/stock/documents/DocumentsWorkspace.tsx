@@ -28,7 +28,8 @@ import { RegisterError } from '../register/RegisterShell'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { stockQueryKeys } from '../register/stockQueryKeys'
 import { useNames } from '../register/stockNames'
-import { STOCK_POST } from '../stockPermissions'
+import { STOCK_INSPECT, STOCK_POST } from '../stockPermissions'
+import { InspectionForm } from '../inspection/InspectionForm'
 import { parseFilename } from '@/lib/parseFilename'
 import { movementsLinkFor, type NameIds } from '../register/stockRegisterModel'
 import { documentsApi, type StockDocument } from './documents.api'
@@ -334,6 +335,8 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
   const navigate = useNavigate()
   const { can } = useAccess()
   const back = () => navigate(DOCUMENTS_PATH)
+  /** REQ-949: the inspection lands on the read-only view of the document it saved, as the standard form does. */
+  const onInspectionDone = (saved: StockDocument) => navigate(`${DOCUMENTS_PATH}/${encodeURIComponent(saved.id)}`)
   const docState = mode === 'create' ? 'new' : mode === 'view' ? 'existing' : 'none'
   // T-3454: the kind of the create route comes from the query (`?kind=`); the inspection has its own route and
   // its own atom (`StockInspect`), the standard kinds the atom of the document route (`StockPost`).
@@ -341,6 +344,22 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
   const rawKind = search.get('kind') ?? ''
   const createKind: DocKind = creatableKinds(can).includes(rawKind as DocKind) ? (rawKind as DocKind) : 'receipt'
   const canCreate = can(STOCK_POST)
+  // REQ-949 (BP-STOCK-46): the inspection has its own form and its own atom (`StockInspect`). It is not one
+  // of the kinds the standard form creates, so it is read from the query on its own and never mixed into them.
+  const inspectionKind = rawKind === 'inspection'
+  const canInspect = can(STOCK_INSPECT)
+  // REQ-949: the items of the create menu. The standard kinds keep their own gate (StockPost, `creatableKinds`);
+  // the inspection is offered to a holder of its own atom and to nobody else.
+  const newItems = [
+    ...creatableKinds(can).map((k) => ({
+      id: k,
+      label: t(`stock.doc.kind.${k}`),
+      onSelect: () => navigate(`${DOCUMENTS_PATH}/new?kind=${k}`),
+    })),
+    ...(canInspect
+      ? [{ id: 'inspection', label: t('stock.doc.kind.inspection'), onSelect: () => navigate(`${DOCUMENTS_PATH}/new?kind=inspection`) }]
+      : []),
+  ]
   const store = useLayoutPrefs()
   const lm = useLayoutMessages()
   return (
@@ -355,11 +374,11 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
           <Button variant="ghost" onClick={() => store.resetScreen(DOCUMENTS_LAYOUT_SCREEN)} data-testid="reset-layout">
             {lm.resetLayout}
           </Button>
-          {can(STOCK_POST) && (
+          {newItems.length > 0 && (
             <NewMenu
               label={t('stock.doc.new')}
               data-testid="document-new"
-              items={creatableKinds(can).map((k) => ({ id: k, label: t(`stock.doc.kind.${k}`), onSelect: () => navigate(`${DOCUMENTS_PATH}/new?kind=${k}`) }))}
+              items={newItems}
             />
           )}
           </>
@@ -370,7 +389,11 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
         <DocumentList selectedId={mode === 'view' ? id : undefined} />
         {mode === 'list' && <DocBlank title={t('stock.doc.blank.title')} text={t('stock.doc.blank.text')} />}
         {mode === 'view' && id && <DocumentView key={id} id={id} onBack={back} />}
-        {mode === 'create' && (canCreate ? <DocumentCreate kind={createKind} onBack={back} /> : <section className="lf-card lf-doc__blank"><PermissionDenied /></section>)}
+        {mode === 'create' && (inspectionKind
+          ? (canInspect
+            ? <InspectionForm onDone={onInspectionDone} onCancel={back} onBack={back} />
+            : <section className="lf-card lf-doc__blank"><PermissionDenied /></section>)
+          : (canCreate ? <DocumentCreate kind={createKind} onBack={back} /> : <section className="lf-card lf-doc__blank"><PermissionDenied /></section>))}
       </DocLayout>
     </>
   )

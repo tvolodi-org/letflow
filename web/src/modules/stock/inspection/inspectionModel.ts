@@ -74,7 +74,10 @@ export function validateInspection(lines: InspectionLineForm[], f: InspectionFor
   const errors: Record<string, string> = {}
   if (f.receiptId.trim() === '') errors['receiptId'] = 'stock.doc.error.field_required'
   if (byteLength(f.note) > NOTE_MAX) errors['note'] = 'stock.doc.error.textTooLong'
-  if (f.receiptId.trim() !== '' && lines.length === 0) errors['lines'] = 'stock.doc.error.lines_incomplete'
+  // A receipt without lines has nothing to inspect (the server refuses such an inspection with `lines_count`),
+  // so the client says that and not the refusal of the server for the lines that do not cover the receipt
+  // (`stock.doc.error.lines_incomplete`, which is the message of that server answer).
+  if (f.receiptId.trim() !== '' && lines.length === 0) errors['lines'] = 'stock.doc.inspection.noLines'
   lines.forEach((l, i) => {
     const key = `lines.${i}.damagedQuantity`
     const text = l.damagedQuantity.trim()

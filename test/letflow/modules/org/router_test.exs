@@ -110,6 +110,81 @@ defmodule Letflow.Modules.Org.RouterTest do
 
   defp strip(body), do: M.strip(body)
 
+  describe "company requisites of the labour contract (T-5357)" do
+    @requisites %{
+      "legal_address" => "Invented city, Invented street 1",
+      "bank_name" => "Invented Bank",
+      "bank_account" => "KZ000000000000000000",
+      "contact_email" => "office@example.test"
+    }
+
+    test "create and update write them, an empty value clears, the audit keeps names only", ctx do
+      body = %{"code" => "LEREQ", "name" => "Company Req", "bin" => "770000000001"}
+      le = post!(ctx, "/legal-entities", Map.merge(body, @requisites))
+      id = le["record_id"]
+      rec = lookup!(ctx, id)
+      for {key, value} <- @requisites, do: assert(rec[key] == value)
+
+      patch!(ctx, "/legal-entities/#{id}", %{"bank_name" => "Other Bank", "contact_email" => ""})
+      rec = lookup!(ctx, id)
+      assert rec["bank_name"] == "Other Bank"
+      assert rec["contact_email"] in [nil, ""]
+      assert rec["legal_address"] == @requisites["legal_address"]
+
+      {:ok, %{items: items}} =
+        Letflow.Audit.list_entries(%{
+          prefix: ctx.a.schema,
+          page_size: 100,
+          resource_type: "org_legal_entity"
+        })
+
+      text = inspect(items, limit: :infinity, printable_limit: :infinity)
+      assert text =~ "bank_account"
+
+      for value <- ["Invented street", "Other Bank", "KZ0000", "office@example.test"],
+          do: refute(text =~ value)
+    end
+
+    test "the bounds count characters, as the web inputs do", ctx do
+      id = le!(ctx)["record_id"]
+      name = String.duplicate("б", 200)
+      patch!(ctx, "/legal-entities/#{id}", %{"bank_name" => name})
+      assert lookup!(ctx, id)["bank_name"] == name
+    end
+
+    test "a bad e-mail, a text over its bound and a caller without the write right are refused",
+         ctx do
+      id = le!(ctx)["record_id"]
+
+      for {key, value} <- [
+            {"contact_email", "not-an-address"},
+            {"bank_account", String.duplicate("1", 65)},
+            {"legal_address", String.duplicate("a", 1001)},
+            {"bank_name", String.duplicate("б", 201)}
+          ] do
+        conn =
+          call(:patch, "/legal-entities/#{id}", ctx.admin, %{
+            key => value,
+            "idempotency_key" => key()
+          })
+
+        assert conn.status == 422, "#{key}: #{conn.status} #{conn.resp_body}"
+        assert conn.resp_body =~ key
+      end
+
+      plain = user!(ctx.a, ["TASK_WORKER"])
+
+      conn =
+        call(:patch, "/legal-entities/#{id}", plain, %{
+          "bank_account" => "KZ1",
+          "idempotency_key" => key()
+        })
+
+      assert conn.status == 403
+      assert lookup!(ctx, id)["bank_account"] in [nil, ""]
+    end
+  end
+
   describe "routes R1..R17" do
     test "R1-R3 legal entity create, update, retire", ctx do
       le = le!(ctx)

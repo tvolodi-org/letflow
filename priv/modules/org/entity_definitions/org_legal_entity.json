@@ -34,6 +34,22 @@
       "name": "external_ref_id",
       "type": "string",
       "queried": true
+    },
+    {
+      "name": "legal_address",
+      "type": "string"
+    },
+    {
+      "name": "bank_name",
+      "type": "string"
+    },
+    {
+      "name": "bank_account",
+      "type": "string"
+    },
+    {
+      "name": "contact_email",
+      "type": "string"
     }
   ],
   "constraints": [
