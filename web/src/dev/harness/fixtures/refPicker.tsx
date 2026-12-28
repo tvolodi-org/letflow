@@ -81,9 +81,10 @@ function Picker(props: {
 }): React.ReactElement {
   const [value, setValue] = useState<string | null>(props.value ?? null)
   return (
-    // The width of the wrapper is the width of the field: the state of the picker that stands under the
-    // control belongs to the field, not to the whole form.
-    <div className="lf-field" style={{ maxWidth: '280px' }}>
+    // The width of the wrapper is the width of the row of the field: the state of the picker that stands
+    // under the control belongs to the field, not to the whole form. The row is wider than the text of the
+    // field, so the capture shows the rule of the width: a field that asks for no width takes the row.
+    <div className="lf-field" style={{ maxWidth: '480px' }}>
       <RefPicker
         label={props.label}
         value={value}
@@ -106,7 +107,7 @@ function Picker(props: {
 /** The pickers of a page stand in a grid: one column on a phone, several on a wide screen. */
 const grid = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(480px, 1fr))',
   gap: '1rem',
 } as const
 
