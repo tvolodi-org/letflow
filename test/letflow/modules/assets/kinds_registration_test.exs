@@ -81,7 +81,7 @@ defmodule Letflow.Modules.Assets.KindsRegistrationTest do
              ~w(document_id event_time org_unit_id from_location_id from_material_responsible_id from_actual_user_id to_org_unit_id to_location_id to_material_responsible_id to_actual_user_id note)
 
     assert field_names("assets_writeoff") ==
-             ~w(document_id event_time org_unit_id location_id material_responsible_id actual_user_id reason_code reason_text note)
+             ~w(document_id event_time org_unit_id location_id material_responsible_id actual_user_id reason_code reason_text note commission_order_number commission_order_date commission_chair_id)
 
     reason = Enum.find(definition("assets_writeoff")["fields"], &(&1["name"] == "reason_code"))
     assert reason["enum_values"] == ~w(disposed lost broken expired other)
@@ -94,6 +94,56 @@ defmodule Letflow.Modules.Assets.KindsRegistrationTest do
                &Regex.match?(~r/price|value|cost|amount|currency/, &1)
              ),
              type
+    end
+  end
+
+  test "R5 the commission of the write off (REQ-777): one member type, three optional header fields" do
+    m = Assets.manifest()
+
+    # the version moves one minor step above the value on origin/main (0.34.0 there)
+    assert m.version == "0.35.0"
+    assert Version.compare(m.version, "0.34.0") == :gt
+
+    # the member type is managed and scoped by the org unit like the header
+    assert "assets_writeoff_commission_member" in m.manages_entity_types
+    assert m.scope_declarations["assets_writeoff_commission_member"] == {:column, "org_unit_id"}
+
+    # its fields are exactly the three of the entry
+    assert field_names("assets_writeoff_commission_member") ==
+             ~w(header_id employee_id org_unit_id)
+
+    member = definition("assets_writeoff_commission_member")
+
+    for name <- ~w(header_id employee_id org_unit_id) do
+      field = Enum.find(member["fields"], &(&1["name"] == name))
+      assert field["type"] == "string" and field["required"] == true
+    end
+
+    assert [%{"field" => "header_id", "references_entity" => "assets_writeoff"}] =
+             member["foreign_keys"]
+
+    # the write off header gains exactly the three optional fields of the entry
+    fields = Enum.map(definition("assets_writeoff")["fields"], &{&1["name"], &1["type"]})
+
+    assert {"commission_order_number", "string"} in fields
+    assert {"commission_order_date", "date"} in fields
+    assert {"commission_chair_id", "string"} in fields
+
+    for {name, _type} <- [
+          {"commission_order_number", "string"},
+          {"commission_order_date", "date"},
+          {"commission_chair_id", "string"}
+        ] do
+      field = Enum.find(definition("assets_writeoff")["fields"], &(&1["name"] == name))
+      refute Map.has_key?(field, "required")
+    end
+
+    # the other field sets of the module are unchanged
+    assert field_names("assets_writeoff_line") ==
+             ~w(header_id org_unit_id line_no asset_id quantity)
+
+    for type <- ~w(assets_change assets_change_line assets_handover assets_handover_line) do
+      refute Enum.any?(field_names(type), &String.starts_with?(&1, "commission_")), type
     end
   end
 end
