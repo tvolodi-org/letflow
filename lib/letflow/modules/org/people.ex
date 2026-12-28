@@ -21,6 +21,10 @@ defmodule Letflow.Modules.Org.People do
   placement fits and writes nothing, so the transfer order of the `hr` module can check its own
   draft without moving an employee.
 
+  A position also holds the optional `name_kk` and `name_ru` (at most 200 characters; an empty text
+  clears it, and the printed documents then use `name`) and the optional flag `materially_liable`
+  (T-5367).
+
   Ids are canonical lowercase uuids; an unknown, soft-deleted, other-type or other-tenant id gets
   the same `*_not_found` tuple (INV-5).
   """
@@ -33,8 +37,10 @@ defmodule Letflow.Modules.Org.People do
   @unit "org_unit"
   @position "org_position"
   @employee "org_employee"
-  @position_keys ~w(code name org_unit_id external_ref_system external_ref_id)
-  @position_update_keys ~w(name external_ref_system external_ref_id)
+  @position_keys ~w(code name name_kk name_ru materially_liable org_unit_id external_ref_system external_ref_id)
+  @position_update_keys ~w(name name_kk name_ru materially_liable external_ref_system external_ref_id)
+  @position_names ~w(name_kk name_ru)
+  @position_name_max 200
   @employee_keys ~w(code full_name org_unit_id position_id user_id external_ref_system external_ref_id)
   @employee_update_keys ~w(full_name user_id external_ref_system external_ref_id)
 
@@ -56,7 +62,7 @@ defmodule Letflow.Modules.Org.People do
   end
 
   @doc """
-  Changes `name`, `external_ref_system`, `external_ref_id`. `code`, `org_unit_id`, `active` and any
+  Changes `name`, `name_kk`, `name_ru`, `materially_liable`, `external_ref_system`, `external_ref_id`. `code`, `org_unit_id`, `active` and any
   other key is `{:field_not_allowed, key}`. A change that changes nothing writes nothing.
   """
   @spec update_position(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
@@ -64,7 +70,11 @@ defmodule Letflow.Modules.Org.People do
     {actor, idem} = Masters.opts!(opts, "update_position/4")
 
     Masters.run(prefix, attrs, actor, idem, "org_position.updated", @position, fn _replay? ->
-      prepare_update(prefix, id, attrs, @position, :position_not_found, @position_update_keys)
+      attrs = blank_names(attrs)
+
+      with :ok <- check_position_extras(attrs) do
+        prepare_update(prefix, id, attrs, @position, :position_not_found, @position_update_keys)
+      end
     end)
   end
 
@@ -197,8 +207,41 @@ defmodule Letflow.Modules.Org.People do
 
   # --- preparation ----------------------------------------------------------------------------
 
+  # An empty name in a language is no name: it is dropped on create and clears the field on update.
+  defp blank_names(attrs) when is_map(attrs),
+    do:
+      Map.new(attrs, fn {k, v} -> {k, if(k in @position_names and v == "", do: nil, else: v)} end)
+
+  defp blank_names(attrs), do: attrs
+
+  defp check_position_extras(attrs) when is_map(attrs) do
+    cond do
+      key = Enum.find(@position_names, &(not position_name?(Map.get(attrs, &1)))) ->
+        {:error, {:field_invalid, key}}
+
+      Map.get(attrs, "materially_liable") not in [nil, true, false] ->
+        {:error, {:field_invalid, "materially_liable"}}
+
+      true ->
+        :ok
+    end
+  end
+
+  # `prepare_update` and `check_keys` answer for a body that is no map.
+  defp check_position_extras(_attrs), do: :ok
+
+  defp position_name?(nil), do: true
+
+  defp position_name?(value),
+    do:
+      is_binary(value) and byte_size(value) <= @position_name_max * 4 and String.valid?(value) and
+        String.length(value) <= @position_name_max
+
   defp prepare_create_position(prefix, attrs, replay?) do
+    attrs = blank_names(attrs)
+
     with :ok <- ImportRow.check_keys(attrs, @position_keys),
+         :ok <- check_position_extras(attrs),
          :ok <- Masters.check_required_text(attrs, "code"),
          :ok <- Masters.check_required_text(attrs, "name"),
          :ok <- Masters.check_ext(attrs),

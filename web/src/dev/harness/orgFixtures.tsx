@@ -47,10 +47,14 @@ const UNITS = [
   rec('u-old', 'org_unit', { code: 'GATEA-OU-OLD', name: 'Closed department', legal_entity_id: 'le-3', site_id: 's-3', active: false }),
 ]
 
-const pos = (id: string, code: string, name: string, unitId: string, active = true) =>
-  rec(id, 'org_position', { code, name, org_unit_id: unitId, active })
+const pos = (id: string, code: string, name: string, unitId: string, active = true, extra: Record<string, unknown> = {}) =>
+  rec(id, 'org_position', { code, name, org_unit_id: unitId, active, ...extra })
 const POSITIONS = [
-  pos('p-acc', 'GATEA-POS-ACC', 'Chief accountant', 'u-acc'),
+  pos('p-acc', 'GATEA-POS-ACC', 'Chief accountant', 'u-acc', true, {
+    name_kk: 'Бас бухгалтер',
+    name_ru: 'Главный бухгалтер',
+    materially_liable: true,
+  }),
   pos('p-acc2', 'GATEA-POS-ACC2', 'Accountant', 'u-acc'),
   pos('p-pay', 'GATEA-POS-PAY', 'Payroll specialist', 'u-pay'),
   pos('p-it', 'GATEA-POS-IT', 'System administrator', 'u-it'),

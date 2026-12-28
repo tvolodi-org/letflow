@@ -88,7 +88,13 @@ describe.each(SCREENS)('S2 states: $path', ({ path, create, first, retired }) =>
     expect(screen.queryByTestId('org-retire')).not.toBeInTheDocument()
     expect(screen.queryByTestId('org-transfer-open')).not.toBeInTheDocument()
     expect(screen.queryByTestId('org-save')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Name', { exact: false })).toHaveAttribute('readonly')
+    // not the two language names of a position, which are asserted below
+    expect(screen.getByLabelText(/name(?! in)/i)).toHaveAttribute('readonly')
+    if (path.endsWith('positions')) {
+      expect(screen.getByLabelText(/^Name in Kazakh/)).toHaveAttribute('readonly')
+      expect(screen.getByLabelText(/^Name in Russian/)).toHaveAttribute('readonly')
+      expect(screen.getByLabelText('Materially liable')).toBeDisabled()
+    }
   })
 
   it('keeps retired rows behind Show retired and marks them with a word', async () => {

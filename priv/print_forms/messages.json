@@ -1075,6 +1075,8 @@
   "template_name.employee_bank_name": {"ru": "Банк работника", "kk": "Қызметкердің банкі", "kk_status": "machine_draft"},
   "template_name.employee_bank_account": {"ru": "Банковский счет работника (IBAN)", "kk": "Қызметкердің банктік шоты (IBAN)", "kk_status": "machine_draft"},
   "template_name.employee_residence_address": {"ru": "Адрес проживания работника", "kk": "Қызметкердің тұрғылықты мекенжайы", "kk_status": "machine_draft"},
+  "hr_contract.material_liability": {"ru": "Должность <position> является материально-ответственным лицом.", "kk": "<position> лауазымы материалдық-жауапты тұлға болып табылады.", "kk_status": "official"},
+  "template_name.material_liability": {"ru": "Материальная ответственность по должности", "kk": "Лауазым бойынша материалдық жауапкершілік", "kk_status": "machine_draft"},
   "template_name.probation_months": {"ru": "Испытательный срок, месяцев", "kk": "Сынақ мерзімі, ай", "kk_status": "machine_draft"},
   "template_name.probation_months_words": {"ru": "Испытательный срок прописью", "kk": "Сынақ мерзімі сөзбен", "kk_status": "machine_draft"},
   "template_name.term_words": {"ru": "Срок договора прописью", "kk": "Шарт мерзімі сөзбен", "kk_status": "machine_draft"},
