@@ -62233,6 +62233,9 @@ requirements:
       bank and account on the employee card, read by the card's own readers) and template names, together with the term
       in words and the renewal period derived from the contract dates and the probation months. An empty value prints
       empty. What this entry says above about those facts printing blank because no field exists is history.
+      Amended by design T-5361 part b (T-5367): a position has names in Kazakh and Russian, which the printed documents
+      use (the position's name when empty), and a material liability mark; a contract posted for a marked position
+      offers the template name `material_liability` with the owner's sentence, fixed at the posting.
       The print keeps one language at a time. The file prints the Kazakh and the Russian side by side; the platform
       prints one language per print and the caller asks for it (the language select of the shared print dialog,
       REQ-938). The wording of BOTH languages is kept as the file has it -- the Russian text is the authoritative one

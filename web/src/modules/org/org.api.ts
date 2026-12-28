@@ -18,8 +18,10 @@ export interface SiteUpdate { name: string; legal_entity_id: string }
 export interface UnitCreate { code: string; name: string; legal_entity_id: string; site_id: string; parent?: string }
 export interface UnitUpdate { name: string; legal_entity_id: string; site_id: string }
 /** Optional keys are left out, never sent empty. */
-export interface PositionCreate { code: string; name: string; org_unit_id: string }
-export interface PositionUpdate { name: string }
+/** The names a printed document uses and the material liability mark (T-5367). An empty name clears it. */
+export interface PositionExtras { name_kk?: string; name_ru?: string; materially_liable?: boolean }
+export interface PositionCreate extends PositionExtras { code: string; name: string; org_unit_id: string }
+export interface PositionUpdate extends PositionExtras { name: string }
 export interface EmployeeCreate { code: string; full_name: string; org_unit_id: string; position_id?: string; user_id?: string }
 /** `user_id: null` removes the link. */
 export interface EmployeeUpdate { full_name: string; user_id: string | null }

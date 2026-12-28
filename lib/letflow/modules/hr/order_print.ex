@@ -81,7 +81,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
       count_words: 2,
       name_of: 3,
       no_pay_clause?: 1,
-      position_of: 2,
+      position_name: 3,
+      position_of: 3,
       salary_text: 1,
       salary_words: 2,
       text: 1,
@@ -93,7 +94,6 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   @card "hr_employee_card"
   @employee "org_employee"
   @unit "org_unit"
-  @position "org_position"
   @company "org_legal_entity"
   @register_form "hr_order_register"
   # `FormPrint.clean/1` cuts every cell at 500 characters, so the employees of one order are split
@@ -140,8 +140,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
          cited_data = cited(prefix, order),
          hiring_data = hiring(prefix, order, lang, words),
          leave_data =
-           Map.merge(leave(prefix, order, lang, words), dismissal(prefix, order, words)),
-         transfer_data = transfer(prefix, order) do
+           Map.merge(leave(prefix, order, lang, words), dismissal(prefix, order, lang, words)),
+         transfer_data = transfer(prefix, order, lang) do
       {:ok, form,
        CompanyFacts.of(company_data)
        |> Map.merge(
@@ -505,7 +505,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
       "place" => text(order["place"]),
       "order_date" => date_words(order["order_date"], words),
       "employee" => full_name(card),
-      "position" => name_of(prefix, body["position_id"], @position),
+      "position" => position_name(prefix, body["position_id"], lang),
       "unit" => name_of(prefix, body["unit_id"], @unit),
       "start_date" => date_words(body["start_date"], words),
       "salary" => salary_text(body["salary"]),
@@ -533,7 +533,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     %{
       "place" => text(order["place"]),
       "employee" => full_name(card),
-      "position" => position_of(prefix, card),
+      "position" => position_of(prefix, card, lang),
       "unit" => unit_of(prefix, card),
       "leave_type" => type_name(body["leave_type"], lang),
       "date_from" => date_words(body["date_from"], words),
@@ -566,14 +566,14 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   defp type_of(%{"body" => %{"type" => type}}), do: type
   defp type_of(_order), do: nil
 
-  defp dismissal(prefix, %{"kind" => "dismissal", "body" => %{} = body} = order, words) do
+  defp dismissal(prefix, %{"kind" => "dismissal", "body" => %{} = body} = order, lang, words) do
     basis = basis_document(prefix, body["application_id"] || body["notice_id"])
     amount = body["compensation_amount"]
 
     %{
       "place" => text(order["place"]),
       "employee" => full_name(card_of(prefix, order)),
-      "position" => name_of(prefix, body["position_id"], @position),
+      "position" => position_name(prefix, body["position_id"], lang),
       "unit" => name_of(prefix, body["unit_id"], @unit),
       "termination_date" => date_words(body["last_working_day"], words),
       "contract_number" => text(body["contract_number"]),
@@ -590,7 +590,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     }
   end
 
-  defp dismissal(_prefix, _order, _words), do: %{}
+  defp dismissal(_prefix, _order, _lang, _words), do: %{}
 
   # --- the transfer order (T-4775, H8-1) ------------------------------------------------------
 
@@ -599,15 +599,15 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   # employee of the order is the order's own `employees` (the short names), and the company is
   # the legal entity of the unit the employee is in today -- the OLD unit, because the move has
   # not happened yet.
-  defp transfer(prefix, %{"kind" => "transfer", "body" => %{} = body}) do
+  defp transfer(prefix, %{"kind" => "transfer", "body" => %{} = body}, lang) do
     %{
       "new_unit" => name_of(prefix, body["new_unit_id"], @unit),
-      "new_position" => name_of(prefix, body["new_position_id"], @position),
+      "new_position" => position_name(prefix, body["new_position_id"], lang),
       "from_date" => date(body["from_date"])
     }
   end
 
-  defp transfer(_prefix, _order), do: %{}
+  defp transfer(_prefix, _order, _lang), do: %{}
 
   defp basis_document(prefix, id) when is_binary(id) do
     case ReadApi.lookup(prefix, id, ["hr_dismissal_document"]) do

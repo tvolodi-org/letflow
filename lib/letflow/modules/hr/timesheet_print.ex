@@ -31,6 +31,7 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
   alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.Hr.Timesheets
+  alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Modules.ReadApi
 
   @form "hr_timesheet"
@@ -38,7 +39,6 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
   @employee "org_employee"
   @unit "org_unit"
   @company "org_legal_entity"
-  @position "org_position"
 
   @doc """
   The form and the data of the FILLED print of the month `year`/`month`: `{:ok, form, data}`.
@@ -87,7 +87,7 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
       "columns" => leading_columns(),
       "days" => days,
       "totals_columns" => totals_columns(table),
-      "rows" => print_rows(prefix, rows, days, table, mode),
+      "rows" => print_rows(prefix, rows, days, table, mode, lang),
       "legend" => legend(sheet),
       "prepared_by" => "",
       "prepared_by_position" => "",
@@ -140,7 +140,7 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
 
   # The rows of the grid: one per employee, the cells of the days and the totals of the row. The
   # empty print holds the names and the positions only.
-  defp print_rows(prefix, rows, days, table, mode) do
+  defp print_rows(prefix, rows, days, table, mode, lang) do
     rows
     |> Enum.with_index(1)
     |> Enum.map(fn {row, no} ->
@@ -154,19 +154,19 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
         end)
 
       row
-      |> base_row(prefix, no, mode)
+      |> base_row(prefix, no, mode, lang)
       |> Map.merge(day_values)
       |> put_counts(row, mode)
     end)
   end
 
-  defp base_row(row, prefix, no, mode) do
+  defp base_row(row, prefix, no, mode, lang) do
     totals = row["totals"] || %{}
 
     %{
       "no" => Integer.to_string(no),
       "full_name" => text(row["full_name"]),
-      "position" => position_name(prefix, row),
+      "position" => PrintValues.position_name(prefix, row["position_id"], lang),
       "days" => if(mode == :filled, do: text(totals["days"]), else: ""),
       "hours" => if(mode == :filled, do: hours_text(totals["hours"]), else: "")
     }
@@ -223,16 +223,6 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
   end
 
   # -- the people and the company ----------------------------------------------------------------
-
-  # The position of the employee: the name of the position record (the sheet holds its id).
-  defp position_name(prefix, row) do
-    with id when is_binary(id) <- row["position_id"],
-         {:ok, position} <- ReadApi.lookup(prefix, id, [@position]) do
-      text(position["name"])
-    else
-      _ -> ""
-    end
-  end
 
   # The company of the sheet: the one legal entity of the units of the employees. No company, or
   # employees of more than one company, gives an empty company: the name, the BIN and the head
