@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import userEvent from '@testing-library/user-event'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { readFileSync } from 'node:fs'
@@ -146,6 +147,18 @@ describe('RP-1 the props', () => {
     expect(container.querySelector('.lf-field--s')).toBeInTheDocument()
     expect(input()).toHaveAttribute('name', 'place_id')
   })
+
+  it('fills the row when the width is omitted and keeps the width of the Field when it is given', () => {
+    // Rule 1 of the design system: the width of a field is the width the screen asks for; a screen that
+    // asks for no width gets a field that fills the row.
+    const filled = render(<Harness />)
+    expect(filled.container.querySelector('.lf-refpicker')).toHaveClass('lf-refpicker--fill')
+    expect(filled.container.querySelector('.lf-refpicker__anchor')).toBeInTheDocument()
+    cleanup()
+    const sized = render(<Harness width="s" />)
+    expect(sized.container.querySelector('.lf-refpicker')).not.toHaveClass('lf-refpicker--fill')
+    expect(sized.container.querySelector('.lf-field--s')).toBeInTheDocument()
+  })
 })
 
 describe('RP-2 the markup and the accessibility', () => {
@@ -174,10 +187,32 @@ describe('RP-2 the markup and the accessibility', () => {
     fireEvent.focus(input())
     await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
     const listbox = screen.getByRole('listbox')
-    expect(listbox).toHaveClass('lf-ref-pop')
+    // The popup is one listbox in a portal (the class lf-ref-pop) and the listbox holds the option rows.
+    expect(listbox.closest('.lf-ref-pop')).toBeTruthy()
     expect(listbox.querySelectorAll('[role="option"]').length).toBe(3)
     expect(container.contains(listbox)).toBe(false)
     expect(screen.getByTestId('the-form').contains(listbox)).toBe(false)
+  })
+
+  it('keeps the listbox for the option rows alone', async () => {
+    // The ARIA of a listbox: the elements it owns are options. A state of the list stands in its own
+    // container, never inside the listbox.
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    const listbox = screen.getByRole('listbox')
+    expect(within(listbox).queryAllByRole('option').length).toBe(3)
+    expect(within(listbox).queryAllByRole('button')).toHaveLength(0)
+    expect(within(listbox).queryAllByRole('status')).toHaveLength(0)
+    expect(within(listbox).queryAllByRole('alert')).toHaveLength(0)
+    // A state with nothing to choose draws no listbox at all: the state stands under the control.
+    cleanup()
+    const loadOptions: RefPickerLoader = async () => {
+      throw { status: 500 }
+    }
+    render(<Harness loadOptions={loadOptions} />)
+    await screen.findByTestId('ref-picker-error')
+    expect(screen.queryByRole('listbox')).toBeNull()
   })
 
   it('is the markup of the reference of the design system', async () => {
@@ -210,11 +245,11 @@ describe('RP-2 the markup and the accessibility', () => {
     rect.mockReturnValue(at(100))
     fireEvent.focus(field)
     await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
-    expect(screen.getByRole('listbox').style.top).toBe('142px')
+    expect(screen.getByTestId('ref-picker-pop').style.top).toBe('142px')
     // The page scrolls and the field moves up: the popup follows it.
     rect.mockReturnValue(at(20))
     fireEvent.scroll(window)
-    await waitFor(() => expect(screen.getByRole('listbox').style.top).toBe('62px'))
+    await waitFor(() => expect(screen.getByTestId('ref-picker-pop').style.top).toBe('62px'))
   })
 })
 
@@ -315,6 +350,10 @@ describe('RP-5 the empty states', () => {
     const empty = await screen.findByTestId('ref-picker-no-match')
     expect(empty).toHaveAttribute('data-kind', 'noMatch')
     expect(empty).toHaveTextContent('Nothing found')
+    // The state stands under the control, not in the portal: the action that clears the search is in
+    // the ordinary Tab order of the screen.
+    expect(screen.getByTestId('ref-picker').contains(empty)).toBe(true)
+    expect(screen.getByTestId('the-form').contains(empty)).toBe(true)
     fireEvent.click(screen.getByTestId('ref-picker-clear-search'))
     await waitFor(() => expect(screen.getByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toBeInTheDocument())
   })
@@ -331,17 +370,15 @@ describe('RP-5 the empty states', () => {
       />,
     )
     // The state stands under the control, the way the shared Select draws it: a screen whose list
-    // holds nothing to choose says so without a click.
-    const under = screen.getByTestId('ref-picker-empty-under-control')
+    // holds nothing to choose says so without a click. The list holds nothing, so no popup is drawn.
+    const under = screen.getByTestId('ref-picker-empty')
     expect(under).toHaveAttribute('data-kind', 'prerequisite')
     expect(under).toHaveTextContent('No place is registered')
     expect(under).toHaveTextContent('A document needs a place')
     expect(within(under).getByText('Create a place')).toBeInTheDocument()
+    expect(screen.getByTestId('ref-picker').contains(under)).toBe(true)
     fireEvent.focus(input())
-    const empty = await screen.findByTestId('ref-picker-empty')
-    expect(empty).toHaveAttribute('data-kind', 'prerequisite')
-    expect(empty).toHaveTextContent('No place is registered')
-    expect(empty).toHaveTextContent('A document needs a place')
+    expect(screen.queryByTestId('ref-picker-pop')).toBeNull()
   })
 
   it('shows the shared word of the loading state', async () => {
@@ -473,6 +510,35 @@ describe('RP-6 the keyboard', () => {
     expect(seen).toEqual([null])
     expect(input().value).toBe('')
   })
+
+  it('reaches the action of the load error with the Tab key', async () => {
+    // The Retry of the load error stands under the control: the popup is portaled to the end of the
+    // body, so a control that lives there is out of the reach of the keyboard (rule 6).
+    const loadOptions: RefPickerLoader = async () => {
+      throw { status: 500 }
+    }
+    render(<Harness loadOptions={loadOptions} />)
+    await screen.findByTestId('ref-picker-error')
+    input().focus()
+    await userEvent.tab()
+    expect(screen.getByTestId('ref-picker-retry')).toHaveFocus()
+    // The action stands in the wrapper of the field: the popup is portaled to the end of the body, so a
+    // control that lives there is out of the ordinary Tab order of the screen.
+    expect(screen.getByTestId('ref-picker').contains(screen.getByTestId('ref-picker-retry'))).toBe(true)
+    expect(screen.queryByTestId('ref-picker-pop')).toBeNull()
+  })
+
+  it('reaches the action that clears the search with the Tab key', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.change(input(), { target: { value: 'nothing matches this' } })
+    await screen.findByTestId('ref-picker-no-match')
+    input().focus()
+    await userEvent.tab()
+    expect(screen.getByTestId('ref-picker-clear-search')).toHaveFocus()
+    expect(screen.getByTestId('ref-picker').contains(screen.getByTestId('ref-picker-clear-search'))).toBe(true)
+  })
 })
 
 describe('RP-7 the touch target', () => {
@@ -481,6 +547,8 @@ describe('RP-7 the touch target', () => {
     expect(css).toContain('.lf-refpicker__pop .lf-ref-opt { min-height: var(--row-h); }')
     expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.lf-refpicker__pop \.lf-ref-opt \{ min-height: 48px; \}/)
     expect(css).toContain('.lf-ref--name .lf-ref__code { font: var(--type-mono-s); color: var(--ink-muted); }')
+    // The width of the field: no width means the field fills the row (rule 1).
+    expect(css).toContain('.lf-refpicker--fill .lf-refpicker__anchor { flex: 1 1 auto; }')
   })
 })
 

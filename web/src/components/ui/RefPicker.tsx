@@ -14,7 +14,9 @@
  *  The empty states are the shared ones (web/src/components/ui/EmptyState.tsx): `noMatch` when the term matches
  *  nothing (with the action that clears the search), `prerequisite` when the list holds nothing to choose (the
  *  words of the screen's own picker come from the prop `emptyState`, REQ-959's). The loading state and the load
- *  error are the shared words of web/src/components/ui/uiMessages.ts.
+ *  error are the shared words of web/src/components/ui/uiMessages.ts. Every one of them stands UNDER THE CONTROL
+ *  (the way the shared Select draws the prerequisite state): the popup stands in a portal at the end of the
+ *  body, so a control that lives there is out of the reach of the Tab key.
  *
  *  The list comes from the screen: `options` for a list the screen has already loaded (filtered in the client),
  *  `loadOptions` for a list the screen has NOT loaded (asked of the server as the user types; the list it shows
@@ -292,13 +294,17 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
   const nothingToChoose = visible.length === 0 && term.trim() === ''
   const noMatch = visible.length === 0 && term.trim() !== ''
 
-  const popup = open && rect && (
+  // The list stands open when it holds something to show. A state with nothing to choose (the loading, the
+  // load error, the search that matched nothing, the list the screen has not filled) stands UNDER THE
+  // CONTROL: the popup is portaled to the end of the body, so a control that lives there is out of the
+  // reach of the Tab key (rule 6: every control of the screen is reachable with the keyboard).
+  const listOpen = open && rect !== null && visible.length > 0
+
+  const popup = listOpen && (
     createPortal(
       <div
         className="lf-ref-pop lf-refpicker__pop"
-        id={listId}
-        role="listbox"
-        aria-label={msg('accessibleName')}
+        data-testid={`${testId}-pop`}
         style={{
           ...(above ? { bottom: window.innerHeight - rect.top + 2 } : { top: rect.bottom + 2 }),
           left: Math.max(0, Math.min(rect.left, window.innerWidth - popupWidth)),
@@ -307,37 +313,18 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
         }}
         onMouseDown={(e) => e.preventDefault()}
       >
-        <div className="lf-ref-pop__list" data-testid={`${testId}-list`}>
-          {loading && (
-            <div className="lf-ref-pop__state" role="status" data-testid={`${testId}-loading`}>{msg('loading')}</div>
-          )}
-          {loadError && (
-            <div className="lf-ref-pop__state lf-ref-pop__state--error" role="alert" data-testid={`${testId}-error`}>
-              <span>{loadError.busy ? msg('serverBusy') : msg('loadError')}</span>
-              <Button variant="ghost" size="sm" data-testid={`${testId}-retry`} onClick={reload}>{ui.retry}</Button>
-            </div>
-          )}
-          {loaded.truncated && !loading && !loadError && (
-            <div className="lf-ref-pop__state" data-testid={`${testId}-partial`}>{msg('partial')}</div>
-          )}
-          {nothingToChoose && !loading && !loadError && (
-            <EmptyState
-              kind="prerequisite"
-              title={props.emptyState?.text}
-              text={props.emptyState?.reason}
-              action={props.emptyState?.link}
-              data-testid={`${testId}-empty`}
-            />
-          )}
-          {noMatch && !loading && !loadError && (
-            <EmptyState
-              kind="noMatch"
-              action={
-                <Button variant="ghost" size="sm" data-testid={`${testId}-clear-search`} onClick={clearSearch}>{msg('clearSearch')}</Button>
-              }
-              data-testid={`${testId}-no-match`}
-            />
-          )}
+        {loaded.truncated && !loading && !loadError && (
+          <div className="lf-ref-pop__state" data-testid={`${testId}-partial`}>{msg('partial')}</div>
+        )}
+        {/* The listbox holds the option rows and nothing else (the ARIA of a listbox: the elements it owns
+            are options). The notice of the partial list stands in its own container above the rows. */}
+        <div
+          className="lf-ref-pop__list"
+          id={listId}
+          role="listbox"
+          aria-label={msg('accessibleName')}
+          data-testid={`${testId}-list`}
+        >
           {visible.map((o, i) => (
             <div
               key={o.value}
@@ -366,19 +353,19 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
   )
 
   return (
-    <>
-      <div
-        className="lf-refpicker"
-        data-testid={testId}
-        onBlur={(e) => {
-          const next = e.relatedTarget as Node | null
-          if (!next || !e.currentTarget.contains(next)) {
-            setOpen(false)
-            setEditing(false)
-            setTerm('')
-          }
-        }}
-      >
+    <div
+      className={`lf-refpicker${props.width ? '' : ' lf-refpicker--fill'}`}
+      data-testid={testId}
+      onBlur={(e) => {
+        const next = e.relatedTarget as Node | null
+        if (!next || !e.currentTarget.contains(next)) {
+          setOpen(false)
+          setEditing(false)
+          setTerm('')
+        }
+      }}
+    >
+      <div className="lf-refpicker__row">
         <div className="lf-refpicker__anchor">
           <Field
             label={props.label}
@@ -395,9 +382,9 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
               name={props.name}
               type="text"
               role="combobox"
-              aria-expanded={open}
-              aria-controls={open ? listId : undefined}
-              aria-activedescendant={open && visible[active] ? `${listId}-opt-${active}` : undefined}
+              aria-expanded={listOpen}
+              aria-controls={listOpen ? listId : undefined}
+              aria-activedescendant={listOpen && visible[active] ? `${listId}-opt-${active}` : undefined}
               aria-autocomplete="list"
               autoComplete="off"
               data-testid={`${testId}-input`}
@@ -433,20 +420,39 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
             onClick={clear}
           />
         )}
-        {popup}
       </div>
-      {/* The prerequisite state stands under the control, the way the shared Select draws it (rule 25):
-       *  a screen whose list holds nothing to choose says so without a click. The copy inside the open
-       *  list is the one the user reads while the list is open. */}
+      {/* The states of the list stand under the control, the way the shared Select draws the prerequisite
+       *  state (rule 25): the Retry of the load error and the action that clears the search are in the
+       *  ordinary Tab order of the screen, so a keyboard user reaches them (what lives in the portal at
+       *  the end of the body does not). */}
+      {loading && (
+        <div className="lf-refpicker__state" role="status" data-testid={`${testId}-loading`}>{msg('loading')}</div>
+      )}
+      {loadError && (
+        <div className="lf-refpicker__state lf-refpicker__state--error" role="alert" data-testid={`${testId}-error`}>
+          <span>{loadError.busy ? msg('serverBusy') : msg('loadError')}</span>
+          <Button variant="ghost" size="sm" data-testid={`${testId}-retry`} onClick={reload}>{ui.retry}</Button>
+        </div>
+      )}
+      {noMatch && !loading && !loadError && (
+        <EmptyState
+          kind="noMatch"
+          action={
+            <Button variant="ghost" size="sm" data-testid={`${testId}-clear-search`} onClick={clearSearch}>{msg('clearSearch')}</Button>
+          }
+          data-testid={`${testId}-no-match`}
+        />
+      )}
       {nothingToChoose && !loading && !loadError && props.emptyState && (
         <EmptyState
           kind="prerequisite"
           title={props.emptyState.text}
           text={props.emptyState.reason}
           action={props.emptyState.link}
-          data-testid={`${testId}-empty-under-control`}
+          data-testid={`${testId}-empty`}
         />
       )}
-    </>
+      {popup}
+    </div>
   )
 }
