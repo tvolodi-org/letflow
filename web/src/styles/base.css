@@ -709,6 +709,8 @@ samp {
 @media (max-width: 899px) {
   .lf-svc-actions { flex-direction: column; align-items: stretch; }
 }
+/* The line and the Word save at a print button after `pdf_own_template` (T-5368). */
+.lf-word-only { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-2); }
 
 /* REQ-957: the menu of the person of the shell. The rules of a NEW component of the web application live here
    and not in the generated components.css: that file is the released copy of the design system (D-080) and

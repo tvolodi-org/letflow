@@ -284,6 +284,7 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
                 <AssetFormMenu
                   forms={[...CARD_FORMS]}
                   busyKey={pdf.busyKey}
+                  wordOnly={printCardId === selected.record_id ? pdf.wordOnly : null}
                   onPick={(form, format, lang) => {
                     setPrintCardId(selected.record_id)
                     void pdf.run(
@@ -291,6 +292,12 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
                       () => assetsApi.printCardForm(selected.record_id, form, format, lang),
                       `${textOf(selected, 'inventory_number') || selected.record_id}${ASSET_FORM_SUFFIX[form]}.${format}`,
                       cardPrintErrorMessageId,
+                      format === 'pdf'
+                        ? {
+                            fetch: () => assetsApi.printCardForm(selected.record_id, form, 'docx', lang),
+                            fallbackName: `${textOf(selected, 'inventory_number') || selected.record_id}${ASSET_FORM_SUFFIX[form]}.docx`,
+                          }
+                        : undefined,
                     )
                   }}
                 />

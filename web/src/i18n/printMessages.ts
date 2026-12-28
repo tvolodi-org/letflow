@@ -7,6 +7,12 @@ import { type UiLocale } from '@/i18n/uiLocaleStore'
 type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI = {
+  'print.template.wordOnly': [
+    "This form uses your company's own template and prints as Word (.docx) only.",
+    'Эта форма печатается по шаблону вашей организации, только в Word (.docx).',
+    'Бұл нысан ұйымыңыздың үлгісі бойынша тек Word (.docx) түрінде басылады.',
+  ],
+  'print.template.saveWord': ['Save Word (.docx)', 'Сохранить Word (.docx)', 'Word (.docx) сақтау'],
   'print.template.fallback.standard': [
     'Your own template is out of date; the standard layout was printed.',
     'Ваш шаблон устарел; напечатан стандартный макет.',
