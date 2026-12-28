@@ -94,7 +94,12 @@ defmodule Letflow.Modules.Stock.IssueWriteoffShapeTest do
   end
 
   test "S2 price, value and receipt-only keys are refused on issue and write-off" do
-    for kind <- ["issue", "write_off"], key <- ["unit_price", "line_value"] do
+    for {kind, key} <- [
+          {"issue", "line_value"},
+          {"write_off", "line_value"},
+          {"write_off", "unit_price"},
+          {"write_off", "vat_rate"}
+        ] do
       extra = %{"lines" => [line(), line(%{key => "1.5"})]}
       payload = if kind == "issue", do: body(kind, extra), else: writeoff(extra)
 
@@ -123,6 +128,55 @@ defmodule Letflow.Modules.Stock.IssueWriteoffShapeTest do
              )
 
     assert {:error, {"unknown_kind", %{}}} = refusal(body("bogus"))
+  end
+
+  # -- the price and VAT rate of an issue line (REQ-778, criterion 2) -------------------------------
+
+  defp issue_lines(lines), do: refusal(body("issue", %{"lines" => lines}))
+
+  test "P1 an issue line with a price and a rate is accepted with nine decimals" do
+    assert {:ok, %{lines: [priced, bare]}} =
+             issue_lines([line(%{"unit_price" => "1250.5", "vat_rate" => "16"}), line()])
+
+    assert priced["unit_price"] == "1250.500000000" and priced["vat_rate"] == "16"
+    refute Map.has_key?(bare, "unit_price") or Map.has_key?(bare, "vat_rate")
+
+    for rate <- ["16", "10", "5", "0", "none"] do
+      assert {:ok, %{lines: [%{"vat_rate" => ^rate}]}} =
+               issue_lines([line(%{"unit_price" => "0", "vat_rate" => rate})])
+    end
+  end
+
+  test "P2 the price and the rate are given together" do
+    assert {:error, {"field_required", %{"field" => "vat_rate", "line_no" => 2}}} =
+             issue_lines([line(), line(%{"unit_price" => "1"})])
+
+    assert {:error, {"field_required", %{"field" => "unit_price", "line_no" => 1}}} =
+             issue_lines([line(%{"vat_rate" => "16"})])
+  end
+
+  test "P3 a rate outside the closed list and a bad price are refused" do
+    for bad <- ["12", "exempt", "16.0", 16, nil] do
+      assert {:error, {"field_invalid", %{"field" => "vat_rate", "line_no" => 1}}} =
+               issue_lines([line(%{"unit_price" => "1", "vat_rate" => bad})]),
+             inspect(bad)
+    end
+
+    for bad <- ["-1", "1.1234567891", 1.5, nil] do
+      assert {:error, {"price_invalid", %{"field" => "unit_price", "line_no" => 1}}} =
+               issue_lines([line(%{"unit_price" => bad, "vat_rate" => "16"})]),
+             inspect(bad)
+    end
+  end
+
+  test "P4 the rate is refused on a receipt" do
+    receipt =
+      body("receipt", %{
+        "counterparty_id" => @id,
+        "lines" => [line(%{"unit_price" => "1", "vat_rate" => "16"})]
+      })
+
+    assert {:error, {"field_not_allowed", %{"field" => "vat_rate"}}} = refusal(receipt)
   end
 
   # -- the commission of the write-off (REQ-776, criterion 2) ---------------------------------------

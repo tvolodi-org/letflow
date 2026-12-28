@@ -50,7 +50,8 @@ defmodule Letflow.Documents.FormPrint do
   over unused header levels. Inv-18 uses three header levels, including Пересортица on the back;
   its 14-column front stays in one table in both formats. Legacy wide tables still use PDF
   chunks (see `Pdf`). A signature reads its position from `<key>_position`; totals may set
-  `skip_blank` so missing cells add nothing. `page_break` starts the reverse side in both formats.
+  `skip_blank` so missing cells add nothing, and `sum_or_mark` (columns summed over their
+  non-blank cells, `x` when there is none). `page_break` starts the reverse side in both formats.
 
   Title blocks: `boxed_pairs` has 2–8 label/value cells in a bordered table; `annex_line` is
   right-aligned. `signature_table` prints a ruled signing line above each caption and the optional
@@ -405,10 +406,13 @@ defmodule Letflow.Documents.FormPrint do
   defp totals_rules(nil, _c, _p), do: :ok
 
   defp totals_rules(%{} = t, c, p) do
-    with :ok <- known_keys(t, ["label", "sum", "mark", "skip_blank"], p ++ ["totals"]),
+    with :ok <-
+           known_keys(t, ["label", "sum", "mark", "skip_blank", "sum_or_mark"], p ++ ["totals"]),
          :ok <- label_present(t["label"], c, p ++ ["totals"]) do
       check(
-        Enum.all?(t["sum"] || [], &is_binary/1) and Enum.all?(t["mark"] || [], &is_binary/1),
+        Enum.all?(["sum", "mark", "sum_or_mark"], fn key ->
+          Enum.all?(t[key] || [], &is_binary/1)
+        end),
         :bad_totals,
         p ++ ["totals"]
       )
@@ -740,6 +744,7 @@ defmodule Letflow.Documents.FormPrint do
     sums = t["sum"] || []
     marks = t["mark"] || []
     skip_blank = t["skip_blank"] == true
+    optional = t["sum_or_mark"] || []
 
     cells =
       Map.new(columns, fn col ->
@@ -748,16 +753,25 @@ defmodule Letflow.Documents.FormPrint do
         v =
           cond do
             k in sums -> sum(rows, k, skip_blank)
+            k in optional -> sum_or_mark(rows, k)
             k in marks -> "x"
             true -> ""
           end
 
         dec = col["decimals"]
-        {k, if(k in sums, do: number(v, dec), else: v)}
+        {k, if(k in sums or k in optional, do: number(v, dec), else: v)}
       end)
 
     label_col = (Enum.at(columns, 1) || hd(columns))["key"]
     Map.put(cells, label_col, text(c, t["label"], lang))
+  end
+
+  # `sum_or_mark` (REQ-778): the sum of the non-blank cells; with none, the mark.
+  defp sum_or_mark(rows, key) do
+    case Enum.reject(rows, &((&1[key] || "") == "")) do
+      [] -> "x"
+      filled -> sum_rows(filled, key)
+    end
   end
 
   # `skip_blank`: a blank cell adds nothing (a line holds a surplus or a shortage, not both); a

@@ -137,7 +137,9 @@ Line fields: common only.
 
 * The receipt line carries `unit_price` and `line_value`, both decimal with `decimal_strict: true`.
 * Price and value are never a ledger slot, a leg column or a balance column. The ledger counts quantity only.
-* Issue, transfer, hand over, return and write off carry no price or value field in this specification.
+* Transfer, hand over, return and write off carry no price or value field in this specification. The issue line
+  carries the optional `unit_price` (without VAT) and `vat_rate` (`16`, `10`, `5`, `0`, `none`), given together
+  (REQ-778); they are kept on the document only and fill columns 7 to 9 of form Z-2.
 
 Open owner questions, with defaults (default, owner may change at GATE B):
 

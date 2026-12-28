@@ -12,8 +12,17 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
   `event_time_invalid` are additions to the entry's closed list (an unparseable value has to be refused
   with some reason; assumption, owner may change at GATE B).
 
-  REQ-715 / GH #3746: a line of an issue or a write-off has no `unit_price` or `line_value`
-  (`field_not_allowed`). A write-off needs `reason_code` (`lost`, `damaged`, `used_up`, `other`) and may
+  REQ-715 / GH #3746: a line of a write-off has no `unit_price` and a line of an issue or a write-off
+  has no `line_value` (`field_not_allowed`).
+
+  REQ-778 / GH #3995: a line of an issue may carry `unit_price` (the price per unit WITHOUT VAT, the
+  same text rule as a receipt price, `price_invalid`) and `vat_rate` (`16`, `10`, `5`, `0` or `none`;
+  article 503 of the Tax Code; else `field_invalid`), both or neither (`field_required` naming the
+  missing one). Both are refused on every other kind except the receipt's own `unit_price`. The
+  amounts of form Z-2 are computed from them (`Letflow.Modules.Stock.FormZ2`); nothing is posted to
+  the ledger.
+
+  A write-off needs `reason_code` (`lost`, `damaged`, `used_up`, `other`) and may
   carry `reason_text` (1..500 characters, not blank); `other` needs the text; a wrong value is
   `reason_invalid` (so is the system's own reason, `damaged_on_receipt/0`). An issue may carry `reason_text`; a wrong value there is `field_invalid`.
   Assumption, owner may change at GATE B.
@@ -49,7 +58,10 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
   @note_max 500
   @line_required ~w(catalog_item_id catalog_uom_id quantity)
   @line_keys @line_required ++ ["catalog_lot_id"]
-  @line_extra %{"receipt" => ~w(unit_price line_value)}
+  @line_extra %{"receipt" => ~w(unit_price line_value), "issue" => ~w(unit_price vat_rate)}
+  # REQ-778: the VAT rates of article 503 of the Tax Code of 18 July 2025 No. 214-VIII, and "none"
+  # (no VAT on the line). The user chooses; Letflow does not decide the tax treatment.
+  @vat_rates ~w(16 10 5 0 none)
   @ref_max 200
   @write_off_reasons ~w(lost damaged used_up other)
   # T-3095 (PM Q4): the FIXED reason of the write-off the system prepares from an inspection. Not
@@ -425,8 +437,15 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
          :ok <- line_required(line, no),
          {:ok, ids} <- line_ids(line, no),
          {:ok, quantity} <- quantity(line["quantity"], no),
-         {:ok, prices} <- prices(line, no) do
-      {:ok, ids |> Map.merge(prices) |> Map.put("line_no", no) |> Map.put("quantity", quantity)}
+         :ok <- price_with_rate(line, no, kind),
+         {:ok, prices} <- prices(line, no),
+         {:ok, rate} <- vat_rate(line, no) do
+      {:ok,
+       ids
+       |> Map.merge(prices)
+       |> Map.merge(rate)
+       |> Map.put("line_no", no)
+       |> Map.put("quantity", quantity)}
     end
   end
 
@@ -445,6 +464,31 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
     case Enum.find(@line_required, &(not Map.has_key?(line, &1))) do
       nil -> :ok
       key -> refuse("field_required", %{"field" => key, "line_no" => no})
+    end
+  end
+
+  # REQ-778: an issue line carries the price and the VAT rate together or not at all.
+  defp price_with_rate(line, no, "issue") do
+    case {Map.has_key?(line, "unit_price"), Map.has_key?(line, "vat_rate")} do
+      {true, false} -> refuse("field_required", %{"field" => "vat_rate", "line_no" => no})
+      {false, true} -> refuse("field_required", %{"field" => "unit_price", "line_no" => no})
+      _ -> :ok
+    end
+  end
+
+  defp price_with_rate(_line, _no, _kind), do: :ok
+
+  # `line_allowed/3` has already refused the key on every kind but the issue.
+  defp vat_rate(line, no) do
+    case Map.fetch(line, "vat_rate") do
+      :error ->
+        {:ok, %{}}
+
+      {:ok, rate} when rate in @vat_rates ->
+        {:ok, %{"vat_rate" => rate}}
+
+      {:ok, _other} ->
+        refuse("field_invalid", %{"field" => "vat_rate", "line_no" => no})
     end
   end
 

@@ -1756,6 +1756,11 @@ defmodule Letflow.Modules.Stock.Documents do
     }
   end
 
+  # REQ-778: an issue line also shows its VAT rate.
+  defp line_view("issue", {record_id, fv}) do
+    Map.put(line_view(nil, {record_id, fv}), :vat_rate, fv["vat_rate"])
+  end
+
   defp line_view(_kind, {record_id, fv}) do
     %{
       line_id: record_id,

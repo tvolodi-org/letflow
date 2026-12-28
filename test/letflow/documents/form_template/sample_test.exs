@@ -52,11 +52,14 @@ defmodule Letflow.Documents.FormTemplate.SampleTest do
 
             assert Enum.sort(Map.keys(row)) == Enum.sort(columns)
 
+            totals = b["totals"] || %{}
+            sums = (totals["sum"] || []) ++ (totals["sum_or_mark"] || [])
+
             for c <- b["columns"] do
               key = c["key"]
 
               expected =
-                if key in ((b["totals"] || %{})["sum"] || []),
+                if key in sums,
                   do: "#{n}.000000000",
                   else: "[#{key} #{n}]"
 
@@ -66,6 +69,12 @@ defmodule Letflow.Documents.FormTemplate.SampleTest do
         end
       end
     end
+  end
+
+  test "SA1b (REQ-778) the Z-2 sample shows amounts in columns 8 and 9" do
+    {:ok, %{"lines" => [first, second]}} = Sample.data("z2")
+    assert {first["sum_vat"], first["vat"]} == {"1.000000000", "1.000000000"}
+    assert {second["sum_vat"], second["vat"]} == {"2.000000000", "2.000000000"}
   end
 
   @tag timeout: 60_000
