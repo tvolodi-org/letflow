@@ -65,7 +65,7 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
     assert Map.keys(reverse.args) -- Map.keys(post.args) == ["reason_code"]
   end
 
-  test "R1 ten document route policies (incl. print, T-1915), separate approval permission" do
+  test "R1 twelve document route policies (incl. print, T-1915; post and cancel retry, T-5337), separate approval permission" do
     m = Assets.manifest()
 
     docs =
@@ -73,7 +73,7 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
         String.starts_with?(path, "/documents")
       end)
 
-    assert length(docs) == 10
+    assert length(docs) == 12
 
     assert Enum.uniq(for {_, _, perm} <- docs, do: perm) |> Enum.sort() == [
              :AssetsPost,

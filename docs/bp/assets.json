@@ -964,6 +964,28 @@
           "lib/letflow/modules/assets/assets.ex"
         ],
         "result": "the document reads reversed; the placement is removed from the register"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "POST /api/v1/modules/assets/documents/:id/post",
+        "code_refs": [
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/post",
+          "lib/letflow/modules/assets/documents/post_routes.ex"
+        ],
+        "result": "retry of a lost posting start (REQ-752 criterion 4): an issued document with no posting instance gets one; 409 posting_pending, document_posted or document_cancelled otherwise; no ledger row is written"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "POST /api/v1/modules/assets/documents/:id/cancel",
+        "code_refs": [
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/cancel",
+          "lib/letflow/modules/assets/documents/post_routes.ex"
+        ],
+        "result": "a reversed document, or an issued one with no posting and no pending task, reads cancelled (AssetsReverse, never grantable); 409 document_posted for a posted one that is not reversed; no ledger row is written"
       }
     ],
     "scenario": "test/uat/processes/BP-ASSETS-09-reverse.json",
