@@ -25,6 +25,14 @@ screen changed. The decision note for this task is `docs/uat/ba-decisions/T-1906
 > stored on the document now (module stock 0.33.0). The PRINT of З-6 still shows the commission
 > block blank - the print was not part of that change - and the asset write-off commission
 > (REQ-777) and the price and the VAT rate of an issue line (REQ-778) are still not built.
+>
+> **Update (REQ-777, GH #3996, 2026-12-28).** The commission of the ASSET write-off is built too: the
+> asset write-off document holds the number and the date of the head's order, the chair and the members
+> (one row per member), and at issue every one of them must be an active employee (module assets
+> 0.35.0). The rows of this audit that say the asset write-off commission is not built are out of date
+> in that half: the DATA is stored on the document now. The PRINT of ДА-3 still shows the commission
+> block blank - the print was not part of that change - and the price and the VAT rate of an issue
+> line (REQ-778) are still not built.
 
 ## Summary in plain English
 
@@ -73,7 +81,7 @@ table means verified in the code and file named in section 2; "G" means a propos
 | Commissioning (asset, `commission`) | ДА-1 Акт приемки-передачи долгосрочных активов (annex 16) G (mapping: hand over "and commissioning") | plain act V (T-1915) | "Печать (PDF)" V (T-1915) | act ru/kk/en V | PDF V | no asset print route at all |
 | Change of responsible or user (asset, `change`) | ДА-4 Накладная на внутреннее перемещение долгосрочных активов (annex 19) G | plain act V (T-1915) | "Печать (PDF)" V (T-1915) | act ru/kk/en V | PDF V | as above |
 | Hand over (asset, `handover`) | ДА-1 (annex 16) between organisations, ДА-4 (annex 19) inside one G (Q21 open) | plain act V (T-1915) | "Печать (PDF)" V (T-1915) | act ru/kk/en V | PDF V | as above |
-| Write-off (asset, `writeoff`) | ДА-3 Акт на выбытие (списание) долгосрочных активов (annex 18) | plain act V (T-1915) | "Печать (PDF)" V (T-1915) | act ru/kk/en V | PDF V | commission of ДА-3 not built (REQ-777) V |
+| Write-off (asset, `writeoff`) | ДА-3 Акт на выбытие (списание) долгосрочных активов (annex 18) | plain act V (T-1915) | "Печать (PDF)" V (T-1915) | act ru/kk/en V | PDF V | commission of ДА-3 stored on the document (REQ-777, built); the print shows it blank V |
 | Change of kind (asset, `kind_change`) | no form in order No. 562; nearest А-1/С-1 Бухгалтерская справка (annex 51) G, to be confirmed by an accountant | **none** V | **none** V | none | none | not in the forms mapping before this audit |
 | Opening (asset, `opening`) | no primary form; nearest А-1/С-1 Бухгалтерская справка (annex 51) G, to be confirmed by an accountant | **none** V | **none** V | none | none | no print |
 | Asset card (asset) | ДА-2 Инвентарная карточка учета долгосрочных активов (annex 17) | **none** V | **none** V | none | none | many card fields missing (G11) |
@@ -117,7 +125,7 @@ table means verified in the code and file named in section 2; "G" means a propos
 | The printed Z-2 says "Қ-2 нысаны" in kk | `priv/print_forms/messages.json` (grep `Қ-2`) |
 | Print templates: overrides are pinned at issue and rendered only by `Letflow.Documents.attach_artefact/2` through `OverrideRender`; the stock and count prints build their layout in code or from `priv/print_forms` and never read an override; every stock and asset type registers `declared_fields: %{}`, so an override layout has no declared field to show | `lib/letflow/documents.ex` (`issue/2` doc), `lib/letflow/documents/override_render.ex`, `lib/letflow/documents/renderers.ex` (`@renderers []`), `lib/letflow/modules/stock/stock.ex` and `assets/assets.ex` (`declared_fields: %{}`); `grep -rln override lib/letflow/modules/stock lib/letflow/documents/form_print* lib/letflow/modules/assets` prints nothing |
 | Print templates screen title and texts are translated (en/ru/kk) since T-5109: the title comes from `web/src/pages/admin/printTemplatesMessages.ts`; the left menu entry is translated: "Шаблоны печати" / "Басып шығару үлгілері" | `web/src/pages/admin/PrintTemplatesPage.tsx`, `web/src/pages/admin/printTemplatesMessages.ts`, `web/src/components/layout/navMessages.ts` |
-| Write-off commission, asset write-off commission and issue price/VAT not built | `lib/letflow/modules/stock/documents/shape.ex` (`@line_extra` only for receipt; no commission field), `git log origin/main --grep` finds no merge for #3997, #3996, #3995 (REQ-776, REQ-777, REQ-778) |
+| Issue price/VAT of an issue line not built (the stock write-off commission was built by REQ-776, the asset write-off commission by REQ-777) | `lib/letflow/modules/stock/documents/shape.ex` (`@line_extra` only for receipt; no price field), `git log origin/main --grep` finds no merge for #3995 (REQ-778) |
 | Asset count and its Inv-8 print are planned, not built | `docs/assets/asset-count.md` (status line, section 7, section 9) |
 
 ## 3. Defects found (not fixed here; docs only)
@@ -150,7 +158,7 @@ section 2 default).
 | 4 | **Asset document plain act + print button** (commission, change, hand over, write-off) | `GET /documents/:id/print` in the assets router, permission `AssetsRead`, plain act ru/kk/en (T-4734: the four acts are shipped forms of the platform print engine, `priv/print_forms/asset_act_*.json`, filled by `lib/letflow/modules/assets/form_act.ex`) | "Печать (PDF)" on the asset document screen | router test with a real token, incl. a cross-tenant negative test (another tenant's document id answers 404, INV-5); e2e | none; needs a security review (new tenant-data read route) |
 | 5 | **ДА-1 / ҰМА-1** for asset commissioning and hand over (annex 16) | `form=da1` on the slice 4 route | menu entry | router test; e2e | slice 4; Q21 (inter-organisation) stays blank |
 | 6 | **ДА-4 / ҰМА-4** for change of responsible and internal hand over (annex 19) | `form=da4` | menu entry | router test; e2e | slice 4; Q22 (which cost) |
-| 7 | **ДА-3 / ҰМА-3** asset write-off act (annex 18) | `form=da3`; commission blank until REQ-777 | menu entry | router test; e2e | slice 4 |
+| 7 | **ДА-3 / ҰМА-3** asset write-off act (annex 18) | `form=da3`; the commission is stored on the write-off document since REQ-777, the print shows it blank | menu entry | router test; e2e | slice 4 |
 | 8 | **ДА-2 / ҰМА-2** asset card (annex 17) | card print route | button on the asset card screen | router test; e2e | none |
 | 9 | **З-7 / Қ-7** stock balances sheet (annex 31) | from the balances read | menu entry on the balances screen | router test; e2e | none. Built in T-1925 (mapping 7.7); **to be confirmed by accountant**. |
 | 10 | **Print templates screen**: translate the title (ru/kk/en) and say on the screen which documents it affects — **done (T-5109)** | none | `PrintTemplatesPage.tsx` | unit test | none; whether tenants may adjust official forms is an owner question (section 5) |
@@ -208,7 +216,8 @@ describe main before this change.
 
 Slice 7 built by T-1923 (2026-11-14): `form=da3&format=pdf|docx&lang=ru|kk` on the asset print route,
 `priv/print_forms/da3.json`, menu entry "Official form" on the write-off screen in issued, posted and reversed state.
-The commission block (order, chair, members, inspection, state, conclusion) prints blank until REQ-777; the approver,
+The commission block (order, chair, members) is stored on the write-off document since REQ-777, but the print still
+shows it blank (the inspection, the state and the conclusion are not stored at all); the approver,
 factory number, release date, actual service life, accessories, precious materials, costs and income and the chief
 accountant print blank; no value is invented. **ДА-3: to be confirmed by accountant** (PM decision 2026-11-14: not
 blocking). The tables above describe main before this change.
