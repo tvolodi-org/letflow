@@ -1643,7 +1643,7 @@
     "id": "BP-HR-92",
     "area": "hr",
     "title": "Enter a public holiday or a shortened day of the working calendar",
-    "description": "The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the four kinds of the platform), the name of the day. The year of the day must be a year the company has opened: a day typed into a year that is not the company's own is refused (calendar_year_not_taken), because one typed day would otherwise make itself the whole calendar of that year and the country's other holidays of it would silently stop applying. The write is one row of the tenant's own table; the change log of the day keeps who wrote it and when (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2; the form of the write is built, T-4833 H9-4.) CORE: the days of the company's own calendar, entered once a year by one role. TENANT CUSTOMIZATION: the dates, the kinds and the names of the days. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D2, D4) and 5.",
+    "description": "The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the four kinds of the platform), the name of the day. The year of the day must be a year the company has opened: a day typed into a year that is not the company's own is refused (calendar_year_not_taken), because one typed day would otherwise make itself the whole calendar of that year and the country's other holidays of it would silently stop applying. The write is one row of the tenant's own table; the change log of the day keeps who wrote it and when, and the card of the day shows that log under its facts (REQ-956, H9-5: the read of the log, GET /api/v1/modules/hr/working-calendar/:id/history, and the section of the card) (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2; the form of the write is built, T-4833 H9-4.) CORE: the days of the company's own calendar, entered once a year by one role. TENANT CUSTOMIZATION: the dates, the kinds and the names of the days. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D2, D4) and 5.",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -1666,12 +1666,15 @@
           "the change log of the day"
         ],
         "route": [
-          "POST /api/v1/modules/hr/working-calendar"
+          "POST /api/v1/modules/hr/working-calendar",
+          "GET /api/v1/modules/hr/working-calendar/:id/history"
         ],
         "code_refs": [
           "lib/letflow/country_pack/working_calendar.ex",
           "priv/modules/hr/access.json",
-          "lib/letflow/modules/hr/working_calendar.ex"
+          "lib/letflow/modules/hr/working_calendar.ex",
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/working-calendar/:id/history",
+          "web/src/modules/hr/HrCalendarPage.tsx"
         ],
         "result": "the company's own row of that day"
       }
@@ -1754,7 +1757,7 @@
     "id": "BP-HR-94",
     "area": "hr",
     "title": "Correct, cancel or delete a day of the working calendar",
-    "description": "The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the row stays, its state becomes cancelled, and the change log keeps the fact), or deletes a row of the company's own calendar (the day returns to the plain weekday rule). THE CALENDAR HAS NO DRAFT: a day the officer typed is in effect from the moment it is saved (the table has two states, active and cancelled), so 'delete a draft' means 'delete a row of the company's own calendar'. The delete is refused when the year of the row has a closed timesheet month (calendar_day_in_use), because the closed sheet was computed from that day; the cancel stays available and keeps the row. The platform's own rule for an order is the same shape (a draft order is deleted, an issued order is cancelled and kept: lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id, lib/letflow/modules/hr/orders.ex). The country's rows are read-only: the officer takes the default over first (BP-HR-91). CORE: a correction of a calendar row is logged and a closed month is not recomputed. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D5) and 5. The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2.",
+    "description": "The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the row stays, its state becomes cancelled, and the change log keeps the fact), or deletes a row of the company's own calendar (the day returns to the plain weekday rule). THE CALENDAR HAS NO DRAFT: a day the officer typed is in effect from the moment it is saved (the table has two states, active and cancelled), so 'delete a draft' means 'delete a row of the company's own calendar'. The delete is refused when the year of the row has a closed timesheet month (calendar_day_in_use), because the closed sheet was computed from that day; the cancel stays available and keeps the row. The card of the day shows the change log of that day under its facts (REQ-956, H9-5: the read of the log, GET /api/v1/modules/hr/working-calendar/:id/history, and the section of the card), so the officer answers who moved the holiday and when. The platform's own rule for an order is the same shape (a draft order is deleted, an issued order is cancelled and kept: lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id, lib/letflow/modules/hr/orders.ex). The country's rows are read-only: the officer takes the default over first (BP-HR-91). CORE: a correction of a calendar row is logged and a closed month is not recomputed. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D5) and 5. The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2.",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -1778,14 +1781,17 @@
         "route": [
           "PATCH /api/v1/modules/hr/working-calendar/:id",
           "POST /api/v1/modules/hr/working-calendar/:id/cancel",
-          "DELETE /api/v1/modules/hr/working-calendar/:id"
+          "DELETE /api/v1/modules/hr/working-calendar/:id",
+          "GET /api/v1/modules/hr/working-calendar/:id/history"
         ],
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id",
           "lib/letflow/modules/hr/orders.ex",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/timesheets/:year/:month/close",
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/working-calendar/:id/history",
           "priv/modules/hr/access.json",
-          "lib/letflow/modules/hr/working_calendar.ex"
+          "lib/letflow/modules/hr/working_calendar.ex",
+          "web/src/modules/hr/HrCalendarPage.tsx"
         ],
         "result": "the day is corrected, kept as cancelled, or removed"
       }

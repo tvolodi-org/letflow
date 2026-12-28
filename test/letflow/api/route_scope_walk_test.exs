@@ -499,6 +499,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # tenant identifier).
                  {"GET", "/working-calendar", :tenant_wide},
                  {"GET", "/working-calendar/:id", :tenant_wide},
+                 # T-5312 (REQ-956): the change log of a day of the calendar, tenant-wide (the lines
+                 # are the tenant's own audit chain; no route takes a tenant identifier).
+                 {"GET", "/working-calendar/:id/history", :tenant_wide},
                  {"POST", "/working-calendar", :tenant_wide},
                  {"POST", "/working-calendar/:year/take-over", :tenant_wide},
                  {"PATCH", "/working-calendar/:id", :tenant_wide},

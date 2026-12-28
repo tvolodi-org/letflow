@@ -70,6 +70,29 @@ const OWN_YEAR = {
   today: TODAY,
 }
 
+/** The change log of the open day (REQ-956): the lines of the tenant's own audit chain, newest first.
+ *  The correction of the name alone writes a line whose old and new values are the same (the chain
+ *  carries no name), so the first line shows no difference. */
+const HISTORY = {
+  items: [
+    {
+      action: 'hr_calendar_day.changed',
+      timestamp: `${TODAY}T09:30:00Z`,
+      actor_name: 'Aigerim Sadykova',
+      before_state: { date: day(1), kind: 'public_holiday', state: 'active' },
+      after_state: { date: day(1), kind: 'public_holiday', state: 'active' },
+    },
+    {
+      action: 'hr_calendar_day.created',
+      timestamp: `${TODAY}T09:00:00Z`,
+      actor_name: 'Aigerim Sadykova',
+      before_state: null,
+      after_state: { date: day(1), kind: 'public_holiday', state: 'active' },
+    },
+  ],
+  truncated: false,
+}
+
 /** The rows of the country default: they carry no id, so there is no day of them to open. */
 const COUNTRY_YEAR = {
   ...OWN_YEAR,
@@ -121,6 +144,12 @@ const emptyRoute: FixtureRoute = {
 const noDefaultRoute: FixtureRoute = {
   match: (path, method) => path === BASE && method === 'GET',
   reply: () => ({ status: 200, body: NO_DEFAULT_YEAR }),
+}
+/** The change log of the open day (REQ-956). The route is matched BEFORE the day itself: the path of the
+ *  log starts with the path of the day. */
+const historyRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith(`${BASE}/`) && path.endsWith('/history') && method === 'GET',
+  reply: () => ({ status: 200, body: HISTORY }),
 }
 /** One day of the calendar, open in the panel. */
 const dayRoute: FixtureRoute = {
@@ -208,7 +237,7 @@ function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement
 export const hrCalendarScreens: HarnessScreen[] = [
   {
     name: 'hr-calendar',
-    routes: [yearRoute, dayRoute, takeOverRoute],
+    routes: [yearRoute, historyRoute, dayRoute, takeOverRoute],
     render: () => page(<HrCalendarPage />),
   },
   {
@@ -228,7 +257,7 @@ export const hrCalendarScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-calendar-day',
-    routes: [yearRoute, dayRoute, takeOverRoute],
+    routes: [yearRoute, historyRoute, dayRoute, takeOverRoute],
     initialPath: '/day/d-1',
     routePattern: '/day/:id',
     render: () => page(<HrCalendarPage />),

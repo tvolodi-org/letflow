@@ -88,6 +88,7 @@ defmodule Letflow.Modules.Hr.AccessTest do
     {"GET", "/order-kinds", :HrAccess},
     {"GET", "/working-calendar", :HrAccess},
     {"GET", "/working-calendar/:id", :HrAccess},
+    {"GET", "/working-calendar/:id/history", :HrAccess},
     {"POST", "/working-calendar", :HrAccess},
     {"POST", "/working-calendar/:year/take-over", :HrAccess},
     {"PATCH", "/working-calendar/:id", :HrAccess},
