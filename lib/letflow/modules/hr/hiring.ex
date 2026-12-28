@@ -26,6 +26,7 @@ defmodule Letflow.Modules.Hr.Hiring do
   alias Letflow.Entities.Records
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.ContractRules
+  alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
@@ -320,6 +321,7 @@ defmodule Letflow.Modules.Hr.Hiring do
       |> Map.put("contract_id", contract["record_id"])
       |> Map.put("state", "valid")
       |> Map.put("source", "hiring")
+      |> put_liability(prefix)
 
     entry = %{
       entity_type: @contract_register,
@@ -331,6 +333,14 @@ defmodule Letflow.Modules.Hr.Hiring do
     # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
     with {:ok, %{record: record}} <- Records.create_record(entry, prefix, owner()),
          do: {:ok, record.record_id}
+  end
+
+  # The mark of the position is copied onto the register row at approval (T-5367), so a later
+  # change of the position does not rewrite a signed contract.
+  defp put_liability(values, prefix) do
+    if PrintValues.materially_liable?(prefix, values["position_id"]),
+      do: Map.put(values, "materially_liable", true),
+      else: values
   end
 
   defp set_contract_state(prefix, contract, state, actor) do

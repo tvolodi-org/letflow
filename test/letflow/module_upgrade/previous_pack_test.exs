@@ -45,36 +45,38 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
   # The upgrade pairs with a test behind them: {module, old version, fixture, current version}.
   @pairs [
-    {"assets", "0.28.0", "assets_0_28_0.json", "0.34.0"},
+    {"assets", "0.28.0", "assets_0_28_0.json", "0.35.0"},
     {"catalog_items", "0.2.0", "catalog_items_0_2_0.json", "0.9.0"},
     {"locations", "0.4.0", "locations_0_4_0.json", "0.5.0"},
     {"stock", "0.10.0", "stock_0_10_0.json", "0.33.0"},
     {"stock", "0.14.0", "stock_0_14_0.json", "0.33.0"},
     {"codes", "0.3.0", "codes_0_3_0.json", "0.7.0"},
-    {"org", "0.2.0", "org_0_2_0.json", "0.5.0"},
-    {"org", "0.3.0", "org_0_3_0.json", "0.5.0"},
-    {"org", "0.4.0", "org_0_4_0.json", "0.5.0"},
+    {"org", "0.2.0", "org_0_2_0.json", "0.6.0"},
+    {"org", "0.3.0", "org_0_3_0.json", "0.6.0"},
+    {"org", "0.4.0", "org_0_4_0.json", "0.6.0"},
+    {"org", "0.5.0", "org_0_5_0.json", "0.6.0"},
     {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.18.0"},
-    {"hr", "0.12.0", "hr_0_12_0.json", "0.16.0"},
-    {"hr", "0.13.0", "hr_0_13_0.json", "0.16.0"},
-    {"hr", "0.14.0", "hr_0_14_0.json", "0.16.0"},
-    {"hr", "0.15.0", "hr_0_15_0.json", "0.16.0"}
+    {"hr", "0.12.0", "hr_0_12_0.json", "0.17.0"},
+    {"hr", "0.13.0", "hr_0_13_0.json", "0.17.0"},
+    {"hr", "0.14.0", "hr_0_14_0.json", "0.17.0"},
+    {"hr", "0.15.0", "hr_0_15_0.json", "0.17.0"},
+    {"hr", "0.16.0", "hr_0_16_0.json", "0.17.0"}
   ]
 
   # The current version each module's upgrade test was last run for (G1). A first release has no
   # previous pack and is pinned as such.
   @tested %{
-    "assets" => "0.34.0",
+    "assets" => "0.35.0",
     "catalog_items" => "0.9.0",
     "codes" => "0.7.0",
     "locations" => "0.5.0",
-    "org" => "0.5.0",
+    "org" => "0.6.0",
     "stock" => "0.33.0",
     "exam" => "0.1.0",
     "mes_core" => "0.18.0",
     "procurement" => "0.1.0",
     "maintenance" => "0.10.0",
-    "hr" => "0.16.0"
+    "hr" => "0.17.0"
   }
 
   setup do
@@ -373,7 +375,11 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
   @tag timeout: 180_000
   test "DA2 upgrade preserves existing cards and accepts new attributes", ctx do
-    assert ["assets_card"] = downgrade!(ctx.schema, "assets", "0.28.0", "assets_0_28_0.json")
+    # REQ-777: the write-off header of 0.35.0 carries the three commission fields, so its shape
+    # differs from the one of the 0.28.0 pack and the downgrade rolls it back too.
+    assert ["assets_card", "assets_writeoff"] =
+             downgrade!(ctx.schema, "assets", "0.28.0", "assets_0_28_0.json")
+
     actor = Ecto.UUID.generate()
     opts = fn -> %{actor_id: actor, idempotency_key: Ecto.UUID.generate()} end
     cards = Letflow.Modules.Assets.Cards
@@ -387,7 +393,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
     report = upgrade!(ctx, "assets")
     assert report["from_version"] == "0.28.0"
-    assert report["to_version"] == "0.34.0"
+    assert report["to_version"] == "0.35.0"
 
     assert {:ok, unchanged} =
              Letflow.Modules.ReadApi.lookup(ctx.schema, old["record_id"], ["assets_card"])

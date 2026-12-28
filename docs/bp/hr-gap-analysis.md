@@ -46,8 +46,8 @@ is task P-01 below.
 - Promised and not done: nothing found.
 
 ### BP-HR-04 Company signer with a date range (partial)
-- Built: `lib/letflow/modules/hr/signers.ex` (periods, `signer_on`), routes `router.ex (line 345),354`, panel `HrSignersPanel` (`recordPanels.tsx (line 21)`), scenario `test/uat/browser/BP-HR-04-hr-signer.json`.
-- Missing: no route to correct or close a signer period (the router has `GET` and `POST /signers` only: `router.ex (line 345-354)`); the row promises "adds a signer from a date closes the previous one", which is built, and nothing more.
+- Built: `lib/letflow/modules/hr/signers.ex` (periods, `signer_on`), routes `router.ex (line 345),354` and `PATCH /signers/:id` (the route that corrects or closes a period, REQ-948), panel `HrSignersPanel` (`recordPanels.tsx (line 21)`), scenario `test/uat/browser/BP-HR-04-hr-signer.json`.
+- Missing: nothing in the code that the owner's list asks for was found missing: the route to correct or close a signer period exists since REQ-948 (`PATCH /api/v1/modules/hr/signers/:id`, `lib/letflow/modules/hr/router.ex`). The distance that is left is the walk of `BP-HR-04-hr-signer.json`.
 - Promised and not done: the text "screen planned" is stale; walk not recorded.
 
 ### BP-HR-22 Cancel an order by a cancelling order (partial)

@@ -18,7 +18,7 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
     m = Assets.manifest()
 
     assert m.id == "assets"
-    assert m.version == "0.34.0"
+    assert m.version == "0.35.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org", "stock"]
     assert m.pack == "modules/assets/pack.json"
 
@@ -90,6 +90,7 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
     assert m.manages_entity_types ==
              ~w(assets_card assets_commission assets_commission_line assets_change assets_change_line
                 assets_handover assets_handover_line assets_writeoff assets_writeoff_line
+                assets_writeoff_commission_member
                 assets_posting_mark assets_kind_change assets_kind_change_line assets_opening assets_opening_line
                 assets_count_order assets_count_scope assets_count_member
                 assets_count_line assets_count_entry assets_count_signature)

@@ -52,7 +52,8 @@ form is C1's.
 
 Each document is two module-managed record types of the asset module: a **header** and a **line**. Type names
 (proposal): `asset_commission` / `asset_commission_line`, `asset_change` / `asset_change_line`,
-`asset_handover` / `asset_handover_line`, `asset_writeoff` / `asset_writeoff_line`.
+`asset_handover` / `asset_handover_line`, `asset_writeoff` / `asset_writeoff_line`, and the child type of the
+commission of a write-off `assets_writeoff_commission_member` (REQ-777, GH #3996).
 
 * The line-to-header reference `header_id` is a foreign key inside the pack. Every master reference is a
   declarative record id checked in code (decision 0076 R6), not a foreign key.
@@ -86,6 +87,17 @@ leave the user empty, and a later document must be able to match that balance ro
 card's `org_unit_id` of every `fixed` or `intangible` line to the destination unit in the posting transaction (G2, T-1489,
 module version 0.14.0; one card is one org unit, owner decision D-111), and its reversal moves the card back while the card
 is still at the destination. A `low_value` card is not moved: its split by a partial hand over is a follow-up.
+
+REQ-777 (GH #3996): the commission of the act of write-off (form DA-3) adds three optional header fields to the
+`writeoff` kind: `commission_order_number` (string; the number of the head's order), `commission_order_date` (date;
+the date of that order) and `commission_chair_id` (string; the record id of the chair, an `org_employee`). The
+commission is optional as a whole, but when any of the four keys is given - the member list alone included - the
+order number, the order date and the chair are all required; a write-off without a commission carries none of
+them.
+
+The members of the commission are **not** a header field: the body key `commission_member_ids` (a list of employee
+record ids) is kept in the versioned document and stored as one row of the child type
+`assets_writeoff_commission_member` (`header_id`, `employee_id`, `org_unit_id`).
 
 ## 2. Commission
 

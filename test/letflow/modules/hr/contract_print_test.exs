@@ -1753,4 +1753,154 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert name =~ "Company "
     assert address == "Invented city, Company street 1"
   end
+
+  # --- T-5367: the names of a position per language and the material liability mark -------------
+
+  @position_marks ~w(position material_liability)
+
+  defp position_rows,
+    do: Enum.map(@position_marks, fn n -> {"{{#{n}.kk}}", "{{#{n}.ru}}"} end)
+
+  defp mark_position!(schema, org, changes) do
+    opts = %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
+    {:ok, _} = Org.update_position(schema, org.position["record_id"], changes, opts)
+  end
+
+  defp save_contract!(ctx, card, org, extra \\ %{}) do
+    body =
+      terms(org, extra)
+      |> Map.drop(["probation_reason"])
+
+    conn = hr_call(ctx.a, :post, "/employees/#{card}/contracts", ctx.o, body)
+    assert conn.status in [200, 201], conn.resp_body
+    body_of(conn)["register_row_id"]
+  end
+
+  defp register_mark(ctx, row),
+    do: values(ctx.a.schema_name, @register, row)["materially_liable"]
+
+  defp position_cells(ctx, card, lang) do
+    conn = print(ctx, card, ctx.o, %{"lang" => lang})
+    assert conn.status == 200, conn.resp_body
+    table_cells(conn.resp_body)
+  end
+
+  @marked_ru "Должность Инженер является материально-ответственным лицом."
+  @marked_kk "Инженер-қазақ лауазымы материалдық-жауапты тұлға болып табылады."
+
+  @tag :tmp_dir
+  test "T-5367: a marked position prints its name and the owner's sentence per language", ctx do
+    %{a: a, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+
+    mark_position!(a.schema_name, org, %{
+      "name_kk" => "Инженер-қазақ",
+      "name_ru" => "Инженер",
+      "materially_liable" => true
+    })
+
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    row = save_contract!(ctx, card, org)
+    assert register_mark(ctx, row) == true
+
+    answer = own_template!(ctx, "hr_contract", two_columns(position_rows()), tmp)
+    assert answer["summary"]["warnings"] == []
+
+    expected = [["Инженер-қазақ", "Инженер"], [@marked_kk, @marked_ru]]
+    assert position_cells(ctx, card, "ru") == expected
+    assert position_cells(ctx, card, "kk") == expected
+
+    # A later change of the position does not rewrite the signed contract, also when the same
+    # contract is saved again.
+    mark_position!(a.schema_name, org, %{"materially_liable" => false})
+    assert save_contract!(ctx, card, org) == row
+    assert register_mark(ctx, row) == true
+    assert position_cells(ctx, card, "ru") == expected
+  end
+
+  @tag :tmp_dir
+  test "T-5367: without names and without the mark the existing name prints and no sentence",
+       ctx do
+    %{a: a, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    row = save_contract!(ctx, card, org)
+    assert register_mark(ctx, row) == nil
+
+    own_template!(ctx, "hr_contract", two_columns(position_rows()), tmp)
+    name = org.position["name"]
+    assert position_cells(ctx, card, "ru") == [[name, name], ["", ""]]
+
+    # a mark set after the contract was posted does not reach it
+    mark_position!(a.schema_name, org, %{"materially_liable" => true, "name_ru" => "  "})
+    assert save_contract!(ctx, card, org) == row
+    assert position_cells(ctx, card, "kk") == [[name, name], ["", ""]]
+
+    # a new position is a new term: its mark is read when it is posted
+    other = other_unit!(a.schema_name, org)
+
+    mark_position!(a.schema_name, %{position: other.position}, %{
+      "materially_liable" => true,
+      "name_kk" => "Басқа лауазым"
+    })
+
+    moved = %{
+      "position_id" => other.position["record_id"],
+      "unit_id" => other.unit["record_id"]
+    }
+
+    assert save_contract!(ctx, card, org, moved) == row
+    assert register_mark(ctx, row) == true
+
+    assert [[_, ru_name], [kk_sentence, ru_sentence]] = position_cells(ctx, card, "ru")
+    assert ru_name == other.position["name"]
+    assert ru_sentence == "Должность #{ru_name} является материально-ответственным лицом."
+
+    assert kk_sentence ==
+             "Басқа лауазым лауазымы материалдық-жауапты тұлға болып табылады."
+  end
+
+  @tag :tmp_dir
+  test "T-5367: the approval stores the mark; the hiring order prints the names per language",
+       ctx do
+    %{a: a, o: o, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+
+    mark_position!(a.schema_name, org, %{
+      "name_kk" => "Инженер-қазақ",
+      "materially_liable" => true
+    })
+
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+
+    contract =
+      put!(
+        a.schema_name,
+        @contract,
+        Map.merge(terms(org), %{"employee_id" => card, "state" => "draft"})
+      )
+
+    assert {:ok, %{"register_row_id" => row}} =
+             Hr.Hiring.approve_contract(a.schema_name, contract, Ecto.UUID.generate())
+
+    assert register_mark(ctx, row) == true
+
+    own_template!(
+      ctx,
+      "hr_order_hire",
+      two_columns([{"{{position.kk}}", "{{position.ru}}"}]),
+      tmp
+    )
+
+    hired = org!(a.schema_name)
+    mark_position!(a.schema_name, hired, %{"name_kk" => "Инженер-қазақ"})
+    signer!(ctx, hired)
+    id = approved_hiring!(ctx, card!(a.schema_name, hired, %{"iin" => "210987654321"}), hired)
+    conn = hr_call(a, :post, "/orders/#{id}/print", o, %{}, %{"format" => "docx"})
+    assert conn.status == 200, conn.resp_body
+    assert table_cells(conn.resp_body) == [["Инженер-қазақ", hired.position["name"]]]
+  end
 end

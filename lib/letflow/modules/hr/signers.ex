@@ -21,6 +21,22 @@ defmodule Letflow.Modules.Hr.Signers do
   settings `signatory_name` / `signatory_title` (`lib/letflow/identity/tenant_settings.ex:40`):
   those are one signer with no date and serve the stock and asset forms (design 4.4).
 
+  `update/4` (REQ-948, T-5311) changes a period: the name and the title of the signer and the end
+  of the period (`valid_to`; a date ends the period, an empty value opens it again). The company of
+  a period and the start of it never change (a body that carries another key is refused), and the
+  periods of one company never overlap (one open period at a time).
+
+  A period that an order of the company names is NOT changed (`:signer_period_in_use`): the name
+  and the title of a period that covers the `order_date` of an order of the company in the state
+  `approved`, `printed` or `closed` are not corrected, and a change that would change the signer of
+  such a date is refused. The state is the guard, not the print: an order in the state `approved`
+  can be on paper already (the director's print leaves the state as it is), so the name and the
+  title of a period that covers it are not corrected either. A printed order is a snapshot (the PM
+  of 23 Dec 2026): a correction or a close never rewrites an order already printed.
+
+  The four open points of the entry (the owner's questions) are marked to be confirmed by the
+  process owner; the build applies the interim defaults of REQ-948 criterion 9.
+
   The audit chain gets the fact and the changed field NAMES, never the values (design 4.3): the
   signer's name is personal data and stays out of the tenant-wide chain. No masking, encryption,
   reveal action or read log (D-277, postponed). Invented data only (D-261).
@@ -38,9 +54,18 @@ defmodule Letflow.Modules.Hr.Signers do
 
   @signer "hr_company_signer"
   @company "org_legal_entity"
+  @order "hr_order"
+  @card "hr_employee_card"
+  @employee "org_employee"
+  @unit "org_unit"
   @max_text_bytes 200
   @create_keys ~w(legal_entity_id name title valid_from)
   @fields ~w(legal_entity_id name title valid_from valid_to)
+  @update_keys ~w(name title valid_to)
+  # The states of an order that block a change of a period: the order is approved (it can be on
+  # paper already), printed or closed (the PM of 23 Dec 2026; the states of the order are
+  # `Letflow.Modules.Hr.Orders`).
+  @blocking_states ~w(approved printed closed)
 
   @doc """
   The signer periods of the tenant, or of one company when `params` carries `legal_entity_id`.
@@ -96,6 +121,37 @@ defmodule Letflow.Modules.Hr.Signers do
   end
 
   @doc """
+  Changes a period of the company of the caller. `attrs` (string keys) carries the `name` and the
+  `title` of the signer and the `valid_to` of the period: a date ends the period, an empty value
+  opens it again. The company and the start of a period never change, so a body that carries
+  `legal_entity_id`, `valid_from`, `record_id` or any other key is refused.
+
+  The periods of one company never overlap and the company keeps one open period at a time
+  (`:signer_period_overlap`).
+
+  A period that an order of the company names is not changed (`:signer_period_in_use`): the name
+  and the title of a period that covers the `order_date` of an order of the company in the state
+  `approved`, `printed` or `closed` are not corrected, and a change that would change the signer of
+  such a date is refused.
+
+  Refusals write nothing: `:not_found` (an id that is not a period of this tenant),
+  `{:field_invalid, key}`, `{:field_not_allowed, key}`, `:signer_period_overlap` and
+  `:signer_period_in_use`.
+  """
+  @spec update(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
+  def update(prefix, id, attrs, opts) when is_binary(prefix) and is_map(opts) do
+    with :ok <- check_map(attrs),
+         {:ok, period} <- read(prefix, id),
+         :ok <- check_update_keys(attrs),
+         {:ok, name} <- text_value(attrs, "name"),
+         {:ok, title} <- text_value(attrs, "title"),
+         {:ok, valid_to} <- check_valid_to(attrs),
+         :ok <- check_valid_to_after(period, valid_to) do
+      write_change(prefix, period, name, title, valid_to, opts)
+    end
+  end
+
+  @doc """
   The signer of one company on one date: `{:ok, period}` or `{:error, :not_found}` (no signer
   for that date, or a company that is not one of this tenant). A date that is not a date is
   `{:error, {:field_invalid, "date"}}`. `date` is a `Date` or an ISO date string. H2 and H3 print
@@ -113,6 +169,62 @@ defmodule Letflow.Modules.Hr.Signers do
   end
 
   # -- write ------------------------------------------------------------------------------------
+
+  # The change of a period: the name, the title and the end of it change, the company and the
+  # start of it do not. One record version of the period and one audit line.
+  defp write_change(prefix, period, name, title, valid_to, opts) do
+    actor = Map.get(opts, :actor_id)
+    company = period["legal_entity_id"]
+    fields = changed_fields(period, name, title, valid_to)
+
+    Repo.transaction(fn ->
+      with {:ok, periods} <- periods_of(prefix, company),
+           :ok <- check_change_overlap(periods, period, valid_to),
+           :ok <- check_in_use(prefix, periods, period, name, title, valid_to),
+           {:ok, id} <- change_period(prefix, period, name, title, valid_to, actor),
+           :ok <- audit_updated(prefix, actor, id, fields),
+           {:ok, view} <- read(prefix, id) do
+        view
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  # The write of the change: the values of the period with the new name, the new title and the new
+  # end. Its own writer (the close of the open period is a different act with its own audit line),
+  # so it carries its own idempotency key.
+  defp change_period(prefix, period, name, title, valid_to, actor) do
+    values =
+      period
+      |> Map.drop(["record_id", "entity_type"])
+      |> Map.put("name", name)
+      |> Map.put("title", title)
+      |> put_valid_to(valid_to)
+
+    attrs = %{
+      entity_type: @signer,
+      record_id: period["record_id"],
+      field_values: values,
+      actor_id: actor,
+      idempotency_key: "hr-signer-change:" <> Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    case Records.update_record(attrs, prefix, owner()) do
+      {:ok, _} -> {:ok, period["record_id"]}
+      {:error, _} = error -> error
+    end
+  end
+
+  # An open period carries no end at all: the key is absent, the shape of the period of today.
+  defp put_valid_to(values, nil), do: Map.delete(values, "valid_to")
+  defp put_valid_to(values, valid_to), do: Map.put(values, "valid_to", Date.to_iso8601(valid_to))
+
+  # The end of a period as the periods carry it: an ISO date, and nothing at all for an open
+  # period. Every comparison of two ends of periods is done in this one form.
+  defp iso_end(nil), do: nil
+  defp iso_end(valid_to), do: Date.to_iso8601(valid_to)
 
   defp write(prefix, company, attrs, from, opts) do
     actor = Map.get(opts, :actor_id)
@@ -229,6 +341,286 @@ defmodule Letflow.Modules.Hr.Signers do
     _ -> {:error, :audit_failed}
   end
 
+  # The line of the change: the fact and the NAMES of the fields that changed, never their values
+  # (the name of the signer is personal data and stays out of the tenant-wide audit chain).
+  defp audit_updated(prefix, actor, signer_id, fields) do
+    entry = %{
+      actor_id: actor,
+      action: "hr_company_signer.updated",
+      resource_type: @signer,
+      resource_id: signer_id,
+      before_state: nil,
+      after_state: %{"fields" => fields}
+    }
+
+    case Audit.insert_entry(Repo, entry, prefix) do
+      {:ok, _} -> :ok
+      {:error, _} -> {:error, :audit_failed}
+    end
+  rescue
+    _ -> {:error, :audit_failed}
+  end
+
+  # -- the change of a period ----------------------------------------------------------------------
+
+  # Only the name, the title and the end of the period change: the company and the start of a
+  # period never change.
+  defp check_update_keys(attrs) do
+    case Enum.find(Map.keys(attrs), &(&1 not in @update_keys)) do
+      nil -> :ok
+      key when is_binary(key) -> {:error, {:field_not_allowed, key}}
+      _ -> {:error, {:field_invalid, "attrs"}}
+    end
+  end
+
+  # The end of the period: a date ends it, an empty value opens it again. Anything else is a bad
+  # field, and the byte bound comes before any per-character work (SF-01).
+  defp check_valid_to(attrs) do
+    case Map.get(attrs, "valid_to") do
+      value when is_binary(value) and byte_size(value) <= 10 ->
+        if String.trim(value) == "" do
+          {:ok, nil}
+        else
+          case Date.from_iso8601(value) do
+            {:ok, date} -> {:ok, date}
+            _ -> {:error, {:field_invalid, "valid_to"}}
+          end
+        end
+
+      _ ->
+        {:error, {:field_invalid, "valid_to"}}
+    end
+  end
+
+  # The end of a period is not before the start of it.
+  defp check_valid_to_after(_period, nil), do: :ok
+
+  defp check_valid_to_after(period, valid_to) do
+    case date(period["valid_from"]) do
+      nil ->
+        :ok
+
+      starts ->
+        if Date.compare(valid_to, starts) == :lt,
+          do: {:error, {:field_invalid, "valid_to"}},
+          else: :ok
+    end
+  end
+
+  # The names of the fields that changed, never their values.
+  defp changed_fields(period, name, title, valid_to) do
+    new_to = iso_end(valid_to)
+
+    [
+      {"name", period["name"], name},
+      {"title", period["title"], title},
+      {"valid_to", period["valid_to"], new_to}
+    ]
+    |> Enum.filter(fn {_key, before, after_} -> before != after_ end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.sort()
+  end
+
+  # The periods of one company never overlap, and the company keeps one open period at a time: the
+  # new range of the changed period may not share a day with the range of another period.
+  defp check_change_overlap(periods, period, valid_to) do
+    new_to = iso_end(valid_to)
+    others = Enum.reject(periods, &(&1["record_id"] == period["record_id"]))
+
+    if Enum.any?(others, &overlaps?({period["valid_from"], new_to}, range(&1))) do
+      {:error, :signer_period_overlap}
+    else
+      :ok
+    end
+  end
+
+  # The range of a period: its start and its end; an open period has no end and reaches every
+  # later day.
+  defp range(period), do: {period["valid_from"], period["valid_to"]}
+
+  # Two ranges share a day when the start of one is not after the end of the other.
+  defp overlaps?({from_a, to_a}, {from_b, to_b}) do
+    reaches?(from_a, to_b) and reaches?(from_b, to_a)
+  end
+
+  defp reaches?(_from, nil), do: true
+  defp reaches?(from, to), do: from <= to
+
+  # The last day the change can reach: the open period reaches every later day, a period that is
+  # open again reaches every later day. BOTH ends are ISO dates (`YYYY-MM-DD`), so the later of
+  # the two is the later of the two strings (the ISO form sorts as the dates do). A `%Date{}` and
+  # a string are NOT comparable: a map sorts below a binary, so the bound would always be the old
+  # end and an extended period would reach no order.
+  defp upper_bound(nil, _new), do: nil
+  defp upper_bound(_old, nil), do: nil
+
+  defp upper_bound(old, new) when is_binary(old) and is_binary(new) do
+    if(new > old, do: new, else: old)
+  end
+
+  # An end that is not an ISO date (a stored value this module never writes) must not hide an
+  # order: the search then reaches every later day.
+  defp upper_bound(_old, _new), do: nil
+
+  # A period that an order of the company names is not changed. The guard is by STATE: the orders
+  # in the state approved, printed or closed block the change, the others do not (a draft can be
+  # deleted, an executed order has no number yet and a cancelled order can never be printed).
+  defp check_in_use(prefix, periods, period, name, title, valid_to) do
+    company = period["legal_entity_id"]
+    orders = blocking_orders(prefix, company, period, valid_to)
+
+    if orders == [] do
+      :ok
+    else
+      changed = changed_period(period, name, title, valid_to)
+      after_periods = Enum.map(periods, &replace_period(&1, changed))
+
+      Enum.find_value(orders, :ok, fn order ->
+        date = order["order_date"]
+
+        cond do
+          # the change would change the signer of the date of the order
+          signer_of(periods, date) != signer_of(after_periods, date) ->
+            {:error, :signer_period_in_use}
+
+          # the name or the title of a period that covers the date of the order would change
+          (name != period["name"] or title != period["title"]) and covers_date?(period, date) ->
+            {:error, :signer_period_in_use}
+
+          true ->
+            false
+        end
+      end)
+    end
+  end
+
+  # The orders of the company that block a change: the ones in a blocking state whose date the
+  # change can reach (the start of the period never changes, so a date before it is untouched).
+  defp blocking_orders(prefix, company, period, valid_to) do
+    from_iso = period["valid_from"]
+    upper = upper_bound(period["valid_to"], iso_end(valid_to))
+
+    query =
+      from(r in Latest,
+        where:
+          r.entity_type == ^@order and not r.deleted and
+            fragment("?->>'state' = ANY(?)", r.field_values, ^@blocking_states) and
+            fragment("?->>'order_date' >= ?", r.field_values, ^from_iso)
+      )
+
+    query =
+      if upper do
+        from(r in query, where: fragment("?->>'order_date' <= ?", r.field_values, ^upper))
+      else
+        query
+      end
+
+    orders =
+      query
+      |> Repo.all(prefix: prefix)
+      |> Enum.map(&to_map/1)
+
+    companies = order_companies(prefix, orders)
+
+    Enum.zip(orders, companies)
+    |> Enum.filter(fn {_order, order_company} -> order_company == company end)
+    |> Enum.map(fn {order, _company} -> order end)
+  end
+
+  # The company of every order: the legal entity of the unit of its first employee that has one
+  # (the way the print finds it, `Letflow.Modules.Hr.OrderPrint`).
+  defp order_companies(prefix, orders) do
+    card_ids = orders |> Enum.flat_map(&order_card_ids/1) |> Enum.uniq()
+    cards = records_of(prefix, @card, card_ids)
+
+    employee_ids =
+      cards |> Map.values() |> Enum.map(&Map.get(&1, "org_employee_id")) |> Enum.uniq()
+
+    employees = records_of(prefix, @employee, employee_ids)
+    unit_ids = employees |> Map.values() |> Enum.map(&Map.get(&1, "org_unit_id")) |> Enum.uniq()
+    units = records_of(prefix, @unit, unit_ids)
+
+    Enum.map(orders, &order_company(&1, cards, employees, units))
+  end
+
+  defp order_company(order, cards, employees, units) do
+    order
+    |> order_card_ids()
+    |> Enum.find_value(nil, fn card_id ->
+      with %{"org_employee_id" => employee_id} <- Map.get(cards, card_id),
+           %{"org_unit_id" => unit_id} <- Map.get(employees, employee_id),
+           %{"legal_entity_id" => company} <- Map.get(units, unit_id) do
+        company
+      else
+        _ -> nil
+      end
+    end)
+  end
+
+  # The cards of an order: the employees of the order are cards of this tenant.
+  defp order_card_ids(order) do
+    order
+    |> Map.get("employees")
+    |> List.wrap()
+    |> Enum.filter(&is_binary/1)
+  end
+
+  # The records of the type with those ids: the record id and its field values.
+  defp records_of(prefix, type, ids) when is_list(ids) do
+    if ids == [] do
+      %{}
+    else
+      Repo.all(
+        from(r in Latest,
+          where: r.entity_type == ^type and not r.deleted and r.record_id in ^ids
+        ),
+        prefix: prefix
+      )
+      |> Map.new(fn row -> {row.record_id, row.field_values} end)
+    end
+  end
+
+  # The period that covers the date, or none: the same rule as the read of a date
+  # (`signer_on/3`), on the periods of the company.
+  defp signer_of(periods, iso) when is_binary(iso) do
+    periods
+    |> Enum.filter(fn period ->
+      is_binary(period["valid_from"]) and period["valid_from"] <= iso
+    end)
+    |> Enum.reduce(nil, fn period, best ->
+      case best do
+        nil -> period
+        _ -> if period["valid_from"] > best["valid_from"], do: period, else: best
+      end
+    end)
+    |> case do
+      nil -> nil
+      period -> if covers_date?(period, iso), do: period["record_id"], else: nil
+    end
+  end
+
+  defp signer_of(_periods, _iso), do: nil
+
+  # The period covers the date: it starts on it or before it and it ends on it or after it (an
+  # open period ends never).
+  defp covers_date?(period, iso) do
+    starts = period["valid_from"]
+    ends = period["valid_to"]
+
+    is_binary(starts) and starts <= iso and (is_nil(ends) or (is_binary(ends) and ends >= iso))
+  end
+
+  defp changed_period(period, name, title, valid_to) do
+    period
+    |> Map.put("name", name)
+    |> Map.put("title", title)
+    |> put_valid_to(valid_to)
+  end
+
+  defp replace_period(period, changed) do
+    if period["record_id"] == changed["record_id"], do: changed, else: period
+  end
+
   # -- checks -----------------------------------------------------------------------------------
 
   # The periods of one company never overlap: the new period may only start AFTER the start of
@@ -327,9 +719,17 @@ defmodule Letflow.Modules.Hr.Signers do
   # The byte bound comes first: the value is a request value and no per-character work may run
   # before it (SF-01).
   defp check_text(attrs, key) do
+    case text_value(attrs, key) do
+      {:ok, _value} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  # The text of a field and its value: not empty and not longer than the bound.
+  defp text_value(attrs, key) do
     case Map.get(attrs, key) do
       value when is_binary(value) and byte_size(value) <= @max_text_bytes ->
-        if String.trim(value) == "", do: {:error, {:field_invalid, key}}, else: :ok
+        if String.trim(value) == "", do: {:error, {:field_invalid, key}}, else: {:ok, value}
 
       _ ->
         {:error, {:field_invalid, key}}
@@ -347,9 +747,13 @@ defmodule Letflow.Modules.Hr.Signers do
 
   # -- read -------------------------------------------------------------------------------------
 
+  # The period of this tenant. The id goes through the cast of the module first, so an id that is
+  # not a uuid is the same 404 as an unknown one (INV-5), never a raise.
   defp read(prefix, id) do
-    case ReadApi.lookup(prefix, id, [@signer]) do
-      {:ok, period} -> {:ok, Map.delete(period, "entity_type")}
+    with {:ok, id} <- cast_uuid(id),
+         {:ok, period} <- ReadApi.lookup(prefix, id, [@signer]) do
+      {:ok, Map.delete(period, "entity_type")}
+    else
       _ -> {:error, :not_found}
     end
   end

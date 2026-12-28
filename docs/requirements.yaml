@@ -62233,6 +62233,9 @@ requirements:
       bank and account on the employee card, read by the card's own readers) and template names, together with the term
       in words and the renewal period derived from the contract dates and the probation months. An empty value prints
       empty. What this entry says above about those facts printing blank because no field exists is history.
+      Amended by design T-5361 part b (T-5367): a position has names in Kazakh and Russian, which the printed documents
+      use (the position's name when empty), and a material liability mark; a contract posted for a marked position
+      offers the template name `material_liability` with the owner's sentence, fixed at the posting.
       Amended by the owner direction of 28 Dec 2026 (T-5364): the offered template names are `company_*` and
       `employee_*` (older names keep filling, not listed); the company also holds the full name and legal address in
       Kazakh and Russian, country, post code and bank BIK, the card the employee's bank BIK; a second renewal period

@@ -7,13 +7,14 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useAccess } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import type { TreeNode } from '@/components/ui/TreeView'
 import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
-import { orgApi, type PositionCreate, type PositionUpdate } from './org.api'
+import { orgApi, type PositionCreate, type PositionExtras, type PositionUpdate } from './org.api'
 import { OrgIntlProvider } from './OrgIntlProvider'
 import {
   OrgErrorAlert,
@@ -40,6 +41,36 @@ function run(cmd: Cmd, key: string) {
   if (cmd.op === 'create') return orgApi.createPosition(cmd.body, key)
   if (cmd.op === 'update') return orgApi.updatePosition(cmd.id, cmd.body, key)
   return orgApi.retirePosition(cmd.id, key)
+}
+
+interface PositionValues {
+  code: string
+  name: string
+  name_kk: string
+  name_ru: string
+  materially_liable: boolean
+  org_unit_id: string
+}
+
+/** The keys of the optional facts that differ from what the form opened with: a key the user did not
+ *  touch is not sent, so a company that has not upgraded the module can still save a position. */
+function changedExtras(form: PositionValues, before: PositionValues): PositionExtras {
+  const out: PositionExtras = {}
+  if (form.name_kk !== before.name_kk) out.name_kk = form.name_kk
+  if (form.name_ru !== before.name_ru) out.name_ru = form.name_ru
+  if (form.materially_liable !== before.materially_liable) out.materially_liable = form.materially_liable
+  return out
+}
+
+function valuesOf(record: EntityRecord | null, presetUnit: string): PositionValues {
+  return {
+    code: record ? textOf(record, 'code') : '',
+    name: record ? textOf(record, 'name') : '',
+    name_kk: record ? textOf(record, 'name_kk') : '',
+    name_ru: record ? textOf(record, 'name_ru') : '',
+    materially_liable: record?.field_values['materially_liable'] === true,
+    org_unit_id: record ? textOf(record, 'org_unit_id') : presetUnit,
+  }
 }
 
 type Panel = { kind: 'new' } | { kind: 'record'; id: string } | null
@@ -85,12 +116,13 @@ function PositionsInner() {
     setPanel(next)
   }
 
-  async function save(form: { code: string; name: string; org_unit_id: string }) {
+  async function save(form: PositionValues) {
     const isNew = panel?.kind === 'new'
+    const extras = changedExtras(form, valuesOf(isNew ? null : (selected ?? null), ''))
     const result = await write.submit(
       isNew || !selected
-        ? { op: 'create', body: { code: form.code, name: form.name, org_unit_id: form.org_unit_id } }
-        : { op: 'update', id: selected.record_id, body: { name: form.name } },
+        ? { op: 'create', body: { code: form.code, name: form.name, org_unit_id: form.org_unit_id, ...extras } }
+        : { op: 'update', id: selected.record_id, body: { name: form.name, ...extras } },
     )
     if (result === 'ok') {
       toast.success(t(isNew ? 'org.common.created' : 'org.common.saved'))
@@ -225,16 +257,12 @@ function PositionForm(props: {
   canCreateUnit: boolean
   writeError: unknown
   saving: boolean
-  onSubmit: (form: { code: string; name: string; org_unit_id: string }) => void
+  onSubmit: (form: PositionValues) => void
   onCancel: () => void
 }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
-  const initial = {
-    code: props.record ? textOf(props.record, 'code') : '',
-    name: props.record ? textOf(props.record, 'name') : '',
-    org_unit_id: props.record ? textOf(props.record, 'org_unit_id') : props.presetUnit,
-  }
+  const initial = valuesOf(props.record, props.presetUnit)
   const [form, setForm] = useState(initial)
   const isNew = props.record === null
   // REQ-959: a position needs a department. While it is missing the Save is blocked, and the field
@@ -272,7 +300,12 @@ function PositionForm(props: {
       error={<OrgErrorAlert error={props.writeError} create={isNew} />}
       readOnly={props.readOnly}
       saveDisabled={missingUnit}
-      dirty={form.code !== initial.code || form.name !== initial.name || form.org_unit_id !== initial.org_unit_id}
+      dirty={
+        form.code !== initial.code ||
+        form.name !== initial.name ||
+        form.org_unit_id !== initial.org_unit_id ||
+        Object.keys(changedExtras(form, initial)).length > 0
+      }
       saving={props.saving}
       onSubmit={() => props.onSubmit(form)}
       onCancel={props.onCancel}
@@ -298,6 +331,40 @@ function PositionForm(props: {
             width="m"
             invalid={fieldMarked(props.writeError, 'name')}
             onChange={(v) => setForm({ ...form, name: v })}
+          />
+        </FormRow>
+        <FormRow>
+          <OrgTextField
+            name="name_kk"
+            label={t('org.positions.nameKk')}
+            hint={t('org.positions.namesHint')}
+            value={form.name_kk}
+            readOnly={props.readOnly}
+            width="m"
+            maxLength={200}
+            invalid={fieldMarked(props.writeError, 'name_kk')}
+            onChange={(v) => setForm({ ...form, name_kk: v })}
+          />
+          <OrgTextField
+            name="name_ru"
+            label={t('org.positions.nameRu')}
+            hint={t('org.positions.namesHint')}
+            value={form.name_ru}
+            readOnly={props.readOnly}
+            width="m"
+            maxLength={200}
+            invalid={fieldMarked(props.writeError, 'name_ru')}
+            onChange={(v) => setForm({ ...form, name_ru: v })}
+          />
+        </FormRow>
+        <FormRow>
+          <Checkbox
+            name="materially_liable"
+            label={t('org.positions.materiallyLiable')}
+            checked={form.materially_liable}
+            disabled={props.readOnly}
+            data-testid="org-field-materially_liable"
+            onChange={(v) => setForm({ ...form, materially_liable: v })}
           />
         </FormRow>
         <FormRow>

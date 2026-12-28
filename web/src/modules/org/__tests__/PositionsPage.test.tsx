@@ -199,6 +199,44 @@ describe('W1 writes', () => {
   })
 })
 
+describe('names per language and material liability (T-5367)', () => {
+  it('sends the new fields only when set, and clears a name with an empty value', async () => {
+    const marked = rec('p-1', 'org_position', {
+      code: 'P1',
+      name: 'Pos P1',
+      name_kk: 'Кассир',
+      materially_liable: true,
+      org_unit_id: 'u-1',
+      active: true,
+    })
+    fakeServer(clientMock, { ...DATA, org_position: [marked] })
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Pos P1')
+
+    pick('Pos P1')
+    expect(screen.getByLabelText('Name in Kazakh')).toHaveValue('Кассир')
+    expect(screen.getByLabelText('Materially liable')).toBeChecked()
+    fireEvent.change(screen.getByLabelText('Name in Kazakh'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Name in Russian'), { target: { value: 'Кассир' } })
+    fireEvent.click(screen.getByLabelText('Materially liable'))
+    fireEvent.click(screen.getByTestId('org-save'))
+    await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
+    expect(writeCalls(clientMock)[0].body).toMatchObject({ name_kk: '', name_ru: 'Кассир', materially_liable: false })
+
+    fireEvent.click(screen.getByTestId('org-create'))
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'P9' } })
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Nine' } })
+    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-2' } })
+    fireEvent.click(screen.getByLabelText('Materially liable'))
+    fireEvent.click(screen.getByTestId('org-save'))
+    await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
+    const create = writeCalls(clientMock)[1].body
+    expect(create['materially_liable']).toBe(true)
+    expect(create).not.toHaveProperty('name_kk')
+    expect(create).not.toHaveProperty('name_ru')
+  })
+})
+
 describe('E1 E3 refusals', () => {
   it('shows position_in_use on retire', async () => {
     fakeServer(clientMock, DATA, () => {

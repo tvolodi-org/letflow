@@ -110,12 +110,19 @@ defmodule Letflow.Modules.Hr do
   that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
   a module whose version moves when no narrowing row matches it.
 
-  ## The bank BIK of the employee (T-5364), version 0.16.0
+  ## The bank BIK of the employee (T-5364), version 0.17.0
 
   The card gains the optional `bank_bik` (the BIK of the employee's bank), read by the readers of
   the card only. `min_data_version` moves with it, because a write is validated against the tenant's
   ACTIVE definition. The module also names the template values its print builders supply
   (`print_names/1`).
+
+  ## The material liability mark of a contract (T-5367), version 0.16.0
+
+  The labour contract register row gains the optional `materially_liable`, copied from the position
+  (module `org` 0.5.0) when the contract is posted, so a later change of the position does not
+  rewrite a signed contract. Additive, no data step. `min_data_version` moves with it, because a
+  write that carries the field is validated against the tenant's ACTIVE definition.
 
   ## Contract facts of the company and the employee (T-5357), version 0.15.0
 
@@ -225,9 +232,9 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.16.0",
+    version: "0.17.0",
     min_upgradable_from: "0.1.0",
-    min_data_version: "0.16.0",
+    min_data_version: "0.17.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
     permissions: [],

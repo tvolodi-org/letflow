@@ -1085,5 +1085,7 @@
   "template_name.company_bank_bik": {"ru": "БИК банка компании", "kk": "Компания банкінің БСК", "en": "Company bank BIK", "kk_status": "machine_draft"},
   "template_name.employee_bank_bik": {"ru": "БИК банка работника", "kk": "Қызметкер банкінің БСК", "en": "Employee bank BIK", "kk_status": "machine_draft"},
   "template_name.renewal2_start_date": {"ru": "Начало второго срока автоматического продления", "kk": "Екінші автоматты ұзарту мерзімінің басталуы", "en": "Second automatic renewal: start", "kk_status": "machine_draft"},
-  "template_name.renewal2_end_date": {"ru": "Окончание второго срока автоматического продления", "kk": "Екінші автоматты ұзарту мерзімінің аяқталуы", "en": "Second automatic renewal: end", "kk_status": "machine_draft"}
+  "template_name.renewal2_end_date": {"ru": "Окончание второго срока автоматического продления", "kk": "Екінші автоматты ұзарту мерзімінің аяқталуы", "en": "Second automatic renewal: end", "kk_status": "machine_draft"},
+  "hr_contract.material_liability": {"ru": "Должность <position> является материально-ответственным лицом.", "kk": "<position> лауазымы материалдық-жауапты тұлға болып табылады.", "kk_status": "official"},
+  "template_name.material_liability": {"ru": "Материальная ответственность по должности", "kk": "Лауазым бойынша материалдық жауапкершілік", "en": "Material liability of the position", "kk_status": "machine_draft"}
 }
