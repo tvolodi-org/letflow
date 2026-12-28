@@ -1433,7 +1433,11 @@ defmodule Letflow.TenantProvisioning do
     # standard a copy was made from, or 'unknown'). Every existing row reads 'unknown' by the DEFAULT; no
     # row is altered otherwise.
     {20_261_223_000_001, Letflow.Repo.Migrations.AddStandardVersionToOfficialFormTemplates,
-     "20261223000001_add_standard_version_to_official_form_templates.exs"}
+     "20261223000001_add_standard_version_to_official_form_templates.exs"},
+    # T-5365 (design T-5359 part b): the company's template constants. Created empty; no existing
+    # row is altered.
+    {20_261_228_000_001, Letflow.Repo.Migrations.CreateOfficialFormConstants,
+     "20261228000001_create_official_form_constants.exs"}
   ]
 
   @doc """

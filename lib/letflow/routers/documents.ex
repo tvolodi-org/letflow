@@ -24,6 +24,10 @@ defmodule Letflow.Routers.Documents do
   | `POST /official-form-templates/:id/activate` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `POST /official-form-templates/:id/retire` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `POST /official-form-templates/:id/rollback` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
+  | `GET /official-form-constants` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
+  | `POST /official-form-constants` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
+  | `PUT /official-form-constants/:id` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
+  | `DELETE /official-form-constants/:id` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
 
   The print-override routes wrap `Letflow.Documents.PrintOverrides`: a save is 201, a 409 carries
   the context's fixed text (`PrintOverrides.conflict_reason/1`), a layout failure is a 422 whose
@@ -38,7 +42,11 @@ defmodule Letflow.Routers.Documents do
   not-found rule as below.
 
   Preview (T-2004, S4c) fills the template with `FormTemplate.Sample` in ru or kk;
-  it reads no tenant data besides the template and writes nothing.
+  it reads no tenant data besides the template and the company's constants, and writes nothing.
+
+  The constant routes (T-5365) wrap `Letflow.Documents.TemplateConstants`, under the same
+  permission as the templates. A refusal is a 422 whose `errors` hold only a field name and a
+  code, never the text sent; every constant answer says `replaces_system_value`.
 
   Order of checks (0063 S7): the permission at `Letflow.Plugs.Authorize` first (the same 403 for
   an existing and an absent id, since the plug does not look at the id), then body validation
@@ -66,6 +74,7 @@ defmodule Letflow.Routers.Documents do
   alias Letflow.Documents.PrintOverrides
   alias Letflow.Documents.Retention
   alias Letflow.Documents.ScopeResolver
+  alias Letflow.Documents.TemplateConstants
 
   authz_put "/types/:key/retention", :DocumentsRetentionManage, scope: :tenant_wide do
     handle_policy(conn, conn.params["key"])
@@ -155,6 +164,23 @@ defmodule Letflow.Routers.Documents do
   authz_post "/official-form-templates/:id/rollback", :OfficialFormTemplatesManage,
     scope: :tenant_wide do
     handle_template_transition(conn, :rollback, conn.params["id"])
+  end
+
+  authz_get "/official-form-constants", :OfficialFormTemplatesManage, scope: :tenant_wide do
+    handle_constant_list(conn)
+  end
+
+  authz_post "/official-form-constants", :OfficialFormTemplatesManage, scope: :tenant_wide do
+    handle_constant_create(conn)
+  end
+
+  authz_put "/official-form-constants/:id", :OfficialFormTemplatesManage, scope: :tenant_wide do
+    handle_constant_update(conn, conn.params["id"])
+  end
+
+  authz_delete "/official-form-constants/:id", :OfficialFormTemplatesManage,
+    scope: :tenant_wide do
+    handle_constant_delete(conn, conn.params["id"])
   end
 
   authz_unmatched(:ordinary)
@@ -370,7 +396,7 @@ defmodule Letflow.Routers.Documents do
 
   defp handle_template_fields(conn, form) do
     case OFT.field_catalog(form) do
-      {:ok, catalog} -> Response.ok(conn, catalog)
+      {:ok, catalog} -> Response.ok(conn, with_constant_group(catalog, prefix(conn)))
       :error -> reply_template_error(conn, {:error, {:unprocessable, :unknown_form}})
     end
   end
@@ -420,7 +446,7 @@ defmodule Letflow.Routers.Documents do
   end
 
   defp send_template_preview(conn, row, lang) do
-    case preview_bytes(row, lang) do
+    case preview_bytes(row, lang, TemplateConstants.for_print(prefix(conn))) do
       {:ok, bytes} ->
         name = "#{row.form_id}-#{row.locale}-v#{row.version_no}-preview-#{lang}.docx"
 
@@ -439,8 +465,8 @@ defmodule Letflow.Routers.Documents do
   end
 
   # Stored bytes are re-verified by the filler. Unexpected failures expose no detail (INV-8).
-  defp preview_bytes(row, lang) do
-    FormTemplate.preview(row.form_id, row.content, lang)
+  defp preview_bytes(row, lang, constants) do
+    FormTemplate.preview(row.form_id, row.content, lang, constants: constants)
   rescue
     _ -> {:error, :internal}
   end
@@ -565,6 +591,91 @@ defmodule Letflow.Routers.Documents do
     do: Response.conflict(conn, OFT.conflict_reason(reason))
 
   defp reply_template_error(conn, _other), do: Response.internal_error(conn)
+
+  # ── /official-form-constants (T-5365) ──────────────────────────────────────
+
+  defp handle_constant_list(conn) do
+    system = TemplateConstants.system_names()
+    rows = TemplateConstants.list(prefix(conn))
+    Response.ok(conn, %{"constants" => Enum.map(rows, &render_constant(&1, system))})
+  end
+
+  defp handle_constant_create(conn) do
+    case guarded(fn ->
+           TemplateConstants.create(prefix(conn), body(conn), actor_id(conn))
+         end) do
+      {:ok, row} ->
+        Response.created(conn, render_constant(row, TemplateConstants.system_names()))
+
+      other ->
+        reply_constant_error(conn, other)
+    end
+  end
+
+  defp handle_constant_update(conn, id) do
+    case guarded(fn ->
+           TemplateConstants.update(prefix(conn), id, body(conn), actor_id(conn))
+         end) do
+      {:ok, row} -> Response.ok(conn, render_constant(row, TemplateConstants.system_names()))
+      other -> reply_constant_error(conn, other)
+    end
+  end
+
+  defp handle_constant_delete(conn, id) do
+    case guarded(fn -> TemplateConstants.delete(prefix(conn), id, actor_id(conn)) end) do
+      :ok -> Response.no_content(conn)
+      other -> reply_constant_error(conn, other)
+    end
+  end
+
+  defp reply_constant_error(conn, {:error, :not_found}), do: Response.not_found(conn)
+
+  # Field name and code only: nothing of the body is echoed (INV-2).
+  defp reply_constant_error(conn, {:error, {:invalid, field, code}}) do
+    Response.send_problem(conn, %{
+      Error.unprocessable("constant refused")
+      | errors: [%{"field" => field, "code" => Atom.to_string(code)}]
+    })
+  end
+
+  defp reply_constant_error(conn, _other), do: Response.internal_error(conn)
+
+  # Allowlist render (INV-2).
+  defp render_constant(row, system) do
+    %{
+      "id" => row.id,
+      "name" => row.name,
+      "value" => row.value,
+      "value_kk" => row.value_kk,
+      "value_ru" => row.value_ru,
+      "replaces_system_value" => MapSet.member?(system, row.name)
+    }
+  end
+
+  # The company's constants lead the picker (design screen 3); no group when there are none.
+  defp with_constant_group(catalog, prefix) do
+    case TemplateConstants.list(prefix) do
+      [] ->
+        catalog
+
+      rows ->
+        group = %{group: :constants, table: nil, entries: Enum.map(rows, &constant_entry/1)}
+        Map.update!(catalog, :groups, &[group | &1])
+    end
+  end
+
+  defp constant_entry(row) do
+    ru = row.value_ru || row.value
+    kk = row.value_kk || row.value
+    en = row.value || row.value_ru
+
+    %{
+      name: row.name,
+      placeholder: "{{" <> row.name <> "}}",
+      localized: Enum.map(["kk", "ru"], &("{{" <> row.name <> "." <> &1 <> "}}")),
+      caption: (ru || kk) && %{ru: ru || kk, kk: kk || ru, en: en || ru || kk}
+    }
+  end
 
   # ── replies ─────────────────────────────────────────────────────────────────
 

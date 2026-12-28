@@ -4252,6 +4252,31 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
+          "admin/official-forms, tab Constants: the company's name -> value table (web/src/pages/admin/official-forms/TemplateConstantsTab.tsx)"
+        ],
+        "functions": [
+          "Letflow.Documents.TemplateConstants.create/3",
+          "Letflow.Documents.TemplateConstants.update/4",
+          "Letflow.Documents.TemplateConstants.delete/3"
+        ],
+        "route": [
+          "GET /api/v1/documents/official-form-constants",
+          "POST /api/v1/documents/official-form-constants",
+          "PUT /api/v1/documents/official-form-constants/:id",
+          "DELETE /api/v1/documents/official-form-constants/:id"
+        ],
+        "code_refs": [
+          "lib/letflow/documents/template_constants.ex",
+          "lib/letflow/routers/documents.ex::GET /api/v1/documents/official-form-constants",
+          "lib/letflow/routers/documents.ex::POST /api/v1/documents/official-form-constants",
+          "lib/letflow/routers/documents.ex::PUT /api/v1/documents/official-form-constants/:id",
+          "lib/letflow/routers/documents.ex::DELETE /api/v1/documents/official-form-constants/:id"
+        ],
+        "result": "BUILT (T-5365): the company types a constant (lower-case name; plain, Kazakh and Russian values) that fills {{name}} in every company copy of a form; a set cell wins over the system value of its name (the row is marked), an empty cell never does; one audit row per write holds the name only; no new permission"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
           "admin/official-forms detail: the button of the new standard and the line of the print (web/src/pages/admin/official-forms/OfficialFormDetail.tsx)"
         ],
         "functions": [

@@ -63,6 +63,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.FormTemplate
   alias Letflow.Documents.OfficialFormTemplate
+  alias Letflow.Documents.TemplateConstants
   alias Letflow.Repo
   alias Letflow.TenantProvisioning
 
@@ -185,7 +186,8 @@ defmodule Letflow.Documents.OfficialFormTemplates do
          :ok <- validate_locale(locale),
          :ok <- validate_bytes(bytes),
          {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
-         {:ok, result} <- check(form, bytes, opts) do
+         {:ok, result} <-
+           check(form, bytes, Keyword.put(opts, :constants, TemplateConstants.for_print(prefix))) do
       now = DateTime.utc_now()
 
       Repo.transaction(fn ->
@@ -349,7 +351,8 @@ defmodule Letflow.Documents.OfficialFormTemplates do
                row.content,
                data,
                lang,
-               Keyword.take(opts, [:scanner, :catalog, :localize])
+               Keyword.take(opts, [:scanner, :catalog, :localize]) ++
+                 [constants: TemplateConstants.for_print(prefix)]
              ) do
           {:ok, bin} ->
             {:ok, bin}

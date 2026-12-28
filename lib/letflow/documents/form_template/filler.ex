@@ -8,7 +8,9 @@ defmodule Letflow.Documents.FormTemplate.Filler do
 
   The template is the company's own (owner direction of 27 Dec 2026): a name may stand any
   number of times, in the body, a header or a footer; a name the form does not know prints
-  blank. Every name is also offered as `name.kk` and `name.ru`, the value in that language:
+  blank. The company's own constants (`opts[:constants]`, `TemplateConstants.for_print/1`) win
+  over the system value of their name where their cell is set (T-5365).
+  Every name is also offered as `name.kk` and `name.ru`, the value in that language:
   the platform's wording comes from the catalog, and the data from `opts[:localize]`, a
   function `lang -> data` of the same source that built `data` (without it, `data` serves
   every language). A table row holding line names of a repeat is copied once per line.
@@ -41,6 +43,7 @@ defmodule Letflow.Documents.FormTemplate.Filler do
       Enum.reduce(localized, base.all, fn {code, v}, acc ->
         Map.merge(suffixed(v.all, code), acc)
       end)
+      |> with_constants(Keyword.get(opts, :constants, %{}), lang)
 
     rows =
       Enum.reduce(localized, base.rows, fn {code, v}, acc ->
@@ -72,6 +75,22 @@ defmodule Letflow.Documents.FormTemplate.Filler do
       Package.write(Map.put(parts, "word/document.xml", tree))
     end
   end
+
+  # The company's constants (T-5365) replace the system value of their name, only where a cell is
+  # set: `{{x}}` takes the plain value, then the value in the print's language; `{{x.kk}}` takes
+  # the Kazakh cell, then the plain value. A name no constant sets keeps the system value.
+  defp with_constants(all, constants, lang) do
+    Enum.reduce(constants, all, fn {name, cells}, acc ->
+      acc = put_set(acc, name, cells["value"] || cells["value_" <> lang])
+
+      Enum.reduce(Keys.suffixes(), acc, fn code, acc ->
+        put_set(acc, name <> "." <> code, cells["value_" <> code] || cells["value"])
+      end)
+    end)
+  end
+
+  defp put_set(values, _name, nil), do: values
+  defp put_set(values, name, value), do: Map.put(values, name, value)
 
   # The values of one language: every single name, and the lines of each repeat.
   defp values(layout, keys, data, lang, catalog) do

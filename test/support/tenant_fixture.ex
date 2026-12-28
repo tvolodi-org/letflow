@@ -216,6 +216,8 @@ defmodule Letflow.TenantFixture do
     "notification_files",
     "notification_outbound_counters",
     "notification_templates",
+    # T-5365: the company's template constants.
+    "official_form_constants",
     "official_form_templates",
     # T-2597 (pilot gap G14): the per-tenant outbound allow-list (channels and destinations).
     "outbound_destinations",

@@ -28,17 +28,41 @@ defmodule Letflow.Documents.FormTemplate.Check do
         do: {name, place(part)}
   end
 
-  @doc "The warnings: `%{code, name, place}`; a name is only ever a bare placeholder name."
-  @spec warnings(map(), [{String.t(), atom()}], Keys.t()) :: [map()]
-  def warnings(parts, names, keys) do
-    known = Keys.known(keys)
+  @doc """
+  The warnings: `%{code, name, place}`; a name is only ever a bare placeholder name.
+  `constants` (T-5365) are the company's constants: a name one of them sets is known, and a
+  name that a constant and the form both fill is warned as `constant_replaces_system`.
+  """
+  @spec warnings(map(), [{String.t(), atom()}], Keys.t(), map()) :: [map()]
+  def warnings(parts, names, keys, constants \\ %{}) do
+    system = Keys.known(keys)
+    own = own_names(constants)
+    used = Enum.uniq_by(names, &elem(&1, 0))
 
     unknown =
-      for {name, part} <- Enum.uniq_by(names, &elem(&1, 0)),
-          not MapSet.member?(known, name),
+      for {name, part} <- used,
+          not MapSet.member?(system, name),
+          not MapSet.member?(own, name),
           do: %{code: "unknown_name", name: name, place: %{part: part}}
 
-    Enum.take(not_filled(parts) ++ unknown, @max_warnings)
+    replaced =
+      for {name, part} <- used,
+          MapSet.member?(system, name),
+          MapSet.member?(own, name),
+          do: %{code: "constant_replaces_system", name: name, place: %{part: part}}
+
+    Enum.take(not_filled(parts) ++ replaced ++ unknown, @max_warnings)
+  end
+
+  # Every name a constant with at least one set cell fills, plain and per language.
+  defp own_names(constants) do
+    suffixes = [""] ++ Enum.map(Keys.suffixes(), &("." <> &1))
+
+    for {name, cells} <- constants,
+        Enum.any?(Map.values(cells), & &1),
+        suffix <- suffixes,
+        into: MapSet.new(),
+        do: name <> suffix
   end
 
   defp not_filled(parts) do

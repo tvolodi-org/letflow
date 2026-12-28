@@ -36,7 +36,12 @@ defmodule Letflow.Api.DocumentsRouteClassesTest do
     {"POST", "/documents/official-form-templates/defaults/:form/copy"},
     {"POST", "/documents/official-form-templates/:id/activate"},
     {"POST", "/documents/official-form-templates/:id/retire"},
-    {"POST", "/documents/official-form-templates/:id/rollback"}
+    {"POST", "/documents/official-form-templates/:id/rollback"},
+    # T-5365: the company's template constants, the same permission.
+    {"GET", "/documents/official-form-constants"},
+    {"POST", "/documents/official-form-constants"},
+    {"PUT", "/documents/official-form-constants/:id"},
+    {"DELETE", "/documents/official-form-constants/:id"}
   ]
 
   @hold_lines [
@@ -90,7 +95,7 @@ defmodule Letflow.Api.DocumentsRouteClassesTest do
       end
     end
 
-    test "the nineteen routes resolve their policy keys" do
+    test "the twenty-three routes resolve their policy keys" do
       assert Authorization.endpoint_policy_key("PUT", "/documents/types/:key/retention") ==
                :DocumentsRetentionManage
 
@@ -124,8 +129,8 @@ defmodule Letflow.Api.DocumentsRouteClassesTest do
        routes: routes, doc_routes: Enum.filter(routes, &(&1.router == Letflow.Routers.Documents))}
     end
 
-    test "exactly nineteen routes, all declared and none admin-plane", %{doc_routes: rows} do
-      assert length(rows) == 19
+    test "exactly twenty-three routes, all declared and none admin-plane", %{doc_routes: rows} do
+      assert length(rows) == 23
       assert Enum.all?(rows, &(&1.source == :declared))
       refute Enum.any?(rows, &(&1.class == :admin_plane))
     end
@@ -133,7 +138,7 @@ defmodule Letflow.Api.DocumentsRouteClassesTest do
     test "the policy route is tenant-wide; the hold routes are resolver routes", %{
       doc_routes: rows
     } do
-      policy = Enum.find(rows, &(&1.method == "PUT"))
+      policy = Enum.find(rows, &(&1.method == "PUT" and &1.path =~ "/types/"))
       assert policy.path == "/documents/types/:key/retention"
       assert policy.class == :tenant_wide
       assert policy.key == :DocumentsRetentionManage
@@ -152,13 +157,13 @@ defmodule Letflow.Api.DocumentsRouteClassesTest do
       refute Enum.any?(prints, &String.contains?(&1.path, "tenant"))
     end
 
-    test "R10 the nine official-form-template routes are declared and tenant-wide", %{
+    test "R10 the official-form template and constant routes are declared and tenant-wide", %{
       doc_routes: rows
     } do
       templates =
-        Enum.filter(rows, &String.starts_with?(&1.path, "/documents/official-form-templates"))
+        Enum.filter(rows, &String.starts_with?(&1.path, "/documents/official-form-"))
 
-      assert length(templates) == 11
+      assert length(templates) == 15
 
       assert templates |> Enum.map(&{&1.method, &1.path}) |> Enum.sort() ==
                Enum.sort(@template_paths)
