@@ -238,5 +238,10 @@ NOT measured: the position of each page break against Word. There is no Word her
 not the text Word laid out, and the recorded marks belong to the unfilled file.
 """
 
-File.write!(Path.join(out, "report.txt"), Enum.join(report ++ [word_note], "\n\n"))
+header =
+  if url in [nil, ""],
+    do: "THE REAL CONVERSION DID NOT RUN: filled .docx files only, no PDF and no page images.",
+    else: "Converter used: #{url}"
+
+File.write!(Path.join(out, "report.txt"), Enum.join([header] ++ report ++ [word_note], "\n\n"))
 IO.puts(File.read!(Path.join(out, "report.txt")))
