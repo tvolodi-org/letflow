@@ -46,7 +46,7 @@ defmodule Letflow.Modules.Stock.CountPrint do
     number: %{en: "Number", ru: "Номер", kk: "Нөмірі"},
     version: %{en: "Version", ru: "Версия", kk: "Нұсқа"},
     issued_at: %{en: "Issued at", ru: "Выдан", kk: "Берілген уақыты"},
-    org_unit: %{en: "Organisation unit", ru: "Подразделение", kk: "Бөлімше"},
+    org_unit: %{en: "Department", ru: "Подразделение", kk: "Бөлімше"},
     timezone: %{en: "Time zone", ru: "Часовой пояс", kk: "Уақыт белдеуі"},
     cut_off_at: %{en: "Cut-off", ru: "Дата и время среза", kk: "Қиып алу уақыты"},
     planned_start: %{en: "Planned start", ru: "Начало (план)", kk: "Басталуы (жоспар)"},
