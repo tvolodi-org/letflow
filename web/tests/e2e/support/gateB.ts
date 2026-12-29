@@ -8,6 +8,7 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
+import { chooseInPicker } from './refPicker'
 
 export const ENV = {
   admin: process.env.E2E_ADMIN_USER ?? '',
@@ -82,9 +83,20 @@ export async function openRoute(page: Page, path: string): Promise<void> {
   await expect(page).toHaveURL((url) => url.pathname === target.pathname)
 }
 
-/** Pick an option of a native select by (part of) its text; no text = the first real option. */
+/**
+ * Pick an option of a native select by (part of) its text; no text = the first real option.
+ *
+ * The stock family draws the shared search-and-choose picker of REQ-964 instead of a native list,
+ * so the helper drives BOTH: a native select by `selectOption`, the picker the way a user drives it
+ * (the term is typed into the field and the option of the list is clicked). The families that have
+ * not been migrated yet (the assets form, the count order form, the filters of the balances) keep
+ * their native lists, so the helper reads the control it is given and picks the way that control
+ * is driven. The record that is chosen is the same one in both: the first option that carries the
+ * text.
+ */
 export async function choose(select: Locator, text?: string): Promise<void> {
   await expect(select).toBeVisible()
+  if ((await select.getAttribute('role')) === 'combobox') return chooseInPicker(select, text ?? '')
   if (text) {
     // options load asynchronously (pickers read the first 200 records): wait for the one we want
     await expect(select.locator('option', { hasText: text }).first()).toBeAttached({ timeout: 20_000 })

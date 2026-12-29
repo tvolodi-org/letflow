@@ -4,12 +4,20 @@
 import { useQueries } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { loadPickerOptions, anyPickerTruncated, type PickerOption } from '@/lib/entities/pickerOptions'
+import type { RefPickerOption } from '@/components/ui/RefPicker'
 import type { EntityQueryFilterClause } from '@/types/api'
 import { stockQueryKeys } from './stockQueryKeys'
 import type { MasterType } from './stockRegisterModel'
 
 export type { PickerOption }
 export { anyPickerTruncated }
+
+/** The options of a picker of the shared search-and-choose field (REQ-965): the name and the code of the
+ *  record APART, so the picker can draw them in the order of rule 17 (the code first for the kinds people
+ *  type and search by). The loader carries both; the families that have not been migrated yet read the
+ *  joined label and build an option of their own, so the name of an option they built is empty. */
+export const refOptions = (options: readonly PickerOption[]): RefPickerOption[] =>
+  options.map((o) => ({ value: o.value, name: o.name ?? '', code: o.code }))
 
 export function usePickerOptions(type: MasterType, extra: EntityQueryFilterClause[] = [], enabled = true): PickerOption[] {
   return usePickerState(type, extra, enabled).options

@@ -1913,7 +1913,7 @@ Built (#5335, #5308): when the microphone is blocked the status line shows the f
 
 ## BP-STOCK-53 -- Units and ids shown by code and name, never a raw UUID (sweep)
 
-Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (mobile app) show their short code and name ('шт — штука'), never a raw UUID. The web document screen is not cited here: no web file was confirmed to build the label. UI-only rule: no new route.
+Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (mobile app) show their short code and name ('шт — штука'), never a raw UUID. The web document screen is cited here too: the form of a stock document shows the code and the name of every reference it picks (the department, the place, the responsible, the counterparty), never its id. UI-only rule: no new route.
 
 **Actors and their permissions.**
 
@@ -1921,7 +1921,7 @@ Built (#5321 mobile, #5327 server): a line's unit and every id of the stock docu
 
 **Steps.**
 
-1. **STOREKEEPER**: screen `web: stock document view`, `mobile: stock document form`
+1. **STOREKEEPER**: screen `web: stock document view`, `web: stock document form`, `mobile: stock document form`
    Result: labels shown, no UUID
 
 **Refusals.**

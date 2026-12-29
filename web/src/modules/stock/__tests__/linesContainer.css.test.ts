@@ -35,3 +35,29 @@ describe('LE2-T9 the lines panel fills the window and keeps a fixed fallback', (
     expect(css).toMatch(/@media \(min-width: 900px\) and \(min-height: 700px\) \{\s*\.lf-doc__lines \.lf-le \{ height: clamp\(22rem, calc\(100dvh - 15rem\), 64rem\); \}/)
   })
 })
+
+/** The declarations of every rule that hangs on the grid of the opening balance (the only grid with a
+ *  place and a responsible): the part after the selector, up to the closing brace. */
+const gridRules = (): string[] =>
+  css
+    .split(':has(th.is-col-location)')
+    .slice(1)
+    .map((rest) => rest.slice(0, rest.indexOf('}') + 1))
+
+describe('REQ-965 (T-5333) the columns of the opening grid', () => {
+  it('gives the line-number column the room its longest word needs ("Строка")', () => {
+    // The header of the line-number column is ONE word in every language ("Line", "Строка", "Жол"), so it
+    // cannot wrap: the shared 3rem of the column cut the ru word in half and it overlapped the header of
+    // the item (the GUI review of the slice). The cell keeps 24px of padding, so the column needs about
+    // 45px of room for the word: 4.5rem is the bound, 5rem is what the grid takes.
+    const width = gridRules().join(' ').match(/th\.is-idx \{ width: ([\d.]+)rem; \}/)
+    expect(width, 'the grid declares no width of its own for the line-number column').not.toBeNull()
+    expect(Number(width![1])).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('widens the line-number column of the opening grid only', () => {
+    // The other grids (the receipt, the issue, the quick count, the inspection) keep the shared width:
+    // only the grid with a place and a responsible needs the room of the picker and of its header.
+    expect(css).toContain('.lf-le__table:not(.lf-le__table--saved) th.is-idx { width: 3rem; }')
+  })
+})

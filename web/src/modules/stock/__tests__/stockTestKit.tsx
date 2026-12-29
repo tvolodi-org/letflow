@@ -142,6 +142,35 @@ export function postsTo(client: ClientMock, suffix: string): unknown[][] {
   return client.post.mock.calls.filter(([p]) => p === `${DOCS}/${suffix}`)
 }
 
+/**
+ * REQ-965: the pickers of the stock family are the shared search-and-choose picker of REQ-964. Its list is
+ * drawn only while the picker is open, so a test that reads a value reads it from the field (the display of the
+ * record it holds), and a test that chooses from the list opens the picker and clicks the row of the option.
+ */
+
+/** The row of an option of an open picker: the test id of the picker and the id of the record. The picker is
+ *  opened first (the shared picker draws its list only while it is open). */
+export async function pickOption(testId: string, value: string, scope: ParentNode = document.body): Promise<void> {
+  const input = scope.querySelector<HTMLInputElement>(`[data-testid="${testId}-input"]`)
+  if (input) fireEvent.focus(input)
+  fireEvent.click(await screen.findByTestId(`${testId}-option-${value}`))
+}
+
+/** Chooses an option of the picker of a cell of the grid: the popup of a picker stands in a portal, so the
+ *  option is not in the row; the row is the scope of the input. */
+export async function pickFromList(scope: HTMLElement, label: string, text: string): Promise<void> {
+  document.querySelectorAll<HTMLInputElement>('input[role="combobox"]').forEach((i) => fireEvent.focusOut(i))
+  fireEvent.focus(within(scope).getByLabelText(label))
+  const option = (await screen.findAllByRole('option')).find((o) => (o.textContent ?? '').includes(text))
+  if (!option) throw new Error(`no option holds "${text}"`)
+  fireEvent.click(option)
+}
+
+/** The value a picker shows: the display of the record it holds (never its id). */
+export function shownValue(scope: HTMLElement, label: string): string {
+  return (within(scope).getByLabelText(label) as HTMLInputElement).value
+}
+
 /** T-1448: a new draft shows the empty state of the lines editor; the first Add line opens the first row. */
 export async function addFirstLine(): Promise<HTMLElement> {
   fireEvent.click(await screen.findByRole('button', { name: 'Add line' }))

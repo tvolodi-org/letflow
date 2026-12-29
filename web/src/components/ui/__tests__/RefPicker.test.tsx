@@ -49,6 +49,7 @@ interface HarnessProps {
   initialOpen?: boolean
   initialTerm?: string
   emptyState?: { text?: string; reason?: string; link?: React.ReactNode }
+  placeholder?: string
   onChange?: (value: string | null) => void
 }
 
@@ -80,6 +81,7 @@ function Harness(props: HarnessProps): React.ReactElement {
         initialOpen={props.initialOpen}
         initialTerm={props.initialTerm}
         emptyState={props.emptyState}
+        placeholder={props.placeholder}
       />
       <output data-testid="stored">{value ?? ''}</output>
     </form>
@@ -111,6 +113,11 @@ describe('RP-1 the props', () => {
     fireEvent.click(await screen.findByTestId(`ref-picker-option-${OPTIONS[1].value}`))
     expect(seen).toEqual([OPTIONS[1].value])
     expect(screen.getByTestId('stored')).toHaveTextContent(OPTIONS[1].value)
+  })
+
+  it('takes the word of the placeholder from the caller (a cell of a grid has no room for the long one)', () => {
+    render(<Harness placeholder="Choose" />)
+    expect(input()).toHaveAttribute('placeholder', 'Choose')
   })
 
   it('takes no input when it is disabled', () => {
@@ -333,6 +340,19 @@ describe('RP-4 the search', () => {
     await waitFor(() => expect(asked).toContain('bolt'))
     await screen.findByTestId(`ref-picker-option-${OPTIONS[1].value}`)
     expect(screen.queryByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toBeNull()
+  })
+
+  it('keeps the option of the empty value in the list: it is the `All` of a filter (REQ-965)', async () => {
+    const withAll: RefPickerOption[] = [{ value: '', name: 'All' }, ...OPTIONS]
+    render(<Harness options={withAll} initial={OPTIONS[0].value} />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.change(input(), { target: { value: 'bolt' } })
+    // The term narrows the list to the records it names...
+    expect(screen.queryByTestId(`ref-picker-option-${OPTIONS[2].value}`)).toBeNull()
+    expect(screen.getByTestId(`ref-picker-option-${OPTIONS[1].value}`)).toBeInTheDocument()
+    // ...and the `All` of the filter stays: the user goes back to it without clearing the field.
+    expect(screen.getByTestId('ref-picker-option-')).toBeInTheDocument()
   })
 
   it('says that the list of the server is partial', async () => {

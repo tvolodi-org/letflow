@@ -5,7 +5,7 @@
  *  a person who may create the record, and the text never changes with the role. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { act, cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { AccessState } from '@/auth/access/types'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { stockMessages } from '../stockMessages'
@@ -44,6 +44,14 @@ afterEach(() => {
   useUiLocaleStore.getState().reloadFromEnvironment()
 })
 
+/** REQ-965: the empty state of a picker of the family is the one of the shared picker (REQ-959's prop). */
+const emptyStates = async () =>
+  Promise.all([
+    screen.findByTestId('stock-picker-org-unit-empty'),
+    screen.findByTestId('stock-picker-location-empty'),
+    screen.findByTestId('stock-picker-responsible-empty'),
+  ])
+
 describe('picker truncated notice', () => {
   it('shows the notice when a picker list reaches the cap', async () => {
     const masters = clientMock.post.getMockImplementation()!
@@ -59,7 +67,8 @@ describe('picker truncated notice', () => {
   it('shows no notice when every list is complete', async () => {
     renderStock(NEW, withPost)
     await screen.findByTestId('document-form')
-    await screen.findAllByRole('option', { name: 'Main store' })
+    fireEvent.focus(within(screen.getByTestId('document-form')).getByLabelText('Department'))
+    await screen.findByRole('option', { name: /Main store/ })
     expect(screen.queryByTestId('list-truncated')).not.toBeInTheDocument()
   })
 })
@@ -71,7 +80,7 @@ describe('REQ-959 the empty pickers of the stock document form', () => {
 
   it('each of the three pickers says what is missing, why it is needed and links to the screen that creates it', async () => {
     renderStock(NEW, withWriters)
-    const states = await screen.findAllByTestId('select-empty-state')
+    const states = await emptyStates()
     expect(states).toHaveLength(3)
     expect(states[0]).toHaveTextContent('There is no active department to choose.')
     expect(states[0]).toHaveTextContent('A stock document names the department it moves in.')
@@ -92,11 +101,11 @@ describe('REQ-959 the empty pickers of the stock document form', () => {
         text: s.querySelector('.lf-empty__text')?.textContent ?? '',
       }))
     renderStock(NEW, withWriters)
-    const withLink = await screen.findAllByTestId('select-empty-state')
+    const withLink = await emptyStates()
     expect(within(withLink[0]).getByRole('link')).toBeInTheDocument()
     cleanup()
     renderStock(NEW, withPost)
-    const withoutLink = await screen.findAllByTestId('select-empty-state')
+    const withoutLink = await emptyStates()
     for (const state of withoutLink) {
       expect(within(state).queryByRole('link')).not.toBeInTheDocument()
     }
@@ -105,7 +114,7 @@ describe('REQ-959 the empty pickers of the stock document form', () => {
 
   it('the picker of the two-side form says the same', async () => {
     renderStock(`${NEW}?kind=transfer`, withWriters)
-    const states = await screen.findAllByTestId('select-empty-state')
+    const states = await screen.findAllByTestId('stock-picker-org-unit-from-empty')
     expect(states.length).toBeGreaterThan(0)
     expect(states[0]).toHaveTextContent('There is no active department to choose.')
     expect(within(states[0]).getByRole('link', { name: 'Create a department' })).toHaveAttribute('href', '/admin/org/units')
@@ -143,7 +152,7 @@ describe('REQ-959 the empty pickers of the stock document form', () => {
 
   it('the screen says it in Russian and in Kazakh too', async () => {
     renderStock(NEW, withWriters)
-    await screen.findAllByTestId('select-empty-state')
+    await emptyStates()
     await act(async () => useUiLocaleStore.getState().setLocaleTransient('ru'))
     expect(await screen.findByText('Нет действующего подразделения.')).toBeInTheDocument()
     expect(await screen.findByText('Нет действующего места хранения.')).toBeInTheDocument()

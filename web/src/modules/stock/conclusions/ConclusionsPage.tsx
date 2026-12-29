@@ -18,17 +18,17 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { PaginationControls } from '@/components/ui/PaginationControls'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { DetailTabs, ListDetail } from '@/components/ui/listDetail'
 import { useDebounce } from '@/hooks/useDebounce'
 import { formatDate } from '@/i18n/format'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
-import { SearchSelect } from '../documents/SearchSelect'
 import { StockIntlProvider } from '../StockIntlProvider'
 import { StockHelpLink } from '../help/StockHelpLink'
 import { RegisterError } from '../register/RegisterShell'
-import { anyPickerTruncated, usePickerOptions } from '../register/stockPickers'
+import { anyPickerTruncated, refOptions, usePickerOptions } from '../register/stockPickers'
 import { stockQueryKeys } from '../register/stockQueryKeys'
 import { STOCK_POST, STOCK_REVERSE } from '../stockPermissions'
 import { ConclusionActions, ConclusionForm, ConclusionHistory } from './ConclusionPanel'
@@ -269,13 +269,15 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
         {select('kind', t('col.kind'), ['import', 'export'], 'kind')}
         {select('state', t('col.state'), ['draft', 'registered', 'cancelled', 'all'], 'state', t('filter.state.default'))}
         {select('validity', t('filter.validity'), ['valid', 'ending', 'expired', 'not_yet_valid'], 'validity')}
-        <SearchSelect
+        <RefPicker
           name="conclusions-filter-item"
           label={t('filter.item')}
           width="m"
           value={filters.item}
-          onChange={(item) => setFilters({ ...filters, item })}
-          options={[{ value: '', label: t('all') }, ...items]}
+          onChange={(item) => setFilters({ ...filters, item: item ?? '' })}
+          options={[{ value: '', name: t('all') }, ...refOptions(items)]}
+          display="codeName"
+          data-testid="stock-picker-conclusion-filter-item"
         />
         <Select
           name="conclusions-sort"

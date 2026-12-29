@@ -31,35 +31,37 @@ afterEach(() => (cleanup(), vi.useRealTimers()))
 const form = () => within(screen.getByTestId('document-form'))
 const input = (label: string | RegExp, scope?: ReturnType<typeof form>) => (scope ?? form()).getByLabelText(label) as HTMLInputElement
 const side = (s: 'from' | 'to') => within(screen.getByTestId(`side-${s}`))
-async function ready(option = 'Main store') {
+/** REQ-965: the picker shows the display of the record it holds; its list is drawn while the picker is open. */
+async function ready(display = 'Main store') {
   await screen.findByTestId('document-form')
-  await form().findAllByRole('option', { name: option })
+  await waitFor(() => expect(input('Department')).toHaveValue(display))
 }
 const settled = async () => {
-  await ready('Shelf A')
-  await form().findAllByRole('option', { name: 'Aigul B.' })
+  await screen.findByTestId('document-form')
+  await waitFor(() => expect(input('Location')).toHaveValue('Shelf A'))
+  await waitFor(() => expect(input('Responsible')).toHaveValue('Aigul B.'))
 }
 
 describe('T-3533/T-3577 the department is proposed', () => {
   it.each(['receipt', 'issue', 'write_off', 'opening'])('%s: one unit is selected and can be changed', async (kind) => {
     renderStock(`${NEW}?kind=${kind}`, withPost)
-    await waitFor(() => expect(input('Department').value).toBe('u1'))
+    await waitFor(() => expect(input('Department').value).toBe('Main store'))
     expect(input('Department')).not.toBeDisabled()
   })
 
   it.each(['transfer', 'hand_over', 'return'])('%s: one unit is selected on both sides', async (kind) => {
     renderStock(`${NEW}?kind=${kind}`, withPost)
-    await waitFor(() => expect(input('Department', side('from')).value).toBe('u1'))
-    expect(input('Department', side('to')).value).toBe('u1')
+    await waitFor(() => expect(input('Department', side('from')).value).toBe('Main store'))
+    expect(input('Department', side('to')).value).toBe('Main store')
   })
 
   it('two units and no last used value: the first one', async () => {
     fakeMasters(clientMock, TWO_UNITS)
     renderStock(`${NEW}?kind=receipt`, asUser)
-    await waitFor(() => expect(input('Department').value).toBe('u1'))
+    await waitFor(() => expect(input('Department').value).toBe('Main store'))
   })
 
-  it.each([['u2', 'u2'], ['gone', 'u1']])('last used value %s: %s is proposed', async (last, expected) => {
+  it.each([['u2', 'Branch store'], ['gone', 'Main store']])('last used value %s: %s is proposed', async (last, expected) => {
     localStorage.setItem(KEY, JSON.stringify({ orgUnitId: last }))
     fakeMasters(clientMock, TWO_UNITS)
     renderStock(`${NEW}?kind=receipt`, asUser)
@@ -68,8 +70,8 @@ describe('T-3533/T-3577 the department is proposed', () => {
 
   it('the user clears it: it is not selected again', async () => {
     renderStock(`${NEW}?kind=receipt`, withPost)
-    await waitFor(() => expect(input('Department').value).toBe('u1'))
-    fireEvent.change(input('Department'), { target: { value: '' } })
+    await waitFor(() => expect(input('Department').value).toBe('Main store'))
+    fireEvent.click(screen.getByTestId('stock-picker-org-unit-clear'))
     fireEvent.change(input(/^Note/), { target: { value: 'later render' } })
     expect(input('Department').value).toBe('')
     expect(form().getByText('Choose the department.')).toBeInTheDocument()
@@ -89,8 +91,8 @@ describe('T-3533 Responsible is proposed on every one-side kind with the field',
   it.each(['receipt', 'issue', 'write_off'])('%s: the linked employee', async (kind) => {
     fakeMasters(clientMock, { ...MASTERS, org_employee: [rec('e1', { full_name: 'Aigul B.' }), rec('e2', { full_name: 'Marat K.', user_id: 'user-9' })] })
     renderStock(`${NEW}?kind=${kind}`, asUser)
-    await ready('Marat K.')
-    await waitFor(() => expect(input('Responsible').value).toBe('e2'))
+    await ready()
+    await waitFor(() => expect(input('Responsible').value).toBe('Marat K.'))
   })
 })
 
@@ -115,10 +117,10 @@ describe('T-3577 remembered values and messages', () => {
     fakeMasters(clientMock, TWO)
     renderStock(`${NEW}?kind=${kind}`, asUser)
     const scope = () => (kind === 'receipt' ? form() : side('from'))
-    await waitFor(() => expect(input('Location', scope()).value).toBe('l2'))
-    await waitFor(() => expect(input('Responsible', scope()).value).toBe('e2'))
-    if (kind === 'hand_over') expect(input('Location', side('to')).value).toBe('l2')
-    fireEvent.change(input('Location', scope()), { target: { value: '' } })
+    await waitFor(() => expect(input('Location', scope()).value).toBe('Shelf B'))
+    await waitFor(() => expect(input('Responsible', scope()).value).toBe('Marat K.'))
+    if (kind === 'hand_over') expect(input('Location', side('to')).value).toBe('Shelf B')
+    fireEvent.click(screen.getByTestId(kind === 'receipt' ? 'stock-picker-location-clear' : 'stock-picker-location-from-clear'))
     expect(input('Location', scope()).value).toBe('')
     expect(scope().getByText('Choose the location.')).toBeInTheDocument()
   })

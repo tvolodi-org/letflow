@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { stockMessages } from '../stockMessages'
 import { accessibleFormProblems } from '@/test-utils/a11yForm'
-import { DOCS, LIST, MASTERS, addFirstLine, fakeMasters, pickItem, refusal, rec, renderStock, stockDoc, withPost } from './stockTestKit'
+import { DOCS, LIST, MASTERS, addFirstLine, fakeMasters, pickItem, pickOption, rec, refusal, renderStock, stockDoc, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -45,22 +45,23 @@ const group = (side: 'from' | 'to') => screen.getByTestId(`side-${side}`)
 const form = () => within(screen.getByTestId('document-form'))
 // Waits for the form to render before the first sync access (slow shards).
 const formReady = async () => within(await screen.findByTestId('document-form'))
+/** REQ-965: the pickers of the sides are the shared picker: the option is chosen from its list. */
+const PICKER: Record<string, string> = { Department: 'org-unit', Location: 'location', Responsible: 'responsible' }
 const pick = (side: 'from' | 'to', label: string, value: string) =>
-  fireEvent.change(within(group(side)).getByLabelText(label), { target: { value } })
+  pickOption(`stock-picker-${PICKER[label]}-${side}`, value, group(side))
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
 
 async function ready() {
-  await (await formReady()).findAllByRole('option', { name: 'Branch store' })
-  await (await formReady()).findAllByRole('option', { name: 'Shelf B' })
-  await (await formReady()).findAllByRole('option', { name: 'Marat K.' })
+  await formReady()
+  await waitFor(() => expect(within(group('from')).getByLabelText('Department')).toHaveValue('Main store'))
   fireEvent.change(form().getByLabelText('Event time, date'), { target: { value: '2026-11-04' } })
   fireEvent.change(form().getByLabelText('Event time, time'), { target: { value: '10:00' } })
 }
 async function fillSides(from: [string, string, string], to: [string, string, string]) {
   for (const [side, v] of [['from', from], ['to', to]] as const) {
-    pick(side, 'Department', v[0])
-    pick(side, 'Location', v[1])
-    pick(side, 'Responsible', v[2])
+    await pick(side, 'Department', v[0])
+    await pick(side, 'Location', v[1])
+    await pick(side, 'Responsible', v[2])
   }
 }
 async function fillLine() {
@@ -76,7 +77,7 @@ describe('T1 create per kind', () => {
     await ready()
     await fillSides(['u1', 'l1', 'e1'], ['u2', 'l2', 'e2'])
     await fillLine()
-    pick('from', 'Department', 'u1')
+    await pick('from', 'Department', 'u1')
     save()
     await waitFor(() => expect(created()).toHaveLength(1))
     expect(created()[0][1]).toEqual({
@@ -134,16 +135,16 @@ describe('T1 create per kind', () => {
   it('T1e hand over copies From department and location into To until To is touched', async () => {
     renderStock(`${NEW}?kind=hand_over`, withPost)
     await ready()
-    pick('from', 'Department', 'u2')
-    pick('from', 'Location', 'l2')
-    expect(within(group('to')).getByLabelText('Department')).toHaveValue('u2')
-    expect(within(group('to')).getByLabelText('Location')).toHaveValue('l2')
+    await pick('from', 'Department', 'u2')
+    await pick('from', 'Location', 'l2')
+    expect(within(group('to')).getByLabelText('Department')).toHaveValue('Branch store')
+    expect(within(group('to')).getByLabelText('Location')).toHaveValue('Shelf B')
     expect(within(group('to')).getByLabelText('Responsible')).toHaveValue('')
-    pick('to', 'Location', 'l1')
-    pick('from', 'Location', 'l2')
-    expect(within(group('to')).getByLabelText('Location')).toHaveValue('l1')
-    pick('from', 'Responsible', 'e1')
-    pick('to', 'Responsible', 'e2')
+    await pick('to', 'Location', 'l1')
+    await pick('from', 'Location', 'l2')
+    expect(within(group('to')).getByLabelText('Location')).toHaveValue('Shelf A')
+    await pick('from', 'Responsible', 'e1')
+    await pick('to', 'Responsible', 'e2')
     await fillLine()
     save()
     await waitFor(() => expect(created()).toHaveLength(1))
@@ -152,8 +153,8 @@ describe('T1 create per kind', () => {
   it('a transfer does not copy From into To', async () => {
     renderStock(`${NEW}?kind=transfer`, withPost)
     await ready()
-    pick('from', 'Department', 'u2')
-    expect(within(group('to')).getByLabelText('Department')).toHaveValue('u1') // T-3577: the default, not the copy
+    await pick('from', 'Department', 'u2')
+    expect(within(group('to')).getByLabelText('Department')).toHaveValue('Main store') // T-3577: the default, not the copy
   })
   it('edit of a return keeps the document department fixed on the To side and sends the whole header', async () => {
     const doc = stockDoc({
@@ -166,10 +167,10 @@ describe('T1 create per kind', () => {
     renderStock(`${LIST}/d9`, withPost)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     await screen.findByTestId('document-form')
-    await (await formReady()).findAllByRole('option', { name: 'Branch store' })
+    await waitFor(() => expect(within(group('from')).getByLabelText('Department')).toHaveValue('Branch store'))
     expect(within(group('to')).getByLabelText('Department')).toBeDisabled()
     expect(within(group('from')).getByLabelText('Department')).not.toBeDisabled()
-    expect(within(group('from')).getByLabelText('Department')).toHaveValue('u2')
+    expect(within(group('from')).getByLabelText('Department')).toHaveValue('Branch store')
     save()
     await waitFor(() => expect(clientMock.put).toHaveBeenCalledTimes(1))
     expect(clientMock.put.mock.calls[0][1]).toEqual({

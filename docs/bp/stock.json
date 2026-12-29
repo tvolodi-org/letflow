@@ -4151,7 +4151,7 @@
     "id": "BP-STOCK-53",
     "area": "stock",
     "title": "Units and ids shown by code and name, never a raw UUID (sweep)",
-    "description": "Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (mobile app) show their short code and name ('шт — штука'), never a raw UUID. The web document screen is not cited here: no web file was confirmed to build the label. UI-only rule: no new route.",
+    "description": "Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (mobile app) show their short code and name ('шт — штука'), never a raw UUID. The web document screen is cited here too: the form of a stock document shows the code and the name of every reference it picks (the department, the place, the responsible, the counterparty), never its id. UI-only rule: no new route.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -4176,6 +4176,7 @@
         "actor": "STOREKEEPER",
         "forms": [
           "web: stock document view",
+          "web: stock document form",
           "mobile: stock document form"
         ],
         "functions": [],
@@ -4186,7 +4187,11 @@
           "lib/letflow/modules/stock/document_print.ex",
           "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/counts/:id/print/:kind",
           "apps/mobile/lib/features/stock/documents/document_pickers.dart",
-          "apps/mobile/lib/features/stock/documents/document_pickers.dart"
+          "apps/mobile/lib/features/stock/documents/document_pickers.dart",
+          "web/src/modules/stock/documents/DocumentForm.tsx",
+          "web/src/modules/stock/documents/SideGroup.tsx",
+          "web/src/modules/stock/documents/LinesEditor.tsx",
+          "web/src/components/ui/RefPicker.tsx"
         ],
         "result": "labels shown, no UUID"
       }

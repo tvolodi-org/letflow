@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
-import { DOCS, LIST, addFirstLine, fakeDocument, pickItem, fakeMasters, queryBodies, refusal, renderStock, stockDoc, withAtom, withPost } from './stockTestKit'
+import { DOCS, LIST, addFirstLine, fakeDocument, fakeMasters, pickItem, pickOption, queryBodies, refusal, renderStock, stockDoc, withAtom, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -29,24 +29,32 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 const form = () => within(screen.getByTestId('document-form'))
-const pick = (label: string | RegExp, value: string, scope?: HTMLElement) =>
-  fireEvent.change((scope ? within(scope) : form()).getByLabelText(label), { target: { value } })
+const PICKER: Record<string, string> = {
+  Department: 'stock-picker-org-unit', Location: 'stock-picker-location',
+  Responsible: 'stock-picker-responsible', Counterparty: 'stock-picker-counterparty',
+}
+/** REQ-965: a picker of a record is chosen from its list (the shared picker); the other fields are typed. */
+const pick = (label: string | RegExp, value: string, scope?: HTMLElement) => {
+  const key = typeof label === 'string' ? label : label.source.replace(/[\^$]/g, '')
+  const picker = PICKER[key]
+  return picker
+    ? pickOption(picker, value, scope)
+    : Promise.resolve(fireEvent.change((scope ? within(scope) : form()).getByLabelText(label), { target: { value } }))
+}
 
 async function fillHeader() {
   await screen.findByTestId('document-form')
-  await form().findByRole('option', { name: 'Main store' })
-  await form().findByRole('option', { name: 'Shelf A' })
-  await form().findByRole('option', { name: 'Aigul B.' })
+  await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('Main store'))
   fireEvent.change(form().getByLabelText('Event time, date'), { target: { value: '2026-11-04' } })
   fireEvent.change(form().getByLabelText('Event time, time'), { target: { value: '10:00' } })
-  pick('Department', 'u1')
-  pick('Location', 'l1')
-  pick('Responsible', 'e1')
+  await pick('Department', 'u1')
+  await pick('Location', 'l1')
+  await pick('Responsible', 'e1')
 }
 async function fillLine(item: string, qty: string, row?: HTMLElement) {
   const r = row ?? (await addFirstLine())
   await pickItem(r, item)
-  pick('Quantity', qty, r)
+  await pick('Quantity', qty, r)
 }
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
 const firstRow = () => screen.getAllByTestId('line-editor-row')[0]
@@ -58,17 +66,19 @@ describe('C3-a/b/c create per kind', () => {
     await fillHeader()
     for (const l of [/^Counterparty/, /^Supplier document reference/, /^Received on/]) expect(form().getByLabelText(l)).toBeInTheDocument()
     expect(form().queryByLabelText(/^Reason$/)).not.toBeInTheDocument()
-    await form().findByRole('option', { name: 'Acme Ltd' })
-    pick(/^Counterparty/, 'c1')
-    pick(/^Supplier document reference/, 'INV-7')
-    pick(/^Received on/, '2026-11-03')
-    pick(/^Note/, 'first batch')
+    // REQ-965: the word of the optional counterparty does not change with the picker: the field shows the
+    // word of the plain list of the day ('None') until a counterparty is chosen.
+    expect(form().getByLabelText(/^Counterparty/)).toHaveAttribute('placeholder', 'None')
+    await pickOption('stock-picker-counterparty', 'c1')
+    await pick(/^Supplier document reference/, 'INV-7')
+    await pick(/^Received on/, '2026-11-03')
+    await pick(/^Note/, 'first batch')
     await fillLine('i1', '3.5')
     const row = firstRow()
     await within(row).findByRole('option', { name: 'LOT-7' })
-    pick(/^Lot/, 't1', row)
-    pick(/^Unit price/, '2.5', row)
-    pick(/^Line value/, '8.75', row)
+    await pick(/^Lot/, 't1', row)
+    await pick(/^Unit price/, '2.5', row)
+    await pick(/^Line value/, '8.75', row)
     save()
     await waitFor(() => expect(created()).toHaveLength(1))
     expect(created()[0][1]).toEqual({
@@ -98,11 +108,11 @@ describe('C3-a/b/c create per kind', () => {
     await fillLine('i1', '2')
     save()
     expect(created()).toHaveLength(0)
-    pick(/^Reason$/, 'other')
+    await pick(/^Reason$/, 'other')
     save()
     expect(created()).toHaveLength(0)
     expect(screen.getByText('Give the reason text.')).toBeInTheDocument()
-    pick(/^Reason text/, 'burnt')
+    await pick(/^Reason text/, 'burnt')
     expect(form().queryByLabelText(/^Counterparty/)).not.toBeInTheDocument()
     save()
     await waitFor(() => expect(created()).toHaveLength(1))
@@ -159,7 +169,7 @@ describe('C3-e checks before sending', () => {
     const row = await addFirstLine()
     await pickItem(row, 'i1')
     await within(row).findByRole('option', { name: 'LOT-7' })
-    pick(/^Lot/, 't1', row)
+    await pick(/^Lot/, 't1', row)
     await pickItem(row, 'i2')
     expect(within(row).getByLabelText(/^Lot/)).toHaveValue('')
     await within(row).findByText('pcs')

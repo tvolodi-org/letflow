@@ -21,12 +21,12 @@ import { Field } from '@/components/ui/Field'
 import { DateField, DateTimeField } from '@/components/ui/DateField'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
 import { Select, type PickerEmptyState } from '@/components/ui/Select'
+import { RefPicker } from '@/components/ui/RefPicker'
 
 /** The empty state of a picker of this form: the text (what is missing) is always given. */
 type PickerEmpty = PickerEmptyState & { text: string }
-import { SearchSelect } from './SearchSelect'
 import { linkedEmployeeId } from '@/lib/references'
-import { usePickerOptions, usePickerState, anyPickerTruncated, listed, loadLast, saveLast } from '../register/stockPickers'
+import { usePickerOptions, usePickerState, anyPickerTruncated, listed, loadLast, refOptions, saveLast } from '../register/stockPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { stockQueryKeys } from '../register/stockQueryKeys'
@@ -365,36 +365,43 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
           {!two && (<>
           <E full>
             {!edit ? (
+            /* REQ-965 (T-5333): the microphone stands INSIDE the box of the field, so the field has no room
+               for the long word of the shared picker ("Search by name or code"): the kk variant was cut
+               under it. These fields take the short word of the family ("Choose"), the word the plain list
+               of the family showed. */
             <FieldMic target="org_unit" field={t('stock.col.orgUnit')} options={orgUnits} onPick={(orgUnitId) => patch({ orgUnitId })}>
               {(mic) => (
                 <>
-              <SearchSelect
+              <RefPicker
                 label={t('stock.col.orgUnit')}
                 value={form.orgUnitId}
-                onChange={(orgUnitId) => patch({ orgUnitId })}
-                options={orgUnits}
-                placeholder={t('stock.doc.pick')}
+                onChange={(orgUnitId) => patch({ orgUnitId: orgUnitId ?? '' })}
+                options={refOptions(orgUnits)}
+                display="codeName"
                 error={err('orgUnitId')}
                 disabled={edit}
                 hint={hints.orgUnitId ?? (edit ? t('stock.doc.orgUnitFixed') : undefined)}
                 emptyState={form.orgUnitId === '' ? orgUnitEmpty : undefined}
                 trailing={mic.button}
+                placeholder={t('stock.doc.pick')}
+                data-testid="stock-picker-org-unit"
               />
                   {mic.block}
                 </>
               )}
             </FieldMic>
             ) : (
-            <SearchSelect
+            <RefPicker
               label={t('stock.col.orgUnit')}
               value={form.orgUnitId}
-              onChange={(orgUnitId) => patch({ orgUnitId })}
-              options={orgUnits}
-              placeholder={t('stock.doc.pick')}
+              onChange={(orgUnitId) => patch({ orgUnitId: orgUnitId ?? '' })}
+              options={refOptions(orgUnits)}
+              display="codeName"
               error={err('orgUnitId')}
               disabled={edit}
               hint={hints.orgUnitId ?? (edit ? t('stock.doc.orgUnitFixed') : undefined)}
               emptyState={form.orgUnitId === '' ? orgUnitEmpty : undefined}
+              data-testid="stock-picker-org-unit"
             />
             )}
                       </E>
@@ -403,16 +410,17 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
             <FieldMic target="location" field={t('stock.col.location')} options={locations} onPick={(locationId) => patch({ locationId })}>
               {(mic) => (
                 <>
-              <SearchSelect
+              <RefPicker
                 label={t('stock.col.location')}
                 value={form.locationId}
-                onChange={(locationId) => patch({ locationId })}
-                options={locations}
-                placeholder={t('stock.doc.pick')}
+                onChange={(locationId) => patch({ locationId: locationId ?? '' })}
+                options={refOptions(locations)}
                 error={err('locationId')}
                 hint={hints.locationId}
                 emptyState={form.locationId === '' ? locationEmpty : undefined}
                 trailing={mic.button}
+                placeholder={t('stock.doc.pick')}
+                data-testid="stock-picker-location"
               />
                   {mic.block}
                 </>
@@ -423,16 +431,17 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
             <FieldMic target="responsible" field={t('stock.col.responsible')} options={employees} onPick={(responsibleId) => patch({ responsibleId })}>
               {(mic) => (
                 <>
-              <Select
+              <RefPicker
                 label={t('stock.col.responsible')}
                 value={form.responsibleId}
-                onChange={(responsibleId) => patch({ responsibleId })}
-                options={employees}
-                placeholder={t('stock.doc.pick')}
+                onChange={(responsibleId) => patch({ responsibleId: responsibleId ?? '' })}
+                options={refOptions(employees)}
                 error={err('responsibleId')}
                 hint={hints.responsibleId}
                 emptyState={form.responsibleId === '' ? responsibleEmpty : undefined}
                 trailing={mic.button}
+                placeholder={t('stock.doc.pick')}
+                data-testid="stock-picker-responsible"
               />
                   {mic.block}
                 </>
@@ -447,15 +456,19 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
                 <FieldMic target="supplier" field={t('stock.doc.field.counterparty')} options={counterparties} onPick={(counterpartyId) => patch({ counterpartyId })}>
                   {(mic) => (
                     <>
-                  <Select
+                  <RefPicker
                     label={t('stock.doc.field.counterparty')}
                     value={form.counterpartyId}
-                    onChange={(counterpartyId) => patch({ counterpartyId })}
-                    options={counterparties}
-                    placeholder={t('stock.doc.pickNone')}
+                    onChange={(counterpartyId) => patch({ counterpartyId: counterpartyId ?? '' })}
+                    options={refOptions(counterparties)}
                     error={err('counterpartyId')}
                     optional
                     trailing={mic.button}
+                    /* REQ-965: the word of this field does not change with the picker: the optional
+                       counterparty keeps the word of the plain list of the day ("None"), the word that
+                       says that nothing is chosen here. The empty state of the picker is REQ-959's. */
+                    placeholder={t('stock.doc.pickNone')}
+                    data-testid="stock-picker-counterparty"
                   />
                       {mic.block}
                     </>

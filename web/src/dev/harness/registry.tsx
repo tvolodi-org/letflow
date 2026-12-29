@@ -27,7 +27,7 @@ import { truncatedListScreens } from './fixtures/truncatedLists'
 import { stockWorkbookScreens } from './fixtures/stockWorkbook'
 import { stockNegativeBalanceScreens } from './fixtures/stockNegativeBalance'
 import { stockVoicePanelScreens, stockVoicePostScreens } from './fixtures/stockVoicePanel'
-import { stockSearchSelectScreens, stockSearchFormScreens, stockSearchGridScreens } from './fixtures/stockSearchSelect'
+import { stockPickerScreens, stockPickerFormScreens, stockPickerGridScreens } from './fixtures/stockPicker'
 import { quickCountScreens } from './fixtures/quickCountScreens'
 import { quickCountDocumentScreens } from './fixtures/quickCountDocumentScreens'
 import { workbookImportScreens } from './fixtures/workbookImportScreens'
@@ -553,9 +553,9 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...nodeDescriptionScreens,
     ...stockBusyScreens,
     ...stockVoicePanelScreens,
-    ...stockSearchSelectScreens,
-    ...stockSearchFormScreens,
-    ...stockSearchGridScreens,
+    ...stockPickerScreens,
+    ...stockPickerFormScreens,
+    ...stockPickerGridScreens,
     ...voiceModeScreens,
     ...fieldMicScreens,
     ...numberSequencesScreens,

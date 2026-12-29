@@ -15,10 +15,10 @@ import { Field } from '@/components/ui/Field'
 import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/hooks/useToast'
-import { SearchSelect } from '../documents/SearchSelect'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { stockQueryKeys } from '../register/stockQueryKeys'
 import { formatStockDateTime } from '../register/stockRegisterModel'
-import type { PickerOption } from '../register/stockPickers'
+import { refOptions, type PickerOption } from '../register/stockPickers'
 import { conclusionsApi, type ConclusionDraft, type ConclusionItem, type ConclusionView } from './conclusions.api'
 
 type Refusal = { field: string; message: string }
@@ -136,7 +136,10 @@ export function ConclusionForm({ conclusion, copy, items, onOpen, onDone, initia
   const chosen = new Set(values.items.map((i) => i.id))
   const add = (id: string) => {
     const option = items.find((o) => o.value === id)
-    if (option) set({ items: [...values.items, { id, code: null, name: option.label, unit: null, active: true }] })
+    // REQ-965: the row of the draft carries the code and the name of the item APART, so the table of the
+    // draft draws the display of the kind of the record (the item of a conclusion is CODE - Title, rule 17):
+    // the same words the picker above it shows.
+    if (option) set({ items: [...values.items, { id, code: option.code ?? null, name: option.name || null, unit: null, active: true }] })
   }
 
   return (
@@ -168,13 +171,13 @@ export function ConclusionForm({ conclusion, copy, items, onOpen, onDone, initia
       </FormSection>
       {!registered && (
         <FormSection>
-          <SearchSelect label={t('item.add')} error={error('items')} value="" onChange={add} placeholder={t('choose')} options={items.filter((o) => !chosen.has(o.value))} />
+          <RefPicker label={t('item.add')} error={error('items')} value="" onChange={(id) => { if (id !== null) add(id) }} options={refOptions(items.filter((o) => !chosen.has(o.value)))} display="codeName" data-testid="stock-picker-conclusion-item" />
           <DataTable
             data={values.items}
             getRowId={(i: ConclusionItem) => i.id}
             emptyMessage={t('items.empty')}
             columns={[
-              { key: 'name', label: t('item.name'), render: (i) => [i.code, i.name ?? '—', !i.active && `(${t('item.inactive')})`].filter(Boolean).join(' ') },
+              { key: 'name', label: t('item.name'), render: (i) => [i.code && i.name ? `${i.code} – ${i.name}` : (i.code ?? i.name ?? '—'), !i.active && `(${t('item.inactive')})`].filter(Boolean).join(' ') },
               {
                 key: 'remove',
                 label: '',

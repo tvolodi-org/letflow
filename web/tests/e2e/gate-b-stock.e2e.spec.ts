@@ -15,6 +15,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import { assertNoUuid } from './support/noUuid'
 import { choose, ENV, hasAdmin, localDateTime, openRoute, setPrefs, shotPath, signIn, SKIP_REASON } from './support/gateB'
 import { pdfTextItems } from './support/pdfText'
+import { registerStockPickerHarness } from './support/stockPickerHarness'
 
 test.describe.configure({ mode: 'serial' })
 test.skip(!hasAdmin, SKIP_REASON)
@@ -349,3 +350,6 @@ test('G6 S6 dates in ru are DD-MM-YYYY', async () => {
     await setPrefs(page, { lang: 'en' })
   }
 })
+
+// T-5333 (REQ-965): the shared picker of the stock screens, driven through the harness.
+registerStockPickerHarness()
