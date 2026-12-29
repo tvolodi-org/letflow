@@ -1316,7 +1316,8 @@ EXACT_SET_LEFT_OUT_FILE = "test/exact_set_left_out.txt"
 EXACT_SET_KIND_RE = re.compile(
     r"^test/letflow/(ledger|identity|plugs|security_probe)/.*_test\.exs$|"
     r"(ledger|posting|(?<!con)currenc|money|decimal|authoriz|authz|permission|access|scope|isolation|"
-    r"cross_tenant|two_tenant|tenancy)[^/]*_test\.exs$"
+    r"tenant|tenancy|platform(?=_)|(?<![a-z])auth(?=_)|secret|module_guard|read_gate|field_grant|restrictions)"
+    r"[^/]*_test\.exs$"
 )
 
 

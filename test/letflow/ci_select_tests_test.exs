@@ -999,6 +999,8 @@ defmodule Letflow.CiSelectTestsTest do
       exact = listed(@exact_set)
       assert "test/letflow/ledger/post_balance_test.exs" in exact
       assert "test/letflow/plugs/auth_pipeline_test.exs" in exact
+      assert "test/letflow/api/platform_escalation_guard_test.exs" in exact
+      assert "test/letflow/routers/tenant_scope_enforcement_on_test.exs" in exact
 
       for event <- ["pull_request", "merge_group"] do
         {kv, plan} = select([@leaf], ["--event", event, "--exact-set"])
@@ -1025,6 +1027,10 @@ defmodule Letflow.CiSelectTestsTest do
         seed_tree(dir, "exact", [
           {"test/letflow/ledger/new_test.exs", ""},
           {"test/letflow/a_permission_test.exs", ""},
+          {"test/letflow/api/x_tenant_guard_test.exs", ""},
+          {"test/letflow/api/platform_x_guard_test.exs", ""},
+          {"test/letflow/api_token_auth_x_test.exs", ""},
+          {"test/letflow/x_secrets_test.exs", ""},
           {@exact_set, "test/letflow/a_permission_test.exs\ntest/letflow/gone_test.exs  # x\n"}
         ])
 
@@ -1039,6 +1045,11 @@ defmodule Letflow.CiSelectTestsTest do
       {out, 0} = System.cmd("python3", ["-I", "-B", "-c", code], cd: seed)
       assert out =~ "add it to #{@exact_set}"
       assert out =~ "test/letflow/ledger/new_test.exs protects"
+
+      for name <- ~w(api/x_tenant_guard api/platform_x_guard api_token_auth_x x_secrets) do
+        assert out =~ "test/letflow/#{name}_test.exs protects"
+      end
+
       assert out =~ "does not exist: test/letflow/gone_test.exs"
       assert out =~ "gives no # reason for test/letflow/a_permission_test.exs"
     end

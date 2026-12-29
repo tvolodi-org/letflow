@@ -6,8 +6,9 @@
 # A NEW TEST of these kinds goes here. The check: test/letflow/ci_select_tests_test.exs runs
 # exact_set_problems(), and fails on a file of test/letflow/{ledger,identity,plugs,security_probe}/
 # or one named *ledger|posting|currenc (not concurrency)|money|decimal|authoriz|authz|permission|access|scope|
-# isolation|cross_tenant|two_tenant|tenancy* that is neither here nor in
-# test/exact_set_left_out.txt. A test with another name is not found by the check: add it by hand.
+# isolation|tenant|tenancy|platform_|auth_|secret|module_guard|read_gate|field_grant|restrictions* that is
+# neither here nor in test/exact_set_left_out.txt. A test with another name is not found by the check:
+# add it by hand.
 # Taking a line out of this file is the owner's decision.
 
 # --- money ---
@@ -205,3 +206,125 @@ test/letflow/routers/entities_scope_writes_http_test.exs  # tenant separation: n
 test/letflow/routers/promotion_platform_events_two_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
 test/letflow/routers/req446_cross_tenant_denial_test.exs  # tenant separation: no row crosses a tenant or a scope
 test/letflow/routers/tasks_scope_inv5_http_test.exs  # tenant separation: no row crosses a tenant or a scope
+
+# --- added: access ---
+test/letflow/api/tenant_security_manage_test.exs  # access: authentication and secrets
+test/letflow/api_token_auth_pipeline_test.exs  # access: authentication and secrets
+test/letflow/engine/platform_hosts_redaction_test.exs  # access: authentication and secrets
+test/letflow/instances/step_log_secret_test.exs  # access: authentication and secrets
+test/letflow/secrets_test.exs  # access: authentication and secrets
+
+# --- added: access ---
+test/letflow/api/platform_admin_outside_platform_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/api/platform_catalogue_has_no_write_route_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/api/platform_escalation_guard_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/api/platform_marker_not_writable_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/api/platform_prefix_uniform_403_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/api/platform_tenant_status_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/platform_call_activation_authority_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/platform_call_company_tenant_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/platform_call_foreign_source_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/platform_call_person_taint_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/platform_call_write_path_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/register_tenant_start_inv5_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/engine/module_call_authority_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/engine/platform_call_completer_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/engine/platform_call_subprocess_start_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/engine/platform_dispatch_tenant_guard_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/platform_functions/module_tenant_rule_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/platform_functions/tenant_create_callers_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/platform_tenant_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/routers/platform_call_start_route_test.exs  # access: platform authority stays with the platform tenant
+
+# --- added: access ---
+test/letflow/api/module_guard_test.exs  # access: who may read or write
+test/letflow/api/scope_allowed_set_test.exs  # access: who may read or write
+test/letflow/api/scope_gate_test.exs  # access: who may read or write
+test/letflow/api/scope_test.exs  # access: who may read or write
+test/letflow/api/tenant_custom_roles_test.exs  # access: who may read or write
+test/letflow/definitions/promotion_access_test.exs  # access: who may read or write
+test/letflow/definitions/start_permission_scope_test.exs  # access: who may read or write
+test/letflow/definitions/start_permission_test.exs  # access: who may read or write
+test/letflow/entities/module_read_gate_test.exs  # access: who may read or write
+test/letflow/entities/query_cursor_field_grants_test.exs  # access: who may read or write
+test/letflow/entities/restrictions_test.exs  # access: who may read or write
+test/letflow/identity/binding_refusal_test.exs  # access: who may read or write
+test/letflow/identity/enforced_writers_invariant_test.exs  # access: who may read or write
+test/letflow/identity/last_interactive_admin_controls_test.exs  # access: who may read or write
+test/letflow/identity/last_interactive_admin_guard_test.exs  # access: who may read or write
+test/letflow/identity/sync_scope_guard_test.exs  # access: who may read or write
+test/letflow/identity/tenant_admin_guard_scoped_test.exs  # access: who may read or write
+test/letflow/routers/entities_write_permission_test.exs  # access: who may read or write
+test/letflow/routers/entities_write_type_access_test.exs  # access: who may read or write
+test/letflow/routers/me_access_test.exs  # access: who may read or write
+test/letflow/routers/tenant_admin_routes_test.exs  # access: who may read or write
+test/letflow/routers/tenant_auditor_routes_test.exs  # access: who may read or write
+
+# --- added: cheap (no database, or 3 s or less) ---
+test/letflow/admission_tenant_floor_config_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/definitions/service_scope_validator_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/definitions/solution_pack_bilimbaga_field_restrictions_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/engine/wasm/plugin_handler_ac7_cross_platform_regression_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/event_store/registry_tenant_schema_missing_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/help/platform_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/identity/group_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/identity/sync_read_count_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/identity/tenant_membership_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/identity/tenant_role_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/identity/tenant_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/keycloak_tenant_realm_template_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/keycloak_tenant_realm_template_v2_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/keycloak_tenant_realm_template_v3_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/keycloak_tenant_realm_template_v4_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/modules/exam/exam_analytics_reports_scope_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/no_smtp_secret_guard_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/platform_tenant_prefix_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/platform_tenant_runtime_config_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/release/platform_admin_token_runbook_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/req442_tenant_mode_schema_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/mobile_tenant_config_inactive_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/mobile_tenant_config_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/no_tenant_wasm_registration_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/onboarding_scope_extension_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_default_slug_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_env_label_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_inactive_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_oidc_env_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_tenant_type_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_install_ddl_failure_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/secrets_runtime_config_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/signup_tenant_create_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/tenant_provisioning_script_events_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/mix/tasks/letflow.backfill_script_hmac_secrets_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/mix/tasks/letflow.check_scope_node_paths_writers_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/mix/tasks/letflow_scope_enforcement_break_glass_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/scripts/uat_platform_skipped_sidecars_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/scripts/uat_preflight_platform_admin_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/support/tenant_schema_reaper_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/support/tenant_template_retry_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+
+# --- added: ledger ---
+test/letflow/modules/assets/opening_posting_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/assets/opening_posting_unit_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/mes_core/batch_posting_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/stock/master_posting_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/stock/posting_refusal_log_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/stock/posting_registration_test.exs  # ledger: postings, balances and their guards
+
+# --- added: tenant separation ---
+test/letflow/api/tenant_target_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/attachment_link_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/audit_platform_entries_isolation_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/entities_scope_http_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/self_service_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/shared_stock_access_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/shared_stock_access_writes_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tasks_form_hook_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tasks_required_permission_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tasks_scope_http_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tenant_scope_enforcement_on_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tenant_settings_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/scope_enforcement_on_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/scope_enforcement_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/scripts/entity_write_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope

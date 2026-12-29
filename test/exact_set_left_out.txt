@@ -1,171 +1,225 @@
 # Tests of the kinds of test/exact_set.txt that are NOT in it (T-5423). They are not removed:
-# the selection and the full nightly run still run them. They are left out of the every-pull-request
-# set because CI has a 10-minute limit. To move one into the exact set, move its line.
+# the selection and the full nightly run still run them.
+#
+# Why they are out: CI has a 10-minute limit per job. Measured 29 Dec 2026 (CI run 52607714094): the
+# slowest backend shard spent 424 s in its test step and about 85 s before it. The times of
+# test/shard_manifest.txt (15 s where none is recorded) give the exact set about 3460 s, 108 s on each
+# of the 32 partitions; with every file below it would be about 8000 s, 250 s on each, on top of the
+# selection. More than that needs more shards. To move one in, move its line.
 # A new test does not belong here unless there is a reason against running it every time.
 
-test/letflow/api/authz_deny_log_test.exs  # over 60 s: time limit of CI; selected when its source changes
-test/letflow/api/import_any_type_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/api/scope_allowed_set_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/api/scope_for_holders_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/api/scope_gate_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/api/scope_grants_route_walk_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/api/scope_retired_node_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/api/scope_shadow_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/api/scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/definitions/ledger_consent_activated_by_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/definitions/promotion_access_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/definitions/register_tenant_start_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/definitions/required_permission_validation_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/definitions/service_scope_validator_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/definitions/start_permission_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/definitions/start_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/documents/documents_tenancy_audit_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/engine/instance_scope_node_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/engine/platform_call_start_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/engine/task_scope_writer_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/engine/variable_labels_tenant_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/entities/definitions_list_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/entities/query_scope_uuid_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/entities/records_scope_all_scan_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/entities/records_scope_references_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/entities/records_write_hook_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/entities/scope_declaration_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/binding_no_row_report_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/binding_refusal_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/binding_writers_membership_rows_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/binding_writers_modes_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/enforced_audit_actions_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/enforced_writers_invariant_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/enforced_writers_lock_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/gh2547_ta_audit_paths_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/gh2558_revocation_vs_backfill_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/identity/group_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/last_interactive_admin_controls_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/last_interactive_admin_guard_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/last_interactive_admin_race_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/membership_scope_delta_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/mint_service_principal_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/pending_admin_binding_test.exs  # over 60 s: time limit of CI; selected when its source changes
-test/letflow/identity/pending_admin_grants_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/platform_admin_tokens_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/role_backfill_named_roles_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/identity/role_backfill_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/identity/role_revocations_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/role_scope_grants_backfill_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/identity/role_scope_grants_fk_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/role_scope_grants_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/identity/scoped_approvers_holders_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/storekeeper_seeding_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/identity/sync_read_count_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/sync_scope_guard_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/tenant_admin_guard_scoped_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/tenant_admin_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/identity/tenant_admin_seeding_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/identity/tenant_auditor_seeding_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/identity/tenant_membership_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/tenant_outbound_cap_env_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/tenant_realm_bind_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/tenant_role_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/tenant_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/tenant_timezone_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/tenant_type_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/identity/tenant_wide_admins_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/token_preconditions_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity/user_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/migrations/create_entity_scope_declarations_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/create_shared_stock_access_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/entity_type_write_access_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/instance_projections_scope_node_id_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/ledger_fk_move_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/ledger_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/ledger_partitioned_tables_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/ledger_per_ledger_id_keys_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/ledger_replay_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/ledger_tables_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/ledger_triggers_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/raise_ledger_leg_cap_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/tasks_scope_node_id_backfill_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/migrations/tasks_scope_node_id_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/modules/access_files_baseline_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/asset_documents_scoped_read_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/asset_stock_isolation_test.exs  # over 60 s: time limit of CI; selected when its source changes
-test/letflow/modules/asset_stock_scope_exports_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/assets/card_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/assets/currency_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
-test/letflow/modules/assets/currency_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/assets/kind_change_master_posting_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/assets/kind_change_posting_test.exs  # over 60 s: time limit of CI; selected when its source changes
-test/letflow/modules/assets/kinds_posting_test.exs  # over 60 s: time limit of CI; selected when its source changes
-test/letflow/modules/assets/ledger_registration_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/assets/opening_posting_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/assets/opening_posting_unit_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/exam/exam_analytics_reports_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/hr/access_file_routes_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/hr/role_access_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/mes_core/batch_posting_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/stock/batch_ledger_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/stock/count_posting_test.exs  # over 60 s: time limit of CI; selected when its source changes
-test/letflow/modules/stock/document_volume_posting_test.exs  # over 60 s: time limit of CI; selected when its source changes
-test/letflow/modules/stock/master_posting_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/stock/opening_posting_test.exs  # over 60 s: time limit of CI; selected when its source changes
-test/letflow/modules/stock/posting_refusal_log_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/stock/posting_registration_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/stock/scoped_documents_router_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/oidc/provider_worker_isolation_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/proof/mes_p1/ledger_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/release/scope_break_glass_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/attachment_link_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/audit_platform_entries_isolation_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/currencies_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_attachments_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_decimal_strict_reads_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_decimal_strict_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_definition_write_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_definitions_list_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_scope_attachments_http_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_scope_filter_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_scope_http_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_scope_production_shape_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_scope_references_http_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_type_access_joins_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_write_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entities_write_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/entity_scope_declarations_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/ledger_settings_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/me_access_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/onboarding_scope_extension_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/platform_scope_routes_test.exs  # over 60 s: time limit of CI; selected when its source changes
-test/letflow/routers/promotion_context_entries_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/promotion_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/req388_attachment_access_denial_audit_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/self_service_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/shared_stock_access_address_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/shared_stock_access_codes_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/shared_stock_access_count_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/shared_stock_access_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/shared_stock_access_voice_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/shared_stock_access_writes_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/tasks_required_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/tasks_scope_http_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/tasks_scope_writer_on_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/tenant_role_scope_grants_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/tenant_scope_enforcement_integrity_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/tenant_scope_enforcement_on_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/tenant_scope_enforcement_refusal_kinds_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/tenant_scope_enforcement_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/tenant_scope_node_paths_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/routers/tenant_settings_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/scope_enforcement_flip_authority_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/scope_enforcement_last_resort_sql_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/scope_enforcement_on_e2e_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/scope_enforcement_on_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/scope_enforcement_out_of_band_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/scope_enforcement_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/scope_enforcement_transitions_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/scope_node_paths_allowed_ids_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/support/tenant_template_ledger_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/tenant_provisioning/schema_access_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/mix/tasks/letflow.check_role_scope_grants_writers_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/mix/tasks/letflow.check_scope_node_paths_writers_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/mix/tasks/letflow_scope_enforcement_break_glass_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/scripts/qoimeks_qa2_fixture_ledger3_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/api/authz_deny_log_test.exs  # does not fit the 10-minute limit (89 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/import_any_type_scope_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/promote_source_tenant_test.exs  # does not fit the 10-minute limit (28 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/scope_for_holders_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/scope_grants_route_walk_test.exs  # does not fit the 10-minute limit (16 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/scope_retired_node_test.exs  # does not fit the 10-minute limit (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/scope_shadow_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/tenant_grants_lazy_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/ledger_consent_activated_by_test.exs  # does not fit the 10-minute limit (5 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/platform_call_activator_signature_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/platform_call_notify_beside_call_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/platform_call_source_class_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/platform_call_write_paths_scan_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/register_tenant_start_permission_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/required_permission_validation_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/documents/documents_tenancy_audit_test.exs  # does not fit the 10-minute limit (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/instance_scope_node_test.exs  # does not fit the 10-minute limit (22 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/lua/platform_test.exs  # does not fit the 10-minute limit (13 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/platform_call_start_permission_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/platform_step_runner_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/purged_tenant_dispatchers_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/task_scope_writer_test.exs  # does not fit the 10-minute limit (9 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/variable_labels_tenant_scope_test.exs  # does not fit the 10-minute limit (5 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/definitions_list_type_access_test.exs  # does not fit the 10-minute limit (10 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/query_scope_uuid_test.exs  # does not fit the 10-minute limit (13 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/records_scope_all_scan_test.exs  # does not fit the 10-minute limit (9 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/records_scope_references_test.exs  # does not fit the 10-minute limit (22 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/records_write_hook_scope_test.exs  # does not fit the 10-minute limit (15 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/scope_declaration_test.exs  # does not fit the 10-minute limit (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/event_store/platform_events_test.exs  # does not fit the 10-minute limit (15 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/binding_no_row_report_test.exs  # does not fit the 10-minute limit (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/binding_writers_membership_rows_test.exs  # does not fit the 10-minute limit (4 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/binding_writers_modes_test.exs  # does not fit the 10-minute limit (42 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/enforced_audit_actions_test.exs  # does not fit the 10-minute limit (4 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/enforced_writers_lock_test.exs  # does not fit the 10-minute limit (15 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/gh2547_ta_audit_paths_test.exs  # does not fit the 10-minute limit (32 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/gh2558_revocation_vs_backfill_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/last_interactive_admin_race_test.exs  # does not fit the 10-minute limit (10 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/membership_scope_delta_test.exs  # does not fit the 10-minute limit (16 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/mint_service_principal_test.exs  # does not fit the 10-minute limit (6 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/pending_admin_binding_test.exs  # does not fit the 10-minute limit (100 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/pending_admin_grants_test.exs  # does not fit the 10-minute limit (27 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/platform_admin_tokens_test.exs  # does not fit the 10-minute limit (36 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_backfill_named_roles_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_backfill_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_revocations_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_scope_grants_backfill_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_scope_grants_fk_test.exs  # does not fit the 10-minute limit (11 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_scope_grants_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/scoped_approvers_holders_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/storekeeper_seeding_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_admin_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_admin_seeding_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_auditor_seeding_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_outbound_cap_env_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_realm_bind_test.exs  # does not fit the 10-minute limit (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_timezone_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_type_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_wide_admins_test.exs  # does not fit the 10-minute limit (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/token_preconditions_test.exs  # does not fit the 10-minute limit (4 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/user_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/integration/keycloak_auth_pipeline_test.exs  # needs a live Keycloak, not run by the backend gate
+test/letflow/integration/keycloak_mobile_client_auth_test.exs  # needs a live Keycloak, not run by the backend gate
+test/letflow/login_directory/no_secret_in_repo_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/backfill_exam_tenant_modules_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/create_entity_scope_declarations_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/create_pending_tenant_admin_grants_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/create_shared_stock_access_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/drop_pending_tenant_admin_grants_open_idx_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/entity_type_write_access_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/instance_projections_scope_node_id_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_fk_move_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_partitioned_tables_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_per_ledger_id_keys_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_replay_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_tables_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_triggers_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/raise_ledger_leg_cap_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/tasks_scope_node_id_backfill_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/tasks_scope_node_id_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/tenant_module_upgrades_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/tenant_modules_accepted_hashes_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/access_files_baseline_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/asset_documents_scoped_read_test.exs  # does not fit the 10-minute limit (12 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/asset_stock_isolation_test.exs  # does not fit the 10-minute limit (186 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/asset_stock_scope_exports_test.exs  # does not fit the 10-minute limit (51 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/card_scope_test.exs  # does not fit the 10-minute limit (28 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/currency_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/currency_test.exs  # does not fit the 10-minute limit (16 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/kind_change_master_posting_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/kind_change_posting_test.exs  # does not fit the 10-minute limit (139 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/kinds_posting_test.exs  # does not fit the 10-minute limit (144 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/ledger_registration_test.exs  # does not fit the 10-minute limit (11 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/tenant_settings_moved_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/exam/exam_stamped_tenant_test.exs  # does not fit the 10-minute limit (9 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/exam/snapshot_restrictions_test.exs  # does not fit the 10-minute limit (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/fresh_tenant_shipped_active_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/hr/access_file_routes_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/hr/role_access_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/hr/type_restrictions_upgrade_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/stock/batch_ledger_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/stock/count_posting_test.exs  # does not fit the 10-minute limit (103 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/stock/document_volume_posting_test.exs  # does not fit the 10-minute limit (144 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/stock/opening_posting_test.exs  # does not fit the 10-minute limit (128 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/stock/scoped_documents_router_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/oidc/provider_worker_isolation_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_bind_realm_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_create_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_derive_hostname_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_grant_first_admins_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_install_default_modules_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_lifecycle_steps_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_notify_admin_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_provision_realm_and_invite_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_provision_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_set_script_policy_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_validate_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/platform_call_idempotent_replay_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_processes/register_tenant_full_form_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_processes/tenant_data_precheck_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_processes/tenant_lifecycle_seed_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_processes_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/production_tenant_onboarding_runbook_test.exs  # checks a runbook text, not a guard of code
+test/letflow/proof/mes_p1/ledger_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/qa_platform_step_runner_env_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/release/migrate_tenant_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/release/platform_admin_tokens_test.exs  # does not fit the 10-minute limit (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/release/scope_break_glass_test.exs  # does not fit the 10-minute limit (27 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/release/tenant_onboarding_check_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/req064_tenant_id_removal_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/currencies_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_attachments_type_access_test.exs  # does not fit the 10-minute limit (22 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_decimal_strict_reads_test.exs  # does not fit the 10-minute limit (37 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_decimal_strict_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_definition_write_type_access_test.exs  # does not fit the 10-minute limit (14 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_definitions_list_type_access_test.exs  # does not fit the 10-minute limit (15 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_scope_attachments_http_test.exs  # does not fit the 10-minute limit (16 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_scope_filter_test.exs  # does not fit the 10-minute limit (22 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_scope_production_shape_test.exs  # does not fit the 10-minute limit (11 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_scope_references_http_test.exs  # does not fit the 10-minute limit (24 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_type_access_joins_test.exs  # does not fit the 10-minute limit (36 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entity_scope_declarations_test.exs  # does not fit the 10-minute limit (13 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/ledger_settings_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_functions_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_migrations_test.exs  # does not fit the 10-minute limit (4 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_module_rollouts_test.exs  # does not fit the 10-minute limit (30 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_owner_items_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_problem_reports_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_scope_routes_test.exs  # does not fit the 10-minute limit (64 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_status_admission_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_status_test.exs  # does not fit the 10-minute limit (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/promotion_context_entries_scope_test.exs  # does not fit the 10-minute limit (21 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/promotion_platform_events_allowlist_drift_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/promotion_platform_events_shaping_test.exs  # does not fit the 10-minute limit (33 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/promotion_scope_test.exs  # does not fit the 10-minute limit (9 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/req388_attachment_access_denial_audit_test.exs  # does not fit the 10-minute limit (5 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/req442_tenants_mode_test.exs  # does not fit the 10-minute limit (42 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/req469_tenant_type_test.exs  # does not fit the 10-minute limit (27 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/shared_stock_access_address_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/shared_stock_access_codes_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/shared_stock_access_count_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/shared_stock_access_voice_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tasks_scope_writer_on_test.exs  # does not fit the 10-minute limit (6 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_config_bundle_test.exs  # does not fit the 10-minute limit (40 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_config_host_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_custom_roles_router_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_logo_public_test.exs  # does not fit the 10-minute limit (17 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_logo_test.exs  # does not fit the 10-minute limit (23 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_rollback_test.exs  # does not fit the 10-minute limit (89 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_settings_test.exs  # does not fit the 10-minute limit (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_test.exs  # does not fit the 10-minute limit (9 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_uninstall_test.exs  # does not fit the 10-minute limit (11 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_upgrade_plan_test.exs  # does not fit the 10-minute limit (79 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_upgrade_test.exs  # does not fit the 10-minute limit (22 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_role_scope_grants_test.exs  # does not fit the 10-minute limit (48 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_scope_enforcement_integrity_test.exs  # does not fit the 10-minute limit (10 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_scope_enforcement_refusal_kinds_test.exs  # does not fit the 10-minute limit (4 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_scope_enforcement_test.exs  # does not fit the 10-minute limit (24 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_scope_node_paths_test.exs  # does not fit the 10-minute limit (10 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_settings_conclusion_warning_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_settings_test.exs  # does not fit the 10-minute limit (27 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_solutions_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenants_first_admin_reset_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenants_hostname_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenants_list_filter_sort_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenants_script_policy_test.exs  # does not fit the 10-minute limit (12 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenants_test.exs  # does not fit the 10-minute limit (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scheduler/purged_tenant_sweeps_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_enforcement_flip_authority_test.exs  # does not fit the 10-minute limit (17 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_enforcement_last_resort_sql_test.exs  # does not fit the 10-minute limit (16 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_enforcement_on_e2e_test.exs  # does not fit the 10-minute limit (15 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_enforcement_out_of_band_test.exs  # does not fit the 10-minute limit (41 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_enforcement_transitions_test.exs  # does not fit the 10-minute limit (33 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_node_paths_allowed_ids_test.exs  # does not fit the 10-minute limit (18 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scripts/hmac_secret_test.exs  # does not fit the 10-minute limit (13 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/support/tenant_fixture_pool_test.exs  # tests the test fixtures, not a guard of the product
+test/letflow/support/tenant_fixture_test.exs  # tests the test fixtures, not a guard of the product
+test/letflow/support/tenant_template_ledger_test.exs  # tests the test fixtures, not a guard of the product
+test/letflow/tenant_hosts_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_onboarding_test.exs  # does not fit the 10-minute limit (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_outbound_hold_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_pause_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_provisioning/schema_access_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_provisioning_event_seed_test.exs  # does not fit the 10-minute limit (34 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_provisioning_test.exs  # does not fit the 10-minute limit (6 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_purge_test.exs  # does not fit the 10-minute limit (54 s recorded); may be selected when its source changes; can be deferred to nightly
+test/mix/tasks/letflow.check_role_scope_grants_writers_test.exs  # does not fit the 10-minute limit (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/mix/tasks/letflow.migrate_tenant_admins_test.exs  # does not fit the 10-minute limit (65 s recorded); may be selected when its source changes; can be deferred to nightly
+test/scripts/bp_platform_01_onboarding_status_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/scripts/bp_platform_01_step_log_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/scripts/qoimeks_qa2_fixture_ledger3_test.exs  # does not fit the 10-minute limit (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/support/tenant_fixture_dispatch_test.exs  # tests the test fixtures, not a guard of the product
+test/support/tenant_slug_test.exs  # tests the test fixtures, not a guard of the product
+test/support/tenant_template_test.exs  # tests the test fixtures, not a guard of the product
