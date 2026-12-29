@@ -93,11 +93,17 @@ defmodule Letflow.Routers.Identity do
   that actually knows which domain it is writing, so this route does not
   infer `kind` from `name`'s shape the way the pre-ISS-0774 code implicitly
   did everywhere downstream. `kind: "platform_role"` additionally requires
-  `name` to be one of `Letflow.Api.Authorization.roles/0`'s eight recognized
-  literals — `RoleRegistry.upsert_role/4` rejects any other value with
-  `{:error, :name_not_a_recognized_platform_role}`, surfaced here as `422`,
-  before any `Repo` call. See
+  `name` to be a built-in role of `Letflow.Api.Authorization.roles/0` or an
+  existing tenant-defined role (T-4693) — `RoleRegistry.upsert_role/4` rejects
+  any other value with `{:error, :name_not_a_recognized_platform_role}`,
+  surfaced here as `422`. See
   `lib/letflow/design/iss-0774-role-domain-authorization.md` §2.3/§2.5.
+
+  A `platform_role` binding grants permissions to the group's members, so
+  `POST /roles` with that kind needs `:UsersGroupsRolesManage` for every name
+  (T-5443), as does a built-in name of either kind; `:RolesManage` alone covers
+  only a `process_routing_role` whose name is not built-in. The refusal is the
+  fixed `403`, decided before any read of the name.
 
   ISS-0993 hardening H1: a submitted `name` for which
   `Authorization.platform_admin_name?/1` is true (the `PLATFORM_ADMIN` role
@@ -1360,7 +1366,11 @@ defmodule Letflow.Routers.Identity do
           # any `kind` (upsert_role/4 converts `kind` on a same-group conflict; since GH 2524
           # it never moves the group),
           # needs :UsersGroupsRolesManage in this tenant, BEFORE upsert_role/4.
-          Authorization.builtin_role_name?(name) and not users_groups_roles_manage?(conn) ->
+          # T-5443: so does EVERY `platform_role` binding, because a tenant-defined role
+          # (T-4693) grants permissions to the bound group. Decided without reading whether
+          # the name exists, so the refusal tells nothing about the tenant's roles.
+          (kind_string == "platform_role" or Authorization.builtin_role_name?(name)) and
+              not users_groups_roles_manage?(conn) ->
             forbid_insufficient(conn)
 
           true ->

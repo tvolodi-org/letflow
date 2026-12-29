@@ -892,4 +892,34 @@ defmodule Letflow.Engine.ExprTest do
       assert Expr.evaluate_condition("coalesce()", %{}) == false
     end
   end
+
+  describe "T-5444: an unrepresentable number is an error, never a raise" do
+    test "float overflow in every arithmetic operator returns {:eval_error, :overflow}" do
+      big = %{"x" => 1.0e308, "tiny" => 1.0e-308, "huge" => Integer.pow(10, 400)}
+
+      for source <- [
+            "x * 10.0",
+            "x + x",
+            "(0.0 - x) - x",
+            "x / tiny",
+            "huge * 1.0",
+            "huge + 0.5"
+          ] do
+        {:ok, ast} = Expr.parse(source)
+        assert {:error, {:eval_error, :overflow}} = Expr.eval(ast, big), source
+      end
+    end
+
+    test "evaluate_condition/2 answers false on the attacker's condition" do
+      refute Expr.evaluate_condition("variables.x * 10.0 > 5", %{"x" => 1.0e308})
+    end
+
+    test "a float literal beyond the double range is an invalid number in both parsers" do
+      source = "1" <> String.duplicate("0", 400) <> ".0 > 1"
+
+      assert {:error, {:parse_error, {:invalid_number, _}}} = Expr.parse(source)
+      assert {:error, %{}} = Expr.parse_strict(source)
+      refute Expr.evaluate_condition(source, %{})
+    end
+  end
 end

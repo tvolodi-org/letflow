@@ -127,6 +127,30 @@ defmodule Letflow.Engine.ServiceTaskDispatcherPollerTest do
     end
   end
 
+  describe "poll_schemas/1 -- a tenant whose poll raises (T-5444)" do
+    test "the failing tenant is logged and the tenants after it are served" do
+      %{schema_name: broken} =
+        TenantFixture.provisioned_tenant!(slug_prefix: "t5444-poller-broken")
+
+      %{schema_name: healthy} =
+        TenantFixture.provisioned_tenant!(slug_prefix: "t5444-poller-healthy")
+
+      # Not a "schema is gone" error: the claim query raises undefined_column.
+      Repo.query!(
+        ~s(ALTER TABLE "#{broken}".service_task_dispatches RENAME COLUMN next_attempt_at TO t5444)
+      )
+
+      log =
+        capture_log(fn ->
+          assert [{^broken, :failed}, {^healthy, :served}] =
+                   Poller.poll_schemas([broken, healthy])
+        end)
+
+      assert log =~ "service_task poll failed for a tenant"
+      assert log =~ broken
+    end
+  end
+
   describe "handle_info(:tick, state) -- a tenant whose schema was dropped mid-tick" do
     test "the tick does not crash the poller and the other tenants are still served" do
       %{schema_name: broken} = tenant_with_vanished_schema!("t3248-poller-broken")

@@ -43,6 +43,10 @@ test plan. Only the nightly schedule (01:17 UTC) and `workflow_dispatch` run the
 suite, including exam and slow tests. Required check names stay
 `Backend gate (mix letflow.check)` and `Frontend gate (npm run check)`.
 
+- A pull request also runs the whole unit tier (every test file with an `:unit` tag: the tests that
+  need no database), split among the 8 `backend_shard` jobs on top of the bounded selection, each file
+  once (`scripts/ci_select_tests.py::add_unit_tier`, T-5420). The file budget below does not apply to
+  it. Merge-group and push runs do not add it.
 - `scripts/ci_select_tests.py` maps changed files to conventional tests, the two-hop
   module-reference graph, source scanners and tests mentioning config-selected modules.
   Module changes also nominate that module's own tests. Identity/permission changes
