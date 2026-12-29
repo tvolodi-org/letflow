@@ -13,11 +13,15 @@ import { HARNESS_SCREENS } from '../registry'
 import { MODULE_SCREENS } from '../screens'
 import type { HarnessScreen } from '../types'
 
-/** The screens the trunk held before the split (T-5440). A screen added later updates this number. */
-const SCREENS_BEFORE_THE_SPLIT = 1338
-/** The registrations before the split: four names are defined by two fixtures each, so there are four more
- *  registrations than screens. */
-const REGISTRATIONS_BEFORE_THE_SPLIT = 1342
+/** The screens the trunk held before the split (T-5440): the registry of origin/main holds 1342 names (its
+ *  registrations are 1347: five names were registered twice, the fifth being `verify-certificate`, which the
+ *  trunk's registry.tsx held inline and the public-pages fixture held again). A screen added later updates this
+ *  number. */
+const SCREENS_BEFORE_THE_SPLIT = 1342
+/** The registrations of the split: the four names that two fixtures define are registered twice, so there are
+ *  four more registrations than screens. The split registers `verify-certificate` once (the fixture's own
+ *  screen), where the trunk registered it twice. */
+const REGISTRATIONS_BEFORE_THE_SPLIT = 1346
 /** The four names that two fixtures define (the list-detail slice 5 and the fixtures of their own page). */
 const DOUBLE_SCREENS = ['module-rollouts', 'module-rollouts-halted', 'tasks-inbox', 'tasks-inbox-post']
 
@@ -79,6 +83,10 @@ describe('the screen registry of the harness', () => {
     expect(HARNESS_SCREENS['tasks-inbox-post'].initialPath).toBe('/tasks')
     expect(HARNESS_SCREENS['module-rollouts'].initialPath).toBe('/admin/module-rollouts')
     expect(HARNESS_SCREENS['module-rollouts-halted'].initialPath).toBe('/admin/module-rollouts?rollout=r-halt')
+    // the trunk registered `verify-certificate` twice (its registry.tsx held an inline copy of the screen and
+    // the public-pages fixture held its own); the split holds the fixture's copy, which is the same screen
+    expect(HARNESS_SCREENS['verify-certificate'].initialPath).toBe('/verify/demo-handle')
+    expect(HARNESS_SCREENS['verify-certificate'].routePattern).toBe('/verify/:handle')
   })
 
   it('keeps the screens of the HR fixtures in the HR file', async () => {
