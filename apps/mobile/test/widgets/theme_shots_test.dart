@@ -1,4 +1,4 @@
-// T-5429: 390 px pictures of the app in its theme (sign-in, home, count list,
+// T-5429: 390 and 1440 px pictures of the app in its theme (sign-in, home, count list,
 // count sheet, a document form, a process instance, an error), en/ru/kk, light/dark. Writes PNGs
 // to $TEAM_TASKDIR/shots (system temp when unset).
 import 'dart:io';
@@ -57,7 +57,7 @@ Future<void> _shot(
     final img = await b.toImage(pixelRatio: 1);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     File(
-      '${dir.path}/app-$page$locale-$theme-390.png',
+      '${dir.path}/app-$page$locale-$theme-${t.view.physicalSize.width.round()}.png',
     ).writeAsBytesSync(data!.buffer.asUint8List());
   });
 }
@@ -120,14 +120,16 @@ void main() {
       final theme = brightness.name;
 
       void shots(String name, Future<void> Function(WidgetTester t) body) {
-        testWidgets('$name $lang $theme', (t) async {
-          setUserUiLocale(lang);
-          addTearDown(() => setUserUiLocale(null));
-          t.view.physicalSize = const Size(390, 844);
-          t.view.devicePixelRatio = 1;
-          addTearDown(t.view.reset);
-          await body(t);
-        });
+        for (final size in const [Size(390, 844), Size(1440, 900)]) {
+          testWidgets('$name $lang $theme ${size.width}', (t) async {
+            setUserUiLocale(lang);
+            addTearDown(() => setUserUiLocale(null));
+            t.view.physicalSize = size;
+            t.view.devicePixelRatio = 1;
+            addTearDown(t.view.reset);
+            await body(t);
+          });
+        }
       }
 
       shots('sign-in', (t) async {
