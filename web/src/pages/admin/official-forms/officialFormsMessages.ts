@@ -22,6 +22,12 @@ const UI: Record<string, Triple> = {
     'Форма, для которой действует шаблон вашей организации, печатается только в Word (.docx) на языке этого шаблона. Остальные формы печатаются и в PDF по стандартной форме.',
     'Ұйымыңыздың белсенді үлгісі бар нысан сол үлгі тілінде тек Word (.docx) түрінде басылады. Қалған нысандар стандартты түрде PDF болып та басылады.',
   ],
+  // A form shipped as a Word file (T-5358): it has no PDF, so the banner of the other forms is not true for it.
+  'officialForms.notice.wordOnly': [
+    'This form prints as Word (.docx) only.',
+    'Эта форма печатается только в Word (.docx).',
+    'Бұл нысан тек Word (.docx) түрінде басылады.',
+  ],
   // The forms the platform prints itself (T-4415, the month sheet): the print reads the KZ default
   // layout and not an own copy of the template, so the screen says that instead of the banner above.
   'officialForms.notice.platformRenderedShort': [

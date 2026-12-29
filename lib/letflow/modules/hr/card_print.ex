@@ -51,12 +51,13 @@ defmodule Letflow.Modules.Hr.CardPrint do
   words, the position and the unit of the row (NOT of the assignment row: a printed contract
   shows the terms that were agreed, not the place of work today), the salary in figures and in
   Russian words (the helper of the shared value module, so the words and the figures state the
-  SAME amount), the probation and the place of work of the row. The identity of the employee (the
+  SAME amount), the probation and the place of work of the row (the company's address in the
+  language of the column when the row types none). The identity of the employee (the
   name, the IIN and the identity document as ordinary fields, D-277) is the card's, and the
   company and its BIN and the signer are the card's as well. The print NEVER falls back to the
   contract document: a card whose contract is not in the register prints the form with empty
   contract terms, and a row that was posted before the register carried the terms prints its
-  number and its dates and no salary, no position, no probation and no place of work. The place
+  number and its dates and no salary, no position, no probation and no typed place of work. The place
   where the contract is concluded is the optional `conclusion_place` of the register row and prints
   blank when the row names none. The citizenship and the registration and residence addresses are the
   card's, and so are the personal e-mail and the bank of the employee. The legal address, the bank and
@@ -559,7 +560,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "probation" => probation(terms, lang),
       "probation_months" => probation_months(terms),
       "probation_months_words" => count_words(probation_months_count(terms), lang),
-      "work_place" => text(terms["work_place"]),
+      "work_place" => work_place(terms["work_place"], company, lang),
       "citizenship" => dictionary_name(prefix, "countries", card["citizenship"], lang),
       "registration_address" => text(card["registration_address"]),
       "residence_address" => text(card["residence_address"]),
@@ -594,6 +595,15 @@ defmodule Letflow.Modules.Hr.CardPrint do
     # state a PROBATION only for a row that carries a probation (REQ-960 slice 1). A card without
     # a register row has no contract at all, so it prints every clause with its slots empty.
     Map.merge(data, ContractClauses.sentences(lang, data, clause_shape(terms, row)))
+  end
+
+  # The place of work of the contract: the place typed on the contract, else the company's address
+  # in the language of the column (its single address when that language has none). The file ends
+  # the sentence itself, so a closing full stop of the value is dropped.
+  defp work_place(typed, company, lang) do
+    [typed, company["legal_address_" <> lang], company["legal_address"]]
+    |> Enum.map(&String.replace(text(&1), ~r/[\s.]+\z/u, ""))
+    |> Enum.find("", &(&1 != ""))
   end
 
   # The paid annual leave of the contract: fixed on the register row at approval, else (a row

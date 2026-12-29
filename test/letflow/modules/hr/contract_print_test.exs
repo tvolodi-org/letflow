@@ -1178,6 +1178,49 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert [[_, "28"], [_, "28"]] = leave_days_in(print(ctx, set, o))
   end
 
+  test "T-5358: the place of work is the typed one, else the company's address per column", ctx do
+    %{a: a, o: o} = ctx
+
+    # typed on the contract: both columns print it, and a typed full stop is not doubled
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    typed = card!(a.schema_name, org)
+    contract!(ctx, typed, org, %{"work_place" => "Invented Site 7."})
+    text = docx_text(print(ctx, typed, o).resp_body)
+    assert [_, _] = Regex.scan(~r/Invented Site 7\./, text)
+    refute text =~ "Invented Site 7.."
+
+    # nothing typed: the legal address of the company in the language of each column
+    org2 = org!(a.schema_name)
+    signer!(ctx, org2)
+    opts = %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
+
+    {:ok, _} =
+      Org.update_legal_entity(
+        a.schema_name,
+        org2.company["record_id"],
+        %{
+          "legal_address" => "Invented Single 1",
+          "legal_address_kk" => "Invented KK 2.",
+          "legal_address_ru" => "Invented RU 3"
+        },
+        opts
+      )
+
+    untyped = card!(a.schema_name, org2)
+    contract!(ctx, untyped, org2, %{"work_place" => ""})
+
+    for {lang, address} <- [{"ru", "Invented RU 3"}, {"kk", "Invented KK 2"}] do
+      {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, untyped, lang)
+      assert data["work_place"] == address
+    end
+
+    text = docx_text(print(ctx, untyped, o).resp_body)
+    assert text =~ ~r/Жұмыс орны:\s*Invented KK 2\./u
+    assert text =~ ~r/Место работы:\s*Invented RU 3\./u
+    refute text =~ "Invented KK 2.."
+  end
+
   @tag :tmp_dir
   test "T-5358: a company copy with legal wording is outdated; the shipped contract prints",
        ctx do
