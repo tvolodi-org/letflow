@@ -6,8 +6,9 @@ import { definitionListScreens } from './definitionList'
 import { officialFormTemplatesScreens } from './officialFormTemplates'
 import { platformOperatorScreens } from './platformOperatorScreens'
 
-/** Clicks the trigger once the rows have rendered; `scroll` brings a row below the fold into the shot. */
-function OpenMenu({ id, children }: { id: string; children: ReactElement }) {
+/** Clicks the trigger once the rows have rendered. The shot tool captures from the top of the document, so a row
+ *  below the middle of the window is brought into the shot by shifting the page up, not by scrolling it. */
+export function OpenMenu({ id, children }: { id: string; children: ReactElement }) {
   useEffect(() => {
     let tries = 0
     const timer = window.setInterval(() => {
@@ -15,7 +16,8 @@ function OpenMenu({ id, children }: { id: string; children: ReactElement }) {
       tries += 1
       if (trigger == null && tries < 100) return
       window.clearInterval(timer)
-      trigger?.scrollIntoView({ block: 'center' })
+      const below = (trigger?.getBoundingClientRect().top ?? 0) - window.innerHeight / 2
+      if (below > 0) document.body.style.marginTop = `-${Math.round(below)}px`
       trigger?.click()
     }, 50)
     return () => window.clearInterval(timer)
