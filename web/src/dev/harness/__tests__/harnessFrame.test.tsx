@@ -78,6 +78,8 @@ describe('the frame around a harness screen', () => {
     const own = files(HARNESS_DIR)
       .filter((f) => /<main\b[^>]*lf-content/.test(readFileSync(f, 'utf8')))
       .map((f) => relative(HARNESS_DIR, f))
+      // the plain page column of the frame itself (BareColumn), not a fixture's
+      .filter((f) => f !== 'HarnessFrame.tsx')
     expect(own).toEqual([])
   })
 
