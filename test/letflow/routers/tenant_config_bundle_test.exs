@@ -1011,6 +1011,37 @@ defmodule Letflow.Routers.TenantConfigBundleTest do
     end
   end
 
+  describe "T-5449 an import cannot write or wipe role grants" do
+    test "a different grant list is refused; a bundle without the key keeps it" do
+      t = tenant!("t5449-bundle")
+
+      # Global tables with an FK to tenants; runs before the fixture's own teardown.
+      on_exit(fn ->
+        for table <-
+              ~w(solution_pack_installs solution_pack_artefact_bases entity_column_promotions) do
+          Repo.query!("DELETE FROM #{table} WHERE tenant_id = $1", [
+            Ecto.UUID.dump!(t.tenant_id)
+          ])
+        end
+      end)
+
+      for id <- ["catalog_items", "codes", "org", "locations", "stock", "assets"] do
+        {:ok, _} =
+          Installs.install(id, Ecto.UUID.generate(), prefix: t.schema_name, rationale: "test")
+      end
+
+      before = module_settings(t, "assets")
+      assert before["storekeeper_grants"] == ["AssetsRead", "AssetsPost"]
+
+      conn = import_(t, bundle(%{}, [{"assets", %{"storekeeper_grants" => ["AssetsRead"]}}]))
+      assert conn.status == 422
+      assert module_settings(t, "assets") == before
+
+      assert import_(t, bundle(%{}, [{"assets", %{}}])).status == 200
+      assert module_settings(t, "assets") == before
+    end
+  end
+
   describe "AC10 -- runbook" do
     test "D1 the runbook names what the bundle does not carry" do
       text = File.read!("docs/runbooks/tenant-config-bundle.md")

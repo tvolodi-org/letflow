@@ -15,7 +15,7 @@ defmodule Letflow.TenantConfigBundle do
   All-or-nothing: the shape and key vocabulary are checked first (no DB access), then one
   transaction locks the tenant row, applies the tenant settings with the PATCH shallow-merge
   rule, and writes each changed module's settings through `Letflow.Modules.Installs.put_settings/3`
-  (the module's current manifest schema validates). Every violated item is reported; any
+  (the module's current manifest schema validates; a role-grant or module-owned key that differs from the stored value is refused). Every violated item is reported; any
   violation rolls the whole import back. Unknown tenant-settings keys (and `brand_colors`
   sub-keys) are refused, which is stricter than `PATCH /tenant/settings`, which drops them.
 
@@ -405,7 +405,7 @@ defmodule Letflow.TenantConfigBundle do
             {ch, un + 1, errs}
 
           %TenantModule{} ->
-            case Installs.put_settings(id, settings, prefix: prefix) do
+            case Installs.put_settings(id, settings, prefix: prefix, actor_id: actor_id) do
               {:ok, _} -> {[id | ch], un, errs}
               {:error, reason} -> {ch, un, errs ++ [module_error(id, reason)]}
             end
@@ -572,6 +572,9 @@ defmodule Letflow.TenantConfigBundle do
     detail = Enum.map_join(failures, "; ", fn f -> "#{f.field_path}: #{f.constraint}" end)
     "module_settings[#{id}]: #{detail}"
   end
+
+  defp module_error(id, {:protected_setting, key}),
+    do: "module_settings[#{id}]: #{key}: this setting cannot be changed by an import"
 
   defp module_error(id, _other), do: "module_settings[#{id}]: settings rejected"
 end

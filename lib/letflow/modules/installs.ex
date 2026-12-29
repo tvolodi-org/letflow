@@ -873,31 +873,102 @@ defmodule Letflow.Modules.Installs do
 
   Validation order:
   1. Module must be known to `Catalog` — if not, `{:error, {:module_not_installed, module_id}}`.
-  2. `settings` must conform to the manifest's `settings_schema`:
-     - If `settings_schema` is `nil`, only `%{}` (an empty map) is accepted;
-       any non-empty map returns `{:error, {:settings_validation_failed, :no_schema}}`.
+  2. An active `tenant_modules` row must exist for `module_id` in the tenant schema —
+     if not, `{:error, {:module_not_installed, module_id}}`.
+  3. A PROTECTED key (a role-grant store of `Letflow.Api.TenantGrants`, or a key of
+     `Catalog.owned_setting_keys/1`) keeps its stored value: omitted it is carried over, sent with
+     the stored value it is accepted (a screen echoes the map it read), sent with any other value
+     is `{:error, {:protected_setting, key}}`. These keys have their own guarded and audited
+     writers (T-5449); `opts[:own_keys]` names the ones the caller is that writer of.
+  4. The other keys must conform to the manifest's `settings_schema`:
+     - If `settings_schema` is `nil`, only an empty map is accepted;
+       any other returns `{:error, {:settings_validation_failed, :no_schema}}`.
      - If `settings_schema` is a map, validates with the existing
        `Letflow.EventStore.Registry.JsonSchema.validate/2`; any violations
        return `{:error, {:settings_validation_failed, violations}}`.
-  3. An active `tenant_modules` row must exist for `module_id` in the tenant schema —
-     if not, `{:error, {:module_not_installed, module_id}}`.
-  4. The row's `settings` field is updated.
+  5. The row's `settings` field is updated and one `module.settings_changed` audit entry is
+     appended in the same transaction (`opts[:actor_id]`, `opts[:trace_id]`).
 
   Schema source: `opts[:prefix]` only (INV-1) — never a body field.
   """
-  @spec put_settings(String.t(), map(), opts()) ::
+  @spec put_settings(String.t(), map(), keyword()) ::
           {:ok, TenantModule.t()}
           | {:error, {:module_not_installed, String.t()}}
+          | {:error, {:protected_setting, String.t()}}
           | {:error, {:settings_validation_failed, term()}}
+          | {:error, :audit_failed}
   def put_settings(module_id, settings, opts \\ []) do
     prefix = Keyword.fetch!(opts, :prefix)
 
-    with {:ok, entry_module} <- fetch_module_for_settings(module_id),
-         :ok <- validate_settings(settings, entry_module.manifest().settings_schema),
-         {:ok, tenant_module} <- fetch_tenant_module_row(module_id, prefix) do
-      tenant_module
-      |> TenantModule.settings_changeset(%{settings: settings})
-      |> Repo.update(prefix: prefix)
+    with {:ok, entry_module} <- fetch_module_for_settings(module_id) do
+      Repo.transaction(fn ->
+        write_settings(module_id, entry_module, settings, prefix, opts)
+      end)
+      |> case do
+        {:ok, result} -> result
+        {:error, reason} -> {:error, reason}
+      end
+    end
+  end
+
+  # The row is locked so the stored protected values carried over cannot be stale.
+  defp write_settings(module_id, entry_module, settings, prefix, opts) do
+    with {:ok, row} <- lock_settings_row(module_id, prefix),
+         stored = row.settings || %{},
+         protected = protected_setting_keys(module_id) -- Keyword.get(opts, :own_keys, []),
+         :ok <- check_protected(settings, stored, protected),
+         free = Map.drop(settings, protected),
+         :ok <- validate_settings(free, entry_module.manifest().settings_schema),
+         next = Map.merge(free, Map.take(stored, protected)),
+         {:ok, updated} <-
+           row
+           |> TenantModule.settings_changeset(%{settings: next})
+           |> Repo.update(prefix: prefix) do
+      audit_settings(updated, stored, next, prefix, opts)
+      {:ok, updated}
+    end
+  end
+
+  defp protected_setting_keys(module_id) do
+    grant_keys =
+      for {^module_id, key, _kind, _permissions} <- Letflow.Api.TenantGrants.stores(), do: key
+
+    Enum.uniq(grant_keys ++ Catalog.owned_setting_keys(module_id))
+  end
+
+  defp check_protected(settings, stored, protected) do
+    changed =
+      Enum.find(protected, fn key ->
+        Map.has_key?(settings, key) and Map.fetch(stored, key) != Map.fetch(settings, key)
+      end)
+
+    if changed, do: {:error, {:protected_setting, changed}}, else: :ok
+  end
+
+  defp lock_settings_row(module_id, prefix) do
+    query = from(m in TenantModule, where: m.module_id == ^module_id, lock: "FOR UPDATE")
+
+    case Repo.one(query, prefix: prefix) do
+      %TenantModule{status: :active} = row -> {:ok, row}
+      _ -> {:error, {:module_not_installed, module_id}}
+    end
+  end
+
+  # A failed append rolls the settings write back.
+  defp audit_settings(row, before, next, prefix, opts) do
+    entry = %{
+      actor_id: Keyword.get(opts, :actor_id),
+      action: "module.settings_changed",
+      resource_type: "tenant_module",
+      resource_id: row.id,
+      before_state: %{"module_id" => row.module_id, "settings" => before},
+      after_state: %{"module_id" => row.module_id, "settings" => next},
+      trace_id: Keyword.get(opts, :trace_id)
+    }
+
+    case Audit.insert_entry(Repo, entry, prefix) do
+      {:ok, _} -> :ok
+      {:error, _} -> Repo.rollback(:audit_failed)
     end
   end
 
@@ -967,14 +1038,6 @@ defmodule Letflow.Modules.Installs do
     case JsonSchema.validate(settings, schema) do
       [] -> :ok
       failures -> {:error, {:settings_validation_failed, failures}}
-    end
-  end
-
-  defp fetch_tenant_module_row(module_id, prefix) do
-    case Repo.get_by(TenantModule, [module_id: module_id], prefix: prefix) do
-      nil -> {:error, {:module_not_installed, module_id}}
-      %TenantModule{status: :uninstalled} -> {:error, {:module_not_installed, module_id}}
-      %TenantModule{} = tm -> {:ok, tm}
     end
   end
 

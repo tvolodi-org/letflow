@@ -19,6 +19,7 @@ defmodule Letflow.Modules.Maintenance.Settings do
   alias Letflow.Repo
 
   @modes ~w(absorb add_up)
+  @owned_setting_keys ["combine_mode"]
   @default "absorb"
 
   @doc "The allowed values."
@@ -81,7 +82,11 @@ defmodule Letflow.Modules.Maintenance.Settings do
         before = combine_mode(prefix)
 
         with {:ok, row} <-
-               Installs.put_settings("maintenance", settings(prefix, mode), prefix: prefix),
+               Installs.put_settings("maintenance", settings(prefix, mode),
+                 prefix: prefix,
+                 actor_id: actor,
+                 own_keys: @owned_setting_keys
+               ),
              :ok <- audit(prefix, actor, before, mode) do
           row.settings["combine_mode"]
         else
@@ -118,8 +123,6 @@ defmodule Letflow.Modules.Maintenance.Settings do
   rescue
     _ -> {:error, :audit_failed}
   end
-
-  @owned_setting_keys ["combine_mode"]
 
   @doc """
   The setting keys this module writes itself, through its own audited setter. The generic

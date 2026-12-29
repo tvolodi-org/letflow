@@ -34,7 +34,10 @@ defmodule Letflow.Modules.MesCore.LotHold do
         with {:ok, settings} <- stored_settings(prefix),
              false <- Map.has_key?(settings, @key),
              {:ok, _row} <-
-               Installs.put_settings("stock", Map.put(settings, @key, true), prefix: prefix),
+               Installs.put_settings("stock", Map.put(settings, @key, true),
+                 prefix: prefix,
+                 actor_id: actor_id
+               ),
              {:ok, _entry} <- audit(prefix, actor_id) do
           :written
         else

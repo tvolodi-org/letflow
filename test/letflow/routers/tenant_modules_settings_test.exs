@@ -21,8 +21,13 @@ defmodule Letflow.Routers.TenantModulesSettingsTest do
   import Plug.Test
   import Plug.Conn
 
+  import Ecto.Query, only: [from: 2]
+
   alias Letflow.Api.Authorization
+  alias Letflow.Audit.Entry
   alias Letflow.Modules.Installs
+  alias Letflow.Modules.TenantModule
+  alias Letflow.Repo
   alias Letflow.TenantFixture
 
   @opts Letflow.Routers.TenantModules.init([])
@@ -316,6 +321,91 @@ defmodule Letflow.Routers.TenantModulesSettingsTest do
       assert json(get_settings(tb, ["TENANT_ADMIN"], "fixture"))["settings"] == %{
                "greeting" => "b"
              }
+    end
+  end
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # T-5449 — the whole-map PUT cannot write or wipe role grants; audited
+  # ═══════════════════════════════════════════════════════════════════════
+
+  defp install!(module_id, slug) do
+    %{tenant_id: tenant_id, schema_name: prefix} =
+      TenantFixture.provisioned_tenant!(slug_prefix: slug)
+
+    # Global tables with an FK to tenants; registered after the fixture's on_exit, so it runs first.
+    on_exit(fn ->
+      for table <-
+            ~w(solution_pack_installs solution_pack_artefact_bases entity_column_promotions) do
+        Repo.query!("DELETE FROM #{table} WHERE tenant_id = $1", [Ecto.UUID.dump!(tenant_id)])
+      end
+    end)
+
+    for id <- ["catalog_items", "codes", "org", "locations", "stock", module_id] |> Enum.uniq() do
+      case Installs.install(id, Ecto.UUID.generate(), prefix: prefix, rationale: "test") do
+        {:ok, _} -> :ok
+        {:error, :already_installed} -> :ok
+      end
+    end
+
+    {tenant_id, prefix}
+  end
+
+  defp stored(prefix, module_id),
+    do: Repo.get_by!(TenantModule, [module_id: module_id], prefix: prefix).settings || %{}
+
+  defp seed_settings!(prefix, module_id, settings) do
+    Repo.get_by!(TenantModule, [module_id: module_id], prefix: prefix)
+    |> TenantModule.settings_changeset(%{settings: settings})
+    |> Repo.update!(prefix: prefix)
+  end
+
+  defp settings_audits(prefix) do
+    Repo.all(from(e in Entry, where: e.action == "module.settings_changed"), prefix: prefix)
+  end
+
+  describe "T-5449 role-grant keys" do
+    test "assets: a PUT that grants is refused and the stored grants stay" do
+      {tenant_id, prefix} = install!("assets", "t5449-a")
+      seed_settings!(prefix, "assets", %{})
+
+      conn =
+        put_settings(tenant_id, ["TENANT_ADMIN"], "assets", %{
+          "storekeeper_grants" => ["AssetsRead", "AssetsPost"]
+        })
+
+      assert conn.status == 422
+      assert stored(prefix, "assets") == %{}
+      assert settings_audits(prefix) == []
+    end
+
+    test "assets: omitted grants are kept, echoed grants are accepted, the write is audited" do
+      {tenant_id, prefix} = install!("assets", "t5449-b")
+      grants = ["AssetsPost", "AssetsRead"]
+      seed_settings!(prefix, "assets", %{"storekeeper_grants" => grants})
+
+      assert put_settings(tenant_id, ["TENANT_ADMIN"], "assets", %{}).status == 200
+      assert stored(prefix, "assets") == %{"storekeeper_grants" => grants}
+
+      body = %{"storekeeper_grants" => grants, "count_enabled" => true}
+      assert put_settings(tenant_id, ["TENANT_ADMIN"], "assets", body).status == 200
+      assert stored(prefix, "assets") == body
+
+      audits = settings_audits(prefix)
+      assert length(audits) == 2
+      assert Enum.all?(audits, &(is_binary(&1.actor_id) and &1.actor_kind == "user"))
+    end
+
+    test "hr: PUT {} keeps every role grant and a PUT of role_grants is refused" do
+      {tenant_id, prefix} = install!("hr", "t5449-hr")
+      grants = %{"role_grants" => %{"HR_MANAGER" => ["HrAccess"]}}
+      seed_settings!(prefix, "hr", grants)
+
+      assert put_settings(tenant_id, ["TENANT_ADMIN"], "hr", %{}).status == 200
+      assert stored(prefix, "hr") == grants
+
+      body = %{"role_grants" => %{}}
+      assert put_settings(tenant_id, ["TENANT_ADMIN"], "hr", body).status == 422
+      assert stored(prefix, "hr") == grants
     end
   end
 end

@@ -46,6 +46,8 @@ defmodule Letflow.Plugs.HttpMetrics do
   unreachable via `Letflow.Router`'s own structure, but kept as a defensive fallback)
   case where `:plug_route` is genuinely absent.
 
+  The `method` label is bounded the same way: an unknown method is `"other"`.
+
   ## Coupling surface (AC8)
 
   This is the ONLY call site referencing the `[:letflow, :http, :request]` event name
@@ -59,6 +61,10 @@ defmodule Letflow.Plugs.HttpMetrics do
   @behaviour Plug
 
   @excluded_path_info ["metrics"]
+
+  # The method is client-chosen text and becomes a label (one permanent ETS row per value), so
+  # anything outside this set is "other" (T-5449).
+  @known_methods ~w(GET HEAD POST PUT PATCH DELETE OPTIONS)
 
   @impl true
   def init(opts), do: opts
@@ -76,12 +82,15 @@ defmodule Letflow.Plugs.HttpMetrics do
       :telemetry.execute(
         [:letflow, :http, :request],
         %{duration: duration},
-        %{method: conn.method, route_template: route_template, status: conn.status}
+        %{method: method_label(conn.method), route_template: route_template, status: conn.status}
       )
 
       conn
     end)
   end
+
+  defp method_label(method) when method in @known_methods, do: method
+  defp method_label(_method), do: "other"
 
   # See moduledoc's "Correction to design §2's stated mechanism" section -- both
   # branches collapse to the design's own literal "unmatched" constant, never a raw
