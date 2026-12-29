@@ -909,7 +909,10 @@ defmodule Letflow.Routers.Tasks do
 
         with :ok <- generic_scope(id, scope, opts) do
           id
-          |> Tasks.assign_task(%{user_id: user_id}, opts)
+          |> Tasks.assign_task(
+            %{user_id: user_id, actor_id: conn.assigns.auth_context.user_id},
+            opts
+          )
           |> handle_assign_result(conn, opts)
         else
           {:error, _reason} = error -> handle_assign_result(error, conn, opts)
