@@ -24,6 +24,10 @@ defmodule Letflow.Modules.Hr.OrderApproval do
   second transaction: when it was refused (for example the year of the order date) the instance is
   already completed, the order stays `executed` and the same call again runs the posting.
 
+  The instance of an order is looked up among the instances of the HR-stamped `hr_order_approval`
+  definition only (T-5442); the process itself is module-only, so no route starts it with chosen
+  variables.
+
   Refusals: `:not_found`, `:order_not_draft`/`:order_not_executed` (an order in any other state),
   `:order_date_outside_period` (checked before the decision), `:invalid_decision`, the stage's own
   `approval_route_*` refusals, and `:approval_not_pending` (the task of the instance is gone).
@@ -170,12 +174,15 @@ defmodule Letflow.Modules.Hr.OrderApproval do
   end
 
   # The newest instance of the process that carries this order; a rejected order may have had earlier ones.
+  # Only an instance of the HR pack's own definition counts (T-5442): the start variables of any other
+  # definition are the starter's choice, and a completed one would approve the order with no decision.
   defp instance_of(prefix, order) do
     id = order["record_id"]
+    ids = HiringProcess.definition_ids(prefix, @definition)
 
     q =
       from(p in InstanceProjection,
-        where: fragment("?->>'order_id' = ?", p.variables, ^id),
+        where: p.definition_id in ^ids and fragment("?->>'order_id' = ?", p.variables, ^id),
         order_by: [desc: p.started_at],
         limit: 1
       )

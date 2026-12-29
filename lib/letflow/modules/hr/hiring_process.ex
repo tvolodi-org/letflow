@@ -474,16 +474,23 @@ defmodule Letflow.Modules.Hr.HiringProcess do
 
   defp hirings(prefix) do
     # A tenant's own definition of the same name is not a hiring.
-    ids =
-      from(d in ProcessDefinition, where: d.name == ^@definition)
-      |> Repo.all(prefix: prefix)
-      |> Enum.filter(&hr_stamped?/1)
-      |> Enum.map(& &1.id)
+    ids = definition_ids(prefix, @definition)
 
     from(p in InstanceProjection,
       where: p.definition_id in ^ids,
       order_by: [desc: p.started_at, asc: p.instance_id]
     )
+  end
+
+  # The ids of the versions of `definition` that the HR pack shipped (every status: an instance may run
+  # a retired version). An instance of any other definition is not an HR process, whatever its
+  # variables say: whoever starts it chooses them. Also used by `OrderApproval` (T-5442).
+  @doc false
+  def definition_ids(prefix, definition) do
+    from(d in ProcessDefinition, where: d.name == ^definition)
+    |> Repo.all(prefix: prefix)
+    |> Enum.filter(&hr_stamped?/1)
+    |> Enum.map(& &1.id)
   end
 
   defp fetch(prefix, id) do
