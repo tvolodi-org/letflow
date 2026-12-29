@@ -5,7 +5,7 @@
 #
 # A NEW TEST of these kinds goes here. The check: test/letflow/ci_select_tests_test.exs runs
 # exact_set_problems(), and fails on a file of test/letflow/{ledger,identity,plugs,security_probe}/
-# or one named *ledger|posting|currenc|money|decimal|authoriz|authz|permission|access|scope|
+# or one named *ledger|posting|currenc (not concurrency)|money|decimal|authoriz|authz|permission|access|scope|
 # isolation|cross_tenant|two_tenant|tenancy* that is neither here nor in
 # test/exact_set_left_out.txt. A test with another name is not found by the check: add it by hand.
 # Taking a line out of this file is the owner's decision.
@@ -20,7 +20,6 @@ test/letflow/entities/decimal_strict_test.exs  # money: amounts and currencies
 test/letflow/entities/ledger_boundaries_test.exs  # money: amounts and currencies
 test/letflow/entities/record/decimals_reads_test.exs  # money: amounts and currencies
 test/letflow/entities/record/decimals_test.exs  # money: amounts and currencies
-test/letflow/gh2622_ci_push_concurrency_test.exs  # money: amounts and currencies
 test/letflow/modules/assets/posting_test.exs  # money: amounts and currencies
 test/letflow/modules/exam/exam_pack_no_strict_decimal_test.exs  # money: amounts and currencies
 test/letflow/modules/installs_ledger_storage_test.exs  # money: amounts and currencies

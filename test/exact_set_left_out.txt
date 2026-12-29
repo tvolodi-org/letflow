@@ -24,13 +24,10 @@ test/letflow/engine/instance_scope_node_test.exs  # outside the core: time limit
 test/letflow/engine/platform_call_start_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/engine/task_scope_writer_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/engine/variable_labels_tenant_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/engine_concurrency_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/engine_distinct_from_concurrency_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/entities/definitions_list_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/entities/query_scope_uuid_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/entities/records_scope_all_scan_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/entities/records_scope_references_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/entities/records_write_hook_concurrency_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/entities/records_write_hook_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/entities/scope_declaration_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/identity/binding_no_row_report_test.exs  # outside the core: time limit of CI; selected when its source changes
@@ -75,7 +72,6 @@ test/letflow/identity/tenant_type_migration_test.exs  # one-time migration, back
 test/letflow/identity/tenant_wide_admins_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/identity/token_preconditions_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/identity/user_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/identity_login_directory_concurrency_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/migrations/create_entity_scope_declarations_test.exs  # one-time migration, backfill or seeding: selected when its source changes
 test/letflow/migrations/create_shared_stock_access_test.exs  # one-time migration, backfill or seeding: selected when its source changes
 test/letflow/migrations/entity_type_write_access_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
@@ -115,7 +111,6 @@ test/letflow/modules/stock/opening_posting_test.exs  # over 60 s: time limit of 
 test/letflow/modules/stock/posting_refusal_log_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/modules/stock/posting_registration_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/modules/stock/scoped_documents_router_test.exs  # outside the core: time limit of CI; selected when its source changes
-test/letflow/modules/stock/version_binding_concurrency_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/oidc/provider_worker_isolation_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/proof/mes_p1/ledger_test.exs  # outside the core: time limit of CI; selected when its source changes
 test/letflow/release/scope_break_glass_test.exs  # outside the core: time limit of CI; selected when its source changes

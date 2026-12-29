@@ -667,7 +667,7 @@ jobs:
           reason=$(sed -n 's/^reason=//p' <<<"$OUT" | head -n 1)
           skip=$(sed -n 's/^skip_shards=//p' <<<"$OUT" | head -n 1)
           [[ $skip =~ ^[0-9\ ]*$ ]] || fail "selection output malformed"
-          grep -E '^(unit_tier|exact_set)_' <<<"$OUT" || true
+          grep -E '^unit_tier_|^exact_set_' <<<"$OUT" || true
           case "$mode" in
             full) fail "standard event returned full" ;;
             selective)

@@ -1066,7 +1066,7 @@ defmodule Letflow.CiSelectTestsTest do
     test "ci.yml passes it on every bounded run and prints the file" do
       yml = File.read!(@ci_yml)
       assert yml =~ ~r/^\s+args\+=\(--exact-set\)$/m
-      assert yml =~ "grep -E '^(unit_tier|exact_set)_'"
+      assert yml =~ "grep -E '^unit_tier_|^exact_set_'"
     end
   end
 
