@@ -1440,7 +1440,10 @@ defmodule Letflow.TenantProvisioning do
      "20261228000001_create_official_form_constants.exs"},
     # T-5366: the unique (company, start) of the HR company signer is dropped. No row changes.
     {20_261_229_000_001, Letflow.Repo.Migrations.DropHrCompanySignerStartUnique,
-     "20261229000001_drop_hr_company_signer_start_unique.exs"}
+     "20261229000001_drop_hr_company_signer_start_unique.exs"},
+    # T-5441: the missing HR entity type restriction rows of upgraded tenants. No new table.
+    {20_261_229_000_002, Letflow.Repo.Migrations.BackfillHrTypeRestrictions,
+     "20261229000002_backfill_hr_type_restrictions.exs"}
   ]
 
   @doc """

@@ -43,7 +43,7 @@ export function Field(props: FieldProps): React.ReactElement {
   const group = props.group ?? false
   const msgs = useFormMessages(props.locale)
   const autoId = useId()
-  const childProps = children.props as { id?: string; 'aria-describedby'?: string }
+  const childProps = children.props as { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }
   const id = childProps.id ?? autoId
   const labelId = `${id}-label`
   const hintId = `${id}-hint`
@@ -61,7 +61,7 @@ export function Field(props: FieldProps): React.ReactElement {
 
   const control = React.cloneElement(children, {
     id,
-    'aria-invalid': error ? true : undefined,
+    'aria-invalid': error ? true : childProps['aria-invalid'],
     'aria-describedby': describedBy || undefined,
     ...(required ? { 'aria-required': true } : {}),
     ...(group ? { role: 'group', 'aria-labelledby': labelId } : {}),
