@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import userEvent from '@testing-library/user-event'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -186,6 +186,7 @@ describe('RP-2 the markup and the accessibility', () => {
     fireEvent.focus(input())
     await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
     const listbox = screen.getByRole('listbox')
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
     expect(input()).toHaveAttribute('aria-activedescendant', listbox.querySelector('[role="option"]')?.id)
     fireEvent.keyDown(input(), { key: 'ArrowDown' })
     expect(input()).toHaveAttribute('aria-activedescendant', listbox.querySelectorAll('[role="option"]')[1].id)
@@ -438,6 +439,7 @@ describe('RP-6 the keyboard', () => {
     render(<Harness />)
     fireEvent.focus(input())
     await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
     expect(screen.getByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toHaveClass('is-active')
     fireEvent.keyDown(input(), { key: 'ArrowDown' })
     expect(screen.getByTestId(`ref-picker-option-${OPTIONS[1].value}`)).toHaveClass('is-active')
@@ -449,6 +451,7 @@ describe('RP-6 the keyboard', () => {
     render(<Harness />)
     fireEvent.focus(input())
     await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
     fireEvent.keyDown(input(), { key: 'ArrowDown' })
     fireEvent.keyDown(input(), { key: 'Enter' })
     expect(screen.getByTestId('stored')).toHaveTextContent(OPTIONS[1].value)
@@ -587,7 +590,7 @@ describe('RP-9 the value of the caller', () => {
     expect(input().value).toBe('')
   })
 
-  it('opens the list with the first row active again after it was closed', async () => {
+  it('forgets the row the arrows moved to when the list was closed', async () => {
     render(<Harness />)
     fireEvent.focus(input())
     await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
@@ -595,9 +598,8 @@ describe('RP-9 the value of the caller', () => {
     fireEvent.keyDown(input(), { key: 'ArrowDown' })
     fireEvent.keyDown(input(), { key: 'Escape' })
     fireEvent.keyDown(input(), { key: 'ArrowDown' })
-    const first = screen.getByRole('listbox').querySelector('[role="option"]')
-    expect(input()).toHaveAttribute('aria-activedescendant', first?.id)
-    expect(first).toHaveClass('is-active')
+    expect(input()).not.toHaveAttribute('aria-activedescendant')
+    expect(screen.getByRole('listbox').querySelector('.is-active')).toBeNull()
   })
 
   it('keeps the value of a read-only picker: no typing, no list, no clear action', () => {
@@ -687,3 +689,260 @@ describe('RP-8 the words', () => {
     expect(await screen.findByTestId('ref-picker-error')).toHaveTextContent('Мазмұнды жүктеу кезінде қате шықты.')
   })
 })
+
+/** T-5417: the picker never stores a value the person did not choose (design of the shared picker, points 1-4). */
+const ALL: RefPickerOption[] = [{ value: '', name: 'All' }, ...OPTIONS]
+const enter = () => fireEvent.keyDown(input(), { key: 'Enter' })
+const type = (text: string) => fireEvent.change(input(), { target: { value: text } })
+const sleep = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)))
+
+describe('RP-10 no value the person did not choose', () => {
+  it('Enter after a typed text picks the first real match, not the empty choice that stands first', () => {
+    const seen: Array<string | null> = []
+    render(<Harness options={ALL} initial="" onChange={(v) => seen.push(v)} />)
+    fireEvent.focus(input())
+    type('bolt')
+    enter()
+    expect(seen).toEqual([U(2)])
+  })
+
+  it('Enter after a typed text does not pick the kept current value that does not match', () => {
+    const seen: Array<string | null> = []
+    render(<Harness initial={U(1)} onChange={(v) => seen.push(v)} />)
+    fireEvent.focus(input())
+    type('bolt')
+    enter()
+    expect(seen).toEqual([U(2)])
+  })
+
+  it('an exact code comes before the other matches', () => {
+    const seen: Array<string | null> = []
+    const options = [{ value: 'long', name: 'Bolt long', code: 'B-10' }, { value: 'exact', name: 'Washer', code: 'B-1' }]
+    render(<Harness options={options} onChange={(v) => seen.push(v)} />)
+    fireEvent.focus(input())
+    type('b-1')
+    enter()
+    expect(seen).toEqual(['exact'])
+  })
+
+  it('Enter in a filled field with no typed text changes nothing', () => {
+    const seen: Array<string | null> = []
+    render(<Harness initial={U(3)} onChange={(v) => seen.push(v)} />)
+    fireEvent.focus(input())
+    expect(screen.getByTestId(`ref-picker-option-${U(3)}`)).toHaveClass('is-active')
+    enter()
+    expect(seen).toEqual([])
+    expect(screen.getByTestId('stored')).toHaveTextContent(U(3))
+  })
+
+  it('Enter in an empty field with no typed text picks nothing and marks no row', () => {
+    const seen: Array<string | null> = []
+    render(<Harness onChange={(v) => seen.push(v)} />)
+    fireEvent.focus(input())
+    expect(input()).not.toHaveAttribute('aria-activedescendant')
+    enter()
+    expect(seen).toEqual([])
+  })
+
+  it('Enter waits for the answer to the typed text and never picks from the older list', async () => {
+    const seen: Array<string | null> = []
+    let answer: (() => void) | undefined
+    const loadOptions: RefPickerLoader = (term) =>
+      term === ''
+        ? Promise.resolve({ options: OPTIONS })
+        : new Promise((resolve) => { answer = () => resolve({ options: [OPTIONS[1]] }) })
+    render(<Harness loadOptions={loadOptions} onChange={(v) => seen.push(v)} />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${U(1)}`)
+    type('bolt')
+    enter()
+    expect(seen).toEqual([])
+    await waitFor(() => expect(answer).toBeDefined())
+    await act(async () => answer!())
+    expect(seen).toEqual([U(2)])
+  })
+
+  it('asks the server after a pause in typing, not at every key', async () => {
+    const asked: string[] = []
+    const loadOptions: RefPickerLoader = async (term) => { asked.push(term); return { options: OPTIONS } }
+    render(<Harness loadOptions={loadOptions} />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${U(1)}`)
+    for (const text of ['b', 'bo', 'bol', 'bolt']) type(text)
+    await sleep(500)
+    expect(asked).toEqual(['', 'bolt'])
+  })
+
+  it('says "nothing found" when only the empty choice and the current value are left', () => {
+    render(<Harness options={ALL} initial={U(1)} />)
+    fireEvent.focus(input())
+    type('nothing matches this')
+    expect(screen.getByTestId('ref-picker-no-match')).toHaveTextContent('Nothing found')
+    expect(screen.getByTestId('ref-picker-option-')).toBeInTheDocument()
+    const seen = screen.getByTestId('stored').textContent
+    enter()
+    expect(screen.getByTestId('stored').textContent).toBe(seen)
+  })
+})
+
+describe('RP-11 what the person sees', () => {
+  it('keeps the current value in view in grey until the person types', () => {
+    render(<Harness initial={U(1)} />)
+    fireEvent.focus(input())
+    expect(input().value).toBe('')
+    expect(input()).toHaveAttribute('placeholder', 'Safety helmet – ITM-0042')
+    type('bo')
+    expect(input().value).toBe('bo')
+  })
+
+  it('opens the list again on a click when the field already has the focus', () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    type('bolt')
+    enter()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    fireEvent.click(input())
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+  })
+
+  it('stands the cross inside the box; an empty field shows the arrow, which opens the list', () => {
+    const { container } = render(<Harness />)
+    expect(screen.queryByTestId('ref-picker-clear')).toBeNull()
+    fireEvent.click(screen.getByTestId('ref-picker-arrow'))
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    enterFirst()
+    expect(container.querySelector('.lf-control')).toContainElement(screen.getByTestId('ref-picker-clear'))
+    expect(screen.queryByTestId('ref-picker-arrow')).toBeNull()
+  })
+
+  it('gives a required field no cross', () => {
+    render(<Harness initial={U(1)} required />)
+    expect(screen.queryByTestId('ref-picker-clear')).toBeNull()
+    expect(screen.getByTestId('ref-picker-arrow')).toBeInTheDocument()
+  })
+
+  it('selects the empty choice with the cross, not a blank', () => {
+    const seen: Array<string | null> = []
+    render(<Harness options={ALL} initial={U(1)} onChange={(v) => seen.push(v)} />)
+    fireEvent.click(screen.getByTestId('ref-picker-clear'))
+    expect(seen).toEqual([''])
+    expect(input().value).toBe('All')
+    expect(screen.queryByTestId('ref-picker-clear')).toBeNull()
+  })
+
+  it.each([
+    ['en', 'There is nothing to choose yet.'],
+    ['ru', 'Пока нечего выбирать.'],
+    ['kk', 'Әзірге таңдайтын ештеңе жоқ.'],
+  ] as const)('says that an empty list is empty without words of the screen (%s)', (locale, words) => {
+    useUiLocaleStore.getState().setLocale(locale)
+    render(<Harness options={[]} />)
+    fireEvent.focus(input())
+    expect(screen.getByTestId('ref-picker-empty')).toHaveTextContent(words)
+  })
+
+  it('says it too when only the empty choice is in the list', () => {
+    render(<Harness options={[{ value: '', name: 'All' }]} />)
+    fireEvent.focus(input())
+    expect(screen.getByTestId('ref-picker-empty')).toHaveTextContent('There is nothing to choose yet.')
+  })
+
+  it('draws every state as one line, not as the large block', () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    type('zzz')
+    const line = screen.getByTestId('ref-picker-no-match')
+    expect(line).toHaveClass('lf-refpicker__state')
+    expect(line.querySelector('.lf-empty, svg')).toBeNull()
+  })
+
+  it('carries the whole value as the title of the field', () => {
+    render(<Harness initial={U(1)} />)
+    expect(input()).toHaveAttribute('title', 'Safety helmet – ITM-0042')
+  })
+
+  it('keeps the list above the keyboard of a phone', async () => {
+    const view = { offsetTop: 0, height: 300, addEventListener: () => {}, removeEventListener: () => {} }
+    vi.stubGlobal('visualViewport', view)
+    try {
+      render(<Harness />)
+      vi.spyOn(input(), 'getBoundingClientRect').mockReturnValue({ top: 200, bottom: 240, left: 0, width: 240 } as DOMRect)
+      fireEvent.focus(input())
+      const pop = await screen.findByTestId('ref-picker-pop')
+      // 200 px above the field against 60 px between the field and the keyboard: the list opens above.
+      expect(pop.style.bottom).not.toBe('')
+      expect(pop.style.maxHeight).toContain('198px')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+describe('RP-12 the option', () => {
+  const TREE: RefPickerOption[] = [
+    { value: 'bin', name: 'Bin 4', code: 'B4', parents: 'Main warehouse / Zone B' },
+    { value: 'zone', name: 'Zone B', code: 'ZB', parents: 'Main warehouse' },
+  ]
+
+  it('draws the parents as a second line in the list and not in the field, and searches them', () => {
+    const seen: Array<string | null> = []
+    render(<Harness options={TREE} onChange={(v) => seen.push(v)} />)
+    fireEvent.focus(input())
+    expect(screen.getByTestId('ref-picker-option-bin')).toHaveTextContent('Main warehouse / Zone B')
+    type('zone b')
+    // The place itself comes before the places under it.
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('data-testid'))).toEqual(['ref-picker-option-zone', 'ref-picker-option-bin'])
+    type('main warehouse')
+    expect(screen.getAllByRole('option')).toHaveLength(2)
+    type('bin')
+    enter()
+    expect(seen).toEqual(['bin'])
+    expect(input().value).toBe('Bin 4 – B4')
+  })
+
+  it('searches the extra text it does not show (a name in another language)', () => {
+    render(<Harness options={[{ value: 'd1', name: 'Steel', searchText: 'Сталь Болат' }]} />)
+    fireEvent.focus(input())
+    type('болат')
+    expect(screen.getByTestId('ref-picker-option-d1')).not.toHaveTextContent('Болат')
+  })
+
+  it('draws the small code only when it differs from the name', () => {
+    render(<Harness options={[{ value: 'r1', name: 'auditor', code: 'auditor' }]} initial="r1" />)
+    expect(input().value).toBe('auditor')
+  })
+
+  it('takes the current value from the answer of the loader', async () => {
+    const loadOptions: RefPickerLoader = async () => ({ options: [OPTIONS[1]], current: OPTIONS[0] })
+    render(<Harness loadOptions={loadOptions} initial={U(1)} />)
+    await waitFor(() => expect(input().value).toBe('Safety helmet – ITM-0042'))
+  })
+
+  it('takes the attributes of a grid cell', () => {
+    const onBlur = vi.fn()
+    render(<RefPicker label="Item" value={null} onChange={() => {}} options={OPTIONS} id="ln-0-item" invalid describedBy="ln-0-item-err" onBlur={onBlur} />)
+    expect(input()).toHaveAttribute('id', 'ln-0-item')
+    expect(input()).toHaveAttribute('aria-invalid', 'true')
+    expect(input()).toHaveAttribute('aria-describedby', 'ln-0-item-err')
+    fireEvent.blur(input(), { relatedTarget: document.body })
+    expect(onBlur).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['consumes the Enter of the picked row by default (the scanner)', undefined, false],
+    ['lets the Enter of an exact code go on to the grid with pickOnEnter false', false, true],
+  ] as const)('%s', (_name, pickOnEnter, goesOn) => {
+    const onChange = vi.fn()
+    render(<RefPicker label="Item" value={null} onChange={onChange} options={OPTIONS} pickOnEnter={pickOnEnter} />)
+    fireEvent.focus(input())
+    type('ITM-0007')
+    expect(fireEvent.keyDown(input(), { key: 'Enter' })).toBe(goesOn)
+    expect(onChange).toHaveBeenCalledWith(U(2))
+  })
+})
+
+/** ArrowDown to the first row and Enter. */
+function enterFirst() {
+  fireEvent.keyDown(input(), { key: 'ArrowDown' })
+  enter()
+}
