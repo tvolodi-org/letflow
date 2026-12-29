@@ -703,8 +703,17 @@ samp {
 .lf-toolbar { align-items: start; }
 /* A control without a label (a raw input, a button, a row of checkboxes) keeps the place it had: at the
    bottom of the row. The labelled fields stand on one line at the top. */
-.lf-toolbar > :not(.lf-field):not(.lf-toolbar__search) { align-self: flex-end; }
+.lf-toolbar > :not(.lf-field):not(.lf-refpicker):not(.lf-toolbar__search) { align-self: flex-end; }
 .lf-toolbar > .lf-field { min-width: 10rem; }
+/* T-5424: the shared choice field (RefPicker) is a labelled field of the bar too, though its outer box is not
+   `.lf-field`. A line under it (load error, nothing found) stays in its column: it adds no width to the bar,
+   so it moves no neighbour. On a phone it takes a row of its own, as a `.lf-field` of the bar does. */
+.lf-toolbar > .lf-refpicker { min-width: 10rem; }
+.lf-toolbar > .lf-refpicker > :not(.lf-refpicker__row) { width: 0; min-width: 100%; }
+@media (max-width: 640px) {
+  .lf-toolbar > .lf-refpicker { width: 100%; }
+  .lf-toolbar > .lf-refpicker .lf-refpicker__anchor { flex: 1 1 auto; }
+}
 .lf-toolbar > input, .lf-toolbar > select { min-width: 10rem; }
 .lf-toolbar__search { flex: 1 1 16rem; }
 .lf-toolbar__search .lf-field { min-width: 10rem; }
@@ -721,8 +730,10 @@ samp {
    'optional' mark), so the labels of the row stand in a band of two lines (the label type is 13px/18px) and
    the text of a label sits at the bottom of the band, right above its own control. The error of a field
    stays under its control and moves nothing of the row. */
-.audit-filters .lf-toolbar > .lf-field { grid-template-rows: minmax(36px, auto) auto; }
-.audit-filters .lf-toolbar > .lf-field > .lf-label { align-self: end; }
+.audit-filters .lf-toolbar > .lf-field,
+.audit-filters .lf-toolbar > .lf-refpicker .lf-field { grid-template-rows: minmax(36px, auto) auto; }
+.audit-filters .lf-toolbar > .lf-field > .lf-label,
+.audit-filters .lf-toolbar > .lf-refpicker .lf-field > .lf-label { align-self: end; }
 
 /* T-5202: the row actions of the Services list. The shared sm Button is nowrap, so a long ru/kk label ("Опубликовать новую версию")
    is wider than a 390px card. In this cell only, the buttons may wrap their label, and at narrow width the actions stack. */
