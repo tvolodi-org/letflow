@@ -32,7 +32,7 @@ const TASKS = [
   task(2, 'Approve the issue', 'approve', { escalation_time: '2099-04-12T06:00:00Z' }),
   task(3, 'Check the supplier papers', 'check'),
   task(4, 'Reverse the transfer', 'reverse'),
-  task(5, 'Post the write-off', 'post', { status: 'COMPLETED' }),
+  task(5, 'Post the write-off', 'post'),
   task(6, 'Approve the receipt', 'approve'),
 ]
 

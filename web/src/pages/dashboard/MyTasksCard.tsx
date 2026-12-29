@@ -1,5 +1,5 @@
-/** T-5430: "My tasks" on the home page — the first five of the list the page /tasks opens with, read by the same
- *  call (`useTaskInbox` with `filter=me`, the server's own order). A row opens the task on /tasks. */
+/** T-5430: "My tasks" on the home page — the first five of my OPEN tasks (`useTaskInbox` with `filter=me` and
+ *  `status=PENDING`). The inbox has no sort by due date, so the order is the server's. A row opens the task on /tasks. */
 import { Link } from 'react-router-dom'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill } from '@/components/ui/StatusPill'
@@ -21,7 +21,7 @@ export function MyTasksCard(): JSX.Element {
   const t = dashboardMessages[locale]
   const m = TASK_MESSAGES[locale]
   const unknownSubject = REFERENCE_MESSAGES[locale].unknown
-  const { data, isLoading, isError, error, refetch } = useTaskInbox({ filter: 'me' }, { poll: false })
+  const { data, isLoading, isError, error, refetch } = useTaskInbox({ filter: 'me', status: 'PENDING' }, { poll: false })
   const tasks = (data?.items ?? []).slice(0, SHOWN)
   const subjectOf = useTaskSubjects(tasks.map((task) => task.instance_id))
   const state = (isLoading ? 'loading' : isError ? classifyError(error) : 'success') as RendererState
@@ -44,7 +44,7 @@ export function MyTasksCard(): JSX.Element {
                 // A process without a document has no document subject: name it by its process (SR-11).
                 const about = subject === unknownSubject ? (task.process_code ?? task.definition_name ?? subject) : subject
                 const due = task.escalation_time
-                const overdue = !!due && task.status === 'PENDING' && new Date(due).getTime() < now
+                const overdue = !!due && new Date(due).getTime() < now
                 return (
                   <li key={task.id} data-testid="my-tasks-row">
                     <Link to={`/tasks?task=${encodeURIComponent(task.id)}`} className="lf-mytasks__link">
@@ -56,11 +56,6 @@ export function MyTasksCard(): JSX.Element {
                         </span>
                       )}
                       {overdue && <StatusPill tone="danger" glyph="triangle">{t.overdue}</StatusPill>}
-                      {task.status !== 'PENDING' && (
-                        <StatusPill tone={task.status === 'COMPLETED' ? 'success' : 'neutral'} glyph={task.status === 'COMPLETED' ? 'dot' : 'dash'}>
-                          {task.status === 'COMPLETED' ? m.statusCompleted : m.statusCancelled}
-                        </StatusPill>
-                      )}
                     </Link>
                   </li>
                 )

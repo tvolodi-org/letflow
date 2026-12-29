@@ -73,25 +73,24 @@ afterEach(() => {
 })
 
 describe('T-5430 my tasks', () => {
-  it('M1 the first five of the list /tasks opens with, each opening its task, then all my tasks', async () => {
+  it('M1 the first five of my open tasks, each opening its task, then all my tasks', async () => {
     m.inbox.mockResolvedValue({ items: [1, 2, 3, 4, 5, 6, 7].map((n) => task(n)) })
     renderDash(WORKER)
     const rows = await screen.findAllByTestId('my-tasks-row')
     expect(rows).toHaveLength(5)
-    expect(m.inbox).toHaveBeenCalledWith({ filter: 'me' })
+    expect(m.inbox).toHaveBeenCalledWith({ filter: 'me', status: 'PENDING' })
     expect(within(rows[0]!).getByRole('link')).toHaveAttribute('href', '/tasks?task=task-1')
     expect(rows[0]).toHaveTextContent('Check the order 1')
     expect(await within(rows[0]!).findByText('Purchase 1')).toBeInTheDocument()
     expect(screen.getByTestId('my-tasks-all')).toHaveAttribute('href', '/tasks')
   })
 
-  it('M2 a due date, and overdue in words only when a pending task is past it', async () => {
+  it('M2 a due date, and overdue in words only when the task is past it', async () => {
     m.inbox.mockResolvedValue({
       items: [
         task(1, { escalation_time: '2020-03-05T06:00:00Z' }),
         task(2, { escalation_time: '2999-03-05T06:00:00Z' }),
         task(3),
-        task(4, { escalation_time: '2020-03-05T06:00:00Z', status: 'COMPLETED' }),
       ],
     })
     renderDash(WORKER)
@@ -101,8 +100,6 @@ describe('T-5430 my tasks', () => {
     expect(rows[1]).toHaveTextContent('Due:')
     expect(rows[1]).not.toHaveTextContent('Overdue')
     expect(rows[2]).not.toHaveTextContent('Due:')
-    expect(rows[3]).not.toHaveTextContent('Overdue')
-    expect(rows[3]).toHaveTextContent('Completed')
   })
 
   it.each(['en', 'ru', 'kk'] as const)('M3 %s: no task is one line, not a large empty block', async (loc) => {
@@ -143,7 +140,7 @@ describe('T-5430 process cards and order', () => {
   it('P2 who may open the process pages: the cards, after my tasks, with no number the server never gave', async () => {
     m.defs.mockResolvedValue({ items: [{ id: 'd1', name: 'Onboarding' }] })
     renderDash(MANAGER)
-    expect(await screen.findByText('Onboarding')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Onboarding' })).toHaveAttribute('href', '/definitions/d1')
     expect(screen.getByTestId('tile-instances-link')).toHaveAttribute('href', '/instances')
     expect(screen.queryByTestId('tile-instances-count')).toBeNull()
     expect(m.inst).not.toHaveBeenCalled()

@@ -78,8 +78,10 @@ export default function TenantDashboardPage(): JSX.Element {
               <div className="lf-card__body">
                 <QueryStateBoundary state={definitionsState} onRetry={() => { void refetchDefs() }} columns={[{ widthPercent: 100 }]}>
                   {(definitions?.items ?? []).slice(0, 5).map((d) => (
-                    <div key={d.id} title={d.name}>
-                      {definitionLabel(d.name, locale)}
+                    <div key={d.id}>
+                      <Link to={`/definitions/${encodeURIComponent(d.id)}`} title={d.name}>
+                        {definitionLabel(d.name, locale)}
+                      </Link>
                     </div>
                   ))}
                   {(!definitions?.items || definitions.items.length === 0) && <p className="lf-muted">{t.noDefinitions}</p>}
