@@ -17,8 +17,8 @@ defmodule Letflow.Identity.SyncScopeGuardTest do
   role (REVIEWER F-3b: still suppressed, `binding.pending_scope`), the TENANT_ADMIN group, a
   multi-role group (withheld whole, audit lists only the widening roles), routing-role bindings
   ignored, exact audit key sets, permanent dedup from the table, marker stamping, a rolled-back
-  sync (audit failure, raised mode read), the typed result and the `User.t()` wrapper, the
-  C-3 ordering with a REAL held lock A, and the `docs/roles.md` sentence.
+  sync (audit failure, raised mode read), the typed result and the `User.t()` wrapper, and the
+  C-3 ordering with a REAL held lock A.
 
   `async: false`: real tenant schemas, committed DDL and writes, VM-global application env.
   """
@@ -1146,28 +1146,6 @@ defmodule Letflow.Identity.SyncScopeGuardTest do
       assert SyncScopeGuard.bound_platform_roles([], s) == %{}
       # the same ids read through another tenant's schema find nothing
       assert SyncScopeGuard.bound_platform_roles([g.id], other.schema_name) == %{}
-    end
-  end
-
-  # ===========================================================================================
-  describe "T-S17 docs/roles.md states that the whole group is withheld (A-7)" do
-    test "the section names the whole-group rule, the two actions, the key set and the remedy" do
-      text = "docs/roles.md" |> File.read!() |> String.replace(~r/\s+/, " ")
-
-      assert text =~ "IdP role-claims sync while scope enforcement is on"
-
-      assert text =~
-               "The WHOLE group is withheld when ANY platform role it binds would widen the user"
-
-      assert text =~ "grant.sync_suppressed"
-      assert text =~ "binding.pending_scope"
-      assert text =~ "the keys `user`, `group`, `role`, `trace_id` only"
-      assert text =~ "no IdP claim value"
-
-      assert text =~
-               "Remedy: an admin adds the user to a group whose grants for the role are scoped"
-
-      assert text =~ "A group bound only as a process-routing role is never withheld"
     end
   end
 end

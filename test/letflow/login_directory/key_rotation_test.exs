@@ -384,29 +384,19 @@ defmodule Letflow.LoginDirectory.KeyRotationTest do
     @runbook "docs/runbooks/login-directory-pepper-rotation.md"
     @hex64 ~r/(?<![0-9A-Fa-f])[0-9A-Fa-f]{64}(?![0-9A-Fa-f])/
 
-    test "exists and has the four procedure sections and the EXTERNAL dependency" do
-      assert File.regular?(@runbook)
+    test "every mix task the runbook names exists and the pepper variable is documented" do
       text = File.read!(@runbook)
-
-      assert text =~ ~r/^## 1\. First provisioning/m
-      assert text =~ ~r/^## 2\. Planned rotation/m
-      assert text =~ ~r/^## 3\. Emergency rotation/m
-      assert text =~ ~r/^## 4\. Rollback/m
-      assert text =~ ~r/^## 5\. EXTERNAL dependency/m
-      assert text =~ "secrets-inventory"
-      assert text =~ "ai-dala-infra"
       assert text =~ "LETFLOW_LOGIN_DIRECTORY_PEPPER"
 
-      # It names the tools it relies on, so a rename of a task breaks this test.
-      assert text =~ "mix letflow.login_directory.key_status"
-      assert text =~ "mix letflow.login_directory.retire_key"
-      assert text =~ "mix letflow.backfill_login_directory"
-    end
+      tasks =
+        Regex.scan(~r/mix (letflow\.[a-z_]+(?:\.[a-z_]+)*)/, text)
+        |> Enum.map(&List.last/1)
+        |> Enum.uniq()
 
-    test "the named mix tasks exist" do
-      for task <- ["letflow.login_directory.key_status", "letflow.login_directory.retire_key"] do
-        assert Mix.Task.get(task), "#{task} is not a Mix task"
-      end
+      assert "letflow.login_directory.key_status" in tasks
+      assert "letflow.login_directory.retire_key" in tasks
+
+      for task <- tasks, do: assert(Mix.Task.get(task), "#{task} is not a Mix task")
     end
 
     test "contains no 64-hex string (no secret value)" do

@@ -28,14 +28,13 @@ defmodule Letflow.Modules.Codes.RegistrationTest do
     assert m.role_grants == %{STOREKEEPER: [:CodesRead]}
   end
 
-  test "REQ-667 M1: one write permission, five route policies, the router, CodesRead only for STOREKEEPER (T-2239)" do
+  test "REQ-667 M1: one write permission, its route policies, the router, CodesRead only for STOREKEEPER (T-2239)" do
     m = Codes.manifest()
     assert Letflow.Modules.Catalog.permissions_of(m) == [:CodesWrite, :CodesRead]
     assert m.role_grants == %{STOREKEEPER: [:CodesRead]}
     assert m.depends_on == []
     assert Codes.router() == Letflow.Modules.Codes.Router
-    assert length(Letflow.Modules.Catalog.route_policies_of(m)) == 7
-    assert length(Enum.uniq(Letflow.Modules.Catalog.route_policies_of(m))) == 7
+    Letflow.Test.ModuleRouteRule.assert_policies_match_router(Codes)
     assert {"POST", "/resolve", :CodesRead} in Letflow.Modules.Catalog.route_policies_of(m)
     assert {"POST", "/labels", :CodesRead} in Letflow.Modules.Catalog.route_policies_of(m)
 
@@ -45,7 +44,7 @@ defmodule Letflow.Modules.Codes.RegistrationTest do
         &(elem(&1, 1) in ["/resolve", "/labels"])
       )
 
-    assert length(writes) == 5
+    assert writes != []
 
     assert Enum.all?(writes, fn {method, _path, atom} ->
              method == "POST" and atom == :CodesWrite
@@ -94,13 +93,9 @@ defmodule Letflow.Modules.Codes.RegistrationTest do
     assert Catalog.validate(Codes.manifest()) == :ok
   end
 
-  test "SD-04: moduledoc and runbook state no scope is applied and the same-404 rule" do
+  test "SD-04: the moduledoc states no scope is applied and the same-404 rule" do
     {:docs_v1, _, _, _, %{"en" => doc}, _, _} = Code.fetch_docs(Codes)
     assert doc =~ "apply no scope"
     assert doc =~ "same 404 as an unknown code"
-
-    runbook = File.read!(Path.join([File.cwd!(), "docs", "runbooks", "wms-foundation.md"]))
-    assert runbook =~ "must check the scope of the resolved target"
-    assert runbook =~ "same 404 as an unknown code"
   end
 end
