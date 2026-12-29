@@ -1,7 +1,8 @@
 /** Harness fixtures for the Official forms admin screen (T-1983, form-template editor S5).
  *  One screen name per state (the screenshot tool names files without the state). The pre-selected form, the upload,
  *  the dialog and the on-mount submits are HARNESS-ONLY props of the page (the tool cannot click). */
-import type { ReactElement } from 'react'
+import { lazy, Suspense, type ReactElement } from 'react'
+import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { P, RequirePermission } from '@/auth/access'
@@ -12,7 +13,13 @@ import OfficialFormTemplatesPage, {
 } from '@/pages/admin/official-forms/OfficialFormTemplatesPage'
 import type { OfficialFormTemplateMeta, TemplateConstant, TemplateRefusal } from '@/api/officialFormTemplates'
 import type { UserSession } from '@/types/api'
+import { BrandingProvider } from '@/theming/BrandingProvider'
+import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { makeRoutes } from './layoutBase'
+
+// Lazy: the real shell reads `window` at import (node-environment harness tests import the registry).
+const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
 
 const AUTH: AuthContextValue = {
   session: {
@@ -307,6 +314,32 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
   }
 }
 
+/** T-5358: the list screen inside the REAL AppShell (the side menu), for the wide capture of a list screen. */
+function mkShellScreen(name: string, spec: Spec): HarnessScreen {
+  return {
+    name,
+    routes: [...makeRoutes(null), ...routesOf(spec)],
+    initialPath: '/admin/official-forms',
+    render: ({ lang }): ReactElement => (
+      <AuthContext.Provider value={AUTH}>
+        <BrandingProvider>
+          <AccessStateProvider state={ACCESS}>
+            <LayoutPrefsProvider>
+              <Suspense fallback={null}>
+                <Routes>
+                  <Route element={<AppShell />}>
+                    <Route path="/admin/official-forms" element={<OfficialFormTemplatesPage locale={lang} {...spec.props} />} />
+                  </Route>
+                </Routes>
+              </Suspense>
+            </LayoutPrefsProvider>
+          </AccessStateProvider>
+        </BrandingProvider>
+      </AuthContext.Provider>
+    ),
+  }
+}
+
 const FILE = () => new File([new Uint8Array([80, 75, 3, 4])], 'my-z1.docx')
 const refused = (body: unknown) => ({ status: 422, body })
 const REFUSED = { status: 422, detail: 'template refused', refusals: REFUSALS }
@@ -351,6 +384,7 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // T-4438: the labour contract of the list, selected. Its row stands below the fold of the
   // list too, so the detail header is the place where a shot shows its code and its name.
   mkScreen('official-forms-hr-contract', { props: { initialSelectedKey: 'hr_contract' } }),
+  mkShellScreen('official-forms-hr-contract-shell', { props: { initialSelectedKey: 'hr_contract' } }),
   // T-4438: the personal sheet of the list, selected (the same reason).
   mkScreen('official-forms-hr-pers-sheet', { props: { initialSelectedKey: 'hr_pers_sheet' } }),
   // T-4591: the three time orders of the list (work on a day off, overtime and a business trip).
