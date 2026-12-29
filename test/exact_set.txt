@@ -1,0 +1,208 @@
+# The exact set (T-5423): the test files that protect money, the ledger, access and tenant
+# separation. Every backend pull request runs all of them, whatever the selection says
+# (scripts/ci_select_tests.py --exact-set, passed by ci.yml); the CI plan names this file.
+# One test file per line, `#` then the rule it protects. They are never deferred.
+#
+# A NEW TEST of these kinds goes here. The check: test/letflow/ci_select_tests_test.exs runs
+# exact_set_problems(), and fails on a file of test/letflow/{ledger,identity,plugs,security_probe}/
+# or one named *ledger|posting|currenc|money|decimal|authoriz|authz|permission|access|scope|
+# isolation|cross_tenant|two_tenant|tenancy* that is neither here nor in
+# test/exact_set_left_out.txt. A test with another name is not found by the check: add it by hand.
+# Taking a line out of this file is the owner's decision.
+
+# --- money ---
+test/letflow/api/currencies_route_classes_test.exs  # money: amounts and currencies
+test/letflow/currencies_test.exs  # money: amounts and currencies
+test/letflow/engine/ledger_audit_test.exs  # money: amounts and currencies
+test/letflow/engine/ledger_failure_mapping_test.exs  # money: amounts and currencies
+test/letflow/engine/service_ledger_posting_test.exs  # money: amounts and currencies
+test/letflow/entities/decimal_strict_test.exs  # money: amounts and currencies
+test/letflow/entities/ledger_boundaries_test.exs  # money: amounts and currencies
+test/letflow/entities/record/decimals_reads_test.exs  # money: amounts and currencies
+test/letflow/entities/record/decimals_test.exs  # money: amounts and currencies
+test/letflow/gh2622_ci_push_concurrency_test.exs  # money: amounts and currencies
+test/letflow/modules/assets/posting_test.exs  # money: amounts and currencies
+test/letflow/modules/exam/exam_pack_no_strict_decimal_test.exs  # money: amounts and currencies
+test/letflow/modules/installs_ledger_storage_test.exs  # money: amounts and currencies
+test/letflow/modules/stock/negative_balance_test.exs  # money: amounts and currencies
+test/letflow/modules/stock/posting_guard_test.exs  # money: amounts and currencies
+test/letflow/modules/stock/posting_test.exs  # money: amounts and currencies
+test/letflow/modules/stock/receipt_posting_test.exs  # money: amounts and currencies
+test/letflow/modules/stock/two_side_posting_test.exs  # money: amounts and currencies
+
+# --- ledger ---
+test/letflow/api/ledger_settings_manage_test.exs  # ledger: postings, balances and their guards
+test/letflow/definitions/module_writes_ledger_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/amendment_0061_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/as_of_date_guard_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/as_of_date_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/authorize_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/available_disclosure_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/balance_reconcile_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/codes_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/concurrent_no_negative_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/counter_throughput_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/credential_callers_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/credential_plumbing_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/cutoff_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/document_posted_audit_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/expected_on_hand_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/gap_free_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/handler_post_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/idempotency_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/key_bound_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/lock_order_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/negative_balance_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/offline_fields_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/policy_pure_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/policy_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/post_balance_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/posting_guard_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/posting_plan_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/read_tenancy_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/report_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/reversal_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/scope_refusal_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/scoped_read_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/security_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/storage_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/tenancy_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/two_posting_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/assets/kind_change_posting_registration_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/assets/ledger_policy_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/catalog_ledger_hash_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/ledger_registration_test.exs  # ledger: postings, balances and their guards (also a fixed security pin)
+test/letflow/modules/stock/ledger_policy_test.exs  # ledger: postings, balances and their guards
+
+# --- access ---
+test/letflow/api/authorization_ac9_test.exs  # access: who may read or write
+test/letflow/api/authorization_enforcement_test.exs  # access: who may read or write
+test/letflow/api/authorization_overlay_test.exs  # access: who may read or write
+test/letflow/api/authorization_role_realm_test.exs  # access: who may read or write
+test/letflow/api/authorization_tenant_admin_test.exs  # access: who may read or write
+test/letflow/api/authorization_tenant_auditor_test.exs  # access: who may read or write
+test/letflow/api/authorization_test.exs  # access: who may read or write
+test/letflow/api/data_export_permission_test.exs  # access: who may read or write
+test/letflow/api/hr_access_test.exs  # access: who may read or write
+test/letflow/api/permission_matrix_files_test.exs  # access: who may read or write
+test/letflow/api/permission_matrix_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/api/photos_permissions_test.exs  # access: who may read or write
+test/letflow/api/platform_admin_role_binding_test.exs  # access: who may read or write
+test/letflow/api/platform_scope_authorization_test.exs  # access: who may read or write
+test/letflow/api/platform_scope_inventory_test.exs  # access: who may read or write
+test/letflow/api/platform_scope_not_conferred_test.exs  # access: who may read or write
+test/letflow/api/role_scope_grants_policy_keys_test.exs  # access: who may read or write
+test/letflow/api/route_scope_exam_guard_test.exs  # access: who may read or write
+test/letflow/api/route_scope_module_rows_test.exs  # access: who may read or write
+test/letflow/api/route_scope_on_flip_blocker_test.exs  # access: who may read or write
+test/letflow/api/route_scope_resolver_test.exs  # access: who may read or write
+test/letflow/api/route_scope_self_service_entry_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/api/route_scope_self_service_test.exs  # access: who may read or write
+test/letflow/api/route_scope_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/api/route_scope_walk_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/api/scope_for_role_test.exs  # access: who may read or write
+test/letflow/api/scope_without_role_test.exs  # access: who may read or write
+test/letflow/api/tasks_work_in_scope_test.exs  # access: who may read or write
+test/letflow/docs/roles_scoped_approvers_test.exs  # access: who may read or write
+test/letflow/engine/complete_task_entity_writes_type_access_test.exs  # access: who may read or write
+test/letflow/engine/complete_task_entity_writes_write_permission_test.exs  # access: who may read or write
+test/letflow/engine/lua_host_no_handler_access_test.exs  # access: who may read or write
+test/letflow/entities/record_access_test.exs  # access: who may read or write
+test/letflow/entities/request_access_test.exs  # access: who may read or write
+test/letflow/entities/scope_all_scan_test.exs  # access: who may read or write
+test/letflow/entities/scoped_writes_test.exs  # access: who may read or write
+test/letflow/entities/type_access_test.exs  # access: who may read or write
+test/letflow/entities/write_access_test.exs  # access: who may read or write
+test/letflow/entities/write_scope_test.exs  # access: who may read or write
+test/letflow/identity/audit_context_test.exs  # access: who may read or write
+test/letflow/identity/binding_writers_scan_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/identity/color_contrast_test.exs  # access: who may read or write
+test/letflow/identity/last_admin_paths_test.exs  # access: who may read or write
+test/letflow/identity/role_scope_grants_test.exs  # access: who may read or write
+test/letflow/identity/role_scope_grants_writers_test.exs  # access: who may read or write
+test/letflow/identity/scoped_approvers_test.exs  # access: who may read or write
+test/letflow/identity/tenant_admin_guard_test.exs  # access: who may read or write
+test/letflow/identity/tenant_update_changeset_removed_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/modules/access_file_test.exs  # access: who may read or write
+test/letflow/modules/assets/access_test.exs  # access: who may read or write
+test/letflow/modules/catalog_items/access_test.exs  # access: who may read or write
+test/letflow/modules/catalog_scope_declarations_test.exs  # access: who may read or write
+test/letflow/modules/codes/access_test.exs  # access: who may read or write
+test/letflow/modules/hr/access_test.exs  # access: who may read or write
+test/letflow/modules/locations/access_test.exs  # access: who may read or write
+test/letflow/modules/maintenance/access_test.exs  # access: who may read or write
+test/letflow/modules/org/access_test.exs  # access: who may read or write
+test/letflow/modules/stock/access_test.exs  # access: who may read or write
+test/letflow/plugs/admission_observability_test.exs  # access: who may read or write
+test/letflow/plugs/admission_pipeline_test.exs  # access: who may read or write
+test/letflow/plugs/admission_test.exs  # access: who may read or write
+test/letflow/plugs/api_pipeline_body_errors_test.exs  # access: who may read or write
+test/letflow/plugs/api_pipeline_integration_test.exs  # access: who may read or write
+test/letflow/plugs/api_pipeline_scope_set_error_test.exs  # access: who may read or write
+test/letflow/plugs/api_pipeline_too_large_test.exs  # access: who may read or write
+test/letflow/plugs/auth_attempt_limit_test.exs  # access: who may read or write
+test/letflow/plugs/auth_outage_test.exs  # access: who may read or write
+test/letflow/plugs/auth_pipeline_configurable_verifier_test.exs  # access: who may read or write
+test/letflow/plugs/auth_pipeline_scope_on_test.exs  # access: who may read or write
+test/letflow/plugs/auth_pipeline_scope_test.exs  # access: who may read or write
+test/letflow/plugs/auth_pipeline_test.exs  # access: who may read or write
+test/letflow/plugs/authorize_scope_on_test.exs  # access: who may read or write
+test/letflow/plugs/authorize_test.exs  # access: who may read or write
+test/letflow/plugs/client_ip_config_test.exs  # access: who may read or write
+test/letflow/plugs/client_ip_test.exs  # access: who may read or write
+test/letflow/plugs/content_type_test.exs  # access: who may read or write
+test/letflow/plugs/cors_test.exs  # access: who may read or write
+test/letflow/plugs/crash_log_authorization_redaction_test.exs  # access: who may read or write
+test/letflow/plugs/csv_body_parser_test.exs  # access: who may read or write
+test/letflow/plugs/http_metrics_test.exs  # access: who may read or write
+test/letflow/plugs/iss0736_oidc_live_revocation_test.exs  # access: who may read or write
+test/letflow/plugs/iss0778_platform_role_seeding_e2e_test.exs  # access: who may read or write
+test/letflow/plugs/login_discovery_rate_limit/bucket_test.exs  # access: who may read or write
+test/letflow/plugs/login_discovery_rate_limit_test.exs  # access: who may read or write
+test/letflow/plugs/multipart_length_limit_test.exs  # access: who may read or write
+test/letflow/plugs/pending_admin_login_response_test.exs  # access: who may read or write
+test/letflow/plugs/platform_scope_facts_test.exs  # access: who may read or write
+test/letflow/plugs/public_read_rate_limit_test.exs  # access: who may read or write
+test/letflow/plugs/safe_json_parser_test.exs  # access: who may read or write
+test/letflow/plugs/tenant_status_test.exs  # access: who may read or write
+test/letflow/plugs/xlsx_body_parser_test.exs  # access: who may read or write
+test/letflow/scripts/vortex_karl_entities_access_test.exs  # access: who may read or write
+test/letflow/security_probe/g01_matrix_shard_0_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g01_matrix_shard_1_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g01_matrix_shard_2_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g01_matrix_shard_3_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g01_route_role_matrix_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g02_writer_start_inventory_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g03_source_provenance_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g04_artifact_surfaces_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g04_canary_detector_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g04_dlq_surface_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g04_http_surfaces_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g04_outbound_surfaces_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g05_audit_row_schema_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g05_audit_writer_matrix_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g06_outbound_dispatch_probes_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g06_outbound_http_inventory_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g07_cursor_codec_probe_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g07_cursor_traversal_probe_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g08_uat_safety_equivalence_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g09_migration_impact_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g10_config_registry_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g11_route_inventory_probe_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g11_secret_scan_probe_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g12_advisory_gate_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g13_malformed_input_matrix_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g13_route_no_5xx_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g14_refusal_mapping_matrix_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/tasks/scope_node_id_no_writer_scan_test.exs  # access: who may read or write
+
+# --- tenant ---
+test/letflow/entities/query_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/entities/records_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/entities/records_write_hook_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/modules/catalog_items/tracking_policy_cross_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/record_triggers/tenant_isolation_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/entities_scope_writes_http_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/promotion_platform_events_two_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/req446_cross_tenant_denial_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tasks_scope_inv5_http_test.exs  # tenant separation: no row crosses a tenant or a scope

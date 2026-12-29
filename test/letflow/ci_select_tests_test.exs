@@ -972,6 +972,104 @@ defmodule Letflow.CiSelectTestsTest do
     end
   end
 
+  describe "the exact set of money, ledger, access and tenant tests (T-5423)" do
+    @exact_set "test/exact_set.txt"
+
+    defp listed(file) do
+      for line <- String.split(File.read!(Path.join(@root, file)), "\n", trim: true),
+          name = line |> String.split("#") |> hd() |> String.trim(),
+          name != "",
+          do: name
+    end
+
+    test "every test of these kinds is in the set or left out with a reason" do
+      code = """
+      import subprocess, sys
+      sys.path.insert(0, 'scripts')
+      import ci_select_tests as s
+      tests = [p for p in s.tracked('.') if p.startswith('test/') and p.endswith('_test.exs')]
+      print('\\n'.join(s.exact_set_problems(tests, '.')), end='')
+      """
+
+      assert {"", 0} =
+               System.cmd("python3", ["-I", "-B", "-c", code], cd: @root, stderr_to_stdout: true)
+    end
+
+    test "a pull request and a merge group run every listed file, whatever the selection says" do
+      exact = listed(@exact_set)
+      assert "test/letflow/ledger/post_balance_test.exs" in exact
+      assert "test/letflow/plugs/auth_pipeline_test.exs" in exact
+
+      for event <- ["pull_request", "merge_group"] do
+        {kv, plan} = select([@leaf], ["--event", event, "--exact-set"])
+        files = Enum.map(plan, &plan_path/1)
+
+        assert exact -- files == []
+        assert files == Enum.uniq(files)
+        assert kv["exact_set_file"] == @exact_set
+        assert kv["exact_set_count"] == Integer.to_string(length(exact))
+        assert kv["reason"] =~ "exact set #{@exact_set}: #{length(exact)} files"
+      end
+    end
+
+    test "a web-only or docs-only change does not run it" do
+      for path <- ["web/src/a.ts", "docs/requirements.yaml"] do
+        {kv, _} = select([path], ["--event", "pull_request", "--exact-set"])
+        assert kv["exact_set_count"] == "0"
+      end
+    end
+
+    @tag :tmp_dir
+    test "the check names a new test that is not listed, and a bad line", %{tmp_dir: dir} do
+      seed =
+        seed_tree(dir, "exact", [
+          {"test/letflow/ledger/new_test.exs", ""},
+          {"test/letflow/a_permission_test.exs", ""},
+          {@exact_set, "test/letflow/a_permission_test.exs\ntest/letflow/gone_test.exs  # x\n"}
+        ])
+
+      code = """
+      import sys
+      sys.path.insert(0, 'scripts')
+      import ci_select_tests as s
+      tests = [p for p in s.tracked('.') if p.endswith('_test.exs')]
+      print('\\n'.join(s.exact_set_problems(tests, '.')))
+      """
+
+      {out, 0} = System.cmd("python3", ["-I", "-B", "-c", code], cd: seed)
+      assert out =~ "add it to #{@exact_set}"
+      assert out =~ "test/letflow/ledger/new_test.exs protects"
+      assert out =~ "does not exist: test/letflow/gone_test.exs"
+      assert out =~ "gives no # reason for test/letflow/a_permission_test.exs"
+    end
+
+    @tag :tmp_dir
+    test "a missing list fails the selection", %{tmp_dir: dir} do
+      seed = seed_tree(dir, "no_list", [{"test/letflow/ledger/new_test.exs", ""}])
+
+      {out, code} =
+        System.cmd(
+          "bash",
+          [
+            "-c",
+            "echo lib/letflow/x.ex | python3 -I -B scripts/ci_select_tests.py " <>
+              "--event pull_request --exact-set"
+          ],
+          cd: seed
+        )
+
+      assert code == 1
+      assert out =~ "mode=error"
+      assert out =~ "exact set #{@exact_set} is missing or empty"
+    end
+
+    test "ci.yml passes it on every bounded run and prints the file" do
+      yml = File.read!(@ci_yml)
+      assert yml =~ ~r/^\s+args\+=\(--exact-set\)$/m
+      assert yml =~ "grep -E '^(unit_tier|exact_set)_'"
+    end
+  end
+
   test "test_parallel.sh knows the plan hook and parses" do
     path = Path.join(@root, "scripts/test_parallel.sh")
     assert {_, 0} = System.cmd("bash", ["-n", path], env: Letflow.Test.TestParallelEnv.cmd_env())

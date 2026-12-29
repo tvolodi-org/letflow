@@ -656,6 +656,9 @@ jobs:
           # T-5420: a pull request also runs the whole unit tier (every test that needs no
           # database), split among the 8 shard jobs; no extra job, nothing selected is dropped.
           [ "$EVENT_NAME" = pull_request ] && args+=(--unit-tier)
+          # T-5423: the money, ledger, access and tenant-separation tests of test/exact_set.txt
+          # run on every bounded run, whatever the selection says.
+          args+=(--exact-set)
           if ! OUT=$(python3 -I scripts/ci_select_tests.py "${args[@]}" <<<"$CHANGED") ; then
             echo "$OUT"
             fail "selection step failed (scripts/ci_select_tests.py)"
@@ -664,7 +667,7 @@ jobs:
           reason=$(sed -n 's/^reason=//p' <<<"$OUT" | head -n 1)
           skip=$(sed -n 's/^skip_shards=//p' <<<"$OUT" | head -n 1)
           [[ $skip =~ ^[0-9\ ]*$ ]] || fail "selection output malformed"
-          grep '^unit_tier_' <<<"$OUT" || true
+          grep -E '^(unit_tier|exact_set)_' <<<"$OUT" || true
           case "$mode" in
             full) fail "standard event returned full" ;;
             selective)

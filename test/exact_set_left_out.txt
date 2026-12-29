@@ -1,0 +1,176 @@
+# Tests of the kinds of test/exact_set.txt that are NOT in it (T-5423). They are not removed:
+# the selection and the full nightly run still run them. They are left out of the every-pull-request
+# set because CI has a 10-minute limit. To move one into the exact set, move its line.
+# A new test does not belong here unless there is a reason against running it every time.
+
+test/letflow/api/authz_deny_log_test.exs  # over 60 s: time limit of CI; selected when its source changes
+test/letflow/api/import_any_type_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/api/scope_allowed_set_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/api/scope_for_holders_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/api/scope_gate_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/api/scope_grants_route_walk_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/api/scope_retired_node_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/api/scope_shadow_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/api/scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/definitions/ledger_consent_activated_by_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/definitions/promotion_access_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/definitions/register_tenant_start_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/definitions/required_permission_validation_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/definitions/service_scope_validator_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/definitions/start_permission_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/definitions/start_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/documents/documents_tenancy_audit_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/engine/instance_scope_node_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/engine/platform_call_start_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/engine/task_scope_writer_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/engine/variable_labels_tenant_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/engine_concurrency_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/engine_distinct_from_concurrency_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/entities/definitions_list_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/entities/query_scope_uuid_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/entities/records_scope_all_scan_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/entities/records_scope_references_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/entities/records_write_hook_concurrency_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/entities/records_write_hook_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/entities/scope_declaration_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/binding_no_row_report_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/binding_refusal_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/binding_writers_membership_rows_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/binding_writers_modes_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/enforced_audit_actions_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/enforced_writers_invariant_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/enforced_writers_lock_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/gh2547_ta_audit_paths_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/gh2558_revocation_vs_backfill_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/identity/group_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/last_interactive_admin_controls_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/last_interactive_admin_guard_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/last_interactive_admin_race_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/membership_scope_delta_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/mint_service_principal_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/pending_admin_binding_test.exs  # over 60 s: time limit of CI; selected when its source changes
+test/letflow/identity/pending_admin_grants_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/platform_admin_tokens_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/role_backfill_named_roles_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/identity/role_backfill_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/identity/role_revocations_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/role_scope_grants_backfill_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/identity/role_scope_grants_fk_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/role_scope_grants_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/identity/scoped_approvers_holders_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/storekeeper_seeding_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/identity/sync_read_count_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/sync_scope_guard_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/tenant_admin_guard_scoped_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/tenant_admin_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/identity/tenant_admin_seeding_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/identity/tenant_auditor_seeding_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/identity/tenant_membership_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/tenant_outbound_cap_env_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/tenant_realm_bind_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/tenant_role_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/tenant_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/tenant_timezone_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/tenant_type_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/identity/tenant_wide_admins_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/token_preconditions_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity/user_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/identity_login_directory_concurrency_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/migrations/create_entity_scope_declarations_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/create_shared_stock_access_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/entity_type_write_access_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/instance_projections_scope_node_id_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/ledger_fk_move_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/ledger_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/ledger_partitioned_tables_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/ledger_per_ledger_id_keys_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/ledger_replay_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/ledger_tables_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/ledger_triggers_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/raise_ledger_leg_cap_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/tasks_scope_node_id_backfill_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/migrations/tasks_scope_node_id_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/modules/access_files_baseline_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/asset_documents_scoped_read_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/asset_stock_isolation_test.exs  # over 60 s: time limit of CI; selected when its source changes
+test/letflow/modules/asset_stock_scope_exports_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/assets/card_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/assets/currency_migration_test.exs  # one-time migration, backfill or seeding: selected when its source changes
+test/letflow/modules/assets/currency_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/assets/kind_change_master_posting_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/assets/kind_change_posting_test.exs  # over 60 s: time limit of CI; selected when its source changes
+test/letflow/modules/assets/kinds_posting_test.exs  # over 60 s: time limit of CI; selected when its source changes
+test/letflow/modules/assets/ledger_registration_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/assets/opening_posting_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/assets/opening_posting_unit_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/exam/exam_analytics_reports_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/hr/access_file_routes_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/hr/role_access_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/mes_core/batch_posting_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/stock/batch_ledger_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/stock/count_posting_test.exs  # over 60 s: time limit of CI; selected when its source changes
+test/letflow/modules/stock/document_volume_posting_test.exs  # over 60 s: time limit of CI; selected when its source changes
+test/letflow/modules/stock/master_posting_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/stock/opening_posting_test.exs  # over 60 s: time limit of CI; selected when its source changes
+test/letflow/modules/stock/posting_refusal_log_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/stock/posting_registration_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/stock/scoped_documents_router_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/modules/stock/version_binding_concurrency_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/oidc/provider_worker_isolation_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/proof/mes_p1/ledger_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/release/scope_break_glass_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/attachment_link_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/audit_platform_entries_isolation_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/currencies_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_attachments_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_decimal_strict_reads_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_decimal_strict_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_definition_write_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_definitions_list_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_scope_attachments_http_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_scope_filter_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_scope_http_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_scope_production_shape_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_scope_references_http_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_type_access_joins_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_write_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entities_write_type_access_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/entity_scope_declarations_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/ledger_settings_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/me_access_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/onboarding_scope_extension_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/platform_scope_routes_test.exs  # over 60 s: time limit of CI; selected when its source changes
+test/letflow/routers/promotion_context_entries_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/promotion_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/req388_attachment_access_denial_audit_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/self_service_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/shared_stock_access_address_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/shared_stock_access_codes_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/shared_stock_access_count_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/shared_stock_access_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/shared_stock_access_voice_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/shared_stock_access_writes_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/tasks_required_permission_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/tasks_scope_http_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/tasks_scope_writer_on_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/tenant_role_scope_grants_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/tenant_scope_enforcement_integrity_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/tenant_scope_enforcement_on_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/tenant_scope_enforcement_refusal_kinds_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/tenant_scope_enforcement_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/tenant_scope_node_paths_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/routers/tenant_settings_scope_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/scope_enforcement_flip_authority_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/scope_enforcement_last_resort_sql_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/scope_enforcement_on_e2e_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/scope_enforcement_on_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/scope_enforcement_out_of_band_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/scope_enforcement_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/scope_enforcement_transitions_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/scope_node_paths_allowed_ids_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/support/tenant_template_ledger_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/letflow/tenant_provisioning/schema_access_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/mix/tasks/letflow.check_role_scope_grants_writers_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/mix/tasks/letflow.check_scope_node_paths_writers_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/mix/tasks/letflow_scope_enforcement_break_glass_test.exs  # outside the core: time limit of CI; selected when its source changes
+test/scripts/qoimeks_qa2_fixture_ledger3_test.exs  # outside the core: time limit of CI; selected when its source changes

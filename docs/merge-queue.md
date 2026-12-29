@@ -169,3 +169,10 @@ suite, including exam and slow tests. Required check names stay
 Accepted risk: bounded coverage can miss a cross-module regression until extended CI.
 No demo or production promotion is allowed while the last nightly is red. At
 promotion/phase gates run `workflow_dispatch` to verify the fix with extended coverage.
+
+**The exact set (T-5423).** `test/exact_set.txt` lists the test files that protect money, the
+ledger, access and tenant separation. Every bounded run that touches anything but `web/` or
+`docs/` runs all of them on top of the selection (`scripts/ci_select_tests.py --exact-set`), and
+the plan's reason names the file. The other tests of these kinds are listed, with a reason, in
+`test/exact_set_left_out.txt`; a new test of these kinds that is in neither file fails
+`test/letflow/ci_select_tests_test.exs`.
