@@ -478,5 +478,19 @@
   "stock.fieldvoice.choose": "Выберите вариант",
   "stock.fieldvoice.added": "Текст добавлен в примечание.",
   "stock.fieldvoice.selected": "Поле обновлено.",
-  "stock.fieldvoice.cut": "Текст добавлен в примечание, но обрезан по пределу длины (500 байт). Проверьте его."
+  "stock.fieldvoice.cut": "Текст добавлен в примечание, но обрезан по пределу длины (500 байт). Проверьте его.",
+  "stock.count.status.draft": "Черновик",
+  "stock.count.status.ordered": "Назначена",
+  "stock.count.status.counting": "Идёт подсчёт",
+  "stock.count.status.counted": "Подсчитана",
+  "stock.count.status.signed": "Подписана",
+  "stock.count.status.posted": "Проведена",
+  "stock.count.status.cancelled": "Отменена",
+  "stock.count.status.unknown": "Неизвестный статус",
+  "process.instance.status.active": "Выполняется",
+  "process.instance.status.completed": "Завершён",
+  "process.instance.status.cancelled": "Отменён",
+  "process.instance.status.error": "Ошибка",
+  "definitions.type.process": "Процесс",
+  "definitions.type.other": "Определение"
 }

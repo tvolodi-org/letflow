@@ -478,5 +478,19 @@
   "stock.fieldvoice.choose": "Choose one",
   "stock.fieldvoice.added": "Text added to the note.",
   "stock.fieldvoice.selected": "Field updated.",
-  "stock.fieldvoice.cut": "Text added to the note, but it was cut at the length limit (500 bytes). Check it."
+  "stock.fieldvoice.cut": "Text added to the note, but it was cut at the length limit (500 bytes). Check it.",
+  "stock.count.status.draft": "Draft",
+  "stock.count.status.ordered": "Ordered",
+  "stock.count.status.counting": "Counting",
+  "stock.count.status.counted": "Counted",
+  "stock.count.status.signed": "Signed",
+  "stock.count.status.posted": "Posted",
+  "stock.count.status.cancelled": "Cancelled",
+  "stock.count.status.unknown": "Unknown status",
+  "process.instance.status.active": "Active",
+  "process.instance.status.completed": "Completed",
+  "process.instance.status.cancelled": "Cancelled",
+  "process.instance.status.error": "Error",
+  "definitions.type.process": "Process",
+  "definitions.type.other": "Definition"
 }

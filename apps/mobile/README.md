@@ -379,6 +379,18 @@ app is installed to the home screen, no background sync.
   is the fallback. Real Safari permission dialogs are checked on a device by the owner (Qoimeks
   `docs/ios-study.md`, steps 3-5); no test here opens a camera or a microphone.
 
+## Theme and fonts
+
+One theme, `lib/design_system/letflow_theme.dart`, light and dark following the phone. Its colours and
+corners are in `lib/design_system/tokens.g.dart`, generated from the web's
+`web/src/styles/tokens.css`: after a change there run `dart run tool/gen_tokens.dart`
+(`test/design_system/tokens_in_step_test.dart` fails until you do). A screen writes no colour of its own.
+The company colour a tenant may set on the web is not applied in the app.
+
+Text is Onest and screen titles are Geologica. The TTF files in `assets/fonts/` are built from the woff2
+subsets of `web/src/fonts/` by `tool/build_fonts.py`; the OFL licence texts lie beside them. Nothing is
+downloaded at run time.
+
 ## Static guards
 
 `test/guards/` holds three ordinary Dart tests that fail `flutter test` (and

@@ -133,7 +133,7 @@ defmodule Letflow.Gh2622CiPushConcurrencyTest do
                ~S{FRONTEND_PATHS_RE='^(web/|priv/labels/|priv/permission_matrix/|lib/letflow/modules/assets/documents/kinds\.ex$|lib/letflow/modules/stock/documents/kinds\.ex$|priv/print_forms/[^/]+\.json$|lib/letflow/documents/form_template\.ex$|priv/modules/[^/]+/pack\.json$|docs/design/process-designer\.md$|\.github/workflows/ci\.yml|scripts/ci_changed_paths\.sh$)'}
 
       assert src =~
-               ~S{MOBILE_PATHS_RE='^(apps/mobile/|\.github/workflows/ci\.yml|scripts/ci_changed_paths\.sh$)'}
+               ~S{MOBILE_PATHS_RE='^(apps/mobile/|web/src/styles/tokens\.css$|\.github/workflows/ci\.yml|scripts/ci_changed_paths\.sh$)'}
     end
   end
 

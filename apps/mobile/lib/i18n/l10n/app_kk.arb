@@ -5,6 +5,7 @@
   "@@x-voice-draft-fieldvoice": "MACHINE DRAFT (T-3552): the stock.fieldvoice.* Kazakh texts are unchecked by a native speaker; for the BA.",
   "@@x-voice-draft-choosePlace": "MACHINE DRAFT (T-3551): stock.voice.status.choosePlace in Kazakh is unchecked by a native speaker; for the BA.",
   "@@x-voice-draft-newKind": "MACHINE DRAFT (T-4054): stock.home.newKind in Kazakh is unchecked by a native speaker; for the BA.",
+  "@@x-voice-draft-statuses": "MACHINE DRAFT (T-5429): the stock.count.status.*, process.instance.status.* and definitions.type.* Kazakh texts are unchecked by a native speaker.",
   "@@x-voice-draft-countNames": "MACHINE DRAFT (T-5335, REQ-745): the stock.count.names.* and stock.count.unknown.* and stock.surplus.* Kazakh texts are unchecked by a native speaker; for the BA.",
   "bootstrap.slugEntry.prompt": "Компания коды",
   "bootstrap.slugEntry.hint": "acme",
@@ -484,5 +485,19 @@
   "stock.fieldvoice.choose": "Нұсқаны таңдаңыз",
   "stock.fieldvoice.added": "Мәтін ескертпеге қосылды.",
   "stock.fieldvoice.selected": "Өріс жаңартылды.",
-  "stock.fieldvoice.cut": "Мәтін ескертпеге қосылды, бірақ ұзындық шегінде (500 байт) қысқартылды. Тексеріңіз."
+  "stock.fieldvoice.cut": "Мәтін ескертпеге қосылды, бірақ ұзындық шегінде (500 байт) қысқартылды. Тексеріңіз.",
+  "stock.count.status.draft": "Жоба",
+  "stock.count.status.ordered": "Тағайындалған",
+  "stock.count.status.counting": "Санау жүріп жатыр",
+  "stock.count.status.counted": "Саналған",
+  "stock.count.status.signed": "Қол қойылған",
+  "stock.count.status.posted": "Өткізілген",
+  "stock.count.status.cancelled": "Бас тартылған",
+  "stock.count.status.unknown": "Белгісіз мәртебе",
+  "process.instance.status.active": "Орындалып жатыр",
+  "process.instance.status.completed": "Аяқталған",
+  "process.instance.status.cancelled": "Бас тартылған",
+  "process.instance.status.error": "Қате",
+  "definitions.type.process": "Процесс",
+  "definitions.type.other": "Анықтама"
 }
