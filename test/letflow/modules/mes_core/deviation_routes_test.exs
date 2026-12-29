@@ -214,7 +214,8 @@ defmodule Letflow.Modules.MesCore.DeviationRoutesTest do
     end
 
     sign.(a.keeper, "prepared")
-    sign.(a.admin, "approved")
+    # T-5447: the raiser (a.admin) may not approve; a second person signs.
+    sign.(a.auditor, "approved")
 
     one = json(call(:get, "#{@base}/deviations/#{did}", a.admin))
     assert one["deviation_no"] == 1 and one["category"] == "process"
@@ -223,7 +224,7 @@ defmodule Letflow.Modules.MesCore.DeviationRoutesTest do
 
     assert [s1, s2] = one["signatures"]
     assert s1["signer_id"] == a.keeper.user_id and s1["meaning"] == "prepared"
-    assert s2["signer_id"] == a.admin.user_id and s2["meaning"] == "approved"
+    assert s2["signer_id"] == a.auditor.user_id and s2["meaning"] == "approved"
     assert s1["signed_at"] < s2["signed_at"]
     assert Enum.sort(Map.keys(s1)) == ["meaning", "signed_at", "signer_id"]
 
