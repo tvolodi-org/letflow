@@ -710,7 +710,10 @@ samp {
    so it moves no neighbour. On a phone it takes a row of its own, as a `.lf-field` of the bar does. */
 .lf-toolbar > .lf-refpicker { min-width: 10rem; }
 .lf-toolbar > .lf-refpicker > :not(.lf-refpicker__row) { width: 0; min-width: 100%; }
-@media (max-width: 640px) { .lf-toolbar > .lf-refpicker { width: 100%; } }
+@media (max-width: 640px) {
+  .lf-toolbar > .lf-refpicker { width: 100%; }
+  .lf-toolbar > .lf-refpicker .lf-refpicker__anchor { flex: 1 1 auto; }
+}
 .lf-toolbar > input, .lf-toolbar > select { min-width: 10rem; }
 .lf-toolbar__search { flex: 1 1 16rem; }
 .lf-toolbar__search .lf-field { min-width: 10rem; }

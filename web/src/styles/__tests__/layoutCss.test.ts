@@ -42,6 +42,8 @@ describe('the filter bar of the shared FilterBar', () => {
     expect(base).toMatch(/\.lf-toolbar\s*>\s*\.lf-refpicker\s*\{[^}]*min-width:\s*10rem/)
     // The phone width: a row of its own, as a `.lf-field` of the bar.
     expect(base).toMatch(/@media \(max-width: 640px\) \{\s*\.lf-toolbar\s*>\s*\.lf-refpicker\s*\{\s*width:\s*100%/)
+    // ... and its control fills that row, as the controls of the neighbours do.
+    expect(base).toMatch(/\.lf-toolbar\s*>\s*\.lf-refpicker \.lf-refpicker__anchor\s*\{\s*flex:\s*1 1 auto/)
   })
 
   it('T-5424 a line under the choice field adds no width to the bar', () => {
