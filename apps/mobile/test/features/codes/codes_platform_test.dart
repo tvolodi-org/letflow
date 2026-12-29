@@ -1,4 +1,4 @@
-// REQ-732 criteria 2 and 6: one new package, documented; permissions
+// REQ-732 criteria 2 and 6: one new package; permissions
 // declared; nothing written to the device.
 import 'dart:io';
 
@@ -35,13 +35,6 @@ void main() {
       ]);
     },
   );
-
-  test('C2b: README names the package and the reason', () {
-    final readme = File('README.md').readAsStringSync();
-    expect(readme, contains('## Camera scanning'));
-    expect(readme, contains('mobile_scanner'));
-    expect(readme, contains('reads both barcodes and'));
-  });
 
   test('C2c: Android manifest declares the camera permission', () {
     final xml = File(

@@ -1,5 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
-import { useModalFocus } from '@/components/ui/useModalFocus'
+import { useMemo, useState } from 'react'
 import { P, ROLES, TENANT_ADMIN_ROLE, useAccess } from '@/auth/access'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { groupsApi, rolesApi, usersApi } from '@/api/identity'
@@ -12,7 +11,12 @@ import { saveErrorText } from '@/utils/saveError'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import type { Group, GroupMember, Role, User } from '@/types/api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
@@ -66,13 +70,10 @@ export default function GroupsPage() {
   const tenantKeys = useTenantScopedQueryKeys()
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState({ name: '', display_name: '', description: '' })
+  const [createError, setCreateError] = useState<string | null>(null)
   const [activeGroup, setActiveGroup] = useState<GroupRow | null>(null)
   const [pendingDelete, setPendingDelete] = useState<GroupRow | null>(null)
   const [pendingRemove, setPendingRemove] = useState<{ groupId: string; member: GroupMember } | null>(null)
-  const membersRef = useRef<HTMLDivElement | null>(null)
-  const deleteRef = useRef<HTMLDivElement | null>(null)
-  useModalFocus(membersRef, { open: activeGroup != null && pendingDelete == null && pendingRemove == null, onClose: () => setActiveGroup(null) })
-  useModalFocus(deleteRef, { open: pendingDelete != null, onClose: () => setPendingDelete(null) })
   const uiLocale = useUiLocale()
   const gm = groupsMessages[uiLocale]
   // The words the platform shares (Save, Cancel, Close, Delete, the group terms) come from the glossary.
@@ -80,15 +81,11 @@ export default function GroupsPage() {
   const feedback = useFeedbackMessages()
   const [search, setSearch] = useState('')
   const searchApplied = useDebounce(search.trim(), 300)
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  // The ticked people, kept as records: a new search must not take a ticked person off the screen (T-5431).
+  const [selected, setSelected] = useState<User[]>([])
   const [adding, setAdding] = useState(false)
   const [addResult, setAddResult] = useState<{ ok: number; failed: string[] } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const removeRef = useRef<HTMLDivElement | null>(null)
-  useModalFocus(removeRef, {
-    open: pendingRemove != null,
-    onClose: () => setPendingRemove(null),
-  })
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: tenantKeys.admin.groups(),
@@ -133,6 +130,7 @@ export default function GroupsPage() {
       setCreating(false)
       setForm({ name: '', display_name: '', description: '' })
     },
+    onError: (err: unknown) => setCreateError(saveErrorText(err, feedback)),
   })
 
   const removeMember = useMutation({
@@ -179,13 +177,19 @@ export default function GroupsPage() {
   // by one macrotask (deferClickState, see that helper's moduledoc) clears
   // it the same way it did there.
   const openCreateGroup = () => {
-    deferClickState(() => setCreating(true))
+    deferClickState(() => {
+      setCreateError(null)
+      setCreating(true)
+    })
   }
   const cancelCreateGroup = () => {
     deferClickState(() => setCreating(false))
   }
   const submitCreateGroup = () => {
-    deferClickState(() => createGroup.mutate(form))
+    deferClickState(() => {
+      setCreateError(null)
+      createGroup.mutate(form)
+    })
   }
   const openManageMembers = (group: GroupRow) => {
     deferClickState(() => setActiveGroup(group))
@@ -193,7 +197,7 @@ export default function GroupsPage() {
   const closeManageMembers = () => {
     deferClickState(() => {
       setActiveGroup(null)
-      setSelectedIds([])
+      setSelected([])
       setSearch('')
       setAddResult(null)
       setActionError(null)
@@ -201,7 +205,7 @@ export default function GroupsPage() {
   }
   // T-1610 bulk add: one existing idempotent POST per user, sequentially; one failure must not stop the rest.
   const submitAddSelected = (id: string) => {
-    const ids = [...selectedIds]
+    const ids = selected.map(userId)
     if (ids.length === 0 || adding) return
     deferClickState(() => {
       void (async () => {
@@ -218,7 +222,7 @@ export default function GroupsPage() {
         }
         setAdding(false)
         setAddResult({ ok, failed })
-        setSelectedIds(failed)
+        setSelected((prev) => prev.filter((u) => failed.includes(userId(u))))
         qc.invalidateQueries({ queryKey: tenantKeys.admin.groups() })
         qc.invalidateQueries({ queryKey: tenantKeys.admin.groupMembers(id) })
       })()
@@ -253,8 +257,12 @@ export default function GroupsPage() {
       setPendingDelete(null)
     })
   }
-  const toggleSelected = (uid: string) =>
-    setSelectedIds((prev) => (prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]))
+  const toggleSelected = (user: User) =>
+    setSelected((prev) =>
+      prev.some((u) => userId(u) === userId(user))
+        ? prev.filter((u) => userId(u) !== userId(user))
+        : [...prev, user],
+    )
 
   const availableUsers = useMemo(() => {
     const list = users?.items ?? []
@@ -264,9 +272,33 @@ export default function GroupsPage() {
       return id !== '' && !memberIds.has(id)
     })
   }, [members, users?.items])
+  const selectedIds = selected.map(userId)
   const allShownSelected = availableUsers.length > 0 && availableUsers.every((u) => selectedIds.includes(userId(u)))
+  // Ticked people the current search does not show stand first, so none is added unseen.
+  const shownIds = new Set(availableUsers.map(userId))
+  const tickedElsewhere = selected.filter((u) => !shownIds.has(userId(u)))
+  const toggleAllShown = () =>
+    setSelected((prev) => {
+      const others = prev.filter((u) => !shownIds.has(userId(u)))
+      return allShownSelected ? others : [...others, ...availableUsers]
+    })
   const userNames = (ids: string[]) =>
-    ids.map((uid) => (users?.items ?? []).find((u) => userId(u) === uid)?.display_name ?? uid).join(', ')
+    ids
+      .map((uid) => [...selected, ...(users?.items ?? [])].find((u) => userId(u) === uid)?.display_name ?? uid)
+      .join(', ')
+  const userCheckbox = (user: User) => (
+    <Checkbox
+      key={userId(user)}
+      checked={selectedIds.includes(userId(user))}
+      onChange={() => toggleSelected(user)}
+      label={
+        <>
+          {user.display_name} <span className="lf-muted">{user.email}</span>
+          {user.status === 'inactive' && <span className="lf-muted"> ({gm.inactiveTag})</span>}
+        </>
+      }
+    />
+  )
   // The label of every field of the create form, in the UI language (T-5107).
   const fieldLabels: Record<'name' | 'display_name' | 'description', string> = {
     name: gm.fieldName,
@@ -275,7 +307,7 @@ export default function GroupsPage() {
   }
 
   const columns: DataTableColumn<GroupRow>[] = [
-    { id: 'name', header: gm.nameHeader, accessor: (g) => <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)' }}>{g.name}</span> },
+    { id: 'name', header: gm.nameHeader, mono: true, accessor: (g) => g.name },
     { id: 'display_name', header: gm.displayNameHeader, accessor: (g) => groupTitle(g, gm.unnamedGroup) },
     // ISS-0811: Members column removed — group_map/1 does not emit member_count
     {
@@ -289,16 +321,16 @@ export default function GroupsPage() {
     {
       id: 'description',
       header: gm.descriptionHeader,
-      accessor: (g) => <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>{g.description ?? '—'}</span>,
+      accessor: (g) => <span className="lf-muted">{g.description ?? '—'}</span>,
     },
     {
       id: 'actions',
       header: gm.actionsHeader,
       accessor: (g) => {
         return (
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+          <div className="lf-btn-row">
             {canManage && (
-              <Button variant="primary" size="sm" data-testid={`manage-members-${groupId(g)}`} onClick={() => openManageMembers(g)}>
+              <Button variant="secondary" size="sm" data-testid={`manage-members-${groupId(g)}`} onClick={() => openManageMembers(g)}>
                 {gm.manageMembersButton}
               </Button>
             )}
@@ -307,7 +339,7 @@ export default function GroupsPage() {
             {/* T-5122 (GUI audit F27): a group that gives a built-in role is never deleted by the
                 server (bound to a role, 409), so it gets no Delete. Roles unknown: fail closed. */}
             {canManage && rolesData && givesBuiltInRole(roles, g.id) && (
-              <span className="lf-muted" style={{ fontSize: 'var(--text-sm)' }} data-testid={`builtin-group-${g.id}`} title={gm.builtInHint} aria-label={gm.builtInHint}>
+              <span className="lf-muted" data-testid={`builtin-group-${g.id}`} title={gm.builtInHint} aria-label={gm.builtInHint}>
                 {gm.builtIn}
               </span>
             )}
@@ -323,42 +355,22 @@ export default function GroupsPage() {
   ]
 
   return (
-    <div style={{ padding: '1.5rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1.25rem' }}>
-        <h2 style={{ margin: 0 }}>{words['admin.groups']}</h2>
-        {canManage && (
-          <span style={{ marginLeft: 'auto' }}>
-            <Button variant="primary" size="sm" onClick={openCreateGroup}>
+    <div className="lf-groups">
+      <PageHeader
+        title={words['admin.groups']}
+        actions={
+          canManage && (
+            // Rule 28: one filled button. While the create dialog is open its Save is the filled one.
+            <Button variant={creating ? 'secondary' : 'primary'} onClick={openCreateGroup}>
               {gm.newGroup}
             </Button>
-          </span>
-        )}
-      </div>
+          )
+        }
+      />
 
       {actionError && !activeGroup && (
-        <p role="alert" data-testid="group-action-error" style={{ margin: '0 0 1rem' }}>{actionError}</p>
-      )}
-
-      {canManage && <CustomRolesCard />}
-      {canManage && <RolePermissionsCard />}
-
-      {creating && (
-        <div style={{ background: 'var(--surface-page)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', padding: '1.25rem', marginBottom: '1.25rem' }}>
-          <h3 style={{ margin: '0 0 1rem' }}>{gm.createGroup}</h3>
-          {(['name', 'display_name', 'description'] as const).map((f) => (
-            <div key={f} style={{ marginBottom: '.75rem' }}>
-              <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>{fieldLabels[f]}</label>
-              <input
-                value={form[f]}
-                onChange={(e) => setForm((p) => ({ ...p, [f]: e.target.value }))}
-                style={{ width: '100%', padding: '.45rem .7rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-base)', boxSizing: 'border-box' }}
-              />
-            </div>
-          ))}
-          <div style={{ display: 'flex', gap: '.5rem' }}>
-            <Button variant="primary" size="sm" onClick={submitCreateGroup}>{words['action.save']}</Button>
-            <Button variant="secondary" size="sm" onClick={cancelCreateGroup}>{words['action.cancel']}</Button>
-          </div>
+        <div data-testid="group-action-error">
+          <Banner tone="danger">{actionError}</Banner>
         </div>
       )}
 
@@ -377,173 +389,149 @@ export default function GroupsPage() {
       />
 
       {activeGroup && (
-        <div ref={membersRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={gm.manageMembersLabel} style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay-slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 60 }}>
-          <div style={{ background: 'var(--surface-card)', width: 'min(720px, 100%)', borderRadius: '12px', padding: '1.25rem', maxHeight: '85vh', overflow: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'start', marginBottom: '1rem' }}>
-              <div>
-                <h3 style={{ margin: 0 }}>{gm.manageMembers}</h3>
-                <p style={{ margin: '.25rem 0 0', color: 'var(--text-secondary)' }}>{groupTitle(activeGroup, gm.unnamedGroup)}</p>
-                {rolesOfGroup(roles, activeGroupId).length > 0 && (
-                  <p data-testid="group-gives-roles" style={{ margin: '.25rem 0 0', fontSize: 'var(--text-sm)' }}>
-                    {fillGroups(gm.givesRole, {
-                      roles: rolesOfGroup(roles, activeGroupId).map((r) => roleLabel(r.name, uiLocale)).join(', '),
-                    })}
-                  </p>
+        // Hidden while the last-administrator question lies over it: one dialog at a time takes the keys.
+        <Dialog
+          open={pendingRemove == null}
+          size="l"
+          title={gm.manageMembersLabel}
+          subtitle={groupTitle(activeGroup, gm.unnamedGroup)}
+          confirmText={fillGroups(gm.addSelected, { n: selected.length })}
+          confirmDisabled={selected.length === 0}
+          isLoading={adding}
+          hideCancel
+          onConfirm={() => submitAddSelected(activeGroupId)}
+          onCancel={closeManageMembers}
+        >
+          {rolesOfGroup(roles, activeGroupId).length > 0 && (
+            <p data-testid="group-gives-roles">
+              {fillGroups(gm.givesRole, {
+                roles: rolesOfGroup(roles, activeGroupId).map((r) => roleLabel(r.name, uiLocale)).join(', '),
+              })}
+            </p>
+          )}
+
+          {canManage && <GroupRoleBinding groupId={activeGroupId} roles={roles} />}
+
+          <div className="lf-groups__stack">
+            <Field label={gm.searchLabel}>
+              <input
+                type="search"
+                value={search}
+                placeholder={gm.searchPlaceholder}
+                onChange={(event) => setSearch(event.target.value)}
+                // Enter in the search box must not press the dialog's "Add selected".
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.preventDefault()
+                }}
+              />
+            </Field>
+            {availableUsers.length === 0 && (
+              <p data-testid="user-search-empty" className="lf-muted">
+                {(users?.items ?? []).length === 0 ? gm.noMatch : gm.allAlreadyMembers}
+              </p>
+            )}
+            {(availableUsers.length > 0 || tickedElsewhere.length > 0) && (
+              <div role="group" aria-label={gm.searchLabel} className="lf-groups__picker">
+                {availableUsers.length > 0 && (
+                  <Checkbox checked={allShownSelected} onChange={toggleAllShown} label={<strong>{gm.selectAllShown}</strong>} />
+                )}
+                {tickedElsewhere.map(userCheckbox)}
+                {availableUsers.map(userCheckbox)}
+              </div>
+            )}
+            {moreUsersMatch && (
+              <p role="note" data-testid="more-users-match-note" className="lf-muted">
+                {gm.moreMatch}
+              </p>
+            )}
+            {addResult && (
+              <div role="status" data-testid="add-summary">
+                <p>{fillGroups(gm.addSummary, { ok: addResult.ok, failed: addResult.failed.length })}</p>
+                {addResult.failed.length > 0 && (
+                  <Banner tone="warning">{fillGroups(gm.addFailedNames, { names: userNames(addResult.failed) })}</Banner>
                 )}
               </div>
-              <Button variant="ghost" size="sm" onClick={closeManageMembers}>{words['action.close']}</Button>
-            </div>
-
-            {canManage && <GroupRoleBinding groupId={activeGroupId} roles={roles} />}
-
-            <div style={{ display: 'grid', gap: '.5rem', marginBottom: '1rem' }}>
-              <label style={{ display: 'grid', gap: '.25rem' }}>
-                <span style={{ fontSize: '.875rem', fontWeight: 600 }}>{gm.searchLabel}</span>
-                <input
-                  type="search"
-                  value={search}
-                  placeholder={gm.searchPlaceholder}
-                  onChange={(event) => setSearch(event.target.value)}
-                  style={{ padding: '.45rem .7rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-base)' }}
-                />
-              </label>
-              {availableUsers.length === 0 ? (
-                <p data-testid="user-search-empty" style={{ margin: 0, color: 'var(--text-secondary)' }}>
-                  {(users?.items ?? []).length === 0 ? gm.noMatch : gm.allAlreadyMembers}
-                </p>
-              ) : (
-                <div role="group" aria-label={gm.searchLabel} style={{ display: 'grid', gap: '.25rem', maxHeight: '14rem', overflow: 'auto' }}>
-                  <label style={{ display: 'flex', gap: '.5rem', alignItems: 'center', fontWeight: 600 }}>
-                    <input
-                      type="checkbox"
-                      checked={allShownSelected}
-                      onChange={() =>
-                        setSelectedIds(allShownSelected ? [] : availableUsers.map((u) => userId(u)))
-                      }
-                    />
-                    {gm.selectAllShown}
-                  </label>
-                  {availableUsers.map((user) => {
-                    const id = userId(user)
-                    return (
-                      <label key={id} style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
-                        <input type="checkbox" checked={selectedIds.includes(id)} onChange={() => toggleSelected(id)} />
-                        <span>
-                          {user.display_name}{' '}
-                          <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>{user.email}</span>
-                          {user.status === 'inactive' && (
-                            <span style={{ marginLeft: '.4rem', fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
-                              ({gm.inactiveTag})
-                            </span>
-                          )}
-                        </span>
-                      </label>
-                    )
-                  })}
-                </div>
-              )}
-              {moreUsersMatch && (
-                <p role="note" data-testid="more-users-match-note" style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--color-warning-dark)' }}>
-                  {gm.moreMatch}
-                </p>
-              )}
-              <div>
-                <Button
-                  variant="primary"
-                  size="md"
-                  loading={adding}
-                  disabled={selectedIds.length === 0}
-                  onClick={() => submitAddSelected(groupId(activeGroup))}
-                >
-                  {fillGroups(gm.addSelected, { n: selectedIds.length })}
-                </Button>
-              </div>
-              {addResult && (
-                <div role="status" data-testid="add-summary">
-                  <p style={{ margin: 0 }}>{fillGroups(gm.addSummary, { ok: addResult.ok, failed: addResult.failed.length })}</p>
-                  {addResult.failed.length > 0 && (
-                    <p style={{ margin: '.25rem 0 0', color: 'var(--color-warning-dark)', fontSize: 'var(--text-sm)' }}>
-                      {fillGroups(gm.addFailedNames, { names: userNames(addResult.failed) })}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <h4 style={{ margin: '0 0 .75rem' }}>{gm.currentMembers}</h4>
-              {membersListTruncated && (
-                <p role="note" data-testid="members-list-truncated-warning" style={{ margin: '0 0 .5rem', fontSize: 'var(--text-sm)', color: 'var(--color-warning-dark)' }}>
-                  {gm.membersTruncated}
-                </p>
-              )}
-              {actionError && (
-                <p role="alert" data-testid="group-action-error-dialog" style={{ margin: '0 0 .5rem' }}>{actionError}</p>
-              )}
-              {members.length === 0 ? (
-                <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{gm.noMembers}</p>
-              ) : (
-                <div style={{ display: 'grid', gap: '.5rem' }}>
-                  {members.map((user) => {
-                    const id = user.id
-                    return (
-                      <div key={id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'center', border: '1px solid var(--border-default)', borderRadius: '8px', padding: '.7rem .85rem' }}>
-                        <div>
-                          <div style={{ fontWeight: 600 }}>{user.display_name}</div>
-                          <div style={{ color: 'var(--text-secondary)', fontSize: '.875rem' }}>{user.email}</div>
-                        </div>
-                        <Button variant="danger" size="sm" onClick={() => submitRemoveMember(groupId(activeGroup), user)}>
-                          {gm.removeMember}
-                        </Button>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
+            )}
           </div>
-        </div>
+
+          <div className="lf-groups__stack">
+            <h4>{gm.currentMembers}</h4>
+            {membersListTruncated && (
+              <div data-testid="members-list-truncated-warning">
+                <Banner tone="warning">{gm.membersTruncated}</Banner>
+              </div>
+            )}
+            {actionError && (
+              <div data-testid="group-action-error-dialog">
+                <Banner tone="danger">{actionError}</Banner>
+              </div>
+            )}
+            {members.length === 0 ? (
+              <p className="lf-muted">{gm.noMembers}</p>
+            ) : (
+              members.map((user) => (
+                <div key={user.id} className="lf-groups__member">
+                  <div>
+                    <strong>{user.display_name}</strong>
+                    <div className="lf-muted">{user.email}</div>
+                  </div>
+                  <Button variant="danger" size="sm" onClick={() => submitRemoveMember(activeGroupId, user)}>
+                    {gm.removeMember}
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </Dialog>
       )}
 
       </QueryStateBoundary>
 
-      {pendingDelete && (
-        <div ref={deleteRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={gm.deleteGroup} style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay-slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 70 }}>
-          <div style={{ background: 'var(--surface-card)', width: 'min(520px, 100%)', borderRadius: '12px', padding: '1.25rem' }}>
-            <h3 style={{ marginTop: 0 }}>{gm.deleteGroupTitle}</h3>
-            <p style={{ color: 'var(--text-secondary)' }}>{fillGroups(gm.deleteGroupText, { name: groupTitle(pendingDelete, gm.unnamedGroup) })}</p>
-            <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
-              <Button variant="secondary" size="md" onClick={cancelDeleteGroup}>{words['action.cancel']}</Button>
-              <Button
-                variant="danger"
-                size="md"
-                onClick={() => confirmDeleteGroup(groupId(pendingDelete))}
-              >
-                {gm.deleteGroup}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {canManage && <CustomRolesCard />}
+      {canManage && <RolePermissionsCard />}
 
-      {pendingRemove != null && (
-        <div ref={removeRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={gm.lastAdminTitle} style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay-slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 80 }}>
-          <div style={{ background: 'var(--surface-card)', width: 'min(520px, 100%)', borderRadius: '12px', padding: '1.25rem' }}>
-            <h3 style={{ marginTop: 0 }}>{gm.lastAdminTitle}</h3>
-            <p data-testid="last-admin-warning" style={{ color: 'var(--text-secondary)' }}>{gm.lastAdminText}</p>
-            <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
-              <Button variant="secondary" size="md" onClick={cancelRemove}>{words['action.cancel']}</Button>
-              <Button
-                variant="danger"
-                size="md"
-                onClick={confirmRemoveAnyway}
-              >
-                {gm.removeAnyway}
-              </Button>
-            </div>
-          </div>
+      <Dialog
+        open={creating}
+        title={gm.createGroup}
+        confirmText={words['action.save']}
+        cancelText={words['action.cancel']}
+        isLoading={createGroup.isPending}
+        error={createError}
+        onConfirm={submitCreateGroup}
+        onCancel={cancelCreateGroup}
+      >
+        <div className="lf-groups__stack">
+          {(['name', 'display_name', 'description'] as const).map((f) => (
+            <Field key={f} label={fieldLabels[f]}>
+              <input value={form[f]} onChange={(e) => setForm((p) => ({ ...p, [f]: e.target.value }))} />
+            </Field>
+          ))}
         </div>
-      )}
+      </Dialog>
+
+      <Dialog
+        open={pendingDelete != null}
+        title={gm.deleteGroupTitle}
+        confirmText={gm.deleteGroup}
+        cancelText={words['action.cancel']}
+        confirmVariant="danger"
+        onConfirm={() => { if (pendingDelete) confirmDeleteGroup(groupId(pendingDelete)) }}
+        onCancel={cancelDeleteGroup}
+      >
+        {pendingDelete && <p>{fillGroups(gm.deleteGroupText, { name: groupTitle(pendingDelete, gm.unnamedGroup) })}</p>}
+      </Dialog>
+
+      <Dialog
+        open={pendingRemove != null}
+        title={gm.lastAdminTitle}
+        confirmText={gm.removeAnyway}
+        cancelText={words['action.cancel']}
+        confirmVariant="danger"
+        onConfirm={confirmRemoveAnyway}
+        onCancel={cancelRemove}
+      >
+        <p data-testid="last-admin-warning">{gm.lastAdminText}</p>
+      </Dialog>
     </div>
   )
 }
