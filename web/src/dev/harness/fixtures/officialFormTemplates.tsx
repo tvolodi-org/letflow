@@ -321,6 +321,7 @@ function mkShellScreen(name: string, spec: Spec): HarnessScreen {
     routes: [
       ...makeRoutes(null),
       { match: (path) => path === '/api/v1/me/modules', reply: () => ({ status: 200, body: { installed_modules: [] } }) },
+      { match: (path) => path === '/api/v1/me/menu', reply: () => ({ status: 200, body: { modules: [], items: [] } }) },
       ...routesOf(spec),
     ],
     initialPath: '/admin/official-forms',
