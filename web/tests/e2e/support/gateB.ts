@@ -82,9 +82,20 @@ export async function openRoute(page: Page, path: string): Promise<void> {
   await expect(page).toHaveURL((url) => url.pathname === target.pathname)
 }
 
-/** Pick an option of a native select by (part of) its text; no text = the first real option. */
+/**
+ * Pick an option of a native select by (part of) its text; no text = the first real option.
+ *
+ * The stock family draws the shared search-and-choose picker of REQ-964 instead of a native list,
+ * so the helper drives BOTH: a native select by `selectOption`, the picker the way a user drives it
+ * (the term is typed into the field and the option of the list is clicked). The families that have
+ * not been migrated yet (the assets form, the count order form, the filters of the balances) keep
+ * their native lists, so the helper reads the control it is given and picks the way that control
+ * is driven. The record that is chosen is the same one in both: the first option that carries the
+ * text.
+ */
 export async function choose(select: Locator, text?: string): Promise<void> {
   await expect(select).toBeVisible()
+  if ((await select.getAttribute('role')) === 'combobox') return chooseInPicker(select, text)
   if (text) {
     // options load asynchronously (pickers read the first 200 records): wait for the one we want
     await expect(select.locator('option', { hasText: text }).first()).toBeAttached({ timeout: 20_000 })
@@ -95,6 +106,29 @@ export async function choose(select: Locator, text?: string): Promise<void> {
   await expect.poll(async () => select.locator('option').count(), { timeout: 20_000 }).toBeGreaterThan(1)
   const value = await select.locator('option:not([value=""])').first().getAttribute('value')
   await select.selectOption(value ?? '')
+}
+
+/**
+ * Choose a record in the shared picker of REQ-964: the term is typed into the field and the option
+ * of the list is clicked.
+ *
+ * The list of the picker stands in a portal at the end of the body, so the option is NOT inside the
+ * field: it is found by the test id of the picker (`<picker>-option-<id>`), which the field carries
+ * (`<picker>-input`). The list opens when the field takes the focus and closes when a record is
+ * chosen: the closing list is the proof that the record was chosen.
+ */
+async function chooseInPicker(input: Locator, text?: string): Promise<void> {
+  const page = input.page()
+  const testId = await input.getAttribute('data-testid')
+  const picker = (testId ?? 'ref-picker').replace(/-input$/, '')
+  await input.click()
+  if (text !== undefined) await input.fill(text)
+  const options = page.locator(`[data-testid^="${picker}-option-"]`)
+  const wanted = text === undefined ? options.first() : options.filter({ hasText: text }).first()
+  await expect(wanted).toBeVisible({ timeout: 20_000 })
+  await wanted.click()
+  // The list closes when the record is chosen: the pick landed.
+  await expect(page.locator(`[data-testid="${picker}-pop"]`)).toHaveCount(0, { timeout: 10_000 })
 }
 
 export function shotPath(name: string): string {
