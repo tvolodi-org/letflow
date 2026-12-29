@@ -89,7 +89,8 @@ export interface RefPickerProps {
    *  document form, REQ-965). The shared Field's own slot. */
   trailing?: React.ReactNode
   /** The word that stands in the empty field. The default is the shared word of the picker ("Search by
-   *  name or code"); a cell of a grid has no room for it and passes a shorter word of its own. */
+   *  name or code"); a field that carries a control inside its box (the microphone of the voice) and a cell
+   *  of a grid have no room for it and pass a shorter word of their own. */
   placeholder?: string
   /** Hide the label visually (it stays in the accessibility tree): a cell of a grid has no room for one. */
   hideLabel?: boolean

@@ -44,6 +44,9 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
       <legend>{label}</legend>
       {group && <p role="alert">{t(group)}</p>}
       <div className="lf-doc__fields">
+      {/* REQ-965 (T-5333): the microphone stands INSIDE the box of the field, so the field has no room for the
+          long word of the shared picker ("Search by name or code"): the kk variant was cut under it. These
+          fields take the short word of the family ("Choose"), the word the plain list of the family showed. */}
       {!orgUnitFixed ? (
       <FieldMic target="org_unit" field={t('stock.col.orgUnit')} options={orgUnits} onPick={(id) => onChange({ orgUnitId: id })}>
         {(mic) => (

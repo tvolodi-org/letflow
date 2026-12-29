@@ -365,6 +365,10 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
           {!two && (<>
           <E full>
             {!edit ? (
+            /* REQ-965 (T-5333): the microphone stands INSIDE the box of the field, so the field has no room
+               for the long word of the shared picker ("Search by name or code"): the kk variant was cut
+               under it. These fields take the short word of the family ("Choose"), the word the plain list
+               of the family showed. */
             <FieldMic target="org_unit" field={t('stock.col.orgUnit')} options={orgUnits} onPick={(orgUnitId) => patch({ orgUnitId })}>
               {(mic) => (
                 <>
