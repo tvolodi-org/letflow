@@ -456,7 +456,7 @@ samp {
 .lf-install-hint { margin-block-end: var(--space-6); }
 .lf-install-hint ol { list-style: decimal; margin: var(--space-1) 0 var(--space-2); padding-inline-start: var(--space-6); }
 /* T-2201: the dashboard must not scroll sideways at 390 px: padding shrinks, tiles stack, long text wraps. */
-.lf-dashboard { padding: var(--space-8); max-width: 900px; min-width: 0; overflow-wrap: anywhere; }
+.lf-dashboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-content: start; padding: var(--space-8); max-width: 900px; min-width: 0; overflow-wrap: anywhere; }
 .lf-dashboard__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-6); min-width: 0; }
 .lf-dashboard__grid > * { min-width: 0; }
 @media (max-width: 600px) { .lf-dashboard { padding: var(--space-4); } }
@@ -860,3 +860,10 @@ samp {
 /* T-5366: the employee picker - the field of the input takes the rest of the row, the search button stands beside its box. */
 .lf-picker-row { flex-wrap: nowrap; align-items: flex-end; }
 .lf-picker-row > .lf-field { flex: 1 1 auto; min-width: 0; }
+/* T-5430: the home page. The page's own gap spaces the blocks, so the hint blocks add no margin of their own. */
+.lf-dashboard .lf-install-hint { margin: 0; }
+.lf-dashboard__panels { display: grid; gap: var(--space-4); min-width: 0; }
+.lf-mytasks { list-style: none; margin: 0; padding: 0; }
+.lf-mytasks li + li { border-top: 1px solid var(--line); }
+.lf-mytasks__link { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); padding-block: var(--space-2); color: var(--ink); text-decoration: none; }
+.lf-mytasks__all { margin: var(--space-3) 0 0; }

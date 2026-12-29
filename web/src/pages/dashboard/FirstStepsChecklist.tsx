@@ -2,7 +2,8 @@
  *  order of the setup; the done-state of each is one POST /entities/query (active, not deleted, page_size 1) of its
  *  own type. A step of a module the company has not installed is not drawn (its type would answer an empty
  *  envelope, which reads as "not done"). A step is done, not done or unknown (loading or a failed read); only a
- *  step that was read as not done can be the next one, and the optional step (the position) never is. */
+ *  step that was read as not done can be the next one, and the optional step (the position) never is.
+ *  T-5430: the list is drawn only while it is not finished; with every required step done it draws nothing. */
 import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -16,7 +17,7 @@ import { useUiLocale } from '@/i18n/uiLocaleStore'
 import type { EntityQueryFilterClause } from '@/types/api'
 import { firstStepsMessages, type FirstStepsMessages } from './firstStepsMessages'
 
-type StepWords = Exclude<keyof FirstStepsMessages, 'title' | 'done' | 'next' | 'notDone' | 'unknown' | 'adminOnly' | 'optional' | 'hide' | 'show' | 'goal' | 'collapsed'>
+type StepWords = Exclude<keyof FirstStepsMessages, 'title' | 'done' | 'next' | 'notDone' | 'unknown' | 'adminOnly' | 'optional' | 'hide' | 'show' | 'goal'>
 
 interface Step {
   type: string
@@ -77,7 +78,6 @@ export function FirstStepsChecklist(): JSX.Element | null {
   const tenantKeys = useTenantScopedQueryKeys()
   const { data: installed } = useInstalledModules()
   const [hidden, setHidden] = useState(() => loadHidden(userKey))
-  const [expanded, setExpanded] = useState(false)
 
   const modules = installed ? installed.map((m) => m.module_id) : []
   const steps = FIRST_STEPS.filter((s) => modules.includes(s.module))
@@ -101,7 +101,7 @@ export function FirstStepsChecklist(): JSX.Element | null {
   )
   const firstOpen = steps.findIndex((s, i) => !s.optional && states[i] !== 'done')
   const nextIndex = firstOpen >= 0 && states[firstOpen] === 'notDone' ? firstOpen : -1
-  const allRequiredDone = firstOpen < 0
+  if (firstOpen < 0) return null
 
   const hide = () => {
     saveHidden(userKey, true)
@@ -110,12 +110,11 @@ export function FirstStepsChecklist(): JSX.Element | null {
   const reveal = () => {
     saveHidden(userKey, false)
     setHidden(false)
-    setExpanded(true)
   }
 
   if (hidden) {
     return (
-      <div data-testid="first-steps-hidden" style={{ marginBottom: '1.5rem' }}>
+      <div data-testid="first-steps-hidden">
         <Button variant="ghost" size="sm" onClick={reveal} data-testid="first-steps-show">
           {t.title}: {t.show}
         </Button>
@@ -123,41 +122,15 @@ export function FirstStepsChecklist(): JSX.Element | null {
     )
   }
 
-  const boxStyle = {
-    marginBottom: '1.5rem',
-    padding: '1rem 1.25rem',
-    background: 'var(--surface-card)',
-    border: '1px solid var(--border-default)',
-    borderRadius: '8px',
-  } as const
-
-  if (allRequiredDone && !expanded) {
-    return (
-      <div data-testid="first-steps-collapsed" style={{ ...boxStyle, display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <span>
-          {t.collapsed}
-          {stockInstalled && can('StockRead') && (
-            <>
-              {' '}
-              <Link to={GOAL_ROUTE} data-testid="first-steps-goal-link">{t.goal}</Link>
-            </>
-          )}
-        </span>
-        <Button variant="ghost" size="sm" onClick={() => setExpanded(true)} data-testid="first-steps-open">
-          {t.show}
-        </Button>
-      </div>
-    )
-  }
-
   return (
-    <section data-testid="first-steps-checklist" aria-label={t.title} style={boxStyle}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.5rem' }}>
-        <h2 style={{ fontSize: '1.125rem', fontWeight: 600, margin: 0 }}>{t.title}</h2>
+    <section className="lf-card" data-testid="first-steps-checklist" aria-label={t.title}>
+      <div className="lf-card__head">
+        <h2 className="lf-card__title">{t.title}</h2>
         <Button variant="ghost" size="sm" onClick={hide} data-testid="first-steps-hide">
           {t.hide}
         </Button>
       </div>
+      <div className="lf-card__body">
       <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {steps.map((s, i) => {
           const isNext = i === nextIndex
@@ -193,6 +166,7 @@ export function FirstStepsChecklist(): JSX.Element | null {
           {can('StockRead') ? <Link to={GOAL_ROUTE} data-testid="first-steps-goal-link">{t.goal}</Link> : t.goal}
         </p>
       )}
+      </div>
     </section>
   )
 }

@@ -62010,6 +62010,9 @@ requirements:
       (audit N3), no change of the opening-balance form (N7), no demo data and no seed of a company, and no wizard that
       blocks the screens: the list is a list, every step can also be reached from the menu, and the screens it links to
       are not changed.
+      CHANGED BY T-5430 (design of the GUI audit tasks, 29 Dec 2026, section T-5430): the home screen draws the list
+      only while it is not finished. When every required step is done it draws nothing: the collapsed line and the
+      criterion 8 wording about it no longer hold.
     depends_on: []
     acceptance_criteria:
       - "1. The list has exactly these nine steps, in this order, and nothing else: the legal company, the site, the org unit, the position, the employee, the place, the link of a unit to a place, the unit of measure and the item. The step, its record type, the screen that creates it, the permission that creates it and what it needs are the ten lines of the table of the description, and the order of the rows on the screen is the order of the table. The fourth step, the position, is the one OPTIONAL step: it is drawn with the mark of the optional, it is never drawn as the next step and it does not hold the list open (criteria 6 and 8)."
