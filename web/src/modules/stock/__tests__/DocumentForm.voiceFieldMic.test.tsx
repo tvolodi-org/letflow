@@ -115,8 +115,10 @@ describe('the microphone picks the record of the id', () => {
     location_node: [rec('l1', { name: 'Shelf A', code: 'RACK-01' }), rec('l2', { name: 'Shelf B', code: 'RACK-02' })],
     org_employee: [rec('e1', { full_name: 'Aigul B.', code: 'E-1' }), rec('e2', { full_name: 'Marat K.', code: 'E-2' })],
   }
-  /** The answer of the server for one field: one exact match, as the voice route answers it. */
-  const CANDIDATE: Record<string, { id: string; code: string; name: string }> = {
+  /** The answer of the server for one field: one exact match, as the voice route answers it. The name of the
+   *  constant is not a role name: the built-in role names live in web/src/auth/access only (the guard
+   *  web/tests/guards/no-role-literals.spec.ts). */
+  const VOICE_MATCH: Record<string, { id: string; code: string; name: string }> = {
     org_unit: { id: 'u2', code: 'AN', name: 'Annex' },
     location: { id: 'l2', code: 'RACK-02', name: 'Shelf B' },
     responsible: { id: 'e2', code: 'E-2', name: 'Marat K.' },
@@ -148,7 +150,7 @@ describe('the microphone picks the record of the id', () => {
     clientMock.post.mockImplementation(async (p: string, b: unknown) => {
       if (p === TRANSCRIBE) {
         const target = (b as FormData).get('target') as string
-        return { transcript: 'the phrase', match: 'code', candidates: [CANDIDATE[target]!] }
+        return { transcript: 'the phrase', match: 'code', candidates: [VOICE_MATCH[target]!] }
       }
       return masters(p, b as Record<string, unknown>)
     })
