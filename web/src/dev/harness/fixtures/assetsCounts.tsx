@@ -234,7 +234,12 @@ const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => (
 /** The count sheet in the REAL AppShell with the side menu (the wide shot of a list screen). */
 const shellSheet: HarnessScreen = {
   name: 'assets-sheet-shell',
-  routes: [...makeRoutes(null), ...routesOf('counting')],
+  routes: [
+    ...makeRoutes(null),
+    { match: (path, method) => path === '/api/v1/me/modules' && method === 'GET', reply: () => ({ status: 200, body: { installed_modules: [{ module_id: 'assets', version: '1' }] } }) },
+    { match: (path, method) => path === '/api/v1/me/menu' && method === 'GET', reply: () => ({ status: 200, body: { modules: [], items: [] } }) },
+    ...routesOf('counting'),
+  ],
   initialPath: '/c-counting',
   render: () => (
     <AuthContext.Provider value={SHELL_AUTH}>
