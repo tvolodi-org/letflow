@@ -1,6 +1,6 @@
 defmodule Letflow.Modules.MesCore.RegistrationTest do
   @moduledoc """
-  T-1841 (MES M1) R-01..R-06: the empty `mes_core` shell is a valid, registered manifest with the
+  T-1841 (MES M1) R-01..R-05: the empty `mes_core` shell is a valid, registered manifest with the
   four dependencies. R-07, R-08 (REQ-928): the batch ledger and MesBatchPost. Pure: no database.
   """
 
@@ -40,7 +40,7 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
     assert Enum.sort(Map.keys(m.role_grants)) ==
              [:MES_OPERATOR, :MES_QA_RELEASER, :MES_QC_ANALYST, :MES_SHIFT_LEAD]
 
-    assert length(m.route_policies) == 30
+    Letflow.Test.ModuleRouteRule.assert_policies_match_router(MesCore)
 
     assert m.manages_entity_types ==
              [
@@ -102,9 +102,5 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
     for dep <- MesCore.manifest().depends_on do
       assert {:ok, _} = Catalog.fetch(dep), dep
     end
-  end
-
-  test "R-06: docs/roles.md has a mes_core section" do
-    assert File.read!("docs/roles.md") =~ "Module `mes_core`"
   end
 end

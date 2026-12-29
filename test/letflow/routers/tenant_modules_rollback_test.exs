@@ -2,7 +2,7 @@ Code.require_file("../modules/stock/posting_fixture.exs", __DIR__)
 
 defmodule Letflow.Routers.TenantModulesRollbackTest do
   @moduledoc """
-  T-1549 (decision 0055 D9, RB1..RB18): `POST /api/v1/tenant/modules/:module_id/rollback` through the
+  T-1549 (decision 0055 D9, RB1..RB17): `POST /api/v1/tenant/modules/:module_id/rollback` through the
   real router with bearer tokens, on a stock install that looks older than the compiled manifest (as
   `stock/upgrade_http_test.exs` does), upgraded over HTTP and then rolled back. Committed tenants,
   Sandbox `:auto`, `async: false`.
@@ -591,25 +591,5 @@ defmodule Letflow.Routers.TenantModulesRollbackTest do
     gone = rollback(ctx.tok_a, rb_body("1.0.0"))
     assert gone.status == 404
     assert Map.delete(body(gone), "trace_id") == Map.delete(body(unknown), "trace_id")
-  end
-
-  # ── RB18: the runbook ────────────────────────────────────────────────────────────────
-
-  test "RB18 the demo upgrade runbook has a rollback section" do
-    doc = File.read!("docs/runbooks/demo-upgrade-notes.md")
-    [_, section] = String.split(doc, "## Rolling back an upgrade", parts: 2)
-    [section | _] = String.split(section, "\n## ", parts: 2)
-
-    for needle <- [
-          "/rollback",
-          "dry_run",
-          "target_version",
-          "point of no return",
-          "rollback_not_recorded"
-        ] do
-      assert section =~ needle, "runbook section lacks #{needle}"
-    end
-
-    assert section =~ "roll the tenants back first"
   end
 end

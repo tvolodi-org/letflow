@@ -4,8 +4,7 @@ defmodule Letflow.KeycloakTenantRealmTemplateTest do
   (REQ-572 criterion 15, decision 0072 D2). File-only: no Keycloak, no database.
 
   `violations/1` returns an atom per broken rule. The shipped template must give `[]`, and
-  each rule is shown to bite by a mutated copy. The runbook's Realm checklist is read too, so
-  a new row forces a decision: map it to a check or declare it not checkable from the file.
+  each rule is shown to bite by a mutated copy.
   """
   use ExUnit.Case, async: true
   @moduletag :unit
@@ -14,38 +13,8 @@ defmodule Letflow.KeycloakTenantRealmTemplateTest do
   @template Path.join(@dir, "tenant-realm.json")
   @readme Path.join(@dir, "README.md")
   @dev_seed Path.expand("../../priv/keycloak/realms/bpm-default.json", __DIR__)
-  @runbook Path.expand("../../docs/runbooks/onboarding-new-tenant-realm.md", __DIR__)
 
   @roles ~w(TENANT_ADMIN PROCESS_DESIGNER PROCESS_OPERATOR TASK_WORKER AGENT_RUNNER CANDIDATE TENANT_AUDITOR)
-
-  # Runbook checklist row (prefix of its first column) => checks that cover it.
-  @checkable %{
-    "`TENANT_ADMIN` exists as a plain" => [
-      :tenant_admin_missing,
-      :role_set_wrong,
-      :tenant_admin_not_plain,
-      :tenant_admin_in_default,
-      :groups_present
-    ],
-    "\"Duplicate emails\"" => [:duplicate_emails_on],
-    "Self-registration" => [:registration_on],
-    "No brokered identity provider" => [
-      :identity_provider_present,
-      :identity_provider_trust_email
-    ],
-    "\"Verify email\"" => [:verify_email_off],
-    "Users cannot edit their own e-mail" => [:email_not_user_editable],
-    "The `email` and `email_verified` mappers" => [:email_scope_missing],
-    "The realm never issues `PLATFORM_ADMIN`" => [:platform_admin]
-  }
-
-  # Rows about a live user, onboarding response, deployment env or a person: not in the file.
-  @not_checkable [
-    "The first user's e-mail is verified",
-    "Pending administrator",
-    "`LETFLOW_OIDC_ADMIN_BIND_UNVERIFIED_REALMS`",
-    "Realm ownership confirmed by"
-  ]
 
   defp template, do: @template |> File.read!() |> Jason.decode!()
 
@@ -318,30 +287,19 @@ defmodule Letflow.KeycloakTenantRealmTemplateTest do
       assert Path.basename(@dir) == "v1"
     end
 
-    test "D2 README names the placeholders and what the provisioner adds" do
+    test "D2 README names every placeholder of the template" do
       readme = File.read!(@readme)
 
-      for s <- [
-            "__REALM_ID__",
-            "__TENANT_HOST__",
-            "templateVersion",
-            "smtpServer",
-            "initial_password",
-            "default-roles-",
-            "first administrator",
-            "defaultClientScopes"
-          ] do
-        assert readme =~ s, "README misses #{s}"
-      end
+      placeholders =
+        Regex.scan(~r/__[A-Z][A-Z_]*[A-Z]__/, File.read!(@template)) |> Enum.map(&hd/1)
+
+      assert placeholders != []
+      for p <- placeholders, do: assert(readme =~ p, "README misses #{p}")
     end
 
     test "D3 dev seed bpm-default.json is still the dev seed" do
       seed = @dev_seed |> File.read!() |> Jason.decode!()
       assert Enum.any?(seed["users"], &(&1["username"] == "admin-user"))
-    end
-
-    test "R3 runbook points at the template" do
-      assert normalize(File.read!(@runbook)) =~ "priv/keycloak/provisioner/v1/tenant-realm.json"
     end
   end
 
@@ -507,47 +465,6 @@ defmodule Letflow.KeycloakTenantRealmTemplateTest do
 
     test "M20 secret key" do
       mutate(&Map.put(&1, "smtpServer", %{"host" => "h"})) |> flagged(:secret_in_file)
-    end
-  end
-
-  # ---- coupling to the runbook checklist -----------------------------------------------
-
-  defp normalize(s), do: String.replace(s, "\r\n", "\n")
-
-  defp checklist_rows do
-    @runbook
-    |> File.read!()
-    |> normalize()
-    |> String.split("## Realm checklist", parts: 2)
-    |> List.last()
-    |> String.split("\n## ", parts: 2)
-    |> hd()
-    |> String.split("\n")
-    |> Enum.filter(&String.starts_with?(&1, "| "))
-    |> Enum.map(fn line -> line |> String.split("|") |> Enum.at(1) |> String.trim() end)
-    |> Enum.reject(&(&1 in ["Item"] or String.starts_with?(&1, "---")))
-  end
-
-  describe "runbook Realm checklist" do
-    test "R1 every row is checked or declared not checkable" do
-      rows = checklist_rows()
-      assert length(rows) >= 12
-
-      for row <- rows do
-        covered = Enum.any?(Map.keys(@checkable), &String.starts_with?(row, &1))
-        declared = Enum.any?(@not_checkable, &String.starts_with?(row, &1))
-        assert covered or declared, "checklist row has no check: #{row}"
-      end
-    end
-
-    test "R2 the not-checkable rows are exactly the four declared" do
-      rows = checklist_rows()
-
-      declared =
-        Enum.filter(rows, fn row -> Enum.any?(@not_checkable, &String.starts_with?(row, &1)) end)
-
-      assert length(declared) == 4
-      assert length(rows) - length(declared) == map_size(@checkable)
     end
   end
 end

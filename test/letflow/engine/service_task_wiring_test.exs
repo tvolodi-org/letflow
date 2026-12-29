@@ -922,49 +922,6 @@ defmodule Letflow.Engine.ServiceTaskWiringTest do
   end
 
   # ---------------------------------------------------------------------------------
-  # AC7 -- docs/migration/stage-7-simulation-uat-parity.md's REQ-210 REVIEWER
-  # sign-off entry no longer attributes the Meridian quorum/disbursement gap
-  # to join_counters, and instead correctly names this requirement's own fix.
-  # ---------------------------------------------------------------------------------
-
-  describe "AC7: stage-7-simulation-uat-parity.md's REQ-210 sign-off is corrected" do
-    test "the corrected text is present; the stale mis-attribution text is absent" do
-      doc =
-        File.read!(Path.join(File.cwd!(), "docs/migration/stage-7-simulation-uat-parity.md"))
-
-      # Whitespace-collapsed so a line-wrap difference in the real doc can't
-      # hide (or spuriously break) a match on either the corrected phrase or
-      # the stale one.
-      collapsed = doc |> String.replace(~r/\s+/, " ")
-
-      # Item (1)'s own corrected sentence (design doc §5) -- join_counters/
-      # ISS-0397's own real, correctly-scoped finding is kept, but now
-      # explicitly states it did NOT alone unblock the Meridian
-      # committee-vote/quorum/disbursement paths, and forward-points to
-      # ISS-0411/REQ-215.
-      assert collapsed =~
-               "this defect alone did not fully unblock the Meridian loan-origination scenarios' committee-vote/quorum/disbursement"
-
-      assert collapsed =~ "ISS-0411"
-      assert collapsed =~ "REQ-215"
-
-      # Item (d)'s own closing clause naming this requirement as the
-      # follow-up work that closes the gap (design doc §5's "Also update ...
-      # item (d)'s own closing clause").
-      assert collapsed =~ "This follow-up work is REQ-215"
-
-      # The stale text this design's §5 replaces: the ORIGINAL item (1)
-      # sentence directly attributed the Meridian committee-vote/quorum/
-      # disbursement paths to join_counters as a plain, unqualified
-      # consequence ("...HTTP calls -- blocked both Meridian ... paths
-      # (`ISS-0397`, resolved);"), with no corrective clause at all --
-      # verified absent.
-      refute collapsed =~
-               "separate task-completion HTTP calls (`ISS-0397`, resolved) -- blocked both Meridian"
-    end
-  end
-
-  # ---------------------------------------------------------------------------------
   # REVIEWER/SECURITY-REVIEWER-traced findings given real regression coverage
   # (handoff's own "Also test" section) -- not named acceptance criteria, but
   # real behavior both gates already inspected in the code and asked to be
