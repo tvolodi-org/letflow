@@ -35,6 +35,24 @@ describe('the filter bar of the shared FilterBar', () => {
   it('T-5111 the search of a list stands first in the bar and takes the free space', () => {
     expect(read('base.css')).toMatch(/\.lf-toolbar__search\s*\{[^}]*flex:\s*1 1 16rem/)
   })
+  it('T-5424 the choice field (RefPicker) counts as a labelled field of the bar: at the top, 10 rem at least', () => {
+    const base = read('base.css')
+    // Not sent to the bottom with the unlabelled controls.
+    expect(base).toMatch(/\.lf-toolbar\s*>\s*:not\(\.lf-field\):not\(\.lf-refpicker\):not\(\.lf-toolbar__search\)\s*\{[^}]*align-self:\s*flex-end/)
+    expect(base).toMatch(/\.lf-toolbar\s*>\s*\.lf-refpicker\s*\{[^}]*min-width:\s*10rem/)
+    // The phone width: a row of its own, as a `.lf-field` of the bar.
+    expect(base).toMatch(/@media \(max-width: 640px\) \{\s*\.lf-toolbar\s*>\s*\.lf-refpicker\s*\{\s*width:\s*100%/)
+  })
+
+  it('T-5424 a line under the choice field adds no width to the bar', () => {
+    expect(read('base.css')).toMatch(/\.lf-toolbar\s*>\s*\.lf-refpicker\s*>\s*:not\(\.lf-refpicker__row\)\s*\{\s*width:\s*0;\s*min-width:\s*100%/)
+  })
+
+  it('T-5424 the two-line label band of the Audit log covers the choice field too', () => {
+    const base = read('base.css')
+    expect(base).toMatch(/\.audit-filters \.lf-toolbar > \.lf-refpicker \.lf-field[^{]*\{[^}]*grid-template-rows:\s*minmax\(36px, auto\) auto/)
+    expect(base).toMatch(/\.audit-filters \.lf-toolbar > \.lf-refpicker \.lf-field > \.lf-label[^{]*\{[^}]*align-self:\s*end/)
+  })
 })
 
 describe('the reading column of a page', () => {
