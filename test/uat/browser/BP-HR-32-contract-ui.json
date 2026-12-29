@@ -134,7 +134,7 @@
           }
         },
         { "select": { "Пол": "Женский" } },
-        { "select": { "Структурное подразделение": "UAT HR32 unit ${run_id} (UAT-HR32-UNIT-${run_id})" } },
+        { "select": { "Структурное подразделение": "UAT-HR32-UNIT-${run_id} – UAT HR32 unit ${run_id}" } },
         { "click": "Создать кандидата и выполнить шаг" },
         { "expect_text": "Карточка кандидата создана, шаг заявки выполнен." }
       ]
@@ -162,8 +162,8 @@
           }
         },
         { "select": { "Вид договора": "Срочный" } },
-        { "select": { "Подразделение": "UAT HR32 unit ${run_id} (UAT-HR32-UNIT-${run_id})" } },
-        { "select": { "Должность": "UAT HR32 position ${run_id} (UAT-HR32-POS-${run_id})" } },
+        { "select": { "Подразделение": "UAT-HR32-UNIT-${run_id} – UAT HR32 unit ${run_id}" } },
+        { "select": { "Должность": "UAT HR32 position ${run_id} – UAT-HR32-POS-${run_id}" } },
         { "fill": { "Оклад (тенге)": "150000" } },
         { "click": "Сохранить договор и выполнить шаг" },
         { "expect_readable_refusal": "Дата окончания" }
