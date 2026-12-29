@@ -15,7 +15,7 @@ defmodule Letflow.CreateStockCreateIdempotencyTest do
     schema = fx.schema_name
 
     assert {@version, CreateStockCreateIdempotency} =
-             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -31)
+             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -32)
 
     assert :ok =
              Ecto.Migrator.down(Repo, @version, CreateStockCreateIdempotency,
