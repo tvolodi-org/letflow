@@ -122,7 +122,8 @@ export default function RolePermissionsCard() {
             saving={save.isPending}
             primary={
               <Button
-                variant="primary"
+                // Rule 28: filled only while there is something to save; "New group" is the page's filled button.
+                variant={draft === null ? 'secondary' : 'primary'}
                 size="md"
                 loading={save.isPending}
                 disabled={draft === null || currentRole === null}
