@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-/** T-5393 (BP-HR-21): an order that is not a draft is shown as fixed text. Every field of its form is
+/** T-5393 (BP-HR-21): covers `web/src/modules/hr/HrOrderPage.tsx` and
+ *  `web/src/modules/hr/HrOrderForms.tsx`, rendered through the routes of the module.
+ *  An order that is not a draft is shown as fixed text. Every field of its form is
  *  closed, and the controls that add or remove a line or a date are not shown. A draft keeps them.
  *  The employees and the orders are invented (D-261). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
