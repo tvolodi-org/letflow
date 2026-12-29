@@ -175,7 +175,7 @@ defmodule Letflow.Documents.FormTemplate.Filler do
   defp data_key("sig." <> rest) do
     case String.split(rest, ".") do
       [key, "name"] -> key
-      [key, part] -> key <> "_" <> part
+      [key, part] -> Enum.join([key, part], "_")
     end
   end
 
