@@ -100,8 +100,11 @@ export function CountScanPanel({
   return (
     <FormSection title={t('assets.sheet.scan.title')}>
       <div className="lf-form" data-testid="count-scan">
-        <p className="lf-hint" data-testid="scan-place">
-          {placeId ? t('assets.sheet.scan.place', { name: name('location_node', placeId) }) : t('assets.sheet.scan.noPlace')}
+        {/* A wrong place makes every following line wrong: normal text, the name in bold. */}
+        <p className="lf-countplace" data-testid="scan-place">
+          {placeId
+            ? intl.formatMessage({ id: 'assets.sheet.scan.place' }, { name: <strong key="name">{name('location_node', placeId)}</strong> })
+            : t('assets.sheet.scan.noPlace')}
         </p>
         <Field label={t('assets.sheet.scan.label')} hint={t('assets.sheet.scan.hint')} mono>
           <input

@@ -190,14 +190,14 @@ describe('count sheet: lines', () => {
   })
 
   it('a counted line saves a changed difference with all its values', async () => {
-    fake({ lines: [line(1, { counted_quantity: '0', observed_location_id: 'l2' })] })
+    fake({ lines: [line(1, { counted_quantity: '1', observed_location_id: 'l2' })] })
     await open()
     const card = await screen.findByTestId('count-line-1')
-    expect(within(card).getByTestId('line-not-found-1')).toHaveAttribute('aria-pressed', 'true')
+    expect(within(card).getByTestId('line-found-1')).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(within(card).getByTestId('line-differs-1'))
     await userEvent.selectOptions(within(card).getByLabelText('Condition'), 'in_use')
     await waitFor(() =>
-      expect(clientMock.put).toHaveBeenCalledWith(`${COUNTS}/c1/lines/1`, { found: false, observed_location_id: 'l2', condition: 'in_use' }),
+      expect(clientMock.put).toHaveBeenCalledWith(`${COUNTS}/c1/lines/1`, { found: true, observed_location_id: 'l2', condition: 'in_use' }),
     )
   })
 
@@ -320,6 +320,51 @@ describe('count sheet: the actions of each state', () => {
     await open(READ_ONLY)
     await screen.findByTestId('count-line-1')
     for (const id of ['scan-input', 'line-found-1', 'found-show', 'count-close']) expect(screen.queryByTestId(id)).not.toBeInTheDocument()
+  })
+})
+
+describe('count sheet: after the one look at the screens', () => {
+  it('folds the facts of the order while counting, and leaves them open otherwise', async () => {
+    fake()
+    await open()
+    const fold = screen.getByTestId('count-facts-fold')
+    expect(fold).not.toHaveAttribute('open')
+    expect(within(fold).getByText('Order details')).toBeInTheDocument()
+    cleanup()
+    fake({ status: 'ordered' })
+    await open()
+    expect(screen.queryByTestId('count-facts-fold')).not.toBeInTheDocument()
+  })
+
+  it('shows the current place in normal text with the name in bold', async () => {
+    fake({ scans: [answer('location_set', 'ROOM', null, { location_name: 'Room 1' })] })
+    await open()
+    await userEvent.type(await scanInput(), 'ROOM{Enter}')
+    await waitFor(() => expect(screen.getByTestId('scan-place').querySelector('strong')).not.toBeNull())
+    expect(screen.getByTestId('scan-place')).not.toHaveClass('lf-hint')
+  })
+
+  it('tells the progress from the loaded lines', async () => {
+    fake({ lines: [line(1, { counted_quantity: '1' }), line(2, { counted_quantity: '0' }), line(3)] })
+    await open()
+    expect(await screen.findByTestId('count-progress')).toHaveTextContent('Counted 2 of 3')
+  })
+
+  it('marks the pressed answer with a check mark', async () => {
+    fake({ lines: [line(1, { counted_quantity: '1' })] })
+    await open()
+    expect((await screen.findByTestId('line-found-1')).querySelector('svg')).not.toBeNull()
+    expect(screen.getByTestId('line-not-found-1').querySelector('svg')).toBeNull()
+  })
+
+  it('a line not found has no "differs"; the typed values stay and come back with Found', async () => {
+    fake({ lines: [line(1, { counted_quantity: '0', condition: 'damaged' })] })
+    await open()
+    const card = await screen.findByTestId('count-line-1')
+    expect(within(card).queryByTestId('line-differs-1')).not.toBeInTheDocument()
+    expect(card).not.toHaveTextContent('Damaged')
+    await userEvent.click(within(card).getByTestId('line-found-1'))
+    await waitFor(() => expect(clientMock.put).toHaveBeenCalledWith(`${COUNTS}/c1/lines/1`, { found: true, condition: 'damaged' }))
   })
 })
 

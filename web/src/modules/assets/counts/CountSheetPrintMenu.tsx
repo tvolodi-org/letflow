@@ -32,6 +32,7 @@ export function CountSheetPrintMenu({ orderId }: { orderId: string }) {
     <PrintAction
       label={t('assets.sheet.print.menu')}
       testId="count-print"
+      menuAlign="start"
       documents={documents}
       defaultLocale={locale}
       errorId={errorId}

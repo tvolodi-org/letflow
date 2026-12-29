@@ -4,6 +4,7 @@
  *  save sends all its values. Without `editable` the line is read only. */
 import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
+import { Check } from 'lucide-react'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
@@ -82,6 +83,11 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
   if (stored.user) differences.push([t('assets.sheet.field.user'), name('org_employee', stored.user)])
   if (stored.condition) differences.push([t('assets.sheet.field.condition'), t(`assets.sheet.condition.${stored.condition}`)])
 
+  // A line not found differs in nothing; what was typed before stays on the line and returns with "Found".
+  const notFound = byFound && counted === '0'
+  if (notFound) differences.length = 0
+  const check = <Check className="lf-icon" aria-hidden="true" />
+
   const resultText =
     counted === null
       ? t('assets.sheet.line.notCounted')
@@ -119,10 +125,10 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
         <>
           {byFound ? (
             <div className="lf-btn-row">
-              <Button variant="secondary" pressed={counted === '1'} disabled={write.isPending} onClick={() => save(observed, true)} data-testid={`line-found-${line.line_no}`}>
+              <Button variant="secondary" icon={counted === '1' ? check : undefined} pressed={counted === '1'} disabled={write.isPending} onClick={() => save(observed, true)} data-testid={`line-found-${line.line_no}`}>
                 {t('assets.sheet.line.found')}
               </Button>
-              <Button variant="secondary" pressed={counted === '0'} disabled={write.isPending} onClick={() => save(observed, false)} data-testid={`line-not-found-${line.line_no}`}>
+              <Button variant="secondary" icon={counted === '0' ? check : undefined} pressed={counted === '0'} disabled={write.isPending} onClick={() => save(observed, false)} data-testid={`line-not-found-${line.line_no}`}>
                 {t('assets.sheet.line.notFound')}
               </Button>
               {counted === null && <span className="lf-hint">{t('assets.sheet.line.notCounted')}</span>}
@@ -141,50 +147,54 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
               />
             </Field>
           )}
-          <div className="lf-btn-row">
-            <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid={`line-differs-${line.line_no}`}>
-              {t('assets.sheet.line.differs')}
-            </Button>
-            {!open && differences.length > 0 && <span className="lf-hint">{differences.map(([k, v]) => `${k}: ${v}`).join('; ')}</span>}
-          </div>
-          {open && (
-            <div className="lf-form">
-              {line.asset_kind !== 'intangible' && (
-                <RefPicker
-                  label={t('assets.sheet.field.place')}
-                  value={observed.location || null}
-                  onChange={(v) => change({ location: v ?? '' })}
-                  options={pickers.places}
-                  placeholder={asInBook(bookPlace)}
-                  data-testid={`line-place-${line.line_no}`}
-                />
+          {!notFound && (
+            <>
+              <div className="lf-btn-row">
+                <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid={`line-differs-${line.line_no}`}>
+                  {t('assets.sheet.line.differs')}
+                </Button>
+                {!open && differences.length > 0 && <span className="lf-hint">{differences.map(([k, v]) => `${k}: ${v}`).join('; ')}</span>}
+              </div>
+              {open && (
+                <div className="lf-form">
+                  {line.asset_kind !== 'intangible' && (
+                    <RefPicker
+                      label={t('assets.sheet.field.place')}
+                      value={observed.location || null}
+                      onChange={(v) => change({ location: v ?? '' })}
+                      options={pickers.places}
+                      placeholder={asInBook(bookPlace)}
+                      data-testid={`line-place-${line.line_no}`}
+                    />
+                  )}
+                  <RefPicker
+                    label={t('assets.sheet.field.responsible')}
+                    value={observed.responsible || null}
+                    onChange={(v) => change({ responsible: v ?? '' })}
+                    options={pickers.people}
+                    placeholder={asInBook(bookResponsible)}
+                    data-testid={`line-responsible-${line.line_no}`}
+                  />
+                  <RefPicker
+                    label={t('assets.sheet.field.user')}
+                    value={observed.user || null}
+                    onChange={(v) => change({ user: v ?? '' })}
+                    options={pickers.people}
+                    placeholder={asInBook(bookUser)}
+                    data-testid={`line-user-${line.line_no}`}
+                  />
+                  <Select
+                    label={t('assets.sheet.field.condition')}
+                    value={observed.condition}
+                    onChange={(v) => change({ condition: v })}
+                    options={CONDITIONS.map((c) => ({ value: c, label: t(`assets.sheet.condition.${c}`) }))}
+                    placeholder={t('assets.sheet.line.asInBook')}
+                    data-testid={`line-condition-${line.line_no}`}
+                  />
+                  {counted === null && hasObserved(observed) && <p className="lf-hint">{t('assets.sheet.line.saveFirst')}</p>}
+                </div>
               )}
-              <RefPicker
-                label={t('assets.sheet.field.responsible')}
-                value={observed.responsible || null}
-                onChange={(v) => change({ responsible: v ?? '' })}
-                options={pickers.people}
-                placeholder={asInBook(bookResponsible)}
-                data-testid={`line-responsible-${line.line_no}`}
-              />
-              <RefPicker
-                label={t('assets.sheet.field.user')}
-                value={observed.user || null}
-                onChange={(v) => change({ user: v ?? '' })}
-                options={pickers.people}
-                placeholder={asInBook(bookUser)}
-                data-testid={`line-user-${line.line_no}`}
-              />
-              <Select
-                label={t('assets.sheet.field.condition')}
-                value={observed.condition}
-                onChange={(v) => change({ condition: v })}
-                options={CONDITIONS.map((c) => ({ value: c, label: t(`assets.sheet.condition.${c}`) }))}
-                placeholder={t('assets.sheet.line.asInBook')}
-                data-testid={`line-condition-${line.line_no}`}
-              />
-              {counted === null && hasObserved(observed) && <p className="lf-hint">{t('assets.sheet.line.saveFirst')}</p>}
-            </div>
+            </>
           )}
         </>
       )}

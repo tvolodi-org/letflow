@@ -30,7 +30,7 @@ function Counting({ order, canRecord }: { order: AssetCountOrder; canRecord: boo
   return (
     <div className="lf-countwork">
       {canRecord && <CountScanPanel orderId={order.id} knownPlaceId={knownPlace} onLine={setScanned} />}
-      <CountLinesPanel orderId={order.id} lines={lines} editable={canRecord} scannedLine={scanned} uncountedLine={uncounted} />
+      <CountLinesPanel orderId={order.id} lines={lines} editable={canRecord} scannedLine={scanned} uncountedLine={uncounted} progress />
       {canRecord && <CountFoundItemForm order={order} />}
       <CountEntryLog entries={entries} />
       {canRecord && (

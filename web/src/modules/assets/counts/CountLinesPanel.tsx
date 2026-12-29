@@ -3,7 +3,6 @@ import { useIntl } from 'react-intl'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { FormSection } from '@/components/ui/FormSection'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { anyPickerTruncated } from '../assetsPickers'
@@ -18,12 +17,15 @@ export function CountLinesPanel({
   editable,
   scannedLine = null,
   uncountedLine = null,
+  progress = false,
 }: {
   orderId: string
   lines: ReturnType<typeof useCountLines>
   editable: boolean
   scannedLine?: number | null
   uncountedLine?: number | null
+  /** Show "Counted n of m" (from the loaded lines) beside the heading. */
+  progress?: boolean
 }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
@@ -44,7 +46,18 @@ export function CountLinesPanel({
   )
   const mark = (no: number): LineMark => (no === uncountedLine ? 'uncounted' : no === scannedLine ? 'scanned' : null)
   return (
-    <FormSection title={t('assets.sheet.lines.title')}>
+    <section className="lf-form__section">
+      <div className="lf-counthead">
+        <h3 className="lf-form__title">{t('assets.sheet.lines.title')}</h3>
+        {progress && rows.length > 0 && (
+          <span data-testid="count-progress">
+            {intl.formatMessage(
+              { id: query.hasNextPage ? 'assets.sheet.lines.progressLoaded' : 'assets.sheet.lines.progress' },
+              { done: rows.filter((l) => l.counted_quantity !== null).length, total: rows.length },
+            )}
+          </span>
+        )}
+      </div>
       {editable && pickers.failed && (
         <Banner tone="danger" action={<Button variant="secondary" size="sm" onClick={pickers.retry}>{t('assets.count.retry')}</Button>}>
           {t('assets.sheet.pickers.error')}
@@ -67,6 +80,6 @@ export function CountLinesPanel({
           <LoadMore visible={query.hasNextPage} loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()} />
         </>
       )}
-    </FormSection>
+    </section>
   )
 }
