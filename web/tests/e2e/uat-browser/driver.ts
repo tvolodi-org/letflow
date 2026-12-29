@@ -38,6 +38,7 @@ import {
   type Verb,
 } from './format'
 import { uploadFileOf } from './uploads'
+import { chooseInPicker } from '../support/refPicker'
 
 const MASK = 'input[type="password"], input[autocomplete*="password"], [data-secret]'
 
@@ -415,7 +416,17 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       return
     case 'select':
       for (const [label, option] of Object.entries(arg as Record<string, string>)) {
-        await run(`option "${option}" in "${label}"`, () => field(page, label).selectOption({ label: option }, { timeout: wait }))
+        await run(`option "${option}" in "${label}"`, async () => {
+          const control = field(page, label)
+          // The shared search-and-choose picker of REQ-964 is a combobox, not a native list: the term
+          // is typed into the field and the option of the list is clicked (the one helper both robots
+          // of the product use, tests/e2e/support/refPicker.ts).
+          if ((await control.getAttribute('role')) === 'combobox') {
+            await chooseInPicker(control, option, wait)
+            return
+          }
+          await control.selectOption({ label: option }, { timeout: wait })
+        })
       }
       return
     case 'click': {

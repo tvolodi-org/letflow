@@ -8,6 +8,7 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
+import { chooseInPicker } from './refPicker'
 
 export const ENV = {
   admin: process.env.E2E_ADMIN_USER ?? '',
@@ -95,7 +96,7 @@ export async function openRoute(page: Page, path: string): Promise<void> {
  */
 export async function choose(select: Locator, text?: string): Promise<void> {
   await expect(select).toBeVisible()
-  if ((await select.getAttribute('role')) === 'combobox') return chooseInPicker(select, text)
+  if ((await select.getAttribute('role')) === 'combobox') return chooseInPicker(select, text ?? '')
   if (text) {
     // options load asynchronously (pickers read the first 200 records): wait for the one we want
     await expect(select.locator('option', { hasText: text }).first()).toBeAttached({ timeout: 20_000 })
@@ -106,29 +107,6 @@ export async function choose(select: Locator, text?: string): Promise<void> {
   await expect.poll(async () => select.locator('option').count(), { timeout: 20_000 }).toBeGreaterThan(1)
   const value = await select.locator('option:not([value=""])').first().getAttribute('value')
   await select.selectOption(value ?? '')
-}
-
-/**
- * Choose a record in the shared picker of REQ-964: the term is typed into the field and the option
- * of the list is clicked.
- *
- * The list of the picker stands in a portal at the end of the body, so the option is NOT inside the
- * field: it is found by the test id of the picker (`<picker>-option-<id>`), which the field carries
- * (`<picker>-input`). The list opens when the field takes the focus and closes when a record is
- * chosen: the closing list is the proof that the record was chosen.
- */
-async function chooseInPicker(input: Locator, text?: string): Promise<void> {
-  const page = input.page()
-  const testId = await input.getAttribute('data-testid')
-  const picker = (testId ?? 'ref-picker').replace(/-input$/, '')
-  await input.click()
-  if (text !== undefined) await input.fill(text)
-  const options = page.locator(`[data-testid^="${picker}-option-"]`)
-  const wanted = text === undefined ? options.first() : options.filter({ hasText: text }).first()
-  await expect(wanted).toBeVisible({ timeout: 20_000 })
-  await wanted.click()
-  // The list closes when the record is chosen: the pick landed.
-  await expect(page.locator(`[data-testid="${picker}-pop"]`)).toHaveCount(0, { timeout: 10_000 })
 }
 
 export function shotPath(name: string): string {
