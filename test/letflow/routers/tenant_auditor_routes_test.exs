@@ -118,6 +118,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
     {Letflow.Routers.AdminServices, "/admin/services", :post, "/", :route},
     {Letflow.Routers.Entities, "/entities", :post, "/records/:entity_type", :route},
     {Letflow.Routers.PublicReadHandles, "/public-read-handles", :post, "/", :route},
+    {Letflow.Routers.PublicReadHandles, "/public-read-handles", :post, "/revoke", :route},
     {Letflow.Routers.Help, "/help", :post, "/resolved", :probe},
     {Letflow.Routers.PlatformMigrations, "/platform-migrations", :post, "/rollouts", :route},
     {Letflow.Routers.PlatformProblemReports, "/platform-problem-reports", :get, "/", :route},

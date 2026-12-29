@@ -147,7 +147,7 @@ defmodule Letflow.WebhooksDeliveryTest do
             {200, ~s({"ok":true})}
           else
             Process.put(:req183_ac2_attempt_seen, true)
-            {500, "internal error"}
+            {500, "internal error SECRET-BODY-5450"}
           end
         end)
 
@@ -171,7 +171,8 @@ defmodule Letflow.WebhooksDeliveryTest do
       assert first_attempt.status == :FAILED
       assert first_attempt.http_status_code == 500
       assert is_binary(first_attempt.last_error)
-      assert first_attempt.last_error =~ "500"
+      # T-5450: the target's response body is not kept in the delivery record.
+      assert first_attempt.last_error == "HTTP 500"
 
       assert second_attempt.status == :SUCCESS
 
@@ -205,7 +206,8 @@ defmodule Letflow.WebhooksDeliveryTest do
       assert first_attempt.status == :FAILED
       assert is_nil(first_attempt.http_status_code)
       assert is_binary(first_attempt.last_error)
-      assert first_attempt.last_error != ""
+      # T-5450: the class of the failure only, no inspected transport term.
+      assert first_attempt.last_error == "transport error: connection failed"
 
       assert Enum.all?(rows, &(&1.status == :FAILED))
       assert Enum.all?(rows, &is_nil(&1.http_status_code))

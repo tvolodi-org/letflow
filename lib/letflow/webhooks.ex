@@ -97,6 +97,7 @@ defmodule Letflow.Webhooks do
   alias Letflow.Secrets
   alias Letflow.TenantProvisioning
   alias Letflow.Webhooks.Delivery
+  alias Letflow.Webhooks.PinnedTarget
   alias Letflow.Webhooks.Subscription
   alias Letflow.Webhooks.UrlValidator
 
@@ -529,28 +530,41 @@ defmodule Letflow.Webhooks do
     if Application.get_env(:letflow, :webhook_ssrf_validation_enabled, true) do
       dispatch_http(target_url, json_body, signature, &UrlValidator.default_resolver/1)
     else
-      do_dispatch_http(target_url, json_body, signature)
+      do_dispatch_http({target_url, nil}, json_body, signature)
     end
   end
 
-  # Test-injectable variant for DNS-rebinding tests (AC4 per design §6.2).
+  # Test-injectable variant for DNS-rebinding tests (AC4 per design §6.2). The name is resolved
+  # ONCE: the validator judges that answer and the request connects to an address of it, so a
+  # second, different answer of the DNS (rebinding) is never used.
   defp dispatch_http(target_url, json_body, signature, dns_resolver) do
-    case UrlValidator.validate(target_url, dns_resolver) do
+    host = URI.parse(target_url).host || ""
+    answer = dns_resolver.(String.to_charlist(host))
+
+    case UrlValidator.validate(target_url, fn _host -> answer end) do
       {:error, :target_url_not_allowed} ->
         {:FAILED, nil, "target_url not allowed (SSRF protection)"}
 
       :ok ->
-        do_dispatch_http(target_url, json_body, signature)
+        do_dispatch_http({target_url, first_address(answer)}, json_body, signature)
     end
   end
 
-  defp do_dispatch_http(target_url, json_body, signature) do
-    headers = [
-      {~c"content-type", ~c"application/json"},
-      {String.to_charlist(@signature_header), String.to_charlist(signature)}
-    ]
+  defp first_address({:ok, [{_family, address, _opts} | _]}), do: address
+  defp first_address(_no_answer), do: nil
 
-    request = {String.to_charlist(target_url), headers, ~c"application/json", json_body}
+  # A delivery record holds the status code only: the response body and the text of a transport
+  # error can carry the target's data or internal addresses.
+  defp do_dispatch_http({target_url, address}, json_body, signature) do
+    {url, host_headers, tls_options} = PinnedTarget.build(target_url, address)
+
+    headers =
+      [
+        {~c"content-type", ~c"application/json"},
+        {String.to_charlist(@signature_header), String.to_charlist(signature)}
+      ] ++ host_headers
+
+    request = {url, headers, ~c"application/json", json_body}
 
     # `autoredirect: false` is NOT the :httpc default: without it :httpc
     # follows up to five redirects, so a validated target could answer 302
@@ -559,21 +573,25 @@ defmodule Letflow.Webhooks do
     case :httpc.request(
            :post,
            request,
-           [{:timeout, @http_timeout_ms}, {:autoredirect, false}],
-           []
+           [{:timeout, @http_timeout_ms}, {:autoredirect, false}] ++ tls_options,
+           body_format: :binary
          ) do
       {:ok, {{_http_version, status_code, _reason_phrase}, _resp_headers, _resp_body}}
       when status_code >= 200 and status_code < 300 ->
         {:SUCCESS, status_code, nil}
 
-      {:ok, {{_http_version, status_code, _reason_phrase}, _resp_headers, resp_body}} ->
-        body_snippet = resp_body |> to_string() |> String.slice(0, 500)
-        {:FAILED, status_code, "HTTP #{status_code}: #{body_snippet}"}
+      {:ok, {{_http_version, status_code, _reason_phrase}, _resp_headers, _resp_body}} ->
+        {:FAILED, status_code, "HTTP #{status_code}"}
 
       {:error, reason} ->
-        {:FAILED, nil, "transport error: #{inspect(reason)}"}
+        {:FAILED, nil, "transport error: #{error_class(reason)}"}
     end
   end
+
+  # The kind of a transport failure and nothing of its content.
+  defp error_class(:timeout), do: "timeout"
+  defp error_class({:failed_connect, _details}), do: "connection failed"
+  defp error_class(_other), do: "request failed"
 
   # design §4.2 -- private so a test can assert the delay computation
   # directly without sleeping through it.

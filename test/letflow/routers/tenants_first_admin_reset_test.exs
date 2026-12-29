@@ -187,6 +187,68 @@ defmodule Letflow.Routers.TenantsFirstAdminResetTest do
     assert Stub.posts(stub) == []
   end
 
+  test "FR9 T-5450: a tenant admin who edits the address does not get the password", ctx do
+    prefix = ctx.target.schema_name
+
+    user =
+      Repo.insert!(
+        %Letflow.Identity.User{
+          username: "first-admin",
+          display_name: "First admin",
+          email: @email,
+          status: :active
+        },
+        prefix: prefix
+      )
+
+    Repo.update_all(
+      Letflow.Identity.PendingAdminGrant,
+      [
+        set: [
+          consumed_at: DateTime.utc_now(),
+          consumed_by_user_id: user.id,
+          email_key: nil
+        ]
+      ],
+      prefix: prefix
+    )
+
+    for address <- ["attacker@mail.example", "second@mail.example"] do
+      {:ok, _} =
+        Letflow.Identity.update_user_profile(user.id, %{"email" => address},
+          prefix: prefix,
+          tenant_id: ctx.target.tenant_id,
+          actor_id: Ecto.UUID.generate()
+        )
+    end
+
+    stub = Stub.start!([{200, %{"password" => @password}}])
+    configure!(stub)
+    allow!(ctx.platform)
+
+    conn = call(ctx.target.tenant.slug, ctx.auth)
+    assert conn.status == 200
+    assert %{"admin_email" => @email} = json(conn)
+    assert [%{to: @email}] = mails()
+  end
+
+  test "FR10 T-5450: the request is audited before the provisioner is asked", ctx do
+    stub = Stub.start!([{500, %{}}])
+    configure!(stub)
+
+    assert call(ctx.target.tenant.slug, ctx.auth).status == 503
+
+    assert [%{resource_id: id}] =
+             Repo.all(
+               from(e in Letflow.Audit.Entry,
+                 where: e.action == "platform.tenant_first_admin.reset_requested"
+               ),
+               prefix: ctx.platform.schema_name
+             )
+
+    assert id == ctx.target.tenant_id
+  end
+
   test "FR7 the password is in no log line and no audit entry", ctx do
     stub = Stub.start!([{200, %{"password" => @password}}, {200, %{"password" => @password}}])
     configure!(stub)

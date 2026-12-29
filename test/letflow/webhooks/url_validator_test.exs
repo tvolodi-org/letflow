@@ -322,4 +322,29 @@ defmodule Letflow.Webhooks.UrlValidatorTest do
                end)
     end
   end
+
+  describe "T-5450: further ranges that reach the host or the cloud network" do
+    test "0.0.0.0/8, ::, 100.64.0.0/10 and NAT64 are refused" do
+      for host <- [
+            "0.0.0.0",
+            "0.1.2.3",
+            "[::]",
+            "100.64.0.1",
+            "100.127.255.254",
+            "[64:ff9b::a9fe:a9fe]",
+            "[64:ff9b:1::7f00:1]",
+            "[::ffff:100.64.0.1]"
+          ] do
+        assert {:error, :target_url_not_allowed} =
+                 Letflow.Webhooks.UrlValidator.validate("https://#{host}/hook"),
+               "accepted #{host}"
+      end
+    end
+
+    test "the neighbours of 100.64.0.0/10 stay allowed" do
+      for host <- ["100.63.255.255", "100.128.0.1"] do
+        assert :ok = Letflow.Webhooks.UrlValidator.validate("https://#{host}/hook")
+      end
+    end
+  end
 end

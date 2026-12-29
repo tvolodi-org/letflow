@@ -680,6 +680,49 @@ defmodule Letflow.Routers.Req077PromotionPipelineTest do
 
       assert resp_body["assertions_failed"] == 0
     end
+
+    test "T-5450: the caller's assertions are ignored; a review with nothing to rehearse is refused" do
+      source = provisioned_tenant("req077-t5450-src")
+      target = provisioned_tenant("req077-t5450-tgt")
+      process_key = unique_process_key()
+      insert_active_definition!(source.schema_name, %{name: process_key})
+
+      %{"review_id" => review_id, "plan_digest" => digest} =
+        submit!(target, source.tenant_id, target.tenant_id, process_key)
+
+      review = Repo.get!(PromotionReview, review_id, prefix: target.schema_name)
+      plan = Jason.decode!(review.serialised_plan)
+      emptied = Jason.encode!(Map.put(plan, "entries", []))
+
+      review
+      |> Ecto.Changeset.change(serialised_plan: emptied)
+      |> Repo.update!()
+
+      # The attacker's request: assertions of their own that would all pass.
+      resp =
+        build_conn(:post, "/#{review_id}/run-assertions", target,
+          body: run_assertions_request_body(digest)
+        )
+        |> promotions()
+
+      assert resp.status == 422
+      assert Repo.all(PromotionAssertionRun, prefix: target.schema_name) == []
+
+      Repo.update_all(PromotionReview, [set: [serialised_plan: review.serialised_plan]],
+        prefix: target.schema_name
+      )
+
+      resp =
+        build_conn(:post, "/#{review_id}/run-assertions", target,
+          body: run_assertions_request_body(digest)
+        )
+        |> promotions()
+
+      assert resp.status == 200
+      # One assertion per entry of the STORED plan, not the one the caller sent.
+      assert Jason.decode!(resp.resp_body)["assertions_passed"] == length(plan["entries"])
+      assert length(plan["entries"]) > 1
+    end
   end
 
   # ────────────────────────────────────────────────────────────────────────────
