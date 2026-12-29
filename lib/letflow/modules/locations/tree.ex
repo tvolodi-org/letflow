@@ -38,6 +38,8 @@ defmodule Letflow.Modules.Locations.Tree do
   @types ["location_node"]
   @allowed ~w(code name node_kind parent_id segment address location_type customer_location external_ref_system external_ref_id)
   @optional ~w(parent_id segment address location_type customer_location external_ref_system external_ref_id)
+  # One pair (decision 0057 D1), checked in this order.
+  @ref_pair ~w(external_ref_system external_ref_id)
 
   @doc """
   Creates a `location_node` in tenant schema `prefix` and returns the live record map of
@@ -48,6 +50,11 @@ defmodule Letflow.Modules.Locations.Tree do
   `external_ref_id` are optional (a nil value is dropped). Any other key is
   `{:error, {:field_not_allowed, key}}`. The node is created active.
 
+  `external_ref_system` and `external_ref_id` are one pair, both set or both absent (GH #3810 /
+  REQ-734): a field is set when it holds a non-blank text and absent when the key is missing or nil.
+  Another value is `{:error, {:field_invalid, key}}` (the system is checked first); with exactly one
+  set the refusal names the absent field.
+
   `opts` (a map, a missing key raises `ArgumentError`): `:actor_id` (uuid), `:idempotency_key`
   (text), and optional `:address_pattern`: absent or nil = the address is free (stored as given or
   not stored); `:segments` = the address is the segments of the ancestors from the top down plus
@@ -55,7 +62,8 @@ defmodule Letflow.Modules.Locations.Tree do
 
   Refusals, in this order: `:parent_not_found` (not a uuid, unknown, retired, another type or
   another tenant: one answer), `:parent_inactive`, `{:field_not_allowed, key}`,
-  `{:field_invalid, field}`, then the record errors of `Records.create_record/3` (a duplicate code or
+  `{:field_invalid, field}` (required texts, `segment`, `customer_location`, then the external
+  reference pair, then the address pattern), then the record errors of `Records.create_record/3` (a duplicate code or
   address is `{:record_payload_invalid, violations}`). Nothing is written on a refusal. A replay with
   the same idempotency key returns the original record (the parent checks are not repeated).
   """
@@ -103,6 +111,7 @@ defmodule Letflow.Modules.Locations.Tree do
            :ok <- check_required(attrs),
            :ok <- check_segment(attrs),
            :ok <- check_boolean(attrs),
+           :ok <- check_ref_pair(attrs),
            {:ok, fv} <- build_values(prefix, attrs, parent_id, pattern),
            {:ok, record_id} <- write(prefix, fv, actor_id, idem),
            {:ok, node} <- ReadApi.lookup(prefix, record_id, @types),
@@ -171,6 +180,18 @@ defmodule Letflow.Modules.Locations.Tree do
     case Map.get(attrs, "customer_location") do
       v when is_nil(v) or is_boolean(v) -> :ok
       _ -> {:error, {:field_invalid, "customer_location"}}
+    end
+  end
+
+  defp check_ref_pair(doc) do
+    values = Enum.map(@ref_pair, &{&1, Map.get(doc, &1)})
+    bad = Enum.find(values, fn {_, v} -> not (is_nil(v) or non_blank?(v)) end)
+    absent = for {key, nil} <- values, do: key
+
+    case {bad, absent} do
+      {{key, _}, _} -> {:error, {:field_invalid, key}}
+      {nil, [missing]} -> {:error, {:field_invalid, missing}}
+      _ -> :ok
     end
   end
 
@@ -273,7 +294,12 @@ defmodule Letflow.Modules.Locations.Tree do
   `external_ref_id` of a node. Any other key (`parent_id`, `active`, `code`, ...) is
   `{:error, {:field_not_allowed, key}}`. A nil value removes an optional field; `name` and
   `node_kind` stay non-blank text and a `segment` has no dash (`{:field_invalid, field}`). No address
-  is rewritten, not the node's own and not a descendant's. A duplicate address or external reference
+  is rewritten, not the node's own and not a descendant's.
+
+  The pair rule of `create_node/3` (GH #3810 / REQ-734) runs on the merged document after the other
+  checks, and only when `attrs` names `external_ref_system` or `external_ref_id`: a row stored
+  with one half before the rule can still be renamed, moved and retired. Both nil clears the pair.
+  A duplicate address or external reference
   is the record error of `Records.update_record/3`. Stored keys the active definition no longer
   declares (the old `org_site_id`) are dropped from the rewritten document. `opts` as `move_node/4`.
   """
@@ -289,6 +315,7 @@ defmodule Letflow.Modules.Locations.Tree do
         with :ok <- check_required(merged),
              :ok <- check_segment(merged),
              :ok <- check_boolean(merged),
+             :ok <- check_updated_ref_pair(attrs, merged),
              do: {:ok, merged}
       end
     end
@@ -472,6 +499,10 @@ defmodule Letflow.Modules.Locations.Tree do
           {:error, _} -> false
         end
     end
+  end
+
+  defp check_updated_ref_pair(attrs, merged) do
+    if Enum.any?(@ref_pair, &Map.has_key?(attrs, &1)), do: check_ref_pair(merged), else: :ok
   end
 
   defp check_update_keys(attrs) do

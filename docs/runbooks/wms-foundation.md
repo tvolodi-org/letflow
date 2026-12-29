@@ -365,13 +365,16 @@ limit names the GH issue or the code that holds it; paths are cited without line
 4. **No `org_site_id`; the org link is its own type.** The field was removed from `location_node`
    (GH #3591). The link between the org tree and the location tree is the type
    `location_org_unit_link` of GH #3586, and the manifest now depends on `org`.
-5. **No both-or-neither rule for `external_ref`.** The unique constraint over
-   `external_ref_system` and `external_ref_id` only applies when both are set; a row with one of
-   the two is accepted (GH #3501, import key of decision 0057 D1).
+5. **`external_ref` is both or neither on write.** `create_node/3` and `update_node/4`
+   (`lib/letflow/modules/locations/tree.ex`, GH #3810) refuse `external_ref_system` without
+   `external_ref_id` and the reverse, and a blank or non-text value, as `field_invalid` naming the
+   field (import key of decision 0057 D1). The limit that remains: rows stored before this change
+   are not checked until an update names the pair, so such a row may still hold one of the two.
 6. **No capacity, size or compatibility fields.** Location size, load limit, storage mode,
    temperature band and item compatibility rules are not in the definition (GH #3501); they need
-   the exact-decimal quantity type (GH #2654) and the customer's values. There is no lookup by
-   `address` either: the read API is by record id only (`lib/letflow/modules/locations/locations.ex`).
+   the exact-decimal quantity type (GH #2654) and the customer's values. `lookup_by_address/2`
+   (`lib/letflow/modules/locations/locations.ex`) finds a node by its `address`; there is no route
+   for it.
 7. **The generic import refuses the managed type.** `POST /entities/records/location_node/import`
    answers 403 `entity_type_managed` because the type is managed
    (`lib/letflow/routers/entities/record_import.ex`), so test locations cannot be seeded that way
