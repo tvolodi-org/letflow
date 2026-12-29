@@ -28,7 +28,7 @@ function Counting({ order, canRecord }: { order: AssetCountOrder; canRecord: boo
     : ([...entries.rows].reverse().find((e) => e.scan_outcome === 'location_set' && e.entered_by === userId)?.location_id ?? null)
   const uncounted = refusedClose ? (lines.rows.find((l) => l.counted_quantity === null)?.line_no ?? null) : null
   return (
-    <>
+    <div className="lf-countwork">
       {canRecord && <CountScanPanel orderId={order.id} knownPlaceId={knownPlace} onLine={setScanned} />}
       <CountLinesPanel orderId={order.id} lines={lines} editable={canRecord} scannedLine={scanned} uncountedLine={uncounted} />
       {canRecord && <CountFoundItemForm order={order} />}
@@ -43,7 +43,7 @@ function Counting({ order, canRecord }: { order: AssetCountOrder; canRecord: boo
           onRefused={(err) => setRefusedClose(reasonOf(err) === 'lines_not_counted')}
         />
       )}
-    </>
+    </div>
   )
 }
 
@@ -63,20 +63,27 @@ export function AssetCountWork({ order }: { order: AssetCountOrder }) {
   const canRecord = can(ASSETS_COUNT_RECORD)
   if (order.status === 'ordered') {
     return canRecord ? (
-      <CountStateAction
-        kind="open"
-        call={() => assetCountsApi.open(order.id)}
-        extraBody={order.freeze_locations ? intl.formatMessage({ id: 'assets.sheet.confirm.open.freeze' }) : undefined}
-      />
+      <div className="lf-countwork">
+        <CountStateAction
+          kind="open"
+          call={() => assetCountsApi.open(order.id)}
+          extraBody={order.freeze_locations ? intl.formatMessage({ id: 'assets.sheet.confirm.open.freeze' }) : undefined}
+        />
+      </div>
     ) : null
   }
   if (order.status === 'counting') return <Counting order={order} canRecord={canRecord} />
   // From the closed sheet on the sheet can be printed; a cancelled count keeps what was counted.
   const opened = order.status === 'counted' || (order.status === 'cancelled' && !!order.cut_off_at)
+  if (!opened && !order.sheet_document_id) return null
   return (
-    <>
-      {order.sheet_document_id && <CountSheetPrintMenu orderId={order.id} />}
+    <div className="lf-countwork">
+      {order.sheet_document_id && (
+        <div>
+          <CountSheetPrintMenu orderId={order.id} />
+        </div>
+      )}
       {opened && <Closed order={order} canRecord={canRecord} />}
-    </>
+    </div>
   )
 }
