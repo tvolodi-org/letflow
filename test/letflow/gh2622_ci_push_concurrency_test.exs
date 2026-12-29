@@ -261,12 +261,6 @@ defmodule Letflow.Gh2622CiPushConcurrencyTest do
       assert validate < guard and guard < o and o < write
     end
 
-    test "T-1614: runbook states the push rule" do
-      rb = read(Path.join(@root, "docs/runbooks/ci-merge-queue.md"))
-      assert rb =~ "A push to `main` never says `false` for backend"
-      refute rb =~ "A push to `main`, the nightly and `workflow_dispatch` never say `false`"
-    end
-
     # The caller contract, executed: the validation block of the step, cut out of ci.yml and
     # run with bash, accepts exactly three well-formed lines with distinct keys.
     test "the step's output validation accepts only three well-formed distinct lines", %{

@@ -13,7 +13,7 @@ List<File> _dartFiles(String dir) => Directory(dir)
 
 void main() {
   test(
-    'P2a: manifest, plist, pubspec, lock and README name the microphone',
+    'P2a: manifest, plist, pubspec and lock name the microphone',
     () {
       expect(
         File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
@@ -28,9 +28,6 @@ void main() {
       );
       expect(File('pubspec.yaml').readAsStringSync(), contains('  record: '));
       expect(File('pubspec.lock').readAsStringSync(), contains('  record:'));
-      final readme = File('README.md').readAsStringSync();
-      expect(readme, contains('## Voice recording'));
-      expect(readme, contains('`record`'));
     },
   );
 

@@ -331,7 +331,11 @@ defmodule Letflow.Release.IdempotencySquatsTest do
       assert doc =~ "Letflow.Release.IdempotencySquats.remediate("
       assert doc =~ "mix letflow.audit_idempotency_squats"
       assert doc =~ "mix letflow.remediate_idempotency_squat"
-      assert doc =~ "rpc"
+
+      Code.ensure_loaded!(Letflow.Release.IdempotencySquats)
+      exported = Letflow.Release.IdempotencySquats.__info__(:functions)
+      assert Keyword.has_key?(exported, :audit)
+      assert Keyword.has_key?(exported, :remediate)
     end
   end
 end
