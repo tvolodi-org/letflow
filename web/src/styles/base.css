@@ -703,8 +703,17 @@ samp {
 .lf-toolbar { align-items: start; }
 /* A control without a label (a raw input, a button, a row of checkboxes) keeps the place it had: at the
    bottom of the row. The labelled fields stand on one line at the top. */
-.lf-toolbar > :not(.lf-field):not(.lf-toolbar__search) { align-self: flex-end; }
+.lf-toolbar > :not(.lf-field):not(.lf-refpicker):not(.lf-toolbar__search) { align-self: flex-end; }
 .lf-toolbar > .lf-field { min-width: 10rem; }
+/* T-5424: the shared choice field (RefPicker) is a labelled field of the bar too, though its outer box is not
+   `.lf-field`. A line under it (load error, nothing found) stays in its column: it adds no width to the bar,
+   so it moves no neighbour. On a phone it takes a row of its own, as a `.lf-field` of the bar does. */
+.lf-toolbar > .lf-refpicker { min-width: 10rem; }
+.lf-toolbar > .lf-refpicker > :not(.lf-refpicker__row) { width: 0; min-width: 100%; }
+@media (max-width: 640px) {
+  .lf-toolbar > .lf-refpicker { width: 100%; }
+  .lf-toolbar > .lf-refpicker .lf-refpicker__anchor { flex: 1 1 auto; }
+}
 .lf-toolbar > input, .lf-toolbar > select { min-width: 10rem; }
 .lf-toolbar__search { flex: 1 1 16rem; }
 .lf-toolbar__search .lf-field { min-width: 10rem; }
@@ -721,8 +730,10 @@ samp {
    'optional' mark), so the labels of the row stand in a band of two lines (the label type is 13px/18px) and
    the text of a label sits at the bottom of the band, right above its own control. The error of a field
    stays under its control and moves nothing of the row. */
-.audit-filters .lf-toolbar > .lf-field { grid-template-rows: minmax(36px, auto) auto; }
-.audit-filters .lf-toolbar > .lf-field > .lf-label { align-self: end; }
+.audit-filters .lf-toolbar > .lf-field,
+.audit-filters .lf-toolbar > .lf-refpicker .lf-field { grid-template-rows: minmax(36px, auto) auto; }
+.audit-filters .lf-toolbar > .lf-field > .lf-label,
+.audit-filters .lf-toolbar > .lf-refpicker .lf-field > .lf-label { align-self: end; }
 
 /* T-5202: the row actions of the Services list. The shared sm Button is nowrap, so a long ru/kk label ("Опубликовать новую версию")
    is wider than a 390px card. In this cell only, the buttons may wrap their label, and at narrow width the actions stack. */
@@ -790,8 +801,8 @@ samp {
    system's own lf-ref__code. */
 .lf-ref--name .lf-ref__code { font: var(--type-mono-s); color: var(--ink-muted); }
 
-/* The picker: the field and the clear action stand in one row (the shape of the DictionaryPicker), and the
-   states of the list stand under the control. */
+/* The picker: the clear cross and the arrow of the list stand inside the box of the field, and the line of a
+   state stands under the control. */
 .lf-refpicker { display: grid; gap: var(--space-2); }
 .lf-refpicker__row { display: flex; align-items: flex-end; gap: var(--space-2); }
 .lf-refpicker__anchor { flex: 0 1 auto; min-width: 0; }
@@ -799,10 +810,19 @@ samp {
 .lf-refpicker--fill .lf-refpicker__anchor { flex: 1 1 auto; }
 .lf-refpicker .lf-control:has(input[data-unmatched='true']) { border-color: var(--warning); }
 .lf-refpicker input[data-unmatched='true'] { font-style: italic; }
+/* A long value is cut with an ellipsis (the whole text is the title of the field). */
+.lf-refpicker .lf-control input { text-overflow: ellipsis; }
+.lf-refpicker__end { display: flex; flex: none; align-items: center; }
+/* The slot of the microphone stands in the flow, after the cross or the arrow. */
+.lf-refpicker .lf-control:has(> .lf-trail) input { padding-right: var(--space-1); }
+/* The button keeps its square of --control-h: the slot reaches over the two borders of the box. */
+.lf-refpicker .lf-trail { position: static; flex: none; margin-block: -1px; }
+.lf-refpicker__end .lf-btn { min-height: 0; align-self: stretch; border: 0; background: transparent; }
+.lf-refpicker__arrow { display: flex; align-items: center; justify-content: center; align-self: stretch; width: var(--space-6); margin-inline-end: var(--space-1); color: var(--ink-muted); cursor: pointer; }
 
-/* The states of the list stand under the control: the words and the action of a state (the Retry of the
-   load error, the action that clears the search) are in the ordinary Tab order of the screen. */
-.lf-refpicker__state { display: grid; justify-items: start; gap: var(--space-2); color: var(--ink-muted); font: var(--type-body-s); }
+/* The one line of a state under the control, its action beside it (the Retry of the load error, the action
+   that clears the search), in the ordinary Tab order of the screen. */
+.lf-refpicker__state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); color: var(--ink-muted); font: var(--type-body-s); }
 .lf-refpicker__state--error { color: var(--danger); }
 
 /* The touch target of a row of the list (rule 21): the row token of the product (44 px), and 48 px on a phone
@@ -815,6 +835,12 @@ samp {
 .lf-refpicker__pop .lf-ref-pop__list { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
 .lf-refpicker__pop .lf-ref { min-width: 0; }
 .lf-refpicker__pop .lf-ref__title { flex: 0 1 auto; min-width: 0; }
+/* The list is where a long name is read in full. */
+.lf-refpicker__pop .lf-ref-opt .lf-ref__title { white-space: normal; overflow-wrap: anywhere; }
+/* The second line of a place or a unit: its parents. */
+.lf-refpicker__pop .lf-ref-opt { flex-direction: column; justify-content: center; align-items: stretch; gap: 0; }
+.lf-refpicker__pop .lf-ref-opt .lf-ref { flex: none; }
+.lf-refpicker__parents { font: var(--type-caption); color: var(--ink-muted); overflow-wrap: anywhere; }
 .lf-refpicker__pop .lf-ref__sep,
 .lf-refpicker__pop .lf-ref__code { flex-shrink: 0; }
 
