@@ -184,6 +184,12 @@ describe('T-5393 an order that is not a draft is fixed', () => {
     await openOrder(kind, state)
     expect(formControls().filter((el) => !el.disabled).map(nameOf)).toEqual([])
     expect(lineControls()).toEqual([])
+    // A disabled input must also be drawn locked: the box around it says so.
+    expect(
+      formControls()
+        .filter((el) => el.closest('.lf-control') && el.closest('.lf-control')?.getAttribute('aria-disabled') !== 'true')
+        .map(nameOf),
+    ).toEqual([])
     await expectLockedEmployees()
     const hint = screen.getByTestId('hr-order-fixed')
     expect(hint).toHaveTextContent('The fields of this order cannot be changed.')

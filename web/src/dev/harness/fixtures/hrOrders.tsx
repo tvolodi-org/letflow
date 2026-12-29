@@ -530,6 +530,15 @@ const APPROVED_LEAVE = {
   employees: ['c-1'],
   number: 'HR-2026-13-К',
 }
+const APPROVED_DISMISSAL = {
+  ...ORDER,
+  record_id: 'o-22',
+  kind: 'dismissal',
+  series: 'ls',
+  body: { type: 'agreement', last_working_day: '2026-12-31', compensation_days: '3', compensation_amount: '45000' },
+  employees: ['c-1'],
+  number: 'HR-2026-14-ЛС',
+}
 const lockedScreen = (name: string, order: { record_id: string }): HarnessScreen => ({
   name,
   routes: [
@@ -563,6 +572,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
   lockedScreen('hr-order-trip-approved', APPROVED_TRIP),
   lockedScreen('hr-order-transfer-approved', APPROVED_TRANSFER),
   lockedScreen('hr-order-leave-approved', APPROVED_LEAVE),
+  lockedScreen('hr-order-dismissal-approved', APPROVED_DISMISSAL),
   {
     name: 'hr-orders',
     routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
