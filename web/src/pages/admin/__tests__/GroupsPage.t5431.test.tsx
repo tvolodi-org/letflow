@@ -41,6 +41,10 @@ vi.mock('@tanstack/react-query', () => ({
         api.applied = term
         return ok({ items: EVERYONE.filter((u) => u.display_name.toLowerCase().includes(term)), next_cursor: null })
       }
+      case 'customRoles':
+        return { ...ok({ roles: [] }), isSuccess: true }
+      case 'roleGrants':
+        return { ...ok({ roles: {}, grantable: {} }), isSuccess: true }
       default:
         return ok(undefined)
     }
@@ -84,12 +88,19 @@ describe('T-5431 one filled button', () => {
     expect(screen.getByTestId('page-header-actions').querySelector('button')).toHaveClass('lf-btn--primary')
   })
 
+  it('the role cards add no second filled button to the page', () => {
+    renderWithAccess(React.createElement(GroupsPage))
+    const filled = Array.from(document.querySelectorAll('.lf-btn--primary'))
+    expect(filled.map((b) => b.textContent)).toEqual(['+ New Group'])
+  })
+
   it('while the create form is open, its Save is filled and "New group" is outlined', async () => {
     const u = userEvent.setup()
     renderWithAccess(React.createElement(GroupsPage))
     await u.click(screen.getByRole('button', { name: '+ New Group' }))
     expect(await screen.findByLabelText('Display name')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('lf-btn--primary')
+    const form = screen.getByRole('heading', { name: 'Create group' }).closest('section') as HTMLElement
+    expect(within(form).getByRole('button', { name: 'Save' })).toHaveClass('lf-btn--primary')
     expect(screen.getByRole('button', { name: '+ New Group' })).toHaveClass('lf-btn--secondary')
   })
 
