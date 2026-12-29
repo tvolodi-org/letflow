@@ -430,6 +430,12 @@ defmodule Letflow.Modules.Hr do
     end
   end
 
+  # T-5441: a type added by a later version must be restricted in an upgraded tenant too:
+  # `on_install/3` is not re-run on upgrade, `ensure_seeds/2` is (upgrade apply, boot, the
+  # ensure-seeds route). Insert-only: a restriction row is never removed and no grant is written.
+  @impl true
+  def ensure_seeds(prefix, _ctx), do: restrict_types(prefix)
+
   # T-4555: the Chief HR Officer list is gone, and so is the director's order-signers list with
   # it; the legacy keys of a tenant installed before this change are dropped here (the product has
   # no per-module upgrade hook, so the install is the step that cleans the row). The keys are never
