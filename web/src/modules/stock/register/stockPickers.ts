@@ -17,7 +17,7 @@ export { anyPickerTruncated }
  *  type and search by). The loader carries both; the families that have not been migrated yet read the
  *  joined label and build an option of their own, so the name of an option they built is empty. */
 export const refOptions = (options: readonly PickerOption[]): RefPickerOption[] =>
-  options.map((o) => ({ value: o.value, name: o.name ?? '', code: o.code }))
+  options.map((o) => ({ value: o.value, name: o.name ?? '', code: o.code, parents: o.parents }))
 
 export function usePickerOptions(type: MasterType, extra: EntityQueryFilterClause[] = [], enabled = true): PickerOption[] {
   return usePickerState(type, extra, enabled).options

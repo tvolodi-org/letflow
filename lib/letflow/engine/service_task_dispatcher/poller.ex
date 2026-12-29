@@ -52,9 +52,17 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
   quietly (one debug line, no error log, no crash, the other tenants are served), while a
   tenant that is still registered and active without its schema is a real defect and is
   logged as an error.
+
+  ## A tenant whose poll raises (T-5444)
+
+  Any other raise out of one tenant's poll is rescued per tenant: it is logged (schema and
+  exception module only), that tenant is skipped for this tick and the others are served.
+  This process is shared by every tenant; a crash loop in it trips the pollers breaker.
   """
 
   use GenServer
+
+  require Logger
 
   alias Letflow.Engine.ServiceTaskDispatcher
   alias Letflow.Engine.ServiceTaskDispatcher.StuckSweep
@@ -113,20 +121,37 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
   only, so the other tenants are still served.
 
   Returns one `{schema, outcome}` pair per tenant: `:served` (the poll ran),
-  `:gone` (the schema is gone and the tenant is purged) or `:schema_unavailable`
-  (the schema is missing for a registered, active tenant).
+  `:gone` (the schema is gone and the tenant is purged), `:schema_unavailable`
+  (the schema is missing for a registered, active tenant) or `:failed` (the poll
+  raised for another reason).
   """
-  @spec poll_schemas([String.t()]) :: [{String.t(), :served | :gone | :schema_unavailable}]
+  @spec poll_schemas([String.t()]) ::
+          [{String.t(), :served | :gone | :schema_unavailable | :failed}]
   def poll_schemas(schemas) when is_list(schemas) do
-    Enum.map(schemas, fn schema_name ->
-      case SchemaAccess.with_tenant_schema(schema_name, fn ->
-             ServiceTaskDispatcher.poll_and_dispatch(schema_name)
-           end) do
-        {:ok, _result} -> {schema_name, :served}
-        :gone -> {schema_name, :gone}
-        {:error, :schema_unavailable} -> {schema_name, :schema_unavailable}
-      end
-    end)
+    Enum.map(schemas, fn schema_name -> {schema_name, poll_schema(schema_name)} end)
+  end
+
+  defp poll_schema(schema_name) do
+    case SchemaAccess.with_tenant_schema(schema_name, fn ->
+           ServiceTaskDispatcher.poll_and_dispatch(schema_name)
+         end) do
+      {:ok, _result} -> :served
+      :gone -> :gone
+      {:error, :schema_unavailable} -> :schema_unavailable
+    end
+  rescue
+    exception -> report_failed_tenant(schema_name, exception.__struct__)
+  catch
+    kind, _value -> report_failed_tenant(schema_name, kind)
+  end
+
+  defp report_failed_tenant(schema_name, raised) do
+    Logger.error(
+      "service_task poll failed for a tenant: tenant_schema=#{schema_name} " <>
+        "exception=#{inspect(raised)}"
+    )
+
+    :failed
   end
 
   @doc false
