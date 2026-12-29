@@ -34,6 +34,19 @@ describe('the harness screens of the picker', () => {
     )
   })
 
+  it.each([
+    ['ref-picker-closed', 'Closed warehouse'],
+    ['ref-picker-tree', 'Central warehouse / Zone B'],
+    ['ref-picker-nothing', 'Nothing found'],
+    ['ref-picker-nothing-to-choose', 'There is nothing to choose yet.'],
+  ])('the screen %s draws its state', async (name, words) => {
+    renderHarness(name)
+    expect(Object.keys(HARNESS_SCREENS)).toContain(name)
+    if (name === 'ref-picker-closed') {
+      expect(await screen.findByDisplayValue('Closed warehouse – RACK-00')).toBeInTheDocument()
+    } else expect(await screen.findByText(words)).toBeInTheDocument()
+  })
+
   it('the screen of the states shows the chosen value, the code-first display and the empty states', async () => {
     renderHarness('ref-picker-states')
     const inputs = await screen.findAllByTestId('ref-picker-input')
