@@ -108,3 +108,36 @@ describe('PortalMenu placement (T-5434)', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('RowMenu stays on the screen (T-5434, after the one look, point 1)', () => {
+  // a phone of 390 x 844; the trigger's top and the menu's content height are the case
+  function open(triggerTop: number, height: number) {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const menu = this.getAttribute('role') === 'menu'
+      return { left: 340, right: 384, top: triggerTop, bottom: triggerTop + 44, width: menu ? 360 : 44, height: 44, x: 340, y: triggerTop, toJSON: () => ({}) }
+    })
+    const content = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(height)
+    const { innerWidth, innerHeight } = window
+    Object.assign(window, { innerWidth: 390, innerHeight: 844 })
+    render(<RowMenu row="Row 1" items={items(() => {})} />)
+    fireEvent.click(trigger())
+    const popup = screen.getByTestId('portal-menu')
+    const placed = { left: popup.style.left, top: popup.style.top, maxHeight: screen.getByRole('menu').style.maxHeight }
+    Object.assign(window, { innerWidth, innerHeight })
+    rect.mockRestore()
+    content.mockRestore()
+    return placed
+  }
+
+  it('opens under the trigger when there is room, 8 px from the right edge', () => {
+    expect(open(100, 200)).toEqual({ left: '22px', top: '150px', maxHeight: '686px' })
+  })
+
+  it('opens upwards when there is no room below', () => {
+    expect(open(760, 200)).toEqual({ left: '22px', top: '554px', maxHeight: '746px' })
+  })
+
+  it('a menu taller than both sides takes the larger one and stays 8 px from the top', () => {
+    expect(open(600, 900)).toEqual({ left: '22px', top: '8px', maxHeight: '586px' })
+  })
+})

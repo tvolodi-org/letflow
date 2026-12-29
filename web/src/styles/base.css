@@ -861,7 +861,8 @@ samp {
 .lf-picker-row { flex-wrap: nowrap; align-items: flex-end; }
 .lf-picker-row > .lf-field { flex: 1 1 auto; min-width: 0; }
 
-/* T-5434: the shared row menu (RowMenu). 44 px trigger and items; a dangerous item is red. */
-.lf-btn.lf-btn.lf-rowmenu__trigger { min-width: 44px; min-height: 44px; }
+/* T-5434: the shared row menu (RowMenu). The trigger is as high as the button beside it, 44 px on a phone; items are
+   44 px; a dangerous item is red. */
+@media (max-width: 640px) { .lf-btn.lf-btn.lf-rowmenu__trigger { --h: 44px; min-width: 44px; } }
 .lf-lang__item.lf-rowmenu__item { min-height: 44px; }
 .lf-lang__item.lf-rowmenu__item--danger { color: var(--danger); }
