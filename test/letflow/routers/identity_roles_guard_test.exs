@@ -176,7 +176,9 @@ defmodule Letflow.Routers.IdentityRolesGuardTest do
       unknown = post_role(ctx.a, ["PROCESS_DESIGNER"], body("NO_SUCH", "platform_role", group))
 
       assert unknown.status == 403
-      assert Jason.decode!(unknown.resp_body)["detail"] == Jason.decode!(known.resp_body)["detail"]
+
+      assert Jason.decode!(unknown.resp_body)["detail"] ==
+               Jason.decode!(known.resp_body)["detail"]
     end
 
     test "CONTROL: TENANT_ADMIN binds the custom role (200, platform_role row)", ctx do
