@@ -9,7 +9,14 @@
  *  The search of the picker takes the NAME or the CODE of a record (rule 17 of the design system). A
  *  term that names the whole option ("code - title") matches nothing there, so the list is asked
  *  again without a term and the option is looked for by its text (the dashes of a display read the
- *  same: ' - ' and ' – '). */
+ *  same: ' - ' and ' – ').
+ *
+ *  The field is FILLED, not clicked. A click is hit-tested at the point it aims at, and the trailing
+ *  control of the field (the microphone of the voice) stands at the right end of the box: in the
+ *  narrow From side of a two-sided document (the field is about 145 px wide there) the microphone
+ *  covered the middle of the input, so the click never reached the field (CI run 52460968011,
+ *  P4 Transfer). Filling focuses the field -- the picker opens on the focus -- and puts the term in
+ *  it, which is what a user does. */
 import { expect, type Locator } from '@playwright/test'
 
 /** The text as the robots compare it: the dashes of a display read the same, the case does not. */
@@ -26,7 +33,6 @@ export async function chooseInPicker(control: Locator, term: string, timeout = 2
   const testId = await control.getAttribute('data-testid')
   const picker = (testId ?? 'ref-picker').replace(/-input$/, '')
   const options = page.locator(`[data-testid^="${picker}-option-"]`)
-  await control.click({ timeout })
   await control.fill(term, { timeout })
   let index = -1
   const find = async (): Promise<number> => {
