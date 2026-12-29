@@ -3,7 +3,8 @@
  *  SP-1 the search happens in the field itself (the name and the code, whichever is shown first);
  *  SP-2 the display follows the kind (the department is the code first, the place the name first);
  *  SP-3 the value that is chosen is the id of the record and the field shows its display;
- *  SP-4 the empty list of a picker says what is missing (the state of REQ-959). */
+ *  SP-4 the empty list of a picker says what is missing (the state of REQ-959);
+ *  SP-5 the keyboard of the department picker (ArrowDown, Enter, Escape). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -22,7 +23,7 @@ const NEW = `${LIST}/new`
 /** The masters with a code: the display of a reference needs one. */
 const DATA = {
   ...MASTERS,
-  org_unit: [rec('u1', { name: 'Main store', code: 'MS' })],
+  org_unit: [rec('u1', { name: 'Main store', code: 'MS' }), rec('u2', { name: 'Annex', code: 'AN' })],
   location_node: [rec('l1', { name: 'Shelf A', code: 'RACK-01' })],
   org_employee: [rec('e1', { full_name: 'Aigul B.', code: 'E-1' })],
 }
@@ -89,5 +90,29 @@ describe('REQ-965 the pickers of the stock family', () => {
     renderStock(NEW, withPost)
     const state = await screen.findByTestId('stock-picker-location-empty')
     expect(state).toHaveTextContent('There is no active place to choose.')
+  })
+
+  it('SP-5 the keyboard of the department picker: ArrowDown opens the list and moves the row, Enter picks, Escape closes the list first', async () => {
+    renderStock(NEW, withPost)
+    await waitFor(() => expect(picker('Department')).toBeInTheDocument())
+    const dep = picker('Department')
+    fireEvent.focus(dep)
+    await screen.findByTestId('stock-picker-org-unit-option-u1')
+    // Escape closes the list first: the typed term stays in the field.
+    fireEvent.change(dep, { target: { value: 'annex' } })
+    fireEvent.keyDown(dep, { key: 'Escape' })
+    expect(screen.queryByTestId('stock-picker-org-unit-pop')).toBeNull()
+    expect(dep.value).toBe('annex')
+    // The next Escape clears the field: the chosen record comes back with its display.
+    fireEvent.keyDown(dep, { key: 'Escape' })
+    expect(dep.value).toContain('Main store')
+    // ArrowDown opens the list again and moves the active row.
+    fireEvent.keyDown(dep, { key: 'ArrowDown' })
+    expect(screen.getByTestId('stock-picker-org-unit-option-u1')).toHaveClass('is-active')
+    fireEvent.keyDown(dep, { key: 'ArrowDown' })
+    expect(screen.getByTestId('stock-picker-org-unit-option-u2')).toHaveClass('is-active')
+    // Enter picks the active row: the field shows the display of its own kind (CODE - Title).
+    fireEvent.keyDown(dep, { key: 'Enter' })
+    await waitFor(() => expect(picker('Department').value).toBe('AN – Annex'), { timeout: 5000 })
   })
 })

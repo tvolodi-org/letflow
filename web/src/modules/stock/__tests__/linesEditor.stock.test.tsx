@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
-/** T-1448 S1-S5: the lines editor on the stock documents (adapter of LFLinesEditor). */
+/** T-1448 S1-S5: the lines editor on the stock documents (adapter of LFLinesEditor).
+ *  IP1-IP3 (T-3809, moved here from the deleted SearchSelect.test.tsx of REQ-965): the default place of an item
+ *  and the scan that proposes it. They are cases of the LINES EDITOR, not of the component that left the
+ *  product, so they belong to the file that proves the editor. */
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import {DOCS, LIST, addFirstLine, fakeDocument, fakeMasters, pickItem, pickOption, queryBodies, renderStock, stockDoc, withPost } from './stockTestKit'
-import { incrementQuantity, scanLines } from '../documents/LinesEditor'
-import { buildCatalog } from '../documents/linesCatalog'
+import { incrementQuantity, itemPlace, scanLines } from '../documents/LinesEditor'
+import { buildCatalog, toLeItem } from '../documents/linesCatalog'
+import { emptyLine } from '../documents/documentsModel'
 
 expect.extend(jestDomMatchers)
 
@@ -143,6 +147,38 @@ describe('S4 catalog and lots', () => {
     expect(again).toMatchObject({ status: 'inc', index: 0, qty: '3.5' })
     expect(scanLines('X', [], c.resolve).status).toBe('unknown')
     expect(incrementQuantity('')).toBe('1')
+  })
+})
+
+/** T-3809: the item carries a default place; the editor proposes it on a line that has none. */
+describe('the default place of an item', () => {
+  const locs = [{ value: 'L1' }]
+  it('IP1 reads default_location_id from the item picker fields', () => {
+    expect(toLeItem({ value: 'i1', label: 'x', fields: { code: 'A', name: 'a', default_location_id: 'L1' } }).defaultLocationId).toBe('L1')
+  })
+  it('IP2 proposes it on an empty place only, for an active place of a kind with a place column', () => {
+    const item = { defaultLocationId: 'L1' }
+    // An empty place of a kind that has a place column: the default place is proposed.
+    expect(itemPlace(item, '', true, locs)).toEqual({ locationId: 'L1' })
+    // A place the user chose is never replaced.
+    expect(itemPlace(item, 'L9', true, locs)).toEqual({})
+    // A kind without a place column proposes nothing.
+    expect(itemPlace(item, '', false, locs)).toEqual({})
+    // A default place that is not an active place of the tenant proposes nothing.
+    expect(itemPlace(item, '', true, [])).toEqual({})
+    // An item without a default place proposes nothing.
+    expect(itemPlace(null, '', true, locs)).toEqual({})
+  })
+})
+
+/** T-3809: the scan of a code proposes the default place of the item it found. */
+describe('the scan applies the default place', () => {
+  const resolve = (c: string) => (c === 'B' ? { id: 'i1', unitId: 'm1', defaultLocationId: 'L1' } : null)
+  const place = (it: { defaultLocationId?: string }) => itemPlace(it, '', true, [{ value: 'L1' }])
+  it('IP3 a new scanned line gets the place; an incremented line keeps its own', () => {
+    expect(scanLines('B', [], resolve, place).lines[0]!.locationId).toBe('L1')
+    const kept = { ...emptyLine(), itemId: 'i1', quantity: '2', locationId: 'L9' }
+    expect(scanLines('B', [kept], resolve, place).lines[0]!.locationId).toBe('L9')
   })
 })
 
