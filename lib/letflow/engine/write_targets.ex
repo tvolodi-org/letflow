@@ -45,6 +45,7 @@ defmodule Letflow.Engine.WriteTargets do
   alias Letflow.Definitions.ModuleCalls
   alias Letflow.Definitions.NotifyCalls
   alias Letflow.Definitions.PlatformCalls
+  alias Letflow.Engine.RequiredOutputs
   alias Letflow.Engine.SubProcess
 
   @doc """
@@ -205,6 +206,57 @@ defmodule Letflow.Engine.WriteTargets do
   end
 
   def refused_keys(_graph, _node_id, _output_variables, _prefix), do: []
+
+  @doc """
+  T-5445 (audit T-5436 finding 10): the keys of a completion that would CHANGE a variable
+  the instance already holds and that this step was never declared to decide, sorted.
+
+  A step may set: any new name; a name it declares (`completer_inputs`, a property of its
+  `form_schema` or of the task's own form, a `required_outputs` name, `decision` on an
+  `approval_route` step); and a name whose current value is the one this same step wrote
+  itself the last time (`own_previous`: a rework loop). Every other existing name is refused,
+  whatever the submitted value, so the answer does not tell a guess from a miss. A
+  `module_task` step is completed by module code only and is not judged here.
+  """
+  @spec overwritten_keys(Graph.t() | term(), String.t(), map(), map(), keyword()) :: [String.t()]
+  def overwritten_keys(%Graph{nodes: nodes}, node_id, current, submitted, opts)
+      when is_list(nodes) and is_map(current) and is_map(submitted) do
+    case Enum.find(nodes, &(&1.id == node_id)) do
+      %Node{attributes: %{"module_task" => true}} ->
+        []
+
+      node ->
+        declared = declared_outputs(node, Keyword.get(opts, :form_schema))
+        own_previous = Keyword.get(opts, :own_previous, %{})
+
+        submitted
+        |> Map.keys()
+        |> Enum.filter(fn key ->
+          Map.has_key?(current, key) and key not in declared and
+            not (Map.has_key?(own_previous, key) and
+                   Map.fetch!(own_previous, key) === Map.fetch!(current, key))
+        end)
+        |> Enum.sort()
+    end
+  end
+
+  def overwritten_keys(_graph, _node_id, _current, _submitted, _opts), do: []
+
+  defp declared_outputs(node, task_form_schema) do
+    approval =
+      case node do
+        %Node{attributes: %{"approval_route" => route}} when not is_nil(route) -> ["decision"]
+        _other -> []
+      end
+
+    form =
+      case task_form_schema do
+        %{"properties" => props} when is_map(props) -> Map.keys(props)
+        _other -> []
+      end
+
+    completer_inputs(node) ++ RequiredOutputs.required_outputs(node) ++ approval ++ form
+  end
 
   defp node_read_keys(%Node{attributes: %{"module_writes" => writes}}) when is_list(writes) do
     for %{"args" => args} <- writes,

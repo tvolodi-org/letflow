@@ -3468,6 +3468,7 @@ defmodule Letflow.Engine do
            | :entity_writes_not_planned
 
   @typep refusal_context :: %{
+           optional(:overwrite_check) => {Task.t(), map()},
            required: [String.t()],
            allowed: [String.t()],
            graph: Graph.t(),
@@ -4174,17 +4175,19 @@ defmodule Letflow.Engine do
           # T-3302: the variables a start-form task DERIVES from the person's values (the
           # registration's `notify_admin` and `provision_realm`) are the server's, not the
           # person's: a submitted value of either name is overwritten here, before the merge.
-          output_variables =
-            corrected_output_variables
-            |> Map.merge(
-              StartFormAuthority.derive_variables(
-                graph,
-                task.node_id,
-                corrected_output_variables,
-                prefix
-              )
+          server_variables =
+            graph
+            |> StartFormAuthority.derive_variables(
+              task.node_id,
+              corrected_output_variables,
+              prefix
             )
             |> Map.merge(ApprovalStage.outcome_variables(graph, task, prefix))
+
+          output_variables = Map.merge(corrected_output_variables, server_variables)
+
+          # T-5445: what the PERSON submitted, without the names the server writes itself.
+          submitted = Map.drop(corrected_output_variables, Map.keys(server_variables))
 
           projection
           |> merge_output_variables(
@@ -4196,6 +4199,7 @@ defmodule Letflow.Engine do
             repo,
             prefix,
             refusal_context(graph, task)
+            |> Map.put(:overwrite_check, {task, submitted})
           )
           |> prepend_form_expression_events(form_events)
       end
@@ -9496,7 +9500,7 @@ defmodule Letflow.Engine do
          output_labels,
          repo,
          prefix,
-         %{required: required, allowed: allowed, graph: graph, node_id: node_id}
+         %{required: required, allowed: allowed, graph: graph, node_id: node_id} = context
        ) do
     # GH #2587 (decision 0054 D1a, design D-A1.3): a reserved key in the CORRECTED
     # output is a caller error, refused as a retryable 422 before the schema read and
@@ -9508,7 +9512,8 @@ defmodule Letflow.Engine do
     case Enum.sort(
            Enum.uniq(
              VariableMerge.reserved_keys(output_variables) ++
-               WriteTargets.refused_keys(graph, node_id, output_variables, prefix)
+               WriteTargets.refused_keys(graph, node_id, output_variables, prefix) ++
+               overwritten_output_keys(context, current_variables, repo, prefix)
            )
          ) do
       [] ->
@@ -9528,6 +9533,32 @@ defmodule Letflow.Engine do
       reserved ->
         {:error, {:completion_refused, {:output_refused, [], reserved}}}
     end
+  end
+
+  # T-5445: `Letflow.Engine.WriteTargets.overwritten_keys/5` with the facts it needs from the
+  # database: the last completion of this same step in this instance (a rework loop).
+  defp overwritten_output_keys(
+         %{graph: graph, node_id: node_id, overwrite_check: {task, submitted}},
+         current_variables,
+         repo,
+         prefix
+       ) do
+    previous =
+      Task
+      |> where(
+        [t],
+        t.instance_id == ^task.instance_id and t.node_id == ^node_id and t.id != ^task.id and
+          t.status == :completed
+      )
+      |> order_by([t], desc: t.completed_at)
+      |> limit(1)
+      |> select([t], t.output_variables)
+      |> repo.one(prefix: prefix)
+
+    WriteTargets.overwritten_keys(graph, node_id, current_variables, submitted,
+      form_schema: task.form_schema,
+      own_previous: previous || %{}
+    )
   end
 
   defp merge_unreserved_output_variables(
