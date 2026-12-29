@@ -180,7 +180,8 @@ defmodule Letflow.Modules.Hr.TypeRestrictionsUpgradeTest do
     assert_refused(ctx)
   end
 
-  test "U-2 ensure-seeds (the repair of a current tenant, also run on boot) restricts them", ctx do
+  test "U-2 ensure-seeds (the repair of a current tenant, also run on boot) restricts them",
+       ctx do
     install_hr_with_salary!(ctx)
     lose_restrictions!(ctx)
 
@@ -221,7 +222,10 @@ defmodule Letflow.Modules.Hr.TypeRestrictionsUpgradeTest do
     migrate(ctx.schema)
 
     assert Repo.all(
-             from(r in "entity_type_restrictions", where: like(r.entity_type, "hr\\_%"), select: 1),
+             from(r in "entity_type_restrictions",
+               where: like(r.entity_type, "hr\\_%"),
+               select: 1
+             ),
              prefix: ctx.schema
            ) == []
   end
