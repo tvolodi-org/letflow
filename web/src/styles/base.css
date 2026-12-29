@@ -168,9 +168,14 @@ samp {
    equally and the placeholder of the picker was cut in half (the GUI review of the slice). The opening grid is the
    only one with these columns (the received-on column is its mark), so the other documents keep their widths.
    The wide grid keeps its natural width and scrolls sideways inside its frame (the rule of the wide line set above),
-   and a long header (a ru or kk label) wraps instead of being cut. */
-.lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) { min-width: 82rem; }
+   and a long header (a ru or kk label) wraps instead of being cut.
+   The line-number column is the one header that cannot wrap: its word is one word in every language
+   ("Line", "Строка", "Жол"), and the ru word is cut in half by the 3rem of the shared rule (the GUI review of
+   the slice). It takes the room its longest word needs (the 5rem of the column: the word and the padding of
+   the cell), and the grid grows with it. */
+.lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) { min-width: 84rem; }
 .lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th { white-space: normal; }
+.lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-idx { width: 5rem; }
 .lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-item { width: 17rem; }
 .lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-lot { width: 7rem; }
 .lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-location { width: 9rem; }
