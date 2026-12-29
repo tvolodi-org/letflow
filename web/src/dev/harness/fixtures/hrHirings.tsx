@@ -270,11 +270,10 @@ const candidateRoute: FixtureRoute = {
 const page = (children: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <RequirePermission permission="HrAccess">{children}</RequirePermission>
-        </main>
-      </div>
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )

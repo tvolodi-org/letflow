@@ -5,7 +5,6 @@ import type { ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { P, RequirePermission } from '@/auth/access'
-import { ToastContainer } from '@/components/ui/Toast'
 import type { AccessState } from '@/auth/access/types'
 import OfficialFormTemplatesPage, {
   type OfficialFormTemplatesPageProps,
@@ -293,14 +292,9 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
     render: ({ lang }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={spec.denied ? ACCESS_DENIED : ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
-              <RequirePermission permission={P.OfficialFormTemplatesManage}>
-                <OfficialFormTemplatesPage locale={lang} {...spec.props} />
-              </RequirePermission>
-            </main>
-            <ToastContainer />
-          </div>
+          <RequirePermission permission={P.OfficialFormTemplatesManage}>
+            <OfficialFormTemplatesPage locale={lang} {...spec.props} />
+          </RequirePermission>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

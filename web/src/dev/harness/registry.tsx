@@ -229,6 +229,7 @@ const verifyCertificate: HarnessScreen = {
             },
     },
   ],
+  frame: 'none',
   render: () => <VerifyCertificatePage />,
 }
 
@@ -343,9 +344,9 @@ function codesScreen(name: string, initial?: CodesInitial): HarnessScreen {
     render: ({ lang }) => (
       <AuthContext.Provider value={harnessAuth}>
         <AccessStateProvider state={withWrite}>
-          <main className="lf-content">
+          <>
             <CodesPage locale={lang} initial={initial} />
-          </main>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -371,9 +372,9 @@ function CatalogItemsLotsHarness({ lang, open }: { lang: HarnessLang; open?: 'cr
       <AccessStateProvider
         state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CatalogLotsWrite'] } }}
       >
-        <main className="lf-content">
+        <>
           <LotsPage locale={lang} />
-        </main>
+        </>
         <ToastContainer />
       </AccessStateProvider>
     </AuthContext.Provider>
@@ -541,7 +542,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...registerTenantDesignerScreens,
     ...canvasPropertyPanelScreens,
     ...registerTenantPageScreens,
-    ...signupScreens,
+    ...signupScreens.map((s): HarnessScreen => ({ ...s, frame: 'none' })),
     ...editTenantPageScreens,
     ...subProcessPickerScreens,
     ...definitionListFilterScreens,

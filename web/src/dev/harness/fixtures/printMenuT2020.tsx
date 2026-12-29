@@ -17,8 +17,8 @@ const NEED = { inv18: 'counts.form.needDifferences' }
 
 const panels = (initialOpen: boolean): ReactElement => (
   <StockIntlProvider>
-    <div className="lf-main">
-      <main className="lf-content lf-content--fluid">
+    <>
+      
         <PageHeader eyebrow="Stock" title="Count order CNT-0007" lede="One Print menu per document." />
         <div className="lf-form__actions">
           <section className="lf-card" style={{ overflow: 'hidden', flex: '0 1 22rem' }}>
@@ -30,8 +30,7 @@ const panels = (initialOpen: boolean): ReactElement => (
             <div className="lf-card__body">Neighbour panel (count sheet)</div>
           </section>
         </div>
-      </main>
-    </div>
+    </>
   </StockIntlProvider>
 )
 

@@ -57,9 +57,9 @@ function BannerBar() {
           />
         }
       />
-      <main className="lf-content">
+      <>
         <TestEnvironmentBanner />
-      </main>
+      </>
     </div>
   )
 }
@@ -70,11 +70,10 @@ export const stockR7Screens: HarnessScreen[] = [
     routes,
     render: () => (
       <AuthContext.Provider value={AUTH}>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <MovementsPage />
-          </main>
-        </div>
+        </>
       </AuthContext.Provider>
     ),
   },

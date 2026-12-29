@@ -81,10 +81,9 @@ function Screen({ preset }: { preset: Preset }) {
   const [page, setPage] = useState(preset.location ? 'locations' : 'items')
   const permissions = ['StockRead', 'LocationsWrite', 'CodesRead', ...(preset.readonly ? [] : ['CodesWrite'])]
   return <AuthContext.Provider value={AUTH}><AccessStateProvider state={{ status: 'ready', info: { permissions, roles: [], platform_tenant: false } }}><LayoutPrefsProvider>
-    <div className="lf-main"><main className="lf-content lf-content--fluid">
+    <>
       {preset.roundtrip && <div className="lf-btn-row">{['items', 'locations', 'codes'].map((name) => <Button key={name} data-testid={`roundtrip-${name}`} variant="secondary" size="sm" onClick={() => setPage(name)}>{name}</Button>)}</div>}
-      {page === 'items' ? <ItemsPage initialItemId={preset.item ?? recordCodesItemId} initialCodesDialog={preset.dialog} /> : page === 'locations' ? <LocationTreePage initialSelectedId="n-a" initialTab={preset.tab ?? 'codes'} initialCodesDialog={preset.dialog} /> : <CodesPage />}
-    </main></div>
+      {page === 'items' ? <ItemsPage initialItemId={preset.item ?? recordCodesItemId} initialCodesDialog={preset.dialog} /> : page === 'locations' ? <LocationTreePage initialSelectedId="n-a" initialTab={preset.tab ?? 'codes'} initialCodesDialog={preset.dialog} /> : <CodesPage />}</>
   </LayoutPrefsProvider></AccessStateProvider></AuthContext.Provider>
 }
 const screen = (name: string, preset: Preset = {}, special?: 'error'): HarnessScreen => ({ name,

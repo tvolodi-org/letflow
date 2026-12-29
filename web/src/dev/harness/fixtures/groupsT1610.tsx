@@ -75,11 +75,10 @@ function Driver({ steps }: { steps: Array<(root: HTMLElement) => boolean> }): Re
     <div ref={ref}>
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <GroupsPage />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     </div>
