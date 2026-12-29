@@ -348,6 +348,30 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
     assert payload["output_variables"]["x"] == "a@example.org"
   end
 
+  test "names a module's own completion writes (server_outputs) are not judged" do
+    schema = tenant!()
+    definition = active!(schema, key("t5445-server"), chain([human("a"), human("b")]))
+    instance = start!(schema, definition, %{"operator" => "Aigerim"})
+
+    attrs = %{
+      output_variables: %{"operator" => "Aigerim"},
+      actor_id: Ecto.UUID.generate(),
+      idempotency_key: key("done")
+    }
+
+    task_id = pending!(schema, instance).id
+
+    assert {:error, {:output_refused, %{rejected_keys: ["operator"]}}} =
+             Engine.complete_task(task_id, attrs, prefix: schema)
+
+    assert {:ok, _} =
+             Engine.complete_task(
+               task_id,
+               Map.merge(attrs, %{server_outputs: ["operator"], idempotency_key: key("done")}),
+               prefix: schema
+             )
+  end
+
   test "a sub-process completer cannot name the recipient of the parent's later notification" do
     schema = tenant!()
     child_name = key("t5445-child")

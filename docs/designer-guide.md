@@ -176,6 +176,12 @@ every language. `<step>`, `<arrow>` and `<other>` below stand for the id of the 
 | Edge '`<arrow>`' (condition text error) | The condition has a syntax error; the message says where. |
 | Extension point '...' names node '`<step>`' which is not in the definition graph | A hook points to a step that does not exist. |
 
+**Request time limit.** A definition accepts `timeout_ms` up to 300000, but one outbound request never waits longer than the server's `max_timeout_ms` (60000 ms by default).
+
+**Who may change a variable.** A person's task may change a variable only if the step declares it (`completer_inputs`, a field of its form, `required_outputs`, or `decision` on an approval step). A variable that nothing reads may also be changed by a later step. Declare a variable that a later condition reads on the step that collects it, unless that condition comes directly after the step.
+
+**Sub-process results.** A sub-process node without `interface` does not return a variable that a later step of the parent sends, writes or passes to a function. To return it, name it in `interface.outputs`.
+
 Messages about platform steps, notification templates and sub-process interfaces appear in the same list. A
 platform step in a company tenant is refused; see section 11.
 
