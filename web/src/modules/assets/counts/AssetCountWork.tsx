@@ -1,8 +1,82 @@
-/** AssetCountWork — T-1933 / REQ-822 (K7a). The slot below the facts of an order where K7b (count sheet) and K7c (result,
- *  signing, print) add their panels. It renders nothing in K7a. */
-import type { AssetCountOrder } from './assetCounts.api'
+/** AssetCountWork — REQ-822. The panels below the facts of an order, only what fits its state. K7b: the count sheet
+ *  (open; scan, lines, found item, entry log, close; print and paper signatures). K7c adds the result. A person without
+ *  `AssetsCountRecord` sees the panels without the actions; the server decides who is the chair. */
+import { useState } from 'react'
+import { useIntl } from 'react-intl'
+import { useAccess } from '@/auth/access/useAccess'
+import { ASSETS_COUNT_RECORD } from '../assetsPermissions'
+import { assetCountsApi, type AssetCountOrder } from './assetCounts.api'
+import { reasonOf } from './assetCountsModel'
+import { CountEntryLog } from './CountEntryLog'
+import { CountFoundItemForm } from './CountFoundItemForm'
+import { CountLinesPanel } from './CountLinesPanel'
+import { CountScanPanel } from './CountScanPanel'
+import { CountSheetPrintMenu } from './CountSheetPrintMenu'
+import { CountSheetSignPanel } from './CountSheetSignPanel'
+import { CountStateAction } from './CountStateAction'
+import { useCountEntries, useCountLines } from './useCountSheet'
+
+function Counting({ order, canRecord }: { order: AssetCountOrder; canRecord: boolean }) {
+  const { userId } = useAccess()
+  const lines = useCountLines(order.id)
+  const entries = useCountEntries(order.id)
+  const [scanned, setScanned] = useState<number | null>(null)
+  const [refusedClose, setRefusedClose] = useState(false)
+  // The caller's last place scan of the log; known only once the whole log is loaded.
+  const knownPlace = entries.query.hasNextPage
+    ? null
+    : ([...entries.rows].reverse().find((e) => e.scan_outcome === 'location_set' && e.entered_by === userId)?.location_id ?? null)
+  const uncounted = refusedClose ? (lines.rows.find((l) => l.counted_quantity === null)?.line_no ?? null) : null
+  return (
+    <>
+      {canRecord && <CountScanPanel orderId={order.id} knownPlaceId={knownPlace} onLine={setScanned} />}
+      <CountLinesPanel orderId={order.id} lines={lines} editable={canRecord} scannedLine={scanned} uncountedLine={uncounted} />
+      {canRecord && <CountFoundItemForm order={order} />}
+      <CountEntryLog entries={entries} />
+      {canRecord && (
+        <CountStateAction
+          kind="close"
+          call={() => {
+            setRefusedClose(false)
+            return assetCountsApi.close(order.id)
+          }}
+          onRefused={(err) => setRefusedClose(reasonOf(err) === 'lines_not_counted')}
+        />
+      )}
+    </>
+  )
+}
+
+function Closed({ order, canRecord }: { order: AssetCountOrder; canRecord: boolean }) {
+  const lines = useCountLines(order.id)
+  return (
+    <>
+      <CountLinesPanel orderId={order.id} lines={lines} editable={false} />
+      {order.status === 'counted' && canRecord && <CountSheetSignPanel order={order} lines={lines} />}
+    </>
+  )
+}
 
 export function AssetCountWork({ order }: { order: AssetCountOrder }) {
-  void order
-  return null
+  const intl = useIntl()
+  const { can } = useAccess()
+  const canRecord = can(ASSETS_COUNT_RECORD)
+  if (order.status === 'ordered') {
+    return canRecord ? (
+      <CountStateAction
+        kind="open"
+        call={() => assetCountsApi.open(order.id)}
+        extraBody={order.freeze_locations ? intl.formatMessage({ id: 'assets.sheet.confirm.open.freeze' }) : undefined}
+      />
+    ) : null
+  }
+  if (order.status === 'counting') return <Counting order={order} canRecord={canRecord} />
+  // From the closed sheet on the sheet can be printed; a cancelled count keeps what was counted.
+  const opened = order.status === 'counted' || (order.status === 'cancelled' && !!order.cut_off_at)
+  return (
+    <>
+      {order.sheet_document_id && <CountSheetPrintMenu orderId={order.id} />}
+      {opened && <Closed order={order} canRecord={canRecord} />}
+    </>
+  )
 }
