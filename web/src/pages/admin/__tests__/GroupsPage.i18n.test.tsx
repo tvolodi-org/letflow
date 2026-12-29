@@ -140,7 +140,7 @@ function expectNoEnglish() {
   }
   // The two accessible names of the dialogs are attributes, not text.
   expect(screen.queryByRole('dialog', { name: 'Manage group members' })).toBeNull()
-  expect(screen.queryByRole('dialog', { name: 'Delete group' })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: 'Delete group?' })).toBeNull()
 }
 
 /** Renders the screen in the language. */
@@ -185,7 +185,7 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     expectNoEnglish()
 
     // the screen itself
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(GLOSSARY['admin.groups'].ru)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(GLOSSARY['admin.groups'].ru)
     expect(screen.getByRole('columnheader', { name: m.nameHeader })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: m.displayNameHeader })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: m.descriptionHeader })).toBeInTheDocument()
@@ -217,7 +217,7 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
 
     // the delete dialog
     await closeMembersDialog(user, GLOSSARY['action.close'].ru, m.manageMembersLabel)
-    await openDeleteDialog(user, m.deleteGroup)
+    await openDeleteDialog(user, m.deleteGroupTitle)
     expect(screen.getByText(m.deleteGroupTitle)).toBeInTheDocument()
     expect(screen.getByText(m.deleteGroupText.replace('{name}', 'Plain'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: m.deleteGroup })).toBeInTheDocument()
@@ -231,7 +231,7 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     // the defect of the audit: the screen was English on a kk screen.
     expectNoEnglish()
 
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(GLOSSARY['admin.groups'].kk)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(GLOSSARY['admin.groups'].kk)
     expect(screen.getByRole('columnheader', { name: m.nameHeader })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: m.displayNameHeader })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: m.descriptionHeader })).toBeInTheDocument()
@@ -254,7 +254,7 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     expectNoEnglish()
 
     await closeMembersDialog(user, GLOSSARY['action.close'].kk, m.manageMembersLabel)
-    await openDeleteDialog(user, m.deleteGroup)
+    await openDeleteDialog(user, m.deleteGroupTitle)
     expect(screen.getByText(m.deleteGroupTitle)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: m.deleteGroup })).toBeInTheDocument()
     expectNoEnglish()
@@ -263,7 +263,7 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
   it('en: unchanged text', async () => {
     const user = await renderGroups('en')
 
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Groups')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Groups')
     expect(screen.getByRole('columnheader', { name: 'Name' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Display name' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Description' })).toBeInTheDocument()
@@ -286,7 +286,7 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
 
     await closeMembersDialog(user, 'Close', 'Manage group members')
-    await openDeleteDialog(user, 'Delete group')
+    await openDeleteDialog(user, 'Delete group?')
     expect(screen.getByText('Delete group?')).toBeInTheDocument()
     expect(screen.getByText('Delete Plain only if it is empty. This action cannot be undone.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete group' })).toBeInTheDocument()

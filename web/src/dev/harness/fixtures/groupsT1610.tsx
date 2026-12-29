@@ -1,7 +1,9 @@
 /** Harness fixtures of the Groups page (T-1610). `groups` = table with the Roles column; `groups-members` = the
  *  members dialog with search results; `groups-bulk` = three users ticked and added, one of them refused;
  *  `groups-lastadmin` = Remove on the only administrator. `empty` = no groups, `error` = 500.
- *  T-5107: `groups-create` = the create form open; `groups-delete` = the delete confirmation of a group. */
+ *  T-5107: `groups-create` = the create form open; `groups-delete` = the delete confirmation of a group.
+ *  T-5431: `groups-picked` = a person ticked, then a search that does not find them; `groups-none` = no groups;
+ *  `groups-loaderror` = the list answers 500. */
 import { useEffect, useRef, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { TENANT_ADMIN_ROLE } from '@/auth/access'
@@ -47,6 +49,9 @@ const base = (members: unknown[]): FixtureRoute[] => [
   { match: get('/identity/groups'), reply: (s) => ({ status: 200, body: { items: s === 'empty' ? [] : GROUPS, total: 2 } }) },
   { match: get('/identity/roles'), reply: () => ({ status: 200, body: { items: ROLES } }) },
   { match: get('/identity/users'), reply: () => ({ status: 200, body: page(FOUND) }) },
+  { match: get('/tenant/custom-roles'), reply: () => ({ status: 200, body: { roles: [] } }) },
+  { match: get('/tenant/custom-roles/grantable'), reply: () => ({ status: 200, body: { grantable: [] } }) },
+  { match: get('/tenant/role-grants'), reply: () => ({ status: 200, body: { roles: {}, grantable: { dispatcher: [] } } }) },
   { match: (p, m) => m === 'GET' && p.includes('/identity/groups/') && p.endsWith('/members'), reply: () => ({ status: 200, body: page(members) }) },
 ]
 
@@ -104,8 +109,7 @@ const dialogReady = () => document.querySelector('[role=dialog] input[type=check
 // T-5107: opens the create form of the screen (the primary button of the page header, whatever
 // the language of the shot is).
 const openCreate = () => (root: HTMLElement) => {
-  const header = root.querySelector('h2')?.parentElement
-  const b = header?.querySelector<HTMLButtonElement>('span button')
+  const b = root.querySelector<HTMLButtonElement>('[data-testid="page-header-actions"] button')
   b?.click()
   return Boolean(b)
 }
@@ -119,7 +123,36 @@ const deleteDialogReady = () => document.querySelector('[role=dialog] h3') != nu
 
 const members = base
 
+// Types into the search box of the dialog the way a person does (React reads the native value setter).
+const typeSearch = (term: string) => () => {
+  const box = document.querySelector<HTMLInputElement>('[role=dialog] input[type=search]')
+  if (!box) return false
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(box, term)
+  box.dispatchEvent(new Event('input', { bubbles: true }))
+  return true
+}
+// The first answer lists everyone; every later one (the search) finds Anar alone.
+const searchingUsers = (): FixtureRoute => {
+  let calls = 0
+  return { match: get('/identity/users'), reply: () => ({ status: 200, body: page(calls++ === 0 ? FOUND : [FOUND[1]]) }) }
+}
+
 export const groupsT1610Screens: HarnessScreen[] = [
+  {
+    name: 'groups-picked',
+    routes: [searchingUsers(), ...members([user(7, 'Dmitry Petrov')])],
+    render: () => <Driver steps={[openDialog(1), tick('Anna'), typeSearch('anar'), () => !document.body.textContent?.includes('Anton')]} />,
+  },
+  {
+    name: 'groups-none',
+    routes: [{ match: get('/identity/groups'), reply: () => ({ status: 200, body: { items: [], total: 0 } }) }, ...members([])],
+    render: () => <Driver steps={[]} />,
+  },
+  {
+    name: 'groups-loaderror',
+    routes: [{ match: get('/identity/groups'), reply: () => ({ status: 500, body: { title: 'Error', status: 500 } }) }, ...members([])],
+    render: () => <Driver steps={[]} />,
+  },
   {
     name: 'groups',
     routes: members([]),
