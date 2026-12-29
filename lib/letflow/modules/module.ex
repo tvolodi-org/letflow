@@ -250,8 +250,18 @@ defmodule Letflow.Modules.Module do
   `document` are offered in the field picker under those groups, `older` names still fill an
   uploaded template but are not listed (one name per fact). A name may also be a data name of the
   form's layout; `employee` then only moves it into the Employee group.
+
+  A form printed from a shipped Word template (T-5358) has no layout, so the module also gives
+  `:fields` (the names that print an empty line when unset) and `:signatures`
+  (`%{"key" => .., "parts" => [..]}`, the names `sig.<key>.<part>`).
   """
-  @type print_names :: %{employee: [String.t()], document: [String.t()], older: [String.t()]}
+  @type print_names :: %{
+          required(:employee) => [String.t()],
+          required(:document) => [String.t()],
+          required(:older) => [String.t()],
+          optional(:fields) => [String.t()],
+          optional(:signatures) => [map()]
+        }
 
   @doc "The template names this module supplies for `form`; `nil` for a form it does not print."
   @callback print_names(form :: String.t()) :: print_names() | nil

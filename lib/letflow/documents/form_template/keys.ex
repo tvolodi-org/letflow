@@ -11,6 +11,8 @@ defmodule Letflow.Documents.FormTemplate.Keys do
   """
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.FormTemplate.Facts
+  alias Letflow.Documents.ShippedTemplate
+  alias Letflow.Modules.Catalog
 
   # The languages a name can be asked in by suffix (`name.kk`, `name.ru`).
   @suffixes ["kk", "ru"]
@@ -29,6 +31,26 @@ defmodule Letflow.Documents.FormTemplate.Keys do
             logo: "tenant.logo"
 
   def for_form(form) do
+    if ShippedTemplate.form?(form), do: {:ok, shipped_keys(form)}, else: layout_keys(form)
+  end
+
+  # A shipped Word template (T-5358) has no layout: its names are the ones its module's print
+  # builder says it supplies (`:fields` print an empty line when unset, `:signatures` are
+  # `sig.<key>.<part>`). It has no `legal.*` name: its wording is the file's own.
+  defp shipped_keys(form) do
+    names = Catalog.print_names(form)
+    signatures = Map.get(names, :signatures, [])
+
+    data =
+      Map.get(names, :fields, []) ++
+        for %{"key" => key, "parts" => parts} <- signatures,
+            part <- parts,
+            do: "sig.#{key}." <> part
+
+    struct!(%__MODULE__{data: data, signatures: signatures}, Facts.for_form(form, data))
+  end
+
+  defp layout_keys(form) do
     with {:ok, layout} <- FormPrint.layout(form) do
       {keys, _seen} =
         Enum.reduce(layout["blocks"], {%__MODULE__{}, %{}}, fn b, {before, seen} ->
@@ -67,6 +89,12 @@ defmodule Letflow.Documents.FormTemplate.Keys do
   """
   @spec languages(String.t(), keyword(), map()) :: {:ok, [String.t()]} | :error
   def languages(form, opts, data) do
+    if ShippedTemplate.form?(form),
+      do: {:ok, ShippedTemplate.languages()},
+      else: layout_languages(form, opts, data)
+  end
+
+  defp layout_languages(form, opts, data) do
     catalog = Keyword.get(opts, :catalog, FormPrint.catalog())
 
     case FormPrint.layout(form) do
