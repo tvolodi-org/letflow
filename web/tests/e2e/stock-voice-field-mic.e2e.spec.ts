@@ -1,5 +1,5 @@
 /** REQ-946 part 1 (GUI audit F19): the microphone of a picker sits inside the box of its own field. Measures the button
- *  box (>= 44 x 44 at 390 wide, >= 40 x 40 at 1280), that it does not meet the chevron, and the height of the form.
+ *  box (>= 44 x 44 at 390 wide, >= 40 x 40 at 1280), that it does not meet the arrow of the picker, and the height of the form.
  *  Runs against the dev-only screen harness (no login, no backend). Not a CI gate; run by hand:
  *    cd web && LF_CHROMIUM=<chromium path> npx playwright test tests/e2e/stock-voice-field-mic.e2e.spec.ts --config=playwright.config.ts */
 import { expect, test, type Locator } from '@playwright/test'
@@ -21,7 +21,7 @@ for (const { width, height, min } of [{ width: 390, height: 844, min: 44 }, { wi
     const btn = page.getByTestId('field-mic-location-btn')
     await btn.waitFor()
     const b = await box(btn)
-    const chev = await box(page.getByTestId('field-mic-location-btn').locator('xpath=ancestor::div[contains(@class,"lf-control")][1]').locator('.lf-control__chev'))
+    const chev = await box(page.getByTestId('field-mic-location-btn').locator('xpath=ancestor::div[contains(@class,"lf-control")][1]').locator('.lf-refpicker__arrow'))
     const form = await box(page.getByTestId('document-form'))
     console.log(`mic ${width}: button ${b.width}x${b.height}, chevron ${chev.width}x${chev.height}, form height ${form.height}`)
     expect(b.width).toBeGreaterThanOrEqual(min)

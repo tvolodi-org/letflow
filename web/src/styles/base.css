@@ -804,7 +804,8 @@ samp {
 .lf-refpicker__end { display: flex; flex: none; align-items: center; }
 /* The slot of the microphone stands in the flow, after the cross or the arrow. */
 .lf-refpicker .lf-control:has(> .lf-trail) input { padding-right: var(--space-1); }
-.lf-refpicker .lf-trail { position: static; flex: none; height: auto; align-self: stretch; }
+/* The button keeps its square of --control-h: the slot reaches over the two borders of the box. */
+.lf-refpicker .lf-trail { position: static; flex: none; margin-block: -1px; }
 .lf-refpicker__end .lf-btn { min-height: 0; align-self: stretch; border: 0; background: transparent; }
 .lf-refpicker__arrow { display: flex; align-items: center; justify-content: center; align-self: stretch; width: var(--space-6); margin-inline-end: var(--space-1); color: var(--ink-muted); cursor: pointer; }
 
