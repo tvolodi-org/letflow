@@ -938,13 +938,16 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
           | :retry_scheduled
 
   @doc """
-  Mirrors `Letflow.Scheduler.fire_timer/2`'s one-`Repo.transaction/1`-per-
-  claimed-row shape exactly (design §5.6). Never calls
+  One attempt of one row (design §5.6, amended by T-5445): a first transaction
+  claims the row with a lease, the request is sent with no transaction open, and
+  a second transaction records the outcome, only if the row is still the one
+  claimed (otherwise `{:ok, :already_final}`). A row whose lease is still running
+  is also `{:ok, :already_final}`. Never calls
   `Letflow.Engine.set_instance_error/2` or `ExecutionError.append_multi/3`
   anywhere in this function or its helpers (INV-STD-2).
 
-  BLOCKER fix (SECURITY-REVIEWER, queue task 415): the `Repo.transaction/1`
-  call is wrapped in an outer `try/rescue`, mirroring
+  BLOCKER fix (SECURITY-REVIEWER, queue task 415): the whole attempt
+  is wrapped in an outer `try/rescue`, mirroring
   `Letflow.Scheduler.attempt_fire/2`'s own boundary
   (`lib/letflow/scheduler.ex:415-421`) exactly. `Repo.transaction/1` does
   NOT swallow a raise — only `Repo.rollback/1`'s cooperative throw becomes
