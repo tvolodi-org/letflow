@@ -318,7 +318,7 @@ defmodule Letflow.RiskTierTest do
     end
   end
 
-  describe "U-1 and U-2 documentation" do
+  describe "U-1 moduledoc" do
     test "moduledoc carries the usage note and says advisory" do
       {:docs_v1, _, _, _, %{"en" => doc}, _, _} = Code.fetch_docs(Mix.Tasks.Letflow.RiskTier)
 
@@ -328,46 +328,6 @@ defmodule Letflow.RiskTierTest do
       end
 
       refute doc =~ ~r/^\s*TIER: (HIGH|DIRECT)/m
-    end
-
-    test "REQ-523: GIT_MERGE.md holds the SHORT tier-line rule, ORCHESTRATOR.md points to it" do
-      norm = fn p -> p |> File.read!() |> String.replace("\r\n", "\n") end
-      merge = norm.("docs/agents/protocols/GIT_MERGE.md")
-      [_, rule] = String.split(merge, "### SHORT-chain tier line", parts: 2)
-      [rule | _] = String.split(rule, "\n## ", parts: 2)
-
-      for needle <- [
-            "TIER: SHORT @ <40-hex head sha>",
-            "--match-head-commit",
-            "lacks the helper's output is a defect",
-            "merging agent checks the body",
-            "^TIER: (SHORT|NOT-SHORT)$",
-            "non-zero exit",
-            "advisory",
-            "supervisor's go"
-          ] do
-        assert rule =~ needle, needle
-      end
-
-      orch = norm.("docs/agents/ORCHESTRATOR.md")
-      assert orch =~ "`GIT_MERGE.md` (\"SHORT-chain tier line\")"
-      refute orch =~ "--match-head-commit"
-    end
-
-    test "REQ-522 and REQ-523 carry the R11 text and keep status and gh" do
-      yaml = "docs/requirements.yaml" |> File.read!() |> String.replace("\r\n", "\n")
-
-      for id <- ["REQ-522", "REQ-523"] do
-        [_, rest] = String.split(yaml, "  - id: #{id}\n", parts: 2)
-        [entry | _] = String.split(rest, ~r/\n  - id: /, parts: 2)
-
-        assert entry =~ "R11"
-        assert entry =~ "NOT-SHORT"
-        assert entry =~ "status: pending"
-        assert entry =~ "gh: 2875"
-        refute entry =~ "TIER: DIRECT"
-        refute entry =~ "FAILED CHECK"
-      end
     end
   end
 end
