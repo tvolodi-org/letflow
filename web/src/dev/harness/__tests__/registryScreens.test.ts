@@ -13,14 +13,14 @@ import { HARNESS_SCREENS } from '../registry'
 import { MODULE_SCREENS } from '../screens'
 import type { HarnessScreen } from '../types'
 
-/** The screens the trunk held before the split (T-5440): the registry of origin/main holds 1342 names (its
- *  registrations are 1347: five names were registered twice, the fifth being `verify-certificate`, which the
- *  trunk's registry.tsx held inline and the public-pages fixture held again). A screen added later updates this
- *  number. */
+/** The screens the trunk held before the split (T-5440): the registry of origin/main holds 1342 names in 1346
+ *  registrations - four names are registered twice there (the list-detail slice 5 and the fixtures of their own
+ *  page), every other name once. The split holds the same 1342 names in the same 1346 registrations. A screen
+ *  added later updates these two numbers. */
 const SCREENS_BEFORE_THE_SPLIT = 1342
 /** The registrations of the split: the four names that two fixtures define are registered twice, so there are
- *  four more registrations than screens. The split registers `verify-certificate` once (the fixture's own
- *  screen), where the trunk registered it twice. */
+ *  four more registrations than screens. `verify-certificate` is one of them NOT: the trunk held that screen
+ *  inline in its registry.tsx and the split holds the same screen in the public-pages fixture, once each. */
 const REGISTRATIONS_BEFORE_THE_SPLIT = 1346
 /** The four names that two fixtures define (the list-detail slice 5 and the fixtures of their own page). */
 const DOUBLE_SCREENS = ['module-rollouts', 'module-rollouts-halted', 'tasks-inbox', 'tasks-inbox-post']
@@ -83,8 +83,8 @@ describe('the screen registry of the harness', () => {
     expect(HARNESS_SCREENS['tasks-inbox-post'].initialPath).toBe('/tasks')
     expect(HARNESS_SCREENS['module-rollouts'].initialPath).toBe('/admin/module-rollouts')
     expect(HARNESS_SCREENS['module-rollouts-halted'].initialPath).toBe('/admin/module-rollouts?rollout=r-halt')
-    // the trunk registered `verify-certificate` twice (its registry.tsx held an inline copy of the screen and
-    // the public-pages fixture held its own); the split holds the fixture's copy, which is the same screen
+    // the trunk held `verify-certificate` inline in its registry.tsx; the split holds the same screen in the
+    // public-pages fixture, once
     expect(HARNESS_SCREENS['verify-certificate'].initialPath).toBe('/verify/demo-handle')
     expect(HARNESS_SCREENS['verify-certificate'].routePattern).toBe('/verify/:handle')
   })
