@@ -22,6 +22,7 @@ const UI = {
   serverBusy: [uiMessages.en.serverBusy, uiMessages.ru.serverBusy, uiMessages.kk.serverBusy],
   partial: ['Only the first rows are shown. Narrow the search.', 'Показаны только первые строки. Уточните поиск.', 'Тек бірінші жолдар көрсетілген. Іздеуді нақтылаңыз.'],
   unmatched: ['unmatched: {text}', 'не сопоставлено: {text}', 'сәйкес келмейді: {text}'],
+  nothingToChoose: ['There is nothing to choose yet.', 'Пока нечего выбирать.', 'Әзірге таңдайтын ештеңе жоқ.'],
   accessibleName: ['Reference picker', 'Выбор значения', 'Мәнді таңдау'],
 } as const satisfies Record<string, Triple>
 
