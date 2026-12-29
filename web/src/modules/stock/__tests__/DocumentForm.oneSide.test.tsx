@@ -66,6 +66,9 @@ describe('C3-a/b/c create per kind', () => {
     await fillHeader()
     for (const l of [/^Counterparty/, /^Supplier document reference/, /^Received on/]) expect(form().getByLabelText(l)).toBeInTheDocument()
     expect(form().queryByLabelText(/^Reason$/)).not.toBeInTheDocument()
+    // REQ-965: the word of the optional counterparty does not change with the picker: the field shows the
+    // word of the plain list of the day ('None') until a counterparty is chosen.
+    expect(form().getByLabelText(/^Counterparty/)).toHaveAttribute('placeholder', 'None')
     await pickOption('stock-picker-counterparty', 'c1')
     await pick(/^Supplier document reference/, 'INV-7')
     await pick(/^Received on/, '2026-11-03')
