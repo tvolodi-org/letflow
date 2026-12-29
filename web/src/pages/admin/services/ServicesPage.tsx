@@ -8,6 +8,7 @@ import { P, useAccess, AccessPending } from '@/auth/access'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { RowMenu } from '@/components/ui/RowMenu'
 import { deferClickState } from '@/utils/deferClickState'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import type { ApiError } from '@/types/api'
@@ -207,24 +208,26 @@ export default function ServicesPage() {
             header: m.colActions,
             accessor: (row: ServiceRecord) => (
               <div className="lf-svc-actions">
-                <Button variant="secondary" size="sm" onClick={() => deferClickState(() => openEditScope(row))}>
-                  {m.editScope}
-                </Button>
-                {/* CUSTOM: REQ-432 — publish new version / retire row actions */}
+                {/* CUSTOM: REQ-432 — publish new version in the row; T-5434: edit scope, retire and delete in the menu */}
                 <Button variant="secondary" size="sm" onClick={() => deferClickState(() => setPublishTarget(row))}>
                   {m.publishNew}
                 </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={row.status === 'RETIRED'}
-                  onClick={() => deferClickState(() => setRetireTarget(row.service_id))}
-                >
-                  {m.retire}
-                </Button>
-                <Button variant="danger" size="sm" onClick={() => deferClickState(() => setDeleteTarget(row.service_id))}>
-                  {words['action.delete']}
-                </Button>
+                <RowMenu
+                  row={row.service_id}
+                  testId={`service-actions-${row.service_id}`}
+                  items={[
+                    { id: 'edit-scope', label: m.editScope, testId: 'service-edit-scope', onSelect: () => deferClickState(() => openEditScope(row)) },
+                    {
+                      id: 'retire',
+                      label: m.retire,
+                      testId: 'service-retire',
+                      danger: true,
+                      lockedReason: row.status === 'RETIRED' ? m.retire409 : undefined,
+                      onSelect: () => deferClickState(() => setRetireTarget(row.service_id)),
+                    },
+                    { id: 'delete', label: words['action.delete'], testId: 'service-delete', danger: true, onSelect: () => deferClickState(() => setDeleteTarget(row.service_id)) },
+                  ]}
+                />
               </div>
             ),
           },

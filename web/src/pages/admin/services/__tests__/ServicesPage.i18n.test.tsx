@@ -61,7 +61,10 @@ describe('ServicesPage i18n (T-5202)', () => {
   it.each(['ru', 'kk'] as const)('%s: no English literal on the list or in the register dialog', async (locale) => {
     const { container } = renderIn(locale)
     for (const t of OLD_ENGLISH) expect(screen.queryByText(t), `${locale}: ${t}`).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Edit scope' })).toBeNull()
+    // T-5434: the menu of the row holds the moved actions; open it and read it too
+    fireEvent.click(document.querySelector('[data-testid^="service-actions-"]')!)
+    for (const t of ['Edit scope', 'Retire', 'Delete']) expect(screen.queryByText(t), `${locale}: ${t}`).toBeNull()
+    expect(screen.getAllByRole('menuitem')).toHaveLength(3)
     await open(servicesMessages[locale].registerButton)
     for (const t of DIALOG_ENGLISH) expect(screen.queryByText(t), `${locale}: ${t}`).toBeNull()
     expect(container.ownerDocument.body.textContent).not.toMatch(/Failed to|Registering/)

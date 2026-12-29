@@ -56,7 +56,7 @@
     {
       "id": "U2",
       "actor": "admin",
-      "says": "The administrator opens Definitions; the standard row shows that the standard runs, then copies it as a draft (the button is found by its test id, because every row has the same text). ASSUMPTION: the standard row is on the first page of the list (50 newest rows; the list search has no label the driver can fill); on a tenant with more newer definitions this step is NOT RUN.",
+      "says": "The administrator opens Definitions; the standard row shows that the standard runs, then copies it as a draft from the row menu (the menu and the item are found by their test ids, because every row has the same text). ASSUMPTION: the standard row is on the first page of the list (50 newest rows; the list search has no label the driver can fill); on a tenant with more newer definitions this step is NOT RUN.",
       "ui": [
         {
           "open": "/definitions"
@@ -66,6 +66,11 @@
         },
         {
           "expect_visible": "The standard"
+        },
+        {
+          "click": {
+            "id": "def-actions-${std_def_id}"
+          }
         },
         {
           "click": {
