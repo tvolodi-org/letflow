@@ -54,7 +54,7 @@ function LotsOpen() {
 }
 
 export function listDetailSlice3Screens(codesRoutes: FixtureRoute[], lotsRoutes: FixtureRoute[]): HarnessScreen[] {
-  const codes = access(['CodesWrite'])
+  const codes = access(['CodesWrite', 'CodesRead'])
   const lots = access(['CatalogLotsWrite'])
   return [
     { name: 'codes-shell', routes: [...makeRoutes(null), ...codesRoutes], initialPath: '/admin/codes', render: () => inShell(codes, <CodesPage />) },

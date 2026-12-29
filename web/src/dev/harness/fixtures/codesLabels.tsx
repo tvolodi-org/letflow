@@ -49,15 +49,17 @@ const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
   isAuthenticated: true,
 } as unknown as AuthContextValue
-const ACCESS: AccessState = { status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CodesWrite'] } }
+const ACCESS: AccessState = { status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CodesWrite', 'CodesRead'] } }
+/** The storekeeper: reads the codes and prints labels, writes nothing (REQ-780). */
+const READER: AccessState = { status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CodesRead'] } }
 
-function screen(name: string, initial?: CodesInitial): HarnessScreen {
+function screen(name: string, initial?: CodesInitial, access: AccessState = ACCESS): HarnessScreen {
   return {
     name,
     routes,
     render: ({ lang }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
-        <AccessStateProvider state={ACCESS}>
+        <AccessStateProvider state={access}>
           <main className="lf-content">
             <CodesPage locale={lang} initial={initial} />
           </main>
@@ -74,4 +76,6 @@ export const codesLabelScreens: HarnessScreen[] = [
   screen('codes-labels-gone', { labelIds: ['c1', 'c3'], labelFailure: 'notFound' }),
   screen('codes-limit-hint', { labelIds: ['c1', 'c2', 'c3', 'c4'], labelLimit: true }),
   screen('codes-detail-print', { selectedId: 'c1' }),
+  screen('codes-storekeeper', { labelIds: ['c1', 'c3'] }, READER),
+  screen('codes-storekeeper-open', { labelIds: ['c1', 'c3'], selectedId: 'c1' }, READER),
 ]

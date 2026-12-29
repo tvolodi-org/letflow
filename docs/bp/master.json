@@ -872,15 +872,15 @@
     "id": "BP-MASTER-10",
     "area": "master",
     "title": "Print code labels",
-    "description": "A tenant administrator picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in the order chosen). Nothing is written. The route itself needs only CodesRead, so the STOREKEEPER may call it through the API, but no screen lets that role in: the Codes screen needs CodesWrite.",
+    "description": "A tenant administrator or a storekeeper picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in the order chosen). Nothing is written. The screen, its menu item, the ticks and the label button need CodesRead; receive, assign, release, retire and change of value need CodesWrite and are not shown without it.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "CodesWrite (screen), CodesRead (route)"
+        "permission": "CodesRead"
       },
       {
         "role": "STOREKEEPER",
-        "permission": "CodesRead (API only, no screen)"
+        "permission": "CodesRead"
       }
     ],
     "preconditions": [

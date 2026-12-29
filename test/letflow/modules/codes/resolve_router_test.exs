@@ -143,6 +143,21 @@ defmodule Letflow.Modules.Codes.ResolveRouterTest do
     end
   end
 
+  describe "the web codes screen (REQ-780, lib/letflow/modules/codes/codes.ex)" do
+    test "H5 a STOREKEEPER token reads the code list and its history the screen reads", ctx do
+      tag = Fx.tag!(ctx.a.schema, "H5", %{"status" => "assigned"})
+      Fx.assign!(ctx.a.schema, tag, "location_node", ctx.node.record_id)
+      keeper = user!(ctx.a, ["STOREKEEPER"])
+
+      for type <- ["code_tag", "code_assignment", "location_node"] do
+        conn =
+          M.call(:post, "/api/v1", "/entities/query", keeper, %{"entity_type" => type}, "t-5413")
+
+        assert %{"items" => [_ | _]} = ok!(conn, 200), type
+      end
+    end
+  end
+
   describe "answers" do
     test "A1 location_node target", ctx do
       tag = Fx.tag!(ctx.a.schema, "A1", %{"status" => "assigned"})

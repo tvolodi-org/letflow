@@ -64,13 +64,13 @@ const COD = [{ module_id: 'codes', version: '1.0.0' }]
 const LINKS: [string, string][] = [['Codes', '/admin/codes']]
 
 describe('M1 definition', () => {
-  it('is registered with one nav item on CodesWrite', async () => {
+  it('is registered with one nav item on CodesRead (REQ-780)', async () => {
     const { codesModuleDefinition } = await import('../index')
     const { REGISTERED_MODULES } = await import('@/modules/registry')
     expect(REGISTERED_MODULES.map((m) => m.id)).toContain('codes')
     expect(codesModuleDefinition.id).toBe('codes')
     expect(MENU_BASELINE.codes.map((n) => [n.label, n.to, n.permission])).toEqual([
-      ['Codes', '/admin/codes', 'CodesWrite'],
+      ['Codes', '/admin/codes', 'CodesRead'],
     ])
   })
 })

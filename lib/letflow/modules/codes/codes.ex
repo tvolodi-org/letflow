@@ -71,6 +71,8 @@ defmodule Letflow.Modules.Codes do
 
   The label route `POST /labels` (GH #4017 / REQ-779, version 0.4.0, permission `:CodesRead`) prints
   `barcode` and `qr` codes as a PDF sheet (`Letflow.Modules.Codes.Labels`, `Letflow.Modules.Codes.Code128`).
+  The web screen `admin/codes` and its menu item follow the same `:CodesRead` (REQ-780), so a storekeeper
+  opens the list and prints; receive, assign, release, retire and change of value stay `:CodesWrite`.
 
   ## Read API contract
 
@@ -129,7 +131,7 @@ defmodule Letflow.Modules.Codes do
         key: "codes.codes",
         order: 10,
         route: "/admin/codes",
-        permission: :CodesWrite,
+        permission: :CodesRead,
         label: %{"en" => "Codes", "ru" => "Коды", "kk" => "Кодтар"}
       }
     ]

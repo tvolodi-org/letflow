@@ -48,7 +48,7 @@ import {
   targetCode,
   textOf,
 } from './codesModel'
-import { CODES_WRITE } from './codesPermissions'
+import { CODES_READ, CODES_WRITE } from './codesPermissions'
 import { useCodesWrite } from './useCodesWrite'
 import { useLabelsPrint } from './useLabelsPrint'
 import { formatDate } from '@/i18n/format'
@@ -109,6 +109,7 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
   const toast = useToast()
   const { can } = useAccess()
   const canWrite = can(CODES_WRITE)
+  const canPrint = can(CODES_READ)
 
   const [status, setStatus] = useState('')
   const [valueInput, setValueInput] = useState('')
@@ -352,7 +353,7 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
   // the row actions live in the panel and the list keeps the value and the pill only.
   const columns: DataTableColumn<EntityRecord>[] = selected
     ? [
-        tickCol,
+        ...(canPrint ? [tickCol] : []),
         {
           key: 'value',
           label: t('codes.common.value'),
@@ -367,7 +368,7 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
         },
       ]
     : [
-        tickCol,
+        ...(canPrint ? [tickCol] : []),
         {
           key: 'value',
           label: t('codes.common.value'),
@@ -387,7 +388,7 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
           sortable: true,
           sortValue: (c) => textOf(c, 'value'),
         },
-        { key: 'actions', label: t('codes.common.actions'), render: rowAction },
+        ...(canWrite ? [{ key: 'actions', label: t('codes.common.actions'), render: rowAction }] : []),
       ]
 
   const filtered = status !== '' || valueFilter !== ''
@@ -449,7 +450,7 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
           status={pill(st)}
           actions={
             <>
-              {isPrintable(selected) && (
+              {canPrint && isPrintable(selected) && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -624,28 +625,32 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
             {t('codes.list.search')}
           </Button>
           <div className="lf-toolbar__end">
-            <Checkbox
-              label={t('codes.labels.selectAll')}
-              checked={allTicked}
-              disabled={printable.length === 0}
-              onChange={tickAll}
-              data-testid="label-tick-all"
-            />
-            <Button
-              variant="secondary"
-              size="md"
-              icon={<Printer className="lf-icon" aria-hidden="true" />}
-              disabled={ticked.length === 0 || labels.isPending}
-              loading={labels.isPending}
-              onClick={() => void printLabels(ticked)}
-              data-testid="label-print"
-            >
-              {t('codes.labels.print', { count: ticked.length })}
-            </Button>
-            {ticked.length > 0 && (
-              <Button variant="ghost" size="md" onClick={() => tickAll(false)} data-testid="label-clear">
-                {t('codes.labels.clear')}
-              </Button>
+            {canPrint && (
+              <>
+                <Checkbox
+                  label={t('codes.labels.selectAll')}
+                  checked={allTicked}
+                  disabled={printable.length === 0}
+                  onChange={tickAll}
+                  data-testid="label-tick-all"
+                />
+                <Button
+                  variant="secondary"
+                  size="md"
+                  icon={<Printer className="lf-icon" aria-hidden="true" />}
+                  disabled={ticked.length === 0 || labels.isPending}
+                  loading={labels.isPending}
+                  onClick={() => void printLabels(ticked)}
+                  data-testid="label-print"
+                >
+                  {t('codes.labels.print', { count: ticked.length })}
+                </Button>
+                {ticked.length > 0 && (
+                  <Button variant="ghost" size="md" onClick={() => tickAll(false)} data-testid="label-clear">
+                    {t('codes.labels.clear')}
+                  </Button>
+                )}
+              </>
             )}
             <Checkbox
               label={t('codes.list.showRetired')}
@@ -660,14 +665,14 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
         </FilterBar>
         {rowBanner}
         {labelBanner}
-        {limitHint && <Banner tone="info">{t('codes.labels.limit', { max: MAX_BATCH })}</Banner>}
-        {someNotPrintable && <p className="caption">{t('codes.labels.notPrintable')}</p>}
+        {canPrint && limitHint && <Banner tone="info">{t('codes.labels.limit', { max: MAX_BATCH })}</Banner>}
+        {canPrint && someNotPrintable && <p className="caption">{t('codes.labels.notPrintable')}</p>}
             </>
           }
           list={table}
           listFooter={tableFooter}
           detail={detail}
-          empty={<EmptyState title={t('codes.detail.pickTitle')} text={t('codes.detail.pickHint')} data-testid="codes-pick-hint" />}
+          empty={<EmptyState title={t('codes.detail.pickTitle')} text={t(canWrite ? 'codes.detail.pickHint' : 'codes.detail.pickHintRead')} data-testid="codes-pick-hint" />}
           detailOpen={selected !== null}
           onClose={() => setSelectedId(null)}
           escapeCloses={!dialogOpen}

@@ -36,7 +36,7 @@ const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
   isAuthenticated: true,
 } as unknown as AuthContextValue
-const ACCESS: AccessState = { status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CodesWrite'] } }
+const ACCESS: AccessState = { status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CodesWrite', 'CodesRead'] } }
 
 export const codesPagedScreens: HarnessScreen[] = [
   {

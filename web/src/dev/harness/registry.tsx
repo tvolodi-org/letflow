@@ -334,7 +334,7 @@ const harnessAuth = {
   switchTenant: async () => 'ok',
   switchingToTenantSlug: null,
 } as unknown as AuthContextValue
-const withWrite: AccessState = { status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CodesWrite'] } }
+const withWrite: AccessState = { status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CodesWrite', 'CodesRead'] } }
 
 function codesScreen(name: string, initial?: CodesInitial): HarnessScreen {
   return {
