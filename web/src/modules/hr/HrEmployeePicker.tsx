@@ -105,7 +105,7 @@ export function HrEmployeePicker({
     return (
       <Field label={label} width="l">
         <div className="lf-btn-row" data-testid={`${name}-chosen`}>
-          <span>{shown}</span>
+          <span className="lf-chosen-name">{shown}</span>
           <Button variant="ghost" size="sm" onClick={clear} data-testid={`${name}-clear`}>
             {t('hr.picker.replace')}
           </Button>
