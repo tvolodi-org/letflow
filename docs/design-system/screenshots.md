@@ -40,6 +40,8 @@ product. So a fixture renders the page itself: it adds **no** `<main className="
 - `frame: 'own'` on a screen: it mounts `AppShell` itself (for example to choose the access set of the menu).
 - `frame: 'none'` on a screen: the real page has no frame (the public pages: sign-up, certificate check).
 - The menu does not mark the current page: the harness address is not the page's address.
+- The Playwright specs do not use the frame: `playwright.config.ts` sets `lf.harness.bare` in localStorage, and a
+  screen is then drawn in the plain page column, at the window width the spec chose.
 
 ## Adding a screen
 

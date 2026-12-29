@@ -2,6 +2,7 @@
  *  The signed-in person and the access set here are those of the FRAME, a tenant administrator; a screen that
  *  brings its own `AuthContext` / `AccessStateProvider` overrides them for its page. The width of the column is
  *  the one the page declares (`PageTypeDeclaration`), as in the product: narrow only where the real page is. */
+import { Outlet } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { accessState } from '@/auth/access/fixtures'
@@ -35,5 +36,19 @@ export function HarnessFrame() {
         <AppShell />
       </AccessStateProvider>
     </AuthContext.Provider>
+  )
+}
+
+/** localStorage key: '1' draws a screen in the plain page column instead of the frame. Set by the Playwright config
+ *  only: the browser specs test a page at a window width of their own, without the side menu taking part of it. */
+export const BARE_FRAME_KEY = 'lf.harness.bare'
+
+export function BareColumn() {
+  return (
+    <div className="lf-main">
+      <main className="lf-content">
+        <Outlet />
+      </main>
+    </div>
   )
 }

@@ -14,6 +14,7 @@ export const FRAME_ROUTES: FixtureRoute[] = [
   get('/api/v1/me/preferences', { preferences: {}, effective: {}, tenant_defaults: {} }),
   get('/api/v1/me/notifications', { items: [], unread_count: 0, next_cursor: null }),
   get('/api/v1/me/menu', { items: [], groups: [] }),
+  get('/api/v1/me/memberships', { items: [] }),
   get('/api/v1/me/modules', { installed_modules: [] }),
   get('/api/v1/definitions/startable', { items: [], truncated: false }),
   get('/api/v1/dlq', { items: [], next_cursor: null }),

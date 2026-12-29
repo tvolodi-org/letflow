@@ -64,7 +64,7 @@ const AUTH = {
   isAuthenticated: true,
 } as unknown as AuthContextValue
 
-export function withAuth(page: ReactElement, fluid = false): ReactElement {
+export function withAuth(page: ReactElement): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <>

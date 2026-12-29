@@ -47,6 +47,17 @@ describe('the frame around a harness screen', () => {
     expect(document.querySelectorAll('main')).toHaveLength(1)
   }, TEST_TIMEOUT)
 
+  it('the browser specs can ask for the plain page column', async () => {
+    window.localStorage.setItem('lf.harness.bare', '1')
+    try {
+      renderHarness('tenants-list')
+      await waitFor(() => expect(document.querySelectorAll('main.lf-content')).toHaveLength(1), WAIT)
+      expect(sideMenus()).toBe(0)
+    } finally {
+      window.localStorage.removeItem('lf.harness.bare')
+    }
+  }, TEST_TIMEOUT)
+
   it('a public page has no frame', async () => {
     renderHarness('verify-certificate')
     expect(await screen.findByText('Aigerim Sarsenova', {}, WAIT)).toBeInTheDocument()
@@ -56,7 +67,7 @@ describe('the frame around a harness screen', () => {
   it('only the public screens opt out of the frame', () => {
     const none = Object.values(HARNESS_SCREENS).filter((s) => s.frame === 'none').map((s) => s.name)
     expect(none).toContain('verify-certificate')
-    expect(none.filter((n) => !/^(verify|signup|public|login)/.test(n))).toEqual([])
+    expect(none.filter((n) => !/^(verify|signup|oidc|company-not-found)/.test(n))).toEqual([])
   })
 
   it('no fixture draws a page column of its own', () => {
