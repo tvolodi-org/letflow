@@ -5,13 +5,14 @@
 import { useEffect, type ReactElement } from 'react'
 import ReleaseCheckPanel from '@/components/canvas/ReleaseCheckPanel'
 import { EventHistoryPanel } from '@/components/instances/EventHistoryPanel'
+import { AuthContext } from '@/auth/AuthContext'
 import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
 import { hrCalendarScreens } from './hrCalendar'
 import { hrHiringsScreens } from './hrHirings'
 import { hrOrdersScreens } from './hrOrders'
 import { integrationMappingsScreens } from './integrationMappings'
-import { makeRoutes } from './layoutBase'
+import { AUTH, makeRoutes } from './layoutBase'
 import { inShell } from './listDetailSlice5'
 import { maintenanceOrdersScreens } from './maintenanceOrders'
 import { procurementScreens } from './procurement'
@@ -55,6 +56,25 @@ function ApplyRange({ children }: { children: ReactElement }): ReactElement {
   return children
 }
 
+/** Keeps the ready signal back while the screen's own clicks open the dialog. */
+function Settle({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    const done = window.setTimeout(release, 2000)
+    return () => {
+      window.clearTimeout(done)
+      release()
+    }
+  }, [])
+  return children
+}
+
+/** The cancellation dialog of the order menu, captured only after it has opened. */
+function cancelDialog(): HarnessScreen {
+  const screen = hrOrdersScreens.find((s) => s.name === 'hr-orders-new-menu-cancel') as HarnessScreen
+  return { ...screen, name: 'shown-dates-cancel-order', render: (ctx) => <Settle>{screen.render(ctx)}</Settle> }
+}
+
 const VIOLATIONS = [{ message: 'The step "Approve" has no assignee.' }] as never
 
 function framed(screens: HarnessScreen[], name: string, permissions: string[]): HarnessScreen {
@@ -82,9 +102,11 @@ export const shownDatesScreens: HarnessScreen[] = [
     name: 'shown-dates-event-history',
     routes: eventRoutes,
     render: () => (
-      <ApplyRange>
-        <EventHistoryPanel instanceId="inst-dates" />
-      </ApplyRange>
+      <AuthContext.Provider value={AUTH}>
+        <ApplyRange>
+          <EventHistoryPanel instanceId="inst-dates" />
+        </ApplyRange>
+      </AuthContext.Provider>
     ),
   },
 ]
@@ -92,6 +114,7 @@ export const shownDatesScreens: HarnessScreen[] = [
 /** A function, not a list: the registry reads it after every fixture module is loaded. */
 export function framedDateScreens(): HarnessScreen[] {
   return [
+    cancelDialog(),
     framed(hrOrdersScreens, 'hr-orders', ['HrAccess']),
     framed(hrOrdersScreens, 'hr-orders-director', ['HrOrdersSignRead']),
     framed(hrHiringsScreens, 'hr-hirings', ['HrAccess']),
