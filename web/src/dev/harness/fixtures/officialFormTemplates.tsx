@@ -318,7 +318,11 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
 function mkShellScreen(name: string, spec: Spec): HarnessScreen {
   return {
     name,
-    routes: [...makeRoutes(null), ...routesOf(spec)],
+    routes: [
+      ...makeRoutes(null),
+      { match: (path) => path === '/api/v1/me/modules', reply: () => ({ status: 200, body: { installed_modules: [] } }) },
+      ...routesOf(spec),
+    ],
     initialPath: '/admin/official-forms',
     render: ({ lang }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
