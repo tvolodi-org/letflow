@@ -1,47 +1,60 @@
 /** The screens of the core area of the harness (T-5440). One file per module: a new screen of this
- *  module is registered here, next to the fixture that draws it, and no other file of the harness
- *  changes. The screens of the platform itself: the processes, the tasks, the instances, the definitions,
- *  the reports, the users, the navigation and the shared layouts. No installed module owns them.
+ *  area is registered here, next to the fixture that draws it, and no other file of the harness
+ *  changes.
+ *  They belong to no installed module: the processes, the tasks, the instances, the definitions, the
+ *  reports, the users, the navigation and the shared layouts.
  */
-import { a11yDialogScreens } from '../fixtures/a11yDialogs'
-import { approvalRoutesScreens } from '../fixtures/approvalRoutes'
-import { approvalRulesScreens } from '../fixtures/approvalRules'
-import { auditLogScreens } from '../fixtures/auditLog'
-import { canvasPropertyPanelScreens } from '../fixtures/canvasPropertyPanel'
-import { companyConfigScreens } from '../fixtures/companyConfig'
-import { companyNotFoundScreens } from '../fixtures/companyNotFound'
-import { companySettingsScreens } from '../fixtures/companySettings'
-import { corePageTypeScreens } from '../fixtures/corePageTypes'
-import { currenciesScreens } from '../fixtures/currencies'
-import { dateFieldScreens } from '../fixtures/dateFields'
-import { definitionListScreens } from '../fixtures/definitionList'
-import { definitionListFilterScreens } from '../fixtures/definitionListFilter'
+import { publicPagesScreens } from '../fixtures/publicPages'
+import { topbarLanguage } from '../topbarFixtures'
+import { listDetailSaveScreens } from '../fixtures/listDetailSave'
+import { truncatedListScreens } from '../fixtures/truncatedLists'
+import { moduleRolloutsScreens } from '../fixtures/moduleRollouts'
+import { usersImportScreens } from '../fixtures/usersImport'
+import { userResetScreens } from '../fixtures/userReset'
+import { userSignInScreens } from '../fixtures/userSignIn'
+import { notificationBellScreens } from '../fixtures/notificationBell'
+import { emptyErrorStates } from '../fixtures/emptyErrorStates'
+import { reportsIndexScreens } from '../fixtures/reportsIndex'
 import { definitionNameScreens } from '../fixtures/definitionNames'
-import { definitionNameAdminScreens } from '../fixtures/definitionNamesAdmin'
+import { processDiagramScreens } from '../fixtures/processDiagram'
+import { processDesignerEditScreens } from '../fixtures/processDesignerEdit'
 import { diagramEditorFixScreens } from '../fixtures/diagramEditorFix'
-import { dictionariesScreens } from '../fixtures/dictionaries'
+import { processDiscoveryScreens } from '../fixtures/processDiscovery'
+import { processDesignerVersionsScreens } from '../fixtures/processDesignerVersions'
+import { definitionListScreens } from '../fixtures/definitionList'
+import { instanceReplayScreens } from '../fixtures/instanceReplay'
+import { instanceDetailScreens } from '../fixtures/instanceDetail'
+import { waitingSinceScreens } from '../fixtures/waitingSince'
+import { definitionNameAdminScreens } from '../fixtures/definitionNamesAdmin'
 import { docLayoutScreens } from '../fixtures/docLayouts'
 import { documentPanelLayoutScreens } from '../fixtures/documentPanelLayouts'
-import { emptyErrorStates } from '../fixtures/emptyErrorStates'
-import { entityListAndSolutionPackScreens } from '../fixtures/entityListAndSolutionPacks'
-import { envBannerScreens } from '../fixtures/envBanner'
-import { fieldMicScreens } from '../fixtures/fieldMics'
-import { firstStepsScreens } from '../fixtures/firstSteps'
-import { formRequiredScreens } from '../fixtures/formRequired'
-import { fourEyesTaskScreens } from '../fixtures/fourEyesTask'
-import { groupsT1610Screens } from '../fixtures/groupsT1610'
-import { helpComponentScreens } from '../fixtures/helpComponents'
-import { helpScreens } from '../fixtures/helpScreens'
-import { installHintScreens } from '../fixtures/installHint'
-import { instanceDetailScreens } from '../fixtures/instanceDetail'
-import { instanceReplayScreens } from '../fixtures/instanceReplay'
-import { instancesBoardScreens } from '../fixtures/instancesBoard'
-import { integrationMappingsScreens } from '../fixtures/integrationMappings'
 import { layoutBaseScreens } from '../fixtures/layoutBase'
-import { ledgerSettingsScreens } from '../fixtures/ledgerSettings'
+import { printMenuT2020Screens } from '../fixtures/printMenuT2020'
+import { docsShellT2020Screens } from '../fixtures/docsShellT2020'
+import { responsibleProposalScreens } from '../fixtures/responsibleProposal'
+import { envBannerScreens } from '../fixtures/envBanner'
+import { installHintScreens } from '../fixtures/installHint'
+import { reportProblemScreens } from '../fixtures/reportProblem'
+import { sessionNoticeScreens } from '../fixtures/sessionNotice'
 import { leftoversR15Screens, leftoversR15ShellScreens } from '../fixtures/leftoversR15'
+import { sideMenuDataScreens } from '../fixtures/sideMenuData'
+import { helpScreens } from '../fixtures/helpScreens'
+import { queryStatesScreens } from '../fixtures/queryStates'
+import { metricsScreens } from '../fixtures/metrics'
+import { auditLogScreens } from '../fixtures/auditLog'
+import { roleLabelsScreens } from '../roleLabelsFixtures'
+import { roleGrantScreens } from '../roleGrantFixtures'
+import { groupsT1610Screens } from '../fixtures/groupsT1610'
+import { taskInboxScreens } from '../fixtures/taskInbox'
+import { taskInboxAssetsScreens } from '../fixtures/taskInboxAssets'
+import { taskInboxHandoverScreens } from '../fixtures/taskInboxHandover'
+import { taskUpgradeScreens } from '../fixtures/taskUpgrade'
+import { navRoleScreens } from '../navRoleFixtures'
+import { a11yDialogScreens } from '../fixtures/a11yDialogs'
+import { instancesBoardScreens } from '../fixtures/instancesBoard'
+import { masterDataImport, masterDataImportResult } from '../importFixtures'
+import { importReportScreens } from '../importReportFixtures'
 import { listDetailNarrowScreens } from '../fixtures/listDetailNarrow'
-import { listDetailSaveScreens } from '../fixtures/listDetailSave'
 import { listDetailSlice2Screens } from '../fixtures/listDetailSlice2'
 import { listDetailSlice3Screens } from '../fixtures/listDetailSlice3'
 import { codesRoutes } from '../fixtures/codes'
@@ -49,171 +62,161 @@ import { lotsRoutes } from '../fixtures/catalogLots'
 import { listDetailSlice4Screens } from '../fixtures/listDetailSlice4'
 import { locationsDataRoutes } from '../fixtures/locations'
 import { orgQueryRoutes } from '../orgFixtures'
+import { currenciesScreens } from '../fixtures/currencies'
+import { approvalRulesScreens } from '../fixtures/approvalRules'
+import { officialFormTemplatesScreens } from '../fixtures/officialFormTemplates'
+import { problemReportsScreens } from '../fixtures/problemReports'
 import { listDetailSlice5Screens, slice5TaskRoutes, slice5RolloutRoutes } from '../fixtures/listDetailSlice5'
+import { fourEyesTaskScreens } from '../fixtures/fourEyesTask'
+import { taskCompletedFormScreens } from '../fixtures/taskCompletedForm'
 import { listDetailSlice6Screens } from '../fixtures/listDetailSlice6'
 import { listDetailSlice7Screens } from '../fixtures/listDetailSlice7'
-import { metricsScreens } from '../fixtures/metrics'
-import { myProblemReportsScreens } from '../fixtures/myProblemReports'
-import { nodeDescriptionScreens } from '../fixtures/nodeDescriptions'
-import { notificationBellScreens } from '../fixtures/notificationBell'
-import { notificationTemplatesScreens } from '../fixtures/notificationTemplates'
-import { notifyStepPickerScreens } from '../fixtures/notifyStepPicker'
-import { numberSequencesScreens } from '../fixtures/numberSequences'
-import { officialFormTemplatesScreens } from '../fixtures/officialFormTemplates'
 import { pageHeaderNewMenuScreens } from '../fixtures/pageHeaderNewMenu'
-import { pageTypeColumnScreens } from '../fixtures/pageTypeColumns'
-import { docsShellT2020Screens } from '../fixtures/docsShellT2020'
-import { printMenuT2020Screens } from '../fixtures/printMenuT2020'
-import { printPreviewScreens } from '../fixtures/printPreview'
+import { myProblemReportsScreens } from '../fixtures/myProblemReports'
 import { printTemplatesScreens } from '../fixtures/printTemplates'
-import { printWordOnlyScreens } from '../fixtures/printWordOnly'
-import { problemReportsScreens } from '../fixtures/problemReports'
-import { processBindingScreens } from '../fixtures/processBindings'
-import { processDesignerEditScreens } from '../fixtures/processDesignerEdit'
-import { processDesignerVersionsScreens } from '../fixtures/processDesignerVersions'
-import { processDiagramScreens } from '../fixtures/processDiagram'
-import { processDiscoveryScreens } from '../fixtures/processDiscovery'
-import { processMetricsScreens } from '../fixtures/processMetrics'
-import { publicPagesScreens } from '../fixtures/publicPages'
-import { queryStatesScreens } from '../fixtures/queryStates'
-import { refPickerScreens } from '../fixtures/refPicker'
-import { reportProblemScreens } from '../fixtures/reportProblem'
-import { reportsIndexScreens } from '../fixtures/reportsIndex'
-import { responsibleProposalScreens } from '../fixtures/responsibleProposal'
-import { sessionNoticeScreens } from '../fixtures/sessionNotice'
-import { shellFooterRoleScreens } from '../fixtures/shellFooterRole'
-import { sideMenuDataScreens } from '../fixtures/sideMenuData'
-import { startFormScreens } from '../fixtures/startForm'
-import { starterAssigneeScreens } from '../fixtures/starterAssignee'
-import { subProcessPickerScreens } from '../fixtures/subProcessPicker'
-import { taskCompletedFormScreens } from '../fixtures/taskCompletedForm'
-import { taskInboxScreens } from '../fixtures/taskInbox'
-import { taskInboxAssetsScreens } from '../fixtures/taskInboxAssets'
-import { taskInboxHandoverScreens } from '../fixtures/taskInboxHandover'
-import { taskRefusalScreens } from '../fixtures/taskRefusals'
-import { taskStarterCancelScreens } from '../fixtures/taskStarterCancel'
-import { taskTenantDataHintsScreens } from '../fixtures/taskTenantDataHints'
-import { taskUpgradeScreens } from '../fixtures/taskUpgrade'
-import { timeCodesScreens } from '../fixtures/timeCodes'
+import { ledgerSettingsScreens } from '../fixtures/ledgerSettings'
 import { tokensT2187Screens } from '../fixtures/tokensT2187'
-import { truncatedListScreens } from '../fixtures/truncatedLists'
-import { userResetScreens } from '../fixtures/userReset'
-import { userSignInScreens } from '../fixtures/userSignIn'
-import { usersImportScreens } from '../fixtures/usersImport'
+import { companyNotFoundScreens } from '../fixtures/companyNotFound'
+import { taskRefusalScreens } from '../fixtures/taskRefusals'
+import { companySettingsScreens } from '../fixtures/companySettings'
+import { notifyStepPickerScreens } from '../fixtures/notifyStepPicker'
+import { canvasPropertyPanelScreens } from '../fixtures/canvasPropertyPanel'
+import { subProcessPickerScreens } from '../fixtures/subProcessPicker'
+import { definitionListFilterScreens } from '../fixtures/definitionListFilter'
+import { starterAssigneeScreens } from '../fixtures/starterAssignee'
+import { startFormScreens } from '../fixtures/startForm'
+import { taskStarterCancelScreens } from '../fixtures/taskStarterCancel'
+import { nodeDescriptionScreens } from '../fixtures/nodeDescriptions'
 import { voiceModeScreens } from '../fixtures/voiceModes'
-import { waitingSinceScreens } from '../fixtures/waitingSince'
+import { fieldMicScreens } from '../fixtures/fieldMics'
+import { numberSequencesScreens } from '../fixtures/numberSequences'
+import { integrationMappingsScreens } from '../fixtures/integrationMappings'
+import { companyConfigScreens } from '../fixtures/companyConfig'
+import { notificationTemplatesScreens } from '../fixtures/notificationTemplates'
+import { processMetricsScreens } from '../fixtures/processMetrics'
+import { taskTenantDataHintsScreens } from '../fixtures/taskTenantDataHints'
+import { approvalRoutesScreens } from '../fixtures/approvalRoutes'
+import { timeCodesScreens } from '../fixtures/timeCodes'
+import { dictionariesScreens } from '../fixtures/dictionaries'
 import { customRoleScreens } from '../customRoleFixtures'
-import { masterDataImport, masterDataImportResult } from '../importFixtures'
-import { importReportScreens } from '../importReportFixtures'
-import { navRoleScreens } from '../navRoleFixtures'
-import { roleGrantScreens } from '../roleGrantFixtures'
-import { roleLabelsScreens } from '../roleLabelsFixtures'
-import { topbarLanguage } from '../topbarFixtures'
+import { processBindingScreens } from '../fixtures/processBindings'
+import { printPreviewScreens } from '../fixtures/printPreview'
+import { pageTypeColumnScreens } from '../fixtures/pageTypeColumns'
+import { corePageTypeScreens } from '../fixtures/corePageTypes'
+import { shellFooterRoleScreens } from '../fixtures/shellFooterRole'
+import { firstStepsScreens } from '../fixtures/firstSteps'
+import { entityListAndSolutionPackScreens } from '../fixtures/entityListAndSolutionPacks'
+import { dateFieldScreens } from '../fixtures/dateFields'
+import { helpComponentScreens } from '../fixtures/helpComponents'
+import { formRequiredScreens } from '../fixtures/formRequired'
+import { printWordOnlyScreens } from '../fixtures/printWordOnly'
+import { refPickerScreens } from '../fixtures/refPicker'
 import type { HarnessScreen } from '../types'
 
 export const moduleScreens: HarnessScreen[] = [
-  ...a11yDialogScreens,
-  ...approvalRoutesScreens,
-  ...approvalRulesScreens,
-  ...auditLogScreens,
-  ...canvasPropertyPanelScreens,
-  ...companyConfigScreens,
-  ...companyNotFoundScreens,
-  ...companySettingsScreens,
-  ...corePageTypeScreens,
-  ...currenciesScreens,
-  ...dateFieldScreens,
-  ...definitionListScreens,
-  ...definitionListFilterScreens,
+  ...publicPagesScreens,
+  topbarLanguage,
+  ...listDetailSaveScreens,
+  ...truncatedListScreens,
+  ...moduleRolloutsScreens,
+  ...usersImportScreens,
+  ...userResetScreens,
+  ...userSignInScreens,
+  ...notificationBellScreens,
+  ...emptyErrorStates,
+  ...reportsIndexScreens,
   ...definitionNameScreens,
-  ...definitionNameAdminScreens,
+  ...processDiagramScreens,
+  ...processDesignerEditScreens,
   ...diagramEditorFixScreens,
-  ...dictionariesScreens,
+  ...processDiscoveryScreens,
+  ...processDesignerVersionsScreens,
+  ...definitionListScreens,
+  ...instanceReplayScreens,
+  ...instanceDetailScreens,
+  ...waitingSinceScreens,
+  ...definitionNameAdminScreens,
   ...docLayoutScreens,
   ...documentPanelLayoutScreens,
-  ...emptyErrorStates,
-  ...entityListAndSolutionPackScreens,
-  ...envBannerScreens,
-  ...fieldMicScreens,
-  ...firstStepsScreens,
-  ...formRequiredScreens,
-  ...fourEyesTaskScreens,
-  ...groupsT1610Screens,
-  ...helpComponentScreens,
-  ...helpScreens,
-  ...installHintScreens,
-  ...instanceDetailScreens,
-  ...instanceReplayScreens,
-  ...instancesBoardScreens,
-  ...integrationMappingsScreens,
   ...layoutBaseScreens,
-  ...ledgerSettingsScreens,
+  ...printMenuT2020Screens,
+  ...docsShellT2020Screens,
+  ...responsibleProposalScreens,
+  ...envBannerScreens,
+  ...installHintScreens,
+  ...reportProblemScreens,
+  ...sessionNoticeScreens,
   ...leftoversR15Screens,
   ...leftoversR15ShellScreens,
-  ...listDetailNarrowScreens,
-  ...listDetailSaveScreens,
-  ...listDetailSlice2Screens,
-  ...listDetailSlice3Screens(codesRoutes, lotsRoutes),
-  ...listDetailSlice4Screens(locationsDataRoutes, orgQueryRoutes),
-  ...listDetailSlice5Screens(slice5TaskRoutes, slice5RolloutRoutes),
-  ...listDetailSlice6Screens,
-  ...listDetailSlice7Screens,
-  ...metricsScreens,
-  ...myProblemReportsScreens,
-  ...nodeDescriptionScreens,
-  ...notificationBellScreens,
-  ...notificationTemplatesScreens,
-  ...notifyStepPickerScreens,
-  ...numberSequencesScreens,
-  ...officialFormTemplatesScreens,
-  ...pageHeaderNewMenuScreens,
-  ...pageTypeColumnScreens,
-  ...docsShellT2020Screens,
-  ...printMenuT2020Screens,
-  ...printPreviewScreens,
-  ...printTemplatesScreens,
-  ...printWordOnlyScreens,
-  ...problemReportsScreens,
-  ...processBindingScreens,
-  ...processDesignerEditScreens,
-  ...processDesignerVersionsScreens,
-  ...processDiagramScreens,
-  ...processDiscoveryScreens,
-  ...processMetricsScreens,
-  ...publicPagesScreens,
-  ...queryStatesScreens,
-  ...refPickerScreens,
-  ...reportProblemScreens,
-  ...reportsIndexScreens,
-  ...responsibleProposalScreens,
-  ...sessionNoticeScreens,
-  ...shellFooterRoleScreens,
   ...sideMenuDataScreens,
-  ...startFormScreens,
-  ...starterAssigneeScreens,
-  ...subProcessPickerScreens,
-  ...taskCompletedFormScreens,
+  ...helpScreens,
+  ...queryStatesScreens,
+  ...metricsScreens,
+  ...auditLogScreens,
+  ...roleLabelsScreens,
+  ...roleGrantScreens,
+  ...groupsT1610Screens,
   ...taskInboxScreens,
   ...taskInboxAssetsScreens,
   ...taskInboxHandoverScreens,
-  ...taskRefusalScreens,
-  ...taskStarterCancelScreens,
-  ...taskTenantDataHintsScreens,
   ...taskUpgradeScreens,
-  ...timeCodesScreens,
-  ...tokensT2187Screens,
-  ...truncatedListScreens,
-  ...userResetScreens,
-  ...userSignInScreens,
-  ...usersImportScreens,
-  ...voiceModeScreens,
-  ...waitingSinceScreens,
-  ...customRoleScreens,
+  ...navRoleScreens,
+  ...a11yDialogScreens,
+  ...instancesBoardScreens,
   masterDataImport,
   masterDataImportResult,
   ...importReportScreens,
-  ...navRoleScreens,
-  ...roleGrantScreens,
-  ...roleLabelsScreens,
-  topbarLanguage,
+  ...listDetailNarrowScreens,
+  ...listDetailSlice2Screens,
+  ...listDetailSlice3Screens(codesRoutes, lotsRoutes),
+  ...listDetailSlice4Screens(locationsDataRoutes, orgQueryRoutes),
+  ...currenciesScreens,
+  ...approvalRulesScreens,
+  ...officialFormTemplatesScreens,
+  ...problemReportsScreens,
+  ...listDetailSlice5Screens(slice5TaskRoutes, slice5RolloutRoutes),
+  ...fourEyesTaskScreens,
+  ...taskCompletedFormScreens,
+  ...listDetailSlice6Screens,
+  ...listDetailSlice7Screens,
+  ...pageHeaderNewMenuScreens,
+  ...myProblemReportsScreens,
+  ...printTemplatesScreens,
+  ...ledgerSettingsScreens,
+  ...tokensT2187Screens,
+  ...companyNotFoundScreens,
+  ...taskRefusalScreens,
+  ...companySettingsScreens,
+  ...notifyStepPickerScreens,
+  ...canvasPropertyPanelScreens,
+  ...subProcessPickerScreens,
+  ...definitionListFilterScreens,
+  ...starterAssigneeScreens,
+  ...startFormScreens,
+  ...taskStarterCancelScreens,
+  ...nodeDescriptionScreens,
+  ...voiceModeScreens,
+  ...fieldMicScreens,
+  ...numberSequencesScreens,
+  ...integrationMappingsScreens,
+  ...companyConfigScreens,
+  ...notificationTemplatesScreens,
+  ...processMetricsScreens,
+  ...taskTenantDataHintsScreens,
+  ...approvalRoutesScreens,
+  ...timeCodesScreens,
+  ...dictionariesScreens,
+  ...customRoleScreens,
+  ...processBindingScreens,
+  ...printPreviewScreens,
+  ...pageTypeColumnScreens,
+  ...corePageTypeScreens,
+  ...shellFooterRoleScreens,
+  ...firstStepsScreens,
+  ...entityListAndSolutionPackScreens,
+  ...dateFieldScreens,
+  ...helpComponentScreens,
+  ...formRequiredScreens,
+  ...printWordOnlyScreens,
+  ...refPickerScreens,
 ]

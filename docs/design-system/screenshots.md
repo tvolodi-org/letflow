@@ -28,8 +28,12 @@ An unknown value falls back to `light`, `en`, `default`; an unknown screen lists
 
 ## Adding a screen
 
-Add one entry to `web/src/dev/harness/registry.tsx`: `name`, `initialPath` / `routePattern` if it reads route params,
-`routes` (the API calls it makes, with a reply per state), `render`. Worked example: `verify-certificate`
+Add one entry to the file of the module the screen belongs to: `web/src/dev/harness/screens/<module>.ts`, one file
+per module (`hr`, `stock`, `assets`, `maintenance`, `org`, `codes`, `catalog`, `locations`, `exam`, `procurement`,
+`platform`, `core`). The entry carries `name`, `initialPath` / `routePattern` if it reads route params,
+`routes` (the API calls it makes, with a reply per state), `render`. The registry
+(`web/src/dev/harness/registry.tsx`) only joins the modules, so a new screen of a module touches the file of that
+module alone and no other screen task edits one file with it. Worked example: `verify-certificate`
 (`VerifyCertificatePage`, a public page that reads `GET /api/public/certificate/:handle`). Fixture data is plain
 invented data: no real names, ids or secrets.
 
