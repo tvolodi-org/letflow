@@ -982,7 +982,6 @@
 21 test/letflow/api/keycloak_realm_mobile_client_test.exs 30.64
 21 test/letflow/api/scope_shadow_test.exs 7367.70
 21 test/letflow/dlq_test.exs 13783.84
-21 test/letflow/docs/roles_scoped_approvers_test.exs 4.87
 21 test/letflow/documents/boot_precondition_test.exs 5.91
 21 test/letflow/documents/documents_register_test.exs 10179.95
 21 test/letflow/engine/form_computed_label_test.exs 3600.70
@@ -1233,7 +1232,6 @@
 26 test/letflow/identity/pending_admin_binding_test.exs 100489.78
 26 test/letflow/identity/platform_admin_tokens_test.exs 36226.14
 26 test/letflow/identity/tenant_wide_admins_test.exs 19853.29
-26 test/letflow/ledger/amendment_0061_test.exs 40.74
 26 test/letflow/ledger/gap_free_test.exs 17358.30
 26 test/letflow/ledger/key_bound_test.exs 8999.34
 26 test/letflow/ledger/posting_guard_test.exs 30265.10
@@ -1380,7 +1378,6 @@
 29 test/letflow/ledger/storage_test.exs 7737.97
 29 test/letflow/login_discovery/dispatch_notifier_event_test.exs 8467.68
 29 test/letflow/login_discovery/notifier/smtp_test.exs 243.16
-29 test/letflow/module_upgrade/apply_docs_test.exs 3.22
 29 test/letflow/modules/assets/count_result_router_test.exs 7433.53
 29 test/letflow/modules/assets/register_router_test.exs 119897.46
 29 test/letflow/modules/catalog_scope_declarations_test.exs 288.28

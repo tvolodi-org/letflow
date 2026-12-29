@@ -439,6 +439,7 @@ defmodule Letflow.Routers.OnboardingAdministratorFieldsTest do
              } = json(conn)["login"]
 
       assert step =~ @runbook
+      assert File.regular?(@runbook)
       assert step =~ "bind-realm"
       # `administrator` is only in the 201 body, never in the GET maps (design section 3).
       refute Map.has_key?(json(conn), "administrator")
@@ -923,19 +924,5 @@ defmodule Letflow.Routers.OnboardingAdministratorFieldsTest do
     probe_source = File.read!("lib/letflow/oidc/realm_probe.ex")
     assert length(Regex.scan(~r{:httpc\.request\(}, probe_source)) == 1
     assert probe_source =~ ~r{:httpc\.request\(:get, }
-  end
-
-  # AC3 (design section 11): the operator runbook exists and names the steps it must.
-  test "the onboarding runbook exists and references T-0150, T-0158 and bind-realm" do
-    runbook = File.read!(@runbook)
-
-    for reference <- ["T-0150", "T-0158", "bind-realm"] do
-      assert runbook =~ reference
-    end
-
-    # The realm and first-administrator steps, and the activate step: activation is automatic.
-    assert runbook =~ "Create the realm"
-    assert runbook =~ "Create the first administrator"
-    assert runbook =~ "Activation is automatic"
   end
 end

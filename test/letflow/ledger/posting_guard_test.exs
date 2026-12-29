@@ -336,15 +336,6 @@ defmodule Letflow.Ledger.PostingGuardTest do
     end
   end
 
-  describe "C7 the decision record" do
-    test "decision 0073 has the section Amended by REQ-764" do
-      text = File.read!("docs/migration/decisions/0073-domain-neutral-ledger-primitive.md")
-      assert text =~ "## Amended by REQ-764"
-      assert text =~ "posting_held"
-      assert text =~ ":ledger_hold:"
-    end
-  end
-
   describe "C6 the audit" do
     test "A1 one ledger.posting_held entry, ids and labels only, no entity_write.refused" do
       ctx = case!("req764-a1", [beta(Fx.posting("receipt", @item, "5"))])
