@@ -6,7 +6,7 @@
  *  `lf-ref-opt`), so no panel and no divider clips it, and it follows the field when the page scrolls.
  *
  *  The display is rule 17 of the design system: the translated NAME first and the code small (mono) after it;
- *  the display `codeName` is `CODE - Title` (the kinds people type and search by: the item codes, the document
+ *  the display `codeName` is `CODE – Title` (the kinds people type and search by: the item codes, the document
  *  numbers, the org unit codes). Never an internal id and never a UUID: the name and the code are the only two
  *  things the component shows. The search matches the name AND the code, whichever is shown first
  *  (web/src/lib/references/refMatch.ts).
@@ -46,7 +46,7 @@ export interface RefPickerOption {
 }
 
 /** The display of a reference: `name` (the default) is the translated name first and the code small;
- *  `codeName` is `CODE - Title`. */
+ *  `codeName` is `CODE – Title`. */
 export type RefPickerDisplay = 'name' | 'codeName'
 
 /** One part of a reference row: the code, the name or the separator between them. */
@@ -88,6 +88,9 @@ export interface RefPickerProps {
   /** A control that stands after the input INSIDE the box of the field (the microphone of the stock
    *  document form, REQ-965). The shared Field's own slot. */
   trailing?: React.ReactNode
+  /** The word that stands in the empty field. The default is the shared word of the picker ("Search by
+   *  name or code"); a cell of a grid has no room for it and passes a shorter word of its own. */
+  placeholder?: string
   /** Hide the label visually (it stays in the accessibility tree): a cell of a grid has no room for one. */
   hideLabel?: boolean
   /** The value cannot be changed after saving: the Field says so under the control. */
@@ -195,7 +198,7 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
       : [{ kind: 'title', text: title }, { kind: 'sep', text: '–' }, { kind: 'code', text: code }]
   }
 
-  /** The reference as it is shown: the translated name first and the code small, or `CODE - Title`. */
+  /** The reference as it is shown: the translated name first and the code small, or `CODE – Title`. */
   const optionText = (o: RefPickerOption): string =>
     rowParts(o)
       .filter((p) => p.kind !== 'sep')
@@ -405,7 +408,7 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
               autoComplete="off"
               data-testid={`${testId}-input`}
               data-unmatched={unmatchedShown ? 'true' : undefined}
-              placeholder={msg('placeholder')}
+              placeholder={props.placeholder ?? msg('placeholder')}
               value={shown()}
               onFocus={() => {
                 if (readOnly) return

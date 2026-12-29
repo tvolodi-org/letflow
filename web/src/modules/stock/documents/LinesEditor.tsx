@@ -183,12 +183,14 @@ export function LinesEditor(props: {
       unitPrice: { savedHidden: true, cell: num('unitPrice', intl.formatMessage({ id: 'stock.doc.field.unitPrice' })), view: (l) => formatMoney(l.unitPrice, intl.locale) || dash, paste: numPaste('unitPrice') },
       lineValue: { savedHidden: true, cell: num('lineValue', intl.formatMessage({ id: 'stock.doc.field.lineValue' })), view: (l) => formatMoney(l.lineValue, intl.locale) || dash },
       location: {
-        cell: (ctx) => <RefPicker label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId: locationId ?? '' })} options={refOptions(locations)} data-testid={`stock-picker-line-location-${ctx.id}`} />,
+        // REQ-965: a cell of the grid has no room for the long word of the shared picker ("Search by name
+        // or code"), so the cell takes the short word of the family -- the one the plain list showed there.
+        cell: (ctx) => <RefPicker label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel placeholder={t('stock.doc.pick')} value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId: locationId ?? '' })} options={refOptions(locations)} data-testid={`stock-picker-line-location-${ctx.id}`} />,
         view: (l) => nameOf(locations, l.locationId) || dash,
         savedHidden: true,
       },
       responsible: {
-        cell: (ctx) => <RefPicker label={intl.formatMessage({ id: 'stock.col.responsible' })} hideLabel value={ctx.line.responsibleId} onChange={(responsibleId) => ctx.patch({ responsibleId: responsibleId ?? '' })} options={refOptions(employees)} data-testid={`stock-picker-line-responsible-${ctx.id}`} />,
+        cell: (ctx) => <RefPicker label={intl.formatMessage({ id: 'stock.col.responsible' })} hideLabel placeholder={t('stock.doc.pick')} value={ctx.line.responsibleId} onChange={(responsibleId) => ctx.patch({ responsibleId: responsibleId ?? '' })} options={refOptions(employees)} data-testid={`stock-picker-line-responsible-${ctx.id}`} />,
         view: (l) => nameOf(employees, l.responsibleId) || dash,
         savedHidden: true,
       },

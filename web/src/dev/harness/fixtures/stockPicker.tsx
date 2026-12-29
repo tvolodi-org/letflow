@@ -100,7 +100,9 @@ const AUTH = { session: { token: 'harness', tenant_id: 'harness-tenant' } as unk
 const ACCESS = { status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'StockPost', 'StockReverse'] } }
 
 /** The real stock LinesEditor of an opening document in a wide box (the grid needs the width; a draft in the shared
- *  workspace panel is too narrow and falls back to the one-line form). Line 1 has a place, line 2 has none. */
+ *  workspace panel is too narrow and falls back to the one-line form). Line 1 has a place, line 2 has none.
+ *  REQ-965: the grid of the opening balance is a wide table (the picker of the place and of the responsible
+ *  need room for their control and their header), so the box is as wide as the table needs (T-5333). */
 function GridHost(): ReactElement {
   const [lines, setLines] = useState<LineForm[]>([
     { ...emptyLine(), itemId: 'i1', uomId: 'm1', quantity: '12', locationId: 'l3' },
@@ -108,7 +110,7 @@ function GridHost(): ReactElement {
   ])
   return (
     <StockIntlProvider>
-      <div style={{ maxWidth: 1100, padding: 16 }}>
+      <div style={{ maxWidth: 1400, padding: 16 }}>
         <LinesEditor kind="opening" lines={lines} errors={{}} onChange={setLines} />
       </div>
     </StockIntlProvider>

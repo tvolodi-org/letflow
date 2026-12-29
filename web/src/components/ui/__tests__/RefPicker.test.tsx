@@ -49,6 +49,7 @@ interface HarnessProps {
   initialOpen?: boolean
   initialTerm?: string
   emptyState?: { text?: string; reason?: string; link?: React.ReactNode }
+  placeholder?: string
   onChange?: (value: string | null) => void
 }
 
@@ -80,6 +81,7 @@ function Harness(props: HarnessProps): React.ReactElement {
         initialOpen={props.initialOpen}
         initialTerm={props.initialTerm}
         emptyState={props.emptyState}
+        placeholder={props.placeholder}
       />
       <output data-testid="stored">{value ?? ''}</output>
     </form>
@@ -111,6 +113,11 @@ describe('RP-1 the props', () => {
     fireEvent.click(await screen.findByTestId(`ref-picker-option-${OPTIONS[1].value}`))
     expect(seen).toEqual([OPTIONS[1].value])
     expect(screen.getByTestId('stored')).toHaveTextContent(OPTIONS[1].value)
+  })
+
+  it('takes the word of the placeholder from the caller (a cell of a grid has no room for the long one)', () => {
+    render(<Harness placeholder="Choose" />)
+    expect(input()).toHaveAttribute('placeholder', 'Choose')
   })
 
   it('takes no input when it is disabled', () => {

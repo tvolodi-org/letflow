@@ -163,6 +163,19 @@ samp {
 .lf-le__table:not(.lf-le__table--saved) th.is-col-quantity { width: 8.5rem; }
 .lf-le__table:not(.lf-le__table--saved) th.is-idx { width: 3rem; }
 .lf-le__table:not(.lf-le__table--saved) th.is-act { width: 6.5rem; }
+/* REQ-965 (T-5333): the place and the responsible of a line are search-and-choose pickers now, so their cells need
+   room for the control and for their header; without a width of their own they shared the free width of the table
+   equally and the placeholder of the picker was cut in half (the GUI review of the slice). The opening grid is the
+   only one with these columns (the received-on column is its mark), so the other documents keep their widths.
+   The wide grid keeps its natural width and scrolls sideways inside its frame (the rule of the wide line set above),
+   and a long header (a ru or kk label) wraps instead of being cut. */
+.lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) { min-width: 82rem; }
+.lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th { white-space: normal; }
+.lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-item { width: 17rem; }
+.lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-lot { width: 7rem; }
+.lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-location { width: 9rem; }
+.lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-responsible { width: 9rem; }
+.lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-receivedOn { width: 9rem; }
 .lf-lines--edit { min-width: 38rem; }
 /* T-1438: components.css gives the table a min-width of about 632 px, 2 px more than the ~630 px lines card, so the view table
    showed a full-width horizontal scrollbar (measured: scroll box 630, table 632). A view table has no inputs that need the floor;
@@ -562,7 +575,11 @@ samp {
 .lf-voice-panel__setting .lf-voice-panel__langs { margin-block: 0; }
 .lf-field-mic { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block: var(--space-2); min-width: 0; }
 .lf-field-mic--block { margin-block: 0; }
-.lf-control:has(> .lf-trail) select { padding-right: calc(34px + var(--control-h)); }
+/* The trailing control stands INSIDE the box of the field (the microphone of the voice, the clear action of
+   a search field), so the text of the control must stop before it: the select had room for it, the input
+   did not, and a long placeholder (kk) ran under the microphone (T-5333, the GUI review of REQ-965). */
+.lf-control:has(> .lf-trail) select,
+.lf-control:has(> .lf-trail) input { padding-right: calc(34px + var(--control-h)); }
 .lf-trail { position: absolute; top: 0; right: 34px; width: var(--control-h); height: var(--control-h); display: flex; }
 .lf-trail .lf-btn { --h: var(--control-h); width: 100%; min-height: 0; height: 100%; border: 0; border-radius: 0; background: transparent; }
 .lf-control textarea ~ .lf-trail { position: static; flex: none; align-self: flex-start; }

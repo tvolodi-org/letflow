@@ -74,6 +74,14 @@ describe('opening lines', () => {
     expect(texts.some((t) => /Shelf 2/.test(t))).toBe(true)
     expect(texts.some((t) => /Shelf 3/.test(t))).toBe(false)
   })
+  it('W4 the cell of the grid shows the short word of the family: the long word of the shared picker does not fit a cell', async () => {
+    renderStock(`${LIST}/new?kind=opening`, withPost)
+    const row = await addFirstLine()
+    // REQ-965 (T-5333): the cell of the place and of the responsible is narrow, so it takes the short word
+    // of the family ("Choose"), not the long word of the shared picker ("Search by name or code").
+    expect(within(row).getByLabelText('Location')).toHaveAttribute('placeholder', 'Choose')
+    expect(within(row).getByLabelText('Responsible')).toHaveAttribute('placeholder', 'Choose')
+  })
   it('W3 an explicit place is kept when the item is picked', async () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
     const row = await addFirstLine()
