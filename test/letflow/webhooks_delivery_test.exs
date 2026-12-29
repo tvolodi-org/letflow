@@ -186,6 +186,28 @@ defmodule Letflow.WebhooksDeliveryTest do
       assert reloaded_subscription.consecutive_failures == 1
     end
 
+    test "an answer over the size cap is refused and not kept" do
+      %{schema_name: schema_name} = provisioned_tenant("t5450-cap")
+
+      server =
+        WebhookTestServer.start_with_responder(fn _request ->
+          if Process.get(:t5450_big_answer_sent) do
+            {200, "{}"}
+          else
+            Process.put(:t5450_big_answer_sent, true)
+            {200, String.duplicate("A", 1024 * 1024 + 1)}
+          end
+        end)
+
+      subscription = create_subscription!(schema_name, server.url)
+
+      assert {:ok, delivery} = Webhooks.deliver(subscription, unique_event_type(), %{"x" => 1})
+
+      assert [first, _second] = attempts_for(schema_name, delivery.delivery_id)
+      assert first.status == :FAILED
+      assert first.last_error == "transport error: response too large"
+    end
+
     test "connection refused" do
       %{schema_name: schema_name} = provisioned_tenant("req183-ac2-refused")
       refused_url = WebhookTestServer.refused_url()

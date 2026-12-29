@@ -127,6 +127,10 @@ defmodule Letflow.Webhooks do
 
   @signature_header "X-Letflow-Signature"
   @http_timeout_ms 10_000
+  # T-5450: the body of an answer is not used; this bounds what a target can make us hold.
+  # `:httpc` checks it for a declared length and for chunked answers, not for an answer that
+  # ends only when the connection closes (that one is bounded by the timeout).
+  @max_response_bytes 1024 * 1024
 
   # ===========================================================================
   # create/2 (design §3.1)
@@ -574,7 +578,8 @@ defmodule Letflow.Webhooks do
            :post,
            request,
            [{:timeout, @http_timeout_ms}, {:autoredirect, false}] ++ tls_options,
-           body_format: :binary
+           body_format: :binary,
+           max_body_size: @max_response_bytes
          ) do
       {:ok, {{_http_version, status_code, _reason_phrase}, _resp_headers, _resp_body}}
       when status_code >= 200 and status_code < 300 ->
@@ -590,6 +595,7 @@ defmodule Letflow.Webhooks do
 
   # The kind of a transport failure and nothing of its content.
   defp error_class(:timeout), do: "timeout"
+  defp error_class(:body_too_big), do: "response too large"
   defp error_class({:failed_connect, _details}), do: "connection failed"
   defp error_class(_other), do: "request failed"
 
