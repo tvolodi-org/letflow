@@ -10,6 +10,9 @@ defmodule Letflow.Modules.Hr.OrderApprovalTest do
   can be executed again; A-5 a bad decision word is refused; A-6 an `executed` order is neither edited
   nor deleted; A-7 tenant B cannot touch an order of tenant A (INV-10).
 
+  A-8 (T-5442): a completed instance of an ordinary definition that carries the order id is not the
+  approval of the order.
+
   `async: false`: tenant provisioning. Invented people only (D-261).
   """
 
@@ -21,16 +24,20 @@ defmodule Letflow.Modules.Hr.OrderApprovalTest do
 
   alias Letflow.Api.TenantGrants
   alias Letflow.Approval.Routes
+  alias Letflow.Definitions
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
+  alias Letflow.Engine
   alias Letflow.Entities.EventTypes
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Records
+  alias Letflow.EventStore.InstanceProjection
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.OrderApproval
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Org
+  alias Letflow.Modules.ProcessActivator
   alias Letflow.SodSupport, as: S
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning.ColumnPromotion
@@ -329,5 +336,67 @@ defmodule Letflow.Modules.Hr.OrderApprovalTest do
     assert approve(b, ob, id).status == 404
     assert approve(a, ex, id).status == 200
     assert approve(b, ob, id).status == 404
+  end
+
+  # The attack of T-5436 finding 2: anyone who may start an ordinary definition chooses its start
+  # variables, so an `order_id` in them must not make that instance the approval of the order.
+  test "A-8: a completed ordinary instance carrying the order id does not approve the order",
+       %{a: a, ex: ex, ap: ap, c1: c1} do
+    put_route!(a)
+    id = draft!(a, ex, c1)
+    assert approve(a, ex, id).status == 200
+
+    forged = forged_instance!(a.schema_name, ex, id)
+
+    assert %{status: :completed, variables: %{"order_id" => ^id}} =
+             Repo.get_by!(InstanceProjection, [instance_id: forged], prefix: a.schema_name)
+
+    # The executor's second call still meets the real stage, which refuses the executor.
+    conn = approve(a, ex, id)
+    assert conn.status == 422, conn.resp_body
+    assert conn.resp_body =~ "approval_route_"
+
+    order = get_order(a, ex, id)
+    assert order["state"] == "executed"
+    refute Map.has_key?(order, "number")
+    refute Map.has_key?(order, "register_row_id")
+
+    # the real decision still works with the forged instance being the newest one
+    conn = approve(a, ap, id)
+    assert conn.status == 200, conn.resp_body
+    assert body_of(conn)["state"] == "approved"
+  end
+
+  # An instance of a tenant's own definition, START to END, started the public way (no module_start).
+  defp forged_instance!(schema, actor, order_id) do
+    attrs = %{
+      name: "t5442-ordinary-#{System.unique_integer([:positive])}",
+      version: "1.0.0",
+      graph: %{
+        "nodes" => [
+          %{"id" => "start", "node_type" => "START"},
+          %{"id" => "end", "node_type" => "END"}
+        ],
+        "edges" => [%{"id" => "e1", "source" => "start", "target" => "end"}]
+      }
+    }
+
+    {:ok, definition} = Definitions.create(Map.put(attrs, :created_by, actor), prefix: schema)
+
+    {:ok, authority} = ProcessActivator.system_authority(schema)
+    {:ok, _} = Definitions.activate(definition.id, prefix: schema, activator: authority)
+
+    {:ok, started} =
+      Engine.create(
+        %{
+          definition_name: attrs.name,
+          initial_variables: %{"order_id" => order_id},
+          actor_id: actor,
+          idempotency_key: Ecto.UUID.generate()
+        },
+        prefix: schema
+      )
+
+    started.instance_id
   end
 end
