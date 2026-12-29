@@ -38,6 +38,14 @@ defmodule Letflow.Modules.Locations do
   active location), `location_ids_for_org_unit/2` and `org_unit_ids_for_location/2` (sorted, unique,
   only active ends of live active links). `lookup/2` and `active?/2` answer for `location_node` only.
 
+  ## Lookup by scanned address (GH #3810 / REQ-734)
+
+  `lookup_by_address/2` finds the live `location_node` whose stored `address` is exactly the given
+  text and returns the map of `lookup/2` (a retired node too, with `active` false). It is
+  `{:error, :not_found}` for an unknown address, another tenant's address, a soft-deleted node, an
+  empty or non-text address (also invalid UTF-8 or a NUL byte), and a non-text or non-tenant
+  prefix. No route serves it, and `Letflow.Modules.Codes.resolve/2` does not use it.
+
   ## Read API contract (GH #2664)
 
   `prefix` must be derived server-side from the authenticated tenant, never from HTTP input:
@@ -165,6 +173,40 @@ defmodule Letflow.Modules.Locations do
   """
   @spec lookup(prefix :: String.t(), id :: term()) :: {:ok, map()} | {:error, :not_found}
   def lookup(prefix, id), do: ReadApi.lookup(prefix, id, @node)
+
+  @doc """
+  The live `location_node` of tenant `prefix` whose `address` equals `address` exactly (GH #3810 /
+  REQ-734): no trimming and no case folding. The same map as `lookup/2`; a retired node has
+  `"active"` false. Anything else (see the moduledoc) is `{:error, :not_found}`, never a raise. It
+  takes no principal and applies no scope, so a caller that shows the result checks access itself.
+  """
+  @spec lookup_by_address(prefix :: term(), address :: term()) ::
+          {:ok, map()} | {:error, :not_found}
+  def lookup_by_address(prefix, address) when is_binary(prefix) and is_binary(address) do
+    # Postgres refuses invalid UTF-8 and NUL in a text parameter with a raise (INV-8).
+    with true <- address != "" and String.valid?(address) and not String.contains?(address, <<0>>),
+         {:ok, _tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
+         %Latest{} = row <-
+           Repo.one(
+             from(t in "entity_location_node",
+               join: l in Latest,
+               on: l.record_id == t.record_id and l.entity_type == "location_node",
+               where: t.address == ^address and not l.deleted,
+               select: l
+             ),
+             prefix: prefix
+           ) do
+      {:ok,
+       Map.merge(row.field_values, %{
+         "record_id" => row.record_id,
+         "entity_type" => row.entity_type
+       })}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def lookup_by_address(_prefix, _address), do: {:error, :not_found}
 
   @doc "The active, live `location_node` records of tenant `prefix` (REQ-741); see `ReadApi.list_active/2`."
   @spec list_active(prefix :: term()) :: {:ok, [map()]} | {:error, :not_found}
