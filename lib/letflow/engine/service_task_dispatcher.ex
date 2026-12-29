@@ -654,9 +654,11 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
 
   @doc """
   Called once per tenant schema per tick by `ServiceTaskDispatcher.Poller`,
-  never by application code directly. Never raises — every per-row failure
-  is caught internally (`attempt_dispatch/2`'s own `Repo.transaction/1`
-  boundary) and folded into the returned counts (design §5.5, INV-STD-5).
+  never by application code directly. No per-row failure raises out of it:
+  `attempt_dispatch/2` has its own boundary, and the whole per-row pipeline,
+  the engine re-entry included, is rescued again here (T-5444), so one row
+  cannot stop the rows after it (design §5.5, INV-STD-5). The claim query
+  itself can raise; the poller rescues that per tenant.
 
   REQ-215 design doc §3.1 -- this reduce loop is the one, sole call site for
   `Letflow.Engine.advance_after_service_task_outcome/4`: strictly AFTER
@@ -688,11 +690,40 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
       },
       fn dispatch_id, acc ->
         dispatch_id
-        |> attempt_dispatch(tenant_schema)
-        |> maybe_advance_after_outcome(dispatch_id, tenant_schema)
+        |> dispatch_and_advance(tenant_schema)
         |> fold_attempt_result(acc)
       end
     )
+  end
+
+  # T-5444: the engine re-entry runs outside attempt_dispatch/2's rescue and
+  # evaluates tenant-authored gateway conditions on tenant data. A raise there
+  # must cost this row only, never the shared poller.
+  defp dispatch_and_advance(dispatch_id, tenant_schema) do
+    dispatch_id
+    |> attempt_dispatch(tenant_schema)
+    |> maybe_advance_after_outcome(dispatch_id, tenant_schema)
+  rescue
+    exception -> report_raised_dispatch(dispatch_id, exception.__struct__, tenant_schema)
+  catch
+    kind, _value -> report_raised_dispatch(dispatch_id, kind, tenant_schema)
+  end
+
+  # Value-free by design (the ISS-0928 rule): an exception's message can carry
+  # instance variables or the response body, so only its module is logged.
+  defp report_raised_dispatch(dispatch_id, raised, tenant_schema) do
+    Logger.error(
+      "service_task dispatch raised: dispatch_id=#{dispatch_id} " <>
+        "tenant_schema=#{tenant_schema} exception=#{inspect(raised)}"
+    )
+
+    try do
+      maybe_audit_service_task_advance_failure(dispatch_id, :other, tenant_schema)
+    rescue
+      _error -> :ok
+    end
+
+    {:error, :raised}
   end
 
   # REQ-215 design doc §3.1's own call-site list: only {:advance, _} and

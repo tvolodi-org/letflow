@@ -369,6 +369,9 @@ fi
 # `mix test` would turn into "run everything"). No line for the slice: nothing to run, exit 0.
 # Needs the manifest (its header still has to match TOTAL). Unset, nothing changes.
 plan_path="${TEST_PARALLEL_PLAN:-}"
+# T-5420: the plan is this run's alone. A test that runs this script again (the unit tier, in every
+# pull-request shard) must not inherit it.
+unset TEST_PARALLEL_PLAN
 if [ -n "$plan_path" ]; then
   if [ -z "$manifest_path" ] || [ ! -r "$plan_path" ]; then
     echo "test_parallel: ERROR TEST_PARALLEL_PLAN='$plan_path' needs a readable plan file and TEST_PARALLEL_MANIFEST" >&2
