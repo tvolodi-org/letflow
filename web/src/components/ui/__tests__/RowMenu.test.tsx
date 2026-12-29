@@ -2,7 +2,7 @@
 /** T-5434 — the shared row menu (components/ui/RowMenu.tsx). */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RowMenu, type RowMenuItem } from '../RowMenu'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 
@@ -72,5 +72,39 @@ describe('RowMenu', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     rerender(<RowMenu row="Row 1" items={[]} />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('PortalMenu placement (T-5434)', () => {
+  it('places the popup again when its content grows after it opened', () => {
+    let resized: (() => void) | undefined
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          resized = cb
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    // a window of 390 px, the trigger in its middle; the popup is narrow first and wide once the facts are read
+    let width = 200
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const menu = this.getAttribute('role') === 'menu'
+      return { left: 131, right: 175, top: 200, bottom: 244, width: menu ? width : 44, height: 44, x: 131, y: 200, toJSON: () => ({}) }
+    })
+    const inner = window.innerWidth
+    window.innerWidth = 390
+    render(<RowMenu row="Row 1" items={items(() => {})} />)
+    fireEvent.click(trigger())
+    const popup = screen.getByTestId('portal-menu')
+    expect(popup.style.left).toBe('131px')
+    width = 360
+    act(() => resized?.())
+    expect(popup.style.left).toBe('22px')
+    window.innerWidth = inner
+    rect.mockRestore()
+    vi.unstubAllGlobals()
   })
 })

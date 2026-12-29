@@ -46,7 +46,11 @@ export function PortalMenu({ anchor, menuRef, label, children, fullWidthBelow }:
     place()
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
+    // T-5434: items can change after opening (the asset card reads its facts then) and widen the box; place it again.
+    const grown = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    if (menuRef.current != null) grown?.observe(menuRef.current)
     return () => {
+      grown?.disconnect()
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
