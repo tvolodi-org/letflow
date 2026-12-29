@@ -589,4 +589,33 @@ defmodule Letflow.Modules.Exam.GradingMarkTest do
       refute seed_b.session.record_id in ids
     end
   end
+
+  describe "T-5451 own answer" do
+    test "a TENANT_ADMIN cannot mark the answer of their own session" do
+      tenant = tenant("t5451-own-mark")
+      admin = user_ctx(tenant, ["TENANT_ADMIN", "CANDIDATE"])
+      schema = tenant.schema_name
+      short = create_question!(schema, "shorttext")
+
+      session =
+        ExamFixtures.create_record!(schema, "session", %{
+          "exam_id" => create_exam!(schema, 50).record_id,
+          "user_id" => admin.user_id,
+          "status" => "grading_pending",
+          "started_at" => "2026-10-01T10:00:00Z",
+          "expires_at" => "2026-10-01T11:00:00Z",
+          "attempt_number" => 1
+        })
+
+      row = score!(schema, session.record_id, short.record_id, 0.0, 2.0, "pending_manual")
+
+      conn = grade(admin, session.record_id, short.record_id, %{"score" => 2.0})
+
+      assert conn.status == 403, conn.resp_body
+      assert json(conn)["detail"] == "you cannot grade your own exam"
+
+      assert stored(schema, "session_question_score", row.record_id)["grading_status"] ==
+               "pending_manual"
+    end
+  end
 end

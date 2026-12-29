@@ -105,7 +105,8 @@ defmodule Letflow.ScheduledJobs do
   end
 
   @doc """
-  Edits `title`, `variables`, `scope_node_id`, `interval_minutes` or `anchor_at`. When the interval
+  Edits `title`, `variables`, `scope_node_id`, `interval_minutes` or `anchor_at`; a change makes
+  `actor_id` the run actor (T-5451). When the interval
   or the anchor changes, `next_run_at` is recomputed from now. The audit entry lists the changed
   field names only. A call that changes nothing writes nothing.
   """
@@ -124,7 +125,13 @@ defmodule Letflow.ScheduledJobs do
         if map_size(changes) == 0 do
           {:noop, job}
         else
-          changes = maybe_reschedule(job, changes, Job.usec(now))
+          # T-5451: the job runs as `created_by`, so whoever changes what it does becomes that
+          # actor; nobody's edit runs under another person's name. The router re-authorizes the
+          # editor first.
+          changes =
+            job
+            |> maybe_reschedule(changes, Job.usec(now))
+            |> Map.put(:created_by, actor_id)
 
           {:update, changes, "scheduled_job.updated",
            %{"changed_fields" => changed_names(changes)}}
@@ -246,7 +253,7 @@ defmodule Letflow.ScheduledJobs do
   defp changed_names(changes) do
     changes
     |> Map.keys()
-    |> Enum.reject(&(&1 == :next_run_at))
+    |> Enum.reject(&(&1 in [:next_run_at, :created_by]))
     |> Enum.map(&Atom.to_string/1)
     |> Enum.sort()
   end

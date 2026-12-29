@@ -1290,14 +1290,23 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
     end
   end
 
-  # `{completed_by, output_variables}` of the latest completed task of `node`, or nil.
+  # `{completed_by, output_variables}` of the latest completed task of `node`, or nil. T-5451: only
+  # a task of the stock module's own definitions (or one the tenant bound for them) counts; a
+  # definition of the tenant's own with the same node id and `document_id` is not a posting.
   defp completer_row(prefix, id, node) do
+    ids =
+      Enum.flat_map(
+        Kinds.definition_names() ++
+          [@reversal_definition, @count_definition, @composite_definition],
+        &definition_ids(prefix, &1)
+      )
+
     Repo.one(
       from(t in Task,
         join: p in InstanceProjection,
         on: p.instance_id == t.instance_id,
         where:
-          t.status == :completed and t.node_id == ^node and
+          t.status == :completed and t.node_id == ^node and p.definition_id in ^ids and
             fragment("?->>'document_id' = ?", p.variables, ^id),
         order_by: [desc: t.completed_at],
         limit: 1,

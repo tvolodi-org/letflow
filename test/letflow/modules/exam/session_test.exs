@@ -1871,6 +1871,7 @@ defmodule Letflow.Modules.Exam.SessionTest do
       %{exam: live} = build_minimal_exam!(schema)
       %{exam: archived} = build_minimal_exam!(schema, exam_attrs: %{"status" => "archived"})
       ExamFixtures.delete_record!(schema, "exam", dead.record_id)
+      for exam <- [dead, live, archived], do: ExamFixtures.assign_all!(schema, exam.record_id)
 
       assert {:ok, %{items: items, next_cursor: cursor}} =
                Session.list_available_exams(schema, scope: :all, user_id: Ecto.UUID.generate())
@@ -1886,11 +1887,36 @@ defmodule Letflow.Modules.Exam.SessionTest do
       %{schema_name: schema} = tenant("gh2760-list-no-deletion")
       %{exam: a} = build_minimal_exam!(schema)
       %{exam: b} = build_minimal_exam!(schema)
+      for exam <- [a, b], do: ExamFixtures.assign_all!(schema, exam.record_id)
 
       assert {:ok, %{items: items}} =
                Session.list_available_exams(schema, scope: :all, user_id: Ecto.UUID.generate())
 
       assert Enum.sort(Enum.map(items, &item_id/1)) == Enum.sort([a.record_id, b.record_id])
+    end
+  end
+
+  describe "T-5451 -- list_available_exams/2 offers only assigned exams" do
+    test "another candidate's exam and an unassigned one are not listed, on any page" do
+      %{schema_name: schema} = tenant("t5451-list-assigned")
+      %{exam: mine} = build_minimal_exam!(schema)
+      %{exam: theirs} = build_minimal_exam!(schema)
+      %{exam: unassigned} = build_minimal_exam!(schema)
+      me = Ecto.UUID.generate()
+      ExamFixtures.assign!(schema, mine.record_id, "user", me)
+      ExamFixtures.assign!(schema, theirs.record_id, "user", Ecto.UUID.generate())
+
+      assert {:ok, %{items: [item]}} =
+               Session.list_available_exams(schema, scope: :all, user_id: me)
+
+      assert item.record_id == mine.record_id
+
+      # A page of one item skips the pages that hold nothing for this candidate.
+      assert {:ok, %{items: [only]}} =
+               Session.list_available_exams(schema, scope: :all, user_id: me, page_size: 1)
+
+      assert only.record_id == mine.record_id
+      refute only.record_id == unassigned.record_id
     end
   end
 

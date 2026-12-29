@@ -28,14 +28,14 @@ defmodule Letflow.Routers.ScheduledJobs do
   The tenant comes only from `conn.assigns.scoped_opts` (INV-1); the path, query and body carry no
   tenant, and a body `tenant_id` is a validation error. The router makes no `Repo` call itself.
 
-  ## Create and enable
+  ## Create, edit and enable
 
-  A job cannot start what its owner could not start by hand. Create and enable require an OIDC
+  A job cannot start what its owner could not start by hand. Create, edit and enable require an OIDC
   credential (403 `api_token_not_allowed`: the sweep re-checks the creating user), the
   `:InstancesStart` permission (403 `forbidden`) and the start-scope rule of `POST /instances`
   (422 `invalid_scope_node`, the one answer for unknown, retired, out-of-scope and other-tenant
-  nodes). Nothing is stored on a refusal. Edits are not re-checked: the sweep re-checks the creating
-  user at every run.
+  nodes). Nothing is stored on a refusal. An edit that changes something makes the editor the run
+  actor (`created_by`, T-5451); the sweep re-checks that user at every run.
 
   Responses are built by the allowlist `job_map/1` (INV-2): no `tenant_id`.
   """
@@ -73,16 +73,15 @@ defmodule Letflow.Routers.ScheduledJobs do
   end
 
   authz_patch "/:id", :ScheduledJobsManage do
-    case object_body(conn) do
-      {:ok, params} ->
-        reply(
-          conn,
-          200,
-          ScheduledJobs.update(prefix(conn), conn.params["id"], params, actor(conn))
-        )
+    id = conn.params["id"]
 
-      other ->
-        refuse(conn, other)
+    # T-5451: the editor becomes the run actor, so an edit needs the same check as a create.
+    with {:ok, params} <- object_body(conn),
+         {:ok, job} <- ScheduledJobs.get(prefix(conn), id),
+         :ok <- authorize_job_start(conn, Map.get(params, "scope_node_id", job.scope_node_id)) do
+      reply(conn, 200, ScheduledJobs.update(prefix(conn), id, params, actor(conn)))
+    else
+      other -> refuse(conn, other)
     end
   end
 
