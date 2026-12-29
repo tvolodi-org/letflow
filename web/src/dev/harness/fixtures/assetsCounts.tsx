@@ -1,11 +1,15 @@
 /** Harness fixtures of the asset count order screens (T-1933 / REQ-822 K7a). Invented data only. Own file (one registry
  *  line): sibling style tasks all edit the registry. One screen name per state, so shots do not overwrite each other. */
-import { useEffect, type ReactElement } from 'react'
+import { lazy, Suspense, useEffect, type ReactElement } from 'react'
+import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { BrandingProvider } from '@/theming/BrandingProvider'
+import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
 import AssetCountsPage from '@/modules/assets/counts/AssetCountsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { AUTH as SHELL_AUTH, makeRoutes } from './layoutBase'
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
   record_id: id,
@@ -224,8 +228,36 @@ const scan = (...texts: string[]) => (e: ReactElement) => <ScanSequence texts={t
 const sheet = (name: string, variant: Variant, opts: Parameters<typeof screen>[2] = {}) => screen(`assets-sheet-${name}`, variant, { id: 'c-counting', ...opts })
 const DIALOG_OK = '[role="dialog"] .lf-btn--primary'
 
+// Lazy: the real shell reads `window` at import (node-environment harness tests import the registry).
+const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
+
+/** The count sheet in the REAL AppShell with the side menu (the wide shot of a list screen). */
+const shellSheet: HarnessScreen = {
+  name: 'assets-sheet-shell',
+  routes: [...makeRoutes(null), ...routesOf('counting')],
+  initialPath: '/c-counting',
+  render: () => (
+    <AuthContext.Provider value={SHELL_AUTH}>
+      <BrandingProvider>
+        <AccessStateProvider state={FULL}>
+          <LayoutPrefsProvider>
+            <Suspense fallback={null}>
+              <Routes>
+                <Route element={<AppShell />}>
+                  <Route path="/:id" element={<AssetCountsPage />} />
+                </Route>
+              </Routes>
+            </Suspense>
+          </LayoutPrefsProvider>
+        </AccessStateProvider>
+      </BrandingProvider>
+    </AuthContext.Provider>
+  ),
+}
+
 /** K7b: the states of the count sheet. */
 const sheetScreens: HarnessScreen[] = [
+  shellSheet,
   sheet('open-confirm', 'default', { id: 'c-ordered', wrap: click('[data-testid="count-open"]') }),
   sheet('open-refused', 'refuse-open', { id: 'c-ordered', wrap: click('[data-testid="count-open"]', DIALOG_OK) }),
   sheet('counting', 'counting'),
