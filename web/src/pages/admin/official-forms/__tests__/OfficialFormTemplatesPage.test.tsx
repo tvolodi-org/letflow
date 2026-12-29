@@ -804,6 +804,10 @@ describe('T-5358 the form shipped as a Word file', () => {
     const m = officialFormsMessages.en
     expect(screen.getByTestId('official-forms-starter')).toHaveTextContent(m['officialForms.action.downloadTemplate'])
     expect(screen.queryByTestId('official-forms-copy-default')).toBeNull()
+    // The standard of this form is a Word template, not a layout.
+    const current = screen.getByTestId('official-forms-current')
+    await waitFor(() => expect(current).toHaveTextContent('Kazakh: standard template'))
+    expect(current).not.toHaveTextContent('standard layout')
   })
 
   it.each(['en', 'ru', 'kk'] as const)('says Word only and promises no PDF (%s)', async (locale) => {

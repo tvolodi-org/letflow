@@ -357,7 +357,9 @@ export function OfficialFormDetail(props: Props) {
                 <li key={l}>
                   {a && ownTemplate
                     ? t('officialForms.current.own', { lang: langName(l), n: a.version_no, date: date(a.activated_at) })
-                    : t('officialForms.current.standard', { lang: langName(l) })}
+                    : t(shipped ? 'officialForms.current.standardTemplate' : 'officialForms.current.standard', {
+                        lang: langName(l),
+                      })}
                 </li>
               )
             })}

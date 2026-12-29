@@ -4,14 +4,14 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
   `priv/print_templates/hr_contract.docx` (two columns, Kazakh | Russian), filled by the same
   engine as a company's own template. No JSON layout and no drawing code of it remain.
 
-  Pure (no database). Every value here is invented. IDs S1..S7.
+  Pure (no database). Every value here is invented. IDs S1..S8.
   """
 
   use ExUnit.Case, async: true
 
   alias Letflow.Documents.{FormPrint, FormTemplate, ShippedTemplate}
   alias Letflow.Documents.FormTemplate.{Keys, Sample}
-  alias Letflow.Modules.Hr.ContractClauses
+  alias Letflow.Modules.Hr.{CardPrint, ContractClauses}
 
   @form "hr_contract"
   @clean [scanner: ShippedTemplate]
@@ -251,16 +251,18 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     refute xml =~ ~s(<w:w w:val="128"/>)
   end
 
-  test "S6 a paragraph of empty names only is left out; a cell and a text paragraph stay" do
+  test "S6 an absent sentence is left out; a write-in line, a cell and a text paragraph stay" do
     p = fn text -> "<w:p><w:r><w:t>#{text}</w:t></w:r></w:p>" end
     cell = fn inner -> "<w:tc><w:tcPr/>#{inner}</w:tc>" end
 
     body =
-      p.("{{place}}") <>
+      p.("{{probation_clause}}") <>
+        p.("{{material_liability.ru}}") <>
+        p.("{{place}}") <>
         p.("Place: {{place}}") <>
         p.("{{number}}") <>
         "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol/><w:gridCol/></w:tblGrid><w:tr>" <>
-        cell.(p.("{{place}}") <> p.("{{place}}")) <>
+        cell.(p.("{{probation_clause}}") <> p.("{{probation_clause}}")) <>
         cell.(p.("kept")) <> "</w:tr></w:tbl>" <> p.("end")
 
     {:ok, files} = :zip.unzip(bytes(), [:memory])
@@ -282,7 +284,7 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     xml = part(bin, "word/document.xml")
 
     assert Enum.map(paragraphs(xml), &text_of/1) ==
-             ["Place: ____________", "7", "____________", "kept", "end"]
+             ["____________", "Place: ____________", "7", "", "kept", "end"]
   end
 
   test "S7 the contract prints as Word only, with and without a tenant" do
@@ -293,5 +295,23 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
 
     refute part(bin, "word/document.xml") =~ "{{"
     assert FormPrint.build(@form, %{}, "en", :docx) == {:error, :lang_not_supported}
+  end
+
+  test "S8 the empty print keeps the lines to write on: city and date, company and employee name" do
+    assert {:ok, @form, empty} = CardPrint.empty_data(@form)
+
+    for lang <- ["ru", "kk"] do
+      assert {:ok, bin} = FormPrint.build(@form, empty, lang, :docx)
+
+      lines =
+        for p <- paragraphs(part(bin, "word/document.xml")),
+            text = String.trim(text_of(p)),
+            text =~ ~r/^_{12}(\s+_{12})*$/u,
+            do: length(Regex.scan(~r/_{12}/, text))
+
+      # In file order: place and date under the two titles; then the requisites of the two
+      # columns: the company (with the signer's position), and the employee.
+      assert lines == [2, 2, 1, 2, 1, 2, 1, 1], lang
+    end
   end
 end

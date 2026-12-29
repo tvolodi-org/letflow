@@ -26,6 +26,7 @@ defmodule Letflow.Documents.FormTemplate.Keys do
             extra: [],
             employee: [],
             older: [],
+            sentences: [],
             blocks: [],
             sources: %{},
             logo: "tenant.logo"
@@ -36,7 +37,8 @@ defmodule Letflow.Documents.FormTemplate.Keys do
 
   # A shipped Word template (T-5358) has no layout: its names are the ones its module's print
   # builder says it supplies (`:fields` print an empty line when unset, `:signatures` are
-  # `sig.<key>.<part>`). It has no `legal.*` name: its wording is the file's own.
+  # `sig.<key>.<part>`). It has no `legal.*` name: its wording is the file's own. `:sentences`
+  # are the names that are a whole sentence, absent when the document does not carry it.
   defp shipped_keys(form) do
     names = Catalog.print_names(form)
     signatures = Map.get(names, :signatures, [])
@@ -47,7 +49,13 @@ defmodule Letflow.Documents.FormTemplate.Keys do
             part <- parts,
             do: "sig.#{key}." <> part
 
-    struct!(%__MODULE__{data: data, signatures: signatures}, Facts.for_form(form, data))
+    keys = %__MODULE__{
+      data: data,
+      signatures: signatures,
+      sentences: Map.get(names, :sentences, [])
+    }
+
+    struct!(keys, Facts.for_form(form, data))
   end
 
   defp layout_keys(form) do

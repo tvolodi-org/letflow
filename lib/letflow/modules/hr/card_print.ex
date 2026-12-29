@@ -166,7 +166,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
       document: @contract_document ++ ContractClauses.names(),
       older: @contract_older,
       fields: @contract_fields,
-      signatures: @contract_signatures
+      signatures: @contract_signatures,
+      sentences: ContractClauses.names() ++ ["material_liability"]
     }
   end
 

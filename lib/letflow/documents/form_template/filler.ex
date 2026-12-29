@@ -183,24 +183,30 @@ defmodule Letflow.Documents.FormTemplate.Filler do
 
   # -- the empty paragraph rule (T-5358, design "templates for all documents") ----------------
 
-  # A paragraph that holds only names, all of them empty (`judged/3`), is left out; one with any text of its own stays, as do a paragraph with a picture, a break or a
-  # section. A cell, header, footer and text box keep their last paragraph. A repeated row is
-  # judged per line, in `expand`, so it is left alone here (`line_names`).
-  # What the empty paragraph rule reads. A shipped Word file (T-5358) has its own lines to write on,
-  # so the blank of an unset field counts as empty there. The other forms keep that blank (a line
-  # to fill in by hand) and their logo line, so only an absent sentence or a "" value goes.
+  # A paragraph that holds only names, all of them empty (`judged/3`), is left out; one with any
+  # text of its own stays, as do a paragraph with a picture, a break or a section. A cell, header,
+  # footer and text box keep their last paragraph. A repeated row is judged per line, in `expand`,
+  # so it is left alone here (`line_names`).
+  # What the empty paragraph rule reads. The blank of an unset field is a line to fill in by hand,
+  # so it is not empty. In a shipped Word file (T-5358) a whole-sentence name (`keys.sentences`)
+  # that the document does not carry has no such line: it counts as empty. The other forms keep
+  # their logo line; only an absent sentence or a "" value goes.
   defp judged(form, keys, values) do
     cond do
-      ShippedTemplate.form?(form) ->
-        blank = FormPrint.Pdf.blank()
-        Map.new(values, fn {k, v} -> {k, if(v == blank, do: "", else: v)} end)
-
-      keys ->
-        Map.put(values, keys.logo, keys.logo)
-
-      true ->
-        values
+      ShippedTemplate.form?(form) -> absent_sentences(keys.sentences, values)
+      keys -> Map.put(values, keys.logo, keys.logo)
+      true -> values
     end
+  end
+
+  defp absent_sentences(sentences, values) do
+    blank = FormPrint.Pdf.blank()
+
+    sentences
+    |> Enum.flat_map(fn name -> [name | Enum.map(Keys.suffixes(), &(name <> "." <> &1))] end)
+    |> Enum.reduce(values, fn name, acc ->
+      if acc[name] == blank, do: Map.put(acc, name, ""), else: acc
+    end)
   end
 
   defp prune({"w:tr", _, _} = row, values, line_names) do

@@ -91,6 +91,7 @@ const UI: Record<string, Triple> = {
   'officialForms.section.upload': ['Upload a template', 'Загрузка шаблона', 'Үлгіні жүктеп салу'],
   'officialForms.section.versions': ['Versions', 'Версии', 'Нұсқалар'],
   'officialForms.current.standard': ['{lang}: standard layout', '{lang}: стандартная форма', '{lang}: стандартты түр'],
+  'officialForms.current.standardTemplate': ['{lang}: standard template', '{lang}: стандартный шаблон', '{lang}: стандартты үлгі'],
   'officialForms.current.own': ['{lang}: own template v{n}, active since {date}', '{lang}: свой шаблон v{n}, действует с {date}', '{lang}: өз үлгісі v{n}, {date} күннен бастап белсенді'],
   'officialForms.action.copyDefault': ['Copy the standard form', 'Скопировать стандартную форму', 'Стандартты нысанды көшіру'],
   'officialForms.copy.title': ['Copy the standard form', 'Скопировать стандартную форму', 'Стандартты нысанды көшіру'],
@@ -103,7 +104,7 @@ const UI: Record<string, Triple> = {
   'officialForms.toast.copied': ['Copy made: draft v{n}', 'Копия создана: черновик v{n}', 'Көшірме жасалды: v{n} жобасы'],
   'officialForms.howto.title': ['How to edit', 'Как изменить', 'Қалай өзгерту'],
   'officialForms.howto.1': ['Copy the standard form.', 'Скопируйте стандартную форму.', 'Стандартты нысанды көшіріңіз.'],
-  'officialForms.howto.download': ['Download the template.', 'Скачайте стандартную форму.', 'Үлгіні жүктеп алыңыз.'],
+  'officialForms.howto.download': ['Download the template.', 'Скачайте шаблон.', 'Үлгіні жүктеп алыңыз.'],
   'officialForms.howto.2': ['Download the copy.', 'Скачайте копию.', 'Көшірмені жүктеп алыңыз.'],
   'officialForms.howto.3': [
     'Edit it in Word; insert names only from "Fields you can insert". An unknown name prints blank.',

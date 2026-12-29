@@ -24,6 +24,7 @@ import {
   rowsOf,
   standardState,
   usesCompanyTemplate,
+  isShippedTemplateForm,
 } from '../officialFormsModel'
 
 const REPO = join(__dirname, '..', '..', '..', '..', '..', '..')
@@ -66,6 +67,16 @@ function registryMismatches(registry: readonly string[], shipped: readonly strin
 
 const PRINT_FORMS = join(REPO, 'priv', 'print_forms')
 const registryIds = OFFICIAL_TEMPLATE_FORMS.map((f) => f.id)
+
+describe('T-5358 isShippedTemplateForm vs priv/print_templates', () => {
+  it('names exactly the forms shipped as a Word file', () => {
+    const shipped = readdirSync(join(REPO, 'priv', 'print_templates'))
+      .filter((f) => f.endsWith('.docx'))
+      .map((f) => f.replace(/\.docx$/, ''))
+      .sort()
+    expect(registryIds.filter(isShippedTemplateForm).sort()).toEqual(shipped)
+  })
+})
 
 describe('M1 registry vs priv/print_forms', () => {
   it('has exactly the shipped forms, each with en/ru/kk code and name', () => {
