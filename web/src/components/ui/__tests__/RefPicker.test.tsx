@@ -342,6 +342,19 @@ describe('RP-4 the search', () => {
     expect(screen.queryByTestId(`ref-picker-option-${OPTIONS[0].value}`)).toBeNull()
   })
 
+  it('keeps the option of the empty value in the list: it is the `All` of a filter (REQ-965)', async () => {
+    const withAll: RefPickerOption[] = [{ value: '', name: 'All' }, ...OPTIONS]
+    render(<Harness options={withAll} initial={OPTIONS[0].value} />)
+    fireEvent.focus(input())
+    await screen.findByTestId(`ref-picker-option-${OPTIONS[0].value}`)
+    fireEvent.change(input(), { target: { value: 'bolt' } })
+    // The term narrows the list to the records it names...
+    expect(screen.queryByTestId(`ref-picker-option-${OPTIONS[2].value}`)).toBeNull()
+    expect(screen.getByTestId(`ref-picker-option-${OPTIONS[1].value}`)).toBeInTheDocument()
+    // ...and the `All` of the filter stays: the user goes back to it without clearing the field.
+    expect(screen.getByTestId('ref-picker-option-')).toBeInTheDocument()
+  })
+
   it('says that the list of the server is partial', async () => {
     const loadOptions: RefPickerLoader = async () => ({ options: OPTIONS, truncated: true })
     render(<Harness loadOptions={loadOptions} />)

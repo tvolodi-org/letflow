@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import {DOCS, LIST, addFirstLine, fakeDocument, fakeMasters, pickItem, pickOption, queryBodies, renderStock, stockDoc, withPost } from './stockTestKit'
+import {DOCS, LIST, MASTERS, addFirstLine, fakeDocument, fakeMasters, pickItem, pickOption, queryBodies, rec, renderStock, stockDoc, withPost } from './stockTestKit'
 import { incrementQuantity, itemPlace, scanLines } from '../documents/LinesEditor'
 import { buildCatalog, toLeItem } from '../documents/linesCatalog'
 import { emptyLine } from '../documents/documentsModel'
@@ -101,6 +101,22 @@ describe('S3 posted document view', () => {
     expect(rows.length).toBeGreaterThan(0)
     expect(screen.getByTestId('lines-scroll')).toHaveAttribute('aria-rowcount', '151')
     expect(screen.queryByLabelText('Scan field')).not.toBeInTheDocument()
+  })
+
+  it('the posted grid shows the place and the responsible the way the picker of the cell shows them (REQ-965)', async () => {
+    fakeMasters(clientMock, {
+      ...MASTERS,
+      location_node: [rec('l1', { code: 'RACK-01', name: 'Shelf A' })],
+      org_employee: [rec('e1', { code: 'E-1', full_name: 'Aigul B.' })],
+    })
+    const lines = [{ line_id: 'x1', line_no: 1, catalog_item_id: 'i1', catalog_uom_id: 'm1', quantity: '1.000000000', location_id: 'l1', responsible_id: 'e1' }]
+    fakeDocument(clientMock, stockDoc({ id: 'dp', kind: 'opening', state: 'posted', number: 'OC-9', lines }))
+    renderStock(`${LIST}/dp`, withPost)
+    await screen.findByTestId('document-lines')
+    const row = screen.getAllByTestId('line-row')[0]!
+    // The name first and the code small (rule 17) -- the same words the picker of the cell draws.
+    expect(within(row).getByText('Shelf A').parentElement?.textContent).toBe('Shelf A\u2013RACK-01')
+    expect(within(row).getByText('Aigul B.').parentElement?.textContent).toBe('Aigul B.\u2013E-1')
   })
 })
 

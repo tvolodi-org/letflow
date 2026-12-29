@@ -28,3 +28,18 @@ export function uuidsInDom(container: Element): string[] {
 export function noUuidInDom(container: Element): boolean {
   return uuidsInDom(container).length === 0
 }
+
+/** The popup of a picker stands in a portal at the end of the body (web/src/components/ui/RefPicker.tsx),
+ *  OUTSIDE the container the screen was rendered in: a uuid inside a row of such a list is on the screen
+ *  although the container does not hold it. The check of a screen that draws a picker reads those rows
+ *  too (REQ-965: the shared picker replaced the plain list, and the list is now in the portal). */
+export function uuidsInPortals(): string[] {
+  const found: string[] = []
+  document.querySelectorAll('[data-testid$="-pop"]').forEach((el) => found.push(...uuidsInDom(el)))
+  return found
+}
+
+/** The check of a screen that draws a picker: the container AND the open popup of the picker. */
+export function noUuidOnScreen(container: Element): boolean {
+  return uuidsInDom(container).length === 0 && uuidsInPortals().length === 0
+}

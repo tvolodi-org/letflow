@@ -464,7 +464,10 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
                     error={err('counterpartyId')}
                     optional
                     trailing={mic.button}
-                    placeholder={t('stock.doc.pick')}
+                    /* REQ-965: the word of this field does not change with the picker: the optional
+                       counterparty keeps the word of the plain list of the day ("None"), the word that
+                       says that nothing is chosen here. The empty state of the picker is REQ-959's. */
+                    placeholder={t('stock.doc.pickNone')}
                     data-testid="stock-picker-counterparty"
                   />
                       {mic.block}

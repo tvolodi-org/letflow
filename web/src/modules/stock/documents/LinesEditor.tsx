@@ -111,7 +111,22 @@ export function LinesEditor(props: {
   // REQ-965: the picker of the cell searches by itself, so the search box above the grid is gone.
   const catalog = useMemo(() => buildCatalog(itemOpts), [itemOpts])
   const unitName = (id: string) => uoms.find((o) => o.value === id)?.label ?? ''
-  const nameOf = (opts: readonly PickerOption[], id: string) => opts.find((o) => o.value === id)?.label ?? ''
+  /** REQ-965: the saved grid and the open grid say the same thing: the view cell of a reference draws
+   *  the display of the kind of the record (rule 17: the translated name first and the code small, mono),
+   *  the same words the picker of the cell draws. The id of the record is never shown. */
+  const refDisplay = (opts: readonly PickerOption[], id: string): ReactNode => {
+    const o = opts.find((x) => x.value === id)
+    if (!o) return null
+    const title = o.name ?? ''
+    const code = o.code ?? ''
+    if (!title) return code ? <span className="lf-ref__code">{code}</span> : o.label
+    return (
+      <span className="lf-ref lf-ref--name">
+        <span className="lf-ref__title">{title}</span>
+        {code ? (<><span className="lf-ref__sep">–</span><span className="lf-ref__code">{code}</span></>) : null}
+      </span>
+    )
+  }
   const dash = t('stock.common.dash')
   const withValue = kind === 'receipt' || opening
   const { code: currency } = useTenantCurrency()
@@ -186,12 +201,12 @@ export function LinesEditor(props: {
         // REQ-965: a cell of the grid has no room for the long word of the shared picker ("Search by name
         // or code"), so the cell takes the short word of the family -- the one the plain list showed there.
         cell: (ctx) => <RefPicker label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel placeholder={t('stock.doc.pick')} value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId: locationId ?? '' })} options={refOptions(locations)} data-testid={`stock-picker-line-location-${ctx.id}`} />,
-        view: (l) => nameOf(locations, l.locationId) || dash,
+        view: (l) => refDisplay(locations, l.locationId) || dash,
         savedHidden: true,
       },
       responsible: {
         cell: (ctx) => <RefPicker label={intl.formatMessage({ id: 'stock.col.responsible' })} hideLabel placeholder={t('stock.doc.pick')} value={ctx.line.responsibleId} onChange={(responsibleId) => ctx.patch({ responsibleId: responsibleId ?? '' })} options={refOptions(employees)} data-testid={`stock-picker-line-responsible-${ctx.id}`} />,
-        view: (l) => nameOf(employees, l.responsibleId) || dash,
+        view: (l) => refDisplay(employees, l.responsibleId) || dash,
         savedHidden: true,
       },
       receivedOn: {

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
-import { noUuidInDom, uuidsInDom } from '@/test-utils/noUuidInDom'
+import { noUuidInDom, noUuidOnScreen, uuidsInDom } from '@/test-utils/noUuidInDom'
 import { isUuid } from '@/lib/references/referenceLabel'
 import type { EntityRecord } from '@/types/api'
 import { BAL, DOCS, LIST as DOC_LIST, MOV, fakeMasters, rec, renderStock, stockDoc, withPost } from './stockTestKit'
@@ -156,19 +156,23 @@ describe('N1 stock register screens', () => {
     expect(unit).toHaveTextContent('Main store')
     // The department is the code first (the org unit codes are what people type and search by).
     expect((unit.textContent ?? '').indexOf('MS')).toBeLessThan((unit.textContent ?? '').indexOf('Main store'))
+    // REQ-965: the rows of the list stand in a portal at the end of the body, OUTSIDE the container of
+    // the screen, so the check reads them as well: a uuid in a row of the list is on the screen.
+    expect(noUuidOnScreen(container)).toBe(true)
     fireEvent.focus(form.getByLabelText('Location'))
     const place = within(await screen.findByTestId('stock-picker-location-pop')).getByRole('option', { name: /Rack 01/ })
     expect(place).toHaveTextContent('RACK-01')
     expect(place).toHaveTextContent('Rack 01')
     // The place is the name first (the code small after it).
     expect((place.textContent ?? '').indexOf('Rack 01')).toBeLessThan((place.textContent ?? '').indexOf('RACK-01'))
+    expect(noUuidOnScreen(container)).toBe(true)
     fireEvent.focus(form.getByLabelText('Responsible'))
     const emp = within(await screen.findByTestId('stock-picker-responsible-pop')).getByRole('option', { name: /Aigul B\./ })
     expect(emp).toHaveTextContent('E-1')
     expect(emp).toHaveTextContent('Aigul B.')
     // The responsible is the name first too.
     expect((emp.textContent ?? '').indexOf('Aigul B.')).toBeLessThan((emp.textContent ?? '').indexOf('E-1'))
-    expect(noUuidInDom(container)).toBe(true)
+    expect(noUuidOnScreen(container)).toBe(true)
   })
 
   it('names lookup failing: "Unknown record", still no uuid', async () => {

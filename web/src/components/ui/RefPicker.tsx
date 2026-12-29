@@ -180,9 +180,11 @@ export function RefPicker(props: RefPickerProps): React.ReactElement {
   }, [allOptions, value])
 
   // The visible list: the ones that match the term, and the chosen one, which always stays in the list even
-  // when the term does not match it (the rule of the picker this one replaces).
+  // when the term does not match it (the rule of the picker this one replaces). The option of the EMPTY value
+  // stays as well: it is the `All` of a filter over a record, and the user must be able to go back to it
+  // without clearing the field (REQ-965: the filter of the item of the conclusions list).
   const visible = useMemo(() => {
-    const kept = server ? allOptions : allOptions.filter((o) => matchReference(o, term) || o.value === value)
+    const kept = server ? allOptions : allOptions.filter((o) => matchReference(o, term) || o.value === value || o.value === '')
     if (chosen && !kept.some((o) => o.value === chosen.value)) return [...kept, chosen]
     return kept
   }, [allOptions, chosen, server, term, value])

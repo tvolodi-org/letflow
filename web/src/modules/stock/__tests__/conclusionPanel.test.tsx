@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
-import { fakeMasters, pickOption, refusal, renderStock, withAll, withAtom, withPost, withReverse } from './stockTestKit'
+import { MASTERS, fakeMasters, pickOption, rec, refusal, renderStock, withAll, withAtom, withPost, withReverse } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -66,6 +66,23 @@ describe('new and draft', () => {
     await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(`${URL}/c1`))
   })
 
+  it('the row of the draft shows the item the way the picker above it shows it (REQ-965)', async () => {
+    // The masters of this case carry codes: the display of the item is the code and the name apart.
+    fakeMasters(clientMock, {
+      ...MASTERS,
+      catalog_item: [rec('i1', { code: 'ITM-1', name: 'Bolt M8', base_uom_id: 'm1' }), rec('i2', { code: 'ITM-2', name: 'Nut M8', base_uom_id: 'm1' })],
+    })
+    const masters = clientMock.post.getMockImplementation()!
+    clientMock.post.mockImplementation(async (path: string, body: unknown) => (path.startsWith(URL) ? { id: 'c1' } : masters(path, body)))
+    renderStock(PATH, withPost)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'New conclusion' }))[0])
+    const form = within(await screen.findByTestId('conclusion-form'))
+    await pickOption('stock-picker-conclusion-item', 'i2')
+    // The row of the draft reads the item the way the picker shows it: the code, the en dash and the
+    // name (rule 17: the item of a conclusion is CODE - Title).
+    expect(form.getByText('ITM-2 \u2013 Nut M8')).toBeInTheDocument()
+  })
+
   it('a reader has no New button and reads a draft without a form', async () => {
     await openAs('draft', withAtom)
     expect(screen.queryByRole('button', { name: 'New conclusion' })).toBeNull()
@@ -87,7 +104,7 @@ describe('new and draft', () => {
 
   it('Register saves what is on the form first, then registers', async () => {
     await openAs('draft')
-    fireEvent.click(within(screen.getByText(/P-9 Old pump/).closest('tr')!).getByRole('button', { name: 'Remove' }))
+    fireEvent.click(within(screen.getByText(/P-9 \u2013 Old pump/).closest('tr')!).getByRole('button', { name: 'Remove' }))
     click('Register')
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(`${URL}/c1/register`, {}))
     expect(clientMock.put).toHaveBeenCalledWith(`${URL}/c1`, { ...FIELDS, items: ['i1'] })

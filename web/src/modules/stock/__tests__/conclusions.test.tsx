@@ -71,6 +71,18 @@ describe('list', () => {
     await waitFor(() => expect(listCalls().at(-1)?.[key]).toBe(value))
   })
 
+  it('the `All` of the item filter stays in the list when the user types (REQ-965)', async () => {
+    renderStock(PATH)
+    const filter = await screen.findByTestId('stock-picker-conclusion-filter-item-input')
+    // The filter holds an item; the user types to narrow the list of the records down.
+    await pickOption('stock-picker-conclusion-filter-item', 'i1')
+    fireEvent.focus(filter)
+    fireEvent.change(filter, { target: { value: 'bolt' } })
+    // The `All` of the filter is still in the list: the user goes back to it without clearing the field.
+    expect(screen.getByTestId('stock-picker-conclusion-filter-item-option-')).toBeInTheDocument()
+    expect(screen.getByTestId('stock-picker-conclusion-filter-item-option-i1')).toBeInTheDocument()
+  })
+
   it('sends the trimmed search text', async () => {
     renderStock(PATH)
     fireEvent.change(await screen.findByLabelText('Search'), { target: { value: '  8413 ' } })
