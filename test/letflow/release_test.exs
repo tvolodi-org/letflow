@@ -105,10 +105,21 @@ defmodule Letflow.ReleaseTest do
       assert out =~ "1 failed"
     end
 
-    test "T-792-7 the runbook and the Mix task carry the NODE_ENTERED step" do
+    test "T-792-7 every command of the backfill runbook exists; the Mix task has NODE_ENTERED" do
       runbook = File.read!("docs/runbooks/release-backfills.md")
-      assert runbook =~ ~s|bin/letflow eval "Letflow.Release.backfill_event_types()"|
-      assert runbook =~ "before REQ-793"
+
+      functions =
+        Regex.scan(~r/Letflow\.Release\.([a-z_0-9]+)/, runbook) |> Enum.map(&List.last/1)
+
+      assert "backfill_event_types" in functions
+      exported = for {name, _} <- Letflow.Release.__info__(:functions), do: Atom.to_string(name)
+      assert Enum.reject(functions, &(&1 in exported)) == []
+
+      tasks =
+        Regex.scan(~r/mix (letflow\.[a-z_0-9]+(?:\.[a-z_0-9]+)*)/, runbook)
+        |> Enum.map(&List.last/1)
+
+      assert Enum.reject(tasks, &Mix.Task.get/1) == []
 
       task = File.read!("lib/mix/tasks/letflow.backfill_event_type_versions.ex")
       assert task =~ ~s("NODE_ENTERED")

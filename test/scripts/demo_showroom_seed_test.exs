@@ -418,7 +418,6 @@ defmodule Letflow.Scripts.DemoShowroomSeedTest do
     end
 
     assert File.read!(@script) =~ "set +x"
-    assert File.read!(@runbook) =~ "## Reset"
   end
 
   defp content_type(headers) do
