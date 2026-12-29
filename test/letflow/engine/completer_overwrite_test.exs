@@ -14,6 +14,7 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
   alias Letflow.Definitions
   alias Letflow.Engine
   alias Letflow.Engine.Task, as: EngineTask
+  alias Letflow.EventStore.Event
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.OutboundDestinations
   alias Letflow.TenantFixture
@@ -107,7 +108,26 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
 
   test "a later completer cannot overwrite what the start or an earlier step set" do
     schema = tenant!()
-    definition = active!(schema, key("t5445-ab"), chain([human("a"), human("b"), human("c")]))
+    graph = chain([human("a"), human("b"), human("c")])
+
+    # `a` decides the gateway behind it, which is why the value it wrote stays its own
+    graph = %{
+      "nodes" => graph["nodes"] ++ [%{"id" => "gw", "node_type" => "EXCLUSIVE_GATEWAY"}],
+      "edges" =>
+        Enum.reject(graph["edges"], &(&1["source"] == "a")) ++
+          [
+            %{"id" => "g1", "source" => "a", "target" => "gw"},
+            %{
+              "id" => "g2",
+              "source" => "gw",
+              "target" => "b",
+              "condition" => "variables.approved_amount > 1000"
+            },
+            %{"id" => "g3", "source" => "gw", "target" => "b", "is_default" => true}
+          ]
+    }
+
+    definition = active!(schema, key("t5445-ab"), graph)
     instance = start!(schema, definition, %{"requested" => 10})
 
     assert {:ok, _} = complete(schema, instance, %{"approved_amount" => 100})
@@ -119,8 +139,74 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
     assert rejected == ["approved_amount", "requested"]
     assert variables(schema, instance) == %{"requested" => 10, "approved_amount" => 100}
 
-    # a new name is still accepted
+    # a new name the definition never mentions is still accepted
     assert {:ok, _} = complete(schema, instance, %{"note" => "ok"})
+  end
+
+  # START -> a -> b -> gateway(condition) -> c -> END, so only `b` decides the gateway
+  defp gated(a_attributes, b_attributes, condition) do
+    graph = chain([human("a", a_attributes), human("b", b_attributes), human("c")])
+
+    nodes = graph["nodes"] ++ [%{"id" => "gw", "node_type" => "EXCLUSIVE_GATEWAY"}]
+
+    edges =
+      Enum.reject(graph["edges"], &(&1["source"] == "b")) ++
+        [
+          %{"id" => "g1", "source" => "b", "target" => "gw"},
+          %{"id" => "g2", "source" => "gw", "target" => "c", "condition" => condition},
+          %{"id" => "g3", "source" => "gw", "target" => "c", "is_default" => true}
+        ]
+
+    %{"nodes" => nodes, "edges" => edges}
+  end
+
+  test "an earlier completer cannot plant the value a later step's gateway reads" do
+    schema = tenant!()
+    graph = gated(%{}, %{}, "variables.approved_amount > 100")
+    instance = start!(schema, active!(schema, key("t5445-plant"), graph), %{})
+
+    assert {:error, {:output_refused, %{rejected_keys: ["approved_amount"]}}} =
+             complete(schema, instance, %{"approved_amount" => 999_999})
+
+    assert {:ok, _} = complete(schema, instance, %{})
+    # the step that decides the gateway is not locked out
+    assert {:ok, _} = complete(schema, instance, %{"approved_amount" => 5})
+    assert variables(schema, instance)["approved_amount"] == 5
+  end
+
+  test "a name a later step declares cannot be planted" do
+    schema = tenant!()
+    graph = chain([human("a"), human("b", %{"completer_inputs" => ["approved_amount"]})])
+    instance = start!(schema, active!(schema, key("t5445-owned"), graph), %{})
+
+    assert {:error, {:output_refused, %{rejected_keys: ["approved_amount"]}}} =
+             complete(schema, instance, %{"approved_amount" => 999_999})
+
+    assert {:ok, _} = complete(schema, instance, %{})
+    assert {:ok, _} = complete(schema, instance, %{"approved_amount" => 5})
+  end
+
+  test "a free value nothing reads does not lock out a later step" do
+    schema = tenant!()
+    definition = active!(schema, key("t5445-free"), chain([human("a"), human("b"), human("c")]))
+    instance = start!(schema, definition, %{})
+
+    assert {:ok, _} = complete(schema, instance, %{"comment" => "first"})
+    assert {:ok, _} = complete(schema, instance, %{"comment" => "second"})
+    assert variables(schema, instance)["comment"] == "second"
+  end
+
+  test "a value an earlier step set and a later gateway reads cannot be overwritten" do
+    schema = tenant!()
+    graph = gated(%{"completer_inputs" => ["amount"]}, %{}, "variables.amount > 100")
+    instance = start!(schema, active!(schema, key("t5445-read"), graph), %{})
+
+    assert {:ok, _} = complete(schema, instance, %{"amount" => 1})
+
+    assert {:error, {:output_refused, %{rejected_keys: ["amount"]}}} =
+             complete(schema, instance, %{"amount" => 999_999})
+
+    assert variables(schema, instance)["amount"] == 1
   end
 
   test "a declared name (completer_inputs, required_outputs, form_schema) may be changed" do
@@ -128,7 +214,7 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
 
     graph =
       chain([
-        human("a"),
+        human("a", %{"completer_inputs" => ["x", "y", "z"]}),
         human("b", %{
           "completer_inputs" => ["x"],
           "required_outputs" => ["y"],
@@ -170,6 +256,96 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
     assert {:ok, _} = complete(schema, instance, %{"ok" => false})
     assert {:ok, _} = complete(schema, instance, %{"ok" => true})
     assert variables(schema, instance)["ok"] == true
+  end
+
+  test "the child's own reads do not filter its result out of the parent merge" do
+    schema = tenant!()
+    child_name = key("t5445-own-child")
+
+    notify = %{
+      "id" => "tell",
+      "node_type" => "SERVICE_TASK",
+      "attributes" => %{
+        "notify" => %{
+          "template_key" => "tenant_registered",
+          "recipient" => %{"var" => "x"},
+          "values" => %{"tenant_name" => %{"var" => "x"}}
+        }
+      }
+    }
+
+    # the notification sits on a branch this run does not take: the child must still complete
+    child_graph = %{
+      "nodes" => [
+        %{"id" => "start", "node_type" => "START"},
+        human("work"),
+        %{"id" => "gw", "node_type" => "EXCLUSIVE_GATEWAY"},
+        notify,
+        %{"id" => "end", "node_type" => "END"}
+      ],
+      "edges" => [
+        %{"id" => "c1", "source" => "start", "target" => "work"},
+        %{"id" => "c2", "source" => "work", "target" => "gw"},
+        %{
+          "id" => "c3",
+          "source" => "gw",
+          "target" => "tell",
+          "condition" => "variables.x == \"tell\""
+        },
+        %{"id" => "c4", "source" => "gw", "target" => "end", "is_default" => true},
+        %{"id" => "c5", "source" => "tell", "target" => "end"}
+      ]
+    }
+
+    active!(schema, child_name, child_graph, ["x"])
+
+    sub = %{
+      "id" => "sp",
+      "node_type" => "SUB_PROCESS",
+      "attributes" => %{"definition_name" => child_name}
+    }
+
+    graph = %{
+      "nodes" => [
+        %{"id" => "start", "node_type" => "START"},
+        sub,
+        %{"id" => "gw", "node_type" => "EXCLUSIVE_GATEWAY"},
+        human("after"),
+        %{"id" => "end", "node_type" => "END"}
+      ],
+      "edges" => [
+        %{"id" => "e1", "source" => "start", "target" => "sp"},
+        %{"id" => "e2", "source" => "sp", "target" => "gw"},
+        %{
+          "id" => "e3",
+          "source" => "gw",
+          "target" => "after",
+          "condition" => "variables.x == \"y\""
+        },
+        %{"id" => "e4", "source" => "gw", "target" => "end", "is_default" => true},
+        %{"id" => "e5", "source" => "after", "target" => "end"}
+      ]
+    }
+
+    definition = active!(schema, key("t5445-own-parent"), graph, ["x"])
+    instance = start!(schema, definition, %{"x" => "a@example.org"})
+
+    child =
+      InstanceProjection
+      |> where([p], p.parent_instance_id == ^instance)
+      |> Repo.one!(prefix: schema)
+
+    # no completion may set what the child itself reads from a protected source, so the merge is
+    # observed on the value the child inherited, as the parent's completion event records it
+    assert {:ok, _} = complete(schema, child.instance_id, %{})
+
+    event =
+      Event
+      |> where([e], e.instance_id == ^instance and e.event_type == "SUB_PROCESS_COMPLETED")
+      |> Repo.one!(prefix: schema)
+
+    payload = if is_binary(event.payload), do: Jason.decode!(event.payload), else: event.payload
+    assert payload["output_variables"]["x"] == "a@example.org"
   end
 
   test "a sub-process completer cannot name the recipient of the parent's later notification" do

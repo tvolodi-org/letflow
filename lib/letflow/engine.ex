@@ -3549,6 +3549,9 @@ defmodule Letflow.Engine do
       idempotency_key = Map.get(attrs, :idempotency_key)
       completed_at = DateTime.utc_now() |> DateTime.truncate(:microsecond)
       credential = Keyword.get(opts, :credential)
+      # T-5445: names a module's own completion writes itself. Set by server code in `attrs`,
+      # which no route builds from a request body.
+      server_outputs = Map.get(attrs, :server_outputs, [])
 
       # T-4304: an approval route stage records the decision first (open and rejected end here).
       case approval_route_phase(task_id, output_variables, actor_id, credential, prefix) do
@@ -3565,7 +3568,8 @@ defmodule Letflow.Engine do
             prefix,
             Keyword.get(opts, :f1, :off),
             hidden_check(opts),
-            credential
+            credential,
+            server_outputs
           )
       end
     end
@@ -3644,6 +3648,7 @@ defmodule Letflow.Engine do
          f1,
          hidden_check,
          credential,
+         server_outputs,
          attempt \\ 1
        ) do
     result =
@@ -3657,6 +3662,7 @@ defmodule Letflow.Engine do
         f1,
         hidden_check,
         credential,
+        server_outputs,
         attempt
       )
 
@@ -3674,6 +3680,7 @@ defmodule Letflow.Engine do
           f1,
           hidden_check,
           credential,
+          server_outputs,
           attempt + 1
         )
 
@@ -3692,6 +3699,7 @@ defmodule Letflow.Engine do
          f1,
          hidden_check,
          credential,
+         server_outputs,
          attempt
        ) do
     try do
@@ -3710,6 +3718,7 @@ defmodule Letflow.Engine do
             f1,
             hidden_check,
             credential,
+            server_outputs,
             attempt
           )
 
@@ -3732,6 +3741,7 @@ defmodule Letflow.Engine do
          f1,
          hidden_check,
          credential,
+         server_outputs,
          attempt
        ) do
     plan
@@ -3746,7 +3756,8 @@ defmodule Letflow.Engine do
       hidden_check,
       hook,
       credential,
-      module_calls
+      module_calls,
+      server_outputs
     )
     |> run_transaction(plan)
     |> audit_form_hook_refusal(actor_id, prefix, attempt >= @form_hook_busy_attempts)
@@ -4079,7 +4090,8 @@ defmodule Letflow.Engine do
          hidden_check,
          hook,
          credential,
-         module_calls
+         module_calls,
+         server_outputs \\ []
        ) do
     Multi.new()
     |> maybe_entity_write_timeouts(plan)
@@ -4187,7 +4199,8 @@ defmodule Letflow.Engine do
           output_variables = Map.merge(corrected_output_variables, server_variables)
 
           # T-5445: what the PERSON submitted, without the names the server writes itself.
-          submitted = Map.drop(corrected_output_variables, Map.keys(server_variables))
+          submitted =
+            Map.drop(corrected_output_variables, Map.keys(server_variables) ++ server_outputs)
 
           projection
           |> merge_output_variables(
@@ -9536,30 +9549,38 @@ defmodule Letflow.Engine do
   end
 
   # T-5445: `Letflow.Engine.WriteTargets.overwritten_keys/5` with the facts it needs from the
-  # database: the last completion of this same step in this instance (a rework loop).
+  # database: what each completed step of this instance wrote, and the SUB_PROCESS children.
   defp overwritten_output_keys(
          %{graph: graph, node_id: node_id, overwrite_check: {task, submitted}},
          current_variables,
          repo,
          prefix
-       ) do
-    previous =
+       )
+       when map_size(submitted) > 0 do
+    completions =
       Task
       |> where(
         [t],
-        t.instance_id == ^task.instance_id and t.node_id == ^node_id and t.id != ^task.id and
-          t.status == :completed
+        t.instance_id == ^task.instance_id and t.id != ^task.id and t.status == :completed
       )
-      |> order_by([t], desc: t.completed_at)
-      |> limit(1)
-      |> select([t], t.output_variables)
-      |> repo.one(prefix: prefix)
+      |> order_by([t], asc: t.completed_at)
+      |> select([t], {t.node_id, t.output_variables})
+      |> repo.all(prefix: prefix)
+      |> Enum.map(fn {id, output} -> {id, output || %{}} end)
+
+    child_graphs =
+      for definition <- SubProcess.child_definitions_of_graph(graph, prefix),
+          {:ok, child_graph} <- [build_graph(definition.graph)],
+          do: child_graph
 
     WriteTargets.overwritten_keys(graph, node_id, current_variables, submitted,
       form_schema: task.form_schema,
-      own_previous: previous || %{}
+      completions: completions,
+      child_graphs: child_graphs
     )
   end
+
+  defp overwritten_output_keys(_context, _current_variables, _repo, _prefix), do: []
 
   defp merge_unreserved_output_variables(
          projection,

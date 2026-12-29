@@ -208,18 +208,31 @@ defmodule Letflow.Engine.WriteTargets do
   def refused_keys(_graph, _node_id, _output_variables, _prefix), do: []
 
   @doc """
-  T-5445 (audit T-5436 finding 10): the keys of a completion that would CHANGE a variable
-  the instance already holds and that this step was never declared to decide, sorted.
+  T-5445 (audit T-5436 finding 10): the keys of a completion this step may not set, sorted:
+  a change of a variable the instance already holds that the step was never declared to
+  decide, and a planted name another step decides or reads.
 
-  A step may set: any new name; a name it declares (`completer_inputs`, a property of its
+  A step may always set a name it declares (`completer_inputs`, a property of its
   `form_schema` or of the task's own form, a `required_outputs` name, `decision` on an
-  `approval_route` step); and a name whose current value is the one this same step wrote
-  itself the last time (`own_previous`: a rework loop). Every other existing name is refused,
-  whatever the submitted value, so the answer does not tell a guess from a miss. A
-  `module_task` step is completed by module code only and is not judged here.
+  `approval_route` step) and a name whose current value is the one this same step wrote
+  itself the last time (a rework loop). Otherwise a name another node declares is refused, and:
+
+    * a NEW name the definition (or a SUB_PROCESS child of it) mentions is refused unless a
+      condition reads it DIRECTLY after this step (no other HUMAN_TASK in between): an earlier
+      completer cannot plant the value a later gateway or write reads;
+    * an EXISTING name may be changed only when an earlier completion wrote it (never a start,
+      system or service variable) and either nothing in the definition mentions it (a free
+      value, e.g. a `comment` of two steps) or this step and every step that wrote it decide it
+      directly (each decides its own gateway).
+
+  A refusal does not depend on the submitted value, so the answer does not tell a guess from a
+  miss. A `module_task` step is completed by module code only and is not judged here.
+
+  Options: `:form_schema` (the task's own form), `:completions` (`{node_id, output_variables}`
+  of the instance's completed tasks, oldest first), `:child_graphs` (the SUB_PROCESS children).
   """
   @spec overwritten_keys(Graph.t() | term(), String.t(), map(), map(), keyword()) :: [String.t()]
-  def overwritten_keys(%Graph{nodes: nodes}, node_id, current, submitted, opts)
+  def overwritten_keys(%Graph{nodes: nodes} = graph, node_id, current, submitted, opts)
       when is_list(nodes) and is_map(current) and is_map(submitted) do
     case Enum.find(nodes, &(&1.id == node_id)) do
       %Node{attributes: %{"module_task" => true}} ->
@@ -227,20 +240,131 @@ defmodule Letflow.Engine.WriteTargets do
 
       node ->
         declared = declared_outputs(node, Keyword.get(opts, :form_schema))
-        own_previous = Keyword.get(opts, :own_previous, %{})
+
+        facts = %{
+          graph: graph,
+          graphs: [graph | Keyword.get(opts, :child_graphs, [])],
+          node_id: node_id,
+          current: current,
+          completions: Keyword.get(opts, :completions, []),
+          declared_elsewhere:
+            nodes
+            |> Enum.reject(&(&1.id == node_id))
+            |> Enum.flat_map(&declared_outputs(&1, nil))
+            |> MapSet.new()
+        }
 
         submitted
         |> Map.keys()
-        |> Enum.filter(fn key ->
-          Map.has_key?(current, key) and key not in declared and
-            not (Map.has_key?(own_previous, key) and
-                   Map.fetch!(own_previous, key) === Map.fetch!(current, key))
-        end)
+        |> Enum.filter(&(&1 not in declared and refused_free_key?(&1, facts)))
         |> Enum.sort()
     end
   end
 
   def overwritten_keys(_graph, _node_id, _current, _submitted, _opts), do: []
+
+  # A name the completing step does not declare.
+  defp refused_free_key?(key, %{current: current, node_id: node_id} = facts) do
+    own_previous =
+      facts.completions
+      |> Enum.filter(fn {id, output} -> id == node_id and Map.has_key?(output, key) end)
+      |> List.last()
+
+    cond do
+      match?({_id, _output}, own_previous) and Map.has_key?(current, key) and
+          elem(own_previous, 1)[key] === current[key] ->
+        false
+
+      MapSet.member?(facts.declared_elsewhere, key) ->
+        true
+
+      not Map.has_key?(current, key) ->
+        mentioned?(facts.graphs, key) and not decides?(facts.graph, node_id, key)
+
+      true ->
+        writers = for {id, output} <- facts.completions, Map.has_key?(output, key), do: id
+
+        writers == [] or
+          ((mentioned?(facts.graphs, key) or opaque_reader?(facts.graphs)) and
+             not Enum.all?([node_id | writers], &decides?(facts.graph, &1, key)))
+    end
+  end
+
+  # True when a condition between `node_id` and the next HUMAN_TASKs reads `key`.
+  defp decides?(%Graph{nodes: nodes, edges: edges}, node_id, key) do
+    stops = for %Node{id: id, node_type: :HUMAN_TASK} <- nodes, into: MapSet.new(), do: id
+    pattern = word(key)
+
+    decides?(edges, [node_id], MapSet.new([node_id]), stops, pattern)
+  end
+
+  defp decides?(_edges, [], _seen, _stops, _pattern), do: false
+
+  defp decides?(edges, [id | rest], seen, stops, pattern) do
+    out = Enum.filter(edges, &(&1.source == id))
+
+    Enum.any?(out, &(is_binary(&1.condition) and Regex.match?(pattern, &1.condition))) or
+      (
+        next =
+          for %{target: t} <- out,
+              not MapSet.member?(seen, t),
+              not MapSet.member?(stops, t),
+              uniq: true,
+              do: t
+
+        decides?(edges, next ++ rest, Enum.into(next, seen), stops, pattern)
+      )
+  end
+
+  # Attributes that are prose or declarations, never a read of a variable.
+  @not_reads ~w(role label title description completer_inputs required_outputs)
+
+  # An over-approximation on purpose: any condition or attribute string that carries `key` as
+  # a whole word counts as a read, so a new kind of reader is covered without a list of kinds.
+  defp mentioned?(graphs, key) do
+    pattern = word(key)
+
+    Enum.any?(graphs, fn %Graph{nodes: nodes, edges: edges} ->
+      Enum.any?(edges, &(is_binary(&1.condition) and Regex.match?(pattern, &1.condition))) or
+        Enum.any?(nodes, &mentions?(&1.attributes, pattern))
+    end)
+  end
+
+  defp mentions?(value, pattern) when is_binary(value), do: Regex.match?(pattern, value)
+  defp mentions?(list, pattern) when is_list(list), do: Enum.any?(list, &mentions?(&1, pattern))
+
+  defp mentions?(map, pattern) when is_map(map) do
+    Enum.any?(map, fn {name, value} ->
+      name not in @not_reads and
+        (mentions?(value, pattern) or (name == "interface" and mentions_key?(value, pattern)))
+    end)
+  end
+
+  defp mentions?(_other, _pattern), do: false
+
+  # A SUB_PROCESS `interface` names variables by map key too.
+  defp mentions_key?(map, pattern) when is_map(map),
+    do: Enum.any?(map, fn {k, v} -> mentions?(k, pattern) or mentions_key?(v, pattern) end)
+
+  defp mentions_key?(list, pattern) when is_list(list),
+    do: Enum.any?(list, &mentions_key?(&1, pattern))
+
+  defp mentions_key?(value, pattern), do: mentions?(value, pattern)
+
+  # A step whose reads the graph does not show (a script, a plugin, a catalogued service).
+  defp opaque_reader?(graphs) do
+    Enum.any?(graphs, fn %Graph{nodes: nodes} ->
+      Enum.any?(nodes, fn node ->
+        Enum.any?(
+          ~w(script_key validation_script_key plugin_handler service_id),
+          &Map.has_key?(node.attributes || %{}, &1)
+        )
+      end)
+    end)
+  end
+
+  defp word(key),
+    do: Regex.compile!("(?<![A-Za-z0-9_])" <> Regex.escape(to_string(key)) <> "(?![A-Za-z0-9_])")
 
   defp declared_outputs(node, task_form_schema) do
     approval =

@@ -1638,7 +1638,14 @@ defmodule Letflow.Engine.SubProcess do
   # is not taken from the child; the parent keeps its own value. A declared `outputs` list is
   # the designer's explicit choice and is not narrowed here.
   defp drop_protected_keys(merge_variables, nil, %Graph{} = graph, node_id, prefix) do
-    later = %Graph{graph | nodes: nodes_after(graph, node_id)}
+    # The steps AFTER this node: the node itself only when a loop leads back to it, so the
+    # reads of its own child do not filter that child's result.
+    reachable =
+      graph.edges
+      |> Enum.filter(&(&1.source == node_id))
+      |> Enum.reduce(MapSet.new(), &reachable_from(graph.edges, &1.target, &2))
+
+    later = %Graph{graph | nodes: Enum.filter(graph.nodes, &MapSet.member?(reachable, &1.id))}
     Map.drop(merge_variables, MapSet.to_list(WriteTargets.write_read_keys(later, prefix)))
   end
 
