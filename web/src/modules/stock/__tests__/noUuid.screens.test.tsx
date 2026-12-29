@@ -144,14 +144,30 @@ describe('N1 stock register screens', () => {
   it('new document form: the pickers read "code - title"', async () => {
     stockServer({})
     const { container } = renderStock(`${DOC_LIST}/new`, withPost)
-    // REQ-965: the pickers of the form are the shared picker; its list is drawn while it is open.
+    // REQ-965: the pickers of the form are the shared search-and-choose field: a combobox input whose
+    // list is a listbox drawn while the picker is open (not a native select with its options in the page).
     const form = within(screen.getByTestId('document-form'))
-    fireEvent.focus(await waitFor(() => form.getByLabelText('Department')))
-    await screen.findByRole('option', { name: /Main store/ })
+    const dept = form.getByLabelText('Department')
+    expect(dept.tagName).toBe('INPUT')
+    expect(dept).toHaveAttribute('role', 'combobox')
+    fireEvent.focus(dept)
+    const unit = within(await screen.findByTestId('stock-picker-org-unit-pop')).getByRole('option', { name: /Main store/ })
+    expect(unit).toHaveTextContent('MS')
+    expect(unit).toHaveTextContent('Main store')
+    // The department is the code first (the org unit codes are what people type and search by).
+    expect((unit.textContent ?? '').indexOf('MS')).toBeLessThan((unit.textContent ?? '').indexOf('Main store'))
     fireEvent.focus(form.getByLabelText('Location'))
-    await screen.findByRole('option', { name: /Rack 01/ })
+    const place = within(await screen.findByTestId('stock-picker-location-pop')).getByRole('option', { name: /Rack 01/ })
+    expect(place).toHaveTextContent('RACK-01')
+    expect(place).toHaveTextContent('Rack 01')
+    // The place is the name first (the code small after it).
+    expect((place.textContent ?? '').indexOf('Rack 01')).toBeLessThan((place.textContent ?? '').indexOf('RACK-01'))
     fireEvent.focus(form.getByLabelText('Responsible'))
-    await screen.findByRole('option', { name: /Aigul B\./ })
+    const emp = within(await screen.findByTestId('stock-picker-responsible-pop')).getByRole('option', { name: /Aigul B\./ })
+    expect(emp).toHaveTextContent('E-1')
+    expect(emp).toHaveTextContent('Aigul B.')
+    // The responsible is the name first too.
+    expect((emp.textContent ?? '').indexOf('Aigul B.')).toBeLessThan((emp.textContent ?? '').indexOf('E-1'))
     expect(noUuidInDom(container)).toBe(true)
   })
 

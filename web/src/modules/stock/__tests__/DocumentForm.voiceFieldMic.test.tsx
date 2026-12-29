@@ -25,14 +25,25 @@ async function open(kind: string, locale: UiLocale = 'en', atoms = withPost) {
 }
 const box = (el: HTMLElement) => el.closest('.lf-control')
 
+/** The control of the field a microphone belongs to: REQ-965 made the pickers of the family the shared
+ *  search-and-choose field, whose control is a combobox input; the note is the one field of the family
+ *  that stays a textarea. */
+const CONTROL: Record<string, string> = {
+  location: 'input[role="combobox"]',
+  responsible: 'input[role="combobox"]',
+  org_unit: 'input[role="combobox"]',
+  supplier: 'input[role="combobox"]',
+  note: 'textarea',
+}
+
 describe('the microphone sits inside the box of its field', () => {
   it.each(['location', 'responsible', 'org_unit', 'supplier', 'note'])('AC2 field-mic-%s-btn is in the lf-control box and the wrapper is not its ancestor', async (target) => {
     await open('receipt')
     const btn = screen.getByTestId(`field-mic-${target}-btn`)
     expect(box(btn)).not.toBeNull()
     expect(btn.closest('[data-testid="field-mic-' + target + '"]')).toBeNull()
-    // REQ-965: the pickers of the family are the shared picker, whose control is an input.
-    expect(box(btn)!.querySelector('input, select, textarea')).not.toBeNull()
+    // REQ-965: the pickers of the family are the shared picker, whose control is a combobox input.
+    expect(box(btn)!.querySelector(CONTROL[target])).not.toBeNull()
   })
   it('AC2 the button is the last element inside the box', async () => {
     await open('receipt')
