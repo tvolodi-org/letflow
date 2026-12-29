@@ -14,6 +14,12 @@ runtime guarantee. Job deadlines fail closed when execution exceeds the budget.
 Former full-suite fallbacks (large diffs, config/identity/ledger, removed sources,
 missing manifest, kill switch, red-main repair) now use bounded safety coverage.
 An unrecoverable selector error exits nonzero; CI must never run without a plan.
+--unit-tier (T-5420; ci.yml passes it on a pull request only) adds the whole unit tier, every
+test file carrying an `:unit` tag (the tests that need no database), on top of the bounded plan:
+a file the plan does not already hold goes to the least loaded partition, so each runs once.
+The budgets above do not apply to these files. stdout also gets unit_tier_count (files of the
+tier) and unit_tier_per_shard (how many of them each shard job runs).
+
 --nightly-log-dir compares real failure headings with a successful standard push
 plan at the same SHA and emits selector miss lines with the test name.
 
@@ -1292,6 +1298,46 @@ def bounded_plan(selected, changed, weights, args, all_tests):
     return lines, skip, sorted(deferred), len(required)
 
 
+UNIT_TAG_RE = re.compile(r"^\s*@(?:module|describe)?tag :unit\b", re.M)
+
+
+def unit_tier_tests(all_tests, root):
+    """The test files with an `:unit` tag (module, describe or single test): they need no database.
+    A file with only some tests tagged runs whole."""
+    return {t for t in all_tests if UNIT_TAG_RE.search(read(os.path.join(root, t)) or "")}
+
+
+def add_unit_tier(lines, unit, weights, args):
+    """Add the unit-tier files the plan does not hold yet, heaviest first, each to the least
+    loaded partition. Returns (lines, skip_shards) in the shape of bounded_plan."""
+    bins = [[0.0, []] for _ in range(args.shards * args.per_shard)]
+    planned = set()
+    for line in lines:
+        part, test = line.split()
+        planned.add(test)
+        b = bins[int(part) - 1]
+        b[0] += max(1000.0, weights.get(test) or 15000.0)
+        b[1].append(test)
+    # A unit file with no recorded time is cheap, so it costs the floor, not 15 s.
+    for t in sorted(unit - planned, key=lambda t: (-weights.get(t, 0.0), t)):
+        b = min(bins, key=lambda b: (b[0], len(b[1])))
+        b[0] += max(1000.0, weights.get(t) or 1000.0)
+        b[1].append(t)
+    bins = [b for b in bins if b[1]]
+    out = ["%d %s" % (i, t) for i, (_, fs) in enumerate(bins, 1) for t in sorted(fs)]
+    active = math.ceil(len(bins) / args.per_shard)
+    return out, [str(k) for k in range(active + 1, args.shards + 1)]
+
+
+def unit_tier_per_shard(lines, unit, args):
+    counts = [0] * args.shards
+    for line in lines:
+        part, test = line.split()
+        if test in unit:
+            counts[(int(part) - 1) // args.per_shard] += 1
+    return counts
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--event", default="")
@@ -1305,6 +1351,7 @@ def main():
     ap.add_argument("--per-shard", type=int, default=4)
     ap.add_argument("--target-ms", type=float, default=120000.0)
     ap.add_argument("--standard-max-tests", type=int, default=160)
+    ap.add_argument("--unit-tier", action="store_true")
     ap.add_argument("--manifest", default="test/shard_manifest.txt")
     ap.add_argument("--root", default=".")
     ap.add_argument("--plan-out", default="")
@@ -1341,11 +1388,18 @@ def main():
         lines, skip, deferred, reserved = bounded_plan(selected, changed, weights, args, all_tests)
         if selected and not lines:
             raise ValueError("no tests fit standard budget")
+        unit = set()
+        if args.unit_tier:
+            unit = unit_tier_tests(all_tests, args.root)
+            lines, skip = add_unit_tier(lines, unit, weights, args)
+            deferred = [t for t in deferred if t not in unit]
         for path, output in ((args.plan_out, lines), (args.deferred_out, deferred)):
             if path:
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.write("\n".join(output) + ("\n" if output else ""))
         reason += manifest_note + "; bounded %d tests; %d deferred to nightly" % (len(lines), len(deferred))
+        if args.unit_tier:
+            reason += "; unit tier of %d files included" % len(unit)
         print("mode=selective")
         print("reason=" + reason.replace("\n", " ")[:3000])
         print("skip_shards=" + " ".join(skip))
@@ -1354,6 +1408,9 @@ def main():
         # T-2691: the reserved checks (the fixed pins and the whole-tree scans) are never
         # deferred and are admitted on top of the optional file cap.
         print("reserved_count=%d" % reserved)
+        if args.unit_tier:
+            print("unit_tier_count=%d" % len(unit))
+            print("unit_tier_per_shard=" + " ".join(map(str, unit_tier_per_shard(lines, unit, args))))
     except Full as e:
         print("mode=full")
         print("reason=" + str(e))
