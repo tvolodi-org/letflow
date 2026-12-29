@@ -103,7 +103,7 @@ const UI: Record<string, Triple> = {
   'officialForms.toast.copied': ['Copy made: draft v{n}', 'Копия создана: черновик v{n}', 'Көшірме жасалды: v{n} жобасы'],
   'officialForms.howto.title': ['How to edit', 'Как изменить', 'Қалай өзгерту'],
   'officialForms.howto.1': ['Copy the standard form.', 'Скопируйте стандартную форму.', 'Стандартты нысанды көшіріңіз.'],
-  'officialForms.howto.download': ['Download the template.', 'Скачайте шаблон.', 'Үлгіні жүктеп алыңыз.'],
+  'officialForms.howto.download': ['Download the template.', 'Скачайте стандартную форму.', 'Үлгіні жүктеп алыңыз.'],
   'officialForms.howto.2': ['Download the copy.', 'Скачайте копию.', 'Көшірмені жүктеп алыңыз.'],
   'officialForms.howto.3': [
     'Edit it in Word; insert names only from "Fields you can insert". An unknown name prints blank.',
