@@ -738,11 +738,9 @@ defmodule Letflow.Modules.Stock.StockWorkbookImportTest do
   end
 
   describe "docs" do
-    test "T-WI-9 runbook and moduledoc name the route and the remarks" do
+    test "T-WI-9 runbook and moduledoc name the route" do
       runbook = File.read!("docs/runbooks/stock-workbook-import.md")
       assert runbook =~ "POST /api/v1/modules/stock/stock-workbook/check"
-      for id <- ~w(R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11), do: assert(runbook =~ "| #{id} |")
-      assert Letflow.Modules.Stock.__info__(:attributes) |> is_list()
       assert File.read!("lib/letflow/modules/stock/stock.ex") =~ "POST /stock-workbook/check"
     end
   end

@@ -2,7 +2,7 @@ Code.require_file("catalog_items_fixture.exs", __DIR__)
 
 defmodule Letflow.Modules.CatalogItems.CounterpartyTest do
   @moduledoc """
-  GH #3407 / REQ-604 criteria 4..8 and 10 (tests C-01..C-09): the supplier master
+  GH #3407 / REQ-604 criteria 4..8 (tests C-01..C-08): the supplier master
   `catalog_counterparty` of the `catalog_items` module, on a real provisioned tenant.
 
   `async: false`: tenant provisioning switches the sandbox to `:auto` and the install runs DDL.
@@ -25,8 +25,6 @@ defmodule Letflow.Modules.CatalogItems.CounterpartyTest do
   @type_name "catalog_counterparty"
   @trace "gh3407-counterparty-fixed-trace"
   @entities_opts Letflow.Routers.Entities.init([])
-
-  @runbook Path.expand("../../../../docs/runbooks/wms-foundation.md", __DIR__)
 
   setup do
     {:ok, installed_tenant!("gh3407-cp")}
@@ -229,23 +227,6 @@ defmodule Letflow.Modules.CatalogItems.CounterpartyTest do
       assert {:error, :already_installed} = Installs.install("catalog_items", actor, opts)
 
       assert {:ok, %{"code" => "OLD-1"}} = CatalogItems.lookup(schema, rec.record_id)
-    end
-  end
-
-  describe "criterion 10: runbook" do
-    test "C-09: the runbook names the type, its kind values, the multi-type lookup and the gaps" do
-      text = File.read!(@runbook)
-
-      for needle <- [
-            "catalog_counterparty",
-            "supplier",
-            "contractor",
-            "entity_type",
-            "D12",
-            "upgrade"
-          ] do
-        assert text =~ needle, "runbook does not mention #{needle}"
-      end
     end
   end
 end

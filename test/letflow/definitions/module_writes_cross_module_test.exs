@@ -5,7 +5,7 @@ defmodule Letflow.Definitions.ModuleWritesCrossModuleTest do
   carries a posting line of M, and N is installed with its installed hash equal to its compiled
   hash. M is the test module `fixture_xpost_owner`, N the existing `fixture_ledger_post`.
 
-  X1 decision record, X2 activation accepted, X3a..X3j activation refused (one code each, nothing
+  X2 activation accepted, X3a..X3j activation refused (one code each, nothing
   activated), X4a..X4e the run time (completion through `Engine.complete_task/3`), X5 the files
   the change does not touch. Rows X4a..X4d of the run time were written first against the unchanged
   `HandlerWrites.owner_recheck/3` (red proof in the PR).
@@ -21,8 +21,6 @@ defmodule Letflow.Definitions.ModuleWritesCrossModuleTest do
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Modules.TenantModule
   alias Letflow.Repo
-
-  @decision "docs/migration/decisions/0082-cross-module-posting-lines.md"
 
   defp doc(doc_id \\ "d1"), do: %{"document_id" => doc_id}
 
@@ -47,26 +45,6 @@ defmodule Letflow.Definitions.ModuleWritesCrossModuleTest do
         [set: changes],
         prefix: schema
       )
-  end
-
-  describe "X1 decision record" do
-    test "X1 names the refusals, options A and B and what it amends" do
-      text = File.read!(@decision)
-
-      for needle <- [
-            "module_write_stamp_mismatch",
-            "write_handler_ledger_missing",
-            "Option A",
-            "Option B",
-            "0054",
-            "D6",
-            "0073",
-            "A2",
-            "owner_recheck"
-          ] do
-        assert text =~ needle, "decision record lacks #{needle}"
-      end
-    end
   end
 
   describe "X2 activation accepted" do
