@@ -65,7 +65,7 @@ web/scripts/screenshot.sh --all-list <screen> [state]            # a list screen
 variable is unset): 12 files, for example `verify-certificate-ru-dark-390.png`.
 
 `--all-list` is for a list screen. It writes 12 files too: `<screen>-light-2133.png` (2133x1200, light, English)
-takes the place of `<screen>-dark-1440.png`.
+takes the place of `<screen>-ru-dark-1440.png`.
 
 The script starts `vite` on a free port, waits (60 s) until it answers, runs Firefox with
 `--headless --no-remote --profile <fresh temp dir>` (never the default profile; the owner's Firefox is running) under

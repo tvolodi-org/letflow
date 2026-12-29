@@ -8,7 +8,7 @@
 #       widths 1440 and 390 x themes light and dark x languages en, ru, kk, into
 #       ${TEAM_TASKDIR:-.}/shots/<screen>-<lang if not en>-<theme>-<width>.png
 #   web/scripts/screenshot.sh --all-list <screen> [state]
-#       the same 12 files for a LIST screen: the dark English 1440 shot is replaced by a light English shot at
+#       the same 12 files for a LIST screen: the dark Russian 1440 shot is replaced by a light English shot at
 #       2133x1200 (<screen>-light-2133.png), the window the product owner works in.
 #
 # Starts the Vite dev server on a free port, never uses the default Firefox profile (a fresh temporary one is
@@ -124,7 +124,7 @@ for width in 1440 390; do
   [ "$width" = 390 ] && height=844
   for theme in light dark; do
     for lang in en ru kk; do
-      [ "$LIST" = 1 ] && [ "$width$theme$lang" = 1440darken ] && continue
+      [ "$LIST" = 1 ] && [ "$width$theme$lang" = 1440darkru ] && continue
       name="$SCREEN"
       [ "$lang" != en ] && name="$name-$lang"
       shoot "$theme" "$lang" "$ALL_STATE" "$width" "$height" "$SHOTS_DIR/$name-$theme-$width.png" || rc_all=1
