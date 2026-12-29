@@ -28,6 +28,10 @@ export interface HrOrgOption {
   active: boolean
   /** The unit of a position (`org_unit_id`): the picker offers the positions of the chosen unit only. */
   unitId?: string
+  /** The name of a position per language, when the record holds one (T-5366: the position of a signer). */
+  nameRu?: string
+  nameKk?: string
+  name?: string
 }
 
 /** The page of the read: the maximum the server accepts (`Letflow.Api.Pagination.max_page_size/0`). */
@@ -57,6 +61,9 @@ function option(record: EntityRecord): HrOrgOption {
     // A record that does not carry the flag is an active one: only an explicit `false` is a retired record.
     active: record.field_values['active'] !== false,
     unitId: text(record, 'org_unit_id') || undefined,
+    name: text(record, 'name') || undefined,
+    nameRu: text(record, 'name_ru') || undefined,
+    nameKk: text(record, 'name_kk') || undefined,
   }
 }
 

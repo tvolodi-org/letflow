@@ -4,6 +4,7 @@
  *  no contract, the saved contract with its number and the state of its register row, and the refusal of
  *  the server that stands under the field it names. Invented people only (D-261): no name of a real person
  *  is in this file. Own file (one registry line). */
+import { signerChoicesRoute } from './hrSignerChoices'
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -76,6 +77,19 @@ const SAVED_CONTRACT = {
   state: 'valid',
   register_row_id: 'r-1',
   assignment: { record_id: 'as-1', unit_id: 'unit-1', position_id: 'pos-1', from_date: '2026-01-15' },
+}
+
+/** T-5366: the values the saved row stores for its signer. */
+const STORED_SIGNER = { signer_id: 's-1', name: 'Invented Director', title: 'Director', basis: 'charter' }
+
+/** The saved contract as each signer case reads it: the stored director; the chosen deputy; a company
+ *  that had no signer; a row posted before the signer was stored (`by-date`). */
+function savedContract(signer: 'director' | 'deputy' | 'period' | 'none' | 'by-date') {
+  if (signer === 'director') return { ...SAVED_CONTRACT, signer_snapshot: STORED_SIGNER }
+  if (signer === 'deputy') return { ...SAVED_CONTRACT, contract: { ...TERMS, signer_id: 's-2' } }
+  if (signer === 'period') return { ...SAVED_CONTRACT, contract: { ...TERMS, signer_id: 's-3' } }
+  if (signer === 'none') return { ...SAVED_CONTRACT, signer_snapshot: { none: true } }
+  return SAVED_CONTRACT
 }
 
 /** The refusal of the server, in the shape the server sends it: the problem of the RFC 9457 with the
@@ -175,10 +189,12 @@ const dictionariesRoute: FixtureRoute = {
  *  `saved` says what the read answers: the empty contract of a card that has none, or the contract that
  *  was saved (with its number and the state of its register row). `refuse` makes the save refuse the
  *  salary with the `field_invalid` of the server, so the refusal stands under the field it names. */
-function contractRoutes(options: { saved?: boolean; refuse?: boolean } = {}): FixtureRoute[] {
+function contractRoutes(
+  options: { saved?: boolean; refuse?: boolean; signer?: 'director' | 'deputy' | 'period' | 'none' | 'by-date' } = {},
+): FixtureRoute[] {
   const read: FixtureRoute = {
     match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/contracts' && method === 'GET',
-    reply: () => ({ status: 200, body: options.saved ? SAVED_CONTRACT : EMPTY_CONTRACT }),
+    reply: () => ({ status: 200, body: options.saved ? savedContract(options.signer ?? 'director') : EMPTY_CONTRACT }),
   }
   const write: FixtureRoute = {
     match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/contracts' && method === 'POST',
@@ -187,7 +203,16 @@ function contractRoutes(options: { saved?: boolean; refuse?: boolean } = {}): Fi
         ? { status: 422, body: REFUSED_SALARY }
         : { status: 201, body: { ...SAVED_CONTRACT, assignment_row_id: 'as-1' } },
   }
-  return [employeesRoute, cardRoute, read, write, orgRoute, calendarRoute, dictionariesRoute]
+  return [
+    employeesRoute,
+    cardRoute,
+    read,
+    write,
+    orgRoute,
+    calendarRoute,
+    dictionariesRoute,
+    signerChoicesRoute(options.signer === 'by-date' || options.signer === 'period' ? 'director' : options.signer),
+  ]
 }
 
 /** The routes of the card of a DISMISSED employee: the read-only card (the server refuses the write of a
@@ -243,6 +268,26 @@ export const hrContractScreens: HarnessScreen[] = [
     // the state of that row.
     ...card(contractRoutes({ saved: true })),
     name: 'hr-contract-card-saved',
+  },
+  {
+    // T-5366: the signer is a deputy whose power of attorney has run out: the warning under the field.
+    ...card(contractRoutes({ saved: true, signer: 'deputy' })),
+    name: 'hr-contract-card-signer-expired',
+  },
+  {
+    // T-5366: a chosen signer whose period does not cover the date of the contract stays chosen.
+    ...card(contractRoutes({ saved: true, signer: 'period' })),
+    name: 'hr-contract-card-signer-period',
+  },
+  {
+    // T-5366: the company of the employee has no signer.
+    ...card(contractRoutes({ saved: true, signer: 'none' })),
+    name: 'hr-contract-card-signer-none',
+  },
+  {
+    // T-5366: a row posted before the signer was stored: the main signer of the date signs.
+    ...card(contractRoutes({ saved: true, signer: 'by-date' })),
+    name: 'hr-contract-card-signer-by-date',
   },
   {
     // The save is refused: the form is filled with the terms of the saved contract, the save is pressed

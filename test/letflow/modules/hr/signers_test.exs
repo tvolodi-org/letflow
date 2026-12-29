@@ -4,7 +4,8 @@ defmodule Letflow.Modules.Hr.SignersTest do
   Company signer with a date range, through the two `:HrAccess` routes and `signer_on/3`.
 
   Tests: S-1 the period is written open and read back; S-2 a second signer from a later date
-  closes the open period the day before, in one write; S-3 an overlapping date and a date before
+  closes the open period the day before, in one write; S-2b a deputy is added with an end date and
+  closes nothing; S-3 an overlapping date and a date before
   the open period are refused 422 and nothing is written; S-4 the field refusals write nothing;
   S-5 `signer_on/3` answers the signer of a date and none for a date without one; S-6 no
   `:HrAccess` is 403 and another tenant never sees the periods (INV-10); S-7 the audit lines
@@ -201,6 +202,33 @@ defmodule Letflow.Modules.Hr.SignersTest do
     refute Map.has_key?(open, "valid_to")
   end
 
+  test "S-2b: a deputy with a power of attorney is added with an end and closes nothing", ctx do
+    director = json(as_officer(ctx, :post, "/signers", signer(ctx)))
+
+    conn =
+      as_officer(
+        ctx,
+        :post,
+        "/signers",
+        signer(ctx, %{
+          "name" => "Invented Deputy",
+          "basis" => "power_of_attorney",
+          "main" => false,
+          "valid_from" => "2026-03-01",
+          "valid_to" => "2026-09-30"
+        })
+      )
+
+    assert conn.status == 201, conn.resp_body
+    assert json(conn)["valid_to"] == "2026-09-30"
+
+    periods = json(as_officer(ctx, :get, "/signers"))["items"]
+    assert length(periods) == 2
+
+    open = Enum.find(periods, &(&1["record_id"] == director["record_id"]))
+    refute Map.has_key?(open, "valid_to")
+  end
+
   test "S-3: an overlapping date and a date before the open period write nothing", ctx do
     assert as_officer(ctx, :post, "/signers", signer(ctx)).status == 201
 
@@ -224,7 +252,8 @@ defmodule Letflow.Modules.Hr.SignersTest do
           %{"valid_from" => "2026-1-1"},
           %{"name" => String.duplicate("x", 201)},
           %{"unknown_key" => "x"},
-          %{"valid_to" => "2026-12-31"}
+          # T-5366: a new period may carry its end; an end before its start stays refused
+          %{"valid_to" => "2025-12-31"}
         ] do
       assert as_officer(ctx, :post, "/signers", signer(ctx, extra)).status == 422, inspect(extra)
     end

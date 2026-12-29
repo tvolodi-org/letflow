@@ -831,3 +831,6 @@ samp {
 
 /* T-5365: the constants mark stays on one line. On a phone card it takes the whole row, under its label. */
 @media (max-width: 640px) { .lf-table--stack td:has(> .lf-const-mark) { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+/* T-5366: the employee picker - the field of the input takes the rest of the row, the search button stands beside its box. */
+.lf-picker-row { flex-wrap: nowrap; align-items: flex-end; }
+.lf-picker-row > .lf-field { flex: 1 1 auto; min-width: 0; }

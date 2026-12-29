@@ -39,18 +39,28 @@ function langOf(locale: string): PrintLang {
 
 /** The six card documents of a screen, in the shape the shared print action reads them. */
 export function cardPrintDocuments(t: (id: string) => string, mode: 'empty'): PrintDocument[]
-export function cardPrintDocuments(t: (id: string) => string, mode: 'filled', cardId: string): PrintDocument[]
+export function cardPrintDocuments(
+  t: (id: string) => string,
+  mode: 'filled',
+  cardId: string,
+  signerNotice?: (header: string) => string | null,
+): PrintDocument[]
 export function cardPrintDocuments(
   t: (id: string) => string,
   mode: CardPrintMode,
   cardId?: string,
+  signerNotice?: (header: string) => string | null,
 ): PrintDocument[] {
   const read =
     mode === 'empty'
       ? (form: string, format: PrintFormat, lang: PrintLang) => hrApi.printEmptyCardForm(form, format, lang)
       : (form: string, format: PrintFormat, lang: PrintLang) => {
           if (cardId == null) throw new Error('the filled print of a card document needs the card')
-          return hrApi.printCardForm(cardId, form, format, lang)
+          return hrApi.printCardForm(cardId, form, format, lang).then(answer => {
+            // T-5366: the signer of the contract or the notice may have to be warned about.
+            const header = answer.headers?.get('x-letflow-hr-signer-warning')
+            return header && signerNotice ? { ...answer, notice: signerNotice(header) } : answer
+          })
         }
   return CARD_PRINT_FORMS.map(form => ({
     id: form.id,

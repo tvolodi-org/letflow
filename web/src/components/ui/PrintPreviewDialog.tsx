@@ -77,6 +77,8 @@ export interface PrintAnswer {
   blob: Blob
   contentDisposition: string | null
   headers?: Headers
+  /** A warning of the module about the printed document: shown over the preview and at the Word save. */
+  notice?: string | null
 }
 
 export interface PrintActionProps {
@@ -287,10 +289,12 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
     setSaveRefused(false)
     try {
       const readFile = selected.fetch
-      const { blob, contentDisposition, headers } = await readFile('docx', locale)
+      const file = await readFile('docx', locale)
+      const { blob, contentDisposition, headers } = file
       saveBlob(blob, parseFilename(contentDisposition, `${selected.id}.docx`))
       const notice = layoutNoticeText(headers, getUiLocale())
       if (notice !== null) toast.warning(notice)
+      if (file.notice) toast.warning(file.notice)
     } catch (err) {
       setSaveRefused(true)
       onErrorRef.current?.(err)
@@ -452,6 +456,11 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
                 value={locale}
                 onChange={setLocale}
               />
+              {preview?.notice && (
+                <div data-testid={`${testId}-notice`}>
+                  <Banner tone="warning">{preview.notice}</Banner>
+                </div>
+              )}
               {!hasPdf && (
                 <p data-testid={`${testId}-word-only`}>
                   {ownTemplate ? printMessage('print.template.wordOnly', uiLocale) : msg('wordOnly')}

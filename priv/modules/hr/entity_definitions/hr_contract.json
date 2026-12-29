@@ -80,6 +80,14 @@
       "type": "string",
       "required": true,
       "queried": true
+    },
+    {
+      "name": "signer_id",
+      "type": "string"
+    },
+    {
+      "name": "drafted_by",
+      "type": "string"
     }
   ]
 }

@@ -90,6 +90,14 @@
         "hiring",
         "card"
       ]
+    },
+    {
+      "name": "signer_id",
+      "type": "string"
+    },
+    {
+      "name": "signer_snapshot",
+      "type": "json"
     }
   ],
   "foreign_keys": [

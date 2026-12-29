@@ -60836,8 +60836,8 @@ requirements:
     description: >
       Why. The Company signer of a company is the Director whose name the orders of the company print (A-9 and В8 of
       D-267: the signer PRINTED on an order is the Director of the Company record; the signer of the PROCESS is the
-      executor). The signer is kept as periods with a date range: one open period per company, and the periods of one
-      company never overlap. Today the officer can only ADD a period, so a signer entered by mistake can never be put
+      executor). The signer is kept as periods with a date range: one open MAIN period per company, and the main periods
+      of one company never overlap (T-5366: other signers may overlap them and start on the same day). Today the officer can only ADD a period, so a signer entered by mistake can never be put
       right. A misspelled name or a wrong title stays on the period and on every order printed with it; a start date
       typed a year ahead leaves the company without a signer for the dates in between and cannot be brought forward,
       because a period that starts before the open one is refused with 422 signer_period_overlap
@@ -60899,9 +60899,9 @@ requirements:
       tenant is the same 404 as an unknown id); the name and the title are checked (empty or longer than 200 bytes is
       refused with 422 field_invalid naming the field, the byte bound first); the end of the period is checked (a value
       that is not a date, or a date before the start of the period, is refused with 422 field_invalid naming the
-      field); the change is refused with 422 signer_period_overlap when the new range of the period would overlap the
-      range of another period of the same company, or when the company would keep two open periods (the rule of the
-      design page, one open period per company at a time, and the code the add uses, ::check_overlap); the change is
+      field); the change is refused with 422 signer_period_overlap when the new range of a MAIN period would overlap the
+      range of another main period of the same company, or when the company would keep two open main periods (the rule of the
+      design page, one open main period per company at a time, and the code the add uses, ::check_overlap); the change is
       refused with 422 signer_period_in_use when it would change the signer of the order_date of an order of the
       company in the state approved, printed or closed, or when it would change the name or the title of a period that
       covers the order_date of an order of the company in the state approved, printed or closed (the interim default of

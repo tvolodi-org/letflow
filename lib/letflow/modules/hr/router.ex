@@ -16,13 +16,14 @@ defmodule Letflow.Modules.Hr.Router do
   | Route | Permission | Ok |
   |---|---|---|
   | `GET /signers` (query `legal_entity_id`, optional) | `:HrAccess` | 200 `{"items": [...]}` |
-  | `POST /signers` (body `legal_entity_id`, `name`, `title`, `valid_from`) | `:HrAccess` | 201 the new period; 422 `signer_period_overlap`, `legal_entity_inactive`, `field_invalid`, `field_not_allowed`; 404 `legal_entity_not_found` |
+  | `POST /signers` (body `legal_entity_id`, `name`, `title`, `valid_from`, and optional `valid_to`, `employee_id`, `title_kk`, `basis`, `basis_number`, `basis_date`, `preamble_kk`, `preamble_ru`, `main`) | `:HrAccess` | 201 the new period; 422 `signer_start_taken`, `signer_period_overlap`, `legal_entity_inactive`, `field_invalid`, `field_not_allowed`; 404 `legal_entity_not_found` |
 
   T-5311 (REQ-948) adds the change of a period of the company of the caller:
 
   | Route | Permission | Ok |
   |---|---|---|
-  | `PATCH /signers/:id` (body `name`, `title`, `valid_to`) | `:HrAccess` | 200 the changed period; 422 `signer_period_overlap`, `signer_period_in_use`, `field_invalid`, `field_not_allowed`; 404 for an id that is not a period of this tenant |
+  | `GET /signers?card_id=&date=&author=` (T-5366) | `:HrAccess` | the signers a document of that employee may name, `default_id`, `company_id` |
+  | `PATCH /signers/:id` (body `name`, `title`, `valid_to` and the optional fields of the add) | `:HrAccess` | 200 the changed period; 422 `signer_period_overlap`, `signer_start_taken`, `signer_period_in_use`, `field_invalid`, `field_not_allowed`; 404 for an id that is not a period of this tenant |
 
   T-4434 (H3 B5) adds the tax-deduction ticks of the card:
 
@@ -232,6 +233,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.Hr.Series
   alias Letflow.Modules.Hr.Timesheets
   alias Letflow.Modules.Hr.TimesheetPrint
+  alias Letflow.Modules.Hr.DocumentSigner
   alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.Hr.WorkingCalendar
 
@@ -308,7 +310,9 @@ defmodule Letflow.Modules.Hr.Router do
              actor_id: conn.assigns.auth_context.user_id,
              localize: &localized(CardPrint.data(query["form"], prefix(conn), id, &1, &1), data)
            ) do
-      send_form(conn, bin, format, form, marks)
+      conn
+      |> signer_warning(query["form"], id)
+      |> send_form(bin, format, form, marks)
     else
       {:error, reason} -> print_error(conn, reason)
     end
@@ -384,7 +388,7 @@ defmodule Letflow.Modules.Hr.Router do
   authz_get "/signers", :HrAccess, scope: :tenant_wide do
     params = Plug.Conn.fetch_query_params(conn).query_params
 
-    case Signers.list(prefix(conn), params) do
+    case signer_list(prefix(conn), params, conn.assigns.auth_context.user_id) do
       {:ok, page} -> Response.ok(conn, page)
       {:error, :invalid_filter} -> RouterKit.unprocessable(conn, "invalid_filter", %{})
     end
@@ -485,8 +489,12 @@ defmodule Letflow.Modules.Hr.Router do
 
   authz_get "/orders/:id", :HrAccess, scope: :tenant_wide do
     case Orders.get(prefix(conn), id) do
-      {:ok, order} -> Response.ok(conn, Leave.order_view(prefix(conn), order))
-      {:error, :not_found} -> Response.not_found(conn)
+      {:ok, order} ->
+        view = Leave.order_view(prefix(conn), order)
+        Response.ok(conn, DocumentSigner.with_name(prefix(conn), view))
+
+      {:error, :not_found} ->
+        Response.not_found(conn)
     end
   end
 
@@ -827,7 +835,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   authz_get "/dismissal-documents/:id", :HrAccess, scope: :tenant_wide do
     case DismissalDocuments.get(prefix(conn), id) do
-      {:ok, document} -> Response.ok(conn, document)
+      {:ok, document} -> Response.ok(conn, DocumentSigner.with_name(prefix(conn), document))
       {:error, :not_found} -> Response.not_found(conn)
     end
   end
@@ -1298,6 +1306,21 @@ defmodule Letflow.Modules.Hr.Router do
   # The data of one print read again in another language, for the `name.kk` and `name.ru` marks
   # of a company's own template (0089, owner direction of 27 Dec 2026). The same source, the same
   # tenant and caller; if it cannot be read again, the data of the print serves.
+  # T-5366: with `card_id` (the employee card of a document) the list is the signers a document
+  # of that employee's company dated `date` may name, with the default of them. `author` is the
+  # creator an existing document holds, empty when it holds none; a new document sends no `author`
+  # and is the caller's.
+  defp signer_list(prefix, %{"card_id" => card_id} = params, caller) when is_binary(card_id) do
+    company = DocumentSigner.company_of(prefix, [card_id])
+
+    author = Map.get(params, "author", caller)
+    choices = DocumentSigner.choices(prefix, company["record_id"], params["date"], author)
+
+    {:ok, Map.put(choices, "company_id", company["record_id"])}
+  end
+
+  defp signer_list(prefix, params, _caller), do: Signers.list(prefix, params)
+
   defp localized({:ok, _form, data}, _printed), do: data
   defp localized({:ok, _form, data, _order}, _printed), do: data
   defp localized(_, printed), do: printed
@@ -1367,6 +1390,14 @@ defmodule Letflow.Modules.Hr.Router do
 
   # `marks` (REQ-943) are the two answer headers of a tenant print; the two timesheet routes print
   # the platform layout only and pass none.
+  # T-5366: the warning of the signer of a contract or a notice travels with the printed file.
+  defp signer_warning(conn, form, id) do
+    case CardPrint.signer_warnings(form, prefix(conn), id) do
+      [] -> conn
+      list -> Plug.Conn.put_resp_header(conn, "x-letflow-hr-signer-warning", Enum.join(list, ";"))
+    end
+  end
+
   defp send_form(conn, bin, format, name, marks \\ nil) do
     {type, ext} = print_type(format)
     safe = name |> to_string() |> String.replace(~r/[^A-Za-z0-9._-]/, "_")

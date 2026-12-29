@@ -51,6 +51,7 @@ defmodule Letflow.Modules.Hr.Orders do
   alias Letflow.Entities.Records
   alias Letflow.Instances
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.DocumentSigner
   alias Letflow.Modules.Hr.OrderApproval
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.TimeOrders
@@ -65,8 +66,8 @@ defmodule Letflow.Modules.Hr.Orders do
   @text_max 500
   @list_cap 500
   @history_limit 200
-  @create_keys ~w(kind order_date place title legal_basis basis body employees)
-  @update_keys ~w(order_date place title legal_basis basis body employees)
+  @create_keys ~w(kind order_date place title legal_basis basis body employees signer_id)
+  @update_keys ~w(order_date place title legal_basis basis body employees signer_id)
   @states ~w(draft executed approved printed closed cancelled)
   # The body of the transfer order (T-4775, H8-1): the new unit, the new position (may be empty)
   # and the date the move begins. Any other key is refused.
@@ -83,8 +84,13 @@ defmodule Letflow.Modules.Hr.Orders do
          :ok <- check_keys(attrs, @create_keys),
          {:ok, series} <- series_of(Map.get(attrs, "kind")),
          fv =
-           attrs |> Map.take(@create_keys) |> Map.merge(%{"series" => series, "state" => "draft"}),
-         :ok <- validate(prefix, fv) do
+           attrs
+           |> Map.take(@create_keys)
+           |> Map.merge(%{"series" => series, "state" => "draft"})
+           |> Map.merge(author(opts))
+           |> without_empty_signer(),
+         :ok <- validate(prefix, fv),
+         :ok <- DocumentSigner.check(prefix, fv["signer_id"], List.wrap(fv["employees"])) do
       with_employee_lock(prefix, fv, fn ->
         with {:ok, fv} <- expand(prefix, fv, nil), do: write(:create, prefix, nil, fv, opts)
       end)
@@ -98,8 +104,15 @@ defmodule Letflow.Modules.Hr.Orders do
          {:ok, order} <- get(prefix, id),
          :ok <- check_keys(attrs, update_keys(order)),
          :ok <- check_draft(order),
-         fv = order |> Map.drop(["record_id", "entity_type"]) |> unexpand() |> Map.merge(attrs),
-         :ok <- validate(prefix, fv) do
+         fv =
+           order
+           |> Map.drop(["record_id", "entity_type"])
+           |> unexpand()
+           |> Map.merge(attrs)
+           |> without_empty_signer()
+           |> without_foreign_signer(prefix, attrs),
+         :ok <- validate(prefix, fv),
+         :ok <- DocumentSigner.check(prefix, attrs["signer_id"], List.wrap(fv["employees"])) do
       id = order["record_id"]
 
       with_employee_lock(prefix, fv, fn ->
@@ -149,7 +162,7 @@ defmodule Letflow.Modules.Hr.Orders do
            :ok <- check_period(prefix, order),
            {:ok, reg_id} <- create_register_row(prefix, order, actor),
            {:ok, _} <- set_state(prefix, order, %{"state" => "executed"}, actor),
-           approved = %{"state" => "approved", "register_row_id" => reg_id},
+           approved = approved_values(prefix, order, reg_id),
            {:ok, _} <-
              set_state(prefix, Map.merge(order, %{"state" => "executed"}), approved, actor),
            {:ok, order} <- get(prefix, id),
@@ -178,7 +191,7 @@ defmodule Letflow.Modules.Hr.Orders do
            :ok <- check_executed(order),
            :ok <- check_period(prefix, order),
            {:ok, reg_id} <- create_register_row(prefix, order, actor),
-           approved = %{"state" => "approved", "register_row_id" => reg_id},
+           approved = approved_values(prefix, order, reg_id),
            {:ok, _} <- set_state(prefix, order, approved, actor),
            {:ok, order} <- get(prefix, id),
            :ok <- OrderKinds.post(order["kind"], order, %{prefix: prefix, actor_id: actor}),
@@ -189,6 +202,40 @@ defmodule Letflow.Modules.Hr.Orders do
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  # The approval fixes the signer and the printed values on the order (T-5366).
+  defp approved_values(prefix, order, register_row_id) do
+    cards = List.wrap(order["employees"])
+    company = DocumentSigner.company_of(prefix, cards)
+
+    %{
+      "state" => "approved",
+      "register_row_id" => register_row_id,
+      "signer_snapshot" =>
+        DocumentSigner.snapshot(prefix, company["record_id"], order["order_date"], order)
+    }
+  end
+
+  # The person who creates the order: the default signer of the draft when they may sign.
+  defp author(%{actor_id: actor}) when is_binary(actor), do: %{"drafted_by" => actor}
+  defp author(_opts), do: %{}
+
+  # An empty choice means "follow the list".
+  defp without_empty_signer(%{"signer_id" => value} = fv) when value in [nil, ""],
+    do: Map.delete(fv, "signer_id")
+
+  defp without_empty_signer(fv), do: fv
+
+  # A STORED signer of another company (the employees changed) is not kept: the draft follows the
+  # list of the new company. A `signer_id` sent in this request is checked and refused instead.
+  defp without_foreign_signer(fv, _prefix, %{"signer_id" => _sent}), do: fv
+
+  defp without_foreign_signer(fv, prefix, _attrs) do
+    case DocumentSigner.check(prefix, fv["signer_id"], List.wrap(fv["employees"])) do
+      :ok -> fv
+      _ -> Map.delete(fv, "signer_id")
+    end
   end
 
   @doc false
@@ -281,6 +328,7 @@ defmodule Letflow.Modules.Hr.Orders do
            "employees" => cited["employees"],
            "cancels_order_id" => cited["record_id"]
          },
+         fv = Map.merge(fv, author(opts)),
          :ok <- validate(prefix, fv) do
       write(:create, prefix, nil, fv, opts)
     end

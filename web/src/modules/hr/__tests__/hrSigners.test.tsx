@@ -8,11 +8,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { HrSignersPanel } from '../HrSignersPanel'
 
 expect.extend(jestDomMatchers)
@@ -96,7 +97,10 @@ beforeEach(() => {
   clientMock.post.mockReset()
   clientMock.patch.mockReset()
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  useUiLocaleStore.getState().setLocale('en')
+})
 
 describe('W3 the Company signer panel', () => {
   it('reads the periods of the company of the record it belongs to', async () => {
@@ -105,8 +109,11 @@ describe('W3 the Company signer panel', () => {
 
     expect(await screen.findByText('Invented Director')).toBeInTheDocument()
     expect(screen.getByText('2026-01-01')).toBeInTheDocument()
-    // the period is open: the end of it is said in words, not left blank
-    expect(screen.getByText('open')).toBeInTheDocument()
+    // an open end shows a dash, not the word 'open'
+    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.queryByText('open')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Signers' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Add signer' })).toBeInTheDocument()
     // the server is asked for the periods of THAT company and of no other
     expect(clientMock.get).toHaveBeenCalledWith(SIGNERS_PATH, { legal_entity_id: COMPANY })
   })
@@ -118,16 +125,20 @@ describe('W3 the Company signer panel', () => {
 
     fireEvent.click(screen.getByTestId('hr-signer-save'))
 
-    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
-    const [path, body] = clientMock.post.mock.calls[0]
+    // the person picker reads the org lists with a POST too: only the calls of the signer route count
+    const signerPosts = () => clientMock.post.mock.calls.filter((call) => call[0] === SIGNERS_PATH)
+    await waitFor(() => expect(signerPosts()).toHaveLength(1))
+    const [path, body] = signerPosts()[0]
     expect(path).toBe(SIGNERS_PATH)
     expect(body).toEqual({
       legal_entity_id: COMPANY,
       name: 'Invented Successor',
       title: 'CEO',
       valid_from: '2026-03-01',
+      // the company already has a main signer: a new one is another signer unless the officer says so
+      main: false,
     })
-    expect(await screen.findByText('Saved. The period before it ends the day before this date.')).toBeInTheDocument()
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
   })
 
   it('shows the refusal of an overlapping period and changes nothing', async () => {
@@ -141,7 +152,7 @@ describe('W3 the Company signer panel', () => {
 
     expect(
       await screen.findByText(
-        'The periods of one company may not overlap. Choose a date after the period that is open.',
+        'The periods of the main signer may not overlap. Choose a date after the period that is open.',
       ),
     ).toBeInTheDocument()
   })
@@ -175,7 +186,7 @@ describe('W3 the Company signer panel', () => {
     // to the assistive tech as well (aria-describedby, which Button forwards).
     const save = await screen.findByTestId('hr-signer-save')
     expect(save).toBeDisabled()
-    expect(screen.getByText('To save the signer, fill in: Name, Title, Valid from.')).toBeInTheDocument()
+    expect(screen.getByText('To save the signer, fill in: Name, Position in Russian, Valid from.')).toBeInTheDocument()
     expect(save).toHaveAttribute('aria-describedby', 'hr-signer-save-hint')
   })
 
@@ -185,7 +196,7 @@ describe('W3 the Company signer panel', () => {
 
     await screen.findByTestId('hr-signer-name')
     // the name is written: the hint names the two fields that are left
-    expect(screen.getByText('To save the signer, fill in: Name, Title, Valid from.')).toBeInTheDocument()
+    expect(screen.getByText('To save the signer, fill in: Name, Position in Russian, Valid from.')).toBeInTheDocument()
 
     fireEvent.change(screen.getByTestId('hr-signer-name'), { target: { value: 'Invented Successor' } })
     fireEvent.change(screen.getByTestId('hr-signer-title'), { target: { value: 'CEO' } })
@@ -265,7 +276,7 @@ describe('W3 the change of a period (REQ-948)', () => {
     fireEvent.click(await screen.findByText('Invented Director'))
 
     // the form is in the edit mode and carries the values of that period
-    expect(await screen.findByText('Change the signer period')).toBeInTheDocument()
+    expect(await screen.findByText('Change signer')).toBeInTheDocument()
     expect(screen.getByTestId('hr-signer-name')).toHaveValue('Invented Director')
     expect(screen.getByTestId('hr-signer-title')).toHaveValue('Director')
     // the end of the period is editable; the start of it never changes, so it is shown and locked
@@ -294,7 +305,7 @@ describe('W3 the change of a period (REQ-948)', () => {
     // The saved period STAYS selected (the owner checklist item 4: after Save the item stays
     // selected, an edit keeps the item and the scroll): the form keeps the edit mode and the values
     // that were written, and the row of the table keeps its highlight.
-    expect(await screen.findByText('Change the signer period')).toBeInTheDocument()
+    expect(await screen.findByText('Change signer')).toBeInTheDocument()
     expect(screen.getByTestId('hr-signer-name')).toHaveValue('Invented Director')
     expect(screen.getByTestId('hr-signer-title')).toHaveValue('Chief Director')
     await waitFor(() =>
@@ -310,7 +321,7 @@ describe('W3 the change of a period (REQ-948)', () => {
     fakeServer([CLOSED_PERIOD])
     renderPanel()
     fireEvent.click(await screen.findByText('Invented Director'))
-    await screen.findByText('Change the signer period')
+    await screen.findByText('Change signer')
 
     // A day that does not exist: the field says so, and the change is NOT sent. An empty end
     // opens the period again (the server reads it that way), so a bad day sent as an empty end
@@ -339,11 +350,11 @@ describe('W3 the change of a period (REQ-948)', () => {
     fakeServer([CLOSED_PERIOD])
     renderPanel()
     fireEvent.click(await screen.findByText('Invented Director'))
-    await screen.findByText('Change the signer period')
+    await screen.findByText('Change signer')
 
     fireEvent.click(screen.getByTestId('hr-signer-cancel'))
 
-    expect(await screen.findByText('New signer from a date')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Add signer' })).toBeInTheDocument()
     expect(screen.getByTestId('hr-signer-name')).toHaveValue('')
     expect(clientMock.patch).not.toHaveBeenCalled()
   })
@@ -387,7 +398,7 @@ describe('W3 the change of a period (REQ-948)', () => {
 
     expect(
       await screen.findByText(
-        'The periods of one company may not overlap. Choose a date after the period that is open.',
+        'The periods of the main signer may not overlap. Choose a date after the period that is open.',
       ),
     ).toBeInTheDocument()
   })
@@ -408,3 +419,210 @@ describe('the wiring of the panel (the registry of the contributions)', () => {
     expect(signer?.label('en')).toBe('Signers')
   })
 })
+
+describe('T-5366 the right to sign of a period', () => {
+  it('sends the basis, the preambles and the mark of another signer with the new period', async () => {
+    fakeServer()
+    renderPanel()
+    await nameASigner()
+    fireEvent.change(screen.getByTestId('hr-signer-title-kk'), { target: { value: 'Басшы' } })
+    fireEvent.change(screen.getByLabelText('Basis of the right to sign'), { target: { value: 'power_of_attorney' } })
+    fireEvent.change(screen.getByTestId('hr-signer-basis-number'), { target: { value: '7' } })
+    fireEvent.change(screen.getByTestId('hr-signer-preamble-ru'), { target: { value: 'в лице' } })
+    expect(screen.getByLabelText('Main signer')).not.toBeChecked()
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+
+    const signerPosts = () => clientMock.post.mock.calls.filter((call) => call[0] === SIGNERS_PATH)
+    await waitFor(() => expect(signerPosts()).toHaveLength(1))
+    expect(signerPosts()[0][1]).toEqual({
+      legal_entity_id: COMPANY,
+      name: 'Invented Successor',
+      title: 'CEO',
+      valid_from: '2026-03-01',
+      title_kk: 'Басшы',
+      basis: 'power_of_attorney',
+      basis_number: '7',
+      preamble_ru: 'в лице',
+      main: false,
+    })
+  })
+
+  it('names the refusal of a day another period starts on', async () => {
+    fakeServer([PERIOD], () => {
+      throw problem(422, 'signer_start_taken')
+    })
+    renderPanel()
+    await nameASigner()
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+    expect(
+      await screen.findByText('This person already has a signer period from that date, or another main signer starts then. Choose another date.'),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('T-5366 the screen corrections of the Signers tab', () => {
+  it('writes the dates of the list day first in Russian', async () => {
+    useUiLocaleStore.getState().setLocale('ru')
+    fakeServer([CLOSED_PERIOD])
+    renderPanel()
+
+    expect(await screen.findByText('01-01-2026')).toBeInTheDocument()
+    expect(screen.getByText('31-05-2026')).toBeInTheDocument()
+  })
+
+  it('heads the change form, orders Kazakh before Russian and says why From is locked', async () => {
+    fakeServer()
+    renderPanel()
+    fireEvent.click(await screen.findByTestId('hr-signer-row-s-1'))
+
+    expect(screen.getByRole('heading', { name: 'Change signer' })).toBeInTheDocument()
+    const kk = screen.getByTestId('hr-signer-title-kk')
+    const ru = screen.getByTestId('hr-signer-title')
+    expect(kk.compareDocumentPosition(ru) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('hr-signer-from-locked')).toHaveTextContent('Cannot be changed after saving')
+  })
+
+  it('keeps the search button of the person outside the box of the input', async () => {
+    fakeServer()
+    renderPanel()
+
+    const button = await screen.findByTestId('hr-signer-person-search')
+    expect(button.closest('.lf-control')).toBeNull()
+    expect(screen.getByRole('combobox', { name: 'Person' }).closest('.lf-control')).not.toBeNull()
+  })
+})
+
+describe('T-5366 the main signer of a new row (29 Dec)', () => {
+  const OPEN_MAIN = { ...PERIOD, main: true }
+  const box = () => screen.getByLabelText('Main signer')
+  const hint = () => screen.queryByTestId('hr-signer-main-hint')
+  const posted = () => clientMock.post.mock.calls.filter((call) => call[0] === SIGNERS_PATH)
+
+  it('is ticked when the company has no signer, and nothing says who stops', async () => {
+    fakeServer([])
+    renderPanel()
+    await nameASigner()
+    expect(box()).toBeChecked()
+    expect(hint()).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+    await waitFor(() => expect(posted()).toHaveLength(1))
+    expect(posted()[0][1]).not.toHaveProperty('main')
+    // nobody's period ended, so the message does not say that one did
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+  })
+
+  it('is ticked when every main period has ended and when only another signer is there', async () => {
+    fakeServer([
+      { ...PERIOD, valid_from: '2000-01-01', valid_to: '2000-12-31' },
+      { ...PERIOD, record_id: 's-2', main: false },
+    ])
+    renderPanel()
+    await screen.findByTestId('hr-signer-row-s-2')
+    expect(box()).toBeChecked()
+  })
+
+  it('is not ticked while a main period with an end still runs', async () => {
+    fakeServer([{ ...PERIOD, valid_to: '2999-12-31' }])
+    renderPanel()
+    await screen.findByTestId('hr-signer-row-s-1')
+    expect(box()).not.toBeChecked()
+  })
+
+  it('is not ticked when the periods could not be loaded', async () => {
+    fakeServer([], undefined, { signers: problem(500, 'internal_error') })
+    renderPanel()
+    await screen.findByText('The signer periods could not be loaded.')
+    expect(box()).not.toBeChecked()
+  })
+
+  it('says who stops being the main signer and from which day when a person ticks it', async () => {
+    fakeServer([OPEN_MAIN])
+    renderPanel()
+    await screen.findByTestId('hr-signer-row-s-1')
+    expect(box()).not.toBeChecked()
+    expect(hint()).not.toBeInTheDocument()
+
+    fireEvent.click(box())
+    expect(hint()).toHaveTextContent(
+      "Invented Director stops being the main signer from the day you set in 'Valid from'.",
+    )
+    await nameASigner('2026-03-01')
+    expect(hint()).toHaveTextContent('Invented Director stops being the main signer from 2026-03-01.')
+
+    // a date the server refuses (not after the start of the open period) promises nothing
+    fireEvent.change(screen.getByLabelText('Valid from'), { target: { value: '2026-01-01' } })
+    expect(hint()).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Valid from'), { target: { value: '2026-03-01' } })
+    fireEvent.click(box())
+    expect(hint()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['ru', 'Основной подписант', 'Invented Director перестанет быть основным подписантом с даты, указанной в поле «Действует с».'],
+    ['kk', 'Негізгі қол қоюшы', 'Invented Director «Күшіне енген күні» өрісінде көрсетілген күннен бастап негізгі қол қоюшы болмайды.'],
+  ] as const)('says it in %s', async (locale, label, text) => {
+    useUiLocaleStore.getState().setLocale(locale)
+    fakeServer([OPEN_MAIN])
+    renderPanel()
+    await screen.findByTestId('hr-signer-row-s-1')
+    fireEvent.click(screen.getByLabelText(label))
+    expect(screen.getByTestId('hr-signer-main-hint')).toHaveTextContent(text)
+  })
+
+  it('shows a dash for a signer who is not the main one', async () => {
+    fakeServer([{ ...PERIOD, valid_to: '2999-12-31' }, { ...PERIOD, record_id: 's-2', main: false }])
+    renderPanel()
+    const other = await screen.findByTestId('hr-signer-row-s-2')
+    expect(other).not.toHaveTextContent('Other')
+    // the open end and the mark of the main signer
+    expect(within(other).getAllByText('—')).toHaveLength(2)
+    expect(screen.getByTestId('hr-signer-row-s-1')).toHaveTextContent('Main')
+  })
+})
+
+describe('T-5366 a change that marks a second main signer, and the person of a row', () => {
+  const taken = () => screen.queryByTestId('hr-signer-main-taken')
+
+  it('says on the change of another signer who is already the main one', async () => {
+    fakeServer([
+      { ...PERIOD, main: true },
+      { ...PERIOD, record_id: 's-2', name: 'Invented Deputy', valid_from: '2026-02-01', main: false },
+    ])
+    renderPanel()
+    fireEvent.click(await screen.findByText('Invented Deputy'))
+    await screen.findByText('Change signer')
+    expect(taken()).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Main signer'))
+    expect(taken()).toHaveTextContent('Invented Director is already the main signer in this period.')
+  })
+
+  it('says nothing on the change of the main signer itself', async () => {
+    fakeServer([{ ...PERIOD, main: true }])
+    renderPanel()
+    fireEvent.click(await screen.findByText('Invented Director'))
+    await screen.findByText('Change signer')
+    expect(screen.getByLabelText('Main signer')).toBeChecked()
+    expect(taken()).not.toBeInTheDocument()
+  })
+
+  it('fills the name from the employee card the officer picks', async () => {
+    fakeServer([])
+    const served = clientMock.get.getMockImplementation()!
+    const card = { record_id: 'c-1', surname: 'Invented', name: 'Person', personnel_number: '000001' }
+    clientMock.get.mockImplementation(async (path: string, query?: unknown) =>
+      path === '/api/v1/modules/hr/employees'
+        ? { items: [card], next_cursor: null }
+        : path === '/api/v1/modules/hr/employees/c-1'
+          ? card
+          : served(path, query),
+    )
+    renderPanel()
+    await screen.findByTestId('hr-signer-name')
+    fireEvent.change(document.querySelector('[name="hr-signer-person"]')!, { target: { value: '000001' } })
+    fireEvent.click(screen.getByTestId('hr-signer-person-search'))
+    fireEvent.click(await screen.findByTestId('hr-signer-person-opt-0'))
+    await waitFor(() => expect(screen.getByTestId('hr-signer-name')).toHaveValue('Invented Person'))
+  })
+})
+

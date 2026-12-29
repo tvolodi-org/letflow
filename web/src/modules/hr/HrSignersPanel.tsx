@@ -25,6 +25,14 @@
  *  (the per-user list of the `hr` module's tenant row, row B2). The server refuses every call of a
  *  caller without it, so the panel never shows data it may not show.
  *
+ *  T-5366 (design T-5361 part a, screen 1): a row is one person's right to sign for the company. The form
+ *  also holds the person (an employee card: the name and the position are filled from it and stay
+ *  editable), the position in Kazakh and in Russian, the basis (the charter, or a power of attorney with
+ *  its number and date; the end of the period is then its valid-until date), the preambles typed by a
+ *  person and the mark of the MAIN signer. Only main periods close each other. A new row is marked main by
+ *  default only when the company has no main signer; a person who marks it while there is an open one is
+ *  told who stops being the main signer and from which day.
+ *
  *  States: loading, load error with a retry, the periods of the company, the empty state (this company
  *  has no signer yet), the form (add and edit), the refusal of the save and the saved period. A saved
  *  change keeps the period it changed selected: the row keeps its highlight and the form keeps the
@@ -36,13 +44,22 @@ import { useIntl } from 'react-intl'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
 import { DateField } from '@/components/ui/DateField'
+import { formatDateText } from '@/components/ui/dateTimeModel'
+import { useFormMessages } from '@/components/ui/formMessages'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { Field } from '@/components/ui/Field'
+import { Select } from '@/components/ui/Select'
+import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import { todayIn } from './HrDismissal'
+import { HrEmployeePicker } from './HrEmployeePicker'
+import { hrEmployeesApi } from './hrEmployees.api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { useToast } from '@/hooks/useToast'
 import type { RendererState } from '@/utils/classifyError'
-import { hrApi, type HrSignerPeriod } from './hr.api'
+import { hrApi, type HrSignerExtras, type HrSignerPeriod } from './hr.api'
 import { HrIntlProvider } from './hrMessages'
 
 /** The refusal the server names in the problem detail (`signer_period_overlap`, `field_invalid`, ...).
@@ -54,6 +71,7 @@ function refusalId(err: unknown, notFound: string): string {
   if (e?.status === 404) return notFound
   const detail = e?.details?.detail
   if (detail === 'signer_period_overlap') return 'hr.signers.refusal.overlap'
+  if (detail === 'signer_start_taken') return 'hr.signers.refusal.start_taken'
   if (detail === 'signer_period_in_use') return 'hr.signers.refusal.in_use'
   if (detail === 'legal_entity_not_found' || detail === 'legal_entity_inactive') {
     return 'hr.signers.refusal.company'
@@ -62,10 +80,64 @@ function refusalId(err: unknown, notFound: string): string {
   return 'hr.signers.refusal.failed'
 }
 
+/** The optional fields of the form, as typed. */
+interface Extras {
+  employeeId: string
+  titleKk: string
+  basis: '' | 'charter' | 'power_of_attorney'
+  basisNumber: string
+  basisDate: string
+  preambleKk: string
+  preambleRu: string
+  /** `null`: not chosen yet in the add form, the default of the company applies. */
+  main: boolean | null
+}
+
+const NO_EXTRAS: Extras = {
+  employeeId: '',
+  titleKk: '',
+  basis: '',
+  basisNumber: '',
+  basisDate: '',
+  preambleKk: '',
+  preambleRu: '',
+  main: null,
+}
+
+const extrasOf = (period: HrSignerPeriod): Extras => ({
+  employeeId: period.employee_id ?? '',
+  titleKk: period.title_kk ?? '',
+  basis: period.basis ?? '',
+  basisNumber: period.basis_number ?? '',
+  basisDate: period.basis_date ?? '',
+  preambleKk: period.preamble_kk ?? '',
+  preambleRu: period.preamble_ru ?? '',
+  main: period.main !== false,
+})
+
+/** The body keys of the optional fields that differ from `before`; an emptied field is sent empty
+ *  (the server clears it). The number and the date belong to a power of attorney only. */
+function extrasBody(now: Extras, before: Extras): HrSignerExtras {
+  const out: HrSignerExtras = {}
+  const attorney = now.basis === 'power_of_attorney'
+  if (now.employeeId !== before.employeeId) out.employee_id = now.employeeId
+  if (now.titleKk.trim() !== before.titleKk) out.title_kk = now.titleKk.trim()
+  if (now.basis !== before.basis) out.basis = now.basis
+  if (attorney && now.basisNumber.trim() !== before.basisNumber) out.basis_number = now.basisNumber.trim()
+  if (attorney && now.basisDate !== before.basisDate) out.basis_date = now.basisDate
+  if (now.preambleKk.trim() !== before.preambleKk) out.preamble_kk = now.preambleKk.trim()
+  if (now.preambleRu.trim() !== before.preambleRu) out.preamble_ru = now.preambleRu.trim()
+  // A new row without a `main` key is a main one on the server.
+  if (now.main !== null && now.main !== (before.main ?? true)) out.main = now.main
+  return out
+}
+
 function HrSignersPanelInner({ recordId }: { recordId: string }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
+  const locale = useUiLocale()
+  const formMessages = useFormMessages()
   const keys = useHrQueryKeys()
   const queryClient = useQueryClient()
 
@@ -81,6 +153,29 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
   // an empty end would reopen the period behind the officer's back. The field names the reason
   // under itself; the panel only has to know that it may not send.
   const [toProblem, setToProblem] = useState<string | null>(null)
+  const [extras, setExtras] = useState<Extras>(NO_EXTRAS)
+  const setExtra = <K extends keyof Extras>(key: K, value: Extras[K]) =>
+    setExtras((prev) => ({ ...prev, [key]: value }))
+  const org = useHrOrgOptions(keys)
+
+  /** The person of the row is an employee card: the name and the position are filled from it and stay
+   *  editable. A card that cannot be read leaves what is typed. */
+  const pickPerson = (cardId: string) => {
+    setExtra('employeeId', cardId)
+    if (cardId === '') return
+    void hrEmployeesApi.read(cardId).then(
+      (card) => {
+        const full = [card.surname, card.name, card.patronymic].filter(Boolean).join(' ')
+        if (full !== '') setName(full)
+        const position = org.positions.find((p) => p.id === card.position_id)
+        if (position) {
+          setTitle(position.nameRu || position.name || '')
+          setExtra('titleKk', position.nameKk || '')
+        }
+      },
+      () => undefined,
+    )
+  }
 
   // The periods of THIS company: the key carries the company, so another company of the tenant never
   // shows the periods of the company picked before.
@@ -90,6 +185,25 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
     retry: false,
   })
 
+  // The main signer of the company as the list shows it: the open main period (a new main row closes it),
+  // or a main period whose end has not come yet. An unknown list (the load failed) ticks nothing: a tick
+  // nobody chose must never end somebody's period.
+  const mainPeriods = (periods.data?.items ?? []).filter((period) => period.main !== false)
+  const openMain = mainPeriods.find((period) => !period.valid_to)
+  const hasMain = mainPeriods.some((period) => !period.valid_to || period.valid_to >= todayIn())
+  const isMain = extras.main ?? (periods.data !== undefined && !hasMain)
+  const chosen: Extras = { ...extras, main: isMain }
+  // Who stops being the main signer: only the add of a main row ends a period, and the server refuses a
+  // start that is not after the start of the open one, so such a date promises nothing.
+  const replaced = !editing && isMain && openMain && (from === '' || from > openMain.valid_from) ? openMain : null
+  // A change ends nobody's period: the server refuses a main period that shares a day with another main one.
+  const clash = editing && isMain
+    ? mainPeriods.find((period) =>
+        period.record_id !== editing.record_id &&
+        (to === '' || period.valid_from <= to) &&
+        (!period.valid_to || from <= period.valid_to))
+    : undefined
+
   const clear = () => {
     setEditing(null)
     setName('')
@@ -97,6 +211,7 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
     setFrom('')
     setTo('')
     setToProblem(null)
+    setExtras(NO_EXTRAS)
   }
 
   const save = useMutation({
@@ -106,10 +221,14 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
         name: name.trim(),
         title: title.trim(),
         valid_from: from,
+        ...(to === '' ? {} : { valid_to: to }),
+        ...extrasBody(chosen, NO_EXTRAS),
       }),
     onSuccess: () => {
+      // only a row that ends somebody's period says so
+      const message = replaced ? 'hr.signers.saved' : 'hr.signers.savedOther'
       clear()
-      toast.success(t('hr.signers.saved'))
+      toast.success(t(message))
       void queryClient.invalidateQueries({ queryKey: keys.signers(recordId) })
     },
   })
@@ -118,7 +237,12 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
   // period never change, so the body carries three keys only.
   const change = useMutation({
     mutationFn: (id: string) =>
-      hrApi.updateSigner(id, { name: name.trim(), title: title.trim(), valid_to: to }),
+      hrApi.updateSigner(id, {
+        name: name.trim(),
+        title: title.trim(),
+        valid_to: to,
+        ...extrasBody(extras, editing ? extrasOf(editing) : NO_EXTRAS),
+      }),
     onSuccess: (saved) => {
       // The saved period STAYS selected (the owner checklist item 4 of 14 Nov 2026: after Save the
       // item stays selected, an edit keeps the item and the scroll). The row of the table keeps its
@@ -129,9 +253,10 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
       setName(saved.name)
       setTitle(saved.title)
       setTo(saved.valid_to ?? '')
+      setExtras(extrasOf(saved))
       // The change is a write like the add: the officer is told that the period was written (the
       // design rule 3, the state "success").
-      toast.success(t('hr.signers.saved'))
+      toast.success(t(saved.main === false ? 'hr.signers.savedOther' : 'hr.signers.saved'))
       void queryClient.invalidateQueries({ queryKey: keys.signers(recordId) })
     },
   })
@@ -154,6 +279,7 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
     setFrom(period.valid_from)
     setTo(period.valid_to ?? '')
     setToProblem(null)
+    setExtras(extrasOf(period))
     save.reset()
     change.reset()
   }
@@ -225,13 +351,23 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
                   key: 'valid_from',
                   label: t('hr.signers.column.from'),
                   mono: true,
-                  render: (row) => row.valid_from,
+                  render: (row) => formatDateText(row.valid_from, locale),
                 },
                 {
                   key: 'valid_to',
                   label: t('hr.signers.column.to'),
                   mono: true,
-                  render: (row) => row.valid_to || t('hr.signers.openPeriod'),
+                  render: (row) => (row.valid_to ? formatDateText(row.valid_to, locale) : '—'),
+                },
+                {
+                  key: 'basis',
+                  label: t('hr.signers.column.basis'),
+                  render: (row) => t(`hr.signers.basis.${row.basis ?? 'none'}`),
+                },
+                {
+                  key: 'main',
+                  label: t('hr.signers.column.main'),
+                  render: (row) => (row.main === false ? '—' : t('hr.signers.main.yes')),
                 },
               ]}
             />
@@ -252,6 +388,12 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
           {change.isError && (
             <Banner tone="danger">{t(refusalId(change.error, 'hr.signers.refusal.notfound'))}</Banner>
           )}
+          <HrEmployeePicker
+            name="hr-signer-person"
+            label={t('hr.signers.field.person')}
+            value={extras.employeeId}
+            onChange={pickPerson}
+          />
           <Field label={t('hr.signers.field.name')} width="m">
             <input
               name="name"
@@ -259,6 +401,15 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
               maxLength={200}
               onChange={(e) => setName(e.target.value)}
               data-testid="hr-signer-name"
+            />
+          </Field>
+          <Field label={t('hr.signers.field.titleKk')} width="m">
+            <input
+              name="title_kk"
+              value={extras.titleKk}
+              maxLength={200}
+              onChange={(e) => setExtra('titleKk', e.target.value)}
+              data-testid="hr-signer-title-kk"
             />
           </Field>
           <Field label={t('hr.signers.field.title')} width="m">
@@ -270,15 +421,68 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
               data-testid="hr-signer-title"
             />
           </Field>
+          <Select
+            label={t('hr.signers.field.basis')}
+            width="m"
+            name="hr-signer-basis"
+            value={extras.basis}
+            placeholder={t('hr.signers.basis.none')}
+            options={[
+              { value: 'charter', label: t('hr.signers.basis.charter') },
+              { value: 'power_of_attorney', label: t('hr.signers.basis.power_of_attorney') },
+            ]}
+            onChange={(value) => setExtra('basis', value as Extras['basis'])}
+          />
+          {extras.basis === 'power_of_attorney' && (
+            <>
+              <Field label={t('hr.signers.field.basisNumber')} width="m">
+                <input
+                  name="basis_number"
+                  value={extras.basisNumber}
+                  maxLength={200}
+                  onChange={(e) => setExtra('basisNumber', e.target.value)}
+                  data-testid="hr-signer-basis-number"
+                />
+              </Field>
+              <DateField
+                label={t('hr.signers.field.basisDate')}
+                value={extras.basisDate}
+                onChange={(value) => setExtra('basisDate', value)}
+                data-testid="hr-signer-basis-date"
+              />
+            </>
+          )}
           {editing ? (
             <>
               {/* The start of the period never changes: it is shown so that the officer sees WHICH
                   period he is changing, and it cannot be changed. */}
+              <div>
+                <DateField
+                  label={t('hr.signers.field.from')}
+                  value={editing.valid_from}
+                  onChange={() => undefined}
+                  disabled
+                  data-testid="hr-signer-from"
+                />
+                <p className="lf-hint" data-testid="hr-signer-from-locked">
+                  {formMessages.permanent}
+                </p>
+              </div>
+              <DateField
+                id="hr-signer-to-input"
+                label={t('hr.signers.column.to')}
+                value={to}
+                onChange={setTo}
+                onProblem={setToProblem}
+                data-testid="hr-signer-to"
+              />
+            </>
+          ) : (
+            <>
               <DateField
                 label={t('hr.signers.field.from')}
-                value={editing.valid_from}
-                onChange={() => undefined}
-                disabled
+                value={from}
+                onChange={setFrom}
                 data-testid="hr-signer-from"
               />
               <DateField
@@ -290,14 +494,47 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
                 data-testid="hr-signer-to"
               />
             </>
-          ) : (
-            <DateField
-              label={t('hr.signers.field.from')}
-              value={from}
-              onChange={setFrom}
-              data-testid="hr-signer-from"
-            />
           )}
+          <Field label={t('hr.signers.field.preambleKk')}>
+            <textarea
+              name="preamble_kk"
+              rows={3}
+              value={extras.preambleKk}
+              maxLength={1000}
+              onChange={(e) => setExtra('preambleKk', e.target.value)}
+              data-testid="hr-signer-preamble-kk"
+            />
+          </Field>
+          <Field label={t('hr.signers.field.preambleRu')}>
+            <textarea
+              name="preamble_ru"
+              rows={3}
+              value={extras.preambleRu}
+              maxLength={1000}
+              onChange={(e) => setExtra('preambleRu', e.target.value)}
+              data-testid="hr-signer-preamble-ru"
+            />
+          </Field>
+          <div>
+            <Checkbox
+              label={t('hr.signers.field.main')}
+              checked={isMain}
+              onChange={(value) => setExtra('main', value)}
+              data-testid="hr-signer-main"
+            />
+            {clash && (
+              <p className="lf-hint" role="status" data-testid="hr-signer-main-taken">
+                {t('hr.signers.main.taken', { name: clash.name })}
+              </p>
+            )}
+            {replaced && (
+              <p className="lf-hint" role="status" data-testid="hr-signer-main-hint">
+                {from === ''
+                  ? t('hr.signers.main.replacesUndated', { name: replaced.name })
+                  : t('hr.signers.main.replaces', { name: replaced.name, date: formatDateText(from, locale) })}
+              </p>
+            )}
+          </div>
           <div className="lf-btn-row">
             {editing ? (
               <>
@@ -333,7 +570,7 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
                 variant="primary"
                 onClick={() => save.mutate()}
                 loading={save.isPending}
-                disabled={!complete}
+                disabled={!complete || toProblem !== null}
                 aria-describedby={complete ? undefined : 'hr-signer-save-hint'}
                 data-testid="hr-signer-save"
               >

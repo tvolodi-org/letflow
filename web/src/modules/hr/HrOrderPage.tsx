@@ -55,7 +55,9 @@ import { leaveRefusalId, leaveRefusalYear } from './hrLeave.api'
 import { DismissalOrderFields, todayIn } from './HrDismissal'
 import { dismissalBody, dismissalRefusalId, readDismissalValues } from './hrDismissal.api'
 import { HrEmployeePicker } from './HrEmployeePicker'
+import { formatDate } from '@/i18n/format'
 import { HrPrintMenu } from './HrPrintMenu'
+import { expiredSince, HrSignerField, outOfPeriod, isForeignSigner, useSignerChoices } from './HrSignerField'
 import { printBlockedReason, printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
 
 /** The states of an order (design 5.1) and the tone of their pill. */
@@ -165,6 +167,8 @@ export default function HrOrderPage({
   const [legalBasis, setLegalBasis] = useState('')
   const [basis, setBasis] = useState('')
   const [reason, setReason] = useState('')
+  /** The chosen signer; empty follows the company's Signers list (T-5366). */
+  const [signerId, setSignerId] = useState('')
   const [lines, setLines] = useState<Line[]>([
     // A draft that starts from the employee card carries that employee in the first line (HR slice H7,
     // build row H7-3): the officer adds the other employees and the amounts.
@@ -204,6 +208,7 @@ export default function HrOrderPage({
     setLegalBasis(loaded.legal_basis ?? '')
     setBasis(loaded.basis ?? '')
     setReason(String(loaded.body?.reason ?? ''))
+    setSignerId(loaded.signer_id ?? '')
     const loadedLines = loaded.body?.lines
     setLines(
       Array.isArray(loadedLines) && loadedLines.length > 0
@@ -251,6 +256,16 @@ export default function HrOrderPage({
   /** The overtime order names one employee; the work on a day off names many. */
   const oneEmployee = fixedEmployee || isTransfer || (isTimeKind && orderKind !== 'weekend_work')
   const employees = lines.map((l) => l.employee_id).filter((id) => id !== '')
+  /** The signers are those of the company of the first employee of the order. */
+  const signerCard = employees[0] ?? loaded?.employees?.[0] ?? ''
+  const signerApproved = loaded !== undefined && !['draft', 'executed'].includes(loaded.state)
+  const signerChoices = useSignerChoices(
+    signerCard,
+    orderDate,
+    loaded ? (loaded.drafted_by ?? '') : undefined,
+    !signerApproved,
+  )
+  const foreignSigner = isForeignSigner(signerId, signerChoices.data)
 
   const body = isCancellation
     ? { reason }
@@ -278,7 +293,10 @@ export default function HrOrderPage({
     basis,
     body,
     ...(isCancellation ? {} : { employees }),
+    ...(signerId && !foreignSigner ? { signer_id: signerId } : {}),
   }
+  const signerExpired = expiredSince(loaded?.signer_snapshot, loaded?.order_date ?? '')
+  const signerOutOfPeriod = outOfPeriod(loaded?.signer_snapshot, loaded?.order_date ?? '')
 
   const save = useMutation({
     mutationFn: () =>
@@ -462,6 +480,18 @@ export default function HrOrderPage({
         {approve.isError && <Banner tone="danger">{t(refusalId(approve.error), { year: leaveRefusalYear(approve.error) })}</Banner>}
         {cancel.isError && <Banner tone="danger">{t(refusalId(cancel.error))}</Banner>}
         {pdf.error !== null && printedId === loaded?.record_id && <Banner tone="danger">{t(pdf.error)}</Banner>}
+        {loaded !== undefined && printedId === loaded.record_id && (signerExpired || signerOutOfPeriod) && (
+          <Banner tone="warning">
+            {signerOutOfPeriod && <span data-testid="hr-signer-period-print">{t('hr.signer.periodPrint')} </span>}
+            {signerExpired && (
+              <span data-testid="hr-signer-expired-print">
+                {t(signerOutOfPeriod ? 'hr.signer.expired' : 'hr.signer.expiredPrint', {
+                  date: formatDate(signerExpired, undefined, locale),
+                })}
+              </span>
+            )}
+          </Banner>
+        )}
 
         <section className="lf-card">
           <div className="lf-card__body lf-form">
@@ -606,6 +636,21 @@ export default function HrOrderPage({
                 />
               </FormSection>
             )}
+
+            <HrSignerField
+              cardId={signerCard}
+              date={orderDate}
+              author={loaded ? (loaded.drafted_by ?? '') : undefined}
+              value={signerId}
+              onChange={(id) => {
+                setSignerId(id)
+                setDirty(true)
+              }}
+              approved={signerApproved}
+              disabled={!isDraft}
+              stored={loaded?.signer_snapshot}
+              storedName={signerId === (loaded?.signer_id ?? '') ? loaded?.signer_name : undefined}
+            />
 
             {!isCancellation && (
               <FormSection title={t('hr.orders.column.employees')}>

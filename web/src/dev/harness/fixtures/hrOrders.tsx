@@ -7,6 +7,7 @@
  *  (the gap analysis P-10, BP-HR-81) has its own states: the new draft, the saved draft, the refusal of
  *  the server, the empty date the move begins and the print menu of the approved order. Invented employees
  *  only (D-261). Own file (one registry line). */
+import { signerChoicesRoute } from './hrSignerChoices'
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -26,6 +27,13 @@ const ORDER = {
   body: { reason: 'Quarterly bonus', lines: [{ employee_id: 'c-1', amount: '1500.50' }] },
   employees: ['c-1', 'c-2'],
   number: 'HR-2026-03-К',
+  signer_snapshot: {
+    signer_id: 's-1',
+    name: 'Invented Director',
+    title: 'Директор',
+    title_kk: 'Директор',
+    basis: 'charter',
+  },
 }
 const DRAFT = {
   record_id: 'o-2',
@@ -564,12 +572,12 @@ export const hrOrdersScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-order-draft',
-    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    routes: [signerChoicesRoute(), listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () => page(<HrOrdersPage orderId="o-2" />),
   },
   {
     name: 'hr-order-approved',
-    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    routes: [signerChoicesRoute(), listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () => page(<HrOrdersPage orderId="o-1" />),
   },
   {

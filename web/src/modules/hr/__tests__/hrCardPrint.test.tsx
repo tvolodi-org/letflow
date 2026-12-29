@@ -186,6 +186,23 @@ describe('B10 the print of the documents of the card', () => {
     }
   })
 
+  it('T-5366: the dialog warns about the signer when the print of the contract says so', async () => {
+    fakeServer()
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) => ({
+      ...printAnswer(params.form, params.format),
+      headers: new Headers({ 'x-letflow-hr-signer-warning': 'period;expired=2026-02-01' }),
+    }))
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Employee Testovich')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-print'))
+    fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
+
+    const notice = await screen.findByTestId('hr-employee-card-print-notice')
+    expect(notice).toHaveTextContent('the period of its signer does not cover the date')
+    expect(notice).toHaveTextContent('The power of attorney of this signer expired on')
+  })
+
   it('AC3: choosing a name reads the preview with format=pdf in the language of the document', async () => {
     fakeServer()
     clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>

@@ -55,6 +55,7 @@ import { HrLeaveTab } from './HrLeaveTab'
 import { HrIntlProvider } from './hrMessages'
 import { printErrorId } from './hrPrint'
 import { cardPrintDocuments } from './hrPrintDocuments'
+import { signerPrintNotice } from './HrSignerField'
 
 /** One list of facts of the card: label and value, an empty value is a dash. */
 function CardFacts({ rows }: { rows: [string, string, boolean][] }) {
@@ -598,7 +599,9 @@ function HrEmployeeCardInner({
                 <PrintAction
                   label={t('hr.print.cardForms')}
                   testId="hr-employee-card-print"
-                  documents={cardPrintDocuments(t, 'filled', current.record_id)}
+                  documents={cardPrintDocuments(t, 'filled', current.record_id, header =>
+                    signerPrintNotice(header, t, locale),
+                  )}
                   defaultLocale={locale}
                   errorId={printError ?? undefined}
                   onError={err => setPrintError(printErrorId(err))}

@@ -185,6 +185,30 @@ async function whenCarries(testId: string, wanted: string): Promise<void> {
 const picker = (testId: string): HTMLSelectElement =>
   within(screen.getByTestId(testId)).getByRole('combobox') as HTMLSelectElement
 
+/** The signers of the employee's company: a director (the default) and a deputy (invented). */
+const SIGNER_CHOICES = {
+  company_id: 'le-1',
+  default_id: 's-1',
+  main_id: 's-1',
+  items: [
+    { record_id: 's-1', name: 'Invented Director', title: 'Director', valid_from: '2026-01-01', expired: false },
+    { record_id: 's-2', name: 'Invented Deputy', title: 'Deputy', valid_from: '2026-01-01', expired: false },
+  ],
+}
+const chooseDeputy = async () => {
+  await screen.findByRole('option', { name: /Invented Deputy/ })
+  fireEvent.change(document.querySelector('select[name="hr-signer"]')!, { target: { value: 's-2' } })
+}
+
+/** The fake server of the tab that answers the signers of the company as well. */
+function fakeServerWithSigners(contract: Record<string, unknown> = EMPTY_CONTRACT) {
+  fakeServer(contract)
+  const served = clientMock.get.getMockImplementation()!
+  clientMock.get.mockImplementation(async (path: string) =>
+    path === '/api/v1/modules/hr/signers' ? SIGNER_CHOICES : served(path),
+  )
+}
+
 /** Fills the form with a contract that breaks no rule. */
 function fillGoodForm(kind = 'fixed_term', endDate: string | null = '2027-01-15') {
   fireEvent.change(select('Kind of the contract'), { target: { value: kind } })
@@ -218,6 +242,8 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
 
     await screen.findByTestId('hr-contract-form')
+    // the rows of the form stand apart: the form carries the normal gap of a form
+    expect(screen.getByTestId('hr-contract-form')).toHaveClass('lf-form')
     expect(select('Kind of the contract').value).toBe('')
     expect(input('hr-contract-salary').value).toBe('')
     expect(input('hr-contract-work-place').value).toBe('')
@@ -776,3 +802,38 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     expect(screen.getByTestId('hr-contract-save')).toHaveTextContent('Шартты сақтау')
   })
 })
+
+describe('T-5366 the signer of the contract form', () => {
+  const posted = () => clientMock.post.mock.calls.filter((call) => call[0] === CONTRACTS)
+  const STORED = { signer_id: 's-9', name: 'Invented Former', title: 'Director', basis: 'charter' }
+  const signer = () => document.querySelector('select[name="hr-signer"]') as HTMLSelectElement
+
+  it('sends the chosen signer with the terms', async () => {
+    fakeServerWithSigners()
+    wrap(<HrContractTab cardId="card-1" />)
+    await screen.findByRole('option', { name: 'Unit (U1)' }).catch(() => undefined)
+    await waitFor(() => expect(select('Department').options.length).toBeGreaterThan(1))
+    fillGoodForm()
+    await chooseDeputy()
+    fireEvent.click(screen.getByTestId('hr-contract-save'))
+    await waitFor(() => expect(posted()).toHaveLength(1))
+    expect(posted()[0][1]).toMatchObject({ signer_id: 's-2' })
+  })
+
+  it('shows the stored signer only while the date it was stored for stands', async () => {
+    fakeServerWithSigners({ ...SAVED_CONTRACT, signer_snapshot: STORED })
+    wrap(<HrContractTab cardId="card-1" />)
+    await waitFor(() => expect(signer()?.value).toBe('s-9'))
+    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-02-01' } })
+    await waitFor(() => expect(signer()?.value).toBe('s-1'))
+  })
+
+  it('says for a posted row without a stored signer that the main signer of the date signs', async () => {
+    fakeServerWithSigners(SAVED_CONTRACT)
+    wrap(<HrContractTab cardId="card-1" />)
+    expect(await screen.findByTestId('hr-signer-by-date')).toHaveTextContent('Prints: Invented Director, main signer')
+    await screen.findByRole('option', { name: /Invented Deputy/ })
+    expect(signer().value).toBe('')
+  })
+})
+

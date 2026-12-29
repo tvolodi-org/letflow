@@ -61,6 +61,7 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
   # keys of a form the platform does not hold and the BIN of the company.
   @answer_keys ~w(
     org_name number order_date basis reason employees lines signer signer_position
+    signer_name signer_preamble signer_basis
     place employee position unit start_date salary salary_words probation legal_basis
     acquaintance leave_type date_from date_to days pay_month termination_date
     contract_number contract_date compensation_days compensation_days_words

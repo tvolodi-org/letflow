@@ -45,6 +45,7 @@ import { useToast } from '@/hooks/useToast'
 import { hrApi, type HrContractTerms, type HrEmployeeContractSummary } from './hr.api'
 import { hrCalendarApi, hrCalendarQueryKeys } from './hrCalendar.api'
 import { useHrQueryKeys } from './hrQueryKeys'
+import { HrSignerField } from './HrSignerField'
 
 /** The fields of the form, in the order of the form. */
 interface ContractFields {
@@ -61,6 +62,8 @@ interface ContractFields {
   from: string
   to: string
   reason: string
+  /** The chosen signer; empty follows the company's Signers list (T-5366). */
+  signerId: string
 }
 
 const EMPTY_FIELDS: ContractFields = {
@@ -77,6 +80,7 @@ const EMPTY_FIELDS: ContractFields = {
   from: '',
   to: '',
   reason: '',
+  signerId: '',
 }
 
 /** The field of the form that each field of the server names (the server names the fields of its own
@@ -95,6 +99,7 @@ const SERVER_FIELD: Record<string, keyof ContractFields> = {
   probation_from: 'from',
   probation_to: 'to',
   probation_reason: 'reason',
+  signer_id: 'signerId',
 }
 
 /** The label of each field of the form: the labels of the hiring form, reused (the two forms show the
@@ -113,6 +118,7 @@ const FIELD_LABEL: Record<keyof ContractFields, string> = {
   from: 'hr.hiring.contract.probationFrom',
   to: 'hr.hiring.contract.probationTo',
   reason: 'hr.hiring.contract.probationReason',
+  signerId: 'hr.signer.field',
 }
 
 /** The states of the labour contract register row (the labels of the register screen). */
@@ -195,6 +201,7 @@ function fromContract(contract: Partial<HrContractTerms> & { state?: string }): 
     from: contract.probation_from ?? '',
     to: contract.probation_to ?? '',
     reason: contract.probation_reason ?? '',
+    signerId: contract.signer_id ?? '',
   }
 }
 
@@ -202,6 +209,8 @@ function fromContract(contract: Partial<HrContractTerms> & { state?: string }): 
 function bodyOf(fields: ContractFields): HrContractTerms {
   const hasProbation = fields.months.trim() !== ''
   return {
+    // Empty follows the list: the key is sent only for a chosen signer.
+    ...(fields.signerId ? { signer_id: fields.signerId } : {}),
     kind: fields.kind,
     contract_date: fields.contractDate,
     start_date: fields.startDate,
@@ -481,13 +490,20 @@ function HrContractForm({
     )
   }
 
+  // The values the register row stores stay only while a save keeps them: the same signer and date.
+  const snapshot = contract.data?.signer_snapshot
+  const savedFields = contract.data ? fromContract(contract.data.contract) : null
+  const signerUnchanged =
+    savedFields !== null &&
+    fields.contractDate === savedFields.contractDate &&
+    fields.signerId === savedFields.signerId
   const number = contract.data?.number ?? null
   const state = contract.data?.state ?? null
 
   return (
     <QueryStateBoundary state={contract.isLoading ? 'loading' : 'success'} onRetry={() => void contract.refetch()}>
       <FormSection title={t('hr.contract.card.title')}>
-        <form onSubmit={submit} data-testid="hr-contract-form" noValidate>
+        <form className="lf-form" onSubmit={submit} data-testid="hr-contract-form" noValidate>
           {readOnly && (
             <p className="lf-hint" role="status" data-testid="hr-contract-readonly">
               {readOnlyReason ?? t('hr.contract.card.readOnly')}
@@ -708,6 +724,19 @@ function HrContractForm({
               />
             </Field>
           </FormRow>
+          <HrSignerField
+            cardId={cardId}
+            date={fields.contractDate}
+            author={contract.data?.contract_id ? (contract.data.drafted_by ?? '') : undefined}
+            value={fields.signerId}
+            onChange={value => setField('signerId', value)}
+            approved={readOnly && Boolean(contract.data?.signer_snapshot) && !(snapshot?.none && contract.data?.source === 'card')}
+            disabled={readOnly}
+            stored={readOnly || (signerUnchanged && !snapshot?.none) ? snapshot : null}
+            byDate={signerUnchanged && Boolean(contract.data?.register_row_id) && !snapshot}
+            storedName={signerUnchanged ? contract.data?.signer_name : undefined}
+          />
+          {errors.signerId && <Banner tone="danger">{errors.signerId}</Banner>}
           {/* The working time of the company: read, never typed. A read of the calendar that fails
               says so on its own line and offers the read again (a company with no working time and
               a company whose calendar could not be read are not the same thing). */}

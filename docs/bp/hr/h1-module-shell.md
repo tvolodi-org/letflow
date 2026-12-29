@@ -153,9 +153,9 @@ cannot be erased, a card's history can be read by the HR role. No read log (D-27
 
 ### 4.4 The Company signer
 
-- One open period per company at a time; periods of one company never overlap (refusal `signer_period_overlap`, name chosen
-  here, planned).
-- Adding a new signer from a date closes the open period the day before, in one write (A-9: "a change of signer is a change from
+- One open MAIN period per company at a time; main periods of one company never overlap (refusal `signer_period_overlap`, name
+  chosen here, planned). Since T-5366 other signers may overlap and start on the same day.
+- Adding a new main signer from a date closes the open main period the day before, in one write (A-9: "a change of signer is a change from
   a date").
 - A function `signer_on(prefix, legal_entity_id, date)` (planned) answers the signer of that date, or none. H2 and H3 print with it.
 - No fallback to the tenant settings `signatory_name` / `signatory_title`

@@ -2,6 +2,7 @@
  *  `Letflow.Modules.Hr.DismissalDocuments`, T-4451) and the body of the dismissal order, which is an
  *  order of kind `dismissal` of the order routes (`hr.api`). No call sends a tenant identifier. */
 import { client } from '@/api/client'
+import type { HrSignerSnapshot } from './hr.api'
 
 const BASE = '/api/v1/modules/hr/dismissal-documents'
 
@@ -16,6 +17,11 @@ export interface DismissalDocument {
   /** A notice gets its number at the approval. */
   number?: string
   employee_id?: string
+  signer_id?: string
+  drafted_by?: string
+  signer_snapshot?: HrSignerSnapshot
+  /** The name of the stored signer, on a read. */
+  signer_name?: string
   /** The typed fields, as the read of a saved document returns them. */
   [field: string]: unknown
 }

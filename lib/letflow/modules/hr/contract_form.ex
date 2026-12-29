@@ -25,6 +25,7 @@ defmodule Letflow.Modules.Hr.ContractForm do
   alias Letflow.Entities.Records
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Cards
+  alias Letflow.Modules.Hr.DocumentSigner
   alias Letflow.Modules.Hr.Hiring
   alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Modules.Hr.Registers
@@ -37,7 +38,7 @@ defmodule Letflow.Modules.Hr.ContractForm do
   @assignment "hr_assignment"
 
   @form_keys ~w(kind contract_date start_date end_date position_id unit_id work_place conclusion_place salary
-                probation_months probation_from probation_to probation_reason)
+                probation_months probation_from probation_to probation_reason signer_id)
   @terms ~w(position_id unit_id salary probation_months probation_from probation_to probation_reason work_place conclusion_place)
   @dates ~w(kind contract_date start_date end_date)
 
@@ -136,6 +137,7 @@ defmodule Letflow.Modules.Hr.ContractForm do
       contract
       |> register_values()
       |> put_liability(prefix, row)
+      |> put_signer(prefix, contract, row)
 
     case row do
       nil ->
@@ -177,6 +179,39 @@ defmodule Letflow.Modules.Hr.ContractForm do
     if marked?, do: Map.put(values, "materially_liable", true), else: values
   end
 
+  # The signer of a posted contract and the printed values are fixed on the row (T-5366): a save
+  # that keeps the chosen signer and the date keeps them. A stored "no signer" is read again, so a
+  # signer added later reaches the print. A row posted before the signer was stored stays without
+  # them (it prints by date) until a signer is chosen or the date changes.
+  defp put_signer(values, prefix, contract, row) do
+    old = if row, do: row.field_values, else: %{}
+    signer_id = contract["signer_id"]
+
+    same? =
+      row && old["signer_id"] == signer_id && old["contract_date"] == values["contract_date"]
+
+    values =
+      if signer_id in [nil, ""], do: values, else: Map.put(values, "signer_id", signer_id)
+
+    case same? && Map.fetch(old, "signer_snapshot") do
+      {:ok, stored} when not is_map_key(stored, "none") ->
+        Map.put(values, "signer_snapshot", stored)
+
+      :error ->
+        values
+
+      _ ->
+        company = DocumentSigner.company_of(prefix, [contract["employee_id"]])
+        date = values["contract_date"]
+
+        Map.put(
+          values,
+          "signer_snapshot",
+          DocumentSigner.snapshot(prefix, company["record_id"], date, contract)
+        )
+    end
+  end
+
   defp rewrite_register(prefix, row, new, actor) do
     old = row.field_values
     changed = changed_fields(old, new)
@@ -184,7 +219,10 @@ defmodule Letflow.Modules.Hr.ContractForm do
     if changed == [] do
       {:ok, row.record_id, :updated, []}
     else
-      values = old |> Map.drop(@terms ++ ["end_date", "materially_liable"]) |> Map.merge(new)
+      values =
+        old
+        |> Map.drop(@terms ++ ["end_date", "materially_liable", "signer_id", "signer_snapshot"])
+        |> Map.merge(new)
 
       attrs = %{
         entity_type: @register,
@@ -216,7 +254,7 @@ defmodule Letflow.Modules.Hr.ContractForm do
   defp changed_fields(old, new) do
     old = if Map.get(old, "source") == "card", do: old, else: Map.put(old, "source", "card")
 
-    (@dates ++ @terms ++ ["materially_liable", "source"])
+    (@dates ++ @terms ++ ["materially_liable", "signer_id", "signer_snapshot", "source"])
     |> Enum.filter(&(norm(&1, Map.get(old, &1)) != norm(&1, Map.get(new, &1))))
     |> Enum.sort()
   end
@@ -368,6 +406,11 @@ defmodule Letflow.Modules.Hr.ContractForm do
       "contract" => fields,
       "contract_id" => cid,
       "number" => row && Registers.contract_number(prefix, row.record_id),
+      # T-5366: the creator of the contract (the default signer) and the values fixed on the row.
+      "drafted_by" => contract && contract.field_values["drafted_by"],
+      "signer_snapshot" => row && row.field_values["signer_snapshot"],
+      "signer_name" => stored_signer_name(prefix, fields, row),
+      "source" => row && row.field_values["source"],
       "state" => row && row.field_values["state"],
       "register_row_id" => row && row.record_id,
       "assignment" =>
@@ -379,6 +422,15 @@ defmodule Letflow.Modules.Hr.ContractForm do
             "from_date" => assign.field_values["from_date"]
           }
     }
+  end
+
+  defp stored_signer_name(prefix, fields, row) do
+    view = %{
+      "signer_id" => fields["signer_id"],
+      "signer_snapshot" => row && row.field_values["signer_snapshot"]
+    }
+
+    DocumentSigner.with_name(prefix, view)["signer_name"]
   end
 
   defp one(prefix, type, field, value) do

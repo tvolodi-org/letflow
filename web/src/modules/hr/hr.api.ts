@@ -43,6 +43,58 @@ export interface HrSignerPeriod {
   title: string
   valid_from: string
   valid_to: string | null
+  /** The employee card of the person (T-5366); a period added before has none. */
+  employee_id?: string
+  /** The position in Kazakh; `title` is the Russian one. */
+  title_kk?: string
+  basis?: HrSignerBasis
+  basis_number?: string
+  basis_date?: string
+  preamble_kk?: string
+  preamble_ru?: string
+  /** False for a signer who is not the main one; a period without the value is a main one. */
+  main?: boolean
+}
+
+export type HrSignerBasis = 'charter' | 'power_of_attorney'
+
+/** The optional fields of a signer period, on the add and on the change. */
+export interface HrSignerExtras {
+  employee_id?: string
+  title_kk?: string
+  basis?: HrSignerBasis | ''
+  basis_number?: string
+  basis_date?: string
+  preamble_kk?: string
+  preamble_ru?: string
+  main?: boolean
+}
+
+/** The values an approval stores on a document; `none` when the company had no signer. */
+export interface HrSignerSnapshot {
+  none?: boolean
+  signer_id?: string
+  name?: string
+  title?: string
+  title_kk?: string
+  basis?: HrSignerBasis
+  basis_number?: string
+  basis_date?: string
+  valid_to?: string
+  valid_from?: string
+  preamble_kk?: string
+  preamble_ru?: string
+}
+
+/** The signers a document of one employee's company dated one day may name, and the default. */
+export interface HrSignerChoices {
+  company_id: string | null
+  default_id: string | null
+  items: Array<HrSignerPeriod & { expired: boolean }>
+  /** The other periods of the company: a signer already chosen may be one of them. */
+  others?: HrSignerChoices['items']
+  /** The main signer of the date: who a document without a stored signer prints. */
+  main_id?: string | null
 }
 
 export interface HrSignerList {
@@ -50,7 +102,8 @@ export interface HrSignerList {
 }
 
 /** The body of a new signer: the company, the name, the title and the date the period starts. */
-export interface HrSignerBody {
+export interface HrSignerBody extends HrSignerExtras {
+  valid_to?: string
   legal_entity_id: string
   name: string
   title: string
@@ -60,7 +113,7 @@ export interface HrSignerBody {
 /** The body of a change of a period (REQ-948): the name, the title and the end of the period. An
  *  empty `valid_to` opens the period again. The company and the start of the period never change,
  *  so the server refuses them (422 `field_not_allowed`). */
-export interface HrSignerChangeBody {
+export interface HrSignerChangeBody extends HrSignerExtras {
   name: string
   title: string
   valid_to: string
@@ -69,6 +122,11 @@ export interface HrSignerChangeBody {
 /** One order of the register. `number` is there only after the approval (the server adds it). */
 export interface HrOrder {
   record_id: string
+  signer_id?: string
+  drafted_by?: string
+  signer_snapshot?: HrSignerSnapshot
+  /** The name of the stored signer, on a read: the screen shows it without the signer list. */
+  signer_name?: string
   kind: string
   series: string
   state: string
@@ -284,6 +342,7 @@ export interface HrRegisterList<TRow> {
  *  no employee id, no number, no state, no source (the server refuses any other key with 422
  *  `field_not_allowed`). */
 export interface HrContractTerms {
+  signer_id?: string
   kind: string
   contract_date: string
   start_date: string
@@ -311,6 +370,12 @@ export interface HrContractAssignment {
  *  labour contract register row, the state of that row and the assignment row of the employee. A card
  *  with no contract answers an empty contract and no number (the form is empty, not an error). */
 export interface HrEmployeeContract {
+  drafted_by?: string | null
+  signer_snapshot?: HrSignerSnapshot | null
+  /** The name of the stored signer, on a read: the screen shows it without the signer list. */
+  signer_name?: string
+  /** Where the contract register row came from. */
+  source?: string
   employee_id: string
   contract: Partial<HrContractTerms> & { state?: string }
   contract_id: string | null
@@ -350,6 +415,15 @@ export const hrApi = {
    *  company it belongs to; the server filters them, so the panel never holds another company's). */
   signers: (legalEntityId: string) =>
     client.get<HrSignerList>(`${BASE}/signers`, { legal_entity_id: legalEntityId }),
+  /** The signers a document of the employee of `cardId` dated `date` may name (T-5366). `author` is the
+   *  creator an existing document holds, `''` when it holds none; a new document sends none and is
+   *  the caller's. */
+  signerChoices: (cardId: string, date: string, author?: string) =>
+    client.get<HrSignerChoices>(`${BASE}/signers`, {
+      card_id: cardId,
+      date,
+      ...(author !== undefined ? { author } : {}),
+    }),
   /** Names a signer of a company from a date; the server closes the open period the day before. */
   createSigner: (body: HrSignerBody) => client.post<HrSignerPeriod>(`${BASE}/signers`, body),
   /** Changes a period of the company: the name, the title and the end of the period (REQ-948). */

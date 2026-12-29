@@ -24,6 +24,20 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ob
 const BASE = '/api/v1/modules/hr'
 const DOCS = `${BASE}/dismissal-documents`
 
+/** The signers of the employee's company: a director (the default) and a deputy (invented). */
+const SIGNER_CHOICES = {
+  company_id: 'le-1',
+  default_id: 's-1',
+  items: [
+    { record_id: 's-1', name: 'Invented Director', title: 'Director', valid_from: '2026-01-01', expired: false },
+    { record_id: 's-2', name: 'Invented Deputy', title: 'Deputy', valid_from: '2026-01-01', expired: false },
+  ],
+}
+const chooseDeputy = async () => {
+  await screen.findByRole('option', { name: /Invented Deputy/ })
+  fireEvent.change(document.querySelector('select[name="hr-signer"]')!, { target: { value: 's-2' } })
+}
+
 function wrap(node: React.ReactElement) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -217,6 +231,22 @@ describe('the dismissal tab', () => {
         basis: 'Invented agreement on paper',
         body: { type: 'agreement', last_working_day: '2026-03-31', application_not_needed_reason: 'Invented agreement on paper' },
       })),
+    )
+  })
+
+  it('a notice sends the signer the officer chose', async () => {
+    clientMock.get.mockImplementation(async (path: string) =>
+      path === `${BASE}/signers` ? SIGNER_CHOICES : { items: [], next_cursor: null },
+    )
+    wrap(<HrDismissalTab cardId="card-1" />)
+    fireEvent.change(screen.getByLabelText('Type of dismissal'), { target: { value: 'probation' } })
+    type('Document date', '2026-03-02')
+    type('Grounds', 'Invented ground')
+    await chooseDeputy()
+    clientMock.post.mockResolvedValueOnce({ record_id: 'doc-2', kind: 'notice', state: 'draft' })
+    fireEvent.click(screen.getByTestId('hr-dismissal-save'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(DOCS, expect.objectContaining({ kind: 'notice', signer_id: 's-2' })),
     )
   })
 

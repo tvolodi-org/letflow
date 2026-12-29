@@ -133,6 +133,20 @@ function fakeServer(
   clientMock.delete.mockResolvedValue(undefined)
 }
 
+/** The signers of the employee's company: a director (the default) and a deputy (invented). */
+const SIGNER_CHOICES = {
+  company_id: 'le-1',
+  default_id: 's-1',
+  items: [
+    { record_id: 's-1', name: 'Invented Director', title: 'Director', valid_from: '2026-01-01', expired: false },
+    { record_id: 's-2', name: 'Invented Deputy', title: 'Deputy', valid_from: '2026-01-01', expired: false },
+  ],
+}
+const chooseDeputy = async () => {
+  await screen.findByRole('option', { name: /Invented Deputy/ })
+  fireEvent.change(document.querySelector('select[name="hr-signer"]')!, { target: { value: 's-2' } })
+}
+
 function renderPage(at: string, permissions: string[] = ['HrAccess']) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -292,6 +306,55 @@ describe('W1 the order screen', () => {
       employees: ['c-1'],
       body: { reason: 'Quarterly bonus', lines: [{ employee_id: 'c-1', amount: '1500.50' }] },
     })
+  })
+
+  it('sends the signer the officer chose', async () => {
+    fakeServer()
+    const served = clientMock.get.getMockImplementation()!
+    clientMock.get.mockImplementation(async (path: string) =>
+      path === '/api/v1/modules/hr/signers' ? SIGNER_CHOICES : served(path),
+    )
+    renderPage('/admin/hr/orders/new')
+    fireEvent.change(screen.getByLabelText('Order date'), { target: { value: '2026-12-01' } })
+    fireEvent.change(screen.getByLabelText('Basis'), { target: { value: 'Plan of the quarter' } })
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Quarterly bonus' } })
+    await pickEmployee()
+    fireEvent.change(screen.getByLabelText('Amount, tenge'), { target: { value: '1500.50' } })
+    await chooseDeputy()
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    expect(orderPosts()[0][1]).toMatchObject({ signer_id: 's-2' })
+  })
+
+  it('does not send the chosen signer after the employee moves to another company', async () => {
+    fakeServer()
+    const served = clientMock.get.getMockImplementation()!
+    const other = { record_id: 'c-2', surname: 'Invented', name: 'Stranger', personnel_number: '000002' }
+    clientMock.get.mockImplementation(async (path: string, config?: unknown) => {
+      if (path === EMPLOYEES)
+        return { items: [JSON.stringify(config ?? '').includes('000002') ? other : CARD_C1], next_cursor: null }
+      if (path !== '/api/v1/modules/hr/signers') return served(path)
+      if (!JSON.stringify(config ?? '').includes('c-2')) return SIGNER_CHOICES
+      return {
+        company_id: 'le-2',
+        default_id: 's-9',
+        items: [{ record_id: 's-9', name: 'Invented Other', title: 'Director', valid_from: '2026-01-01', expired: false }],
+      }
+    })
+    renderPage('/admin/hr/orders/new')
+    fireEvent.change(screen.getByLabelText('Order date'), { target: { value: '2026-12-01' } })
+    fireEvent.change(screen.getByLabelText('Basis'), { target: { value: 'Plan of the quarter' } })
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Quarterly bonus' } })
+    await pickEmployee()
+    fireEvent.change(screen.getByLabelText('Amount, tenge'), { target: { value: '1500.50' } })
+    await chooseDeputy()
+    fireEvent.click(screen.getByTestId('hr-order-employee-0-clear'))
+    await pickEmployee(0, '000002')
+    await screen.findByRole('option', { name: /Invented Other/ })
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    expect(orderPosts()[0][1]).toMatchObject({ employees: ['c-2'] })
+    expect(orderPosts()[0][1]).not.toHaveProperty('signer_id')
   })
 
   it('executes and approves an order and shows its number', async () => {
@@ -466,6 +529,23 @@ describe('the print of the orders', () => {
     await waitFor(() =>
       expect(clientMock.get.mock.calls.filter(([path]) => path === `${LIST}/o-1`).length).toBeGreaterThan(1),
     )
+  })
+
+  it('T-5366: warns at print when the period of the stored signer does not cover the order date', async () => {
+    const signed = {
+      ...ORDER,
+      signer_snapshot: { signer_id: 's-1', name: 'Invented Director', valid_from: '2030-01-01' },
+    }
+    fakeServer([signed], signed)
+    clientMock.postFile.mockResolvedValue(PDF)
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByText('HR-2026-03-К', { selector: '[data-testid="hr-order-number"]' })
+    fireEvent.click(screen.getByTestId('hr-order-print'))
+    fireEvent.click(screen.getByTestId('hr-order-print-pdf-ru'))
+    expect(await screen.findByTestId('hr-signer-period-print')).toHaveTextContent(
+      'the period of its signer does not cover the date',
+    )
+    expect(screen.queryByTestId('hr-signer-expired-print')).not.toBeInTheDocument()
   })
 
   it('prints an approved hiring order', async () => {

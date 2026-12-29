@@ -110,6 +110,16 @@ defmodule Letflow.Modules.Hr do
   that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
   a module whose version moves when no narrowing row matches it.
 
+  ## The signer of a document (T-5366, design T-5361 part a), version 0.18.0
+
+  The Company signer period gains the person (`employee_id`), the Kazakh position, the basis of the
+  right to sign, the preambles and `main`; the labour contract, the order and the dismissal notice
+  gain `signer_id` and `drafted_by`, and the approval stores `signer_snapshot` (on the contract
+  register row for a contract). Additive, no data step: a period with no `main` value is a main
+  one, and a document approved before holds no snapshot and prints by date.
+  `min_data_version` moves with it, because a write is validated against the tenant's ACTIVE
+  definition.
+
   ## The bank BIK of the employee (T-5364), version 0.17.0
 
   The card gains the optional `bank_bik` (the BIK of the employee's bank), read by the readers of
@@ -232,9 +242,9 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.17.0",
+    version: "0.18.0",
     min_upgradable_from: "0.1.0",
-    min_data_version: "0.17.0",
+    min_data_version: "0.18.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
     permissions: [],

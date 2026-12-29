@@ -25,7 +25,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
 
   Nothing is invented: a value the platform does not hold prints blank. The company name and BIN are
   the legal entity of the unit of the order's employees; the signer's name and title are the Company
-  signer valid on the order date (`Letflow.Modules.Hr.Signers.signer_on/3`). No masking, encryption,
+  signer of the order (`Letflow.Modules.Hr.DocumentSigner.printed/5`, T-5366). No masking, encryption,
   reveal action or read log (D-277, postponed). Invented data only (D-261).
 
   ## The printed register of a series (T-4592)
@@ -67,7 +67,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.Orders
-  alias Letflow.Modules.Hr.Signers
+  alias Letflow.Modules.Hr.DocumentSigner
   alias Letflow.Modules.Hr.TimeOrders
   alias Letflow.Modules.ReadApi
   alias Letflow.NumberSequences
@@ -136,7 +136,14 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     with {:ok, form} <- OrderKinds.print_form(order["kind"], type_of(order)),
          {:ok, number} <- printed_number(prefix, order),
          company_data = company(prefix, order),
-         signer_data = signer(prefix, order, company_data),
+         signer_data =
+           DocumentSigner.printed(
+             prefix,
+             company_data["record_id"],
+             order["order_date"],
+             order,
+             lang
+           ),
          cited_data = cited(prefix, order),
          hiring_data = hiring(prefix, order, lang, words),
          leave_data =
@@ -157,8 +164,11 @@ defmodule Letflow.Modules.Hr.OrderPrint do
              "cancels_number" => cited_data.number,
              "cancels_date" => cited_data.date,
              "lines" => lines(prefix, order),
-             "signer" => text(signer_data["name"]),
-             "signer_position" => text(signer_data["title"])
+             "signer" => signer_data["name"],
+             "signer_name" => signer_data["name"],
+             "signer_position" => signer_data["title"],
+             "signer_preamble" => signer_data["preamble"],
+             "signer_basis" => signer_data["basis"]
            },
            Map.merge(hiring_data, time_data(order))
          )
@@ -176,7 +186,11 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   def print_names(@register_form), do: nil
 
   def print_names("hr_order_" <> _),
-    do: %{employee: PrintValues.employee_names(), document: [], older: []}
+    do: %{
+      employee: PrintValues.employee_names(),
+      document: DocumentSigner.names(),
+      older: []
+    }
 
   def print_names(_form), do: nil
 
@@ -407,15 +421,6 @@ defmodule Letflow.Modules.Hr.OrderPrint do
         _ -> nil
       end
     end)
-  end
-
-  # The Company signer valid on the order date (H1 `signer_on/3`). No signer for that date prints a
-  # blank signature line; nothing is invented.
-  defp signer(prefix, order, company) do
-    case Signers.signer_on(prefix, company["record_id"], order["order_date"]) do
-      {:ok, period} -> period
-      {:error, _} -> %{}
-    end
   end
 
   # The cancelled order of a cancelling order: its printed number and its date.

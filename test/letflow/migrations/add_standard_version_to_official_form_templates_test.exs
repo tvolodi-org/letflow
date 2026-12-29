@@ -45,7 +45,7 @@ defmodule Letflow.AddStandardVersionToOfficialFormTemplatesTest do
 
   test "MG1 registered last in the manifest; the column exists with default 'unknown'", ctx do
     # T-5365 CreateOfficialFormConstants appends after it
-    assert {@version, Mig} = Enum.at(TenantProvisioning.tenant_scoped_migrations(), -2)
+    assert {@version, Mig} = Enum.at(TenantProvisioning.tenant_scoped_migrations(), -3)
 
     %{rows: [[default, nullable]]} =
       exec!(

@@ -63,6 +63,18 @@
     {
       "name": "register_row_id",
       "type": "string"
+    },
+    {
+      "name": "signer_id",
+      "type": "string"
+    },
+    {
+      "name": "drafted_by",
+      "type": "string"
+    },
+    {
+      "name": "signer_snapshot",
+      "type": "json"
     }
   ]
 }

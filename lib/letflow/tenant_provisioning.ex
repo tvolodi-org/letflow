@@ -1437,7 +1437,10 @@ defmodule Letflow.TenantProvisioning do
     # T-5365 (design T-5359 part b): the company's template constants. Created empty; no existing
     # row is altered.
     {20_261_228_000_001, Letflow.Repo.Migrations.CreateOfficialFormConstants,
-     "20261228000001_create_official_form_constants.exs"}
+     "20261228000001_create_official_form_constants.exs"},
+    # T-5366: the unique (company, start) of the HR company signer is dropped. No row changes.
+    {20_261_229_000_001, Letflow.Repo.Migrations.DropHrCompanySignerStartUnique,
+     "20261229000001_drop_hr_company_signer_start_unique.exs"}
   ]
 
   @doc """

@@ -107,6 +107,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   alias Letflow.Dictionaries
   alias Letflow.Documents.CompanyFacts
+  alias Letflow.Modules.Hr.DocumentSigner
   alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Entities.Record.Latest
   alias Letflow.Modules.Hr.Leave
@@ -131,7 +132,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
   # ones that still fill a company's own template.
   @contract_document ~w(probation_months probation_months_words term_words renewal_start_date
                         renewal_end_date renewal2_start_date renewal2_end_date
-                        material_liability)
+                        material_liability signer_name signer_position signer_preamble
+                        signer_basis)
   @contract_older ~w(employer employer_position employee_position employer_address employer_bank
                      employer_email employee_email employee_bank residence_address term_length
                      renewal_range prolongation_range)
@@ -151,6 +153,10 @@ defmodule Letflow.Modules.Hr.CardPrint do
       document: @contract_document,
       older: @contract_older
     }
+  end
+
+  def print_names("hr_notice_dismissal") do
+    %{employee: PrintValues.employee_names(), document: DocumentSigner.names(), older: []}
   end
 
   def print_names(form) when form in @forms,
@@ -177,6 +183,34 @@ defmodule Letflow.Modules.Hr.CardPrint do
   def empty_data("hr_tax_ded"), do: {:ok, "hr_tax_ded", empty_boxes()}
   def empty_data(form) when form in @forms, do: {:ok, form, %{}}
   def empty_data(_form), do: {:error, :invalid_form}
+
+  @doc """
+  What the filled print of the contract or the dismissal notice of the card warns about its signer
+  (`Letflow.Modules.Hr.DocumentSigner.warnings/4`); `[]` for every other form or an unknown card.
+  """
+  @spec signer_warnings(term(), String.t(), term()) :: [String.t()]
+  def signer_warnings(form, prefix, id) when form in ["hr_contract", "hr_notice_dismissal"] do
+    case card(prefix, id) do
+      {:ok, card} ->
+        {date, document} =
+          case form do
+            "hr_contract" ->
+              row = register_row(prefix, card["record_id"])
+              {row && row["contract_date"], row}
+
+            _ ->
+              notice = dismissal_document(prefix, card, "notice")
+              {notice["document_date"], notice}
+          end
+
+        DocumentSigner.warnings(prefix, company(prefix, card)["record_id"], date, document)
+
+      _ ->
+        []
+    end
+  end
+
+  def signer_warnings(_form, _prefix, _id), do: []
 
   @doc """
   The form and the data of the FILLED print of a card document: `{:ok, form, data}`.
@@ -332,7 +366,15 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   defp dismissal_notice(prefix, card, lang, words) do
     document = dismissal_document(prefix, card, "notice")
-    signer = signer_of(prefix, card, document)
+
+    signer =
+      DocumentSigner.printed(
+        prefix,
+        company(prefix, card)["record_id"],
+        document["document_date"],
+        document,
+        lang
+      )
 
     grounds =
       document["grounds"]
@@ -350,8 +392,11 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "legal_basis" => text(document["legal_basis"]),
       "no_legal_basis" => text(document["legal_basis"]) == "",
       "grounds" => grounds,
-      "signer" => text(signer["name"]),
-      "signer_position" => text(signer["title"])
+      "signer" => signer["name"],
+      "signer_name" => signer["name"],
+      "signer_position" => signer["title"],
+      "signer_preamble" => signer["preamble"],
+      "signer_basis" => signer["basis"]
     })
   end
 
@@ -451,7 +496,10 @@ defmodule Letflow.Modules.Hr.CardPrint do
     row = register_row(prefix, card["record_id"])
     terms = row || %{}
     company = company(prefix, card)
-    signer = signer(prefix, company, terms["contract_date"])
+
+    signer =
+      DocumentSigner.printed(prefix, company["record_id"], terms["contract_date"], row, lang)
+
     position = position_name(prefix, terms["position_id"], lang)
     term = contract_term(terms, lang)
 
@@ -505,8 +553,12 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "renewal2_end_date" => term.renewal2_end,
       "renewal_range" => term.range,
       "prolongation_range" => "",
-      "employer" => text(signer["name"]),
-      "employer_position" => text(signer["title"]),
+      "employer" => signer["name"],
+      "employer_position" => signer["title"],
+      "signer_name" => signer["name"],
+      "signer_position" => signer["title"],
+      "signer_preamble" => signer["preamble"],
+      "signer_basis" => signer["basis"],
       # The clauses that state a TERM are printed only for a fixed-term row, and the clauses that
       # state a PROBATION only for a row that carries a probation (REQ-960 slice 1). A card
       # without a register row has no contract at all, so it prints the BLANK form of the file:
@@ -769,11 +821,22 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
     case Repo.one(q, prefix: prefix) do
       nil -> nil
-      row -> Map.merge(row.field_values, %{"record_id" => row.record_id})
+      row -> with_author(prefix, Map.merge(row.field_values, %{"record_id" => row.record_id}))
     end
   end
 
   defp register_row(_prefix, _card_id), do: nil
+
+  # A row that stored no signer follows the list, and the default of the list is the creator of the
+  # contract (T-5366): the row does not carry them, the contract does.
+  defp with_author(prefix, %{"signer_snapshot" => %{"none" => true}, "contract_id" => id} = row) do
+    case ReadApi.lookup(prefix, id, ["hr_contract"]) do
+      {:ok, %{"drafted_by" => author}} -> Map.put(row, "drafted_by", author)
+      _ -> row
+    end
+  end
+
+  defp with_author(_prefix, row), do: row
 
   # The org employee of the card: the personnel number and the two names of the org structure.
   defp employee_of(prefix, id) when is_binary(id) do

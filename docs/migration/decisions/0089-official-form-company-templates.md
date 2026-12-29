@@ -146,6 +146,12 @@ Company templates print them: `{{x.kk}}` takes the Kazakh cell, then the plain c
 system fills too is marked on the row and warned about on save and on upload. Constants are company text, one for all
 forms; they read no record, so they widen nobody's access. Audit entries hold the name, never a value.
 
+**Amendment (design T-5361 part a, task T-5366).** The HR forms print the signer of the document with the names
+`signer_name`, `signer_position`, `signer_preamble` and `signer_basis`, with `.kk` / `.ru`. The values come from the
+company's Signers list, are chosen on the document and are stored at approval; a template constant of the same name still
+wins. A signer chosen on the document is never exchanged, even when their period does
+not cover its date (a warning says so). A document approved before the change prints as it did. No new permission.
+
 ### D4. Sanitizer: one parse, a re-written package, allow-list only
 
 **Decision.** The upload is parsed once; the sanitizer writes a **new** package from allowed parts only, and those

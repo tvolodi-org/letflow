@@ -381,6 +381,10 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
         "legal_entity_id" => org.company["record_id"],
         "name" => "Invented Director",
         "title" => "Director",
+        # T-5366: the basis and the preambles a company's own template may name
+        "basis" => "charter",
+        "preamble_ru" => "в лице директора",
+        "preamble_kk" => "директор атынан",
         "valid_from" => "2026-01-01"
       })
 

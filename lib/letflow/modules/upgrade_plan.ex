@@ -620,15 +620,22 @@ defmodule Letflow.Modules.UpgradePlan do
   defp indexes_by_name(_json), do: %{}
 
   # Any other top-level key: description / display_name alone are metadata (A); anything else is B.
+  # A constraint that is only REMOVED widens what may be stored: no record can break it. The
+  # database constraint of an existing table goes with a tenant migration (T-5366).
   defp other_diffs(old_json, new_json) do
     keys = Enum.uniq(Map.keys(old_json) ++ Map.keys(new_json)) -- ["fields", "indexes"]
 
     for key <- keys, Map.get(old_json, key) != Map.get(new_json, key) do
-      if key in ["description", "display_name"],
-        do: {"A", "metadata_changed"},
-        else: {"B", "field_changed"}
+      cond do
+        key in ["description", "display_name"] -> {"A", "metadata_changed"}
+        key == "constraints" and only_removed?(old_json, new_json) -> {"A", "constraint_relaxed"}
+        true -> {"B", "field_changed"}
+      end
     end
   end
+
+  defp only_removed?(old_json, new_json),
+    do: List.wrap(new_json["constraints"]) -- List.wrap(old_json["constraints"]) == []
 
   # ── process definitions and stamped definitions ──────────────────────────────────────────
 

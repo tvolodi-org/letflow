@@ -26,6 +26,7 @@ defmodule Letflow.Modules.Hr.Hiring do
   alias Letflow.Entities.Records
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.ContractRules
+  alias Letflow.Modules.Hr.DocumentSigner
   alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.ReadApi
@@ -38,7 +39,7 @@ defmodule Letflow.Modules.Hr.Hiring do
   @contract_terms ~w(position_id unit_id salary probation_months probation_from probation_to probation_reason work_place)
   @copied ~w(position_id unit_id start_date salary probation_from probation_to)
   @contract_fields ~w(kind contract_date start_date end_date position_id unit_id work_place conclusion_place salary
-                     probation_months probation_from probation_to probation_reason)
+                     probation_months probation_from probation_to probation_reason signer_id)
 
   @doc """
   Fills the body of a hiring draft from its contract. `fv` is the order's field values; the body
@@ -72,6 +73,7 @@ defmodule Letflow.Modules.Hr.Hiring do
   def save_contract(prefix, card_id, attrs, actor) when is_binary(prefix) and is_map(attrs) do
     with {:ok, card} <- ReadApi.lookup(prefix, card_id, [@card]),
          {:ok, attrs} <- contract_attrs(attrs),
+         :ok <- DocumentSigner.check(prefix, attrs["signer_id"], [card_id]),
          {:ok, _warnings} <- ContractRules.check(attrs, nil),
          {:ok, values} <- contract_values(card, attrs),
          {:ok, id} <- write_contract(prefix, card["record_id"], values, actor) do
@@ -197,7 +199,8 @@ defmodule Letflow.Modules.Hr.Hiring do
       nil ->
         entry = %{
           entity_type: @contract,
-          field_values: values,
+          # The person who creates the contract: the default signer when they may sign (T-5366).
+          field_values: Map.put(values, "drafted_by", actor),
           actor_id: actor,
           idempotency_key: "hr-contract:" <> Ecto.UUID.generate()
         }
@@ -207,6 +210,8 @@ defmodule Letflow.Modules.Hr.Hiring do
              do: {:ok, record.record_id}
 
       row ->
+        values = Map.merge(Map.take(row.field_values, ["drafted_by"]), values)
+
         if same_contract?(row.field_values, values) do
           {:ok, row.record_id}
         else
@@ -322,6 +327,7 @@ defmodule Letflow.Modules.Hr.Hiring do
       |> Map.put("state", "valid")
       |> Map.put("source", "hiring")
       |> put_liability(prefix)
+      |> Map.merge(signer_values(prefix, contract))
 
     entry = %{
       entity_type: @contract_register,
@@ -333,6 +339,16 @@ defmodule Letflow.Modules.Hr.Hiring do
     # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
     with {:ok, %{record: record}} <- Records.create_record(entry, prefix, owner()),
          do: {:ok, record.record_id}
+  end
+
+  # The approval of the contract fixes its signer and the printed values (T-5366).
+  defp signer_values(prefix, contract) do
+    company = DocumentSigner.company_of(prefix, [contract["employee_id"]])
+
+    snapshot =
+      DocumentSigner.snapshot(prefix, company["record_id"], contract["contract_date"], contract)
+
+    %{"signer_snapshot" => snapshot}
   end
 
   # The mark of the position is copied onto the register row at approval (T-5367), so a later

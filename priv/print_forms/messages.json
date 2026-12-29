@@ -1087,5 +1087,11 @@
   "template_name.renewal2_start_date": {"ru": "Начало второго срока автоматического продления", "kk": "Екінші автоматты ұзарту мерзімінің басталуы", "en": "Second automatic renewal: start", "kk_status": "machine_draft"},
   "template_name.renewal2_end_date": {"ru": "Окончание второго срока автоматического продления", "kk": "Екінші автоматты ұзарту мерзімінің аяқталуы", "en": "Second automatic renewal: end", "kk_status": "machine_draft"},
   "hr_contract.material_liability": {"ru": "Должность <position> является материально-ответственным лицом.", "kk": "<position> лауазымы материалдық-жауапты тұлға болып табылады.", "kk_status": "official"},
-  "template_name.material_liability": {"ru": "Материальная ответственность по должности", "kk": "Лауазым бойынша материалдық жауапкершілік", "en": "Material liability of the position", "kk_status": "machine_draft"}
+  "template_name.material_liability": {"ru": "Материальная ответственность по должности", "kk": "Лауазым бойынша материалдық жауапкершілік", "en": "Material liability of the position", "kk_status": "machine_draft"},
+  "hr_signer.basis_charter": {"ru": "Устав", "kk": "Жарғы", "en": "Charter", "kk_status": "machine_draft"},
+  "hr_signer.basis_power_of_attorney": {"ru": "Доверенность № <number> от <date>", "kk": "<date> № <number> сенімхат", "en": "Power of attorney No. <number> of <date>", "kk_status": "machine_draft"},
+  "template_name.signer_name": {"ru": "Подписант: имя", "kk": "Қол қоюшы: аты-жөні", "en": "Signer: name", "kk_status": "machine_draft"},
+  "template_name.signer_position": {"ru": "Подписант: должность", "kk": "Қол қоюшы: лауазымы", "en": "Signer: position", "kk_status": "machine_draft"},
+  "template_name.signer_preamble": {"ru": "Подписант: преамбула", "kk": "Қол қоюшы: кіріспе бөлігі", "en": "Signer: preamble", "kk_status": "machine_draft"},
+  "template_name.signer_basis": {"ru": "Подписант: основание полномочий", "kk": "Қол қоюшы: өкілеттік негізі", "en": "Signer: basis of authority", "kk_status": "machine_draft"}
 }

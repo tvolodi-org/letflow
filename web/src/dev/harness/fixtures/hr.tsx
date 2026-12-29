@@ -39,7 +39,14 @@ const PERIOD = {
   record_id: 's-1',
   legal_entity_id: 'le-1',
   name: 'Invented Director',
-  title: 'Director',
+  title: 'Директор',
+  title_kk: 'Директор',
+  basis: 'power_of_attorney',
+  basis_number: '7',
+  basis_date: '2026-01-01',
+  preamble_ru: 'в лице директора, действующего на основании доверенности',
+  preamble_kk: 'сенімхат негізінде әрекет ететін директор атынан',
+  main: true,
   valid_from: '2026-01-01',
   valid_to: null,
 }
@@ -86,13 +93,17 @@ const SIGNER_ACCESS = {
 }
 
 /** The words of the tab in the three languages of the catalogue (the harness may shoot in any of them). */
-const SIGNER_TAB_LABELS = ['Signers', 'Подписанты', 'Қол тайпалары']
+type SignerStep = 'tab' | 'form' | 'hint' | 'save' | 'edit' | 'taken'
+
+const SIGNER_TAB_LABELS = ['Signers', 'Подписанты', 'Қол қоюшылар']
 
 /** The record of the legal company with its tab `Signers` open; `step` says how far the fixture drives it:
  *  `tab` opens the record and the tab, `form` writes the name, the title and the date, `save` presses the save,
- *  `edit` opens the row of the period, so the form carries its values (REQ-948: the change of a period). */
-function SignerRecord({ step }: { step: 'tab' | 'form' | 'save' | 'edit' }): ReactElement {
-  const end = step === 'tab' ? 2 : step === 'form' ? 4 : step === 'save' ? 5 : 4
+ *  `edit` opens the row of the period, so the form carries its values (REQ-948: the change of a period),
+ *  `hint` writes the form and marks the new row as the main one, so the panel says who stops being it,
+ *  `taken` opens the row of another signer and marks it as the main one while there is one. */
+function SignerRecord({ step }: { step: SignerStep }): ReactElement {
+  const end = step === 'tab' ? 2 : step === 'hint' ? 5 : step === 'save' ? 6 : 4
   useEffect(() => {
     let done = 0
     let tries = 0
@@ -102,7 +113,7 @@ function SignerRecord({ step }: { step: 'tab' | 'form' | 'save' | 'edit' }): Rea
       release()
     }
     const timer = window.setInterval(() => {
-      if (step === 'edit') {
+      if (step === 'edit' || step === 'taken') {
         // the edit mode of REQ-948: the row of the period opens the form with its values
         if (done === 0) {
           const row = document.querySelector<HTMLElement>('.lf-tree__row')
@@ -119,15 +130,21 @@ function SignerRecord({ step }: { step: 'tab' | 'form' | 'save' | 'edit' }): Rea
             done = 2
           }
         } else if (done === 2) {
-          const row = document.querySelector<HTMLElement>('[data-testid="hr-signer-row-s-1"]')
+          const row = document.querySelector<HTMLElement>(
+            `[data-testid="hr-signer-row-${step === 'taken' ? 's-2' : 's-1'}"]`,
+          )
           if (row) {
             row.click()
             done = 3
           }
         } else if (done === 3) {
           const title = document.querySelector<HTMLInputElement>('[data-testid="hr-signer-title"]')
-          if (title) {
+          if (title && step === 'edit') {
             setInputValue(title, 'Chief Director')
+            done = 4
+          } else if (title) {
+            const main = document.querySelector<HTMLInputElement>('[data-testid="hr-signer-main"]')
+            if (main && !main.checked) main.click()
             done = 4
           }
         }
@@ -156,16 +173,26 @@ function SignerRecord({ step }: { step: 'tab' | 'form' | 'save' | 'edit' }): Rea
           done = 3
         }
       } else if (done === 3 && end > 3) {
-        const date = document.querySelector<HTMLInputElement>('input[role="combobox"]')
+        // the start date of the add form (the person picker is a combobox too and stands first)
+        const date = document.querySelector<HTMLInputElement>(
+          'input[data-testid="hr-signer-from"], [data-testid="hr-signer-from"] input',
+        )
         if (date) {
           setInputValue(date, '2026-03-01')
           done = 4
         }
       } else if (done === 4 && end > 4) {
+        // the company of the fixture already has a main signer: the tick is a person's choice
+        const main = document.querySelector<HTMLInputElement>('[data-testid="hr-signer-main"]')
+        if (main) {
+          if (!main.checked) main.click()
+          done = 5
+        }
+      } else if (done === 5 && end > 5) {
         const save = document.querySelector<HTMLButtonElement>('[data-testid="hr-signer-save"]')
         if (save && !save.disabled) {
           save.click()
-          done = 5
+          done = 6
         }
       }
       if (done >= end && ++tries > 40) stop(timer)
@@ -182,7 +209,7 @@ function SignerRecord({ step }: { step: 'tab' | 'form' | 'save' | 'edit' }): Rea
 }
 
 /** The legal-company screen (the access of a named officer; the `hr` module is installed). */
-function SignerPage({ step }: { step: 'tab' | 'form' | 'save' | 'edit' }): ReactElement {
+function SignerPage({ step }: { step: SignerStep }): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={SIGNER_ACCESS}>
@@ -198,7 +225,41 @@ function SignerPage({ step }: { step: 'tab' | 'form' | 'save' | 'edit' }): React
 
 const signerRoutes: FixtureRoute[] = [companiesRoute, hrInstalledRoute, signersRoute([PERIOD])]
 
+/** T-5366: three rows of one company: the main signer, a deputy with a power of attorney and one whose
+ *  power of attorney has run out. Invented people only (D-261). */
+const THREE_SIGNERS = [
+  { ...PERIOD, record_id: 's-1', basis: 'charter', main: true },
+  {
+    ...PERIOD,
+    record_id: 's-2',
+    name: 'Invented Deputy',
+    title: 'Заместитель директора',
+    basis: 'power_of_attorney',
+    basis_number: '7',
+    basis_date: '2026-01-01',
+    valid_to: '2027-12-31',
+    main: false,
+  },
+  {
+    ...PERIOD,
+    record_id: 's-3',
+    name: 'Invented Former Deputy',
+    title: 'Заместитель директора',
+    basis: 'power_of_attorney',
+    basis_number: '3',
+    basis_date: '2025-01-10',
+    valid_from: '2025-01-10',
+    valid_to: '2025-12-31',
+    main: false,
+  },
+]
+
 export const hrSignerScreens: HarnessScreen[] = [
+  {
+    name: 'hr-signers-three',
+    routes: [companiesRoute, hrInstalledRoute, signersRoute(THREE_SIGNERS)],
+    render: () => <SignerPage step="tab" />,
+  },
   { name: 'hr-signers', routes: signerRoutes, render: () => <SignerPage step="tab" /> },
   {
     name: 'hr-signers-empty',
@@ -211,9 +272,19 @@ export const hrSignerScreens: HarnessScreen[] = [
     render: () => <SignerPage step="form" />,
   },
   {
+    name: 'hr-signers-hint',
+    routes: [...signerRoutes, createSignerRoute(201, PERIOD)],
+    render: () => <SignerPage step="hint" />,
+  },
+  {
     name: 'hr-signers-edit',
     routes: signerRoutes,
     render: () => <SignerPage step="edit" />,
+  },
+  {
+    name: 'hr-signers-taken',
+    routes: [companiesRoute, hrInstalledRoute, signersRoute(THREE_SIGNERS)],
+    render: () => <SignerPage step="taken" />,
   },
   {
     name: 'hr-signers-refused',

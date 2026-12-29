@@ -1,6 +1,7 @@
 /** Harness fixtures of the employee screens (HR slice H1, build row W2; BP-HR-03): the list of the cards, the
  *  empty list, the create form, the card and the change log of the card. Invented employees only (D-261):
  *  no name of a real person is in this file. Own file (one registry line). */
+import { signerChoicesRoute } from './hrSignerChoices'
 import { useEffect, useRef, type ReactElement } from 'react'
 import { useIntl } from 'react-intl'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -457,7 +458,7 @@ export const hrEmployeeScreens: HarnessScreen[] = [
   {
     // A saved draft of the notice of a negative probation result: approve or delete.
     name: 'hr-dismissal-notice-draft',
-    routes: [],
+    routes: [signerChoicesRoute()],
     render: () =>
       page(
         <HrIntlProvider>
@@ -472,14 +473,14 @@ export const hrEmployeeScreens: HarnessScreen[] = [
   {
     // The approved notice with its number: the fields of the draft order stand under it.
     name: 'hr-dismissal-notice-approved',
-    routes: [],
+    routes: [signerChoicesRoute()],
     render: () =>
       page(
         <HrIntlProvider>
           <HrDismissalTab
             cardId="card-1"
             initialType="probation_failed"
-            initialDocument={{ record_id: 'doc-2', kind: 'notice', state: 'approved', document_date: '2026-12-15', number: '7' }}
+            initialDocument={{ record_id: 'doc-2', kind: 'notice', state: 'approved', document_date: '2026-12-15', number: '7', signer_snapshot: { signer_id: 's-1', name: 'Invented Director', title: 'Директор', title_kk: 'Директор', basis: 'charter' } }}
           />
         </HrIntlProvider>,
       ),

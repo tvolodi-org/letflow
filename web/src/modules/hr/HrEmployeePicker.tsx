@@ -105,16 +105,14 @@ export function HrEmployeePicker({
   }
 
   return (
-    <Field label={label} width="l">
-      <div>
-        <div className="lf-btn-row">
+    // The field holds the input alone, so the search button stands to the right of it and never lies
+    // over the typed text.
+    <div className="lf-field lf-field--l">
+      <div className="lf-btn-row lf-picker-row">
+        <Field label={label} disabled={disabled}>
           <input
             name={name}
             role="combobox"
-            // The name of the control is the label the officer reads: the Field draws the label for the box of
-            // the picker (the search button and the list of the matches live in it), so the control names itself
-            // and a run that fills the field by the label the user sees finds the input and not the box.
-            aria-label={label}
             aria-expanded={applied !== ''}
             aria-controls={`${name}-list`}
             aria-activedescendant={active >= 0 ? `${name}-opt-${active}` : undefined}
@@ -141,31 +139,31 @@ export function HrEmployeePicker({
               }
             }}
           />
-          <Button variant="secondary" size="sm" disabled={disabled || text.trim() === ''} onClick={() => setApplied(text.trim())} data-testid={`${name}-search`}>
-            {t('hr.picker.search')}
-          </Button>
-        </div>
-        {applied !== '' && found.isError && (
-          <p role="alert" data-testid={`${name}-error`}>
-            {t(refused === 403 ? 'hr.picker.forbidden' : 'hr.picker.failed')}
-          </p>
-        )}
-        {applied !== '' && found.isSuccess && items.length === 0 && (
-          <p data-testid={`${name}-empty`}>{t('hr.picker.empty')}</p>
-        )}
-        {items.length > 0 && (
-          <ul className="lf-picker-list" role="listbox" id={`${name}-list`} data-testid={`${name}-list`}>
-            {items.map((card, i) => (
-              <li key={card.record_id} role="option" id={`${name}-opt-${i}`} aria-selected={i === active}>
-                <Button variant={i === active ? 'secondary' : 'ghost'} size="sm" onClick={() => pick(card)} data-testid={`${name}-opt-${i}`}>
-                  {describe(card)}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+        </Field>
+        <Button variant="secondary" size="sm" disabled={disabled || text.trim() === ''} onClick={() => setApplied(text.trim())} data-testid={`${name}-search`}>
+          {t('hr.picker.search')}
+        </Button>
       </div>
-    </Field>
+      {applied !== '' && found.isError && (
+        <p role="alert" data-testid={`${name}-error`}>
+          {t(refused === 403 ? 'hr.picker.forbidden' : 'hr.picker.failed')}
+        </p>
+      )}
+      {applied !== '' && found.isSuccess && items.length === 0 && (
+        <p data-testid={`${name}-empty`}>{t('hr.picker.empty')}</p>
+      )}
+      {items.length > 0 && (
+        <ul className="lf-picker-list" role="listbox" id={`${name}-list`} data-testid={`${name}-list`}>
+          {items.map((card, i) => (
+            <li key={card.record_id} role="option" id={`${name}-opt-${i}`} aria-selected={i === active}>
+              <Button variant={i === active ? 'secondary' : 'ghost'} size="sm" onClick={() => pick(card)} data-testid={`${name}-opt-${i}`}>
+                {describe(card)}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

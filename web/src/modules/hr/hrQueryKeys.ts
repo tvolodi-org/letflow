@@ -28,6 +28,9 @@ export const hrQueryKeys = {
   /** HR slice H1 (row W3): the signer periods of one company (the panel of the legal-entity record). */
   signers: (tenantId: string, legalEntityId: string) =>
     [...hrQueryKeys.all(tenantId), 'signers', legalEntityId] as const,
+  /** T-5366: the signers a document may name, by the employee card, the date and the creator. */
+  signerChoices: (tenantId: string, cardId: string, date: string, author: string) =>
+    [...hrQueryKeys.all(tenantId), 'signer-choices', cardId, date, author] as const,
   /** HR slice H2 (row W1): the order register and one order of it. */
   orders: (tenantId: string, filters?: Record<string, string>) =>
     [...hrQueryKeys.all(tenantId), 'orders', filters ?? {}] as const,
@@ -80,6 +83,8 @@ export function useHrQueryKeys() {
     orgUnits: () => hrQueryKeys.orgUnits(tenantId),
     orgPositions: () => hrQueryKeys.orgPositions(tenantId),
     signers: (legalEntityId: string) => hrQueryKeys.signers(tenantId, legalEntityId),
+    signerChoices: (cardId: string, date: string, author: string) =>
+      hrQueryKeys.signerChoices(tenantId, cardId, date, author),
     orders: (filters?: Record<string, string>) => hrQueryKeys.orders(tenantId, filters),
     order: (id: string) => hrQueryKeys.order(tenantId, id),
     orderHistory: (id: string) => hrQueryKeys.orderHistory(tenantId, id),

@@ -29,6 +29,38 @@
       "name": "valid_to",
       "type": "date",
       "queried": true
+    },
+    {
+      "name": "employee_id",
+      "type": "string"
+    },
+    {
+      "name": "title_kk",
+      "type": "string"
+    },
+    {
+      "name": "basis",
+      "type": "string"
+    },
+    {
+      "name": "basis_number",
+      "type": "string"
+    },
+    {
+      "name": "basis_date",
+      "type": "date"
+    },
+    {
+      "name": "preamble_kk",
+      "type": "string"
+    },
+    {
+      "name": "preamble_ru",
+      "type": "string"
+    },
+    {
+      "name": "main",
+      "type": "boolean"
     }
   ],
   "foreign_keys": [
@@ -36,16 +68,6 @@
       "name": "fk_hr_company_signer_legal_entity_id",
       "field": "legal_entity_id",
       "references_entity": "org_legal_entity"
-    }
-  ],
-  "constraints": [
-    {
-      "name": "uq_hr_company_signer_from",
-      "type": "unique",
-      "fields": [
-        "legal_entity_id",
-        "valid_from"
-      ]
     }
   ]
 }

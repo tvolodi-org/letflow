@@ -6,7 +6,9 @@ import { IntlProvider } from 'react-intl'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { ToastContainer } from '@/components/ui/Toast'
 import { PrintAction, type PrintDocument } from '@/components/ui/PrintPreviewDialog'
-import type { HarnessScreen } from '../types'
+import { hrMessages } from '@/modules/hr/hrMessages'
+import { signerPrintNotice } from '@/modules/hr/HrSignerField'
+import type { HarnessLang, HarnessScreen } from '../types'
 
 const PDF = '%PDF-1.4\n% the harness preview\n%%EOF\n'
 
@@ -93,6 +95,14 @@ function FrameLoaded(): null {
     return () => clearInterval(timer)
   }, [])
   return null
+}
+
+/** The HR warning of the signer as the card composes it from the header of the print (T-5366). */
+function signerNotice(lang: HarnessLang): string | null {
+  const words = hrMessages[lang] as Record<string, string>
+  const t = (id: string, values?: Record<string, string>) =>
+    (words[id] ?? id).replace('{date}', values?.date ?? '')
+  return signerPrintNotice('period;expired=2026-01-05', t, lang)
 }
 
 function screen(body: ReactElement): ReactElement {
@@ -268,6 +278,34 @@ export const printPreviewScreens: HarnessScreen[] = [
           <FrameLoaded />
           <ClickSaveWord testId="print-action" />
           <ToastContainer />
+        </div>,
+      ),
+  },
+  {
+    // T-5366: the print of a contract whose signer's period does not cover its date: the warning in
+    // the dialog, over the preview.
+    name: 'print-action-notice',
+    routes: [],
+    render: ({ lang }) =>
+      screen(
+        <div className="lf-form__actions">
+          <PrintAction
+            label="Print"
+            testId="print-action"
+            documents={[
+              doc('hr_contract', (hrMessages[lang] as Record<string, string>)['hr.print.form.contract'], {
+                fetch: async (format, locale) => ({
+                  blob: new Blob([PDF], { type: 'application/pdf' }),
+                  contentDisposition: `attachment; filename="hr_contract-${locale}.${format}"`,
+                  notice: signerNotice(lang),
+                }),
+              }),
+            ]}
+            defaultLocale="ru"
+            initialOpen
+          />
+          <ChooseDocument testId="print-action" documentId="hr_contract" />
+          <FrameLoaded />
         </div>,
       ),
   },

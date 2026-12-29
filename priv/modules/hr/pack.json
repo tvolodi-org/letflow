@@ -343,16 +343,6 @@
     },
     {
       "definition_json": {
-        "constraints": [
-          {
-            "fields": [
-              "legal_entity_id",
-              "valid_from"
-            ],
-            "name": "uq_hr_company_signer_from",
-            "type": "unique"
-          }
-        ],
         "description": "T-4404 / HR slice H1 (design section 4.1, 4.4). One signer period of one legal entity: name, title, valid_from, valid_to (empty = open). legal_entity_id is a real foreign key to org_legal_entity. Restricted at install like hr_employee_card.",
         "display_name": "HR Company Signer",
         "fields": [
@@ -382,6 +372,38 @@
             "name": "valid_to",
             "queried": true,
             "type": "date"
+          },
+          {
+            "name": "employee_id",
+            "type": "string"
+          },
+          {
+            "name": "title_kk",
+            "type": "string"
+          },
+          {
+            "name": "basis",
+            "type": "string"
+          },
+          {
+            "name": "basis_number",
+            "type": "string"
+          },
+          {
+            "name": "basis_date",
+            "type": "date"
+          },
+          {
+            "name": "preamble_kk",
+            "type": "string"
+          },
+          {
+            "name": "preamble_ru",
+            "type": "string"
+          },
+          {
+            "name": "main",
+            "type": "boolean"
           }
         ],
         "foreign_keys": [
@@ -395,7 +417,7 @@
       },
       "display_name": "HR Company Signer",
       "entity_definition_id": "1797b9e8-a37a-af16-358f-be5aa795e365",
-      "logical_shape_version": "caf694bf0045df061618fbd6b4e88d41ca9b145b1e2416ec67b25c385ece4719",
+      "logical_shape_version": "2be34f5ecf2aa7c7e30b2d5730d6f4a65fa7e4371f214f0b6a16c916d2c222d3",
       "name": "hr_company_signer"
     },
     {
@@ -463,13 +485,25 @@
           {
             "name": "register_row_id",
             "type": "string"
+          },
+          {
+            "name": "signer_id",
+            "type": "string"
+          },
+          {
+            "name": "drafted_by",
+            "type": "string"
+          },
+          {
+            "name": "signer_snapshot",
+            "type": "json"
           }
         ],
         "name": "hr_order"
       },
       "display_name": "HR Order",
       "entity_definition_id": "9e6f7d86-51e5-c75a-cbd8-9240ee3392fd",
-      "logical_shape_version": "7d2b6a7af9c30e423865a7806c0ae9ec35b5f50174a99d0ff204c79053a3edb3",
+      "logical_shape_version": "9307467d82c05b155f8e81d8ed9fc797cf76f76845d45f493f73a2938cd9f848",
       "name": "hr_order"
     },
     {
@@ -883,13 +917,21 @@
             "queried": true,
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "signer_id",
+            "type": "string"
+          },
+          {
+            "name": "drafted_by",
+            "type": "string"
           }
         ],
         "name": "hr_contract"
       },
       "display_name": "HR Labour Contract",
       "entity_definition_id": "cd9dc6db-f92e-b9bd-b0d0-24e498ea8e24",
-      "logical_shape_version": "e0f7ac8b768a8e887a81535f24ed61c6b89d811a902ba70ea7bc4d16ec407716",
+      "logical_shape_version": "59002eb810492ddb3031d1003ea73a06e2556b6375dcbf39db60b943664f406a",
       "name": "hr_contract"
     },
     {
@@ -984,6 +1026,14 @@
             ],
             "name": "source",
             "type": "enum"
+          },
+          {
+            "name": "signer_id",
+            "type": "string"
+          },
+          {
+            "name": "signer_snapshot",
+            "type": "json"
           }
         ],
         "foreign_keys": [
@@ -997,7 +1047,7 @@
       },
       "display_name": "HR Contract Register",
       "entity_definition_id": "c4529878-d08d-1ffe-e85b-40e1e97d8284",
-      "logical_shape_version": "3cf51ba3e992bcd8f94e3da38f084a7f4b0e3e8f489f9134681fdae1fa54f6f4",
+      "logical_shape_version": "5427ca6f9b707e37bab9ea38315ab0ead6b78fb6db8813e22f0a340477a1e32b",
       "name": "hr_contract_register"
     },
     {
@@ -1117,13 +1167,25 @@
           {
             "name": "register_row_id",
             "type": "string"
+          },
+          {
+            "name": "signer_id",
+            "type": "string"
+          },
+          {
+            "name": "drafted_by",
+            "type": "string"
+          },
+          {
+            "name": "signer_snapshot",
+            "type": "json"
           }
         ],
         "name": "hr_dismissal_document"
       },
       "display_name": "HR Dismissal Document",
       "entity_definition_id": "9154859a-3be7-24fa-f6ff-e991556e7a1a",
-      "logical_shape_version": "b2b8942710964ddf444492a4ff0fd69a6487865f9115acf602810e88daf652fa",
+      "logical_shape_version": "a836bcc83832191882cfbe51bf8d5e592452b5b68899df24015c353e52e03b66",
       "name": "hr_dismissal_document"
     },
     {
@@ -1318,5 +1380,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.17.0"
+  "version": "0.18.0"
 }

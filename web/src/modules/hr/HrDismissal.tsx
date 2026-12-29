@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { dayIsoInZone, formatDate } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { hrApi } from './hr.api'
+import { HrSignerField } from './HrSignerField'
 import {
   DISMISSAL_TYPES,
   dismissalBody,
@@ -119,6 +120,8 @@ export function HrDismissalTab({
   const [notNeeded, setNotNeeded] = useState(false)
   const [documentDate, setDocumentDate] = useState(() => todayIn(null))
   const [fields, setFields] = useState<Record<string, string>>({})
+  /** The chosen signer of a notice; empty follows the company's Signers list (T-5366). */
+  const [signerId, setSignerId] = useState('')
   const [doc, setDoc] = useState<DismissalDocument | null>(initialDocument)
   const [orderDate, setOrderDate] = useState(() => todayIn(null))
   // Both dates start as the day of the tenant, once its zone is known; a typed or a stored date stays.
@@ -157,6 +160,7 @@ export function HrDismissalTab({
           setType(left.type)
           setFields(texts)
           setDocumentDate(found.document_date)
+          setSignerId(found.signer_id ?? '')
           setDoc(found)
         } else memory.set(null)
         setRestore(null)
@@ -198,6 +202,7 @@ export function HrDismissalTab({
           if (key === 'grounds') typed.grounds = value.split('\n').map((l) => l.trim()).filter(Boolean)
           else if (value !== '') typed[key] = value
         }
+        if (kind === 'notice' && signerId) typed.signer_id = signerId
         const created = await hrDismissalApi.create({ kind, employee_id: cardId, document_date: documentDate, ...typed })
         openDismissal(tenant, cardId).set({ type, id: created.record_id })
         setDoc(created)
@@ -321,6 +326,19 @@ export function HrDismissalTab({
                 )}
               </Field>
             ))}
+            {kind === 'notice' && (
+              <HrSignerField
+                cardId={cardId}
+                date={documentDate}
+                author={doc ? (doc.drafted_by ?? '') : undefined}
+                value={signerId}
+                onChange={setSignerId}
+                approved={approved}
+                disabled={locked}
+                stored={doc?.signer_snapshot}
+                storedName={doc?.signer_name}
+              />
+            )}
             {doc?.state === 'draft' && (
               <p className="lf-hint">{t('hr.dismissal.draftSaved')}</p>
             )}

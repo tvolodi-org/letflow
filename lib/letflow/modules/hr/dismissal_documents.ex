@@ -26,6 +26,7 @@ defmodule Letflow.Modules.Hr.DismissalDocuments do
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Modules.Hr.Dismissal
+  alias Letflow.Modules.Hr.DocumentSigner
   alias Letflow.Modules.ReadApi
   alias Letflow.NumberSequences
   alias Letflow.Repo
@@ -33,7 +34,7 @@ defmodule Letflow.Modules.Hr.DismissalDocuments do
   @type_name "hr_dismissal_document"
   @register "hr_notice_register"
   @common ~w(kind employee_id document_date place free_text)
-  @notice_only ~w(title legal_basis grounds postal_address personal_email)
+  @notice_only ~w(title legal_basis grounds postal_address personal_email signer_id)
   @text_max 500
   @max_grounds 20
 
@@ -47,13 +48,18 @@ defmodule Letflow.Modules.Hr.DismissalDocuments do
   def create(prefix, %{} = attrs, actor) when is_binary(prefix) and is_binary(actor) do
     with :ok <- validate(attrs),
          {:ok, %{"record_id" => emp} = card} <-
-           Dismissal.working_card(prefix, attrs["employee_id"]) do
+           Dismissal.working_card(prefix, attrs["employee_id"]),
+         :ok <- DocumentSigner.check(prefix, attrs["signer_id"], [emp]) do
       Cards.with_card_lock(prefix, emp, fn ->
         with :ok <- check_open(prefix, attrs["kind"], card) do
           assigned =
             Map.take(Dismissal.assignment(prefix, emp) || %{}, ["position_id", "unit_id"])
 
-          fv = Map.merge(attrs, Map.merge(assigned, %{"employee_id" => emp, "state" => "draft"}))
+          fv =
+            attrs
+            |> Map.reject(fn {key, value} -> key == "signer_id" and value in [nil, ""] end)
+            |> Map.merge(assigned)
+            |> Map.merge(%{"employee_id" => emp, "state" => "draft", "drafted_by" => actor})
 
           with {:ok, id} <- put(prefix, :create, @type_name, nil, fv, actor), do: get(prefix, id)
         end
@@ -102,7 +108,10 @@ defmodule Letflow.Modules.Hr.DismissalDocuments do
            fv = Map.drop(doc, ["record_id", "entity_type"]),
            executed = Map.put(fv, "state", "executed"),
            {:ok, _} <- put(prefix, :update, @type_name, doc_id, executed, actor),
-           approved = Map.merge(fv, Map.put(register, "state", "approved")),
+           approved =
+             fv
+             |> Map.merge(Map.put(register, "state", "approved"))
+             |> Map.merge(signer_snapshot(prefix, doc)),
            {:ok, _} <- put(prefix, :update, @type_name, doc_id, approved, actor),
            {:ok, doc} <- get(prefix, doc_id) do
         doc
@@ -155,6 +164,19 @@ defmodule Letflow.Modules.Hr.DismissalDocuments do
       end)
     end
   end
+
+  # The approval of a notice fixes its signer and the printed values (T-5366); an application is
+  # signed by the employee.
+  defp signer_snapshot(prefix, %{"kind" => "notice"} = doc) do
+    company = DocumentSigner.company_of(prefix, [doc["employee_id"]])
+
+    %{
+      "signer_snapshot" =>
+        DocumentSigner.snapshot(prefix, company["record_id"], doc["document_date"], doc)
+    }
+  end
+
+  defp signer_snapshot(_prefix, _doc), do: %{}
 
   # --- rules ----------------------------------------------------------------------------------
 

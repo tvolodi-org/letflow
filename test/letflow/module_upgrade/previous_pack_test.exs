@@ -56,11 +56,12 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     {"org", "0.4.0", "org_0_4_0.json", "0.6.0"},
     {"org", "0.5.0", "org_0_5_0.json", "0.6.0"},
     {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.19.0"},
-    {"hr", "0.12.0", "hr_0_12_0.json", "0.17.0"},
-    {"hr", "0.13.0", "hr_0_13_0.json", "0.17.0"},
-    {"hr", "0.14.0", "hr_0_14_0.json", "0.17.0"},
-    {"hr", "0.15.0", "hr_0_15_0.json", "0.17.0"},
-    {"hr", "0.16.0", "hr_0_16_0.json", "0.17.0"}
+    {"hr", "0.12.0", "hr_0_12_0.json", "0.18.0"},
+    {"hr", "0.13.0", "hr_0_13_0.json", "0.18.0"},
+    {"hr", "0.14.0", "hr_0_14_0.json", "0.18.0"},
+    {"hr", "0.15.0", "hr_0_15_0.json", "0.18.0"},
+    {"hr", "0.16.0", "hr_0_16_0.json", "0.18.0"},
+    {"hr", "0.17.0", "hr_0_17_0.json", "0.18.0"}
   ]
 
   # The current version each module's upgrade test was last run for (G1). A first release has no
@@ -76,7 +77,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     "mes_core" => "0.19.0",
     "procurement" => "0.1.0",
     "maintenance" => "0.10.0",
-    "hr" => "0.17.0"
+    "hr" => "0.18.0"
   }
 
   setup do

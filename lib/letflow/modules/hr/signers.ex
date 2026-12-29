@@ -9,12 +9,22 @@ defmodule Letflow.Modules.Hr.Signers do
   authority. `prefix` comes from the authenticated tenant on the server side only (INV-1); no
   function takes a tenant identifier and no route takes a company id from the path (INV-10).
 
-  `create/3` adds a signer from a date: the new period is written OPEN and the open period it
+  `create/3` adds a signer from a date: the new period is written OPEN and the open main period it
   replaces is closed the day before, in ONE transaction (A-9: "a change of signer is a change
-  from a date"). The periods of one company never overlap: a `valid_from` that is not after the
+  from a date"). The MAIN periods of one company never overlap: a `valid_from` that is not after the
   start of the open period, or that falls inside a closed period of that company, is refused
   (`:signer_period_overlap`) and nothing is written. `legal_entity_id` must name a live org legal
   company of this tenant (`:legal_entity_not_found`, `:legal_entity_inactive`).
+
+  T-5366 (design T-5361 part a, screen 1): a period is one person's right to sign. It also holds
+  the employee card (`employee_id`), the position in Kazakh (`title_kk`; `title` is the Russian
+  one), the basis (`charter` or `power_of_attorney`, with number and date), the preambles typed by
+  a person and `main`. Only the MAIN periods never overlap and close each other (a period with no
+  `main` value is a main one); other signers may overlap and may start on the same day (a director
+  and two deputies from 1 January). Refused as `:signer_start_taken`: the same PERSON (the employee
+  card, or the printed name when none is linked) twice from one day, and two main signers from one
+  day. No database constraint carries this rule (tenant migration 20261229000001 drops the old
+  one); an advisory lock per company serialises the check and the write.
 
   `signer_on/3` answers the signer of a date (`{:ok, period}`) or none (`{:error, :not_found}`):
   the period whose range covers the date. H2 and H3 print with it. HR does not read the tenant
@@ -24,7 +34,7 @@ defmodule Letflow.Modules.Hr.Signers do
   `update/4` (REQ-948, T-5311) changes a period: the name and the title of the signer and the end
   of the period (`valid_to`; a date ends the period, an empty value opens it again). The company of
   a period and the start of it never change (a body that carries another key is refused), and the
-  periods of one company never overlap (one open period at a time).
+  MAIN periods of one company never overlap (one open main period at a time).
 
   A period that an order of the company names is NOT changed (`:signer_period_in_use`): the name
   and the title of a period that covers the `order_date` of an order of the company in the state
@@ -59,9 +69,14 @@ defmodule Letflow.Modules.Hr.Signers do
   @employee "org_employee"
   @unit "org_unit"
   @max_text_bytes 200
-  @create_keys ~w(legal_entity_id name title valid_from)
+  @card_type "hr_employee_card"
+  @optional_texts ~w(title_kk basis_number)
+  @preambles ~w(preamble_kk preamble_ru)
+  @max_preamble_bytes 2000
+  @extra_keys ~w(employee_id basis basis_date main) ++ @optional_texts ++ @preambles
+  @create_keys ~w(legal_entity_id name title valid_from valid_to) ++ @extra_keys
   @fields ~w(legal_entity_id name title valid_from valid_to)
-  @update_keys ~w(name title valid_to)
+  @update_keys ~w(name title valid_to) ++ @extra_keys
   # The states of an order that block a change of a period: the order is approved (it can be on
   # paper already), printed or closed (the PM of 23 Dec 2026; the states of the order are
   # `Letflow.Modules.Hr.Orders`).
@@ -92,7 +107,7 @@ defmodule Letflow.Modules.Hr.Signers do
       items =
         query
         |> Repo.all(prefix: prefix)
-        |> Enum.map(&to_map/1)
+        |> Enum.map(&view/1)
         |> Enum.sort_by(&period_key/1)
 
       {:ok, %{"items" => items}}
@@ -101,11 +116,11 @@ defmodule Letflow.Modules.Hr.Signers do
 
   @doc """
   Adds a signer of one company from a date. `attrs` (string keys): `legal_entity_id`, `name`,
-  `title` and `valid_from` (an ISO date) are required. The new period is open; the open period
+  `title` and `valid_from` (an ISO date) are required. The new period is open; for a main period the open main period
   of that company is closed the day before, in the same transaction.
 
   Refusals write nothing: `:legal_entity_not_found` (a company that is not one of this tenant),
-  `:legal_entity_inactive` (a retired company), `:signer_period_overlap` (the periods of that
+  `:legal_entity_inactive` (a retired company), `:signer_period_overlap` (the main periods of that
   company would overlap), `{:field_invalid, key}` and `{:field_not_allowed, key}`.
   """
   @spec create(String.t(), map(), map()) :: {:ok, map()} | {:error, term()}
@@ -115,8 +130,12 @@ defmodule Letflow.Modules.Hr.Signers do
          :ok <- check_keys(attrs),
          {:ok, from} <- check_date(Map.get(attrs, "valid_from")),
          :ok <- check_text(attrs, "name"),
-         :ok <- check_text(attrs, "title") do
-      write(prefix, company, attrs, from, opts)
+         :ok <- check_text(attrs, "title"),
+         {:ok, to} <- check_optional_to(attrs),
+         :ok <- check_valid_to_after(%{"valid_from" => Date.to_iso8601(from)}, to),
+         {:ok, extra} <- check_extra(prefix, attrs) do
+      extra = Map.put_new(extra, "main", true)
+      write(prefix, company, attrs, from, {to, extra}, opts)
     end
   end
 
@@ -126,7 +145,7 @@ defmodule Letflow.Modules.Hr.Signers do
   opens it again. The company and the start of a period never change, so a body that carries
   `legal_entity_id`, `valid_from`, `record_id` or any other key is refused.
 
-  The periods of one company never overlap and the company keeps one open period at a time
+  The main periods of one company never overlap and the company keeps one open main period at a time
   (`:signer_period_overlap`).
 
   A period that an order of the company names is not changed (`:signer_period_in_use`): the name
@@ -146,13 +165,22 @@ defmodule Letflow.Modules.Hr.Signers do
          {:ok, name} <- text_value(attrs, "name"),
          {:ok, title} <- text_value(attrs, "title"),
          {:ok, valid_to} <- check_valid_to(attrs),
-         :ok <- check_valid_to_after(period, valid_to) do
-      write_change(prefix, period, name, title, valid_to, opts)
+         :ok <- check_valid_to_after(period, valid_to),
+         {:ok, extra} <- check_extra(prefix, attrs) do
+      write_change(prefix, period, {name, title, valid_to, extra}, opts)
     end
   end
 
+  @doc "The period `id` of this tenant, or `{:error, :not_found}` (INV-5)."
+  @spec get(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
+  def get(prefix, id), do: read(prefix, id)
+
+  @doc false
+  # The view of a period row: a period that holds no `main` value is a main one.
+  def view(row), do: row |> to_map() |> Map.put_new("main", true)
+
   @doc """
-  The signer of one company on one date: `{:ok, period}` or `{:error, :not_found}` (no signer
+  The MAIN signer of one company on one date: `{:ok, period}` or `{:error, :not_found}` (no signer
   for that date, or a company that is not one of this tenant). A date that is not a date is
   `{:error, {:field_invalid, "date"}}`. `date` is a `Date` or an ISO date string. H2 and H3 print
   with it (design 4.4).
@@ -172,16 +200,19 @@ defmodule Letflow.Modules.Hr.Signers do
 
   # The change of a period: the name, the title and the end of it change, the company and the
   # start of it do not. One record version of the period and one audit line.
-  defp write_change(prefix, period, name, title, valid_to, opts) do
+  defp write_change(prefix, period, {name, title, valid_to, extra}, opts) do
     actor = Map.get(opts, :actor_id)
     company = period["legal_entity_id"]
-    fields = changed_fields(period, name, title, valid_to)
+    changed = changed_period(period, name, title, valid_to, extra)
+    fields = changed_fields(period, changed)
 
     Repo.transaction(fn ->
-      with {:ok, periods} <- periods_of(prefix, company),
-           :ok <- check_change_overlap(periods, period, valid_to),
-           :ok <- check_in_use(prefix, periods, period, name, title, valid_to),
-           {:ok, id} <- change_period(prefix, period, name, title, valid_to, actor),
+      with :ok <- lock_company(prefix, company),
+           {:ok, periods} <- periods_of(prefix, company),
+           :ok <- check_change_overlap(periods, changed),
+           :ok <- check_start(periods, changed),
+           :ok <- check_in_use(prefix, periods, period, changed, valid_to),
+           {:ok, id} <- change_period(prefix, changed, actor),
            :ok <- audit_updated(prefix, actor, id, fields),
            {:ok, view} <- read(prefix, id) do
         view
@@ -191,16 +222,10 @@ defmodule Letflow.Modules.Hr.Signers do
     end)
   end
 
-  # The write of the change: the values of the period with the new name, the new title and the new
-  # end. Its own writer (the close of the open period is a different act with its own audit line),
-  # so it carries its own idempotency key.
-  defp change_period(prefix, period, name, title, valid_to, actor) do
-    values =
-      period
-      |> Map.drop(["record_id", "entity_type"])
-      |> Map.put("name", name)
-      |> Map.put("title", title)
-      |> put_valid_to(valid_to)
+  # The write of the change: the values of the changed period. Its own writer (the close of the
+  # open period is a different act with its own audit line), so it carries its own idempotency key.
+  defp change_period(prefix, period, actor) do
+    values = Map.drop(period, ["record_id", "entity_type"])
 
     attrs = %{
       entity_type: @signer,
@@ -226,15 +251,25 @@ defmodule Letflow.Modules.Hr.Signers do
   defp iso_end(nil), do: nil
   defp iso_end(valid_to), do: Date.to_iso8601(valid_to)
 
-  defp write(prefix, company, attrs, from, opts) do
+  defp write(prefix, company, attrs, from, {to, extra}, opts) do
     actor = Map.get(opts, :actor_id)
+    main? = extra["main"]
 
     Repo.transaction(fn ->
-      with {:ok, periods} <- periods_of(prefix, company),
-           :ok <- check_overlap(periods, from),
-           {:ok, closed} <- close_open(prefix, periods, from, actor),
-           {:ok, id} <- create_period(prefix, company, attrs, from, actor),
-           :ok <- audit_created(prefix, actor, id),
+      with :ok <- lock_company(prefix, company),
+           {:ok, periods} <- periods_of(prefix, company),
+           mains = if(main?, do: Enum.filter(periods, &main?/1), else: []),
+           :ok <- check_overlap(mains, from, to),
+           :ok <-
+             check_start(periods, %{
+               "valid_from" => Date.to_iso8601(from),
+               "employee_id" => extra["employee_id"],
+               "name" => attrs["name"],
+               "main" => main?
+             }),
+           {:ok, closed} <- close_open(prefix, mains, from, actor),
+           {:ok, id} <- create_period(prefix, company, attrs, from, {to, extra}, actor),
+           :ok <- audit_created(prefix, actor, id, extra),
            :ok <- audit_closed(prefix, actor, closed),
            {:ok, view} <- read(prefix, id) do
         view
@@ -244,13 +279,17 @@ defmodule Letflow.Modules.Hr.Signers do
     end)
   end
 
-  defp create_period(prefix, company, attrs, from, actor) do
-    values = %{
-      "legal_entity_id" => company,
-      "name" => attrs["name"],
-      "title" => attrs["title"],
-      "valid_from" => Date.to_iso8601(from)
-    }
+  defp create_period(prefix, company, attrs, from, {to, extra}, actor) do
+    values =
+      %{
+        "legal_entity_id" => company,
+        "name" => attrs["name"],
+        "title" => attrs["title"],
+        "valid_from" => Date.to_iso8601(from)
+      }
+      |> put_valid_to(to)
+      |> Map.merge(extra)
+      |> clean()
 
     entry = %{
       entity_type: @signer,
@@ -276,7 +315,7 @@ defmodule Letflow.Modules.Hr.Signers do
       open ->
         values =
           open
-          |> Map.drop(["record_id"])
+          |> Map.drop(["record_id", "entity_type"])
           |> Map.put("valid_to", Date.to_iso8601(Date.add(from, -1)))
 
         update_period(prefix, open["record_id"], values, actor)
@@ -302,14 +341,16 @@ defmodule Letflow.Modules.Hr.Signers do
   # INV-8: Audit raises on a database failure; the rescue turns it into a refusal. The line
   # names the fields and never their values: the signer's name is personal data and stays out of
   # the tenant-wide audit chain (design 4.3, controls.md section 5).
-  defp audit_created(prefix, actor, signer_id) do
+  defp audit_created(prefix, actor, signer_id, extra) do
+    present = for {key, value} <- extra, key != "main", value not in [nil, ""], do: key
+
     entry = %{
       actor_id: actor,
       action: "hr_company_signer.created",
       resource_type: @signer,
       resource_id: signer_id,
       before_state: nil,
-      after_state: %{"fields" => Enum.sort(@fields)}
+      after_state: %{"fields" => Enum.sort(@fields ++ present)}
     }
 
     case Audit.insert_entry(Repo, entry, prefix) do
@@ -408,30 +449,53 @@ defmodule Letflow.Modules.Hr.Signers do
   end
 
   # The names of the fields that changed, never their values.
-  defp changed_fields(period, name, title, valid_to) do
-    new_to = iso_end(valid_to)
-
-    [
-      {"name", period["name"], name},
-      {"title", period["title"], title},
-      {"valid_to", period["valid_to"], new_to}
-    ]
-    |> Enum.filter(fn {_key, before, after_} -> before != after_ end)
-    |> Enum.map(&elem(&1, 0))
+  defp changed_fields(period, changed) do
+    (~w(name title valid_to) ++ @extra_keys)
+    |> Enum.filter(&(field(period, &1) != field(changed, &1)))
     |> Enum.sort()
   end
 
-  # The periods of one company never overlap, and the company keeps one open period at a time: the
-  # new range of the changed period may not share a day with the range of another period.
-  defp check_change_overlap(periods, period, valid_to) do
-    new_to = iso_end(valid_to)
-    others = Enum.reject(periods, &(&1["record_id"] == period["record_id"]))
+  defp field(period, "main"), do: main?(period)
+  defp field(period, key), do: period[key]
 
-    if Enum.any?(others, &overlaps?({period["valid_from"], new_to}, range(&1))) do
+  # The main periods of one company never overlap, and the company keeps one open main period at a
+  # time: the new range of a main period may not share a day with another main one.
+  defp check_change_overlap(periods, changed) do
+    others = Enum.reject(periods, &(&1["record_id"] == changed["record_id"]))
+
+    if main?(changed) and
+         Enum.any?(others, &(main?(&1) and overlaps?(range(changed), range(&1)))) do
       {:error, :signer_period_overlap}
     else
       :ok
     end
+  end
+
+  defp main?(period), do: period["main"] != false
+
+  # One person starts once on one day, and one main signer starts on one day. `period` is the new
+  # or the changed period; its own row is no rival.
+  defp check_start(periods, period) do
+    taken? =
+      Enum.any?(periods, fn other ->
+        other["record_id"] != period["record_id"] and
+          other["valid_from"] == period["valid_from"] and
+          (person(other) == person(period) or (main?(other) and main?(period)))
+      end)
+
+    if taken?, do: {:error, :signer_start_taken}, else: :ok
+  end
+
+  # The person of a period: the employee card, else the printed name.
+  defp person(%{"employee_id" => id}) when is_binary(id) and id != "", do: {:card, id}
+
+  defp person(period),
+    do: {:name, period["name"] |> to_string() |> String.trim() |> String.downcase()}
+
+  # Held until the transaction ends: the check and the write of one company do not interleave.
+  defp lock_company(prefix, company) do
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtext($1))", [prefix <> ":signer:" <> company])
+    :ok
   end
 
   # The range of a period: its start and its end; an open period has no end and reaches every
@@ -465,15 +529,18 @@ defmodule Letflow.Modules.Hr.Signers do
   # A period that an order of the company names is not changed. The guard is by STATE: the orders
   # in the state approved, printed or closed block the change, the others do not (a draft can be
   # deleted, an executed order has no number yet and a cancelled order can never be printed).
-  defp check_in_use(prefix, periods, period, name, title, valid_to) do
+  defp check_in_use(prefix, periods, period, changed, valid_to) do
     company = period["legal_entity_id"]
     orders = blocking_orders(prefix, company, period, valid_to)
 
     if orders == [] do
       :ok
     else
-      changed = changed_period(period, name, title, valid_to)
       after_periods = Enum.map(periods, &replace_period(&1, changed))
+
+      renamed? =
+        main?(period) and
+          (changed["name"] != period["name"] or changed["title"] != period["title"])
 
       Enum.find_value(orders, :ok, fn order ->
         date = order["order_date"]
@@ -484,7 +551,7 @@ defmodule Letflow.Modules.Hr.Signers do
             {:error, :signer_period_in_use}
 
           # the name or the title of a period that covers the date of the order would change
-          (name != period["name"] or title != period["title"]) and covers_date?(period, date) ->
+          renamed? and covers_date?(period, date) ->
             {:error, :signer_period_in_use}
 
           true ->
@@ -585,7 +652,7 @@ defmodule Letflow.Modules.Hr.Signers do
   defp signer_of(periods, iso) when is_binary(iso) do
     periods
     |> Enum.filter(fn period ->
-      is_binary(period["valid_from"]) and period["valid_from"] <= iso
+      main?(period) and is_binary(period["valid_from"]) and period["valid_from"] <= iso
     end)
     |> Enum.reduce(nil, fn period, best ->
       case best do
@@ -610,11 +677,22 @@ defmodule Letflow.Modules.Hr.Signers do
     is_binary(starts) and starts <= iso and (is_nil(ends) or (is_binary(ends) and ends >= iso))
   end
 
-  defp changed_period(period, name, title, valid_to) do
+  defp changed_period(period, name, title, valid_to, extra) do
     period
     |> Map.put("name", name)
     |> Map.put("title", title)
     |> put_valid_to(valid_to)
+    |> Map.merge(extra)
+    |> clean()
+  end
+
+  # An empty value is no value; the number and the date of the basis belong to a power of attorney.
+  defp clean(values) do
+    values = Map.reject(values, fn {_, v} -> v in [nil, ""] end)
+
+    if values["basis"] == "power_of_attorney",
+      do: values,
+      else: Map.drop(values, ~w(basis_number basis_date))
   end
 
   defp replace_period(period, changed) do
@@ -623,17 +701,18 @@ defmodule Letflow.Modules.Hr.Signers do
 
   # -- checks -----------------------------------------------------------------------------------
 
-  # The periods of one company never overlap: the new period may only start AFTER the start of
-  # the open period (the current signer), and never inside a closed period of that company.
-  defp check_overlap(periods, from) do
-    iso = Date.to_iso8601(from)
-    open = Enum.find(periods, &is_nil(&1["valid_to"]))
+  # The main periods of one company never overlap: a new main period may only start AFTER the
+  # start of the open main one (which it closes), and never share a day with a closed one. `mains`
+  # is empty for a signer who is not the main one.
+  defp check_overlap(mains, from, to) do
+    open = Enum.find(mains, &is_nil(&1["valid_to"]))
+    new = {Date.to_iso8601(from), iso_end(to)}
 
     cond do
       open && not starts_after?(open, from) ->
         {:error, :signer_period_overlap}
 
-      Enum.any?(periods, &covers?(&1, iso)) ->
+      Enum.any?(mains, &(is_binary(&1["valid_to"]) and overlaps?(new, range(&1)))) ->
         {:error, :signer_period_overlap}
 
       true ->
@@ -665,15 +744,6 @@ defmodule Letflow.Modules.Hr.Signers do
       )
 
     {:ok, Enum.map(rows, &to_map/1)}
-  end
-
-  defp covers?(period, iso) do
-    with starts when is_binary(starts) <- period["valid_from"],
-         ends when is_binary(ends) <- period["valid_to"] do
-      starts <= iso and ends >= iso
-    else
-      _ -> false
-    end
   end
 
   # A stored date that is not an ISO date is no period of this company that a caller may rely on.
@@ -736,6 +806,58 @@ defmodule Letflow.Modules.Hr.Signers do
     end
   end
 
+  # The end of a new period: none at all (absent or empty), or a day.
+  defp check_optional_to(attrs) do
+    case Map.get(attrs, "valid_to") do
+      nil -> {:ok, nil}
+      _ -> check_valid_to(attrs)
+    end
+  end
+
+  # The other fields of a period (T-5366): only the keys the body carries; an empty value clears
+  # the field. Byte bounds come before any work on a text (SF-01).
+  defp check_extra(prefix, attrs) do
+    Enum.reduce_while(Map.take(attrs, @extra_keys), {:ok, %{}}, fn {key, value}, {:ok, acc} ->
+      case check_field(prefix, key, value) do
+        :ok -> {:cont, {:ok, Map.put(acc, key, value)}}
+        :error -> {:halt, {:error, {:field_invalid, key}}}
+      end
+    end)
+  end
+
+  defp check_field(_prefix, "main", value), do: if(is_boolean(value), do: :ok, else: :error)
+  defp check_field(_prefix, _key, value) when value in [nil, ""], do: :ok
+
+  defp check_field(prefix, "employee_id", value) do
+    with {:ok, id} <- cast_uuid(value),
+         {:ok, _} <- ReadApi.lookup(prefix, id, [@card_type]) do
+      :ok
+    else
+      _ -> :error
+    end
+  end
+
+  defp check_field(_prefix, "basis", value),
+    do: if(value in ["charter", "power_of_attorney"], do: :ok, else: :error)
+
+  defp check_field(_prefix, "basis_date", value) do
+    with true <- is_binary(value) and byte_size(value) <= 10,
+         {:ok, _} <- Date.from_iso8601(value) do
+      :ok
+    else
+      _ -> :error
+    end
+  end
+
+  defp check_field(_prefix, key, value) do
+    bound = if key in @preambles, do: @max_preamble_bytes, else: @max_text_bytes
+
+    if is_binary(value) and byte_size(value) <= bound and String.valid?(value) and
+         not String.contains?(value, <<0>>),
+       do: :ok,
+       else: :error
+  end
+
   defp check_date(value) when is_binary(value) and byte_size(value) <= 10 do
     case Date.from_iso8601(value) do
       {:ok, date} -> {:ok, date}
@@ -752,7 +874,7 @@ defmodule Letflow.Modules.Hr.Signers do
   defp read(prefix, id) do
     with {:ok, id} <- cast_uuid(id),
          {:ok, period} <- ReadApi.lookup(prefix, id, [@signer]) do
-      {:ok, Map.delete(period, "entity_type")}
+      {:ok, period |> Map.delete("entity_type") |> Map.put_new("main", true)}
     else
       _ -> {:error, :not_found}
     end
@@ -767,6 +889,7 @@ defmodule Letflow.Modules.Hr.Signers do
           where:
             r.entity_type == ^@signer and not r.deleted and
               fragment("?->>'legal_entity_id' = ?", r.field_values, ^company) and
+              fragment("coalesce(?->>'main', 'true') <> 'false'", r.field_values) and
               fragment("?->>'valid_from' <= ?", r.field_values, ^iso),
           order_by: [desc: fragment("?->>'valid_from'", r.field_values)],
           limit: 1
