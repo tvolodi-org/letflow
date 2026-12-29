@@ -583,7 +583,13 @@ defmodule Letflow.Modules.Hr.DocumentSignerTest do
 
     save_contract!(ctx, 201, %{"signer_id" => only["record_id"]})
 
-    conn = request(ctx, :get, "/employees/#{ctx.card}/print", %{"form" => "hr_contract"})
+    conn =
+      request(ctx, :get, "/employees/#{ctx.card}/print", %{
+        "form" => "hr_contract",
+        # the contract is a Word template: it has no PDF yet (T-5358)
+        "format" => "docx"
+      })
+
     assert conn.status == 200
 
     assert get_resp_header(conn, "x-letflow-hr-signer-warning") == [

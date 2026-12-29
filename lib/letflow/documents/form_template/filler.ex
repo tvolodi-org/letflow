@@ -62,9 +62,15 @@ defmodule Letflow.Documents.FormTemplate.Filler do
     if Enum.sum(Enum.map(filled, &cost(parts[&1], line_names, rows))) > @max_replacements do
       FormTemplate.error(:too_large)
     else
+      judged = judged(form, keys, all)
+
       parts =
         Enum.reduce(filled, parts, fn name, acc ->
-          Map.update!(acc, name, &(&1 |> prune(all, line_names) |> expand(line_names, rows, all)))
+          Map.update!(
+            acc,
+            name,
+            &(&1 |> prune(judged, line_names) |> expand(line_names, rows, all))
+          )
         end)
 
       tree = Map.fetch!(parts, "word/document.xml")
@@ -177,10 +183,26 @@ defmodule Letflow.Documents.FormTemplate.Filler do
 
   # -- the empty paragraph rule (T-5358, design "templates for all documents") ----------------
 
-  # A paragraph that holds only names, all of them empty (or the blank line of a field), is left
-  # out; one with any text of its own stays, as do a paragraph with a picture, a break or a
+  # A paragraph that holds only names, all of them empty (`judged/3`), is left out; one with any text of its own stays, as do a paragraph with a picture, a break or a
   # section. A cell, header, footer and text box keep their last paragraph. A repeated row is
   # judged per line, in `expand`, so it is left alone here (`line_names`).
+  # What the empty paragraph rule reads. A shipped Word file (T-5358) has its own lines to write on,
+  # so the blank of an unset field counts as empty there. The other forms keep that blank (a line
+  # to fill in by hand) and their logo line, so only an absent sentence or a "" value goes.
+  defp judged(form, keys, values) do
+    cond do
+      ShippedTemplate.form?(form) ->
+        blank = FormPrint.Pdf.blank()
+        Map.new(values, fn {k, v} -> {k, if(v == blank, do: "", else: v)} end)
+
+      keys ->
+        Map.put(values, keys.logo, keys.logo)
+
+      true ->
+        values
+    end
+  end
+
   defp prune({"w:tr", _, _} = row, values, line_names) do
     if row_repeats(row, line_names) == [],
       do: prune_children(row, values, line_names),
@@ -241,7 +263,7 @@ defmodule Letflow.Documents.FormTemplate.Filler do
 
     names != [] and String.trim(Regex.replace(@placeholder, text, "")) == "" and
       not Enum.any?(nodes, &(elem(&1, 0) in @keeps)) and
-      Enum.all?(names, &(Map.get(values, &1) in [nil, "", FormPrint.Pdf.blank()]))
+      Enum.all?(names, &(Map.get(values, &1) in [nil, ""]))
   end
 
   defp rows_key(line_name), do: line_name |> String.split(".") |> hd()
@@ -318,7 +340,7 @@ defmodule Letflow.Documents.FormTemplate.Filler do
                   end)
 
                 values = Map.merge(all, line)
-                row |> prune_children(values, %{}) |> substitute(values)
+                row |> prune_children(judged(nil, nil, values), %{}) |> substitute(values)
               end
           end
 

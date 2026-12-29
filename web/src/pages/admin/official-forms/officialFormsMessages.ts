@@ -79,6 +79,7 @@ const UI: Record<string, Triple> = {
   'officialForms.locale.kk': ['Kazakh', 'Казахский', 'Қазақ тілі'],
 
   'officialForms.action.downloadStarter': ['Download starter', 'Скачать заготовку', 'Бастапқы үлгіні жүктеу'],
+  'officialForms.action.downloadTemplate': ['Download the template', 'Скачать шаблон', 'Үлгіні жүктеп алу'],
   'officialForms.action.upload': ['Upload template', 'Загрузить шаблон', 'Үлгіні жүктеп салу'],
   'officialForms.section.current': ['Current', 'Сейчас', 'Қазір'],
   'officialForms.section.upload': ['Upload a template', 'Загрузка шаблона', 'Үлгіні жүктеп салу'],
@@ -96,6 +97,7 @@ const UI: Record<string, Triple> = {
   'officialForms.toast.copied': ['Copy made: draft v{n}', 'Копия создана: черновик v{n}', 'Көшірме жасалды: v{n} жобасы'],
   'officialForms.howto.title': ['How to edit', 'Как изменить', 'Қалай өзгерту'],
   'officialForms.howto.1': ['Copy the standard form.', 'Скопируйте стандартную форму.', 'Стандартты нысанды көшіріңіз.'],
+  'officialForms.howto.download': ['Download the template.', 'Скачайте шаблон.', 'Үлгіні жүктеп алыңыз.'],
   'officialForms.howto.2': ['Download the copy.', 'Скачайте копию.', 'Көшірмені жүктеп алыңыз.'],
   'officialForms.howto.3': [
     'Edit it in Word; insert names only from "Fields you can insert". An unknown name prints blank.',
@@ -248,6 +250,11 @@ const UI: Record<string, Triple> = {
   'officialForms.place.paragraph': ['paragraph {n}', 'абзац {n}', 'абзац {n}'],
   'officialForms.place.part': ['part {n}', 'часть {n}', 'бөлім {n}'],
   'officialForms.refusal.unknown': ['The template was refused by a rule this screen has no text for.', 'Шаблон отклонён по правилу, для которого на этом экране нет текста.', 'Үлгі осы экранда мәтіні жоқ ереже бойынша қабылданбады.'],
+  'officialForms.refusal.outdated_wording': [
+    'This copy was made from the old standard form and no longer prints. Download the template and make your changes in it.',
+    'Эта копия сделана из прежней стандартной формы и больше не печатается. Скачайте шаблон и внесите изменения в него.',
+    'Бұл көшірме бұрынғы стандартты нысаннан жасалған және енді басылмайды. Үлгіні жүктеп алып, өзгерістерді соған енгізіңіз.',
+  ],
   'officialForms.refusal.unknown_form': ['This form is not known to the platform.', 'Эта форма платформе неизвестна.', 'Бұл нысан платформаға белгісіз.'],
   'officialForms.refusal.too_large': ['The file is larger than 1 MB.', 'Файл больше 1 МБ.', 'Файл 1 МБ-тан үлкен.'],
   'officialForms.refusal.infected': ['The virus scan found a threat in the file.', 'Антивирусная проверка нашла угрозу в файле.', 'Вирус тексеруі файлда қауіп тапты.'],

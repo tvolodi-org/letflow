@@ -38,10 +38,14 @@ function row(over: Partial<OfficialFormTemplateMeta>): OfficialFormTemplateMeta 
 
 /** The source of truth: the layouts shipped in `priv/print_forms`. */
 function shippedForms(dir: string): string[] {
-  return readdirSync(dir)
+  const layouts = readdirSync(dir)
     .filter((f) => f.endsWith('.json') && f !== 'messages.json')
     .map((f) => f.replace(/\.json$/, ''))
-    .sort()
+  // T-5358: a form shipped as a finished Word file has no layout.
+  const templates = dir === PRINT_FORMS
+    ? readdirSync(join(REPO, 'priv', 'print_templates')).map((f) => f.replace(/\.docx$/, ''))
+    : []
+  return [...layouts, ...templates].sort()
 }
 
 /** One `failed-file:` line per disagreement, naming the file that has no counterpart: the team's checks read
