@@ -369,7 +369,7 @@ defmodule Letflow.Modules.Locations.InstallTest do
 
       assert Letflow.Modules.Catalog.permissions_of(manifest) == [:LocationsWrite]
       assert manifest.role_grants == %{}
-      assert length(Letflow.Modules.Catalog.route_policies_of(manifest)) == 6
+      Letflow.Test.ModuleRouteRule.assert_policies_match_router(Letflow.Modules.Locations)
     end
   end
 end

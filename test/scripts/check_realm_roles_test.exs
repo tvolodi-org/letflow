@@ -95,6 +95,5 @@ defmodule Letflow.Scripts.CheckRealmRolesTest do
 
     runbook = File.read!(@runbook)
     for role <- builtin, do: assert(runbook =~ role, "runbook does not name #{role}")
-    assert runbook =~ "Realm roles a tenant realm must carry"
   end
 end

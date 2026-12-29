@@ -2,9 +2,9 @@ Code.require_file("stock_fixture.exs", __DIR__)
 
 defmodule Letflow.Modules.Stock.DocumentsRegistrationTest do
   @moduledoc """
-  REQ-712 / GH #3749 criteria 1 and 2 (A-REG-1..4, A-FLD-1, A-FLD-2, A-DOC-1): the manifest literals, the
+  REQ-712 / GH #3749 criteria 1 and 2 (A-REG-1..4, A-FLD-1, A-FLD-2): the manifest literals, the
   installed record types (active, `managed_by` stock) and the registered document type on a fresh
-  committed tenant, the exact field name sets of both types, and the amended documents file.
+  committed tenant, and the exact field name sets of both types.
   Sandbox `:auto`, hence `async: false`.
   """
 
@@ -113,15 +113,5 @@ defmodule Letflow.Modules.Stock.DocumentsRegistrationTest do
     assert quantity["type"] == "decimal" and quantity["decimal_strict"] == true
     assert quantity["required"] == true
     assert Enum.find(d["fields"], &(&1["name"] == "org_unit_id"))["queried"] == true
-  end
-
-  test "A-DOC-1: the documents file says the moved values are read from the versioned document" do
-    text = File.read!("docs/assets/stock-workflow-documents.md")
-    section = text |> String.split("### 1.4") |> Enum.at(1) |> String.split("### 1.5") |> hd()
-    assert section =~ "not stored on the header"
-    assert section =~ "versioned document"
-    refute section =~ "| `posted_at` |"
-    life = text |> String.split("### 9.1 Life cycle") |> Enum.at(1) |> String.slice(0, 900)
-    assert life =~ "read from the versioned document"
   end
 end

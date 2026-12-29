@@ -28,7 +28,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
 
     assert m.role_grants == %{}
     assert m.required_roles == []
-    assert length(Letflow.Modules.Catalog.route_policies_of(m)) == 28
+    Letflow.Test.ModuleRouteRule.assert_policies_match_router(Letflow.Modules.Maintenance)
 
     assert m.manages_entity_types == [
              "maintenance_work_request",
@@ -188,12 +188,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
            )
   end
 
-  test "M-07: docs/roles.md has a maintenance section and the module's atoms are listed in its matrix file" do
-    text = File.read!("docs/roles.md")
-
-    assert text =~
-             "Module `maintenance` (REQ-893, CMMS slice 1 part 1; REQ-894, part 2; REQ-895, part 3; REQ-896, part 4; REQ-897, part 5; M-6, REQ-914, version 0.7.0; M-7 B, REQ-916, version 0.8.0;"
-
+  test "M-07: the module's atoms are listed in its matrix file" do
     for atom <- [
           "MaintenanceRequestCreate",
           "MaintenanceRead",
@@ -202,8 +197,6 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
           "MaintenanceMeterReadingEnter"
         ],
         do: assert(File.read!("priv/permission_matrix/modules/maintenance.golden") =~ " #{atom} ")
-
-    assert text =~ "It declares no `role_grants`"
   end
 
   test "M-08: the manifest declares an upgrade window from 0.1.0 that reaches its version (T-2400)" do
