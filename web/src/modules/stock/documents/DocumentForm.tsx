@@ -379,6 +379,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
                 hint={hints.orgUnitId ?? (edit ? t('stock.doc.orgUnitFixed') : undefined)}
                 emptyState={form.orgUnitId === '' ? orgUnitEmpty : undefined}
                 trailing={mic.button}
+                placeholder={t('stock.doc.pick')}
                 data-testid="stock-picker-org-unit"
               />
                   {mic.block}
@@ -414,6 +415,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
                 hint={hints.locationId}
                 emptyState={form.locationId === '' ? locationEmpty : undefined}
                 trailing={mic.button}
+                placeholder={t('stock.doc.pick')}
                 data-testid="stock-picker-location"
               />
                   {mic.block}
@@ -434,6 +436,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
                 hint={hints.responsibleId}
                 emptyState={form.responsibleId === '' ? responsibleEmpty : undefined}
                 trailing={mic.button}
+                placeholder={t('stock.doc.pick')}
                 data-testid="stock-picker-responsible"
               />
                   {mic.block}
@@ -457,6 +460,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
                     error={err('counterpartyId')}
                     optional
                     trailing={mic.button}
+                    placeholder={t('stock.doc.pick')}
                     data-testid="stock-picker-counterparty"
                   />
                       {mic.block}

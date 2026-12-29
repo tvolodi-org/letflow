@@ -74,6 +74,15 @@ describe('opening lines', () => {
     expect(texts.some((t) => /Shelf 2/.test(t))).toBe(true)
     expect(texts.some((t) => /Shelf 3/.test(t))).toBe(false)
   })
+  it('W5 a field that carries the microphone inside its box takes the short word of the family', async () => {
+    // The control inside the box reserves room inside the field, so the long word of the shared picker
+    // ("Search by name or code") does not fit there: the kk variant was cut under the microphone (T-5333).
+    renderStock(`${LIST}/new?kind=transfer`, withPost)
+    await waitFor(() => expect(within(screen.getByTestId('side-from')).getByLabelText('Location')).toHaveAttribute('placeholder', 'Choose'))
+    cleanup()
+    renderStock(`${LIST}/new?kind=receipt`, withPost)
+    await waitFor(() => expect(within(screen.getByTestId('document-form')).getByLabelText('Location')).toHaveAttribute('placeholder', 'Choose'))
+  })
   it('W4 the cell of the grid shows the short word of the family: the long word of the shared picker does not fit a cell', async () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
     const row = await addFirstLine()
