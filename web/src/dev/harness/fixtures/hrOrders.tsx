@@ -466,6 +466,8 @@ const APPROVED_WEEKEND = {
   employees: ['c-1', 'c-2'],
   number: 'HR-2026-08-К',
 }
+/** The same order as a draft, to compare with the locked one. */
+const DRAFT_BONUS = { ...APPROVED_BONUS, record_id: 'o-14', state: 'draft', number: '' }
 const lockedScreen = (name: string, order: typeof APPROVED_BONUS | typeof APPROVED_WEEKEND): HarnessScreen => ({
   name,
   routes: [
@@ -491,6 +493,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
   pickerScreen('hr-order-picker-chosen', '', pickerListRoute(PICKER_CARDS), '/orders/new?kind=bonus&employee=c-1'),
   lockedScreen('hr-order-bonus-approved', APPROVED_BONUS),
   lockedScreen('hr-order-weekend-approved', APPROVED_WEEKEND),
+  lockedScreen('hr-order-bonus-draft', DRAFT_BONUS),
   {
     name: 'hr-orders',
     routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],

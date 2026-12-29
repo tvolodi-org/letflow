@@ -736,6 +736,16 @@ export default function HrOrderPage({
               </div>
             )}
 
+            {loaded && !isDraft && (
+              <p className="lf-hint" data-testid="hr-order-fixed">
+                {t(
+                  loaded.state !== 'cancelled' && loaded.kind !== 'cancellation'
+                    ? 'hr.order.fixedCancel'
+                    : 'hr.order.fixed',
+                )}
+              </p>
+            )}
+
             {loaded && !isDraft && loaded.state !== 'cancelled' && loaded.kind !== 'cancellation' && (
               <div className="lf-btn-row">
                 <Button

@@ -149,6 +149,19 @@ const lineControls = () =>
     .map((el) => el.getAttribute('data-testid') as string)
     .filter((id) => LINE_CONTROLS.test(id))
 
+/** The chosen employee of a line (leave and dismissal show theirs as plain text) is the value of a
+ *  locked control, and the label of the field names it. */
+async function expectLockedEmployees() {
+  if (screen.queryByTestId('hr-leave-order-employee') || !document.querySelector('[data-testid^="hr-order-employee-"]'))
+    return
+  const chosen = screen.getAllByTestId(/^hr-order-employee-\d+-chosen$/)
+  for (const el of chosen) {
+    await waitFor(() => expect(el).toHaveTextContent('Invented Employee, 000001'))
+    expect(el.closest('.lf-control')).toHaveAttribute('aria-disabled', 'true')
+    expect((el as HTMLOutputElement).labels?.[0]).toHaveTextContent('Employee')
+  }
+}
+
 beforeEach(() => {
   clientMock.get.mockReset()
   clientMock.post.mockReset()
@@ -164,6 +177,11 @@ describe('T-5393 an order that is not a draft is fixed', () => {
     await openOrder(kind, state)
     expect(formControls().filter((el) => !el.disabled).map(nameOf)).toEqual([])
     expect(lineControls()).toEqual([])
+    await expectLockedEmployees()
+    const hint = screen.getByTestId('hr-order-fixed')
+    expect(hint).toHaveTextContent('The fields of this order cannot be changed.')
+    const canCancel = state !== 'cancelled' && kind !== 'cancellation'
+    expect(/cancel it by another order/.test(hint.textContent ?? '')).toBe(canCancel)
   })
 
   it('a draft bonus order keeps the amounts, "Remove" and "Add employee"', async () => {
@@ -173,6 +191,8 @@ describe('T-5393 an order that is not a draft is fixed', () => {
     expect(screen.getByTestId('hr-order-remove-line-0')).toBeInTheDocument()
     expect(screen.getByTestId('hr-order-remove-line-1')).toBeInTheDocument()
     expect(screen.getByTestId('hr-order-add-line')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-order-employee-0-clear')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-order-fixed')).not.toBeInTheDocument()
   })
 
   it('a draft work on a day off keeps the dates and their controls', async () => {

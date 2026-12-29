@@ -6,7 +6,9 @@
  *  (`hrEmployeesApi.list`, the same permission and tenant scope as the list page), and the officer picks one with
  *  the mouse or the arrow keys and Enter. The line keeps the card id; the screen shows "surname name, personnel
  *  no., position" and NEVER the IIN (the register shows none, design 6): the typed IIN is cleared on the pick and
- *  the result row does not print it. A card id the URL prefill supplies is read once and shown the same way. */
+ *  the result row does not print it. A card id the URL prefill supplies is read once and shown the same way.
+ *  A `disabled` picker shows the chosen name as the value of a locked control bound to the label, with no
+ *  "Replace" (T-5393). The value is an `output`, not an input, so that a long name wraps and is never cut. */
 import { useState, type ReactElement } from 'react'
 import { useIntl } from 'react-intl'
 import { Button } from '@/components/ui/Button'
@@ -90,15 +92,23 @@ export function HrEmployeePicker({
   const refused = found.isError ? hrRefusal(found.error).status ?? (found.error as { status?: number })?.status : undefined
 
   if (value !== '') {
+    const shown = chosen.data ? describe(chosen.data) : chosen.isError ? t('hr.picker.unreadable') : '…'
+    if (disabled) {
+      return (
+        <Field label={label} width="l" disabled>
+          <output name={name} data-testid={`${name}-chosen`}>
+            {shown}
+          </output>
+        </Field>
+      )
+    }
     return (
       <Field label={label} width="l">
         <div className="lf-btn-row" data-testid={`${name}-chosen`}>
-          <span>{chosen.data ? describe(chosen.data) : chosen.isError ? t('hr.picker.unreadable') : '…'}</span>
-          {!disabled && (
-            <Button variant="ghost" size="sm" onClick={clear} data-testid={`${name}-clear`}>
-              {t('hr.picker.replace')}
-            </Button>
-          )}
+          <span>{shown}</span>
+          <Button variant="ghost" size="sm" onClick={clear} data-testid={`${name}-clear`}>
+            {t('hr.picker.replace')}
+          </Button>
         </div>
       </Field>
     )
