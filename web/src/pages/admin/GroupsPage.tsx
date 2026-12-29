@@ -16,7 +16,6 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
-import { FormActions } from '@/components/ui/FormSection'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { classifyError, type RendererState } from '@/utils/classifyError'
@@ -71,6 +70,7 @@ export default function GroupsPage() {
   const tenantKeys = useTenantScopedQueryKeys()
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState({ name: '', display_name: '', description: '' })
+  const [createError, setCreateError] = useState<string | null>(null)
   const [activeGroup, setActiveGroup] = useState<GroupRow | null>(null)
   const [pendingDelete, setPendingDelete] = useState<GroupRow | null>(null)
   const [pendingRemove, setPendingRemove] = useState<{ groupId: string; member: GroupMember } | null>(null)
@@ -130,6 +130,7 @@ export default function GroupsPage() {
       setCreating(false)
       setForm({ name: '', display_name: '', description: '' })
     },
+    onError: (err: unknown) => setCreateError(saveErrorText(err, feedback)),
   })
 
   const removeMember = useMutation({
@@ -176,13 +177,19 @@ export default function GroupsPage() {
   // by one macrotask (deferClickState, see that helper's moduledoc) clears
   // it the same way it did there.
   const openCreateGroup = () => {
-    deferClickState(() => setCreating(true))
+    deferClickState(() => {
+      setCreateError(null)
+      setCreating(true)
+    })
   }
   const cancelCreateGroup = () => {
     deferClickState(() => setCreating(false))
   }
   const submitCreateGroup = () => {
-    deferClickState(() => createGroup.mutate(form))
+    deferClickState(() => {
+      setCreateError(null)
+      createGroup.mutate(form)
+    })
   }
   const openManageMembers = (group: GroupRow) => {
     deferClickState(() => setActiveGroup(group))
@@ -353,7 +360,7 @@ export default function GroupsPage() {
         title={words['admin.groups']}
         actions={
           canManage && (
-            // Rule 28: one filled button. While the create form is open its Save is the filled one.
+            // Rule 28: one filled button. While the create dialog is open its Save is the filled one.
             <Button variant={creating ? 'secondary' : 'primary'} onClick={openCreateGroup}>
               {gm.newGroup}
             </Button>
@@ -365,24 +372,6 @@ export default function GroupsPage() {
         <div data-testid="group-action-error">
           <Banner tone="danger">{actionError}</Banner>
         </div>
-      )}
-
-      {canManage && <CustomRolesCard />}
-      {canManage && <RolePermissionsCard />}
-
-      {creating && (
-        <section className="lf-card lf-card__body lf-form" aria-labelledby="create-group-title">
-          <h3 className="lf-card__title" id="create-group-title">{gm.createGroup}</h3>
-          {(['name', 'display_name', 'description'] as const).map((f) => (
-            <Field key={f} label={fieldLabels[f]} width="l">
-              <input value={form[f]} onChange={(e) => setForm((p) => ({ ...p, [f]: e.target.value }))} />
-            </Field>
-          ))}
-          <FormActions
-            primary={<Button variant="primary" onClick={submitCreateGroup}>{words['action.save']}</Button>}
-            secondary={<Button variant="secondary" onClick={cancelCreateGroup}>{words['action.cancel']}</Button>}
-          />
-        </section>
       )}
 
       <QueryStateBoundary
@@ -497,6 +486,28 @@ export default function GroupsPage() {
       )}
 
       </QueryStateBoundary>
+
+      {canManage && <CustomRolesCard />}
+      {canManage && <RolePermissionsCard />}
+
+      <Dialog
+        open={creating}
+        title={gm.createGroup}
+        confirmText={words['action.save']}
+        cancelText={words['action.cancel']}
+        isLoading={createGroup.isPending}
+        error={createError}
+        onConfirm={submitCreateGroup}
+        onCancel={cancelCreateGroup}
+      >
+        <div className="lf-groups__stack">
+          {(['name', 'display_name', 'description'] as const).map((f) => (
+            <Field key={f} label={fieldLabels[f]}>
+              <input value={form[f]} onChange={(e) => setForm((p) => ({ ...p, [f]: e.target.value }))} />
+            </Field>
+          ))}
+        </div>
+      </Dialog>
 
       <Dialog
         open={pendingDelete != null}

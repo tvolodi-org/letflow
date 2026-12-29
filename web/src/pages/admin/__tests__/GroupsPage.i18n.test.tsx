@@ -16,7 +16,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import React from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
@@ -158,6 +158,12 @@ async function openCreateForm(user: User, button: string, title: string) {
   await screen.findByText(title)
 }
 
+/** Closes the create dialog with its Cancel. */
+async function closeCreateForm(user: User, cancel: string, title: string) {
+  await user.click(within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: cancel }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull())
+}
+
 /** Opens the members dialog of the first group. */
 async function openMembersDialog(user: User, dialogName: string) {
   await user.click(screen.getAllByTestId('manage-members-g-admin')[0])
@@ -208,6 +214,8 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     expect(screen.getAllByRole('button', { name: GLOSSARY['action.cancel'].ru }).length).toBeGreaterThan(0)
     expectNoEnglish()
 
+    await closeCreateForm(user, GLOSSARY['action.cancel'].ru, m.createGroup)
+
     // the members dialog
     await openMembersDialog(user, m.manageMembersLabel)
     expect(screen.getByText(m.currentMembers)).toBeInTheDocument()
@@ -247,6 +255,7 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     expect(screen.getByRole('button', { name: GLOSSARY['action.save'].kk })).toBeInTheDocument()
     expectNoEnglish()
 
+    await closeCreateForm(user, GLOSSARY['action.cancel'].kk, m.createGroup)
     await openMembersDialog(user, m.manageMembersLabel)
     expect(screen.getByText(m.currentMembers)).toBeInTheDocument()
     expect(screen.getByText(m.noMembers)).toBeInTheDocument()
@@ -279,6 +288,7 @@ describe('T-5107 the Groups screen speaks the UI language', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Cancel' }).length).toBeGreaterThan(0)
 
+    await closeCreateForm(user, 'Cancel', 'Create group')
     await openMembersDialog(user, 'Manage group members')
     expect(screen.getAllByText('Manage members').length).toBeGreaterThan(0)
     expect(screen.getByText('Current members')).toBeInTheDocument()

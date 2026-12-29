@@ -16,7 +16,7 @@ vi.mock('@/auth/AuthContext', () => ({
   useAuth: vi.fn(() => ({ session: { token: 'tok', tenant_id: 'tid-1' } })),
 }))
 
-const api = vi.hoisted(() => ({ addMember: vi.fn(), applied: '' }))
+const api = vi.hoisted(() => ({ addMember: vi.fn(), applied: '', saveRefused: false }))
 vi.mock('@/api/identity', () => ({
   groupsApi: { list: vi.fn(), members: vi.fn(), addMember: api.addMember, removeMembers: vi.fn(), create: vi.fn(), delete: vi.fn() },
   usersApi: { list: vi.fn() },
@@ -49,7 +49,10 @@ vi.mock('@tanstack/react-query', () => ({
         return ok(undefined)
     }
   },
-  useMutation: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, isError: false, error: null }),
+  useMutation: (o: { onError?: (e: unknown) => void }) => ({
+    mutate: vi.fn(() => { if (api.saveRefused) o.onError?.({ status: 500 }) }),
+    mutateAsync: vi.fn(), isPending: false, isError: false, error: null,
+  }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 
@@ -67,10 +70,12 @@ vi.mock('@/api/useTenantScopedQueryKeys', () => ({
 }))
 
 import GroupsPage from '../GroupsPage'
+import { groupsMessages } from '../groupsMessages'
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  api.saveRefused = false
 })
 
 async function openMembers() {
@@ -80,6 +85,43 @@ async function openMembers() {
   const dialog = await screen.findByRole('dialog', { name: 'Manage group members' })
   return { u, dialog }
 }
+
+describe('T-5431 a refused create says so in the dialog', () => {
+  it('the dialog stays open with a banner; opening it again shows none', async () => {
+    api.saveRefused = true
+    const u = userEvent.setup()
+    renderWithAccess(React.createElement(GroupsPage))
+    await u.click(screen.getByRole('button', { name: '+ New Group' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Create group' })
+    await u.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByTestId('dialog-error')).toBeInTheDocument()
+    await u.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await u.click(screen.getByRole('button', { name: '+ New Group' }))
+    await screen.findByRole('dialog', { name: 'Create group' })
+    expect(screen.queryByTestId('dialog-error')).toBeNull()
+  })
+})
+
+describe('T-5431 the list of groups stands first', () => {
+  it('the table is above the own roles and the roles-and-permissions cards', () => {
+    renderWithAccess(React.createElement(GroupsPage))
+    const table = screen.getByRole('table')
+    for (const id of ['custom-roles-card', 'role-grant-card']) {
+      expect(table.compareDocumentPosition(screen.getByTestId(id)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+})
+
+describe('T-5431 a member is removed from the group, not deleted', () => {
+  it('ru and kk say "take out of the group"; "delete" stays for the group itself', () => {
+    const { ru, kk, en } = groupsMessages
+    expect([en.removeMember, ru.removeMember, kk.removeMember]).toEqual(['Remove', 'Убрать', 'Топтан шығару'])
+    for (const text of [ru.lastAdminTitle, ru.lastAdminText, ru.removeAnyway]) expect(text).not.toMatch(/[Уу]дал/)
+    for (const text of [kk.lastAdminTitle, kk.lastAdminText, kk.removeAnyway]) expect(text).not.toMatch(/жою|алып таста/i)
+    expect(ru.deleteGroup).toBe('Удалить группу')
+  })
+})
 
 describe('T-5431 one filled button', () => {
   it('"Manage members" is outlined in the row; "New group" is the filled button of the page', () => {
@@ -94,14 +136,16 @@ describe('T-5431 one filled button', () => {
     expect(filled.map((b) => b.textContent)).toEqual(['+ New Group'])
   })
 
-  it('while the create form is open, its Save is filled and "New group" is outlined', async () => {
+  it('"New group" opens the shared dialog, whose Save is its filled button; Cancel closes it', async () => {
     const u = userEvent.setup()
     renderWithAccess(React.createElement(GroupsPage))
     await u.click(screen.getByRole('button', { name: '+ New Group' }))
-    expect(await screen.findByLabelText('Display name')).toBeInTheDocument()
-    const form = screen.getByRole('heading', { name: 'Create group' }).closest('section') as HTMLElement
-    expect(within(form).getByRole('button', { name: 'Save' })).toHaveClass('lf-btn--primary')
-    expect(screen.getByRole('button', { name: '+ New Group' })).toHaveClass('lf-btn--secondary')
+    const dialog = await screen.findByRole('dialog', { name: 'Create group' })
+    expect(within(dialog).getByLabelText('Name')).toHaveFocus()
+    expect(within(dialog).getByLabelText('Display name')).toBeInTheDocument()
+    expect(Array.from(dialog.querySelectorAll('.lf-btn--primary')).map((b) => b.textContent)).toEqual(['Save'])
+    await u.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('the members dialog has one filled button: "Add selected"', async () => {
