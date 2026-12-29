@@ -45,7 +45,8 @@ const parts = (text: string): string[] =>
 const names = (optionText: string, term: string): boolean => {
   const option = fold(optionText)
   const wanted = fold(term)
-  if (wanted === '') return false
+  // No term: the first record of the list (what the helper of the native list did).
+  if (wanted === '') return true
   if (option.includes(wanted)) return true
   const optionParts = parts(optionText)
   const termParts = parts(term)
@@ -64,7 +65,7 @@ const names = (optionText: string, term: string): boolean => {
  * is clicked. The option is found by the test id of the picker (`<picker>-option-<id>`), which the
  * field carries (`<picker>-input`).
  */
-export async function chooseInPicker(control: Locator, term: string, timeout = 20_000): Promise<void> {
+export async function chooseInPicker(control: Locator, term = '', timeout = 20_000): Promise<void> {
   const page = control.page()
   const testId = await control.getAttribute('data-testid')
   const picker = (testId ?? 'ref-picker').replace(/-input$/, '')
