@@ -41,6 +41,11 @@ const items = (list: unknown[]) => ok({ items: list, next_cursor: null, count: l
 
 function routes(modules: string[], tasks: unknown[], records: boolean): FixtureRoute[] {
   return [
+    { match: (p) => p === '/health', reply: () => ok({ status: 'ok' }) },
+    { match: (p) => p === '/api/v1/me/menu', reply: () => ok({ modules: [], groups: [], items: [] }) },
+    { match: (p) => p === '/api/v1/me/preferences', reply: () => ok({ preferences: {}, effective: {}, tenant_defaults: {} }) },
+    { match: (p) => p === '/api/v1/definitions/startable', reply: () => ok({ items: [] }) },
+    { match: (p) => p === '/api/v1/me/notifications', reply: () => ok({ items: [], unread_count: 0 }) },
     { match: (p) => p === '/api/v1/me/modules', reply: () => ok({ installed_modules: modules.map((module_id) => ({ module_id, version: '1' })) }) },
     { match: (p) => p === '/api/v1/tasks/inbox', reply: (state) => items(state === 'empty' ? [] : tasks) },
     {
