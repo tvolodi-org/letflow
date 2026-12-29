@@ -597,6 +597,15 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert conn.status == 422
     assert body_of(conn)["error"] == "order_not_draft" or conn.resp_body =~ "order_not_draft"
     assert hr_call(a, :patch, "/orders/#{id}", o, %{"basis" => "x"}).status == 422
+
+    # T-5393: a changed line of an approved order is refused too, and the line stays as approved.
+    lines = %{"body" => %{"lines" => [%{"employee_id" => c1, "amount" => "1.00"}]}}
+    refused = hr_call(a, :patch, "/orders/#{id}", o, lines)
+    assert refused.status == 422
+    assert refused.resp_body =~ "order_not_draft"
+
+    assert [%{"amount" => "150000.50"}] =
+             body_of(hr_call(a, :get, "/orders/#{id}", o))["body"]["lines"]
   end
 
   test "B3-4: the year rule refuses and no number is used", ctx do

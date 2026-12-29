@@ -441,12 +441,56 @@ const pickerScreen = (name: string, text: string, list: FixtureRoute, path = '/o
   render: () => page(text === '' ? <HrOrdersPage newOrder /> : <TypeInPicker text={text}><HrOrdersPage newOrder /></TypeInPicker>),
 })
 
+/** T-5393 (BP-HR-21): approved orders are fixed text. A bonus order with two employees (no active
+ *  amount, no "Remove", no "Add employee") and a work on a day off (no date is added or removed). */
+const APPROVED_BONUS = {
+  ...ORDER,
+  record_id: 'o-12',
+  state: 'approved',
+  body: {
+    reason: 'Quarterly bonus',
+    lines: [
+      { employee_id: 'c-1', amount: '1500.50' },
+      { employee_id: 'c-2', amount: '2500.00' },
+    ],
+  },
+  employees: ['c-1', 'c-2'],
+  number: 'HR-2026-07-К',
+}
+const APPROVED_WEEKEND = {
+  ...ORDER,
+  record_id: 'o-13',
+  kind: 'weekend_work',
+  state: 'approved',
+  body: { dates: [{ date: '2026-12-06', hours: '4' }], consent: true, pay_note: 'Double pay' },
+  employees: ['c-1', 'c-2'],
+  number: 'HR-2026-08-К',
+}
+const lockedScreen = (name: string, order: typeof APPROVED_BONUS | typeof APPROVED_WEEKEND): HarnessScreen => ({
+  name,
+  routes: [
+    {
+      match: (path, method) => path === `/api/v1/modules/hr/orders/${order.record_id}` && method === 'GET',
+      reply: () => ({ status: 200, body: order }),
+    },
+    listRoute([order]),
+    orderRoute,
+    kindsRoute,
+    settingsRoute,
+    pickerCardRoute,
+    orgRoute,
+  ],
+  render: () => page(<HrOrdersPage orderId={order.record_id} />),
+})
+
 export const hrOrdersScreens: HarnessScreen[] = [
   pickerScreen('hr-order-picker-empty', '', pickerListRoute([])),
   pickerScreen('hr-order-picker-results', '000001', pickerListRoute(PICKER_CARDS)),
   pickerScreen('hr-order-picker-nomatch', 'Nobody', pickerListRoute([])),
   pickerScreen('hr-order-picker-refused', '000001', pickerListRoute([], 403)),
   pickerScreen('hr-order-picker-chosen', '', pickerListRoute(PICKER_CARDS), '/orders/new?kind=bonus&employee=c-1'),
+  lockedScreen('hr-order-bonus-approved', APPROVED_BONUS),
+  lockedScreen('hr-order-weekend-approved', APPROVED_WEEKEND),
   {
     name: 'hr-orders',
     routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],

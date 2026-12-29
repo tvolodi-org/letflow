@@ -6,7 +6,8 @@
  *  A draft can be changed and deleted; "Execute and approve" gives it the number of its series and
  *  moves it to `approved`; an approved, printed or closed order is cancelled by another order (the
  *  officer writes the reason and the basis of the cancellation, the server creates the cancelling
- *  draft). The order of a kind `cancellation` keeps the employees of the order it cancels: they are
+ *  draft). An order that is not a draft is fixed text (T-5393): every field of its form is closed and
+ *  the controls that add or remove a line or a date are not shown. The order of a kind `cancellation` keeps the employees of the order it cancels: they are
  *  shown, never changed.
  *
  *  "Print" (format and language) gives the filled form of an approved or printed order; the server moves
@@ -511,13 +512,14 @@ export default function HrOrderPage({
             <DateField
               label={t('hr.order.field.date')}
               value={orderDate}
+              disabled={!isDraft}
               onChange={(value: string) => {
                 dateTouched.current = true
                 setOrderDate(value)
                 setDirty(true)
               }}
             />
-            <Field label={t('hr.order.field.title')} width="m">
+            <Field label={t('hr.order.field.title')} width="m" disabled={!isDraft}>
               <input
                 id="hr-order-title"
                 value={title}
@@ -527,7 +529,7 @@ export default function HrOrderPage({
                 }}
               />
             </Field>
-            <Field label={t('hr.order.field.place')} width="m">
+            <Field label={t('hr.order.field.place')} width="m" disabled={!isDraft}>
               <input
                 id="hr-order-place"
                 value={place}
@@ -537,7 +539,7 @@ export default function HrOrderPage({
                 }}
               />
             </Field>
-            <Field label={t('hr.order.field.legalBasis')} width="m">
+            <Field label={t('hr.order.field.legalBasis')} width="m" disabled={!isDraft}>
               <input
                 id="hr-order-legal-basis"
                 value={legalBasis}
@@ -551,6 +553,7 @@ export default function HrOrderPage({
               label={t(isOvertime ? 'hr.order.field.consentBasis' : 'hr.order.field.basis')}
               error={basisError ?? undefined}
               width="m"
+              disabled={!isDraft}
             >
               <input
                 id="hr-order-basis"
@@ -562,7 +565,7 @@ export default function HrOrderPage({
               />
             </Field>
             {!isTimeKind && !fixedEmployee && !isTransfer && (
-              <Field label={t('hr.order.field.reason')} width="m">
+              <Field label={t('hr.order.field.reason')} width="m" disabled={!isDraft}>
                 <input
                   id="hr-order-reason"
                   value={reason}
@@ -579,6 +582,7 @@ export default function HrOrderPage({
                 showMissingDates={showMissingDates}
                 kind={orderKind}
                 body={timeBody}
+                disabled={!isDraft}
                 onChange={(next) => {
                   setTimeBody(next)
                   setDirty(true)
@@ -671,7 +675,7 @@ export default function HrOrderPage({
                       }}
                     />
                     {!isTimeKind && !fixedEmployee && !isTransfer && (
-                      <Field label={t('hr.order.field.amount')} width="s">
+                      <Field label={t('hr.order.field.amount')} width="s" disabled={!isDraft}>
                         <input
                           name={`hr-order-amount-${index}`}
                           value={line.amount}
@@ -682,7 +686,7 @@ export default function HrOrderPage({
                         />
                       </Field>
                     )}
-                    {!oneEmployee && (
+                    {isDraft && !oneEmployee && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -699,7 +703,7 @@ export default function HrOrderPage({
                   </FormRow>
                   ),
                 )}
-                {!oneEmployee && (
+                {isDraft && !oneEmployee && (
                   <div className="lf-btn-row">
                     <Button
                       variant="secondary"
