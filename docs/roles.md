@@ -22,7 +22,7 @@ scenario file. A tenant-side actor holds TENANT_ADMIN or a tenant role, never PL
 ## PROCESS_DESIGNER
 - Scope: tenant.
 - Who holds it: people who model processes and entities for their organisation.
-- Does: create and change definitions and entity definitions, start instances, create custom role bindings (`POST /roles`). Re-posting an existing role name with a different group is refused; moving a role to another group is the TENANT_ADMIN's rebind action (PR #2537).
+- Does: create and change definitions and entity definitions, start instances, create process-routing role bindings (`POST /roles` with `kind: "process_routing_role"` and a name that is not built-in; a `platform_role` binding, built-in or custom, grants permissions and needs `UsersGroupsRolesManage`). Re-posting an existing role name with a different group is refused; moving a role to another group is the TENANT_ADMIN's rebind action (PR #2537).
 - Must not: cancel instances, complete tasks, manage users or tokens, read the audit log.
 
 ## PROCESS_OPERATOR
@@ -201,6 +201,7 @@ named permission bundles (owner decision 15 Dec 2026, standard RBAC; amendment o
   such as the module-restricted ones like `HrAccess`). Anything else is refused with 422 naming it.
 - **How it is assigned.** By group binding: a group is bound to the custom role's name with the
   ordinary `POST /roles` and `POST /roles/:id/rebind`, and every member of the group holds the bundle.
+  Both need `UsersGroupsRolesManage`: a PROCESS_DESIGNER cannot bind a custom role.
   A custom role cannot be deleted while a group is bound, unless the delete asks to unbind (the audit
   line says so).
 - **Where the administrator does it.** On Users and groups: the card "Custom roles" (create with permission

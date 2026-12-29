@@ -22,6 +22,7 @@ defmodule Letflow.Routers.IdentityRolesGuardTest do
 
   use Letflow.DataCase, async: false
 
+  alias Letflow.Api.TenantCustomRoles
   alias Letflow.Identity.Group
   alias Letflow.Identity.RoleRegistry
   alias Letflow.Identity.TenantRole
@@ -135,6 +136,60 @@ defmodule Letflow.Routers.IdentityRolesGuardTest do
 
         assert conn.status == 200, "#{inspect(name)}: #{conn.status} #{conn.resp_body}"
         assert {name, :process_routing_role, group.id} in role_rows(fixture)
+      end
+    end
+  end
+
+  describe "T-5443: a custom role is bound (kind platform_role) only with :UsersGroupsRolesManage" do
+    defp custom_role!(fixture, name) do
+      {:ok, _} =
+        TenantCustomRoles.create(fixture.schema_name, name, ["HrAccess", "AssetsPost"], %{
+          user_id: Ecto.UUID.generate()
+        })
+
+      :ok
+    end
+
+    test "PROCESS_DESIGNER binding an unbound custom role to their own group: 403, no binding, no grants",
+         ctx do
+      for fixture <- [ctx.a, ctx.p] do
+        custom_role!(fixture, "HR_CLERK")
+        own_group = group!(fixture)
+        before = role_rows(fixture)
+
+        conn =
+          post_role(fixture, ["PROCESS_DESIGNER"], body("HR_CLERK", "platform_role", own_group))
+
+        assert conn.status == 403, conn.resp_body
+        assert Jason.decode!(conn.resp_body)["detail"] =~ "insufficient permissions"
+        refute conn.resp_body =~ "HR_CLERK"
+        assert role_rows(fixture) == before
+      end
+    end
+
+    test "PROCESS_DESIGNER posting an unknown name as platform_role: 403, the same answer as for a custom role (no oracle)",
+         ctx do
+      custom_role!(ctx.a, "HR_CLERK")
+      group = group!(ctx.a)
+
+      known = post_role(ctx.a, ["PROCESS_DESIGNER"], body("HR_CLERK", "platform_role", group))
+      unknown = post_role(ctx.a, ["PROCESS_DESIGNER"], body("NO_SUCH", "platform_role", group))
+
+      assert unknown.status == 403
+
+      assert Jason.decode!(unknown.resp_body)["detail"] ==
+               Jason.decode!(known.resp_body)["detail"]
+    end
+
+    test "CONTROL: TENANT_ADMIN binds the custom role (200, platform_role row)", ctx do
+      for fixture <- [ctx.a, ctx.p] do
+        custom_role!(fixture, "HR_CLERK")
+        group = group!(fixture)
+
+        conn = post_role(fixture, ["TENANT_ADMIN"], body("HR_CLERK", "platform_role", group))
+
+        assert conn.status == 200, conn.resp_body
+        assert {"HR_CLERK", :platform_role, group.id} in role_rows(fixture)
       end
     end
   end

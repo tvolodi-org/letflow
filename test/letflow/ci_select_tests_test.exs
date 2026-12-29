@@ -927,6 +927,51 @@ defmodule Letflow.CiSelectTestsTest do
     end
   end
 
+  describe "unit tier on a pull request (T-5420)" do
+    @unit_tag ~r/^\s*@(?:module|describe)?tag :unit\b/m
+
+    test "every no-database test file is planned exactly once, and nothing selected is dropped" do
+      {tracked, 0} = System.cmd("git", ["ls-files", "test"], cd: @root)
+
+      unit =
+        for path <- String.split(tracked, "\n", trim: true),
+            String.ends_with?(path, "_test.exs"),
+            File.read!(Path.join(@root, path)) =~ @unit_tag,
+            do: path
+
+      {_, without} = select([@leaf], ["--event", "pull_request"])
+      {kv, plan} = select([@leaf], ["--event", "pull_request", "--unit-tier"])
+
+      files = Enum.map(plan, &plan_path/1)
+      assert files == Enum.uniq(files)
+      assert unit -- files == []
+      assert Enum.sort(files) == Enum.sort(Enum.uniq(unit ++ Enum.map(without, &plan_path/1)))
+
+      parts = plan |> Enum.map(&(&1 |> String.split(" ") |> hd() |> String.to_integer()))
+      assert parts |> Enum.uniq() |> Enum.sort() == Enum.to_list(1..32)
+      assert kv["skip_shards"] == ""
+
+      assert kv["unit_tier_count"] == Integer.to_string(length(unit))
+      per_shard = kv["unit_tier_per_shard"] |> String.split() |> Enum.map(&String.to_integer/1)
+      assert length(per_shard) == 8
+      assert Enum.sum(per_shard) == length(unit)
+      assert Enum.min(per_shard) > 0
+    end
+
+    test "ci.yml asks for it on a pull request only, and adds no job" do
+      yml = File.read!(@ci_yml)
+      assert yml =~ ~s{[ "$EVENT_NAME" = pull_request ] && args+=(--unit-tier)}
+      assert yml =~ "unit tier: shard ${{ matrix.shard }}/${{ strategy.job-total }} runs"
+      assert length(Regex.scan(~r/--unit-tier/, yml)) == 1
+    end
+
+    test "a nested test_parallel.sh run does not inherit the plan of the shard" do
+      script = File.read!(Path.join(@root, "scripts/test_parallel.sh"))
+      assert script =~ ~s(plan_path="${TEST_PARALLEL_PLAN:-}"\n)
+      assert script =~ ~r/^unset TEST_PARALLEL_PLAN$/m
+    end
+  end
+
   test "test_parallel.sh knows the plan hook and parses" do
     path = Path.join(@root, "scripts/test_parallel.sh")
     assert {_, 0} = System.cmd("bash", ["-n", path], env: Letflow.Test.TestParallelEnv.cmd_env())

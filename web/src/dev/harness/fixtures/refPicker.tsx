@@ -79,6 +79,7 @@ function Picker(props: {
   error?: string
   hint?: string
   allowUnmatched?: boolean
+  required?: boolean
 }): React.ReactElement {
   const [value, setValue] = useState<string | null>(props.value ?? null)
   return (
@@ -102,10 +103,24 @@ function Picker(props: {
         error={props.error}
         hint={props.hint}
         allowUnmatched={props.allowUnmatched}
+        required={props.required}
       />
     </div>
   )
 }
+
+/** A tree of places: the parents are the second line of a row. */
+const TREE: RefPickerOption[] = [
+  { value: 'w', name: 'Central warehouse', code: 'WH-1' },
+  { value: 'z', name: 'Zone B', code: 'WH-1-B', parents: 'Central warehouse' },
+  { value: 'r', name: 'Rack 4 of the zone for spare parts and consumables', code: 'WH-1-B-04', parents: 'Central warehouse / Zone B' },
+]
+
+/** The current value is not in the list the server answers: the loader carries its option apart. */
+const withCurrent: RefPickerLoader = async () => ({
+  options: PLACES,
+  current: { value: 'old', name: 'Closed warehouse', code: 'RACK-00' },
+})
 
 /** The pickers of a page stand in a grid: one column on a phone, several on a wide screen. */
 const grid = {
@@ -162,6 +177,67 @@ export const refPickerScreens: HarnessScreen[] = [
             <Picker label="Place, the list did not load" loader={fails} />
             <Picker label="Place, the server is busy" loader={busy} />
             <Picker label="Place, the list open" value="loc-2" initialOpen />
+          </div>
+        </main>
+      </div>
+    ),
+  },
+  {
+    // T-5417: closed and empty, a required field with its error, a value that is no longer in the list.
+    name: 'ref-picker-closed',
+    routes: refPickerRoutes,
+    render: () => (
+      <div className="lf-main">
+        <main className="lf-content">
+          <div className="lf-form" style={grid}>
+            <Picker label="Place, empty" />
+            <Picker label="Place, with a value" value="loc-2" />
+            <Picker label="Place, required" required error="The place is required" />
+            <Picker label="Place, required with a value" required value="loc-1" />
+            <Picker label="Place, no longer in the list" value="old" loader={withCurrent} />
+            <Picker label="Place, a long value that is cut" value="loc-3" />
+          </div>
+        </main>
+      </div>
+    ),
+  },
+  {
+    // T-5417: a typed text with matches, the parents as the second line.
+    name: 'ref-picker-tree',
+    routes: refPickerRoutes,
+    render: () => (
+      <div className="lf-main">
+        <main className="lf-content">
+          <div className="lf-form" style={grid}>
+            <Picker label="Place in the tree" options={TREE} initialTerm="zone" initialOpen />
+          </div>
+        </main>
+      </div>
+    ),
+  },
+  {
+    // T-5417: only the empty choice is left: the line "nothing found" shows above the open list.
+    name: 'ref-picker-nothing',
+    routes: refPickerRoutes,
+    render: () => (
+      <div className="lf-main">
+        <main className="lf-content">
+          <div className="lf-form" style={grid}>
+            <Picker label="Place of the filter" value="" options={[{ value: '', name: 'All' }, ...PLACES]} initialTerm="nothing matches this" initialOpen />
+          </div>
+        </main>
+      </div>
+    ),
+  },
+  {
+    // T-5417: an empty list without words of the screen.
+    name: 'ref-picker-nothing-to-choose',
+    routes: refPickerRoutes,
+    render: () => (
+      <div className="lf-main">
+        <main className="lf-content">
+          <div className="lf-form" style={grid}>
+            <Picker label="Place, nothing to choose" options={[]} initialOpen />
           </div>
         </main>
       </div>
