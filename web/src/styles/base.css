@@ -862,5 +862,5 @@ samp {
 .lf-picker-row > .lf-field { flex: 1 1 auto; min-width: 0; }
 
 /* T-5393: the value of a locked control that must wrap (a chosen employee of an HR order). */
-.lf-control > output { flex: 1; min-width: 0; align-self: center; padding: 8px var(--space-3); font: var(--type-control); color: var(--ink); overflow-wrap: anywhere; }
+.lf-control > output { flex: 1; min-width: 0; align-self: center; padding: var(--space-2) var(--space-3); font: var(--type-control); color: var(--ink); overflow-wrap: anywhere; }
 .lf-chosen-name { align-self: center; min-width: 0; padding-left: var(--space-3); overflow-wrap: anywhere; }

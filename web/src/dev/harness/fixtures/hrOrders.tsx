@@ -488,6 +488,48 @@ const APPROVED_CANCELLATION = {
   number: 'HR-2026-10-К',
 }
 const EXECUTED_BONUS = { ...APPROVED_BONUS, record_id: 'o-17', state: 'executed', number: '' }
+/** The approved orders of the other kinds with fields of their own: overtime, business trip,
+ *  transfer and leave. */
+const APPROVED_OVERTIME = {
+  ...ORDER,
+  record_id: 'o-18',
+  kind: 'overtime',
+  body: { date: '2026-12-07', hours: '2.00', pay_multiplier: '1.5' },
+  employees: ['c-1', 'c-2'],
+  number: 'HR-2026-11-К',
+}
+const APPROVED_TRIP = {
+  ...ORDER,
+  record_id: 'o-19',
+  kind: 'business_trip',
+  series: 'p',
+  body: {
+    destination: 'Astana',
+    purpose: 'Supplier meeting',
+    from: '2026-12-08',
+    to: '2026-12-10',
+    daily_rate: '15000',
+    expense_lines: 'Train, hotel',
+  },
+  employees: ['c-1', 'c-2'],
+  number: 'HR-2026-12-П',
+}
+const APPROVED_TRANSFER = { ...TRANSFER_APPROVED, record_id: 'o-20' }
+const APPROVED_LEAVE = {
+  ...ORDER,
+  record_id: 'o-21',
+  kind: 'leave',
+  body: {
+    leave_type: 'annual_leave',
+    date_from: '2026-12-14',
+    date_to: '2026-12-25',
+    pay_month: '2026-12',
+    counted_days: 11,
+    excluded_holidays: 1,
+  },
+  employees: ['c-1'],
+  number: 'HR-2026-13-К',
+}
 const lockedScreen = (name: string, order: { record_id: string }): HarnessScreen => ({
   name,
   routes: [
@@ -517,6 +559,10 @@ export const hrOrdersScreens: HarnessScreen[] = [
   lockedScreen('hr-order-hiring-approved', APPROVED_HIRING),
   lockedScreen('hr-order-cancellation-approved', APPROVED_CANCELLATION),
   lockedScreen('hr-order-bonus-executed', EXECUTED_BONUS),
+  lockedScreen('hr-order-overtime-approved', APPROVED_OVERTIME),
+  lockedScreen('hr-order-trip-approved', APPROVED_TRIP),
+  lockedScreen('hr-order-transfer-approved', APPROVED_TRANSFER),
+  lockedScreen('hr-order-leave-approved', APPROVED_LEAVE),
   {
     name: 'hr-orders',
     routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
