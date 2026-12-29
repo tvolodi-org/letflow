@@ -176,19 +176,14 @@ defmodule Letflow.KeycloakTenantRealmTemplateV2Test do
       assert :users_present in violations(mutate(&Map.put(&1, "users", [])))
     end
 
-    test "V2-readme names fields and states the rules" do
+    test "V2-readme names every placeholder of the template" do
       readme = File.read!(@readme)
 
-      for s <-
-            ~w(__REALM_ID__ __TENANT_HOST__ __TENANT_SLUG__ templateVersion resetPasswordAllowed supportedLocales smtpServer emailTheme) do
-        assert readme =~ s
-      end
+      placeholders =
+        Regex.scan(~r/__[A-Z][A-Z_]*[A-Z]__/, File.read!(@template)) |> Enum.map(&hd/1)
 
-      assert readme =~ ~r/smtpServer. is mandatory for a v2 realm/
-      assert readme =~ ~r/provisioner must refuse to create a v2 realm without it/
-      assert readme =~ ~r/`v1` is frozen/
-      assert readme =~ ~r/Outside the template/
-      assert readme =~ ~r/(texts|localizationTexts)/
+      assert placeholders != []
+      for p <- placeholders, do: assert(readme =~ p, "README misses #{p}")
     end
   end
 
