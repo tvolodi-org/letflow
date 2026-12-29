@@ -94,6 +94,13 @@ const ORDERS: Record<string, Record<string, unknown>> = {
     employees: ['c-1'],
     body: { type: 'agreement', last_working_day: '2026-12-31', compensation_days: '3' },
   },
+  hiring: {
+    ...COMMON,
+    kind: 'hiring',
+    series: 'ls',
+    employees: ['c-1'],
+    body: { contract_id: 'k-1' },
+  },
   cancellation: {
     ...COMMON,
     kind: 'cancellation',
@@ -180,8 +187,24 @@ describe('T-5393 an order that is not a draft is fixed', () => {
     await expectLockedEmployees()
     const hint = screen.getByTestId('hr-order-fixed')
     expect(hint).toHaveTextContent('The fields of this order cannot be changed.')
-    const canCancel = state !== 'cancelled' && kind !== 'cancellation'
+    const canCancel = ['approved', 'printed', 'closed'].includes(state) && kind !== 'cancellation'
     expect(/cancel it by another order/.test(hint.textContent ?? '')).toBe(canCancel)
+    expect(screen.queryByTestId('hr-order-cancel') !== null).toBe(canCancel)
+  })
+
+  it.each(['hiring', 'cancellation'])('%s: a fixed order names its employees, with no search and no amount', async (kind) => {
+    await openOrder(kind, 'approved')
+    const chosen = screen.getAllByTestId(/^hr-order-employee-\d+-chosen$/)
+    expect(chosen).toHaveLength((ORDERS[kind].employees as string[]).length)
+    await waitFor(() => expect(chosen[0]).toHaveTextContent('Invented Employee, 000001'))
+    expect(screen.queryByTestId(/^hr-order-employee-\d+-search$/)).not.toBeInTheDocument()
+    expect(document.querySelector('[name^="hr-order-amount-"]')).toBeNull()
+  })
+
+  it('a draft hiring order keeps its employee search and amount field', async () => {
+    await openOrder('hiring', 'draft')
+    expect(screen.getByTestId('hr-order-employee-0-search')).toBeInTheDocument()
+    expect(document.querySelector('[name="hr-order-amount-0"]')).toBeEnabled()
   })
 
   it('a draft bonus order keeps the amounts, "Remove" and "Add employee"', async () => {

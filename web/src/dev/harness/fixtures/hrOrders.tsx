@@ -468,7 +468,27 @@ const APPROVED_WEEKEND = {
 }
 /** The same order as a draft, to compare with the locked one. */
 const DRAFT_BONUS = { ...APPROVED_BONUS, record_id: 'o-14', state: 'draft', number: '' }
-const lockedScreen = (name: string, order: typeof APPROVED_BONUS | typeof APPROVED_WEEKEND): HarnessScreen => ({
+/** A hiring order (no amount) and a cancelling order (the employees of the order it cancels), and an
+ *  order that waits for its approval, which cannot be cancelled. */
+const APPROVED_HIRING = {
+  ...ORDER,
+  record_id: 'o-15',
+  kind: 'hiring',
+  series: 'ls',
+  body: { contract_id: 'k-1' },
+  employees: ['c-1'],
+  number: 'HR-2026-09-ЛС',
+}
+const APPROVED_CANCELLATION = {
+  ...ORDER,
+  record_id: 'o-16',
+  kind: 'cancellation',
+  body: { reason: 'Entered by mistake' },
+  employees: ['c-1', 'c-2'],
+  number: 'HR-2026-10-К',
+}
+const EXECUTED_BONUS = { ...APPROVED_BONUS, record_id: 'o-17', state: 'executed', number: '' }
+const lockedScreen = (name: string, order: { record_id: string }): HarnessScreen => ({
   name,
   routes: [
     {
@@ -494,6 +514,9 @@ export const hrOrdersScreens: HarnessScreen[] = [
   lockedScreen('hr-order-bonus-approved', APPROVED_BONUS),
   lockedScreen('hr-order-weekend-approved', APPROVED_WEEKEND),
   lockedScreen('hr-order-bonus-draft', DRAFT_BONUS),
+  lockedScreen('hr-order-hiring-approved', APPROVED_HIRING),
+  lockedScreen('hr-order-cancellation-approved', APPROVED_CANCELLATION),
+  lockedScreen('hr-order-bonus-executed', EXECUTED_BONUS),
   {
     name: 'hr-orders',
     routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
