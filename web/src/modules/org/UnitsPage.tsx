@@ -39,9 +39,12 @@ import {
   isActive,
   moveTargets,
   reasonOf,
+  recordOption,
   textOf,
+  unitOptions,
   unitPath,
   unitTreeNodes,
+  withCurrent,
 } from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
@@ -60,8 +63,6 @@ function run(cmd: Cmd, key: string) {
 }
 
 type Panel = { kind: 'new'; parent: string } | { kind: 'record'; id: string } | null
-
-const option = (r: EntityRecord) => ({ value: r.record_id, label: textOf(r, 'name') || textOf(r, 'code') })
 
 function UnitsInner() {
   const intl = useIntl()
@@ -209,8 +210,8 @@ function UnitsInner() {
           parentSite={parentField('site_id')}
           readOnly={!canWrite || (selected !== undefined && !activeSelected)}
           units={unitRows}
-          companies={companyRows.filter(isActive).map(option)}
-          sites={siteRows.filter(isActive).map(option)}
+          companies={companyRows}
+          sites={siteRows}
           writeError={moving === null ? write.error : null}
           saving={write.isPending}
           onSubmit={(f) => void save(f)}
@@ -280,8 +281,9 @@ function UnitsInner() {
             name="move_to"
             label={t('org.units.moveTarget')}
             value={moveTo}
-            options={moveTargets(unitRows, moving.record_id).map(option)}
-            placeholder={t('org.units.moveRoot')}
+            options={unitOptions(withCurrent(moveTargets(unitRows, moving.record_id), unitRows, moveTo), unitRows)}
+            emptyChoice={t('org.units.moveRoot')}
+            display="codeName"
             invalid={fieldMarked(write.error, 'parent_id')}
             onChange={setMoveTo}
           />
@@ -310,8 +312,9 @@ function UnitForm(props: {
   parentSite: string
   readOnly: boolean
   units: EntityRecord[]
-  companies: { value: string; label: string }[]
-  sites: { value: string; label: string }[]
+  /** All loaded companies and sites; the pickers offer the live ones and the one the form holds. */
+  companies: EntityRecord[]
+  sites: EntityRecord[]
   writeError: unknown
   saving: boolean
   onSubmit: (form: { code: string; name: string; legal_entity_id: string; site_id: string; parent: string }) => void
@@ -361,8 +364,10 @@ function UnitForm(props: {
   // T-4554: a create needs a legal company and a site; the server answers an unknown or empty one as a plain 404
   const missingCompany = isNew && !props.readOnly && form.legal_entity_id === ''
   const missingSite = isNew && !props.readOnly && form.site_id === ''
-  const noCompanies = missingCompany && props.companies.length === 0
-  const noSites = missingSite && props.sites.length === 0
+  const liveCompanies = props.companies.filter(isActive)
+  const liveSites = props.sites.filter(isActive)
+  const noCompanies = missingCompany && liveCompanies.length === 0
+  const noSites = missingSite && liveSites.length === 0
   const createNotFound = isNew && reasonOf(props.writeError).status === 404
   const dirty = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => form[k] !== initial[k])
   return (
@@ -433,8 +438,9 @@ function UnitForm(props: {
             name="parent"
             label={t('org.units.parent')}
             value={form.parent}
-            options={(isNew ? props.units.filter(isActive) : props.units).map(option)}
-            placeholder={t('org.units.noParent')}
+            options={unitOptions(isNew ? props.units.filter(isActive) : props.units, props.units)}
+            emptyChoice={t('org.units.noParent')}
+            display="codeName"
             disabled={!isNew || props.readOnly}
             hint={isNew ? undefined : t('org.units.parentHint')}
             width="m"
@@ -446,8 +452,7 @@ function UnitForm(props: {
             name="legal_entity_id"
             label={t('org.units.company')}
             value={form.legal_entity_id}
-            options={props.companies}
-            placeholder={t('org.units.choose')}
+            options={withCurrent(liveCompanies, props.companies, form.legal_entity_id).map(recordOption)}
             disabled={props.readOnly}
             width="m"
             rule={rule}
@@ -460,8 +465,7 @@ function UnitForm(props: {
             name="site_id"
             label={t('org.units.site')}
             value={form.site_id}
-            options={props.sites}
-            placeholder={t('org.units.choose')}
+            options={withCurrent(liveSites, props.sites, form.site_id).map(recordOption)}
             disabled={props.readOnly}
             width="m"
             rule={rule}
