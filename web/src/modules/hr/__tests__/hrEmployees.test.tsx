@@ -38,6 +38,8 @@ const hostMock = vi.hoisted(() => ({ wide: false }))
 vi.mock('@/components/ui/layout/isWideHost', () => ({ isWideHost: () => hostMock.wide }))
 
 const EMPLOYEES_PATH = '/api/v1/modules/hr/employees'
+/** T-5464: the answer of the server that says which languages of a form come out of ONE file. */
+const PRINT_LANGUAGES_PATH = `${EMPLOYEES_PATH}/print-languages`
 
 /** An invented card of the company (D-261: no real person). */
 const CARD: HrCard = {
@@ -98,6 +100,10 @@ function fakeServer(
     nextCursor?: string | null
     /** The list answers the search by the surname with an exact match (the server does). */
     exactSurname?: boolean
+    /** T-5464: the languages of a form that come out of ONE file (the labour contract is one
+     *  Word file with a Kazakh and a Russian column). Empty by default: every form prints a file
+     *  per language and the dialog asks the language, as it did before. */
+    printLanguages?: Record<string, string[]>
   } = {},
 ) {
   const cards = options.cards ?? [CARD]
@@ -121,6 +127,8 @@ function fakeServer(
     if (p.startsWith(`${EMPLOYEES_PATH}/card-1/history`)) {
       return { items: options.history ?? [], truncated: false }
     }
+    // T-5464: the languages of a form that come out of ONE file.
+    if (p === PRINT_LANGUAGES_PATH) return { forms: options.printLanguages ?? {} }
     if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) return options.card ?? CARD
     if (p.startsWith(`${EMPLOYEES_PATH}/card-2`)) return CARD2
     // The list is a page: the query carries the page size and the cursor of the next page.
@@ -930,6 +938,38 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
       'Dismissal application',
       'Notice of a negative probation result',
     ])
+  })
+
+  // T-5464 (the follow-up of T-5358): the language is asked only when it changes the paper. The
+  // labour contract is ONE Word file with a Kazakh and a Russian column: whatever language the
+  // caller asks for, the same paper comes out, so the empty print of the list asks no language and
+  // says in one line that the paper holds both. The server says which forms share one file; the
+  // screen carries no list of form names.
+  it('T-5464: the empty print of the labour contract of ONE file for both languages asks no language', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    fakeServer({ printLanguages: { hr_contract: ['kk', 'ru'] } })
+    useUiLocaleStore.getState().setLocaleTransient('en')
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) => ({
+      blob: new Blob([`${params.form}.${params.format}`]),
+      contentType: 'application/pdf',
+      contentDisposition: `attachment; filename="${params.form}.${params.format}"`,
+    }))
+    renderPage('/admin/hr/employees', qc)
+    await waitForEmployeeRow()
+
+    // the answer of the server is read before the menu is used
+    await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(PRINT_LANGUAGES_PATH))
+    await waitFor(() =>
+      expect(qc.getQueryData(hrQueryKeys.printLanguages('tid-hr'))).toEqual({ forms: { hr_contract: ['kk', 'ru'] } }),
+    )
+
+    fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
+    fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_contract'))
+
+    const dialog = await screen.findByTestId('hr-employees-print-empty-dialog')
+    // no language field: the paper does not change with the language
+    expect(within(dialog).queryByLabelText('Language')).toBeNull()
+    expect(screen.getByTestId('hr-employees-print-empty-one-paper')).toHaveTextContent('In Kazakh and Russian')
   })
   it('keeps the create button disabled until the personnel number and the unit are filled in', async () => {
     fakeServer()
