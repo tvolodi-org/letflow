@@ -61467,6 +61467,7 @@ requirements:
     owner: FRONTEND-DEV
     status: pending
     # synced 2026-12-29: merged: 5953d359c; not built: AC7 the browser walk compares the earned days and the recalculated balance but no accrual line and no sum of the lines. All other criteria found.
+    # synced 2026-12-30: merged: 5953d359c, T-5503 (the walk of the leave tab reads the balance with accrual=months and compares the accrual lines and their sum with the screen: the line of the first month of service with its date and its days, the earned days, which are the sum of the accrual lines, and the sum of the recorded movements before and after the correction of the run); not built: nothing of the criteria. What is left is the first nightly verdict of the walk on QA (the row BP-HR-52 stays partial until it is green), so the status of this entry stays pending.
     stage: S7
     gh: 6029
     # Source: task T-5184 (PM 23 Dec 2026, the hiring, the dismissal and the leave of the HR module; the third of the four of the chain: setup and access (T-5182, merged), orders (T-5183, merged), hiring and dismissal and leave (this task), working calendar (T-5185)). The row BP-HR-52 of docs/bp/hr.json. The row text and docs/bp/hr-gap-analysis.md (T-4822, 20 Dec 2026) are a wish and a lead; the CODE is the authority. Every file named below was opened on origin/main on 24 Dec 2026, on the merged trunk 0e97f477a (the rework round; the first round read the trunk 7f7aac9d7).

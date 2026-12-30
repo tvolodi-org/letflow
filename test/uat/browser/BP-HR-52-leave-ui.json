@@ -182,15 +182,20 @@
     {
       "id": "U1",
       "actor": "hr_officer",
-      "says": "Read the balance register of the card with the accrual lines of the months of its service: the answer carries the earned days, the recalculated balance and one line per full month of employment.",
+      "says": "Read the balance register of the card with the accrual lines of the months of its service: the answer carries the earned days (the server computes them as the SUM of the accrual lines), the recalculated balance, the sum of the recorded movements and one line per full month of employment. The FIRST line of the answer is named by its date: the assignment of the card opens with the start date of the contract (the first of January of the year of the month before the day of the run), and the line of a month is dated the first of the month AFTER it, so the first line is the first of February of that year.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance?accrual=months" },
       "expect": { "status": 200 },
-      "save": { "earned_days": "$.earned", "recalculated_balance": "$.recalculated_balance" }
+      "save": {
+        "earned_days": "$.earned",
+        "recalculated_balance": "$.recalculated_balance",
+        "movements_sum": "$.balance",
+        "accrual_line_days": "$.accrual[?date=${previous_month_year}-02-01].days"
+      }
     },
     {
       "id": "U2",
       "actor": "hr_officer",
-      "says": "Open the card of the employee and its leave tab: the balance with the button that starts a leave, the recalculated balance, the earned days, the day the balance is valid for and the accrual lines of the months of service. The numbers of the screen are the numbers of the read above.",
+      "says": "Open the card of the employee and its leave tab: the balance with the button that starts a leave, the recalculated balance, the earned days (the sum of the accrual lines), the day the balance is valid for and the accrual lines of the months of service. The numbers of the screen are the numbers of the read above: the sum of the recorded movements, the sum of the accrual lines (the earned days) and the first accrual line itself -- its date (the Russian screen writes a date with the day first) and its days.",
       "ui": [
         { "open": "/admin/hr/employees/${employee_card_id}" },
         { "click": "Отпуск" },
@@ -202,9 +207,22 @@
         { "expect_visible": "Начисление по месяцам" },
         { "expect_visible": "${recalculated_balance}" },
         { "expect_visible": "${earned_days}" },
+        { "expect_visible": "${movements_sum}" },
+        { "expect_row": "01-02-${previous_month_year}" },
+        { "expect_row": "${accrual_line_days}" },
         { "screenshot": "leave-balance" }
       ],
       "wait_s": 60
+    },
+    {
+      "id": "U2b",
+      "actor": "hr_officer",
+      "says": "The table of the accrual lines holds a line for EVERY month of service: the second month of the service of the card of the run is dated the first of March of the year the assignment opened (a line is dated the first of the month after the month it pays for). A card with one month of service only has one line, so the step is skipped then.",
+      "skip_if": { "var": "previous_month", "equals": "1" },
+      "ui": [
+        { "expect_row": "01-03-${previous_month_year}" }
+      ],
+      "wait_s": 30
     },
     {
       "id": "U3",
@@ -236,6 +254,15 @@
       "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance" },
       "expect": { "status": 200 },
       "save": { "correction_recorded": "$.balance" }
+    },
+    {
+      "id": "U4c",
+      "actor": "hr_officer",
+      "says": "The SUM of the lines of the register is on the screen again: the tab reads the balance again after the correction, and the sum of the recorded movements is the number of the read above.",
+      "ui": [
+        { "expect_visible": "${correction_recorded}" }
+      ],
+      "wait_s": 30
     },
     {
       "id": "U5",
