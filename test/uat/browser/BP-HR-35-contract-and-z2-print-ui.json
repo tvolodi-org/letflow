@@ -349,7 +349,7 @@
           "expect_not_text": "The form could not be prepared."
         },
         {
-          "expect_not_text": "This form is printed from a Word template, so it prints as Word (.docx) only."
+          "expect_not_text": "This form prints as Word (.docx) only."
         },
         {
           "screenshot": "print-empty-contract-pdf"
