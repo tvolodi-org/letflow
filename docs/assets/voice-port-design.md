@@ -210,7 +210,7 @@ even when the model picked a wrong code for them (ru-07).
 
 **Implemented by D2a (T-1341):** `Letflow.Modules.Stock.VoicePrompt` (prompt builder) and `Letflow.Modules.Stock.VoiceDraft` (`parse_answer/1`, `check/3`), pure functions. The check adds one reason to the section 4 list: `bad_quantity` (zero quantity on a kind other than count).
 
-**T-5502 (REQ-739 criteria 5 and 7):** the check adds the eighth reason of the list, `invalid_quantity` (a quantity that is not a number is read by `parse_answer/1` and dropped by the check, not refused as a bad answer), and the prompt builder takes the language hint: `VoicePrompt.build/3` takes the hint, the items and the locations, and the text names Russian or Kazakh when the hint is `ru` or `kk` and names no language without a hint.
+**T-5502 (REQ-739 criteria 5 and 7):** the check adds the reason `invalid_quantity` next to D2a's `bad_quantity` (a quantity that is not a number is read by `parse_answer/1` and dropped by the check, not refused as a bad answer), and the prompt builder takes the language hint: `VoicePrompt.build/3` takes the hint, the items and the locations, and the text names Russian or Kazakh when the hint is `ru` or `kk` and names no language without a hint.
 
 ## 6. Failures
 
