@@ -6,8 +6,10 @@
  *  A draft can be changed and deleted; "Execute and approve" gives it the number of its series and
  *  moves it to `approved`; an approved, printed or closed order is cancelled by another order (the
  *  officer writes the reason and the basis of the cancellation, the server creates the cancelling
- *  draft). The order of a kind `cancellation` keeps the employees of the order it cancels: they are
- *  shown, never changed.
+ *  draft). An order that is not a draft is fixed text (T-5393): every field of its form is closed and
+ *  the controls that add or remove a line or a date are not shown. A hiring order shows its employee
+ *  the same way, without an amount. The order of a kind `cancellation` keeps the employees of the
+ *  order it cancels: once it is not a draft they are shown, never changed.
  *
  *  "Print" (format and language) gives the filled form of an approved or printed order; the server moves
  *  the order to `printed`. When the order cannot be printed the button is disabled and says why.
@@ -216,9 +218,13 @@ export default function HrOrderPage({
         : isTimeOrderKind(loaded.kind)
           ? // The time kinds name their employees in the order itself, not in the lines of the body.
             (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
-          : loaded.kind === 'leave' || loaded.kind === 'dismissal' || loaded.kind === 'transfer'
+          : loaded.kind === 'leave' ||
+              loaded.kind === 'dismissal' ||
+              loaded.kind === 'transfer' ||
+              (loaded.state !== 'draft' && (loaded.kind === 'hiring' || loaded.kind === 'cancellation'))
             ? // The leave, the dismissal and the transfer name their employees in the order itself,
-              // not in the lines of the body.
+              // not in the lines of the body. So do a hiring and a cancelling order, which show them
+              // once they are not a draft.
               (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
             : [{ ...EMPTY_LINE }],
     )
@@ -229,12 +235,17 @@ export default function HrOrderPage({
     setDirty(false)
   }, [loaded])
 
+  /** The server cancels an approved, a printed or a closed order, never a cancelling one
+   *  (`Letflow.Modules.Hr.Orders`, `cancellable/1`). */
+  const canCancel =
+    loaded !== undefined &&
+    ['approved', 'printed', 'closed'].includes(loaded.state) &&
+    loaded.kind !== 'cancellation'
+
   // The cancelling section opens when the address asks for it and the order can be cancelled (T-4750).
   useEffect(() => {
-    if (!openCancel || !loaded) return
-    if (loaded.state === 'draft' || loaded.state === 'cancelled' || loaded.kind === 'cancellation') return
-    setCancelling(true)
-  }, [openCancel, loaded])
+    if (openCancel && canCancel) setCancelling(true)
+  }, [openCancel, canCancel, loaded])
 
   const isDraft = isNew || loaded?.state === 'draft'
   const isCancellation = loaded?.kind === 'cancellation'
@@ -249,6 +260,8 @@ export default function HrOrderPage({
   /** A transfer order (the gap analysis P-10, BP-HR-81): one employee, the new unit, the new position
    *  and the date the move begins. */
   const isTransfer = orderKind === 'transfer'
+  /** A hiring order that is not a draft names its employee and has no amount (T-5393). */
+  const isFixedHiring = orderKind === 'hiring' && !isDraft
   /** The kinds whose employee comes from the card that made the draft: shown, never edited. */
   const fixedEmployee = isLeave || isDismissal
   /** The overtime order: the consent of the employee is its basis. */
@@ -511,13 +524,14 @@ export default function HrOrderPage({
             <DateField
               label={t('hr.order.field.date')}
               value={orderDate}
+              disabled={!isDraft}
               onChange={(value: string) => {
                 dateTouched.current = true
                 setOrderDate(value)
                 setDirty(true)
               }}
             />
-            <Field label={t('hr.order.field.title')} width="m">
+            <Field label={t('hr.order.field.title')} width="m" disabled={!isDraft}>
               <input
                 id="hr-order-title"
                 value={title}
@@ -527,7 +541,7 @@ export default function HrOrderPage({
                 }}
               />
             </Field>
-            <Field label={t('hr.order.field.place')} width="m">
+            <Field label={t('hr.order.field.place')} width="m" disabled={!isDraft}>
               <input
                 id="hr-order-place"
                 value={place}
@@ -537,7 +551,7 @@ export default function HrOrderPage({
                 }}
               />
             </Field>
-            <Field label={t('hr.order.field.legalBasis')} width="m">
+            <Field label={t('hr.order.field.legalBasis')} width="m" disabled={!isDraft}>
               <input
                 id="hr-order-legal-basis"
                 value={legalBasis}
@@ -551,6 +565,7 @@ export default function HrOrderPage({
               label={t(isOvertime ? 'hr.order.field.consentBasis' : 'hr.order.field.basis')}
               error={basisError ?? undefined}
               width="m"
+              disabled={!isDraft}
             >
               <input
                 id="hr-order-basis"
@@ -562,7 +577,7 @@ export default function HrOrderPage({
               />
             </Field>
             {!isTimeKind && !fixedEmployee && !isTransfer && (
-              <Field label={t('hr.order.field.reason')} width="m">
+              <Field label={t('hr.order.field.reason')} width="m" disabled={!isDraft}>
                 <input
                   id="hr-order-reason"
                   value={reason}
@@ -579,6 +594,7 @@ export default function HrOrderPage({
                 showMissingDates={showMissingDates}
                 kind={orderKind}
                 body={timeBody}
+                disabled={!isDraft}
                 onChange={(next) => {
                   setTimeBody(next)
                   setDirty(true)
@@ -652,7 +668,7 @@ export default function HrOrderPage({
               storedName={signerId === (loaded?.signer_id ?? '') ? loaded?.signer_name : undefined}
             />
 
-            {!isCancellation && (
+            {(!isCancellation || !isDraft) && (
               <FormSection title={t('hr.orders.column.employees')}>
                 {lines.map((line, index) =>
                   fixedEmployee && loaded ? (
@@ -670,8 +686,8 @@ export default function HrOrderPage({
                         setDirty(true)
                       }}
                     />
-                    {!isTimeKind && !fixedEmployee && !isTransfer && (
-                      <Field label={t('hr.order.field.amount')} width="s">
+                    {!isTimeKind && !fixedEmployee && !isTransfer && !isFixedHiring && !isCancellation && (
+                      <Field label={t('hr.order.field.amount')} width="s" disabled={!isDraft}>
                         <input
                           name={`hr-order-amount-${index}`}
                           value={line.amount}
@@ -682,7 +698,7 @@ export default function HrOrderPage({
                         />
                       </Field>
                     )}
-                    {!oneEmployee && (
+                    {isDraft && !oneEmployee && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -699,7 +715,7 @@ export default function HrOrderPage({
                   </FormRow>
                   ),
                 )}
-                {!oneEmployee && (
+                {isDraft && !oneEmployee && (
                   <div className="lf-btn-row">
                     <Button
                       variant="secondary"
@@ -732,7 +748,13 @@ export default function HrOrderPage({
               </div>
             )}
 
-            {loaded && !isDraft && loaded.state !== 'cancelled' && loaded.kind !== 'cancellation' && (
+            {loaded && !isDraft && (
+              <p className="lf-hint" data-testid="hr-order-fixed">
+                {t(canCancel ? 'hr.order.fixedCancel' : 'hr.order.fixed')}
+              </p>
+            )}
+
+            {canCancel && (
               <div className="lf-btn-row">
                 <Button
                   variant="secondary"

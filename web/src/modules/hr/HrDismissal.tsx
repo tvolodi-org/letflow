@@ -65,7 +65,7 @@ export function DismissalOrderFields({
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const text = (key: keyof DismissalOrderValues, label: string, width: 's' | 'm', hint?: string) => (
-    <Field label={t(label)} hint={hint && t(hint)} width={width}>
+    <Field label={t(label)} hint={hint && t(hint)} width={width} disabled={disabled}>
       <input
         id={`hr-dismissal-${key}`}
         value={values[key]}
