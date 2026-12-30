@@ -149,6 +149,7 @@ test/letflow/documents/print_layout_test.exs 12
 test/letflow/engine/cancel_attempts_loop_test.exs 124
 test/letflow/engine/cancel_cascade_lock_order_test.exs 24297
 test/letflow/engine/cancel_lock_timeout_test.exs 13483
+test/letflow/engine/completer_overwrite_test.exs 18200
 test/letflow/engine/complete_task_entity_writes_test.exs 63404
 test/letflow/engine/complete_task_entity_writes_type_access_test.exs 16882
 test/letflow/engine/complete_task_entity_writes_write_permission_test.exs 6765
@@ -209,7 +210,7 @@ test/letflow/engine/script_task_dispatcher_test.exs 37329
 test/letflow/engine/script_task_entity_writes_test.exs 26751
 test/letflow/engine/separation_of_duties_test.exs 17754
 test/letflow/engine/service_ledger_posting_test.exs 16420
-test/letflow/engine/service_task_dispatcher_poller_test.exs 3834
+test/letflow/engine/service_task_dispatcher_poller_test.exs 9800
 test/letflow/engine/service_task_dispatcher_test.exs 43888
 test/letflow/engine/service_task_entity_writes_lock_order_test.exs 31214
 test/letflow/engine/service_task_entity_writes_test.exs 44869
@@ -217,6 +218,7 @@ test/letflow/engine/service_task_exhaustion_test.exs 0
 test/letflow/engine/service_task_stuck_landing_test.exs 19988
 test/letflow/engine/service_task_stuck_sweep_test.exs 35896
 test/letflow/engine/service_task_subprocess_cascade_test.exs 11549
+test/letflow/engine/service_task_tenant_isolation_test.exs 6400
 test/letflow/engine/service_task_wiring_test.exs 36860
 test/letflow/engine/shipped_definition_variable_schemas_engine_test.exs 14102
 test/letflow/engine/start_form_source_test.exs 8557
@@ -577,6 +579,7 @@ test/letflow/routers/notification_templates_test.exs 24756
 test/letflow/routers/onboarding_administrator_fields_test.exs 94247
 test/letflow/routers/onboarding_scope_extension_test.exs 1902
 test/letflow/routers/platform_call_start_route_test.exs 15287
+test/letflow/routers/promotion_context_shaping_test.exs 17300
 test/letflow/routers/promotion_platform_events_two_tenant_test.exs 7153
 test/letflow/routers/promotion_scope_test.exs 10007
 test/letflow/routers/req078_supporting_routes_test.exs 30628
@@ -587,6 +590,7 @@ test/letflow/routers/shared_stock_access_test.exs 38558
 test/letflow/routers/shared_stock_access_writes_test.exs 231152
 test/letflow/routers/signup_flag_test.exs 15
 test/letflow/routers/signup_http_test.exs 22
+test/letflow/routers/sys_variables_response_test.exs 18800
 test/letflow/routers/tasks_form_hook_tenant_test.exs 6171
 test/letflow/routers/tasks_required_permission_test.exs 5189
 test/letflow/routers/tasks_scope_http_test.exs 24395
@@ -815,6 +819,7 @@ test/letflow/modules/pack_outbound_guard_test.exs 24
 test/letflow/modules/stock/approval_route_test.exs 44812
 test/letflow/modules/stock/quick_count_self_approval_test.exs 108760
 test/letflow/modules/stock/stock_approve_tasks_test.exs 24321
+test/letflow/modules/stock/storekeeper_test.exs 71700
 test/letflow/notifications/outbound_cap_test.exs 8649
 test/letflow/outbound_destination_allow_list_test.exs 19314
 test/letflow/outbound_destination_byte_caps_test.exs 15763

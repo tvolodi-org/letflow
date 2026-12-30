@@ -17,11 +17,15 @@
 # Some database files over the cut-off are in the set anyway: the guards of access, secrets and tenant
 # separation that exact_set.txt lists under its heading of the second widening.
 #
-# Timing: the set holds 487 files. The last hosted measurement (29 Dec 2026, CI run 52635592150) had
+# Timing: the set holds 493 files. The last hosted measurement (29 Dec 2026, CI run 52635592150) had
 # 298 files of it: 8689 s of test time, 272 s per partition if placed by test/plan_weights.txt, the
-# slowest partition one file of 374 s. It PREDATES both later widenings: the set as it is now has not
+# slowest partition one file of 374 s. It PREDATES the later widenings: the set as it is now has not
 # been timed on hosted runners. An estimate from test/plan_weights.txt for a plan of 30 Dec (a change
-# of lib/letflow/engine.ex, unit tier included) gives 32 partitions of about 352 s, the slowest 374 s.
+# of lib/letflow/engine.ex, unit tier included) gives 32 partitions of about 287 s on average (9173 s
+# of test time in total), the slowest 374 s (one file, test/letflow/ci_select_tests_test.exs).
+# The estimate: echo lib/letflow/engine.ex | python3 scripts/ci_select_tests.py --event pull_request
+#   --unit-tier --exact-set --plan-out PLAN, then sum test/plan_weights.txt over the partitions of
+#   PLAN (a file with no recorded time counts 5 s, the default of the plan).
 # Read the slowest backend shard of a pull request against the 10-minute limit.
 # To move a file in, move its line. A new test does not belong here unless there is a reason against
 # running it every time.

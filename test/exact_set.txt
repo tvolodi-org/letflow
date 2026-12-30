@@ -320,6 +320,7 @@ test/letflow/modules/stock/posting_registration_test.exs  # ledger: postings, ba
 
 # --- added: tenant separation ---
 test/letflow/api/tenant_target_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/engine/service_task_tenant_isolation_test.exs  # tenant separation: one tenant's host does not stall the service tasks of others
 test/letflow/routers/attachment_link_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
 test/letflow/routers/audit_platform_entries_isolation_test.exs  # tenant separation: no row crosses a tenant or a scope
 test/letflow/routers/entities_scope_http_test.exs  # tenant separation: no row crosses a tenant or a scope
@@ -435,6 +436,7 @@ test/letflow/definitions/distinct_from_validation_test.exs  # access: four-eyes 
 test/letflow/definitions/outbound_destinations_override_http_test.exs  # access: outbound destinations and webhooks (SSRF)
 test/letflow/definitions/outbound_destinations_refused_http_test.exs  # access: outbound destinations and webhooks (SSRF)
 test/letflow/definitions/promotion_review_store_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine/completer_overwrite_test.exs  # access: a completer cannot overwrite another step's variable (INV-2)
 test/letflow/engine/module_call_approval_test.exs  # access: four-eyes and separation of duties
 test/letflow/engine/q1051_meridian_l1_cro_and_assessment_sod_test.exs  # access: four-eyes and separation of duties
 test/letflow/engine/req465_meridian_loan_distinct_from_test.exs  # access: four-eyes and separation of duties
@@ -443,6 +445,7 @@ test/letflow/engine/req466_swiftroute_distinct_from_test.exs  # access: four-eye
 test/letflow/engine/req466_vortex_distinct_from_test.exs  # access: four-eyes and separation of duties
 test/letflow/engine/restricted_variable_entity_writes_test.exs  # access: restricted fields (INV-2)
 test/letflow/engine/separation_of_duties_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine/service_task_dispatcher_poller_test.exs  # tenant separation: the dispatch poller does not stall on one tenant
 test/letflow/engine/service_task_restricted_outbound_test.exs  # access: outbound destinations and webhooks (SSRF)
 test/letflow/engine_distinct_from_concurrency_test.exs  # access: four-eyes and separation of duties
 test/letflow/engine_distinct_from_test.exs  # access: four-eyes and separation of duties
@@ -465,6 +468,7 @@ test/letflow/modules/pack_outbound_guard_test.exs  # access: outbound destinatio
 test/letflow/modules/stock/approval_route_test.exs  # access: four-eyes and separation of duties
 test/letflow/modules/stock/quick_count_self_approval_test.exs  # access: four-eyes and separation of duties
 test/letflow/modules/stock/stock_approve_tasks_test.exs  # access: four-eyes and separation of duties
+test/letflow/modules/stock/storekeeper_test.exs  # access: the STOREKEEPER role holds the stock permissions and nothing administrative
 test/letflow/notifications/outbound_cap_test.exs  # access: outbound destinations and webhooks (SSRF)
 test/letflow/outbound_destination_allow_list_test.exs  # access: outbound destinations and webhooks (SSRF)
 test/letflow/outbound_destination_byte_caps_test.exs  # access: outbound destinations and webhooks (SSRF)
@@ -508,6 +512,7 @@ test/letflow/routers/off_shadow_byte_identity_2c_i_b_test.exs  # access: identit
 test/letflow/routers/off_shadow_byte_identity_test.exs  # access: identity, sign-in and login discovery
 test/letflow/routers/outbound_destinations_test.exs  # access: outbound destinations and webhooks (SSRF)
 test/letflow/routers/promotion_approve_reject_stored_ids_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/promotion_context_shaping_test.exs  # access: the promotion context is shaped for the caller (INV-10)
 test/letflow/routers/promotions_test.exs  # access: four-eyes and separation of duties
 test/letflow/routers/public_read_test.exs  # access: tenant separation, permission refusals and visibility
 test/letflow/routers/req077_promotion_pipeline_test.exs  # access: four-eyes and separation of duties
@@ -518,6 +523,7 @@ test/letflow/routers/req317_record_attachments_routes_test.exs  # access: tenant
 test/letflow/routers/req386_attachment_links_routes_test.exs  # access: tenant separation, permission refusals and visibility
 test/letflow/routers/script_policy_sod_test.exs  # access: four-eyes and separation of duties
 test/letflow/routers/service_principal_route_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/sys_variables_response_test.exs  # access: the engine-written _sys values never reach a client (INV-2)
 test/letflow/routers/tasks_approval_route_test.exs  # access: four-eyes and separation of duties
 test/letflow/routers/tasks_distinct_from_test.exs  # access: four-eyes and separation of duties
 test/letflow/routers/tasks_test.exs  # access: tenant separation, permission refusals and visibility
