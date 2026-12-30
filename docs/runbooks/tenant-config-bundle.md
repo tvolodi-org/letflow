@@ -49,7 +49,7 @@ the import fail.
 - Tenant settings are shallow-merged onto the stored settings, then validated like a PATCH.
 - All-or-nothing: every violation is listed in the 422 detail and nothing is written.
 - An import cannot change a role-grant key (`storekeeper_grants` of `assets`; `role_grants` or the
-  `grants_key` of a module with an `access.json`) or a key a module writes itself (`combine_mode` of `maintenance`). The export
+  `grants_key` a module declares in `priv/modules/<id>/access.json`) or a key a module writes itself (`combine_mode` of `maintenance`). The export
   still carries them; a value that differs from the target's stored value is a 422 and rolls back the whole
   import. Remedy: remove those keys from the document (the target keeps its values) and set them through their
   own routes (`PUT /api/v1/tenant/role-grants`, the module's own setter).
