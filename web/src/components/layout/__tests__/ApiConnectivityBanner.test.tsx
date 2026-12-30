@@ -8,7 +8,7 @@
  */
 
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 expect.extend(jestDomMatchers)
 
@@ -18,11 +18,13 @@ vi.mock('@/hooks/useApiConnectivity', () => ({
 
 import { useApiConnectivity } from '@/hooks/useApiConnectivity'
 import { ApiConnectivityBanner } from '../ApiConnectivityBanner'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 
 const mockUseApiConnectivity = vi.mocked(useApiConnectivity)
 
 describe('ApiConnectivityBanner', () => {
   afterEach(() => {
+    cleanup()
     vi.clearAllMocks()
   })
 
@@ -59,5 +61,18 @@ describe('ApiConnectivityBanner', () => {
       expect(screen.getByTestId('connectivity-banner')).toBeInTheDocument()
     })
     expect(screen.getByText(/Platform is currently unavailable/i)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ru', 'Платформа сейчас недоступна'],
+    ['kk', 'Платформа қазір қолжетімсіз'],
+  ] as const)('T-5430: the banner speaks %s', (locale, words) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+    mockUseApiConnectivity.mockReturnValue({ isOnline: false, lastOnlineAt: null, outageSince: new Date().toISOString() })
+
+    render(<ApiConnectivityBanner />)
+
+    expect(screen.getByTestId('connectivity-banner')).toHaveTextContent(words)
+    useUiLocaleStore.getState().setLocaleTransient(null)
   })
 })

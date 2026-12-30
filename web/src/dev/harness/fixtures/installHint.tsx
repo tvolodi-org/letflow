@@ -1,25 +1,21 @@
-/** Harness fixtures of the "Install on your phone" entry of the main screen (T-1962, O-003): the open how-to (not
- *  read yet) and the one-line entry (already read; the flag is seeded before the first render). */
+/** Harness fixtures of the "Install on your phone" guide of the home screen (T-1962, O-003, T-5430): the closed
+ *  line and the open guide. It is drawn on phones only (390 px); at a wider width the screen is empty below. */
+import { useEffect } from 'react'
 import { TopBar } from '@/components/ui/TopBar'
 import { InstallHint } from '@/components/layout/InstallHint'
 import type { HarnessScreen } from '../types'
 
-const KEY = 'harness-user'
-
-function hintScreen(name: string, read: boolean): HarnessScreen {
+function hintScreen(name: string, open: boolean): HarnessScreen {
   function Screen() {
-    // seeded during render on purpose: InstallHint reads the flag in its initial state
-    if (read) window.localStorage.setItem('letflow.installHintRead.' + KEY, '1')
-    else window.localStorage.removeItem('letflow.installHintRead.' + KEY)
+    useEffect(() => {
+      if (open) document.querySelector<HTMLButtonElement>('[data-testid="install-hint-open"]')?.click()
+    }, [])
     return (
       <div className="lf-main">
         <TopBar />
         <main className="lf-content">
           <h1>Demo company</h1>
-          <p>Here is a summary of your current activity.</p>
-          <div className="lf-install-hint">
-            <InstallHint userKey={KEY} />
-          </div>
+          <InstallHint />
         </main>
       </div>
     )
@@ -27,4 +23,4 @@ function hintScreen(name: string, read: boolean): HarnessScreen {
   return { name, routes: [], render: () => <Screen /> }
 }
 
-export const installHintScreens: HarnessScreen[] = [hintScreen('install-hint-open', false), hintScreen('install-hint-entry', true)]
+export const installHintScreens: HarnessScreen[] = [hintScreen('install-hint-open', true), hintScreen('install-hint-entry', false)]
