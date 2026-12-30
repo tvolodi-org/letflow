@@ -55392,7 +55392,7 @@ requirements:
     title: "Assets count K7: web screens of the fixed asset count: order list and form, count sheet with typed and keyboard-scanner input, sheet marks, the result with decisions and signing, the signer role message, and print buttons, in en, ru and kk"
     owner: FRONTEND-DEV
     status: in_progress
-    # synced 2026-12-23: merged: 9dd6eba90 (the count order list, form and detail - K7a); not built: criteria 1 to 4 - the count sheet with the scan field (K7b), the result panel, the decision and the signing texts (K7c) and their shots
+    # synced 2026-12-30: built: the count order list, form and detail (K7a, 9dd6eba90) and the count sheet with the scan field, its print and paper signatures (K7b); left: the result panel, the decision and the signing texts (K7c) and their shots
     stage: S7
     gh: 4369
     # Source: task T-1844 (operator, owner decision D-128). Spec: docs/assets/asset-count.md (planned, not yet on main; added by the same task) sections 2 to 7. Files read on origin/main 8d1c91fde: web/src/modules/assets/ and web/src/modules/stock/ (directory listing; the stock count screens of REQ-702 and REQ-766 are the pattern), lib/letflow/modules/stock/router.ex (count routes). Written by the business analyst (T-1844) 2026-11-13. Not yet validated.

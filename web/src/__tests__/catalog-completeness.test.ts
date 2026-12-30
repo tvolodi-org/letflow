@@ -60,6 +60,7 @@ import {
   countsKk as assetCountsKk,
   countsRu as assetCountsRu,
 } from '@/modules/assets/counts/assetCountsMessages'
+import { sheetEn as assetSheetEn, sheetKk as assetSheetKk, sheetRu as assetSheetRu } from '@/modules/assets/counts/assetCountSheetMessages'
 import { catalogItemsMessages } from '@/modules/catalog_items/catalogItemsMessages'
 import { catalogItemsItemsMessages } from '@/modules/catalog_items/catalogItemsItemsMessages'
 import { recordCodesMessages } from '@/components/record-codes/recordCodesMessages'
@@ -699,6 +700,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('assetCountsMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('assetCounts', { en: assetCountsEn, ru: assetCountsRu, kk: assetCountsKk })
+  })
+
+  it('assetCountSheetMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('assetCountSheet', { en: assetSheetEn, ru: assetSheetRu, kk: assetSheetKk })
   })
 
   it('catalogItemsMessages (includes catalogItemsItems): all en keys in ru/kk, no empty values', () => {
