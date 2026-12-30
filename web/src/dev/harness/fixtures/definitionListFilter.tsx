@@ -49,11 +49,10 @@ function Driver({ word, status }: { word: string; status: string }): ReactElemen
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={ACCESS}>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <DefinitionListPage />
-          </main>
-        </div>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

@@ -6,7 +6,6 @@ import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { P, RequirePermission } from '@/auth/access'
-import { ToastContainer } from '@/components/ui/Toast'
 import type { AccessState } from '@/auth/access/types'
 import OfficialFormTemplatesPage, {
   type OfficialFormTemplatesPageProps,
@@ -211,6 +210,8 @@ interface Spec {
   post?: { status: number; body: unknown }
   props?: OfficialFormTemplatesPageProps
   denied?: boolean
+  /** T-5472: the list says that Word forms also print as PDF. */
+  wordPdf?: boolean
 }
 
 function routesOf(spec: Spec): FixtureRoute[] {
@@ -234,7 +235,7 @@ function routesOf(spec: Spec): FixtureRoute[] {
       reply: () =>
         spec.get && spec.get !== 'pending'
           ? { status: spec.get.status, body: spec.get.body ?? { status: spec.get.status, message: 'error' } }
-          : { status: 200, body: { templates: [...added, ...(spec.rows ?? ROWS)] } },
+          : { status: 200, body: { templates: [...added, ...(spec.rows ?? ROWS)], ...(spec.wordPdf ? { word_pdf: true } : {}) } },
     },
     {
       match: (path, method) => path.startsWith(`${base}/fields/`) && method === 'GET',
@@ -300,14 +301,9 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
     render: ({ lang }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={spec.denied ? ACCESS_DENIED : ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
-              <RequirePermission permission={P.OfficialFormTemplatesManage}>
-                <OfficialFormTemplatesPage locale={lang} {...spec.props} />
-              </RequirePermission>
-            </main>
-            <ToastContainer />
-          </div>
+          <RequirePermission permission={P.OfficialFormTemplatesManage}>
+            <OfficialFormTemplatesPage locale={lang} {...spec.props} />
+          </RequirePermission>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -318,6 +314,8 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
 function mkShellScreen(name: string, spec: Spec): HarnessScreen {
   return {
     name,
+    // T-5426: mounts AppShell itself, so HarnessPage draws no second frame around it.
+    frame: 'own',
     routes: [
       ...makeRoutes(null),
       { match: (path) => path === '/api/v1/me/modules', reply: () => ({ status: 200, body: { installed_modules: [] } }) },
@@ -390,6 +388,8 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // list too, so the detail header is the place where a shot shows its code and its name.
   mkScreen('official-forms-hr-contract', { props: { initialSelectedKey: 'hr_contract' } }),
   mkShellScreen('official-forms-hr-contract-shell', { props: { initialSelectedKey: 'hr_contract' } }),
+  // T-5472: the converter on: no "Word only" sentence.
+  mkShellScreen('official-forms-word-pdf-shell', { wordPdf: true, props: { initialSelectedKey: 'hr_contract' } }),
   // T-4438: the personal sheet of the list, selected (the same reason).
   mkScreen('official-forms-hr-pers-sheet', { props: { initialSelectedKey: 'hr_pers_sheet' } }),
   // T-4591: the three time orders of the list (work on a day off, overtime and a business trip).

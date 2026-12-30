@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fakeServer, problem, queryBodies, rec, renderLocations, writeCalls } from './locationsTestKit'
+import { choose, optionIds } from './locationsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -97,7 +98,8 @@ describe('T2 T3 create', () => {
     await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
     selectRow('B')
     fireEvent.click(screen.getByRole('button', { name: 'Add child' }))
-    expect((screen.getByLabelText('Parent') as HTMLSelectElement).value).toBe('n-b')
+    // the parent is the shared search-and-choose picker: the field shows the name and the code of it
+    expect(screen.getByLabelText('Parent')).toHaveValue('Loc B – B')
     fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'B1' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Child' } })
     fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'bin' } })
@@ -116,9 +118,10 @@ describe('T4 move', () => {
     await openPage()
     selectRow('A1')
     fireEvent.click(screen.getByRole('button', { name: 'Move' }))
-    const picker = screen.getByLabelText('New parent') as HTMLSelectElement
-    expect([...picker.options].map((o) => o.value).sort()).toEqual(['', 'n-a', 'n-b'])
-    fireEvent.change(picker, { target: { value: 'n-b' } })
+    const picker = screen.getByLabelText('New parent') as HTMLInputElement
+    expect((await optionIds('move_to')).sort()).toEqual(['', 'n-a', 'n-b'])
+    await choose('move_to', 'n-b')
+    expect(picker).toHaveValue('Loc B – B')
     fireEvent.click(screen.getByTestId('loc-move-confirm'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     expect(writeCalls(clientMock)[0].path).toBe(`${BASE}/nodes/n-a2/move`)
@@ -126,7 +129,7 @@ describe('T4 move', () => {
 
     await waitFor(() => expect(screen.queryByTestId('loc-move')).not.toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: 'Move' }))
-    fireEvent.change(screen.getByLabelText('New parent'), { target: { value: '' } })
+    await choose('move_to', '')
     fireEvent.click(screen.getByTestId('loc-move-confirm'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
     expect(writeCalls(clientMock)[1].body['parent_id']).toBeNull()

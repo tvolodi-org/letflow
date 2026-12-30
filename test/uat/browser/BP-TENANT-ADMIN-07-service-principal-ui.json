@@ -86,7 +86,7 @@
       "id": "U11", "actor": "tenant_admin",
       "says": "THE SCREEN OF THE ROW: the administrator opens the screen of the account of the run (the route admin/users/:userId). The screen shows the account (its title, its role assignments and its group memberships) and the button that saves it - the screen that would carry the control of the flag if the screen had one.",
       "wait_s": 60,
-      "ui": [{"open": "/admin/users/${user_id}"}, {"expect_visible": "User details"}, {"expect_visible": "Role assignments"}, {"expect_visible": "Group memberships"}, {"expect_visible": "Save changes"}, {"screenshot": "the-account-screen"}]
+      "ui": [{"open": "/admin/users/${user_id}"}, {"expect_visible": "UAT service ${run_id}"}, {"expect_visible": "Role assignments"}, {"expect_visible": "Group memberships"}, {"expect_visible": "Save changes"}, {"screenshot": "the-account-screen"}]
     },
     {
       "id": "U12", "actor": "tenant_admin",

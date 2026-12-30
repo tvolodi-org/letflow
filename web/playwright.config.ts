@@ -46,6 +46,9 @@ export default defineConfig({
   snapshotPathTemplate: '../test/fixtures/uat/visual-baselines/{arg}{ext}',
   use: {
     baseURL,
+    // T-5426: the screen harness draws the real frame (side menu) by default, for screenshots. The specs ask for the
+    // plain page column (BARE_FRAME_KEY in src/dev/harness/HarnessFrame.tsx): their window widths are the page's.
+    storageState: { cookies: [], origins: [{ origin: new URL(baseURL).origin, localStorage: [{ name: 'lf.harness.bare', value: '1' }] }] },
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

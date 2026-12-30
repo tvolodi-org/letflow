@@ -118,9 +118,9 @@ const ACCESS = {
 const page = (element: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">{element}</main>
-      </div>
+      <>
+        {element}
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )
@@ -295,6 +295,11 @@ export const hrContractScreens: HarnessScreen[] = [
     // and the refusal of the server stands under the field it names (the salary).
     ...card(contractRoutes({ saved: true, refuse: true }), { press: true }),
     name: 'hr-contract-card-refused',
+  },
+  {
+    // T-5427: an empty save: every wrong field at the field and in the summary that takes the focus.
+    ...card(contractRoutes(), { press: true }),
+    name: 'hr-contract-card-empty-save',
   },
   {
     // The card of a dismissed employee: the terms of the contract and no save button (the card is

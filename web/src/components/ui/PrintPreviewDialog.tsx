@@ -17,7 +17,10 @@
  *  Word format alone has no preview (a browser cannot show a .docx): the dialog offers the save of the Word
  *  file, says in one line that the form prints as Word only, and has no print action. A preview refused with
  *  `pdf_own_template` (the company has its own template for this form in the chosen language) shows the same
- *  state with its own line: it is not an error, and a change of the language asks again.
+ *  state with its own line: it is not an error, and a change of the language asks again. A PDF the
+ *  Word-to-PDF converter did not make (T-5472: `pdf_busy`, `pdf_unavailable`, `pdf_not_possible`) is a
+ *  warning line in the place of the preview, with the Word file as the main action; "try again" is offered
+ *  where asking again can help, and nothing is asked again by itself.
  *
  *  The component holds NO permission and offers nothing outside `documents`: the caller decides which
  *  documents the screen has and what the refusals of the server say (`errorId`, `onError`). Its own words
@@ -47,7 +50,7 @@ import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { UI_LOCALE_LABELS, getUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
 import { parseFilename } from '@/lib/parseFilename'
 import { saveBlob } from '@/lib/saveBlob'
-import { isPdfOwnTemplate, layoutNoticeText } from '@/hooks/printLayoutNotice'
+import { isPdfOwnTemplate, layoutNoticeText, pdfFailure, type PdfFailure } from '@/hooks/printLayoutNotice'
 import { printMessage } from '@/i18n/printMessages'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useToast } from '@/hooks/useToast'
@@ -131,6 +134,8 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const [saveRefused, setSaveRefused] = useState(false)
   // True when the PDF of this document and language is refused because the company has its own template.
   const [ownTemplate, setOwnTemplate] = useState(false)
+  // Why the converter gave no PDF of this document and language (T-5472); null when it did not fail.
+  const [pdfFailed, setPdfFailed] = useState<PdfFailure | null>(null)
   const uiLocale = useUiLocale()
   const [saving, setSaving] = useState(false)
   // The number of the read of the preview: the retry of a refused preview asks for another one.
@@ -151,7 +156,11 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const blocked = Boolean(blockedReasonId)
   // What the dialog shows of the PDF: a document without one, or a PDF refused for the own template,
   // is the Word only state.
-  const hasPdf = (selected?.formats.includes('pdf') ?? false) && !ownTemplate
+  const hasPdf = (selected?.formats.includes('pdf') ?? false) && !ownTemplate && pdfFailed === null
+  // The outdated-own-template warning travels with a PDF preview as with the Word file (T-5472).
+  const previewNotices = [layoutNoticeText(preview?.headers, uiLocale), preview?.notice].filter(
+    (text): text is string => Boolean(text),
+  )
   const hasDocx = selected?.formats.includes('docx') ?? false
   const previewUrl = useObjectUrl(preview?.blob ?? null)
 
@@ -183,6 +192,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   useEffect(() => {
     if (!selected) return
     setOwnTemplate(false)
+    setPdfFailed(null)
     if (!selected.formats.includes('pdf')) {
       setPreview(null)
       setPreviewRefused(false)
@@ -204,6 +214,11 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
           setOwnTemplate(true)
           return
         }
+        const failure = pdfFailure(err)
+        if (failure !== null) {
+          setPdfFailed(failure)
+          return
+        }
         setPreviewRefused(true)
         onErrorRef.current?.(err)
       },
@@ -217,6 +232,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
     setSelected(null)
     setPreview(null)
     setOwnTemplate(false)
+    setPdfFailed(null)
     setPreviewRefused(false)
     setSaveRefused(false)
   }
@@ -233,6 +249,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
     setOpen(false)
     setTerm('')
     setOwnTemplate(false)
+    setPdfFailed(null)
     setPreviewRefused(false)
     setSaveRefused(false)
     // The opener of the dialog is the trigger: the focus comes back to it when the dialog closes.
@@ -456,12 +473,28 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
                 value={locale}
                 onChange={setLocale}
               />
-              {preview?.notice && (
-                <div data-testid={`${testId}-notice`}>
-                  <Banner tone="warning">{preview.notice}</Banner>
+              {previewNotices.map((text) => (
+                <div key={text} data-testid={`${testId}-notice`}>
+                  <Banner tone="warning">{text}</Banner>
+                </div>
+              ))}
+              {pdfFailed !== null && (
+                <div data-testid={`${testId}-pdf-failed`}>
+                  <Banner
+                    tone="warning"
+                    action={
+                      pdfFailed.retry ? (
+                        <Button variant="secondary" size="sm" onClick={retryPreview} data-testid={`${testId}-retry`}>
+                          {msg('retry')}
+                        </Button>
+                      ) : undefined
+                    }
+                  >
+                    {printMessage(pdfFailed.messageId, uiLocale)}
+                  </Banner>
                 </div>
               )}
-              {!hasPdf && (
+              {!hasPdf && pdfFailed === null && (
                 <p data-testid={`${testId}-word-only`}>
                   {ownTemplate ? printMessage('print.template.wordOnly', uiLocale) : msg('wordOnly')}
                 </p>

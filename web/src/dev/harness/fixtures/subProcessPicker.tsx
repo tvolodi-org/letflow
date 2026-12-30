@@ -58,12 +58,11 @@ const ROUTES: FixtureRoute[] = [
 function Frame({ children }: { children: ReactElement }): ReactElement {
   const intl = useIntl()
   return (
-    <div className="lf-main">
-      <main className="lf-content">
+    <>
+      
         <PageHeader eyebrow={intl.formatMessage({ id: 'processDiagram.edit.pageEyebrow' })} title="Receive and check" lede={intl.formatMessage({ id: 'processDiagram.edit.pageLede' })} />
         {children}
-      </main>
-    </div>
+    </>
   )
 }
 

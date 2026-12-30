@@ -108,16 +108,15 @@ function signerNotice(lang: HarnessLang): string | null {
 function screen(body: ReactElement): ReactElement {
   return (
     <IntlProvider locale="en" messages={{}}>
-      <div className="lf-main">
-        <main className="lf-content lf-content--fluid">
+      <>
+        
           <PageHeader
             eyebrow="HR"
             title="Employee card"
             lede="The print action of a screen: the names of the documents, then the preview."
           />
           {body}
-        </main>
-      </div>
+      </>
     </IntlProvider>
   )
 }

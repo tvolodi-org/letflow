@@ -257,13 +257,24 @@ defmodule Letflow.Engine.Gh2359GatewayReentryTaskRowTest do
     test "control A -> B -> gw -> A still creates a new A row" do
       ctx = new_case!(via_b_graph(), %{})
       assert [a1] = tasks_at(ctx, "a")
-      assert {:ok, _} = complete(ctx, a1, %{"approved" => false})
+
+      # T-5445: `approved` is b's to decide (the gateway comes after b), so a cannot plant it
+      assert {:error, {:output_refused, %{rejected_keys: ["approved"]}}} =
+               complete(ctx, a1, %{"approved" => true})
+
+      assert {:ok, _} = complete(ctx, a1, %{})
       assert [b1] = tasks_at(ctx, "b")
       assert {:ok, _} = complete(ctx, b1, %{"approved" => false})
 
       assert [:completed, :pending] = statuses(tasks_at(ctx, "a"))
       assert [:completed] = statuses(tasks_at(ctx, "b"))
       assert_no_duplicate_pending!(ctx)
+
+      # a re-entered activity may write its own output again
+      [a2] = pending(tasks_at(ctx, "a"))
+      assert {:ok, _} = complete(ctx, a2, %{})
+      [b2] = pending(tasks_at(ctx, "b"))
+      assert {:ok, %{instance_status: :completed}} = complete(ctx, b2, %{"approved" => true})
     end
 
     test "create/2 still materializes exactly one row per initial HUMAN_TASK" do

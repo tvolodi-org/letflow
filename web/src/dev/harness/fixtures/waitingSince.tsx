@@ -87,14 +87,13 @@ function page(): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={ACCESS}>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <PageHeader eyebrow="Instances" title="Purchase request · instance" lede="What this running instance is waiting for." />
             <section>
               <InstanceWaitingSince instanceId="inst-waiting" status="ACTIVE" graph={GRAPH} />
             </section>
-          </main>
-        </div>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

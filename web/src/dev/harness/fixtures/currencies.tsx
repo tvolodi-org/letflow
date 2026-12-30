@@ -101,11 +101,10 @@ function mkScreen(name: string, screenRoutes: FixtureRoute[]): HarnessScreen {
     render: ({ lang }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <CurrenciesPage locale={lang} />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

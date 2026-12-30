@@ -77,9 +77,9 @@ function withAuth(page: ReactElement): ReactElement {
   // the same frame the app shell gives a page: .lf-content is the padded, gapped column
   return (
     <AuthContext.Provider value={AUTH}>
-      <div className="lf-main">
-        <main className="lf-content">{page}</main>
-      </div>
+      <>
+        {page}
+      </>
     </AuthContext.Provider>
   )
 }
@@ -106,6 +106,53 @@ function OpenCreate() {
   return null
 }
 
+/** REQ-969: presses the action that opens the move dialog of the selected place. */
+function OpenMove() {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    let pressed = false
+    const tick = () => {
+      if (!pressed) {
+        const b = document.querySelector<HTMLElement>('[data-testid="loc-move-open"]')
+        if (b) {
+          b.click()
+          pressed = true
+        }
+      }
+      if (!pressed && tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return null
+}
+
+/** REQ-969: opens the list of a picker the way a person does, by its focus; a `term` is typed into it,
+ *  so the capture shows the list of the records or the state of "nothing found". */
+function OpenPicker({ name, term }: { name: string; term?: string }) {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    const tick = () => {
+      const input = document.querySelector<HTMLInputElement>(`[data-testid="loc-field-${name}-input"]`)
+      if (input && !input.disabled) {
+        input.focus()
+        input.click()
+        if (term !== undefined) {
+          Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, term)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+        return
+      }
+      if (tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [name, term])
+  return null
+}
+
 export const locationsScreens: HarnessScreen[] = [
   {
     name: 'locations-create',
@@ -114,12 +161,40 @@ export const locationsScreens: HarnessScreen[] = [
   },
   { name: 'locations', routes, render: () => withAuth(<LocationTreePage />) },
   { name: 'locations-detail', routes, render: () => withAuth(<LocationTreePage initialSelectedId="n-a" />) },
+  // REQ-969: the list of the parent picker open, and a term that matches nothing.
+  {
+    name: 'locations-picker-open',
+    routes,
+    render: () => withAuth(<><LocationTreePage /><OpenCreate /><OpenPicker name="parent_id" /></>),
+  },
+  {
+    name: 'locations-picker-nomatch',
+    routes,
+    render: () => withAuth(<><LocationTreePage /><OpenCreate /><OpenPicker name="parent_id" term="zzz" /></>),
+  },
+  // REQ-969: the move dialog of a place, and the list of its new parent open above the dialog.
+  {
+    name: 'locations-move',
+    routes,
+    render: () => withAuth(<><LocationTreePage initialSelectedId="n-a" /><OpenMove /></>),
+  },
+  {
+    name: 'locations-move-picker',
+    routes,
+    render: () => withAuth(<><LocationTreePage initialSelectedId="n-a" /><OpenMove /><OpenPicker name="move_to" /></>),
+  },
   {
     name: 'location-links-writer',
     routes,
     render: () => <AccessStateProvider state={WRITER}>{withAuth(<LocationLinksPage />)}</AccessStateProvider>,
   },
   { name: 'location-links', routes, render: () => withAuth(<LocationLinksPage initialUnitId="u-wh" />) },
+  // REQ-969: the list of the end of a link open.
+  {
+    name: 'location-links-picker',
+    routes,
+    render: () => withAuth(<><LocationLinksPage initialUnitId="u-wh" /><OpenPicker name="add" /></>),
+  },
 ]
 
 /** The query routes used by the locations screens, exported so shell-based e2e fixtures can reuse the data. */
