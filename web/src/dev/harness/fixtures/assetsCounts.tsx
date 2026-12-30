@@ -1,15 +1,11 @@
 /** Harness fixtures of the asset count order screens (T-1933 / REQ-822 K7a). Invented data only. Own file (one registry
  *  line): sibling style tasks all edit the registry. One screen name per state, so shots do not overwrite each other. */
-import { lazy, Suspense, useEffect, type ReactElement } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
-import { BrandingProvider } from '@/theming/BrandingProvider'
-import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
 import AssetCountsPage from '@/modules/assets/counts/AssetCountsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
-import { AUTH as SHELL_AUTH, makeRoutes } from './layoutBase'
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
   record_id: id,
@@ -34,6 +30,7 @@ const MASTERS: Record<string, EntityRecord[]> = {
     rec('e2', 'org_employee', { full_name: 'Marat Kenzhebekov' }),
     rec('e3', 'org_employee', { full_name: 'Dana Serikbayeva' }),
   ],
+  assets_card: [rec('ac1', 'assets_card', { inventory_number: 'FA-9001', name: 'Hand cart', kind: 'fixed' })],
 }
 
 const base = {
@@ -98,6 +95,7 @@ function scanReply(body: unknown): { status: number; body: unknown } {
 }
 
 type Variant = 'default' | 'empty' | 'off' | 'refuse-cancel' | 'no-lines' | 'lines-error' | 'refuse-open' | 'refuse-close' | 'counting'
+  | 'found-noanswer' | 'found-cardgone'
 
 const reason = (code: string) => ({ status: 422, body: { error: 'unprocessable', reason: code } })
 
@@ -114,6 +112,12 @@ function sheetRoutes(variant: Variant): FixtureRoute[] {
     },
     { match: at('/entries'), reply: () => ({ status: 200, body: { next_cursor: null, rows: variant === 'no-lines' ? [] : ENTRIES } }) },
     { match: post('/scan'), reply: (_s, _p, body) => scanReply(body) },
+    // The add of a found item: no answer (the item may have been added) and a card that is gone.
+    { match: post('/surplus-lines'), reply: () => (variant === 'found-noanswer'
+      ? { status: 502, body: { error: 'server_error' } }
+      : variant === 'found-cardgone'
+        ? { status: 404, body: { error: 'not_found' } }
+        : { status: 200, body: { ...LINES[4], line_no: 6 } }) },
     { match: post('/open'), reply: () => (variant === 'refuse-open' ? reason('count_not_due') : { status: 200, body: ORDERS['c-counting'] }) },
     { match: post('/close'), reply: () => reason('lines_not_counted') },
   ]
@@ -215,6 +219,35 @@ function ScanSequence({ texts, children }: { texts: string[]; children: ReactEle
   return children
 }
 
+/** Harness only: a form of the sheet is filled and sent: each step waits for its own control. */
+type FormStep = { click: string } | { type: [string, string] }
+
+function FormSequence({ steps, children }: { steps: FormStep[]; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    let step = 0
+    const id = window.setInterval(() => {
+      const s = steps[step]
+      if (!s) return
+      if ('type' in s) {
+        const input = document.querySelector<HTMLInputElement>(s.type[0])
+        if (!input) return
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, s.type[1])
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        step += 1
+        return
+      }
+      const el = document.querySelector<HTMLElement>(s.click)
+      if (el) {
+        el.click()
+        step += 1
+      }
+    }, 30)
+    return () => window.clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(steps)])
+  return children
+}
+
 const screen = (name: string, variant: Variant, opts: { id?: string; wrap?: (e: ReactElement) => ReactElement; access?: typeof FULL } = {}): HarnessScreen => ({
   name,
   routes: routesOf(variant),
@@ -225,44 +258,14 @@ const screen = (name: string, variant: Variant, opts: { id?: string; wrap?: (e: 
 const click = (...selectors: string[]) => (e: ReactElement) => <ClickSequence selectors={selectors}>{e}</ClickSequence>
 
 const scan = (...texts: string[]) => (e: ReactElement) => <ScanSequence texts={texts}>{e}</ScanSequence>
+const fill = (...steps: FormStep[]) => (e: ReactElement) => <FormSequence steps={steps}>{e}</FormSequence>
 const sheet = (name: string, variant: Variant, opts: Parameters<typeof screen>[2] = {}) => screen(`assets-sheet-${name}`, variant, { id: 'c-counting', ...opts })
 const DIALOG_OK = '[role="dialog"] .lf-btn--primary'
 
-// Lazy: the real shell reads `window` at import (node-environment harness tests import the registry).
-const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
-
-/** The count sheet in the REAL AppShell with the side menu (the wide shot of a list screen). */
-const shellSheet: HarnessScreen = {
-  name: 'assets-sheet-shell',
-  routes: [
-    ...makeRoutes(null),
-    { match: (path, method) => path === '/api/v1/me/modules' && method === 'GET', reply: () => ({ status: 200, body: { installed_modules: [{ module_id: 'assets', version: '1' }] } }) },
-    { match: (path, method) => path === '/api/v1/me/menu' && method === 'GET', reply: () => ({ status: 200, body: { modules: [], items: [] } }) },
-    ...routesOf('counting'),
-  ],
-  initialPath: '/c-counting',
-  render: () => (
-    <AuthContext.Provider value={SHELL_AUTH}>
-      <BrandingProvider>
-        <AccessStateProvider state={FULL}>
-          <LayoutPrefsProvider>
-            <Suspense fallback={null}>
-              <Routes>
-                <Route element={<AppShell />}>
-                  <Route path="/:id" element={<AssetCountsPage />} />
-                </Route>
-              </Routes>
-            </Suspense>
-          </LayoutPrefsProvider>
-        </AccessStateProvider>
-      </BrandingProvider>
-    </AuthContext.Provider>
-  ),
-}
-
-/** K7b: the states of the count sheet. */
+/** K7b: the states of the count sheet. The harness frame (T-5426) is the real AppShell of the product with
+ *  its side menu, so every screen of this list is shot in the real frame; a screen of its own shell would draw
+ *  a second frame inside the first. */
 const sheetScreens: HarnessScreen[] = [
-  shellSheet,
   sheet('open-confirm', 'default', { id: 'c-ordered', wrap: click('[data-testid="count-open"]') }),
   sheet('open-refused', 'refuse-open', { id: 'c-ordered', wrap: click('[data-testid="count-open"]', DIALOG_OK) }),
   sheet('counting', 'counting'),
@@ -274,6 +277,26 @@ const sheetScreens: HarnessScreen[] = [
   sheet('scan-unknown', 'counting', { wrap: scan('XYZ-1') }),
   sheet('scan-noanswer', 'counting', { wrap: scan('NO-ANSWER') }),
   sheet('found', 'counting', { wrap: click('[data-testid="found-show"]', '[data-testid="found-add"]') }),
+  // The add of a found item with no answer from the server: the item may have been added.
+  sheet('found-noanswer', 'found-noanswer', {
+    wrap: fill(
+      { click: '[data-testid="found-show"]' },
+      { type: ['[data-testid="found-description"]', 'Hand cart'] },
+      { type: ['[data-testid="found-quantity"]', '1'] },
+      { click: '[data-testid="found-add"]' },
+    ),
+  }),
+  // The add of a found item whose card the server cannot read any more.
+  sheet('found-cardgone', 'found-cardgone', {
+    wrap: fill(
+      { click: '[data-testid="found-show"]' },
+      { click: '[data-testid="found-card-input"]' },
+      { click: '[data-testid="found-card-option-ac1"]' },
+      { click: '[data-testid="found-place-input"]' },
+      { click: '[data-testid="found-place-option-l1"]' },
+      { click: '[data-testid="found-add"]' },
+    ),
+  }),
   sheet('close-refused', 'refuse-close', { wrap: click('[data-testid="count-close"]', DIALOG_OK) }),
   sheet('empty', 'no-lines'),
   sheet('lines-error', 'lines-error'),
