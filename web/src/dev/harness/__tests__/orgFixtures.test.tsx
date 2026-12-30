@@ -92,15 +92,15 @@ describe('org harness screens', () => {
       expect.arrayContaining(['org-sites-empty-refs', 'org-positions-empty-refs', 'org-employees-empty-refs']),
     )
     renderHarness('org-sites-empty-refs', '?state=empty')
-    const empty = await screen.findByTestId('select-empty-state')
+    const empty = await screen.findByTestId(/^org-field-.*-empty$/)
     expect(empty.textContent).toContain('There is no legal company to choose.')
     expect(empty.querySelector('a')?.getAttribute('href')).toBe('/admin/org/legal-entities')
     cleanup()
     renderHarness('org-employees-empty-refs', '?state=empty')
     // the picker of the user waits for its own list: the empty states come one by one
-    await waitFor(() => expect(screen.getAllByTestId('select-empty-state')).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByTestId(/^org-field-.*-empty$/)).toHaveLength(2))
     const texts = screen
-      .getAllByTestId('select-empty-state')
+      .getAllByTestId(/^org-field-.*-empty$/)
       .map((e) => e.textContent ?? '')
       .join(' ')
     expect(texts).toContain('An employee belongs to a department.')
@@ -111,7 +111,7 @@ describe('org harness screens', () => {
 
   it('the employee form with a chosen department says what is missing in the position picker', async () => {
     renderHarness('org-employees-empty-position')
-    const empty = await screen.findByTestId('select-empty-state')
+    const empty = await screen.findByTestId(/^org-field-.*-empty$/)
     expect(empty.textContent).toContain('There is no position in this department yet.')
     expect(empty.textContent).toContain('A position is optional.')
     expect(empty.querySelector('a')?.getAttribute('href')).toBe('/admin/org/positions')
