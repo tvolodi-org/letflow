@@ -162,6 +162,18 @@ describe('search and keyboard of the legal company', () => {
   })
 })
 
+describe('the filter of the list', () => {
+  it('stands in the filter area, with the side space of the search above it', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg('/admin/org/employees', withBothAtoms)
+    await screen.findByText('Emp One')
+    // The hook of the side space (base.css, the rule `lf-org__filter`): without it the label and the frame
+    // of the filter touched the edge of the card (the one look of the chief designer, 30 Dec 2026).
+    const filter = screen.getByTestId('org-field-unit_filter-input')
+    expect(filter.closest('.lf-org__filter')).not.toBeNull()
+  })
+})
+
 describe('the empty choice', () => {
   it('All departments empties the unit filter', async () => {
     fakeServer(clientMock, DATA)

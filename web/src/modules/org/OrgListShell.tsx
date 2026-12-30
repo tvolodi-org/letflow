@@ -250,19 +250,24 @@ export function pickerMissingHint<T>(props: {
   return props.missing
 }
 
-/** The unit filter of the position and employee lists; empty value = all units. */
+/** The unit filter of the position and employee lists; empty value = all units.
+ *  It stands in the body of the list card, so it takes the side space of the search above it
+ *  (the class `lf-org__filter`, base.css): without it the label and the frame of the filter touched the
+ *  edge of the card. */
 export function OrgUnitFilter(props: { value: string; onChange: (v: string) => void; options: RefPickerOption[] }) {
   const intl = useIntl()
   return (
-    <OrgSelectField
-      name="unit_filter"
-      label={intl.formatMessage({ id: 'org.common.unitFilter' })}
-      value={props.value}
-      options={props.options}
-      emptyChoice={intl.formatMessage({ id: 'org.common.allUnits' })}
-      display="codeName"
-      onChange={props.onChange}
-    />
+    <div className="lf-org__filter">
+      <OrgSelectField
+        name="unit_filter"
+        label={intl.formatMessage({ id: 'org.common.unitFilter' })}
+        value={props.value}
+        options={props.options}
+        emptyChoice={intl.formatMessage({ id: 'org.common.allUnits' })}
+        display="codeName"
+        onChange={props.onChange}
+      />
+    </div>
   )
 }
 
