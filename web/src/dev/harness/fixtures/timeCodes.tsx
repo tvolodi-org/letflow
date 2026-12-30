@@ -76,13 +76,12 @@ const putRoute = (status: number, body: unknown): FixtureRoute => ({
 const page = (lang: HarnessLang, props: TimeCodesPageProps = {}): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <RequirePermission permission="TimeCodesManage">
             <TimeCodesPage locale={lang} {...props} />
           </RequirePermission>
-        </main>
-      </div>
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )

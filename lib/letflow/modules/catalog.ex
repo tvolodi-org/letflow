@@ -1319,8 +1319,8 @@ defmodule Letflow.Modules.Catalog do
   @doc """
   The setting keys the module writes itself, through its own audited setter
   (`Letflow.Modules.Module`'s optional `owned_setting_keys/0`). The generic module-settings
-  route (`PUT /api/v1/tenant/modules/:module_id/settings`) refuses those keys and keeps their
-  stored value, so the module's own setter is their only writer (owner rule 15 Dec 2026: one
+  route (`PUT /api/v1/tenant/modules/:module_id/settings`) refuses a change of those keys (omitted
+  or echoed unchanged they keep their stored value), so the module's own setter is their only writer (owner rule 15 Dec 2026: one
   way to do a thing).
 
   A module that does not implement `owned_setting_keys/0` owns no setting key: the list is

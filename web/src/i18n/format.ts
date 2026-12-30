@@ -1,56 +1,15 @@
-/** format — REQ-285
+/** format — the ONE place a shown date or time is written (REQ-285; platform design rule 27).
  *
- *  Locale-aware date/time formatting helpers, built on react-intl's imperative
- *  API (decision 0021: `docs/migration/decisions/0021-web-i18n-library.md`).
- *  Plain functions, not hooks -- callable uniformly from module-scope helper
- *  functions and from inside component bodies/JSX alike, which is why
- *  react-intl's `createIntl()` was chosen over a hook-only API (most of the
- *  call sites this module replaces are module-scope helpers, not JSX-inline
- *  expressions -- see the design doc §d).
+ *  One format per UI language, in lists, cards, forms, messages and history: `DD-MM-YYYY` in ru, kk and uz,
+ *  `YYYY-MM-DD` in en; with a time `HH:mm` (24 hours; seconds only when asked, for a technical log). A date without
+ *  a time is never moved through a time zone; an instant is shown in the zone of the company. A screen calls these
+ *  functions and writes no format of its own (`src/__tests__/noRawDateShown.test.ts` checks the raw values).
  */
 
-import { createIntl, createIntlCache, type IntlShape } from 'react-intl'
-import { FALLBACK_LOCALE, getSessionLocale } from './sessionLocale'
 import { getUiLocale } from './uiLocaleStore'
 
-const intlCache = createIntlCache()
-
-let memoizedIntl: IntlShape | null = null
-let memoizedLocale: string | null = null
-
-/** Returns a memoized `IntlShape` for the current session locale. The session
- *  locale does not change after SPA bootstrap in this requirement's scope (see
- *  sessionLocale.ts), so this is effectively a session-lifetime singleton, not
- *  re-created per call -- but it re-derives if the session locale ever does
- *  change (e.g. under test, across resets), rather than caching once forever. */
-export function getIntl(): IntlShape {
-  const locale = getSessionLocale()
-  if (memoizedIntl && memoizedLocale === locale) {
-    return memoizedIntl
-  }
-  memoizedIntl = createIntl(
-    {
-      locale,
-      defaultLocale: FALLBACK_LOCALE,
-      // No translation catalogue exists yet -- REQ-285's scope is date/time
-      // formatting only (see docs/frontend/frontend-requirements.md's Locale
-      // policy section); none of this module's usage calls formatMessage.
-      messages: {},
-    },
-    intlCache,
-  )
-  memoizedLocale = locale
-  return memoizedIntl
-}
-
-/** Test-only: forces the next getIntl() call to rebuild rather than reuse the
- *  memoized shape. Needed because getSessionLocale() is read once and cached;
- *  tests that flip the session locale between assertions call this to avoid
- *  observing a stale cached IntlShape. */
-export function _resetIntlCacheForTests(): void {
-  memoizedIntl = null
-  memoizedLocale = null
-}
+/** The zone a time is shown in when the caller names none: the zone of the company. */
+export const COMPANY_TIME_ZONE = 'Asia/Almaty'
 
 /** Languages whose dates are shown `DD-MM-YYYY` (date-time `DD-MM-YYYY HH:mm`), owner rule of 2026-11-05.
  *  `uz` is honoured when passed as `locale`; it is not a switcher language (`UI_LOCALES` is unchanged). */
@@ -65,11 +24,15 @@ export function usesDayFirstDashes(locale?: string): boolean {
 type Parts = { year: string; month: string; day: string; hour: string; minute: string; second: string }
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+/** The date as the print data of the server writes it (`DD.MM.YYYY`): `new Date` would read it month first. */
+const PRINT_DATE = /^(\d{2})\.(\d{2})\.(\d{4})$/
 
 function partsOf(value: Date | string | number, timeZone?: string): Parts | null {
   if (typeof value === 'string') {
     const m = DATE_ONLY.exec(value)
     if (m) return { year: m[1], month: m[2], day: m[3], hour: '00', minute: '00', second: '00' }
+    const printed = PRINT_DATE.exec(value)
+    if (printed) return { year: printed[3], month: printed[2], day: printed[1], hour: '00', minute: '00', second: '00' }
   }
   const d = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(d.getTime())) return null
@@ -94,33 +57,37 @@ function hasTimeOptions(o?: Intl.DateTimeFormatOptions): boolean {
   return !!o && (o.timeStyle !== undefined || o.hour !== undefined || o.minute !== undefined || o.second !== undefined)
 }
 
-function dayFirst(
+/** The text of a value in the format of the language. A value that is not a date comes back as text. */
+function shown(
   value: Date | string | number,
   withDate: boolean,
   withTime: boolean,
   seconds: boolean,
-  timeZone?: string,
+  timeZone: string,
+  locale?: string,
 ): string {
-  const p = partsOf(value, timeZone)
+  let p: Parts | null
+  try {
+    p = partsOf(value, timeZone)
+  } catch {
+    return String(value)
+  }
   if (!p) return String(value)
-  const date = `${p.day}-${p.month}-${p.year}`
+  const date = usesDayFirstDashes(locale) ? `${p.day}-${p.month}-${p.year}` : `${p.year}-${p.month}-${p.day}`
   const time = `${p.hour}:${p.minute}${seconds ? `:${p.second}` : ''}`
   return withDate && withTime ? `${date} ${time}` : withDate ? date : time
 }
 
-/** Date. In ru, kk, uz: `DD-MM-YYYY` (with ` HH:mm` when `options` ask for a time part); other languages: react-intl.
- *  null, undefined and '' give ''; a value that is not a date comes back as text. */
+/** Date (with ` HH:mm` when `options` ask for a time part). Of `options` only the time zone and the presence of a
+ *  time part or of seconds count: the format is the one of the language. null, undefined and '' give ''. */
 export function formatDate(
   value: Date | string | number | null | undefined,
   options?: Intl.DateTimeFormatOptions,
   locale?: string,
 ): string {
   if (isBlank(value)) return ''
-  const v = value as Date | string | number
-  if (usesDayFirstDashes(locale)) {
-    return dayFirst(v, true, hasTimeOptions(options), options?.second !== undefined, options?.timeZone)
-  }
-  return safeIntl(() => getIntl().formatDate(v, options), v)
+  const zone = options?.timeZone ?? COMPANY_TIME_ZONE
+  return shown(value as Date | string | number, true, hasTimeOptions(options), options?.second !== undefined, zone, locale)
 }
 
 export function formatTime(
@@ -129,52 +96,40 @@ export function formatTime(
   locale?: string,
 ): string {
   if (isBlank(value)) return ''
-  const v = value as Date | string | number
-  if (usesDayFirstDashes(locale)) {
-    return dayFirst(v, false, true, options?.second !== undefined, options?.timeZone)
-  }
-  return safeIntl(() => getIntl().formatTime(v, options), v)
+  const zone = options?.timeZone ?? COMPANY_TIME_ZONE
+  return shown(value as Date | string | number, false, true, options?.second !== undefined, zone, locale)
 }
 
-/** Combines date and time, locale-aware. react-intl's `IntlShape` has no
- *  single combined method the way `Date.prototype.toLocaleString()` does;
- *  this composes a single `formatDate` call carrying both date and time
- *  component options (decision left open by the design doc §d.2 -- either
- *  composition satisfies the behavioural contract). In ru, kk, uz:
- *  `DD-MM-YYYY HH:mm` (seconds only when `options.second` is set). */
+/** Date and time: `DD-MM-YYYY HH:mm` / `YYYY-MM-DD HH:mm` (seconds only when `options.second` is set). */
 export function formatDateTime(
   value: Date | string | number | null | undefined,
   options?: Intl.DateTimeFormatOptions,
   locale?: string,
 ): string {
   if (isBlank(value)) return ''
-  const v = value as Date | string | number
-  if (usesDayFirstDashes(locale)) {
-    return dayFirst(v, true, true, options?.second !== undefined, options?.timeZone)
-  }
-  return safeIntl(
-    () =>
-      getIntl().formatDate(v, {
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: 'numeric',
-        second: 'numeric',
-        ...options,
-      }),
-    v,
-  )
+  const zone = options?.timeZone ?? COMPANY_TIME_ZONE
+  return shown(value as Date | string | number, true, true, options?.second !== undefined, zone, locale)
 }
 
-/** react-intl logs and returns the input for an invalid date, but can throw for odd values; never throw to a screen. */
-function safeIntl(run: () => string, fallback: Date | string | number): string {
-  if (!DATE_ONLY.test(String(fallback)) && Number.isNaN(new Date(fallback).getTime())) return String(fallback)
-  try {
-    return run()
-  } catch {
-    return String(fallback)
-  }
+const OPEN_PERIOD: Record<string, (from: string) => string> = {
+  en: (from) => `from ${from}`,
+  ru: (from) => `с ${from}`,
+  kk: (from) => `${from} бастап`,
+}
+
+/** A period of two dates: `01-12-2026 – 31-12-2026`; with no end "from 01-12-2026"; with neither ''. */
+export function formatPeriod(
+  from: string | null | undefined,
+  to: string | null | undefined,
+  locale?: string,
+): string {
+  const start = formatDate(from, undefined, locale)
+  const end = formatDate(to, undefined, locale)
+  if (start && end) return `${start} – ${end}`
+  if (end) return end
+  if (!start) return ''
+  const lang = (locale ?? getUiLocale()).split('-')[0].toLowerCase()
+  return (OPEN_PERIOD[lang] ?? OPEN_PERIOD.en)(start)
 }
 
 export interface ZonedOptions {
@@ -183,22 +138,10 @@ export interface ZonedOptions {
   locale?: string
 }
 
-const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** `Nov 5, 2026` from the zoned parts (the design-system date style of the other languages' `en`). */
-function enDate(p: Parts): string {
-  return `${EN_MONTHS[Number(p.month) - 1] ?? p.month} ${Number(p.day)}, ${p.year}`
-}
-
-/** A date-time in a fixed zone (the tenant zone of the stock screens), ONE format per language:
- *  ru, kk, uz `DD-MM-YYYY HH:mm[:ss]`; every other language `Nov 5, 2026 16:24[:ss]`. ISO stays in edit fields only. */
+/** A date-time in a fixed zone, in the format of the language: `DD-MM-YYYY HH:mm[:ss]` or `YYYY-MM-DD HH:mm[:ss]`. */
 export function formatDateTimeInZone(value: Date | string | number | null | undefined, o: ZonedOptions): string {
   if (isBlank(value)) return ''
-  const p = partsOf(value as Date | string | number, o.timeZone)
-  if (!p) return String(value)
-  const time = `${p.hour}:${p.minute}${o.seconds ? `:${p.second}` : ''}`
-  if (usesDayFirstDashes(o.locale)) return `${p.day}-${p.month}-${p.year} ${time}`
-  return `${enDate(p)} ${time}`
+  return shown(value as Date | string | number, true, true, !!o.seconds, o.timeZone, o.locale)
 }
 
 /** The time (no date) of a value in a fixed zone: `HH:mm[:ss]` in every language — the time half of
@@ -213,12 +156,10 @@ export function formatTimeInZone(
   return `${p.hour}:${p.minute}${o.seconds ? `:${p.second}` : ''}`
 }
 
-/** A date (no time) in a fixed zone: ru, kk, uz `DD-MM-YYYY`, otherwise `Nov 5, 2026`. */
+/** A date (no time) in a fixed zone, in the format of the language. */
 export function formatDateInZone(value: Date | string | number | null | undefined, o: { timeZone: string; locale?: string }): string {
   if (isBlank(value)) return ''
-  const p = partsOf(value as Date | string | number, o.timeZone)
-  if (!p) return String(value)
-  return usesDayFirstDashes(o.locale) ? `${p.day}-${p.month}-${p.year}` : enDate(p)
+  return shown(value as Date | string | number, true, false, false, o.timeZone, o.locale)
 }
 
 /** The offset of a zone at an instant, in minutes (the difference between the wall clock of the zone and UTC). */

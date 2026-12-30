@@ -168,6 +168,32 @@ defmodule Letflow.Definitions.PromotionPlan do
   end
 
   @doc """
+  The plan digest of two already-read rows (either may be `nil`), for the apply step to compare the
+  rows it is about to copy with the digest that was reviewed (T-5447). Same entries and default
+  variable-schema fetcher as `compute_promotion_plan/5`.
+  """
+  @spec digest_of_rows(
+          ProcessDefinition.t() | nil,
+          ProcessDefinition.t() | nil,
+          Ecto.UUID.t(),
+          Ecto.UUID.t(),
+          String.t()
+        ) :: String.t()
+  def digest_of_rows(source_row, target_row, source_tenant_id, target_tenant_id, process_key) do
+    entries =
+      build_entries(
+        source_row,
+        target_row,
+        source_tenant_id,
+        target_tenant_id,
+        process_key,
+        &default_variable_schema_fetcher/2
+      )
+
+    Letflow.Definitions.PromotionDigest.compute_plan_digest(%{entries: entries})
+  end
+
+  @doc """
   Default `tenant_classifier` — reads `tenants.tenant_type` (REQ-469): `:production`
   for a tenant set to `production`, `:test` for `test`, an unknown id, a malformed
   id or `nil`. A primary-key lookup on the public `tenants` table that returns only

@@ -9,14 +9,6 @@ interface EventHistoryPanelProps {
   instanceId: string
 }
 
-function toDatetimeLocal(isoValue: string | undefined): string {
-  if (!isoValue) return ''
-  const date = new Date(isoValue)
-  if (Number.isNaN(date.getTime())) return ''
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-  return local.toISOString().slice(0, 16)
-}
-
 function toIsoOrUndefined(value: string): string | undefined {
   if (!value) return undefined
   const date = new Date(value)
@@ -231,7 +223,7 @@ export function EventHistoryPanel({ instanceId }: EventHistoryPanelProps) {
 
       {(appliedFilters.from || appliedFilters.to) && (
         <div style={{ marginTop: '.6rem', color: 'var(--text-secondary)', fontSize: '.78rem' }}>
-          Range: {toDatetimeLocal(appliedFilters.from)} - {toDatetimeLocal(appliedFilters.to)}
+          Range: {formatDateTime(appliedFilters.from)} – {formatDateTime(appliedFilters.to)}
         </div>
       )}
     </section>

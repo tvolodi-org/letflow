@@ -58,11 +58,10 @@ export const examBuilderScreens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={accessState('tenantAdmin')}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <ExamBuilderPage />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

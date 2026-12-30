@@ -849,6 +849,13 @@ defmodule Letflow.Routers.Promotions do
   defp render_apply(conn, {:error, {:promotion_failed, :source_definition_missing}}),
     do: Response.conflict(conn, "the source definition is no longer active")
 
+  defp render_apply(conn, {:error, {:promotion_failed, :plan_changed}}),
+    do:
+      Response.conflict(
+        conn,
+        "the source or target definition changed after the review; submit a new promotion review"
+      )
+
   defp render_apply(conn, {:error, {:promotion_failed, {:conflicts, details}}}),
     do:
       Response.send_problem(

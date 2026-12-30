@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Field } from '@/components/ui/Field'
 import { FormActions, FormSection } from '@/components/ui/FormSection'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { useToast } from '@/hooks/useToast'
 import { LoadMore, RegisterError } from '../register/RegisterShell'
 import { useNames } from '../register/stockNames'
-import { usePickerOptions, anyPickerTruncated } from '../register/stockPickers'
+import { usePickerOptions, anyPickerTruncated, refOptions } from '../register/stockPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import type { NameIds } from '../register/stockRegisterModel'
@@ -166,11 +167,17 @@ function SurplusForm({ orderId }: { orderId: string }) {
       {anyPickerTruncated(locations, items, units, people, lots) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
       <div className="lf-form" data-testid="surplus-form">
         {errorText !== undefined && <Banner tone="danger">{errorText}</Banner>}
-        <Select label={t('counts.surplus.location')} value={f.location} onChange={set('location')} options={locations} placeholder={t('counts.form.select')} />
-        <Select label={t('counts.surplus.item')} value={f.item} onChange={(v) => setF((x) => ({ ...x, item: v, lot: '' }))} options={items} placeholder={t('counts.form.select')} />
-        <Select label={t('counts.surplus.unit')} width="s" value={f.unit} onChange={set('unit')} options={units} placeholder={t('counts.form.select')} />
+        {/* REQ-968: the place, the item, the unit of measure and the responsible are the shared
+            search-and-choose picker (the search is in the field itself). The item is shown CODE - Name
+            (rule 17: the item codes are the codes people type), the other three are shown with the name
+            first and the code small. The lot keeps the plain list: a lot has a code and no name, and its
+            list holds the lots of ONE item. The responsible keeps its empty choice (the dash of the
+            module): it may be unassigned. */}
+        <RefPicker label={t('counts.surplus.location')} data-testid="count-field-place" value={f.location} onChange={(v) => set('location')(v ?? '')} options={refOptions(locations)} />
+        <RefPicker label={t('counts.surplus.item')} data-testid="count-field-item" value={f.item} onChange={(v) => setF((x) => ({ ...x, item: v ?? '', lot: '' }))} options={refOptions(items)} display="codeName" />
+        <RefPicker label={t('counts.surplus.unit')} data-testid="count-field-unit" width="s" value={f.unit} onChange={(v) => set('unit')(v ?? '')} options={refOptions(units)} />
         <Select label={t('counts.surplus.lot')} optional value={f.lot} onChange={set('lot')} options={lots} placeholder={t('stock.common.dash')} disabled={f.item === ''} />
-        <Select label={t('counts.surplus.responsible')} optional value={f.responsible} onChange={set('responsible')} options={people} placeholder={t('stock.common.dash')} />
+        <RefPicker label={t('counts.surplus.responsible')} data-testid="count-field-responsible" optional value={f.responsible} onChange={(v) => set('responsible')(v ?? '')} options={[{ value: '', name: t('stock.common.dash') }, ...refOptions(people)]} />
         <Field
           label={t('counts.surplus.quantity')}
           mono

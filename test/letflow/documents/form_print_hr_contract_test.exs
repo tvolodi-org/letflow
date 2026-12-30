@@ -206,6 +206,133 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     assert length(Enum.uniq(ids)) == 2
   end
 
+  # T-5471: the converter (LibreOffice) drew the Kazakh headings 1, 3, 5 ... 19, 20. A row that
+  # starts after a spacer grid column (`w:gridBefore`) gets an empty cell there, which takes the
+  # numbering of the cell beside it and counts once more. The list itself (S3) was always right.
+  test "S9 no row of the file starts or ends beside an empty grid column" do
+    xml = part(bytes(), "word/document.xml")
+
+    refute xml =~ "gridBefore"
+    refute xml =~ "gridAfter"
+  end
+
+  test "S10 the last heading stays with its table: a header row, kept with the next one" do
+    xml = part(bytes(), "word/document.xml")
+    table = Enum.find(tables(xml), &(text_of(&1) =~ "РЕКВИЗИТЫ"))
+    [heading, parties] = rows(table)
+
+    assert heading =~ "<w:tblHeader/>"
+    assert Enum.all?(paragraphs(heading), &(&1 =~ "<w:keepNext/>"))
+    assert text_of(parties) =~ "Работодатель"
+    assert parties =~ "<w:cantSplit/>"
+  end
+
+  test "S11 each column's signature lines print the name of its language, else the name held" do
+    held = data(%{fixed_term?: true, probation?: true})
+    ru = Map.merge(held, %{"employee" => "Ru Person", "employer" => "Ru Signer"})
+    kk = Map.merge(held, %{"employee" => "Kk Person", "employer" => "Kk Signer"})
+    own = %{"ru" => ru, "kk" => kk}
+
+    assert {:ok, bin} =
+             FormTemplate.fill(@form, bytes(), ru, "ru", @clean ++ [localize: &own[&1]])
+
+    assert signature_names(bin) == %{
+             kk: ["Kk Signer", "Kk Person"],
+             ru: ["Ru Signer", "Ru Person"]
+           }
+
+    for lang <- ["ru", "kk"] do
+      assert signature_names(fill(ru, lang)) == %{
+               kk: ["Ru Signer", "Ru Person"],
+               ru: ["Ru Signer", "Ru Person"]
+             },
+             lang
+    end
+  end
+
+  # T-5476: the header of the contract. The place and the date stood on one line, separated by
+  # about 45 typed spaces, so a date in words fell apart under the place name (the proof of the
+  # fault: state/tasks/T-5471/proof/hr_contract-01.png). They stand in their own cells of a
+  # second row of the title table now, in both language columns.
+  test "S12 the header: the place and the date stand in their own cells of a second row" do
+    xml = part(bytes(), "word/document.xml")
+    table = Enum.find(tables(xml), &(text_of(&1) =~ "ЕҢБЕК ШАРТЫ"))
+
+    assert [titles, header] = rows(table)
+
+    # Row 1: the two titles, as before.
+    assert [kk_title, ru_title] = cells(titles)
+    assert text_of(kk_title) =~ "ЕҢБЕК ШАРТЫ"
+    assert text_of(ru_title) =~ "ТРУДОВОЙ ДОГОВОР"
+
+    # Row 2: in each language column two cells, the place and then the date.
+    assert [kk_place, kk_date, ru_place, ru_date] = cells(header)
+    assert text_of(kk_place) == "{{place}}"
+    assert text_of(kk_date) == "{{contract_date.kk}}"
+    assert text_of(ru_place) == "{{place}}"
+    assert text_of(ru_date) == "{{contract_date.ru}}"
+
+    # The place is on the left of its cell, the date on the right of its own.
+    for {place, date} <- [{kk_place, kk_date}, {ru_place, ru_date}] do
+      assert place =~ ~s(<w:jc w:val="left"/>)
+      assert date =~ ~s(<w:jc w:val="right"/>)
+    end
+
+    # No line between the title and this row and none between the place and the date: the table
+    # draws no inner line, and the only cell border is the line between the two languages.
+    refute table =~ "<w:insideH"
+    refute table =~ "<w:insideV"
+    assert language_line(kk_title)
+    assert language_line(kk_date)
+    refute kk_place =~ "<w:tcBorders"
+    refute ru_place =~ "<w:tcBorders"
+    refute ru_date =~ "<w:tcBorders"
+    refute ru_title =~ "<w:tcBorders"
+
+    # No typed spaces stand between the place and the date.
+    for cell <- cells(table) do
+      refute text_of(cell) =~ ~r/ {3}/, "typed spaces in the header: #{text_of(cell)}"
+    end
+  end
+
+  test "S13 the filled contract prints the place and the date in their own cells" do
+    bin = fill(data(%{fixed_term?: true, probation?: true}), "kk")
+    table = Enum.find(tables(part(bin, "word/document.xml")), &(text_of(&1) =~ "ЕҢБЕК ШАРТЫ"))
+
+    assert [_titles, header] = rows(table)
+    assert [kk_place, kk_date, ru_place, ru_date] = cells(header)
+
+    assert text_of(kk_place) == "Invented City"
+    assert text_of(kk_date) == "1 March 2026"
+    assert text_of(ru_place) == "Invented City"
+    assert text_of(ru_date) == "1 March 2026"
+  end
+
+  defp tables(xml), do: ~r/<w:tbl>.*?<\/w:tbl>/s |> Regex.scan(xml) |> Enum.map(&hd/1)
+  defp rows(table), do: ~r/<w:tr[ >].*?<\/w:tr>/s |> Regex.scan(table) |> Enum.map(&hd/1)
+  defp cells(row), do: ~r/<w:tc>.*?<\/w:tc>/s |> Regex.scan(row) |> Enum.map(&hd/1)
+
+  # The right border of a cell: the line between the two language columns.
+  defp language_line(cell), do: cell =~ ~s(<w:tcBorders><w:right w:val="single")
+
+  # The names on the lines `________________ /name/` of the employer and then of the employee,
+  # by column (the Kazakh cell is the first of a row).
+  defp signature_names(bin) do
+    cells =
+      for table <- tables(part(bin, "word/document.xml")),
+          row <- rows(table),
+          {cell, column} <-
+            ~r/<w:tc>.*?<\/w:tc>/s
+            |> Regex.scan(row)
+            |> Enum.map(&hd/1)
+            |> Enum.zip([:kk, :ru]),
+          paragraph <- paragraphs(cell),
+          [_, name] <- [Regex.run(~r/_{12,}\s*\/\s*([^\/]*?)\s*\//u, text_of(paragraph))],
+          do: {column, name}
+
+    Enum.group_by(cells, &elem(&1, 0), &elem(&1, 1))
+  end
+
   test "S4 the references point to their clauses in all four cases" do
     for fixed? <- [true, false], probation? <- [true, false], {lang, column} <- @columns do
       bin = fill(data(%{fixed_term?: fixed?, probation?: probation?}), lang)
@@ -309,9 +436,10 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
             text =~ ~r/^_{12}(\s+_{12})*$/u,
             do: length(Regex.scan(~r/_{12}/, text))
 
-      # In file order: place and date under the two titles; then the requisites of the two
-      # columns: the company (with the signer's position), and the employee.
-      assert lines == [2, 2, 1, 2, 1, 2, 1, 1], lang
+      # In file order: the place and the date of each language column stand in their own cells
+      # (T-5476), so each is a line of its own; then the requisites of the two columns: the
+      # company (with the signer's position), and the employee.
+      assert lines == [1, 1, 1, 1, 1, 2, 1, 2, 1, 1], "#{lang}: #{inspect(lines)}"
     end
   end
 end

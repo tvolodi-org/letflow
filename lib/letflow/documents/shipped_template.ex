@@ -7,7 +7,8 @@ defmodule Letflow.Documents.ShippedTemplate do
   Its names come from the print builder of the owning module (`print_names/1`, the keys
   `:fields` and `:signatures`); its languages are the two of the file, Russian and Kazakh.
 
-  It prints as Word only: there is no converter yet, so a PDF is refused.
+  It prints as Word only while the Word-to-PDF converter is off (the default); with it on, the PDF
+  is the filled Word file converted (T-5472, `Letflow.Documents.PdfConverter`).
   The files are compile-time data, like the JSON layouts.
   """
 

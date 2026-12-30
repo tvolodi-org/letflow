@@ -365,7 +365,7 @@ and carries no day of the calendar (no date, no letter, no name) and an empty re
 (`GET /orders/print-empty`, `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty`). **The empty print is never refused for an empty year** — an
 empty calendar is exactly what the officer asks for; the refusal `calendar_year_empty` belongs to the FILLED print of a year with no
 days, where there is nothing to print. A tenant that edits its copy of the template prints the `.docx` from its copy
-(`lib/letflow/documents/official_form_templates.ex`; while that copy is usable for the language of the print the PDF is refused -- `pdf_own_template`, 0089 D6 as amended on 27 Dec 2026, T-5368 -- so the sheet prints as Word only); the default is never changed by the tenant (D-268).
+(`lib/letflow/documents/official_form_templates.ex`; while that copy is usable for the language of the print the PDF is refused -- `pdf_own_template`, 0089 D6 as amended on 27 Dec 2026, T-5368 -- so the sheet prints as Word only while the Word-to-PDF converter is off; with it on, the PDF is that filled copy converted, decision 0096); the default is never changed by the tenant (D-268).
 
 The FILLED print writes the print log line, as every prefilled print does (`controls.md` section 5): who printed the calendar of
 which year, when — the year and the format only, never the printed text. The EMPTY print is the same sheet with the cells empty:

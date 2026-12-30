@@ -306,8 +306,6 @@ samp {
   .lf-doc > .lf-doc__list:not(.is-collapsed) { min-height: max(100%, min(40rem, calc(100vh - 2 * var(--space-4)))); }
   .lf-doc:has(> .lf-doc__blank) > .lf-doc__list:not(.is-collapsed) { height: auto; max-height: calc(100vh - 2 * var(--space-4)); }
 }
-/* T-1490: a disabled text input (inventory number of a posted card) reads as read-only, like the disabled select. */
-.lf-form input:disabled { opacity: .55; cursor: not-allowed; }
 /* T-1561: notification bell (badge, popover list). Reuses the lang-menu popover and item. */
 .lf-bell { position: relative; }
 .lf-bell__trigger { position: relative; }
@@ -860,6 +858,11 @@ samp {
 /* T-5366: the employee picker - the field of the input takes the rest of the row, the search button stands beside its box. */
 .lf-picker-row { flex-wrap: nowrap; align-items: flex-end; }
 .lf-picker-row > .lf-field { flex: 1 1 auto; min-width: 0; }
+
+/* T-5393: the value of a locked control that must wrap (a chosen employee of an HR order). */
+.lf-control > output { flex: 1; min-width: 0; align-self: center; padding: var(--space-2) var(--space-3); font: var(--type-control); color: var(--ink); overflow-wrap: anywhere; }
+.lf-chosen-name { align-self: center; min-width: 0; padding-left: var(--space-3); overflow-wrap: anywhere; }
+
 /* T-5430: the home page. The page's own gap spaces the blocks, so the hint blocks add no margin of their own. */
 .lf-dashboard .lf-install-hint { margin: 0; }
 .lf-dashboard__panels { display: grid; gap: var(--space-4); min-width: 0; }
@@ -867,7 +870,63 @@ samp {
 .lf-mytasks li + li { border-top: 1px solid var(--line); }
 .lf-mytasks__link { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); padding-block: var(--space-2); color: var(--ink); text-decoration: none; }
 .lf-mytasks__all { margin: var(--space-3) 0 0; }
+
 /* T-5431: the Groups screen - the page, the blocks of its members dialog, the tick list and a member row. */
 .lf-groups, .lf-groups__stack { display: grid; gap: var(--space-4); align-content: start; }
 .lf-groups__picker { display: grid; gap: var(--space-2); justify-items: start; max-height: 14rem; overflow: auto; }
 .lf-groups__member { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); }
+/* T-5427 (design rule 28, one filled button): while the detail pane of the list-and-card shell or the document
+   form holds a filled button (the Save of an open form, the step of a document), the create action of the page
+   header is drawn outlined; a filled button of the card header is outlined too while a form is open. A hidden tab
+   panel does not count. The screens change nothing for it. */
+body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), .lf-doc > :not(.lf-doc__list) .lf-btn--primary:not([hidden] *)) .lf-pagehead__actions .lf-btn--primary,
+.lf-reg__details:has(:is(form, .lf-form) .lf-btn--primary:not([hidden] *)) :is(.lf-detail-head, .lf-card__head) .lf-btn--primary { background: var(--paper-raised); color: var(--ink); border-color: var(--line-strong); }
+body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), .lf-doc > :not(.lf-doc__list) .lf-btn--primary:not([hidden] *)) .lf-pagehead__actions .lf-btn--primary:hover,
+.lf-reg__details:has(:is(form, .lf-form) .lf-btn--primary:not([hidden] *)) :is(.lf-detail-head, .lf-card__head) .lf-btn--primary:hover { background: var(--paper-raised); border-color: var(--ink); }
+/* T-5427: the labour contract form - two short fields in a row, one on a phone. */
+.lf-hr-contract .lf-form__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lf-hr-contract .lf-form__row > * { min-width: 0; }
+.lf-hr-contract .lf-form__row .lf-field, .lf-hr-contract .lf-form__row .lf-refpicker { width: 100%; }
+.lf-hr-contract .lf-form__row .lf-refpicker__anchor { flex: 1 1 auto; }
+@media (max-width: 640px) { .lf-hr-contract .lf-form__row { grid-template-columns: minmax(0, 1fr); } }
+
+/* T-5434: the shared row menu (RowMenu). The trigger is as high as the button beside it, 44 px on a phone; items are
+   44 px; a dangerous item is red. */
+@media (max-width: 640px) { .lf-btn.lf-btn.lf-rowmenu__trigger { --h: 44px; min-width: 44px; } }
+.lf-lang__item.lf-rowmenu__item { min-height: 44px; }
+.lf-lang__item.lf-rowmenu__item--danger { color: var(--danger); }
+
+/* REQ-966 (T-5398): the unit filter of the positions and the employees lists stands in the body of the list
+   card, where the search above it stands in the tools area. Without a side space of its own the label and the
+   frame of the filter touched the edge of the card (the one look of the chief designer, 30 Dec 2026): the
+   filter takes the side space of the search above it. */
+.lf-org__filter { padding-inline: var(--space-4); }
+
+/* REQ-966 (T-5398): the shared picker opens its list in a portal on the body of the page. A picker that stands
+   inside a dialog (the transfer dialog of the employees, the move dialog of the units) opened its list BEHIND
+   the scrim of the dialog: the scrim stands on the layer of the modal (--z-modal) and the list on the layer of
+   the popover (--z-popover, below the modal), so the row could not be chosen with the mouse or with the finger.
+   The list of the picker stands one step above the scrim of the dialog. The rule lives here, in the style of the
+   app and not in the shared component: components.css is the released copy of the design system. */
+.lf-refpicker__pop { z-index: calc(var(--z-modal) + 1); }
+
+/* T-5432: the Users list and the user detail - the page, the create form and the tick lists. */
+.lf-users, .lf-users__stack { display: grid; gap: var(--space-4); align-content: start; }
+.lf-users__checks { display: grid; gap: var(--space-2); justify-items: start; align-content: start; }
+.lf-users__live { display: grid; gap: var(--space-2); }
+.lf-users__live:empty { display: none; }
+.lf-users__desc { display: block; }
+.lf-users__search::-webkit-search-cancel-button { display: none; }
+
+/* T-5396: a locked field is opened to be read. The value stays in the normal ink and only the box goes quiet
+   (sunken paper, light line, no shadow). No opacity: it made a value look like a placeholder. It overrides the
+   fade of components.css (this file loads after it). The `:has` half covers a control that is disabled on the
+   input alone. Buttons, checkboxes and switches keep their own disabled look. */
+.lf-control[aria-disabled="true"],
+.lf-control:has(> input:disabled:not([type="checkbox"], [type="radio"]), > select:disabled, > textarea:disabled) { opacity: 1; background: var(--paper-sunken); border-color: var(--line); box-shadow: none; cursor: not-allowed; }
+.lf-field--error .lf-control[aria-disabled="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.lf-control input:disabled, .lf-control select:disabled, .lf-control textarea:disabled { opacity: 1; color: var(--ink); -webkit-text-fill-color: var(--ink); cursor: not-allowed; }
+/* A locked field without a value shows no placeholder and no example text. */
+.lf-control input:disabled::placeholder, .lf-control textarea:disabled::placeholder,
+.lf-control--readonly input::placeholder, .lf-control--readonly textarea::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -webkit-text-fill-color: transparent; }

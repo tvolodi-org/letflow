@@ -8,9 +8,9 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import { FormSection } from '@/components/ui/FormSection'
-import { Select } from '@/components/ui/Select'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { useToast } from '@/hooks/useToast'
-import { usePickerOptions } from '../register/stockPickers'
+import { usePickerOptions, refOptions } from '../register/stockPickers'
 import { countsApi, type ScanBody } from './counts.api'
 import { isNetworkFailure, newScanId, reasonMessageId } from './countsModel'
 import { useCountsWrite } from './useCountsWrite'
@@ -80,17 +80,19 @@ export function ScanField({ orderId, locationIds, onLine }: { orderId: string; l
       <div className="lf-form" data-testid="scan-field">
         {errorText !== null && <Banner tone="danger">{errorText}</Banner>}
         {info !== null && <Banner tone="info">{info}</Banner>}
-        <Select
+        {/* REQ-968: the current place is the shared search-and-choose picker (the name of the place first,
+            its code small). The text field of the scanner stays as it is: it keeps the focus and sends the
+            scanned text unchanged on Enter. */}
+        <RefPicker
           label={t('counts.scan.place')}
           value={place}
           onChange={(v) => {
-            setPlace(v)
+            setPlace(v ?? '')
             setNeed(null)
           }}
-          options={options}
-          placeholder={t('counts.form.select')}
+          options={refOptions(options)}
           error={need === 'place' ? t('counts.scan.needPlace') : undefined}
-          data-testid="scan-place"
+          data-testid="count-field-current-place"
         />
         <Field label={t('counts.scan.label')} hint={t('counts.scan.hint')} mono error={fieldError}>
           <input

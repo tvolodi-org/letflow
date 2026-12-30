@@ -9,24 +9,22 @@ import type { HarnessScreen } from '../types'
 
 const shell = (children: ReactElement): ReactElement => (
   <StockIntlProvider>
-    <div className="lf-main">
-      <main className="lf-content">
+    <>
+      
         <div className="lf-form__actions">
           {children}
         </div>
-      </main>
-    </div>
+    </>
   </StockIntlProvider>
 )
 
 /** The real position: the menu in the right-hand action row of a PageHeader (the clipping complaint, T-1441). */
 const headed = (title: string, children: ReactElement): ReactElement => (
   <StockIntlProvider>
-    <div className="lf-main">
-      <main className="lf-content">
+    <>
+      
         <PageHeader eyebrow="Stock" title={title} lede="Official forms are in one menu." actions={children} />
-      </main>
-    </div>
+    </>
   </StockIntlProvider>
 )
 

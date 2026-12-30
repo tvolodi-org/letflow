@@ -304,7 +304,7 @@ describe('the recorded limit of the environment is a HARNESS fault, not a red of
   const LIMIT = {
     status: 409,
     code: 'sign_in_creation_off',
-    because: 'the setting LETFLOW_REALM_USERS_ENABLED is off on QA',
+    because: 'the setting LETFLOW_REALM_USERS_ENABLED is off in this deployment',
   }
 
   it('the answer IS the limit: the walk stops with the prefix, and the line names the limit', async () => {

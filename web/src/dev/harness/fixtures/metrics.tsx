@@ -144,11 +144,10 @@ function screen(name: string, html: boolean): HarnessScreen {
     render: ({ state }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <MetricsSeam state={state} html={html} />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -174,11 +173,10 @@ export const metricsScreens: HarnessScreen[] = [
     render: ({ state }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={HEALTH_ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <HealthSeam state={state} />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -189,11 +187,10 @@ export const metricsScreens: HarnessScreen[] = [
     render: ({ state }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={HEALTH_ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <HealthSeam state={state} degraded />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -202,11 +199,10 @@ export const metricsScreens: HarnessScreen[] = [
     name: 'metrics-red',
     routes: [],
     render: (): ReactElement => (
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <RisingPanel />
-        </main>
-      </div>
+      </>
     ),
   },
 ]

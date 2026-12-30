@@ -34,18 +34,18 @@ import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { ACTIVE_TRUE, DELETED_FALSE, locationsApi, type NodeCreate, type NodeUpdate } from './locations.api'
 import { LocationsIntlProvider } from './LocationsIntlProvider'
-import { LocationsShell, fieldMarked, useErrorText, useLocationRows } from './LocationsShell'
+import { LocationsPickerField, LocationsShell, fieldMarked, useErrorText, useLocationRows } from './LocationsShell'
 import {
   LOCATION_NODE,
   LOCATION_TYPES,
   isActive,
   kindSuggestions,
-  moveTargets,
+  moveTargetOptions,
   pathOf,
+  placeOptions,
   reasonOf,
   textOf,
   toTreeNodes,
-  treeOptions,
 } from './locationsModel'
 import { useLocationsWrite, type LocationsWriteResult } from './useLocationsWrite'
 
@@ -234,14 +234,15 @@ function NodeForm(props: {
       <FormSection title={t('locations.tree.sectionPlace')}>
         {isNew && (
           <FormRow>
-            <Select
+            <LocationsPickerField
+              name="parent_id"
               label={t('locations.common.parent')}
               width="l"
-              name="parent_id"
               value={form.parent_id}
-              options={treeOptions(nodes, 'parent_id')}
-              placeholder={t('locations.tree.noParent')}
+              options={placeOptions(nodes)}
+              emptyChoice={t('locations.tree.noParent')}
               error={errorOf('parent_id')}
+              emptyState={{ text: t('locations.tree.emptyTitle'), reason: t('locations.tree.emptyText') }}
               onChange={(v) => setForm({ ...form, parent_id: v })}
             />
           </FormRow>
@@ -448,6 +449,7 @@ function LocationTreeInner({ initialSelectedId, initialTab, initialCodesDialog }
                   <Button
                     variant="secondary"
                     size="sm"
+                    data-testid="loc-move-open"
                     onClick={() => {
                       write.clearError()
                       setMoveTo(textOf(selected, 'parent_id'))
@@ -554,16 +556,14 @@ function LocationTreeInner({ initialSelectedId, initialTab, initialCodesDialog }
         testId="loc-move"
       >
         {moving !== null && (
-          <Select
-            label={t('locations.tree.moveTarget')}
+          <LocationsPickerField
             name="move_to"
+            label={t('locations.tree.moveTarget')}
             value={moveTo}
-            options={moveTargets(nodes, moving.record_id).map((r) => ({
-              value: r.record_id,
-              label: textOf(r, 'name') || textOf(r, 'code'),
-            }))}
-            placeholder={t('locations.tree.moveRoot')}
+            options={moveTargetOptions(nodes, moving.record_id)}
+            emptyChoice={t('locations.tree.moveRoot')}
             error={fieldMarked(write.error, 'parent_id') ? t('locations.common.fieldInvalid') : undefined}
+            emptyState={{ text: t('locations.tree.emptyTitle'), reason: t('locations.tree.emptyText') }}
             onChange={setMoveTo}
           />
         )}

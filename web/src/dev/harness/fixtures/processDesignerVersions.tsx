@@ -92,15 +92,14 @@ function frame(def: ProcessDefinition, initialBaseId?: string): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
     <ProcessDiagramIntlProvider>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <PageHeader eyebrow="Definitions" title={def.name} lede="Versions of this definition." />
           <div className="lf-pd__toolbar">
             <DefinitionViewSwitch view="versions" onChange={() => {}} unsaved={false} canEditDiagram canShowVersions />
           </div>
           <DefinitionVersionsPane def={def} initialBaseId={initialBaseId} />
-        </main>
-      </div>
+      </>
     </ProcessDiagramIntlProvider>
     </AuthContext.Provider>
   )
