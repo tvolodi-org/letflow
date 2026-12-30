@@ -619,7 +619,7 @@ function HrEmployeeCardInner({
                 />
               </div>
               {!dismissed && !archived && !editing && (
-                <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
+                <Button variant="secondary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
                   {t('hr.employees.card.edit')}
                 </Button>
               )}

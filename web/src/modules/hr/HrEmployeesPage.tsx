@@ -1,7 +1,7 @@
 /** HrEmployeesPage — the employee cards of the company (HR slice H1, build row W2; BP-HR-03).
  *
- *  The list of the Chief HR Officer: the cards of this company, an exact search by the personnel number, the
- *  surname or the IIN, and the way to a new employee. The rows show readable values (the personnel number, the
+ *  The list of the Chief HR Officer: the cards of this company, one search box for the personnel number, the
+ *  start of the surname or the IIN, and the way to a new employee. The rows show readable values (the personnel number, the
  *  name, the unit and the position by name), never a raw id.
  *
  *  The screen is the list of the design system's ListDetail (the rule 2a: one record is read and written in
@@ -20,6 +20,7 @@
  *  Invented people only (D-261): the screen carries no name of a real person. */
 import { useEffect, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useHrQueryKeys } from './hrQueryKeys'
@@ -33,14 +34,14 @@ import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { PrintAction } from '@/components/ui/PrintPreviewDialog'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
-import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import HrEmployeeCardPage, { type HrCardTab } from './HrEmployeeCardPage'
 import HrEmployeeCreatePage from './HrEmployeeCreatePage'
 import type { DismissalType } from './hrDismissal.api'
-import { hrEmployeesApi, hrRefusal, type HrCard } from './hrEmployees.api'
+import { pickerFilters } from './HrEmployeePicker'
+import { hrEmployeesApi, hrRefusal, type HrCard, type HrEmployeeFilter } from './hrEmployees.api'
 import { hrApi } from './hr.api'
 import { HrIntlProvider } from './hrMessages'
 import { printErrorId } from './hrPrint'
@@ -62,10 +63,28 @@ function fullName(card: HrCard): string {
   return [card.surname, card.name, card.patronymic].filter(Boolean).join(' ')
 }
 
-/** The search of the list: the field to match and the value to match. */
-export interface HrEmployeeSearch {
-  by: 'code' | 'surname' | 'iin'
-  value: string
+/** The cursor of each query of one search: `null` reads the first page, `undefined` means that query has no
+ *  more rows. */
+type SearchCursors = (string | null | undefined)[]
+
+/** One page of the list for the text of the search box. The box reads the text the way the employee picker does
+ *  (`pickerFilters`): 12 digits are an IIN, anything else is a personnel number AND the start of a surname, so
+ *  two queries are read and their rows are joined. An empty text is the whole list. */
+async function readCards(filters: HrEmployeeFilter[], archived: boolean, cursors: SearchCursors) {
+  const pages = await Promise.all(
+    filters.map((filter, i) =>
+      cursors[i] === undefined
+        ? null
+        : hrEmployeesApi.list(
+            { ...filter, ...(archived ? { archived: 'true' as const } : {}) },
+            { limit: PAGE_SIZE, cursor: cursors[i] },
+          ),
+    ),
+  )
+  return {
+    items: pages.flatMap(page => page?.items ?? []),
+    next: pages.map(page => page?.next_cursor ?? undefined) as SearchCursors,
+  }
 }
 
 function HrEmployeesInner({
@@ -77,7 +96,7 @@ function HrEmployeesInner({
 }: {
   employeeId?: string
   newEmployee?: boolean
-  initialSearch?: HrEmployeeSearch
+  initialSearch?: string
   initialTab?: HrCardTab
   /** The type of the dismissal the tab opens with (T-4750: the "New order" menu of the register
    *  opens the dismissal of a kind at its form). */
@@ -96,11 +115,10 @@ function HrEmployeesInner({
   /** The language of the interface: the print dialog opens in it when the document has it (REQ-938). */
   const uiLocale = useUiLocale()
 
-  const [by, setBy] = useState<HrEmployeeSearch['by']>(initialSearch?.by ?? 'code')
-  const [value, setValue] = useState(initialSearch?.value ?? '')
+  const [value, setValue] = useState(initialSearch ?? '')
   /** T-4742: the archived cards are hidden unless the officer asks for them. */
   const [showArchived, setShowArchived] = useState(false)
-  const [applied, setApplied] = useState<HrEmployeeSearch>(initialSearch ?? { by: 'code', value: '' })
+  const [applied, setApplied] = useState((initialSearch ?? '').trim())
   /** The card that is open in the detail pane: the one the route names, the one the reader clicks. */
   const [picked, setPicked] = useState<string | null>(employeeId ?? null)
   /** The EMPTY print of the documents of the card (BP-HR-35): the layout with every value blank. It
@@ -123,21 +141,22 @@ function HrEmployeesInner({
     setCreating(newEmployee ?? false)
   }, [newEmployee])
 
-  const filter = {
-    ...(applied.value === '' ? {} : { [applied.by]: applied.value }),
-    ...(showArchived ? { archived: 'true' as const } : {}),
-  }
+  const filters: HrEmployeeFilter[] = applied === '' ? [{}] : pickerFilters(applied)
   const list = useInfiniteQuery({
-    queryKey: keys.employees(`${applied.by}:${applied.value}:${showArchived ? 'archived' : 'live'}`),
-    queryFn: ({ pageParam }) => hrEmployeesApi.list(filter, { limit: PAGE_SIZE, cursor: pageParam }),
-    initialPageParam: null as string | null,
-    getNextPageParam: page => page.next_cursor ?? undefined,
+    queryKey: keys.employees(`search:${applied}:${showArchived ? 'archived' : 'live'}`),
+    queryFn: ({ pageParam }) => readCards(filters, showArchived, pageParam),
+    initialPageParam: filters.map(() => null) as SearchCursors,
+    getNextPageParam: page => (page.next.some(cursor => cursor !== undefined) ? page.next : undefined),
     retry: false,
   })
 
-  const items = list.data?.pages.flatMap(page => page.items) ?? []
-  const lastPage = list.data?.pages[list.data.pages.length - 1]
-  const nextCursor = lastPage?.next_cursor ?? null
+  // A card both queries answer (or two pages answer) is one row.
+  const seen = new Set<string>()
+  const items = (list.data?.pages.flatMap(page => page.items) ?? []).filter(card => {
+    if (seen.has(card.record_id)) return false
+    seen.add(card.record_id)
+    return true
+  })
   const unitName = (id: string | null | undefined): string =>
     org.units.find(u => u.id === id)?.label ?? '—'
   const positionName = (id: string | null | undefined): string =>
@@ -165,12 +184,12 @@ function HrEmployeesInner({
   const state = forbidden ? 'permission-denied' : 'success'
 
   function search(): void {
-    setApplied({ by, value: value.trim() })
+    setApplied(value.trim())
   }
 
   function clear(): void {
     setValue('')
-    setApplied({ by, value: '' })
+    setApplied('')
   }
 
   /** A card of a row opens in the detail pane, and the route names it. */
@@ -194,7 +213,7 @@ function HrEmployeesInner({
 
   // A search that matched nobody is not an empty company: the screen says that the search found nothing and
   // offers to clear it.
-  const filtered = applied.value !== ''
+  const filtered = applied !== ''
 
   const detail = creating ? (
     <HrEmployeeCreatePage onCancel={close} onDirtyChange={setFormDirty} />
@@ -257,19 +276,23 @@ function HrEmployeesInner({
           empty={<p className="lf-hint">{t('hr.employees.card.empty')}</p>}
           tools={
             <div className="lf-toolbar">
-              <Select
-                name="hr-employees-search-by"
-                label={t('hr.employees.search.by')}
-                value={by}
-                options={[
-                  { value: 'code', label: t('hr.employees.search.personnelNumber') },
-                  { value: 'surname', label: t('hr.employees.search.surname') },
-                  { value: 'iin', label: t('hr.employees.search.iin') },
-                ]}
-                onChange={v => setBy(v as 'code' | 'surname' | 'iin')}
-                width="s"
-              />
-              <Field label={t('hr.employees.search.value')} width="m">
+              <Field
+                label={t('hr.employees.search.value')}
+                width="l"
+                trailing={
+                  value !== '' || filtered ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      label={t('hr.employees.search.clear')}
+                      icon={<X className="lf-icon" aria-hidden="true" />}
+                      onClick={clear}
+                      data-testid="hr-employees-clear"
+                    />
+                  ) : undefined
+                }
+              >
                 <input
                   name="hr-employees-search-value"
                   value={value}
@@ -286,11 +309,8 @@ function HrEmployeesInner({
                 onChange={setShowArchived}
                 data-testid="hr-employees-show-archived"
               />
-              <Button variant="primary" size="sm" onClick={search} data-testid="hr-employees-search">
+              <Button variant="secondary" size="sm" onClick={search} data-testid="hr-employees-search">
                 {t('hr.employees.search.button')}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={clear} data-testid="hr-employees-clear">
-                {t('hr.employees.search.clear')}
               </Button>
             </div>
           }
@@ -331,7 +351,7 @@ function HrEmployeesInner({
                   })}
                   emptyMessage={filtered ? t('hr.employees.noMatch.title') : t('hr.employees.empty.title')}
                   emptyText={
-                    filtered ? t('hr.employees.noMatch.text', { value: applied.value }) : t('hr.employees.empty.text')
+                    filtered ? t('hr.employees.noMatch.text', { value: applied }) : t('hr.employees.empty.text')
                   }
                   emptyAction={
                     filtered ? (
@@ -388,7 +408,7 @@ function HrEmployeesInner({
               )}
               {/* The list of the server is a page: the officer reads the rest with the button under the list
                   (the page is named, so the limit is not hidden). */}
-              {nextCursor && (
+              {list.hasNextPage && (
                 <div className="lf-btn-row">
                   <Button
                     variant="secondary"
@@ -420,7 +440,7 @@ export default function HrEmployeesPage({
 }: {
   employeeId?: string
   newEmployee?: boolean
-  initialSearch?: HrEmployeeSearch
+  initialSearch?: string
   initialTab?: HrCardTab
   initialDismissalType?: DismissalType
 } = {}) {

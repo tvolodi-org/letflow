@@ -534,7 +534,7 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     // search found nothing (not that the company has no employees).
     name: 'hr-employees-no-match',
     routes: [employeesRoute([]), orgUnitRoute],
-    render: () => page(<HrEmployeesPage initialSearch={{ by: 'surname', value: 'NoSuchEmployee' }} />),
+    render: () => page(<HrEmployeesPage initialSearch="NoSuchEmployee" />),
   },
   {
     // The long text: the list of a company whose card carries a long name. The cell of the name wraps inside
