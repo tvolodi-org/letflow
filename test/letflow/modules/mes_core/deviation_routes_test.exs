@@ -214,7 +214,11 @@ defmodule Letflow.Modules.MesCore.DeviationRoutesTest do
     end
 
     sign.(a.keeper, "prepared")
-    # T-5447: the raiser (a.admin) may not approve; a second person signs.
+    # T-5447: the raiser (a.admin) may not approve over the route; a second person signs.
+    own =
+      call(:post, "#{@base}/deviations/#{did}/signatures", a.admin, %{"meaning" => "approved"})
+
+    assert own.status == 409 and json(own)["reason"] == "raiser_cannot_approve"
     sign.(a.auditor, "approved")
 
     one = json(call(:get, "#{@base}/deviations/#{did}", a.admin))
