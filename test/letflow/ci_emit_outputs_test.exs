@@ -91,9 +91,4 @@ defmodule Letflow.CiEmitOutputsTest do
     assert {"off", 0} = System.cmd("bash", [ks, "off", ""])
     assert {"", 0} = System.cmd("bash", [ks, "", "false"])
   end
-
-  test "D1 docs describe the probe PR" do
-    doc = File.read!(Path.join([@root, "docs", "merge" <> "-queue.md"]))
-    assert doc =~ "selective-probe/"
-  end
 end

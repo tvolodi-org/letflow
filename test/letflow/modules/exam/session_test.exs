@@ -1899,9 +1899,23 @@ defmodule Letflow.Modules.Exam.SessionTest do
   describe "T-5451 -- list_available_exams/2 offers only assigned exams" do
     test "another candidate's exam and an unassigned one are not listed, on any page" do
       %{schema_name: schema} = tenant("t5451-list-assigned")
-      %{exam: mine} = build_minimal_exam!(schema)
-      %{exam: theirs} = build_minimal_exam!(schema)
-      %{exam: unassigned} = build_minimal_exam!(schema)
+      # Not `create_exam!/2`: that one assigns the exam to everyone.
+      [mine, theirs, unassigned] =
+        for _ <- 1..3 do
+          ExamFixtures.create_record!(schema, "exam", %{
+            "title" => %{"en" => "Exam"},
+            "status" => "active",
+            "time_limit_minutes" => 30,
+            "passing_score_pct" => 60.0,
+            "max_attempts" => 1,
+            "shuffle_questions" => false,
+            "shuffle_options" => false,
+            "show_answers" => "never",
+            "on_tab_switch" => "log",
+            "certificate_enabled" => false
+          })
+        end
+
       me = Ecto.UUID.generate()
       ExamFixtures.assign!(schema, mine.record_id, "user", me)
       ExamFixtures.assign!(schema, theirs.record_id, "user", Ecto.UUID.generate())

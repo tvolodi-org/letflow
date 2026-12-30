@@ -604,7 +604,8 @@ defmodule Letflow.Modules.Exam.GradingMarkTest do
           "status" => "grading_pending",
           "started_at" => "2026-10-01T10:00:00Z",
           "expires_at" => "2026-10-01T11:00:00Z",
-          "attempt_number" => 1
+          "seed" => 7,
+          "passed" => false
         })
 
       row = score!(schema, session.record_id, short.record_id, 0.0, 2.0, "pending_manual")

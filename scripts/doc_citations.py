@@ -8,7 +8,8 @@ quotes, and nothing between the merge and main read the whole set (fb32a6f6 reac
 tree; it needs no postgres and no mix and runs in seconds.
 
 Pages read: tracked `*.md` under docs/, .claude/agents/ and the root, and the map pages
-`docs/bp/*.json` (their `code_refs`).
+`docs/bp/*.json` (their `code_refs`). NOT read: `docs/status/` - a dated report describes the tree
+of its date (T-5422).
 
 Claims (the rules of the team's host check, in the compact form the product carries):
   * POINTER  `path:LINE` or `path:A-B` in backticks: the file is in the tree (a bare file name
@@ -40,6 +41,8 @@ WINDOW = 3
 BASELINE = "scripts/doc_citations_baseline.json"
 ARTIFACT_SUFFIX = (".json", ".jsonl", ".txt", ".csv", ".log")
 DOC_PREFIXES = ("docs/", ".claude/agents/")
+# Dated reports describe the tree of their date and are not rewritten when the code moves (T-5422).
+SKIP_PREFIXES = ("docs/status/",)
 
 SPAN = re.compile(r"`([^`\n]+)`")
 POINTER = re.compile(r"^(?P<path>[A-Za-z0-9_][A-Za-z0-9_./-]*\.[A-Za-z0-9]{1,10}):(?P<a>\d+)(?:-(?P<b>\d+))?$")
@@ -82,6 +85,8 @@ class Tree:
 
 
 def is_page(path: str) -> bool:
+    if path.startswith(SKIP_PREFIXES):
+        return False
     if path.endswith(".md"):
         return path.startswith(DOC_PREFIXES) or "/" not in path
     return path.startswith("docs/bp/") and path.endswith(".json") and path.count("/") == 2

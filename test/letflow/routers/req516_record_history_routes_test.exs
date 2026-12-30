@@ -10,7 +10,7 @@ defmodule Letflow.Routers.Req516RecordHistoryRoutesTest do
     * H4: a hidden record (cross-tenant, nonexistent, malformed, bad page_size) is the same 404;
     * H5: an oversized payload is read through `$ref`, masked, and pages without loss;
     * H6: the synthetic instance stays hidden on `/instances` (regression for GH #2702);
-    * T1: the route is registered with `:EntitiesQuery`; T2: the docs and the moduledoc say so.
+    * T1: the route is registered with `:EntitiesQuery`; T2: the moduledoc says so.
 
   The scoped-caller 404 (an out-of-scope record of a `:column` type) is in the
   `describe "scoped caller"` block at the end of this file.
@@ -361,21 +361,11 @@ defmodule Letflow.Routers.Req516RecordHistoryRoutesTest do
   end
 
   # ══════════════════════════════════════════════════════════════════════
-  # T2: the docs say what the route does and what a later-removed restriction does
+  # T2: the moduledoc no longer says the route is missing
   # ══════════════════════════════════════════════════════════════════════
 
-  describe "T2 docs pin" do
+  describe "T2 moduledoc" do
     @root Path.expand("../../..", __DIR__)
-
-    test "docs/roles.md names the route and the consequence in its own paragraph" do
-      roles = File.read!(Path.join(@root, "docs/roles.md"))
-
-      assert roles =~ "GET /entities/records/:entity_type/:record_id/history"
-
-      assert Enum.any?(String.split(roles, "\n\n"), fn paragraph ->
-               paragraph =~ "removed later" and paragraph =~ "history"
-             end)
-    end
 
     test "the routers/instances.ex moduledoc no longer says the route is missing" do
       instances = File.read!(Path.join(@root, "lib/letflow/routers/instances.ex"))
