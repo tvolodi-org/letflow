@@ -50,6 +50,10 @@ defmodule Letflow.Documents.FormTemplate do
       ratio: 100,
       image: 524_288,
       depth: 256,
+      tags: 400_000,
+      namespaces: 4_096,
+      filled_bytes: 20_971_520,
+      filled_nodes: 500_000,
       name: 64,
       refusals: 100,
       placeholders: @max_placeholders

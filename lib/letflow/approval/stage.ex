@@ -6,7 +6,9 @@ defmodule Letflow.Approval.Stage do
   ## What marks a stage
 
   A `HUMAN_TASK` node with the attribute `approval_route`: `true` means the module that owns the
-  definition (`process_definitions.owner_module` of the instance's pinned definition); a non-empty
+  definition (`process_definitions.owner_module` of the instance's pinned definition; a tenant's copy
+  carries none, so the module of the standard it is or was bound to,
+  `Letflow.Definitions.Bindings.module_of_copy/2`); a non-empty
   string names a module (so a tenant-authored definition can use a module's route). Anything else is
   not a stage. The route is the row of `Letflow.Approval.Routes` for that module, read live at each
   decision; no row or no stage = today's behaviour (the task as drawn, no decision row).
@@ -62,6 +64,7 @@ defmodule Letflow.Approval.Stage do
   alias Letflow.Approval.Route
   alias Letflow.Approval.Routes
   alias Letflow.Audit
+  alias Letflow.Definitions.Bindings
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.InstanceDefinitionSnapshot
   alias Letflow.Definitions.ProcessDefinition
@@ -101,9 +104,9 @@ defmodule Letflow.Approval.Stage do
   defp module_of(true, instance_id, prefix) do
     with %InstanceDefinitionSnapshot{definition_id: definition_id} <-
            Repo.get(InstanceDefinitionSnapshot, instance_id, prefix: prefix),
-         %ProcessDefinition{owner_module: owner} when is_binary(owner) and owner != "" <-
+         %ProcessDefinition{} = definition <-
            Repo.get(ProcessDefinition, definition_id, prefix: prefix) do
-      owner
+      owner_of(definition, prefix)
     else
       _no_owner -> nil
     end
@@ -111,6 +114,9 @@ defmodule Letflow.Approval.Stage do
 
   defp module_of(name, _instance_id, _prefix) when is_binary(name) and name != "", do: name
   defp module_of(_other, _instance_id, _prefix), do: nil
+
+  defp owner_of(%{owner_module: owner}, _prefix) when is_binary(owner) and owner != "", do: owner
+  defp owner_of(%{id: id}, prefix), do: Bindings.module_of_copy(prefix, id)
 
   @doc "Entry hook: addresses the task to the first stage's role or person; `attrs` unchanged when there is no route."
   @spec address(map(), String.t()) :: map()
@@ -125,6 +131,22 @@ defmodule Letflow.Approval.Stage do
   end
 
   def address(attrs, _prefix), do: attrs
+
+  @doc """
+  The role or person the route addresses `task` to now (the current stage), whoever has claimed it;
+  `:none` for a node that is no route stage here.
+  """
+  @spec current_assignment(Graph.t(), Task.t(), String.t()) ::
+          %{assignee_type: String.t(), assignee_ref: String.t()} | :none
+  def current_assignment(%Graph{} = graph, %Task{} = task, prefix) do
+    with true <- stage_node?(graph, task.node_id),
+         {:route, _module, stages} <-
+           route_for(attr(graph, task.node_id), task.instance_id, prefix) do
+      assignment(Enum.at(stages, current_stage(stages, rows(task, prefix))))
+    else
+      _no_route -> :none
+    end
+  end
 
   @doc """
   The decision phase. Returns `:passthrough` (not a stage here: complete as drawn), `:complete` (the

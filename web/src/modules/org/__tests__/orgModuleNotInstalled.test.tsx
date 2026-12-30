@@ -6,6 +6,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fakeServer, problem, rec, renderOrg, withEmployeesAtom } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
+import { choose } from './orgPickerDriver'
 import { uiMessages } from '@/components/ui/uiMessages'
 
 expect.extend(jestDomMatchers)
@@ -72,7 +73,7 @@ describe('create answered 404 (module not installed)', () => {
     fireEvent.click(screen.getByTestId('org-create'))
     set('Code', 'S9')
     set('Name', 'North')
-    set('Legal company', 'le-1')
+    await choose('legal_entity_id', 'le-1')
     fireEvent.click(screen.getByTestId('org-save'))
     await expectModuleBanner()
     expect(screen.getByLabelText(/^Name(?! in)/i)).toHaveValue('North')
@@ -86,8 +87,8 @@ describe('create answered 404 (module not installed)', () => {
     fireEvent.click(screen.getByTestId('org-create'))
     set('Code', 'R')
     set('Name', 'Root')
-    set('Legal company', 'le-1')
-    set('Site', 's-1')
+    await choose('legal_entity_id', 'le-1')
+    await choose('site_id', 's-1')
     fireEvent.click(screen.getByTestId('org-save'))
     expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.units.refMissingError'])
     expect(screen.getAllByRole('alert')).toHaveLength(1)
@@ -102,7 +103,7 @@ describe('create answered 404 (module not installed)', () => {
     fireEvent.click(screen.getByTestId('org-create'))
     set('Code', 'P9')
     set('Name', 'Nine')
-    set('Department', 'u-1')
+    await choose('org_unit_id', 'u-1')
     fireEvent.click(screen.getByTestId('org-save'))
     await expectModuleBanner()
     expect(screen.getByLabelText(/^Name(?! in)/i)).toHaveValue('Nine')
@@ -115,7 +116,7 @@ describe('create answered 404 (module not installed)', () => {
     fireEvent.click(screen.getByTestId('org-create'))
     set('Personnel number', 'E9')
     set('Full name', 'Nine Nines')
-    set('Department', 'u-1')
+    await choose('org_unit_id', 'u-1')
     fireEvent.click(screen.getByTestId('org-save'))
     await expectModuleBanner()
     expect(screen.getByLabelText(/^Full name/)).toHaveValue('Nine Nines')

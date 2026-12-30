@@ -352,6 +352,7 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
 
     attrs = %{
       output_variables: output,
+      server_outputs: Map.keys(output),
       actor_id: actor,
       idempotency_key: "stock-submit:#{instance_id}"
     }

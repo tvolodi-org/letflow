@@ -5,6 +5,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { AccessState } from '@/auth/access/types'
 import { fakeServer, queryBodies, rec, renderLocations, writeCalls } from './locationsTestKit'
+import { choose, optionIds } from './locationsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -88,10 +89,10 @@ describe('L3 link and unlink', () => {
     await openPage()
     pick('Unit one')
     await screen.findAllByText('Loc one')
-    const add = screen.getByLabelText('Location to link') as HTMLSelectElement
-    // l-1 is linked already and l-3 is retired
-    expect([...add.options].map((o) => o.value)).toEqual(['', 'l-2'])
-    fireEvent.change(add, { target: { value: 'l-2' } })
+    // the end of the link is the shared search-and-choose picker: l-1 is linked already and l-3 is retired
+    expect(await optionIds('add')).toEqual(['l-2'])
+    await choose('add', 'l-2')
+    expect(screen.getByLabelText('Location to link')).toHaveValue('Loc two – L2')
     fireEvent.click(screen.getByTestId('link-add'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     expect(writeCalls(clientMock)[0].path).toBe(`${BASE}/links`)
@@ -112,16 +113,16 @@ describe('L4 selection, list and the dirty-form guard', () => {
     expect(screen.queryByTestId('links-panel')).toBeNull()
     pick('Unit one')
     await screen.findAllByText('Loc one')
-    fireEvent.change(screen.getByLabelText('Location to link'), { target: { value: 'l-2' } })
+    await choose('add', 'l-2')
     // a switch while the choice is unsaved asks first; Cancel keeps the record and the choice
     pick('Unit two')
     expect(await screen.findByTestId('links-discard')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect((screen.getByLabelText('Location to link') as HTMLSelectElement).value).toBe('l-2')
+    expect(screen.getByLabelText('Location to link')).toHaveValue('Loc two – L2')
     // Leave drops the choice and opens the next record with a fresh form
     pick('Unit two')
     fireEvent.click(await screen.findByRole('button', { name: 'Leave' }))
-    await waitFor(() => expect((screen.getByLabelText('Location to link') as HTMLSelectElement).value).toBe(''))
+    await waitFor(() => expect(screen.getByLabelText('Location to link')).toHaveValue(''))
     expect(screen.getByText('Unit one')).toBeInTheDocument()
   })
 })

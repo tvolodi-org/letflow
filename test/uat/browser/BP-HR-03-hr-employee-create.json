@@ -124,8 +124,7 @@
       "says": "Open the list again and find the new employee by his surname: the list is one page of the company, ordered by the id of the record, so the new employee is not on the first page of a company that has many employees.",
       "ui": [
         { "open": "/admin/hr/employees" },
-        { "select": { "Искать по": "Фамилии" } },
-        { "fill": { "Значение": "Уат-${run_id}" } },
+        { "fill": { "Табельный номер, фамилия или ИИН": "Уат-${run_id}" } },
         { "click": "Найти" },
         { "expect_row": "Уат-${run_id}" }
       ],

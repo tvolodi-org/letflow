@@ -51,11 +51,10 @@ export const reportsIndexScreens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <ReportsIndexPage />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

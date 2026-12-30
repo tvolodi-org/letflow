@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { usesDayFirstDashes } from '@/i18n/format'
+import { formMessages } from './formMessages'
 import {
   addDays, addMonths, combineDateTime, formatDateText, maskDate, maskTime, monthGrid, parseDate, parseTime, splitDateTime,
 } from './dateTimeModel'
@@ -67,6 +68,9 @@ interface Common {
   optional?: boolean
   /** The field is required: the control says so (`aria-required`), as the plain inputs of a form do. */
   required?: boolean
+  /** Draw the mark `*` of a required field on the label (the shared `Field` draws it for `required`; here it
+   *  is opt-in, so the forms that only pass `required` keep their label). */
+  requiredMark?: boolean
   /** Server or form error text for the field (already names the field or is shown under it). */
   error?: string
   /** Show format errors at once (a failed Save). */
@@ -294,6 +298,13 @@ function FieldShell(props: Common & { inputId: string; problem: string | null; c
     <div className={`lf-field ${props.className}${shown ? ' lf-field--error' : ''}`} data-testid={props['data-testid']}>
       <label className={props.hideLabel ? 'lf-label sr-only' : 'lf-label'} htmlFor={props.inputId}>
         {props.label}
+        {props.requiredMark && (
+          <>
+            {' '}
+            <span className="lf-label__req" aria-hidden="true">*</span>
+            <span className="sr-only">{formMessages[lang].required}</span>
+          </>
+        )}
         {props.optional && <> <span className="lf-label__opt">{lang === 'ru' ? 'необязательно' : lang === 'kk' ? 'міндетті емес' : 'optional'}</span></>}
       </label>
       {props.children(describedBy, !!shown)}

@@ -94,11 +94,10 @@ function Driver(props: { from?: string; to?: string }): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={ACCESS}>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <AuditLogPage />
-          </main>
-        </div>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )
@@ -123,11 +122,10 @@ export const auditLogScreens: HarnessScreen[] = [
     render: (): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <AuditLogPage />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

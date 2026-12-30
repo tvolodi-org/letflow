@@ -917,7 +917,7 @@ defmodule Letflow.Tasks do
 
   defp permission_held(_missing_or_unreadable, _permission), do: {:error, :task_not_found}
 
-  @type assign_attrs :: %{required(:user_id) => String.t()}
+  @type assign_attrs :: %{required(:user_id) => String.t(), optional(:actor_id) => String.t()}
   @type assign_opts :: opts()
 
   @type assign_error ::
@@ -955,31 +955,30 @@ defmodule Letflow.Tasks do
           %Task{} -> {:error, :already_assigned}
         end
       end)
-      |> Multi.merge(fn changes -> record_task_assign_audit(changes, "task.assign", prefix) end)
+      |> Multi.merge(fn changes ->
+        record_task_assign_audit(changes, "task.assign", attrs, prefix)
+      end)
       |> Repo.transaction()
       |> unwrap_write_result()
       |> notify_assigned(user_id, prefix)
     end
   end
 
-  # REQ-195 -- design §3.2's per-operation table claims `attrs.actor_id` is
-  # "already an explicit, required field of assign_attrs"; verified against
-  # this module's own `@type assign_attrs :: %{required(:user_id) =>
-  # String.t()}` above and this function's body, that claim does not hold --
-  # only `claim_attrs` (`claim_task/3`) carries `actor_id`, `assign_attrs`
-  # does not. No actor context reaches this function today, and widening
-  # `assign_attrs`/this function's signature to add one would need a
-  # corresponding caller edit in lib/letflow/routers/tasks.ex, which this
-  # requirement's own AC11 forbids (same class of gap as §3.1a/§3.1b) --
-  # actor_id: nil. Flagged here rather than silently implemented as if the
-  # design's claim were correct; see this requirement's SECURITY-REVIEWER
-  # handoff for the explicit callout.
-  defp record_task_assign_audit(%{task: before, apply: updated}, action, prefix) do
+  # The actor is the signed-in caller the router passes as `:actor_id` (T-5446). An in-process
+  # caller that passes none, or a value that is no user id, is recorded with no actor.
+  defp audit_actor(attrs) do
+    case Ecto.UUID.cast(Map.get(attrs, :actor_id)) do
+      {:ok, uuid} -> uuid
+      :error -> nil
+    end
+  end
+
+  defp record_task_assign_audit(%{task: before, apply: updated}, action, attrs, prefix) do
     Audit.append_multi(
       Multi.new(),
       :audit,
       %{
-        actor_id: nil,
+        actor_id: audit_actor(attrs),
         action: action,
         resource_type: "task",
         resource_id: before.id,
@@ -1013,7 +1012,8 @@ defmodule Letflow.Tasks do
   Changes the assignee of an already-assigned `PENDING` task to
   `attrs.user_id` (REQ-085 design doc §3.6) -- requires the task currently
   have an assignee (`WHERE ... assignee_ref IS NOT NULL`, distinguishing a
-  reassign from a first-time assign), unconditionally overwriting whatever
+  reassign from a first-time assign). A caller that names its `:actor_id` passes the routing
+  rule of `authorize_reassign/3` first; then the write overwrites whatever
   `assignee_type`/`assignee_ref` was there before
   (`"USER"`/`"GROUP"`/`"ROLE"`/`"STARTER"`).
   Same "no group/role check on target `user_id`" note as `assign_task/4`.
@@ -1038,7 +1038,9 @@ defmodule Letflow.Tasks do
             end
         end
       end)
-      |> Multi.merge(fn changes -> record_task_assign_audit(changes, "task.reassign", prefix) end)
+      |> Multi.merge(fn changes ->
+        record_task_assign_audit(changes, "task.reassign", attrs, prefix)
+      end)
       |> Repo.transaction()
       |> unwrap_write_result()
       |> notify_assigned(user_id, prefix)
@@ -1052,8 +1054,10 @@ defmodule Letflow.Tasks do
   # reassigns the task to themselves and completes it without the routing role. A missing
   # `:actor_id` (key present, value nil) fails closed. A trusted in-process caller that passes no
   # `:actor_id` key at all (no HTTP caller; the router always sets it) is not checked.
-  # USER-assigned tasks are unchanged. T-3296: a STARTER task is routed too (its starter or its
-  # role's holders); the refusal is the missing-task answer.
+  # T-3296: a STARTER task is routed too (its starter or its role's holders); the refusal is the
+  # missing-task answer. T-5446: a claim rewrites a routed task to USER, which does not lift the
+  # rule: a USER task is judged by the routing of its pinned node (a route stage: by the current
+  # stage). A task whose node routes to no role, group or starter is a plain USER task, unchanged.
   defp authorize_reassign(%Task{assignee_type: type, assignee_ref: ref} = task, attrs, prefix)
        when type in ["ROLE", "GROUP", "STARTER"] and is_map_key(attrs, :actor_id) do
     actor_id = Map.get(attrs, :actor_id)
@@ -1079,7 +1083,35 @@ defmodule Letflow.Tasks do
     end
   end
 
+  defp authorize_reassign(%Task{assignee_type: "USER"} = task, attrs, prefix)
+       when is_map_key(attrs, :actor_id) do
+    case node_routing(task, prefix) do
+      {type, ref} when type in ["ROLE", "GROUP", "STARTER"] ->
+        authorize_reassign(%{task | assignee_type: type, assignee_ref: ref}, attrs, prefix)
+
+      _not_routed ->
+        :ok
+    end
+  end
+
   defp authorize_reassign(_task, _attrs, _prefix), do: :ok
+
+  # Where the pinned graph sends `task`, whoever holds it now. `:none` without a snapshot or a
+  # readable HUMAN_TASK node (a legacy instance keeps the plain USER behaviour).
+  defp node_routing(%Task{} = task, prefix) do
+    with %InstanceDefinitionSnapshot{} = snapshot <-
+           Repo.get(InstanceDefinitionSnapshot, task.instance_id, prefix: prefix),
+         {:ok, %Graph{} = graph} <- Graph.from_map(snapshot.graph),
+         %Graph.Node{node_type: :HUMAN_TASK} = node <-
+           Enum.find(graph.nodes, &(&1.id == task.node_id)) do
+      case Letflow.Approval.Stage.current_assignment(graph, task, prefix) do
+        %{assignee_type: type, assignee_ref: ref} -> {type, ref}
+        :none -> Letflow.Engine.TaskActivation.resolve_assignee(node)
+      end
+    else
+      _no_routing -> :none
+    end
+  end
 
   # Roles stage 0 S0-4 (decision 0088): the permission replaces the TENANT_ADMIN name. Roles go through the
   # one shared resolution (effective_roles/2), so a PLATFORM_ADMIN string confers nothing outside the platform

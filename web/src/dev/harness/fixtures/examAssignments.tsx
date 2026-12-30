@@ -86,9 +86,9 @@ function screen(name: string, withDriver: boolean): HarnessScreen {
         <AuthContext.Provider value={AUTH}>
           <QueryClientProvider client={qc}>
             <ExamIntlProvider>
-              <main className="lf-content">
+              <>
                 <ExamAssignmentsPanel examId={EXAM} />
-              </main>
+              </>
               {withDriver && <Driver />}
             </ExamIntlProvider>
           </QueryClientProvider>
@@ -106,7 +106,7 @@ function pageScreen(name: string, path: string, body: unknown, page: ReactNode):
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-            <main className="lf-content">{page}</main>
+            <>{page}</>
         </QueryClientProvider>
       </AuthContext.Provider>
     ),

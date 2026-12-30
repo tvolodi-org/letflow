@@ -10,7 +10,8 @@ defmodule Letflow.Modules.MesCore.LotHold do
   repair). No lot is written: a lot with no stored status already reads as released.
 
   The write goes through `Letflow.Modules.Installs.put_settings/3` (the stock manifest's schema
-  validates the whole map) with one audit entry in the same transaction. The tenant is the install
+  validates the whole map), which appends `module.settings_changed`; this module appends its own
+  `mes_core.install.lot_hold_enabled` entry in the same transaction. The tenant is the install
   prefix (INV-1). Own file: the entry file is scanned by the H4 handler purity scan.
   """
 
@@ -34,7 +35,10 @@ defmodule Letflow.Modules.MesCore.LotHold do
         with {:ok, settings} <- stored_settings(prefix),
              false <- Map.has_key?(settings, @key),
              {:ok, _row} <-
-               Installs.put_settings("stock", Map.put(settings, @key, true), prefix: prefix),
+               Installs.put_settings("stock", Map.put(settings, @key, true),
+                 prefix: prefix,
+                 actor_id: actor_id
+               ),
              {:ok, _entry} <- audit(prefix, actor_id) do
           :written
         else

@@ -22,7 +22,7 @@
  *   → cleanup: ensure user deactivated
  */
 
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { randomUUID } from 'crypto'
 import {
   createPipeline,
@@ -296,7 +296,7 @@ test.describe('Pipeline: sim-admin-processes', () => {
       const deactivateDialog = page.getByRole('dialog')
       await deactivateDialog.waitFor({ timeout: 8_000 })
       await deactivateDialog.getByRole('button', { name: 'Deactivate' }).click()
-      await page.getByTestId('admin-user-status').getByText('INACTIVE').waitFor({ timeout: 10_000 })
+      await expect(page.getByTestId('admin-user-status')).toHaveValue('INACTIVE', { timeout: 10_000 })
 
       pl.gate(true, 'user deactivated — pipeline complete')
       await shot(page, 'sim-admin-processes', '11-user-deactivated')

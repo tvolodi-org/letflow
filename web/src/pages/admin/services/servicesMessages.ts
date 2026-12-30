@@ -76,6 +76,9 @@ const ROWS = {
     '{id} сервисінің ағымдағы нұсқасы айналымнан шығарылады. Іске қосылған даналар өзгеріссіз жұмысын жалғастырады; жаңа даналар оны таңдай алмайды.',
   ],
   retire409: ['This version is already retired.', 'Эта версия уже выведена из обращения.', 'Бұл нұсқа айналымнан бұрын шығарылған.'],
+  // T-5434: the row of a retired SERVICE is locked with its own word: the row is a service, not
+  // a version, so the 409 text of the retire route ("This version is already retired") is wrong here.
+  retiredLocked: ['This service is already retired.', 'Этот сервис уже выведен из обращения.', 'Бұл сервис айналымнан бұрын шығарылған.'],
   retireFailed: ['Failed to retire service.', 'Не удалось вывести сервис из обращения.', 'Сервисті айналымнан шығару мүмкін болмады.'],
   retiring: ['Retiring…', 'Вывод из обращения…', 'Айналымнан шығарылуда…'],
 } as const

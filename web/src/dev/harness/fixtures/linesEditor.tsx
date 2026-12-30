@@ -350,7 +350,7 @@ export const linesEditorScreens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={NOPERM}>
-          <div className="lf-main"><main className="lf-content"><DocumentPage /></main></div>
+          <><DocumentPage /></>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

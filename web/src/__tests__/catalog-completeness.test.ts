@@ -142,8 +142,10 @@ import {
 import { formMessages } from '@/components/ui/formMessages'
 import { layoutMessages } from '@/components/ui/layout/layoutMessages'
 import { installHintMessages } from '@/components/layout/installHintMessages'
+import { apiConnectivityMessages } from '@/components/layout/apiConnectivityMessages'
 import { navMessages } from '@/components/layout/navMessages'
 import { uiMessages } from '@/components/ui/uiMessages'
+import { rowMenuMessages } from '@/components/ui/rowMenuMessages'
 import { mySettingsMessages } from '@/pages/me/mySettingsMessages'
 import { myProblemReportsMessages } from '@/pages/me/myProblemReportsMessages'
 import { TASK_MESSAGES } from '@/pages/tasks/taskMessages'
@@ -819,6 +821,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkStructuredCatalog('layoutMessages', layoutMessages)
   })
 
+  it('apiConnectivityMessages (structured): no empty values in any locale', () => {
+    checkStructuredCatalog('apiConnectivity', apiConnectivityMessages)
+  })
+
   it('installHintMessages (structured): no empty values in any locale', () => {
     checkStructuredCatalog('installHint', installHintMessages)
   })
@@ -833,6 +839,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('uiMessages (structured): no empty values in any locale', () => {
     checkStructuredCatalog('ui', uiMessages)
+  })
+
+  it('rowMenuMessages (structured): no empty values in any locale', () => {
+    checkStructuredCatalog('rowMenu', rowMenuMessages)
   })
 
   it('mySettingsMessages (structured): no empty values in any locale', () => {
@@ -964,6 +974,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['layoutMessages', layoutMessages],
       ['nav', navMessages],
       ['ui', uiMessages],
+      ['rowMenu', rowMenuMessages],
       ['mySettings', mySettingsMessages],
       ['myProblemReports', myProblemReportsMessages],
       ['tasks', TASK_MESSAGES],

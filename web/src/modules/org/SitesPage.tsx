@@ -16,7 +16,7 @@ import { orgApi, type SiteCreate, type SiteUpdate } from './org.api'
 import { OrgIntlProvider } from './OrgIntlProvider'
 import { OrgErrorAlert, OrgSelectField, OrgTextField, fieldMarked, labelOf, pickerEmptyState, pickerMissingHint, useOrgRequired, useOrgRows } from './OrgListShell'
 import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
-import { LEGAL_ENTITY, SITE, filterNodes, isActive, textOf, reasonOf } from './orgModel'
+import { LEGAL_ENTITY, SITE, filterNodes, isActive, textOf, reasonOf, recordOption, withCurrent } from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
 
@@ -54,9 +54,6 @@ function SitesInner() {
     openId,
     write.isPending || reasonOf(write.error).status === 404,
   )
-  const activeCompanies = companyRows
-    .filter(isActive)
-    .map((c) => ({ value: c.record_id, label: textOf(c, 'name') || textOf(c, 'code') }))
   const dash = t('org.common.dash')
   const nodes: TreeNode[] = items.map((r) => ({
     id: r.record_id,
@@ -126,7 +123,7 @@ function SitesInner() {
           key={selected?.record_id ?? 'new'}
           record={selected ?? null}
           readOnly={!canWrite || (selected !== undefined && !isActive(selected))}
-          companies={activeCompanies}
+          companies={companyRows}
           companiesList={companies}
           canCreateCompany={canWrite}
           writeError={write.error}
@@ -196,7 +193,8 @@ function SitesInner() {
 function SiteForm(props: {
   record: EntityRecord | null
   readOnly: boolean
-  companies: { value: string; label: string }[]
+  /** All loaded companies; the picker offers the live ones and the one the form holds. */
+  companies: EntityRecord[]
   /** The query the options come from: its state decides whether the empty state is drawn. */
   companiesList: UseQueryResult<EntityRecord[]>
   /** The person may create a legal company: the empty picker links to the screen that creates it. */
@@ -241,9 +239,10 @@ function SiteForm(props: {
   // The empty state of the picker is drawn only when the list of the legal companies is loaded and holds
   // nothing to choose. A list that loads, or that failed, is not an empty list: the field says so in
   // its own hint (the rule the stock document form states).
+  const liveCompanies = props.companies.filter(isActive)
   const companyEmpty = pickerEmptyState({
     list: props.companiesList,
-    optionCount: props.companies.length,
+    optionCount: liveCompanies.length,
     text: t('org.sites.pickerCompanyMissing'),
     reason: t('org.sites.pickerCompanyReason'),
     to: props.canCreateCompany ? '/admin/org/legal-entities' : undefined,
@@ -252,7 +251,7 @@ function SiteForm(props: {
   const companyHint = missingCompany
     ? pickerMissingHint({
         list: props.companiesList,
-        optionCount: props.companies.length,
+        optionCount: liveCompanies.length,
         loading: t('org.common.loading'),
         failed: t('org.common.loadError'),
         missing: t('org.sites.refMissing'),
@@ -300,8 +299,7 @@ function SiteForm(props: {
             name="legal_entity_id"
             label={t('org.sites.company')}
             value={form.legal_entity_id}
-            options={props.companies}
-            placeholder={t('org.units.choose')}
+            options={withCurrent(liveCompanies, props.companies, form.legal_entity_id).map(recordOption)}
             disabled={props.readOnly}
             width="m"
             rule={rule}
