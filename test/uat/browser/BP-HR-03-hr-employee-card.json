@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H1, row W2 (BP-HR-03): the card of an employee and its change log. The file is a MEMBER of the HR block of the night (T-4994): it does NOT register a company of its own and does NOT purge one -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The administrator of the block signs in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and made the administrator set a password, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is built through the product's own write routes (the legal company, the site, the unit and the position), because a fresh company has no organisation at all and the create form names the unit and the position of the employee (the picker shows them as 'Name (CODE)'). Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The employee of the run is invented (D-261): 'Уат-<run>' is a made-up employee, never a real person. The screen is the one of row W2: the create form, the card with the tabs 'Карточка' and 'История', the change of the card and the change log with who, when, the field, the old and the new value. The employee is created through the screen, and the card of the new employee opens from the list. The employee goes with the company: the platform has no route that erases an employee card (В9: no erase function, the data stays), and the teardown file of the block purges the whole throw-away company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page. The last two steps archive the card of the employee with a reason and restore it (T-4742, SR-15): a card is never deleted, it is archived with its history and it comes back (В9).",
+  "description": "HR slice H1, row W2 (BP-HR-03): the card of an employee and its change log. The file is a MEMBER of the HR block of the night (T-4994): it does NOT register a company of its own and does NOT purge one -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The administrator of the block signs in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and made the administrator set a password, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is built through the product's own write routes (the legal company, the site, the unit and the position), because a fresh company has no organisation at all and the create form names the unit and the position of the employee (the picker shows the unit as 'CODE – Name' and the position as 'Name – CODE'). Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The employee of the run is invented (D-261): 'Уат-<run>' is a made-up employee, never a real person. The screen is the one of row W2: the create form, the card with the tabs 'Карточка' and 'История', the change of the card and the change log with who, when, the field, the old and the new value. The employee is created through the screen, and the card of the new employee opens from the list. The employee goes with the company: the platform has no route that erases an employee card (В9: no erase function, the data stays), and the teardown file of the block purges the whole throw-away company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page. The last two steps archive the card of the employee with a reason and restore it (T-4742, SR-15): a card is never deleted, it is archived with its history and it comes back (В9).",
   "inputs": [ "tenant_slug", "hostname_suffix", "tenant_admin_username", "tenant_admin_password" ],
   "actors": { "tenant_admin": { "login": "blank", "base": "https://${tenant_slug}.${hostname_suffix}" } },
   "steps": [
@@ -26,7 +26,7 @@
       "id": "O1",
       "actor": "tenant_admin",
       "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-LE-${run_id}", "name": "UAT Legal ${run_id}", "bin": "990000000001", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "idempotency_key": "uat-hr03-card-company-${run_id}", "code": "UAT-LE-${run_id}", "name": "UAT Legal ${run_id}", "bin": "990000000001" } },
       "expect": { "status": 201 },
       "save": { "legal_entity_id": "$.record_id" }
     },
@@ -34,7 +34,7 @@
       "id": "O2",
       "actor": "tenant_admin",
       "says": "The site of the company: the unit of the employee belongs to a site.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-SITE-${run_id}", "name": "UAT Site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "idempotency_key": "uat-hr03-card-site-${run_id}", "code": "UAT-SITE-${run_id}", "name": "UAT Site ${run_id}", "legal_entity_id": "${legal_entity_id}" } },
       "expect": { "status": 201 },
       "save": { "site_id": "$.record_id" }
     },
@@ -42,7 +42,7 @@
       "id": "O3",
       "actor": "tenant_admin",
       "says": "The unit of the employee: the card names the unit, and the picker of the create form names it with its code.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-UNIT-${run_id}", "name": "UAT unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "idempotency_key": "uat-hr03-card-unit-${run_id}", "code": "UAT-UNIT-${run_id}", "name": "UAT unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}" } },
       "expect": { "status": 201 },
       "save": { "org_unit_id": "$.record_id" }
     },
@@ -50,7 +50,7 @@
       "id": "O4",
       "actor": "tenant_admin",
       "says": "The position of the employee: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-POS-${run_id}", "name": "UAT position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "idempotency_key": "uat-hr03-card-position-${run_id}", "code": "UAT-POS-${run_id}", "name": "UAT position ${run_id}", "org_unit_id": "${org_unit_id}" } },
       "expect": { "status": 201 },
       "save": { "position_id": "$.record_id" }
     },
@@ -79,8 +79,8 @@
       "ui": [
         { "open": "/admin/hr/employees/new" },
         { "expect_visible": "Фамилия" },
-        { "select": { "Подразделение": "UAT unit ${run_id} (UAT-UNIT-${run_id})" } },
-        { "select": { "Должность": "UAT position ${run_id} (UAT-POS-${run_id})" } },
+        { "select": { "Подразделение": "UAT-UNIT-${run_id} – UAT unit ${run_id}" } },
+        { "select": { "Должность": "UAT position ${run_id} – UAT-POS-${run_id}" } },
         { "fill": { "Фамилия": "Уат-${run_id}", "Имя": "Тестов", "Табельный номер": "T-${run_id}" } },
         { "select": { "Пол": "Мужчина" } },
         { "select": { "Статус": "Кандидат" } },

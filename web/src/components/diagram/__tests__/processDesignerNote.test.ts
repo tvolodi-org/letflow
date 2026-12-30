@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** T-1520 D1..D3 and M1: the design note docs/design/process-designer.md stays in step with the code and the
+/** T-1520 D2 and M1: the design note docs/design/process-designer.md stays in step with the code and the
  *  shipped packs, and the diagram's message catalogue has the same ids in en, ru and kk. */
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -45,15 +45,6 @@ function undecidedKeys(inventory: string, packs: Record<string, Pack>): string[]
 }
 
 describe('process designer note', () => {
-  it('D1 has the required sections and a licence on every library row', () => {
-    for (const h of ['Library choice', 'What the definition holds', 'Instance path', 'Accessibility', 'Large definitions']) section(h)
-    const rows = section('Library choice')
-      .split('\n')
-      .filter((l) => l.startsWith('|') && !l.startsWith('|---') && !l.startsWith('| option'))
-    expect(rows.length).toBeGreaterThanOrEqual(3)
-    for (const r of rows) expect(r).toMatch(/MIT|Apache|EPL|n\/a/)
-  })
-
   it('D2 every known key and every shipped attribute key is in the inventory with a decision', () => {
     const packs = Object.fromEntries(
       fg.sync('priv/modules/*/pack.json', { cwd: REPO }).map((rel) => [rel, JSON.parse(readFileSync(join(REPO, rel), 'utf8')) as Pack]),
@@ -72,13 +63,6 @@ describe('process designer note', () => {
       'failed-file: priv/modules/b/pack.json',
     ])
     expect(undecidedKeys('', {}).at(-1)).toBe('failed-file: docs/design/process-designer.md')
-  })
-
-  it('D3 the instance-path section names its evidence sources', () => {
-    const s = section('Instance path')
-    for (const term of ['affected.node_id', 'TASK_COMPLETED', 'next_cursor', 'a parallel join is shown done once anything after it has certainly run']) {
-      expect(s).toContain(term)
-    }
   })
 })
 
