@@ -71,3 +71,22 @@ describe('the organisation writes of the HR browser files', () => {
     expect(bad).toEqual([])
   })
 })
+
+// The driver reads `expect.json` raw and never substitutes a variable, so such a path can never
+// hold (BP-HR-71-card-documents-ui, step U12). A `save` path is substituted.
+describe('the expect.json of the HR browser files', () => {
+  it('holds no variable', () => {
+    const bad = readdirSync(CORPUS)
+      .filter((name) => name.startsWith('BP-HR-') && name.endsWith('.json'))
+      .flatMap((name) => {
+        const file = JSON.parse(readFileSync(resolve(CORPUS, name), 'utf8')) as {
+          steps: { id: string; expect?: { json?: unknown } }[]
+          cleanup?: { id: string; expect?: { json?: unknown } }[]
+        }
+        return [...file.steps, ...(file.cleanup ?? [])]
+          .filter((step) => JSON.stringify(step.expect?.json ?? {}).includes('${'))
+          .map((step) => `${name} ${step.id}`)
+      })
+    expect(bad).toEqual([])
+  })
+})

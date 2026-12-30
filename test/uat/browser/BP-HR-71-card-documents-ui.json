@@ -390,13 +390,10 @@
         "path": "/api/v1/modules/hr/orders?series=k"
       },
       "expect": {
-        "status": 200,
-        "json": {
-          "$.items[?title=UAT-${run_id}-card].state": "approved"
-        }
+        "status": 200
       },
       "save": {
-        "card_order_id": "$.items[?title=UAT-${run_id}-card].record_id",
+        "card_order_id": "$.items[?title=UAT-${run_id}-card&state=approved].record_id",
         "card_order_number": "$.items[?title=UAT-${run_id}-card].number"
       }
     },
