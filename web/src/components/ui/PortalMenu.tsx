@@ -19,12 +19,15 @@ export interface PortalMenuProps {
   /** The role of the box: `menu` for a list of actions, `dialog` for a popup of a page header
    *  (T-5428), whose content is not a list of menu items. */
   role?: 'menu' | 'dialog'
+  /** 'start': the menu opens to the right, its left edge under the trigger's (a trigger at the left edge of a
+   *  panel, so the menu does not cover the list beside it). It still stays inside the window. */
+  align?: 'start'
 }
 
 const GAP = 6
 const EDGE = 8
 
-export function PortalMenu({ anchor, menuRef, label, children, fullWidthBelow, role = 'menu' }: PortalMenuProps) {
+export function PortalMenu({ anchor, menuRef, label, children, fullWidthBelow, role = 'menu', align }: PortalMenuProps) {
   const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number; width?: number } | null>(null)
 
   useLayoutEffect(() => {
@@ -40,7 +43,7 @@ export function PortalMenu({ anchor, menuRef, label, children, fullWidthBelow, r
         return
       }
       const w = m.getBoundingClientRect().width
-      let left = r.right - w
+      let left = align === 'start' ? r.left : r.right - w
       if (left < EDGE) left = r.left
       left = Math.max(EDGE, Math.min(left, window.innerWidth - w - EDGE))
       // A long menu (plain items + official forms) must stay reachable on a short window: it scrolls inside the box.
@@ -64,7 +67,7 @@ export function PortalMenu({ anchor, menuRef, label, children, fullWidthBelow, r
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
-  }, [anchor, menuRef, fullWidthBelow])
+  }, [anchor, menuRef, fullWidthBelow, align])
 
   return createPortal(
     <div
