@@ -367,7 +367,7 @@ The counter types the counted quantity (zero allowed) of one item at one place; 
 
 ## BP-STOCK-09 -- Count order: issue, count on the sheet, close
 
-A manager creates a count order (header, places, commission members), issues it, a commission member opens it at a cut-off (book quantities are read from the ledger), types or scans counted quantities, adds surplus lines and closes it, which issues the count sheet. A freeze mode holds other postings on the counted places while the count is open. The planned start and the planned end of the order are typed in the shared date-time field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en).
+A manager creates a count order (header, places, commission members), issues it, a commission member opens it at a cut-off (book quantities are read from the ledger), types or scans counted quantities, adds surplus lines and closes it, which issues the count sheet. A freeze mode holds other postings on the counted places while the count is open. The planned start and the planned end of the order are typed in the shared date-time field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en). The pickers of the count order and of the count sheet are one search-and-choose field each: the department, the chair of the commission, the place, the item, the unit of measure and the responsible. They show the code and the name of the record they pick and never its id, the search of the picker is in the field itself, and a place of the tree shows its parents on a second line.
 
 **Actors and their permissions.**
 

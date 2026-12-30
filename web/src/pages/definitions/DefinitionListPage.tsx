@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { RowMenu, type RowMenuItem } from '@/components/ui/RowMenu'
 import { definitionLabel } from '@/pages/dashboard/definitionLabels'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useProcessBindingsList } from '@/hooks/useProcessBindings'
@@ -198,6 +199,34 @@ export default function DefinitionListPage() {
     }
   }
 
+  const rowActions = (def: ProcessDefinition): RowMenuItem[] => {
+    const items: RowMenuItem[] = []
+    if (hasDesignerRole) {
+      items.push(
+        { id: 'copy', label: dm.copyAsDraft, testId: `btn-copy-${def.id}`, busy: createDef.isPending, onSelect: () => void handleCopy(def) },
+        {
+          id: 'archive',
+          label: dm.archive,
+          testId: `btn-archive-${def.id}`,
+          busy: archive.isPending,
+          lockedReason: def.status === 'DEPRECATED' ? undefined : dm.archiveOnlyDeprecated,
+          onSelect: () => archive.mutate(def.id),
+        },
+      )
+    }
+    if (canRollback) {
+      items.push({
+        id: 'rollback',
+        label: dm.rollback,
+        testId: `btn-rollback-${def.id}`,
+        danger: true,
+        lockedReason: def.status === 'ACTIVE' ? undefined : dm.rollbackOnlyActive,
+        onSelect: () => navigate(`/definitions/${def.id}/rollback`),
+      })
+    }
+    return items
+  }
+
   const columns: DataTableColumn<ProcessDefinition>[] = [
     {
       id: 'name',
@@ -268,50 +297,18 @@ export default function DefinitionListPage() {
     {
       id: 'actions',
       header: dm.colActions,
+      // T-5434: the row shows Open and Activate (a draft); the rest stands in the row menu.
       accessor: (def) => (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem' }}>
+        <div className="lf-btn-row">
           <Button variant="secondary" size="sm" data-testid={`open-process-${def.id}`} onClick={() => navigate(`/definitions/${def.id}`)}>
             {dm.openProcess}
           </Button>
           {hasDesignerRole && def.status === 'DRAFT' && (
-            <Button variant="primary" size="sm" onClick={() => activate.mutate(def.id)} loading={activate.isPending}>
+            <Button variant="secondary" size="sm" onClick={() => activate.mutate(def.id)} loading={activate.isPending}>
               {dm.activate}
             </Button>
           )}
-          {hasDesignerRole && (def.status === 'ACTIVE' || def.status === 'DEPRECATED') && (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => archive.mutate(def.id)}
-                loading={archive.isPending}
-                disabled={def.status !== 'DEPRECATED'}
-                aria-describedby={def.status !== 'DEPRECATED' ? `archive-why-${def.id}` : undefined}
-              >
-                {dm.archive}
-              </Button>
-              {def.status !== 'DEPRECATED' && (
-                <span id={`archive-why-${def.id}`} className="lf-hint" data-testid={`archive-why-${def.id}`}>
-                  {dm.archiveOnlyDeprecated}
-                </span>
-              )}
-            </>
-          )}
-          {hasDesignerRole && (
-            <Button variant="secondary" size="sm" data-testid={`btn-copy-${def.id}`} onClick={() => void handleCopy(def)} disabled={createDef.isPending}>
-              {dm.copyAsDraft}
-            </Button>
-          )}
-          {def.status === 'ACTIVE' && canRollback && (
-            <Button
-              variant="danger"
-              size="sm"
-              data-testid={`btn-rollback-${def.id}`}
-              onClick={() => navigate(`/definitions/${def.id}/rollback`)}
-            >
-              {dm.rollback}
-            </Button>
-          )}
+          <RowMenu row={`${definitionLabel(def.name, uiLocale)} ${def.version}`} testId={`def-actions-${def.id}`} items={rowActions(def)} />
         </div>
       ),
     },

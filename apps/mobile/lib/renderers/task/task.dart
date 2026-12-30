@@ -90,7 +90,8 @@ class TaskInboxItem {
       status: TaskStatus.fromWire(json['status'] as String)!,
       assigneeType: json['assignee_type'] as String?,
       assigneeRef: json['assignee_ref'] as String?,
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       tokenId: json['token_id'] as String?,
       formId: json['form_id'] as String?,
@@ -245,13 +246,17 @@ class TaskInboxController extends ChangeNotifier {
         return;
       }
       final statusVal = raw['status'];
-      final status = statusVal is String ? TaskStatus.fromWire(statusVal) : null;
+      final status = statusVal is String
+          ? TaskStatus.fromWire(statusVal)
+          : null;
       if (status == null) {
         _setState(
           staleVersionState<TaskInboxPage>(
             UnknownFieldType(
               fieldName: 'status',
-              rawType: statusVal is String ? statusVal : '${statusVal.runtimeType}',
+              rawType: statusVal is String
+                  ? statusVal
+                  : '${statusVal.runtimeType}',
             ),
           ),
         );
@@ -336,13 +341,15 @@ class TaskDetail {
       status: TaskStatus.fromWire(json['status'] as String)!,
       assigneeType: json['assignee_type'] as String?,
       assigneeRef: json['assignee_ref'] as String?,
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       tokenId: json['token_id'] as String?,
       formId: json['form_id'] as String?,
       formVersion: json['form_version'] as String?,
       correlationKey: json['correlation_key'] as String?,
-      updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ??
+      updatedAt:
+          DateTime.tryParse(json['updated_at'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       formSchema: json['form_schema'] as Map<String, dynamic>?,
     );
@@ -442,7 +449,9 @@ class TaskDetailController extends ChangeNotifier {
         staleVersionState<TaskDetail>(
           UnknownFieldType(
             fieldName: 'status',
-            rawType: statusVal is String ? statusVal : '${statusVal.runtimeType}',
+            rawType: statusVal is String
+                ? statusVal
+                : '${statusVal.runtimeType}',
           ),
         ),
       );
@@ -468,10 +477,13 @@ class TaskDetailController extends ChangeNotifier {
 
 // ── §6 Widget layer ──────────────────────────────────────────────────
 
+const Key taskStatusKey = Key('task-status');
 const Key taskClaimButtonKey = Key('task-claim-button');
 const Key taskClaimNoLongerAvailableKey = Key('task-claim-no-longer-available');
 const Key taskClaimForbiddenKey = Key('task-claim-forbidden');
-const Key taskClaimNetworkUnavailableKey = Key('task-claim-network-unavailable');
+const Key taskClaimNetworkUnavailableKey = Key(
+  'task-claim-network-unavailable',
+);
 const Key taskClaimOtherFailureKey = Key('task-claim-other-failure');
 
 Key taskInboxItemKey(String id) => Key('task-inbox-item-$id');
@@ -479,12 +491,18 @@ Key taskInboxClaimKey(String id) => Key('task-inbox-claim-$id');
 
 /// The `"task"` definition's required shape: `{"task_id": "<string>"}`
 /// (design §6.1) -- the task-detail screen's own entry point.
-Widget buildTaskRenderer(BuildContext context, Map<String, dynamic> definition) {
+Widget buildTaskRenderer(
+  BuildContext context,
+  Map<String, dynamic> definition,
+) {
   final taskId = definition['task_id'];
   if (taskId is! String) {
     return RendererStateView<TaskDetail>(
       state: staleVersionState<TaskDetail>(
-        UnknownFieldType(fieldName: 'task_id', rawType: '${taskId.runtimeType}'),
+        UnknownFieldType(
+          fieldName: 'task_id',
+          rawType: '${taskId.runtimeType}',
+        ),
       ),
       contentBuilder: (_, _) => const SizedBox.shrink(),
       onRetryBackpressure: () async {},
@@ -571,7 +589,7 @@ class _TaskDetailBodyState extends State<_TaskDetailBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(detail.nodeName),
-        Text(detail.status.name),
+        Text(tr('task.status.${detail.status.name}'), key: taskStatusKey),
         if (detail.status == TaskStatus.pending)
           ElevatedButton(
             key: taskClaimButtonKey,
@@ -760,11 +778,11 @@ class _TaskInboxBodyState extends State<_TaskInboxBody> {
 
 // ── §6/§7 Provider wiring ────────────────────────────────────────────
 
-final taskInboxControllerProvider = ChangeNotifierProvider<TaskInboxController>((
-  ref,
-) {
-  return TaskInboxController(client: ref.watch(apiClientProvider));
-});
+final taskInboxControllerProvider = ChangeNotifierProvider<TaskInboxController>(
+  (ref) {
+    return TaskInboxController(client: ref.watch(apiClientProvider));
+  },
+);
 
 final taskDetailControllerProvider =
     ChangeNotifierProvider.family<TaskDetailController, String>((ref, taskId) {

@@ -309,14 +309,18 @@ test.describe('Pipeline: platform-instance-pin-survives-catalog-change (PW-03)',
 
       // Retire — the entry's only version so far ("1"), literally "the
       // version the running case is using" (see this file's header note).
-      await row.getByRole('button', { name: 'Retire' }).dispatchEvent('click')
+      // T-5434: retire stands in the row menu (the popup is rendered into the page body).
+      await row.getByTestId(`service-actions-${s.serviceId}`).dispatchEvent('click')
+      await page.getByTestId('service-retire').dispatchEvent('click')
       await expect(page.getByTestId('retire-confirm-dialog')).toBeVisible({ timeout: 8_000 })
       await page.getByTestId('retire-confirm-submit').dispatchEvent('click')
       await expect(page.getByTestId('retire-confirm-dialog')).not.toBeVisible({ timeout: 10_000 })
 
       // Confirm the retire really landed against the real backend: the row's
-      // own Retire button must now be disabled (status refetched as RETIRED).
-      await expect(row.getByRole('button', { name: 'Retire' })).toBeDisabled({ timeout: 10_000 })
+      // own Retire item must now be locked (status refetched as RETIRED).
+      await row.getByTestId(`service-actions-${s.serviceId}`).dispatchEvent('click')
+      await expect(page.getByTestId('service-retire')).toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 })
+      await row.getByTestId(`service-actions-${s.serviceId}`).dispatchEvent('click')
 
       // Publish version "2" of the same connection.
       await row.getByRole('button', { name: 'Publish new version' }).dispatchEvent('click')
