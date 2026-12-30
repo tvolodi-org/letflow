@@ -1319,8 +1319,9 @@ EXACT_SET_KIND_RE = re.compile(
     r"secrets|tenant_purge|tenant_provisioning|tenant_provisioner|currencies)/.*_test\.exs$|"
     r"(ledger|posting|(?<!con)currenc|money|decimal|authoriz|authz|permission|access|scope|isolation|"
     r"tenant|tenancy|platform(?=_)|(?<![a-z])auth(?=_)|secret|module_guard|read_gate|field_grant|restrictions|"
-    r"token|credential|role|redact|leak|realm|grant|participation)"
-    r"[^/]*_test\.exs$"
+    r"token|credential|role|redact|leak|realm|grant|participation|restricted|(?<![a-z])sod(?![a-z])|visib|"
+    r"separation_of_duties|distinct_from|self_add|identity|login|cross_tenant|approv|outbound)"
+    r"[^/]*_test\.exs$|^test/letflow/(approval|login_directory)/.*_test\.exs$"
 )
 
 

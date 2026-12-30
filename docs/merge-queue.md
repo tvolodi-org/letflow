@@ -178,7 +178,8 @@ of `EXACT_SET_KIND_RE`: a file it finds that is not in the set is listed, with a
 `test/exact_set_left_out.txt` (the whole of them does not fit the 10-minute limit; only a file that needs a
 database or a live service is left out for its time), and a new one that is
 in neither file fails `test/letflow/ci_select_tests_test.exs`. A test of these kinds with another
-directory and name is added by hand. A listed file that no longer exists fails the selection:
+directory and name is added by hand. A file is of these kinds when access or tenant separation is its
+subject; a feature test that merely includes a 403 or cross-tenant case is left to the selection. A listed file that no longer exists fails the selection:
 delete or rename its line in the same change. A plan that holds the set is placed on the partitions
 by the measured times of `test/plan_weights.txt`, heaviest first; this changes the placement only,
 never which tests run. When the slowest shard drifts towards the limit, refresh that file from the

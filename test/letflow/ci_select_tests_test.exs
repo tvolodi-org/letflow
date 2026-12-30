@@ -1035,6 +1035,18 @@ defmodule Letflow.CiSelectTestsTest do
           {"test/letflow/tenant_provisioner/x_test.exs", ""},
           {"test/letflow/routers/x_redaction_test.exs", ""},
           {"test/letflow/routers/x_participation_test.exs", ""},
+          {"test/letflow/routers/x_restricted_test.exs", ""},
+          {"test/letflow/scripts/sod_test.exs", ""},
+          {"test/letflow/routers/x_visibility_test.exs", ""},
+          {"test/letflow/engine/separation_of_duties_test.exs", ""},
+          {"test/letflow/routers/x_distinct_from_test.exs", ""},
+          {"test/letflow/routers/x_self_add_test.exs", ""},
+          {"test/letflow/routers/identity_x_test.exs", ""},
+          {"test/letflow/login_directory/x_test.exs", ""},
+          {"test/letflow/x_cross_tenant_test.exs", ""},
+          {"test/letflow/x_approval_test.exs", ""},
+          {"test/letflow/approval/x_test.exs", ""},
+          {"test/letflow/x_outbound_test.exs", ""},
           {@exact_set, "test/letflow/a_permission_test.exs\ntest/letflow/gone_test.exs  # x\n"}
         ])
 
@@ -1052,7 +1064,11 @@ defmodule Letflow.CiSelectTestsTest do
 
       for name <-
             ~w(api/x_tenant_guard api/platform_x_guard api_token_auth_x x_secrets api/scope/x
-                     tenant_provisioner/x routers/x_redaction routers/x_participation) do
+                     tenant_provisioner/x routers/x_redaction routers/x_participation
+                     routers/x_restricted scripts/sod routers/x_visibility
+                     engine/separation_of_duties routers/x_distinct_from routers/x_self_add
+                     routers/identity_x login_directory/x x_cross_tenant x_approval approval/x
+                     x_outbound) do
         assert out =~ "test/letflow/#{name}_test.exs protects"
       end
 

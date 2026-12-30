@@ -1,24 +1,27 @@
-# Tests of the kinds of test/exact_set.txt that are NOT in it (T-5423): 202 files. They are not
+# Tests of the kinds of test/exact_set.txt that are NOT in it (T-5423): 207 files. They are not
 # removed: the selection and the full nightly run still run them.
 #
 # A file here needs a database, or a live Keycloak. exact_set_problems() refuses a "cut-off" reason
 # on a test file that needs no database: such a file belongs in exact_set.txt, whatever its time.
 #
-# Two reasons for leaving a database file out:
+# Four reasons for leaving a file out:
 # - "over the 3 s cut-off": it is in the list only because of its name and has more than 3 s recorded
 #   in test/shard_manifest.txt (or no record). CI has a 10-minute limit per job.
-# - "one-time migration, backfill or seeding" (30 files): it proves one migration, backfill or role
+# - "one-time migration, backfill or seeding" (34 files): it proves one migration, backfill or role
 #   seeding step, not a rule checked on each request. This includes the 8 ledger migration files
 #   (tables, keys, triggers, the leg cap), which guard ledger storage rules: an applied migration is
 #   not edited afterwards, and the posting rules themselves are in the set (test/letflow/ledger/).
 #   A change to their source may select them, and the full nightly run always runs them.
+# - "tests the test fixtures, not a guard of the product".
+# - "excluded by tag, run on demand": test/test_helper.exs excludes it, so the set would run nothing.
 # Some database files over the cut-off are in the set anyway: the guards of access, secrets and tenant
 # separation that exact_set.txt lists under its heading of the second widening.
 #
-# Timing: the set holds 376 files. The last hosted measurement (29 Dec 2026, CI run 52635592150) had
+# Timing: the set holds 487 files. The last hosted measurement (29 Dec 2026, CI run 52635592150) had
 # 298 files of it: 8689 s of test time, 272 s per partition if placed by test/plan_weights.txt, the
-# slowest partition one file of 374 s. It PREDATES the widening: the set as it is now has not been
-# timed on hosted runners. Read the slowest backend shard of a pull request against the 10-minute limit.
+# slowest partition one file of 374 s. It PREDATES both later widenings: the set as it is now has not
+# been timed on hosted runners. Read the slowest backend shard of a pull request against the 10-minute
+# limit.
 # To move a file in, move its line. A new test does not belong here unless there is a reason against
 # running it every time.
 
@@ -224,3 +227,8 @@ test/letflow/definitions/role_binding_install_test.exs  # over the 3 s cut-off (
 test/letflow/modules/mes_core/mes_role_matrix_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
 test/letflow/modules/mes_core/mes_role_seeds_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
 test/support/bpm_default_realm_displacement_connect_test.exs  # over the 3 s cut-off (24 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity_migration_test.exs  # one-time migration, backfill or seeding
+test/letflow/login_directory/backfill_test.exs  # one-time migration, backfill or seeding
+test/letflow/migrations/create_outbound_destinations_test.exs  # one-time migration, backfill or seeding
+test/mix/tasks/letflow.backfill_login_directory_test.exs  # one-time migration, backfill or seeding
+test/letflow/ledger/counter_throughput_test.exs  # excluded by tag, run on demand (:ledger_throughput, test/test_helper.exs)
