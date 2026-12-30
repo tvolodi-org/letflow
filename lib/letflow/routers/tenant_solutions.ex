@@ -87,6 +87,12 @@ defmodule Letflow.Routers.TenantSolutions do
 
       {:error, %Ecto.Changeset{} = changeset} ->
         Response.unprocessable(conn, changeset_error_message(changeset))
+
+      {:error, {:protected_setting, key}} ->
+        Response.unprocessable(conn, "#{key}: this setting cannot be changed here")
+
+      {:error, :audit_failed} ->
+        Response.internal_error(conn)
     end
   end
 
