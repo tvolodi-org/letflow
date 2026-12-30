@@ -4,10 +4,26 @@ defmodule Letflow.Documents.FormTemplate.Sample do
   Values show bracketed key names. Each table has two lines, with sum columns 1 and 2.
   """
   alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.ShippedTemplate
   alias Letflow.Documents.FormTemplate.Keys
 
   @spec data(String.t()) :: {:ok, map()} | :error
   def data(form) do
+    if ShippedTemplate.form?(form), do: {:ok, shipped(form)}, else: layout_data(form)
+  end
+
+  # A shipped Word template (T-5358): a bracketed name for every name it has a value for.
+  defp shipped(form) do
+    {:ok, keys} = Keys.for_form(form)
+    plain = Enum.reject(keys.data, &String.starts_with?(&1, "sig."))
+
+    signers =
+      Enum.flat_map(keys.signatures, fn %{"key" => key} -> [key, key <> "_position"] end)
+
+    Map.new(plain ++ keys.extra ++ keys.older ++ signers, &{&1, label(&1)})
+  end
+
+  defp layout_data(form) do
     with {:ok, layout} <- FormPrint.layout(form) do
       {:ok, keys} = Keys.for_form(form)
       extra = Map.new(keys.extra ++ keys.older, &{&1, label(&1)})

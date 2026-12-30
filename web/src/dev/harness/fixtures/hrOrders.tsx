@@ -9,6 +9,7 @@
  *  only (D-261). Own file (one registry line). */
 import { signerChoicesRoute } from './hrSignerChoices'
 import { useEffect, type ReactElement } from 'react'
+import { OpenPicker } from './openPicker'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { RequirePermission } from '@/auth/access'
@@ -952,5 +953,16 @@ export const hrOrdersScreens: HarnessScreen[] = [
     name: 'hr-order-director-notfound',
     routes: [signListRoute, signNotFoundRoute, settingsRoute],
     render: () => directorPage(<HrOrdersPage orderId="o-9" />),
+  },
+  {
+    // REQ-971: the open list of the new position of a transfer: the empty choice stands first.
+    name: 'hr-picker-transfer-position',
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, orgRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
+    render: () =>
+      page(
+        <OpenPicker name="hr-transfer-position">
+          <HrOrdersPage orderId="o-8" />
+        </OpenPicker>,
+      ),
   },
 ]
