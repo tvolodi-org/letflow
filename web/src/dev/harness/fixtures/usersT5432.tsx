@@ -18,6 +18,8 @@ const ACCESS: AccessState = {
 }
 
 const ROLE_ITEMS = [ROLES[0], ROLES[ROLES.length - 1]].map((name, i) => ({ id: `r${i}`, name, kind: 'platform_role' }))
+// A custom role bound to the group of the user: the user page names it under the role list.
+const CUSTOM = { id: 'r9', name: 'HR clerk', kind: 'platform_role', group_id: 'g1' }
 
 const USERS = [
   { id: 'u1', username: 'aigerim.sarsenova', display_name: 'Aigerim Sarsenova', email: 'aigerim@example.test', status: 'active', roles: [ROLES[0]] },
@@ -33,7 +35,8 @@ function routes(load: 'ok' | 'error' | 'empty' = 'ok'): FixtureRoute[] {
       reply: () => load === 'error'
         ? { status: 500, body: { title: 'Server error' } }
         : { status: 200, body: { items: load === 'empty' ? [] : USERS } } },
-    { match: (p, m) => m === 'GET' && p.endsWith('/identity/roles'), reply: () => ({ status: 200, body: { items: ROLE_ITEMS } }) },
+    { match: (p, m) => m === 'GET' && p.endsWith('/identity/roles'), reply: () => ({ status: 200, body: { items: [...ROLE_ITEMS, CUSTOM] } }) },
+    { match: (p, m) => m === 'GET' && p === '/api/v1/tenant/custom-roles', reply: () => ({ status: 200, body: { roles: [{ name: CUSTOM.name }] } }) },
     { match: (p, m) => m === 'GET' && p.endsWith('/identity/groups'),
       reply: () => ({ status: 200, body: { items: [{ id: 'g1', name: 'warehouse', display_name: 'Warehouse team' }, { id: 'g2', name: 'hr', display_name: 'HR clerks' }] } }) },
   ]
