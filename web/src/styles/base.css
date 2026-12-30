@@ -910,6 +910,14 @@ body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), 
    app and not in the shared component: components.css is the released copy of the design system. */
 .lf-refpicker__pop { z-index: calc(var(--z-modal) + 1); }
 
+/* T-5432: the Users list and the user detail - the page, the create form and the tick lists. */
+.lf-users, .lf-users__stack { display: grid; gap: var(--space-4); align-content: start; }
+.lf-users__checks { display: grid; gap: var(--space-2); justify-items: start; align-content: start; }
+.lf-users__live { display: grid; gap: var(--space-2); }
+.lf-users__live:empty { display: none; }
+.lf-users__desc { display: block; }
+.lf-users__search::-webkit-search-cancel-button { display: none; }
+
 /* T-5396: a locked field is opened to be read. The value stays in the normal ink and only the box goes quiet
    (sunken paper, light line, no shadow). No opacity: it made a value look like a placeholder. It overrides the
    fade of components.css (this file loads after it). The `:has` half covers a control that is disabled on the

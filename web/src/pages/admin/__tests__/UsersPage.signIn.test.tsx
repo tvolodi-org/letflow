@@ -34,7 +34,11 @@ function openForm() {
   renderWithAccess(<QueryClientProvider client={qc}><MemoryRouter><UsersPage /></MemoryRouter></QueryClientProvider>, 'tenantAdmin')
   fireEvent.click(screen.getByText(/New user|Create user/i, { selector: 'button, button *' }))
 }
-const submit = () => fireEvent.click(screen.getAllByRole('button', { name: /Create user/i }).pop() as HTMLElement)
+/** Fills the three fields the server requires (T-5432: an empty form is refused on the screen) and saves. */
+const submit = () => {
+  for (const label of [/^Username/, /^Display name/, /^Email/]) fireEvent.change(screen.getByLabelText(label), { target: { value: 'bob' } })
+  fireEvent.click(screen.getAllByRole('button', { name: /Create user/i }).pop() as HTMLElement)
+}
 
 beforeEach(() => {
   api.create.mockReset().mockResolvedValue(CREATED)
