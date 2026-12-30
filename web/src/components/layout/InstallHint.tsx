@@ -1,60 +1,57 @@
-/** InstallHint — the "Install on your phone" entry of the main screen (owner finding O-003, checklist item 19).
- *  Until the user presses "I have read it" the short how-to (iPhone and Android) is open; afterwards only a
- *  one-line button stays, and pressing it opens the how-to again. The "read" flag is kept per user in
- *  localStorage (`userKey`); a storage failure (private mode) only means it is remembered for this visit. */
-import { useState } from 'react'
+/** InstallHint — the "Install on your phone" guide of the home screen (owner finding O-003, checklist item 19).
+ *  T-5430: phones only, one closed line that opens on a tap; not drawn in the installed app. */
+import { useEffect, useState } from 'react'
 import { Smartphone } from 'lucide-react'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { installHintMessages } from './installHintMessages'
 
-const STORAGE_PREFIX = 'letflow.installHintRead.'
+const PHONE_QUERY = '(max-width: 600px)'
+const INSTALLED_QUERY = '(display-mode: standalone)'
 
-export function loadInstallHintRead(userKey: string): boolean {
-  try {
-    return window.localStorage.getItem(STORAGE_PREFIX + userKey) === '1'
-  } catch {
-    return false
-  }
+function matches(query: string): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(query).matches
 }
 
-export function saveInstallHintRead(userKey: string): void {
-  try {
-    window.localStorage.setItem(STORAGE_PREFIX + userKey, '1')
-  } catch {
-    // storage unavailable: the choice lasts for this visit only
-  }
+/** A phone browser that does not already run the installed app (`standalone` is the iOS flag). */
+function onPhoneBrowser(): boolean {
+  const iosInstalled = (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+  return matches(PHONE_QUERY) && !matches(INSTALLED_QUERY) && !iosInstalled
 }
 
-export function InstallHint({ userKey }: { userKey: string }): JSX.Element {
+export function InstallHint(): JSX.Element | null {
   const t = installHintMessages[useUiLocale()]
-  const [read, setRead] = useState(() => loadInstallHintRead(userKey))
-  const [reopened, setReopened] = useState(false)
+  const [shown, setShown] = useState(onPhoneBrowser)
+  const [open, setOpen] = useState(false)
 
-  if (read && !reopened) {
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia(PHONE_QUERY)
+    const update = () => setShown(onPhoneBrowser())
+    mq.addEventListener?.('change', update)
+    return () => mq.removeEventListener?.('change', update)
+  }, [])
+
+  if (!shown) return null
+
+  if (!open) {
     return (
-      <div data-testid="install-hint-entry">
-        <Button variant="ghost" size="sm" icon={<Smartphone className="lf-icon" />} onClick={() => setReopened(true)} data-testid="install-hint-open">
+      <div className="lf-install-hint" data-testid="install-hint-entry">
+        <Button variant="ghost" size="sm" icon={<Smartphone className="lf-icon" />} onClick={() => setOpen(true)} data-testid="install-hint-open">
           {t.title}
         </Button>
       </div>
     )
   }
 
-  const markRead = () => {
-    saveInstallHintRead(userKey)
-    setRead(true)
-    setReopened(false)
-  }
-
   return (
-    <div data-testid="install-hint">
+    <div className="lf-install-hint" data-testid="install-hint">
       <Banner
         tone="info"
         title={t.title}
         action={
-          <Button variant="secondary" size="sm" onClick={markRead} data-testid="install-hint-read">
+          <Button variant="secondary" size="sm" onClick={() => setOpen(false)} data-testid="install-hint-read">
             {t.read}
           </Button>
         }

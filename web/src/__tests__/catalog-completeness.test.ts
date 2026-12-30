@@ -142,6 +142,7 @@ import {
 import { formMessages } from '@/components/ui/formMessages'
 import { layoutMessages } from '@/components/ui/layout/layoutMessages'
 import { installHintMessages } from '@/components/layout/installHintMessages'
+import { apiConnectivityMessages } from '@/components/layout/apiConnectivityMessages'
 import { navMessages } from '@/components/layout/navMessages'
 import { uiMessages } from '@/components/ui/uiMessages'
 import { rowMenuMessages } from '@/components/ui/rowMenuMessages'
@@ -818,6 +819,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('layoutMessages (structured): no empty values in any locale', () => {
     checkStructuredCatalog('layoutMessages', layoutMessages)
+  })
+
+  it('apiConnectivityMessages (structured): no empty values in any locale', () => {
+    checkStructuredCatalog('apiConnectivity', apiConnectivityMessages)
   })
 
   it('installHintMessages (structured): no empty values in any locale', () => {
