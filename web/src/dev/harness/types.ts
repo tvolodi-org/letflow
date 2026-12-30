@@ -36,7 +36,8 @@ export interface HarnessScreen {
   routes: FixtureRoute[]
   /** T-5426: what surrounds the screen. By default the harness draws it inside the REAL frame of the product
    *  (AppShell: side menu, top bar, the content column of the type the page declares), so a shot shows what a
-   *  user sees. `own`: the screen mounts AppShell itself. `none`: the real page has no frame (public pages). */
+   *  user sees. `own`: the screen mounts AppShell itself. `none`: the real page has no frame (public pages), or
+   *  the screen is a component showcase that draws its own top bar. */
   frame?: 'own' | 'none'
   render: (ctx: { lang: HarnessLang; state: HarnessState }) => ReactElement
 }

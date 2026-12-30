@@ -5,6 +5,7 @@
  *  holds the given date instead of the month (BP-MAINTENANCE-30, the week view); without it the grid draws the month
  *  exactly as before. */
 import type { ReactNode } from 'react'
+import { formatDate } from '@/i18n/format'
 
 export interface CalendarGridProps {
   /** The month shown, `YYYY-MM`. */
@@ -83,7 +84,7 @@ export function CalendarGrid({ month, weekdayLabels, today, renderDay, label, we
           >
             <span className="lf-calendar__num mono">
               <span className="lf-calendar__num-short">{Number(c.iso.slice(8))}</span>
-              <span className="lf-calendar__num-full">{c.iso}</span>
+              <span className="lf-calendar__num-full">{formatDate(c.iso)}</span>
             </span>
             {c.inMonth ? renderDay(c.iso) : null}
           </li>

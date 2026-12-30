@@ -38,7 +38,8 @@ product. So a fixture renders the page itself: it adds **no** `<main className="
 - The frame's reads (menu, notifications, preferences) are answered "nothing to show" (`frameRoutes.ts`) unless a
   route of the screen matches first. They ignore `?state=`.
 - `frame: 'own'` on a screen: it mounts `AppShell` itself (for example to choose the access set of the menu).
-- `frame: 'none'` on a screen: the real page has no frame (the public pages: sign-up, certificate check).
+- `frame: 'none'` on a screen: the real page has no frame (the public pages: sign-up, certificate check), or the
+  screen is a component showcase that draws its own top bar (`topbar-language`, `stock-r7-banner-menu`).
 - The menu does not mark the current page: the harness address is not the page's address.
 - The Playwright specs do not use the frame: `playwright.config.ts` sets `lf.harness.bare` in localStorage, and a
   screen is then drawn in the plain page column, at the window width the spec chose.

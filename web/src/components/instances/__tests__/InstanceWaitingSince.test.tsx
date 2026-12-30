@@ -75,7 +75,7 @@ describe('T-1705 InstanceWaitingSince', () => {
     const items = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('Check stock')
-    expect(items[0]).toHaveTextContent('Since 11/9/2026, 10:00:00 AM')
+    expect(items[0]).toHaveTextContent('Since 2026-11-09 10:00:00')
     expect(items[0]).toHaveTextContent('waiting 2 h 5 min')
     expect(items[1]).toHaveTextContent('Approve budget')
     expect(items[1]).toHaveTextContent('waiting 1 h 35 min')
@@ -99,7 +99,7 @@ describe('T-1705 InstanceWaitingSince', () => {
       vi.advanceTimersByTime(60_000)
     })
     expect(screen.getByTestId('waiting-row-x')).toHaveTextContent('waiting 2 h 6 min')
-    expect(screen.getByTestId('waiting-row-x')).toHaveTextContent('Since 11/9/2026, 10:00:00 AM')
+    expect(screen.getByTestId('waiting-row-x')).toHaveTextContent('Since 2026-11-09 10:00:00')
   })
 
   it('C-W6-loading skeleton while the first page is loading; no rows', () => {
@@ -144,7 +144,7 @@ describe('T-1705 InstanceWaitingSince', () => {
   it('C-W6-partial rows and the not-recorded-before note with the first recorded time', () => {
     hook.fn.mockReturnValue(data({ entries: FULL.slice(2) }))
     show()
-    expect(screen.getByText(/Steps before 11\/9\/2026, 10:00:00 AM were not recorded/)).toBeInTheDocument()
+    expect(screen.getByText(/Steps before 2026-11-09 10:00:00 were not recorded/)).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 

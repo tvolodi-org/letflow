@@ -7,6 +7,7 @@
 # It always writes the filled .docx files. With PDF_CONVERTER_URL it also converts them, writes the
 # PDFs and one PNG per page (needs poppler-utils) and reports the measurements in report.txt.
 alias Letflow.Documents.{FormTemplate, PdfConverter}
+alias Letflow.Modules.Hr.PrintValues
 
 {:ok, _} = Application.ensure_all_started(:inets)
 
@@ -27,16 +28,16 @@ contract_data = fn lang ->
 
   Map.merge(ids, %{
     "number" => "T-001",
-    "contract_date" => "2026-01-15",
+    "contract_date" => PrintValues.date_words("2026-01-15", lang),
     "place" => t.("г. Примерск", "Үлгіқала қ."),
     "org_name" => t.("ТОО «Пример-Образец»", "«Үлгі-Өнім» ЖШС"),
     "employee" => t.("Образцов Тест Примерович", "Үлгібаев Өтеген Әсетұлы"),
     "position" => t.("кладовщик", "қоймашы"),
     "unit" => t.("склад", "қойма"),
-    "start_date" => "2026-02-01",
-    "end_date" => "2027-01-31",
+    "start_date" => PrintValues.date_words("2026-02-01", lang),
+    "end_date" => PrintValues.date_words("2027-01-31", lang),
     "salary" => "250000",
-    "salary_words" => t.("двести пятьдесят тысяч тенге", "екі жүз елу мың теңге"),
+    "salary_words" => t.("двести пятьдесят тысяч", "екі жүз елу мың"),
     "probation" => t.("3 месяца", "3 ай"),
     "annual_leave_days" => "24",
     "term_words" => t.("один год", "бір жыл"),
@@ -44,7 +45,7 @@ contract_data = fn lang ->
       t.("Работник несет материальную ответственность.", "Қызметкер материалдық жауапты болады."),
     "id_doc_number" => "000000000",
     "id_doc_issuer" => t.("МВД РК (пример)", "ҚР ІІМ (үлгі)"),
-    "id_doc_issue_date" => "2020-01-01",
+    "id_doc_issue_date" => PrintValues.date_words("2020-01-01", lang),
     "registration_address" =>
       t.("г. Примерск, ул. Тестовая, 1 (#{letters})", "Үлгіқала қ., Сынақ көш., 1 (#{letters})"),
     "employee_residence_address" =>
@@ -61,13 +62,19 @@ contract_data = fn lang ->
     "employee_bank_name" => "Пример Банк / Үлгі Банкі",
     "employee_bank_bik" => "XXXXKZKX",
     "employee_bank_account" => "KZ00000000000000000001",
-    "renewal_start_date" => "2027-02-01",
-    "renewal_end_date" => "2028-01-31",
-    "renewal2_start_date" => "2028-02-01",
-    "renewal2_end_date" => "2029-01-31",
-    "employer" => t.("Директор Примеров П. П.", "Директор Мысалов М. М."),
+    "renewal_start_date" => PrintValues.date_words("2027-02-01", lang),
+    "renewal_end_date" => PrintValues.date_words("2028-01-31", lang),
+    "renewal2_start_date" => PrintValues.date_words("2028-02-01", lang),
+    "renewal2_end_date" => PrintValues.date_words("2029-01-31", lang),
+    "employer" => t.("Примеров П. П.", "Мысалов М. М."),
     "employer_position" => t.("директор", "директор"),
-    "employee_position" => t.("кладовщик", "қоймашы")
+    "employee_position" => t.("кладовщик", "қоймашы"),
+    "signer_preamble" =>
+      t.(
+        "директора Примерова П. П., действующего на основании Устава",
+        "Жарғы негізінде әрекет ететін директор Мысалов М. М."
+      ),
+    "work_place" => t.("г. Примерск, пр. Условный, 10", "Үлгіқала қ., Шартты даңғ., 10")
   })
 end
 

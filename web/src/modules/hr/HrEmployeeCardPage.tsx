@@ -986,7 +986,7 @@ function HrEmployeeCardInner({
                               key: 'order_date',
                               label: t('hr.orders.column.date'),
                               mono: true,
-                              render: (row: HrEmployeeDocument) => row.order_date,
+                              render: (row: HrEmployeeDocument) => formatDate(row.order_date, undefined, locale) || '—',
                             },
                             {
                               key: 'state',

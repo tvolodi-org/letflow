@@ -207,6 +207,7 @@ import { orgEmptyPickerScreens, orgMissingHintScreens } from './orgFixtures'
 import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
 import { publicPagesScreens } from './fixtures/publicPages'
 import { formRequiredScreens } from './fixtures/formRequired'
+import { framedDateScreens, shownDatesScreens } from './fixtures/shownDates'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -406,7 +407,7 @@ const own = (screens: HarnessScreen[], mountsShell: (name: string) => boolean = 
 export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries(
   [
     verifyCertificate,
-    topbarLanguage,
+    { ...topbarLanguage, frame: 'none' as const },
     orgLegal,
     orgSites,
     orgUnits,
@@ -440,7 +441,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...processDiagramScreens,
     ...processDesignerEditScreens,
     ...diagramEditorFixScreens,
-    ...own(processDiscoveryScreens, (n) => n === 'process-discovery-list' || n === 'process-discovery-reader'),
+    ...own(processDiscoveryScreens),
     ...processDesignerVersionsScreens,
     ...definitionListScreens,
     ...instanceReplayScreens,
@@ -471,7 +472,8 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...assetsOpeningScreens,
     ...assetsPrintButtonsScreens,
     ...assetsCountsScreens,
-    ...stockR7Screens,
+    // T-5426: the banner-and-menu showcase draws its own top bar, so no frame around it.
+    ...stockR7Screens.map((s): HarnessScreen => (s.name === 'stock-r7-banner-menu' ? { ...s, frame: 'none' } : s)),
     ...envBannerScreens,
     ...installHintScreens,
     ...own(reportProblemScreens, (n) => /^report-problem-(shell|open|ready|error|received)$/.test(n)),
@@ -613,7 +615,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockEmptyPickersScreens,
     ...assetsPrintFallbackNoticeScreens,
     ...firstStepsScreens,
-    ...own(entityListAndSolutionPackScreens, (n) => n !== 'solution-pack-update-review'),
+    ...own(entityListAndSolutionPackScreens),
     ...dateFieldScreens,
     ...publicPagesScreens,
     ...orgCreateScreens,
@@ -626,5 +628,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockInspectionScreens,
     ...refPickerScreens,
     ...own(homePageScreens),
+    ...shownDatesScreens,
+    ...framedDateScreens(),
   ].map(s => [s.name, s]),
 )

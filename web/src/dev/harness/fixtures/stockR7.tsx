@@ -47,7 +47,7 @@ function BannerBar() {
   }, [])
   const setLocale = useUiLocaleStore((s) => s.setLocale)
   return (
-    <div className="lf-main">
+    <>
       <TopBar
         end={
           <LanguageSwitcher
@@ -57,10 +57,8 @@ function BannerBar() {
           />
         }
       />
-      <>
-        <TestEnvironmentBanner />
-      </>
-    </div>
+      <TestEnvironmentBanner />
+    </>
   )
 }
 
