@@ -25,7 +25,8 @@ test/exact_set.txt, the tests that protect money, the ledger, access and tenant 
 whatever the selection says, on top of the bounded plan and outside its budgets: they are never
 deferred. Only a change whose backend-relevant paths are all web/ or docs/ skips them. A missing
 or empty list fails the selection. stdout also gets exact_set_file and exact_set_count, and the
-reason names the file. exact_set_problems() is the check that a new test of these kinds is
+reason names the file. A plan that holds the exact set is then placed on the partitions by the measured
+times of test/plan_weights.txt (the same files, only the placement). exact_set_problems() is the check that a new test of these kinds is
 listed (or left out with a reason in test/exact_set_left_out.txt); ci_select_tests_test.exs
 runs it in the unit tier.
 
@@ -1335,11 +1336,17 @@ def exact_set_entries(root, path):
 
 
 def exact_set_tests(all_tests, root):
-    """The listed files that exist. Fails closed: a run must not silently drop the exact set."""
+    """The listed files. Fails closed: a missing list, or a listed file that does not exist
+    (deleted or renamed), fails the selection, so no run silently drops a test of the set."""
     entries = exact_set_entries(root, EXACT_SET_FILE)
     if not entries:
         raise ValueError("exact set %s is missing or empty" % EXACT_SET_FILE)
-    return {name for name, _ in entries} & set(all_tests)
+    listed = {name for name, _ in entries}
+    gone = sorted(listed - set(all_tests))
+    if gone:
+        raise ValueError("exact set %s names test files that do not exist (edit the list): %s"
+                         % (EXACT_SET_FILE, " ".join(gone)))
+    return listed
 
 
 def exact_set_applies(changed, root):
@@ -1402,6 +1409,35 @@ def add_whole_files(lines, extra, weights, args, unknown_ms):
     out = ["%d %s" % (i, t) for i, (_, fs) in enumerate(bins, 1) for t in sorted(fs)]
     active = math.ceil(len(bins) / args.per_shard)
     return out, [str(k) for k in range(active + 1, args.shards + 1)]
+
+
+# T-5423: measured times, used only to place the files of a plan that holds the exact set.
+PLAN_WEIGHTS_FILE = "test/plan_weights.txt"
+UNMEASURED_MS = 5000.0
+
+
+def rebalance(lines, weights, root, args):
+    """Place the planned files again, heaviest first, each on the least loaded partition, by the
+    measured times of PLAN_WEIGHTS_FILE (else the manifest's, else 5 s). The manifest does not
+    know most of the slow files, so one shard ran them together and passed the 10-minute limit.
+    The same files stay planned; without the file of times the plan is returned as it is."""
+    text = read(os.path.join(root, PLAN_WEIGHTS_FILE))
+    if text is None:
+        return lines
+    measured = {}
+    for line in text.replace("\r", "").splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, ms = line.split()
+            measured[name] = float(ms)
+    cost = {t: measured.get(t) or weights.get(t) or UNMEASURED_MS
+            for t in (line.split()[1] for line in lines)}
+    bins = [[0.0, []] for _ in range(args.shards * args.per_shard)]
+    for t in sorted(cost, key=lambda t: (-cost[t], t)):
+        b = min(bins, key=lambda b: (b[0], len(b[1])))
+        b[0] += cost[t]
+        b[1].append(t)
+    bins = [b for b in bins if b[1]]
+    return ["%d %s" % (i, t) for i, (_, fs) in enumerate(bins, 1) for t in sorted(fs)]
 
 
 def unit_tier_per_shard(lines, unit, args):
@@ -1478,6 +1514,10 @@ def main():
             # A unit file with no recorded time is cheap, so it costs the floor, not 15 s.
             lines, skip = add_whole_files(lines, unit, weights, args, 1000.0)
             deferred = [t for t in deferred if t not in unit]
+        if exact:
+            lines = rebalance(lines, weights, args.root, args)
+            active = math.ceil(len({l.split()[0] for l in lines}) / args.per_shard)
+            skip = [str(k) for k in range(active + 1, args.shards + 1)]
         for path, output in ((args.plan_out, lines), (args.deferred_out, deferred)):
             if path:
                 with open(path, "w", encoding="utf-8") as fh:

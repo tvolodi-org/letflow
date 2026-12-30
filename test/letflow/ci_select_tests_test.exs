@@ -1074,6 +1074,61 @@ defmodule Letflow.CiSelectTestsTest do
       assert out =~ "exact set #{@exact_set} is missing or empty"
     end
 
+    @tag timeout: 30_000
+    test "a plan with the set is placed by the measured times, so the slow files do not pile up" do
+      code = """
+      import collections, sys, types
+      sys.path.insert(0, 'scripts')
+      import ci_select_tests as s
+      tests = [p for p in s.tracked('.') if p.startswith('test/') and p.endswith('_test.exs')]
+      exact = s.exact_set_tests(tests, '.')
+      weights, _ = s.read_manifest('test/shard_manifest.txt')
+      measured = {}
+      for line in s.read(s.PLAN_WEIGHTS_FILE).splitlines():
+          if line and not line.startswith('#'):
+              measured[line.split()[0]] = float(line.split()[1])
+      args = types.SimpleNamespace(shards=8, per_shard=4)
+      plan, _ = s.add_whole_files([], exact, weights, args, 15000.0)
+      placed = s.rebalance(plan, weights, '.', args)
+      assert sorted(l.split()[1] for l in placed) == sorted(exact)
+      load = collections.defaultdict(float)
+      for line in placed:
+          part, test = line.split()
+          load[part] += measured.get(test) or weights.get(test) or s.UNMEASURED_MS
+      biggest = max(measured.get(t) or weights.get(t) or s.UNMEASURED_MS for t in exact)
+      mean = sum(load.values()) / 32
+      assert max(load.values()) <= max(biggest, mean * 1.1), (max(load.values()), biggest, mean)
+      print('OK', end='')
+      """
+
+      assert {"OK", 0} =
+               System.cmd("python3", ["-I", "-B", "-c", code], cd: @root, stderr_to_stdout: true)
+    end
+
+    @tag :tmp_dir
+    test "a listed file that does not exist fails the selection", %{tmp_dir: dir} do
+      seed =
+        seed_tree(dir, "gone_listed", [
+          {"test/letflow/ledger/new_test.exs", ""},
+          {@exact_set, "test/letflow/ledger/new_test.exs  # a\ntest/letflow/gone_test.exs  # b\n"}
+        ])
+
+      {out, code} =
+        System.cmd(
+          "bash",
+          [
+            "-c",
+            "echo lib/letflow/x.ex | python3 -I -B scripts/ci_select_tests.py " <>
+              "--event pull_request --exact-set"
+          ],
+          cd: seed
+        )
+
+      assert code == 1
+      assert out =~ "mode=error"
+      assert out =~ "do not exist (edit the list): test/letflow/gone_test.exs"
+    end
+
     test "ci.yml passes it on every bounded run and prints the file" do
       yml = File.read!(@ci_yml)
       assert yml =~ ~r/^\s+args\+=\(--exact-set\)$/m

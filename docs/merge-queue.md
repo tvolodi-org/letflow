@@ -175,4 +175,8 @@ ledger, access and tenant separation. Every bounded run that changes a backend-r
 (`BACKEND_PATHS_RE`) outside `web/` and `docs/` runs all of them on top of the selection (`scripts/ci_select_tests.py --exact-set`), and
 the plan's reason names the file. The other tests of these kinds are listed, with a reason, in
 `test/exact_set_left_out.txt` (the whole of them does not fit the 10-minute limit); a new test of these kinds that is in neither file fails
-`test/letflow/ci_select_tests_test.exs`.
+`test/letflow/ci_select_tests_test.exs`. A listed file that no longer exists fails the selection:
+delete or rename its line in the same change. A plan that holds the set is placed on the partitions
+by the measured times of `test/plan_weights.txt`, heaviest first; this changes the placement only,
+never which tests run. When the slowest shard drifts towards the limit, refresh that file from the
+shard job logs.
