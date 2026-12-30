@@ -23,6 +23,7 @@ defmodule Letflow.Modules.Hr.PrintFallbackTest do
   alias Letflow.CompanyTemplateFixture, as: C
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
+  alias Letflow.Documents.PdfConverter
   alias Letflow.Documents.PrintHeaders
   alias Letflow.Entities.EventTypes
   alias Letflow.Entities.ManagedTypes
@@ -31,6 +32,7 @@ defmodule Letflow.Modules.Hr.PrintFallbackTest do
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Org
+  alias Letflow.PdfConverterStandIn, as: StandIn
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning.ColumnPromotion
 
@@ -516,5 +518,119 @@ defmodule Letflow.Modules.Hr.PrintFallbackTest do
       pdf = hr_call(a, :get, path, o, %{}, %{"year" => "2026", "month" => "3", "lang" => "ru"})
       assert pdf.status == 200, "#{path}: #{pdf.resp_body}"
     end
+  end
+
+  # -- T-5472: the PDF of a form printed from a Word template, through the converter ---------
+
+  defp contract_pdf(a, user, query \\ %{}),
+    do:
+      hr_call(a, :get, "/employees/print-empty", user, %{}, Map.put(query, "form", "hr_contract"))
+
+  test "C1 switch off: the Word form has no PDF, nothing is sent", %{a: a, o: o} do
+    url = StandIn.serve!(:pdf)
+    StandIn.switch_on!(url, enabled: false)
+
+    refused = contract_pdf(a, o)
+    assert refused.status == 422, refused.resp_body
+    assert Jason.decode!(refused.resp_body)["detail"] == "pdf_own_template"
+    assert contract_pdf(a, o, @docx).status == 200
+    refute_received {:converted, _}
+  end
+
+  test "C2 switch on: the PDF of the Word form is served, of the filled Word file", %{a: a, o: o} do
+    StandIn.switch_on!(StandIn.serve!(:pdf))
+
+    conn = contract_pdf(a, o, %{"lang" => "kk"})
+    assert conn.status == 200, conn.resp_body
+    assert conn.resp_body == StandIn.pdf()
+    assert [type] = get_resp_header(conn, "content-type")
+    assert type =~ "application/pdf"
+    assert_marks(conn, "standard", "none")
+
+    assert_received {:converted, body}
+    [_, part] = String.split(body, "\r\n\r\n", parts: 2)
+    {:ok, entries} = :zip.unzip(part |> String.split("\r\n--letflow") |> hd(), [:memory])
+    refute :proplists.get_value(~c"word/document.xml", entries) =~ "{{"
+  end
+
+  test "C3 the tenant of the conversion is the session's, never an input", %{a: a, b: b, o: o} do
+    StandIn.switch_on!(StandIn.serve!(:held))
+    query = %{"tenant" => b.schema_name, "tenant_id" => b.tenant_id, "form" => "hr_contract"}
+    test = self()
+
+    request =
+      Task.async(fn ->
+        send(test, :started)
+        hr_call(a, :get, "/employees/print-empty", o, %{}, query)
+      end)
+
+    assert_receive {:held, held}, 20_000
+    assert :global.whereis_name({PdfConverter, a.schema_name, 1}) != :undefined
+    assert :global.whereis_name({PdfConverter, b.schema_name, 1}) == :undefined
+
+    send(held, :release)
+    assert Task.await(request, 20_000).status == 200
+  end
+
+  test "C4 a user without the permission of the Word print is refused", %{a: a, director: d} do
+    StandIn.switch_on!(StandIn.serve!(:pdf))
+
+    for user <- [user!(a.schema_name).id, d] do
+      assert contract_pdf(a, user, @docx).status == 403
+      assert contract_pdf(a, user).status == 403
+    end
+
+    refute_received {:converted, _}
+  end
+
+  test "C5 each failure of the converter has its own code and offers Word", %{a: a, o: o} do
+    cases = [
+      {:refuses, [], "pdf_unavailable"},
+      {:slow, [timeout_ms: 200], "pdf_unavailable"},
+      {:html, [], "pdf_not_possible"},
+      {:pdf, [max_output_bytes: 4], "pdf_not_possible"},
+      {:pdf, [max_input_bytes: 100], "pdf_not_possible"},
+      {:pdf, [max_per_tenant: 0], "pdf_busy"}
+    ]
+
+    for {mode, settings, code} <- cases do
+      StandIn.switch_on!(StandIn.serve!(mode), settings)
+      conn = contract_pdf(a, o)
+      assert conn.status == 422, "#{code}: #{conn.resp_body}"
+      assert Jason.decode!(conn.resp_body)["detail"] == code
+      assert contract_pdf(a, o, @docx).status == 200
+    end
+  end
+
+  test "C6 an outdated own copy: the PDF is of the standard Word form and says so",
+       %{a: a, o: o} do
+    StandIn.switch_on!(StandIn.serve!(:pdf))
+    C.outdated!(a.schema_name, a.tenant_id, "hr_app_hire", "default")
+
+    conn = hr_call(a, :get, "/employees/print-empty", o, %{}, %{"form" => "hr_app_hire"})
+    assert conn.status == 200, conn.resp_body
+    assert_marks(conn, "standard-fallback", "outdated")
+    refute_received {:converted, _}
+  end
+
+  test "C7 a failed conversion of the order print leaves the order approved", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    id = approved_hiring!(ctx, card!(a.schema_name, org, "male"), org)
+    C.active!(a.schema_name, "hr_order_hire", "ru")
+
+    StandIn.switch_on!(StandIn.serve!(:refuses))
+    failed = hr_call(a, :post, "/orders/#{id}/print", o, %{}, %{"lang" => "ru"})
+    assert failed.status == 422, failed.resp_body
+    assert Jason.decode!(failed.resp_body)["detail"] == "pdf_unavailable"
+    assert {:ok, %{"state" => "approved"}} = Hr.Orders.get(a.schema_name, id)
+    assert_received {:converted, _}
+
+    StandIn.switch_on!(StandIn.serve!(:pdf))
+    printed = hr_call(a, :post, "/orders/#{id}/print", o, %{}, %{"lang" => "ru"})
+    assert printed.status == 200, printed.resp_body
+    assert_marks(printed, "own", "usable")
+    assert {:ok, %{"state" => "printed"}} = Hr.Orders.get(a.schema_name, id)
   end
 end

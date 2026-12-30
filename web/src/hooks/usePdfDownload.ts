@@ -6,11 +6,12 @@
  *  copy, ONE warning of the shared toast store says so. The file itself is saved under its own name either way
  *  (nothing is lost by the fallback).
  *  A PDF refused with `pdf_own_template` is not an error: when the caller named the Word file of the same
- *  form and language, `wordOnly` offers its download (the screen draws `OwnTemplateWordOnly` at the button). */
+ *  form and language, `wordOnly` offers its download (the screen draws `OwnTemplateWordOnly` at the button).
+ *  A PDF the converter did not make (T-5472) offers the same, with the sentence of that failure. */
 import { useCallback, useRef, useState } from 'react'
 import { saveBlob } from '@/lib/saveBlob'
 import { getUiLocale } from '@/i18n/uiLocaleStore'
-import { isPdfOwnTemplate, layoutNoticeText } from '@/hooks/printLayoutNotice'
+import { isPdfOwnTemplate, layoutNoticeText, pdfFailure, type PdfFailure } from '@/hooks/printLayoutNotice'
 import { useToast } from '@/hooks/useToast'
 
 export interface FetchedFile {
@@ -31,7 +32,12 @@ export function usePdfDownload(parseName: (header: string | null, fallback: stri
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   // The refused PDF whose Word file can be saved instead; null when there is none.
-  const [refused, setRefused] = useState<{ key: string; word: WordFallback; errorId: (err: unknown) => string } | null>(null)
+  const [refused, setRefused] = useState<{
+    key: string
+    word: WordFallback
+    errorId: (err: unknown) => string
+    failure: PdfFailure | null
+  } | null>(null)
   // The toast store is module-level, so its functions never change: a ref keeps `run` stable across renders.
   const toast = useRef(useToast())
 
@@ -48,7 +54,8 @@ export function usePdfDownload(parseName: (header: string | null, fallback: stri
         const notice = layoutNoticeText(headers, getUiLocale())
         if (notice !== null) toast.current.warning(notice)
       } catch (err) {
-        if (word !== undefined && isPdfOwnTemplate(err)) setRefused({ key, word, errorId })
+        const failure = pdfFailure(err)
+        if (word !== undefined && (failure !== null || isPdfOwnTemplate(err))) setRefused({ key, word, errorId, failure })
         else setError(errorId(err))
       } finally {
         flying.current = false
@@ -70,6 +77,9 @@ export function usePdfDownload(parseName: (header: string | null, fallback: stri
   const wordOnly =
     refused === null
       ? null
-      : { save: () => void download(refused.key, refused.word.fetch, refused.word.fallbackName, refused.errorId) }
+      : {
+          save: () => void download(refused.key, refused.word.fetch, refused.word.fallbackName, refused.errorId),
+          messageId: refused.failure?.messageId,
+        }
   return { busyKey, error, run, wordOnly, reset }
 }
