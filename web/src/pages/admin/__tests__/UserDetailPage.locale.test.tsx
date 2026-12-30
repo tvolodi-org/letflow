@@ -38,7 +38,7 @@ describe.each(UI_LOCALES)('T-1716 user detail page, locale %s', (locale) => {
     useUiLocaleStore.getState().setLocaleTransient(locale)
     renderWithAccess(<MemoryRouter><UserDetailPage /></MemoryRouter>, 'tenantAdmin')
     const m = usersMessages[locale]
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(m.detailTitle)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(m.detailTitle)
     for (const t of [m.back, m.username, m.status, m.displayName, m.email, m.roleAssignments, m.groupMemberships, m.save, m.deactivate]) {
       expect(screen.getAllByText(t).length, t).toBeGreaterThan(0)
     }

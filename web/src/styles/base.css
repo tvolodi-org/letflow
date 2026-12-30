@@ -864,3 +864,11 @@ samp {
 .lf-groups, .lf-groups__stack { display: grid; gap: var(--space-4); align-content: start; }
 .lf-groups__picker { display: grid; gap: var(--space-2); justify-items: start; max-height: 14rem; overflow: auto; }
 .lf-groups__member { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); }
+/* T-5432: the Users list and the user detail - the page, the create form, the tick lists and the read-only user name. */
+.lf-users, .lf-users__stack { display: grid; gap: var(--space-4); align-content: start; }
+.lf-users__checks { display: grid; gap: var(--space-2); justify-items: start; align-content: start; }
+.lf-users__live { display: grid; gap: var(--space-2); }
+.lf-users__live:empty { display: none; }
+.lf-users__desc { display: block; }
+.lf-users__value { min-height: var(--control-h); display: flex; align-items: center; overflow-wrap: anywhere; }
+.lf-users__search::-webkit-search-cancel-button { display: none; }

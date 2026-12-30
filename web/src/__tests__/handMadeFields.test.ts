@@ -20,7 +20,6 @@ const SRC_ROOT = path.resolve(__dirname, '..')
 const HAND_MADE: Record<string, { count: number; reason?: string }> = {
   'auth/CompanyNotFound.tsx': { count: 1 },
   'components/admin/PrintLayoutEditor.tsx': { count: 3 },
-  'components/admin/users/DeactivateUserDialog.tsx': { count: 1 },
   'components/canvas/ConditionDialog.tsx': { count: 1 },
   'components/entities/EntityFilterBuilder.tsx': { count: 3 },
   'components/entities/EntityViewBar.tsx': { count: 3 },
@@ -68,8 +67,6 @@ const HAND_MADE: Record<string, { count: number; reason?: string }> = {
   'pages/admin/AppearanceSettingsPage.tsx': { count: 1 },
   'pages/admin/PrintTemplatesPage.tsx': { count: 3 },
   'pages/admin/TokensPage.tsx': { count: 2 },
-  'pages/admin/UserDetailPage.tsx': { count: 6 },
-  'pages/admin/UsersPage.tsx': { count: 4 },
   'pages/admin/moduleLifecycle/ModuleUninstallPage.tsx': { count: 3 },
   'pages/admin/modules/ProcessModulesPage.tsx': { count: 1 },
   'pages/admin/onboarding/OnboardingResultPage.tsx': { count: 1 },
@@ -148,6 +145,12 @@ describe('rules 1 and 22(i) - the number of hand-made fields only goes down', ()
 
   it('the Groups screens make no field by hand', () => {
     for (const name of ['pages/admin/GroupsPage.tsx', 'pages/admin/GroupRoleBinding.tsx']) {
+      expect(countHandMade(readFileSync(path.join(SRC_ROOT, name), 'utf-8')), name).toBe(0)
+    }
+  })
+
+  it('the Users screens make no field by hand', () => {
+    for (const name of ['pages/admin/UsersPage.tsx', 'pages/admin/UserDetailPage.tsx', 'components/admin/users/DeactivateUserDialog.tsx']) {
       expect(countHandMade(readFileSync(path.join(SRC_ROOT, name), 'utf-8')), name).toBe(0)
     }
   })
