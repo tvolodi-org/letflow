@@ -218,17 +218,19 @@ for the class).
 
 ```json
 { "id": "U14", "actor": "tenant_admin",
-  "do": { "api": "POST", "path": "/api/v1/modules/procurement/purchase-requests", "body": {} },
+  "do": { "api": "POST", "path": "/api/v1/identity/users/${user_id}/sign-in" },
   "expect": { "status": 201 },
-  "limit": { "status": 404,
-             "because": "the procurement module is not installed in the company of the run (section 9.2)" } }
+  "limit": { "status": 409, "code": "sign_in_creation_off",
+             "because": "this deployment has the setting LETFLOW_REALM_USERS_ENABLED off (the setting is a property of the deployment: QA has it on since 30 Dec 2026, the pilot's own deployment and production keep it off)" } }
 ```
 
 - `status` is the status the refusal carries, `code` the code of the answer (the `detail` of the problem
   body) when the route names one, `because` the reason in ONE line, with the record it rests on. A limit
-  without a reason is no limit: the reader of a run must know WHY the walk stopped. The limit belongs to a
-  step with a `do` (it is the answer of a route), and the format refuses a limit without the status, with a
-  code that is not a text or without a reason.
+  WITHOUT a code accepts EVERY answer of that status, so a route that names a code in its answer must have
+  that code in the limit: the limit hides ONE answer, never a whole status. A limit without a reason is no
+  limit: the reader of a run must know WHY the walk stopped. The limit belongs to a step with a `do` (it is
+  the answer of a route), and the format refuses a limit without the status, with a code that is not a text
+  or without a reason.
 - The limit is read ONLY where the answer does NOT hold what the step expects. A file that wants the
   refusal as its own outcome (it expects the status) is never stopped by a limit, and an answer with
   another code or another status stays a red of the product: the limit hides nothing but the one answer
