@@ -266,7 +266,7 @@ describe('the dismissal tab', () => {
     clientMock.post.mockResolvedValueOnce({ record_id: 'doc-2', kind: 'notice', state: 'approved', number: '7' })
     fireEvent.click(approve)
     expect(await screen.findByTestId('hr-dismissal-approved')).toHaveTextContent('Number 7')
-    expect(screen.getByLabelText('Basis')).toHaveValue('Notice No. 7 of 3/2/2026')
+    expect(screen.getByLabelText('Basis')).toHaveValue('Notice No. 7 of 2026-03-02')
   })
 
   it('a draft can be deleted', async () => {

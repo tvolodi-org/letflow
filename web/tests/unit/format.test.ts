@@ -1,79 +1,58 @@
 /**
- * Unit tests — REQ-285: locale-aware date/time formatting helpers
- * (`web/src/i18n/format.ts`), built on react-intl's imperative `createIntl()`
- * API per decision 0021.
+ * Unit tests — REQ-285 and design rule 27: the one date/time format per UI language
+ * (`web/src/i18n/format.ts`).
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
-import { formatDate, formatTime, formatDateTime, formatDateTimeInZone, formatLocalInput, _resetIntlCacheForTests } from '@/i18n/format'
+import { describe, it, expect } from 'vitest'
+import { formatDate, formatTime, formatDateTime, formatDateTimeInZone, formatLocalInput, formatPeriod } from '@/i18n/format'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
-import { useSessionLocaleStore, resolveSessionLocale } from '@/i18n/sessionLocale'
 
-function setLocale(locale: string) {
-  useSessionLocaleStore.setState({ locale: locale as never })
-  _resetIntlCacheForTests()
-}
+describe('REQ-285 / rule 27 — formatDate/formatTime/formatDateTime', () => {
+  const sample = new Date(Date.UTC(2026, 0, 15, 13, 30, 0)) // 18:30 in the zone of the company
 
-describe('REQ-285 — formatDate/formatTime/formatDateTime', () => {
-  beforeEach(() => {
-    useSessionLocaleStore.setState({ locale: resolveSessionLocale({ browserLocales: [] }) })
-    _resetIntlCacheForTests()
+  it('en: YYYY-MM-DD and YYYY-MM-DD HH:mm, whatever the browser locale', () => {
+    expect(formatDate(sample, undefined, 'en')).toBe('2026-01-15')
+    expect(formatTime(sample, undefined, 'en')).toBe('18:30')
+    expect(formatDateTime(sample, undefined, 'en')).toBe('2026-01-15 18:30')
+    expect(formatDateTime(sample, { second: 'numeric' }, 'en')).toBe('2026-01-15 18:30:00')
   })
 
-  const sample = new Date(Date.UTC(2026, 0, 15, 13, 30, 0)) // 2026-01-15T13:30:00Z
-
-  it('formatDate renders a locale-aware date string (en)', () => {
-    setLocale('en')
-    const result = formatDate(sample)
-    expect(typeof result).toBe('string')
-    expect(result.length).toBeGreaterThan(0)
-  })
-
-  it('formatTime renders a locale-aware time string (en)', () => {
-    setLocale('en')
-    const result = formatTime(sample)
-    expect(typeof result).toBe('string')
-    expect(result.length).toBeGreaterThan(0)
-  })
-
-  it('formatDateTime renders both date and time components', () => {
-    setLocale('en')
-    const dateOnly = formatDate(sample)
-    const timeOnly = formatTime(sample)
-    const combined = formatDateTime(sample)
-    // The combined output should carry more information than either alone --
-    // concretely, it is not identical to just the date or just the time.
-    expect(combined).not.toBe(dateOnly)
-    expect(combined).not.toBe(timeOnly)
-  })
-
-  it('formatting is driven by the session locale -- different locales can format differently', () => {
-    setLocale('en-US')
-    const us = formatDate(sample)
-    setLocale('fr-FR')
-    const fr = formatDate(sample)
-    // en-US and fr-FR use different date component orders/separators for the
-    // same instant; this is what "locale-aware" means concretely.
-    expect(us).not.toBe(fr)
+  it('options that ask for a month name do not change the format', () => {
+    expect(formatDate(sample, { year: 'numeric', month: 'short', day: 'numeric' }, 'en')).toBe('2026-01-15')
   })
 
   it('accepts string and numeric timestamp inputs, not just Date objects', () => {
-    setLocale('en')
-    const iso = '2026-01-15T13:30:00.000Z'
-    expect(() => formatDate(iso)).not.toThrow()
-    expect(() => formatDateTime(sample.getTime())).not.toThrow()
-  })
-
-  it('no call in this module ever hardcodes a locale (AC5) -- formatting follows getSessionLocale()', () => {
-    setLocale('es-ES')
-    const es = formatDate(sample)
-    setLocale('de-DE')
-    const de = formatDate(sample)
-    expect(es).not.toBe(de)
+    expect(formatDate('2026-01-15T13:30:00.000Z', undefined, 'en')).toBe('2026-01-15')
+    expect(formatDateTime(sample.getTime(), undefined, 'en')).toBe('2026-01-15 18:30')
   })
 })
 
-describe('T-1381 — DD-MM-YYYY in ru, kk, uz; en unchanged', () => {
+describe('rule 27 — a date without a time never moves; a time is shown in the company zone', () => {
+  it.each(['en', 'ru', 'kk'])('%s: 1 December stays 1 December in any zone', (loc) => {
+    for (const timeZone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+      expect(formatDate('2026-12-01', { timeZone }, loc)).toBe(loc === 'en' ? '2026-12-01' : '01-12-2026')
+    }
+  })
+  it('an instant late in the UTC day is the next day in the company zone', () => {
+    expect(formatDate('2026-11-30T22:00:00Z', undefined, 'en')).toBe('2026-12-01')
+  })
+  it('a date of the print data (DD.MM.YYYY) is not read month first', () => {
+    expect(formatDate('09.01.2026', undefined, 'en')).toBe('2026-01-09')
+    expect(formatDate('09.01.2026', undefined, 'ru')).toBe('09-01-2026')
+  })
+  it.each([
+    ['en', '2026-12-01 – 2026-12-31', 'from 2026-12-01'],
+    ['ru', '01-12-2026 – 31-12-2026', 'с 01-12-2026'],
+    ['kk', '01-12-2026 – 31-12-2026', '01-12-2026 бастап'],
+  ])('%s: a period and an open end', (loc, closed, open) => {
+    expect(formatPeriod('2026-12-01', '2026-12-31', loc)).toBe(closed)
+    expect(formatPeriod('2026-12-01', null, loc)).toBe(open)
+    expect(formatPeriod(null, '2026-12-31', loc)).toBe(formatDate('2026-12-31', undefined, loc))
+    expect(formatPeriod(null, undefined, loc)).toBe('')
+  })
+})
+
+describe('T-1381 — DD-MM-YYYY in ru, kk, uz', () => {
   const instant = '2026-11-10T04:30:00Z' // 09:30 in Asia/Almaty
   const zone = 'Asia/Almaty'
   const sample = new Date(Date.UTC(2026, 0, 15, 13, 30, 0))
@@ -102,11 +81,10 @@ describe('T-1381 — DD-MM-YYYY in ru, kk, uz; en unchanged', () => {
       useUiLocaleStore.getState().reloadFromEnvironment()
     }
   })
-  it('F2 en date-time uses the design-system style (T-1399)', () => {
-    setLocale('en')
-    expect(formatDate(sample, { timeZone: 'UTC' }, 'en')).toBe('1/15/2026')
-    expect(formatDateTime(sample, { timeZone: 'UTC' }, 'en')).toBe('1/15/2026, 1:30:00 PM')
-    expect(formatDateTimeInZone(instant, { timeZone: zone, locale: 'en' })).toBe('Nov 10, 2026 09:30')
+  it('F2 en is ISO order, 24 hours (rule 27)', () => {
+    expect(formatDate(sample, { timeZone: 'UTC' }, 'en')).toBe('2026-01-15')
+    expect(formatDateTime(sample, { timeZone: 'UTC' }, 'en')).toBe('2026-01-15 13:30')
+    expect(formatDateTimeInZone(instant, { timeZone: zone, locale: 'en' })).toBe('2026-11-10 09:30')
   })
   it.each(['en', 'ru'])('F3 %s: null, undefined and empty give an empty string; garbage comes back as text', (loc) => {
     for (const fn of [

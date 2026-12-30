@@ -27,6 +27,7 @@ import { PROCUREMENT_REQUEST_READ, PROCUREMENT_REQUEST_WRITE } from './procureme
 import { procurementApi, procurementQueryKeys, REQUEST_STATUSES, type DecisionKind, type PurchaseRequestRow } from './procurement.api'
 import PurchaseRequestForm from './PurchaseRequestForm'
 import { PurchaseRequestLines } from './PurchaseRequestLines'
+import { formatDateTime } from '@/i18n/format'
 
 export const PROCUREMENT_REQUEST_DECIDE = 'ProcurementRequestDecide'
 const newKey = (): string => globalThis.crypto?.randomUUID?.() ?? `k-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -37,7 +38,7 @@ const TONES: Record<string, StatusTone> = {
 const tone = (s: string): StatusTone => TONES[s] ?? 'neutral'
 const REFUSALS = ['self_decision', 'version_closed', 'idempotency_key_reused'] as const
 const DECISIONS: DecisionKind[] = ['approve', 'reject', 'return']
-const when = (iso: string) => (Number.isNaN(new Date(iso).getTime()) ? iso : iso.slice(0, 16).replace('T', ' '))
+const when = (iso: string) => formatDateTime(iso)
 
 export default function PurchaseRequestsPage({ newRequest = false }: { newRequest?: boolean } = {}) {
   return (

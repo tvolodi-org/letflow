@@ -44,6 +44,7 @@ import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
 import { HrOrgPicker } from './HrOrgPicker'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
 import { hrEmployeesApi, hrRefusal, hrRefusalId, hrFieldRefusalId, type HrCard } from './hrEmployees.api'
+import { formatDate } from '@/i18n/format'
 
 /** The states of a hiring and the tone of their pill. */
 const TONES: Record<string, StatusTone> = {
@@ -1072,7 +1073,7 @@ export default function HrHiringPage({
             <section className="lf-card">
               <div className="lf-card__body lf-form">
                 <p className="lf-hint">
-                  {t('hr.hiring.started')}: <span className="mono">{loaded.started_at.slice(0, 10)}</span>
+                  {t('hr.hiring.started')}: <span className="mono">{formatDate(loaded.started_at, undefined, intl.locale) || '—'}</span>
                 </p>
                 <FormSection title={t('hr.hiring.steps')}>
                   {loaded.steps.map((step) => (
@@ -1251,7 +1252,7 @@ export default function HrHiringPage({
                     {t('hr.hiring.cancelledAt')}
                     {': '}
                     <span className="mono">
-                      {loaded.cancellation.at ? loaded.cancellation.at.slice(0, 10) : '—'}
+                      {formatDate(loaded.cancellation.at, undefined, intl.locale) || '—'}
                     </span>
                     {loaded.cancellation.by_name
                       ? ` · ${t('hr.hiring.cancelledBy')}: ${loaded.cancellation.by_name}`
