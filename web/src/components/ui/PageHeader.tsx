@@ -5,7 +5,7 @@ import { PageTypeDeclaration, type PageType } from '@/components/layout/pageType
 export interface PageHeaderProps {
   title: string
   eyebrow?: string
-  lede?: string
+  lede?: ReactNode
   actions?: ReactNode
   /** T-5100: the type of the page (design rule 16): `data` fills the window, `form` is the narrow
    *  column of one record, `reading` is the measure column. The header declares it for the page it

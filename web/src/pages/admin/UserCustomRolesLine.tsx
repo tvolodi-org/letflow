@@ -25,7 +25,7 @@ export default function UserCustomRolesLine(props: { groupIds: string[]; roles: 
   return (
     <QueryStateBoundary state={custom.isLoading ? 'loading' : 'success'}>
       {custom.isSuccess && (
-        <p data-testid="admin-user-custom-roles" style={{ margin: '8px 0 0', fontSize: 'var(--text-sm)' }}>
+        <p data-testid="admin-user-custom-roles" className="lf-muted">
           {held.length === 0 ? m.userNone : fillCustomRole(m.userLine, { roles: held.join(', ') })}
         </p>
       )}

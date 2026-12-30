@@ -37,10 +37,12 @@ export interface SelectProps extends Omit<FieldProps, 'children' | 'leadingIcon'
   name?: string
   /** The empty state of the picker; drawn under the control when the option list is empty. */
   emptyState?: PickerEmptyState
+  /** Test id of the `<select>` itself; `data-testid` stays on the field around it. */
+  selectTestId?: string
 }
 
 export function Select(props: SelectProps): React.ReactElement {
-  const { options, value, onChange, placeholder, name, emptyState, trailing, ...field } = props
+  const { options, value, onChange, placeholder, name, emptyState, trailing, selectTestId, ...field } = props
   return (
     <>
       <Field
@@ -52,7 +54,7 @@ export function Select(props: SelectProps): React.ReactElement {
           </>
         }
       >
-        <select name={name} value={value} onChange={e => onChange(e.target.value)}>
+        <select name={name} data-testid={selectTestId} value={value} onChange={e => onChange(e.target.value)}>
           {placeholder !== undefined && <option value="" data-placeholder="">{placeholder}</option>}
           {options.map(o => (
             <option key={o.value} value={o.value} disabled={o.disabled}>
