@@ -1,5 +1,6 @@
 /** Harness fixtures of the asset card screen (T-1333 / C13). Invented data only. The query route answers by entity
  *  type and honours the `active` and equality filters the screen sends; `empty` answers no rows. */
+import { inShell } from './listDetailSlice5'
 import type { ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -170,5 +171,6 @@ export const assetsScreens: HarnessScreen[] = [
   { name: 'asset-cards-lock-open', routes: unlockedRoutes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />, READER) },
   { name: 'asset-cards-lock-posted', routes: lockedRoutes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />, READER) },
   { name: 'asset-cards-lock-posted-empty', routes: lockedEmptyRoutes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />, READER) },
+  { name: 'asset-cards-lock-posted-empty-shell', routes: lockedEmptyRoutes, render: inShell(READER, <AssetCardsPage initialSelectedId="c-1" />) },
   { name: 'asset-cards-lock-loading', routes: lockPendingRoutes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />, READER) },
 ]
