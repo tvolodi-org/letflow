@@ -14,6 +14,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { hrRouteObjects } from '../hrRoutes'
+import { choose, optionTexts, pickerInput } from './hrPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -82,10 +83,6 @@ function problem(status: number, detail: string) {
   return { status, message: 'x', code: String(status), details: { type: 'about:blank', title: 'x', status, detail } }
 }
 
-/** The pickers of the form of the transfer. */
-const unitPicker = () => document.querySelector('select[name="hr-transfer-unit"]') as HTMLSelectElement
-const positionPicker = () => document.querySelector('select[name="hr-transfer-position"]') as HTMLSelectElement
-
 function renderPage(at: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -128,23 +125,39 @@ describe('the form of the transfer order (the gap analysis P-10, BP-HR-81)', () 
   it('offers the active units and the active positions only', async () => {
     fakeServer()
     renderPage('/admin/hr/orders/new?kind=transfer')
-    await waitFor(() => expect(unitPicker()).not.toBeNull())
-    await waitFor(() => expect(positionPicker()).not.toBeNull())
-    const units = Array.from(unitPicker().options).map(o => o.textContent)
-    expect(units).toContain('Production (PRD)')
-    expect(units).toContain('Sales (SLS)')
+    const units = await optionTexts('hr-transfer-unit', 'PRD–Production')
+    expect(units).toContain('SLS–Sales')
     // a retired unit is not offered: the server refuses it (`unit_inactive`)
-    expect(units).not.toContain('Retired unit (OLD)')
+    expect(units).not.toContain('OLD–Retired unit')
   })
 
   it('offers the positions of the chosen unit only', async () => {
     fakeServer()
     renderPage('/admin/hr/orders/o-1')
-    await waitFor(() => expect(positionPicker()).not.toBeNull())
-    const positions = Array.from(positionPicker().options).map(o => o.textContent)
     // the draft moves the employee to the unit `u-2`: the position of the other unit is not offered
-    expect(positions).toContain('Manager (MGR)')
-    expect(positions).not.toContain('Engineer (ENG)')
+    const positions = await optionTexts('hr-transfer-position', 'Manager–MGR')
+    expect(positions).not.toContain('Engineer–ENG')
+    // the position may be empty: the empty choice stands first, with the word of the screen
+    expect(positions[0]).toBe('No position')
+  })
+
+  it('picking the empty choice sends a transfer with no position', async () => {
+    fakeServer()
+    clientMock.patch.mockResolvedValue(TRANSFER)
+    renderPage('/admin/hr/orders/o-1')
+    await waitFor(() => expect(pickerInput('hr-transfer-position').value).toBe('Manager – MGR'))
+    await choose('hr-transfer-position', '')
+    expect(pickerInput('hr-transfer-position').value).toBe('No position')
+    fireEvent.click(await screen.findByTestId('hr-order-save'))
+    await waitFor(() => expect(clientMock.patch.mock.calls.length).toBeGreaterThan(0))
+    const body = clientMock.patch.mock.calls[0][1] as { body: { new_position_id: string } }
+    expect(body.body.new_position_id).toBe('')
+  })
+
+  it('a saved order that names a retired unit still shows its name', async () => {
+    fakeServer({ ...TRANSFER, body: { new_unit_id: 'u-3', new_position_id: '', from_date: '2026-12-15' } })
+    renderPage('/admin/hr/orders/o-1')
+    await waitFor(() => expect(pickerInput('hr-transfer-unit').value).toBe('OLD – Retired unit'))
   })
 
   it('sends the body of the kind and nothing else', async () => {

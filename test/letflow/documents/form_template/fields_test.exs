@@ -71,9 +71,10 @@ defmodule Letflow.Documents.FormTemplate.FieldsTest do
 
   test "T-5364 hr_contract lists company, employee, document and signature groups in order" do
     {:ok, %{groups: groups}} = Fields.catalog("hr_contract")
-    assert [:company, :employee, :document, :signature, :legal] = Enum.map(groups, & &1.group)
+    # a shipped Word file holds its own wording: no locked legal text to type (T-5358)
+    assert [:company, :employee, :document, :signature] = Enum.map(groups, & &1.group)
 
-    for g <- groups, g.group != :legal, e <- g.entries do
+    for g <- groups, e <- g.entries do
       assert e.caption != nil, e.name
     end
 

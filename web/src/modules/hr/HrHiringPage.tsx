@@ -34,12 +34,14 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useHrQueryKeys } from './hrQueryKeys'
-import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import { useHrOrgOptions, type HrOrgOption } from '@/hooks/useHrOrgOptions'
 import { useToast } from '@/hooks/useToast'
 import { fetchAllRecords } from '@/lib/entities/fetchAllRecords'
+import { parentsOf } from '@/lib/entities/pickerOptions'
 import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
 import { hrApi, type HrContractApproved, type HrHiring, type HrHiringStep } from './hr.api'
 import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
+import { HrOrgPicker } from './HrOrgPicker'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
 import { hrEmployeesApi, hrRefusal, hrRefusalId, hrFieldRefusalId, type HrCard } from './hrEmployees.api'
 
@@ -319,6 +321,13 @@ function textOf(record: EntityRecord, key: string): string {
   return typeof value === 'string' ? value : ''
 }
 
+/** One option of the unit or the position picker of the application: the name and the code apart. */
+function orgOption(record: EntityRecord, parents?: string): HrOrgOption {
+  const name = textOf(record, 'name')
+  const code = textOf(record, 'code')
+  return { id: record.record_id, label: name || code, name, code: code || undefined, parents, active: true }
+}
+
 const ACTIVE: EntityQueryFilterClause = { field: 'active', op: 'eq', value: true }
 
 /** The approval of the labour contract (BP-HR-32, the gap analysis P-13): shown once the contract step is done.
@@ -418,8 +427,12 @@ function ApplicationForm({
     retry: false,
   })
 
-  const units = refs.data?.units ?? []
-  const positions = (refs.data?.positions ?? []).filter((p) => textOf(p, 'org_unit_id') === unitId)
+  const unitRows = refs.data?.units ?? []
+  const unitParents = parentsOf('org_unit', unitRows)
+  const units = unitRows.map((u) => orgOption(u, unitParents(u.record_id)))
+  const positions = (refs.data?.positions ?? [])
+    .filter((p) => textOf(p, 'org_unit_id') === unitId)
+    .map((p) => orgOption(p))
 
   /** What the officer has typed and not sent: the pane of the list keeps the Escape key while it does (a
    *  close would drop the application). */
@@ -520,33 +533,28 @@ function ApplicationForm({
         </Field>
       </FormRow>
       <FormRow>
-        <Select
+        <HrOrgPicker
+          kind="unit"
           name="hr-hiring-unit"
           label={t('hr.hiring.application.unit')}
           value={unitId}
-          onChange={setUnitId}
-          width="m"
-          options={[
-            { value: '', label: t('hr.hiring.application.chooseUnit') },
-            ...units.map((u) => ({
-              value: u.record_id,
-              label: textOf(u, 'name') || textOf(u, 'code'),
-            })),
-          ]}
+          // The position of the old unit does not stay in a new unit (`position_not_in_unit`).
+          onChange={(value) => {
+            setUnitId(value)
+            setPositionId('')
+          }}
+          options={units}
+          ready={refs.data !== undefined}
         />
-        <Select
+        <HrOrgPicker
+          kind="position"
           name="hr-hiring-position"
           label={t('hr.hiring.application.position')}
           value={positionId}
           onChange={setPositionId}
-          width="m"
-          options={[
-            { value: '', label: t('hr.hiring.application.choosePosition') },
-            ...positions.map((p) => ({
-              value: p.record_id,
-              label: textOf(p, 'name') || textOf(p, 'code'),
-            })),
-          ]}
+          options={positions}
+          ready={refs.data !== undefined}
+          needsUnit={unitId === ''}
         />
       </FormRow>
       {refs.isError && <Banner tone="danger">{t('hr.hiring.application.unitsUnavailable')}</Banner>}
@@ -819,7 +827,8 @@ function ContractForm({
         </p>
       )}
       <FormRow>
-        <Select
+        <HrOrgPicker
+          kind="unit"
           name="hr-hiring-contract-unit"
           label={t('hr.hiring.contract.unit')}
           error={errors.unitId}
@@ -828,23 +837,19 @@ function ContractForm({
             setUnitId(value)
             setPositionId('')
           }}
-          width="m"
-          options={[
-            { value: '', label: t('hr.hiring.contract.chooseUnit') },
-            ...org.units.filter(u => u.active).map(u => ({ value: u.id, label: u.label })),
-          ]}
+          options={org.units.filter(u => u.active)}
+          ready={!org.loading && !org.unitsUnavailable}
         />
-        <Select
+        <HrOrgPicker
+          kind="position"
           name="hr-hiring-contract-position"
           label={t('hr.hiring.contract.position')}
           error={errors.positionId}
           value={positionId}
           onChange={setPositionId}
-          width="m"
-          options={[
-            { value: '', label: t('hr.hiring.contract.choosePosition') },
-            ...positions.filter(p => p.active).map(p => ({ value: p.id, label: p.label })),
-          ]}
+          options={positions.filter(p => p.active)}
+          ready={!org.loading && !org.positionsUnavailable}
+          needsUnit={unitId === ''}
         />
       </FormRow>
       <FormRow>

@@ -226,14 +226,14 @@ export const printPreviewScreens: HarnessScreen[] = [
     // The PDF is refused because the company has its own template: the Word only state with its line.
     name: 'print-action-own-template',
     routes: [],
-    render: () =>
+    render: ({ lang }) =>
       screen(
         <div className="lf-form__actions">
           <PrintAction
             label="Print"
             testId="print-action"
             documents={[
-              doc('hr_contract', 'Labour contract', {
+              doc('hr_contract', (hrMessages[lang] as Record<string, string>)['hr.print.form.contract'], {
                 fetch: async () => {
                   throw Object.assign(new Error('422'), { details: { detail: 'pdf_own_template' } })
                 },
