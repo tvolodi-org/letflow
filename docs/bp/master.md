@@ -14,7 +14,7 @@ The area `master` has 21 process(es): 17 implemented, 3 partial, 1 planned. Exec
 | BP-MASTER-01 | Maintain legal entities and sites | The tenant administrator keeps the list of the company's legal entities (a code, a name, a 12-digit BIN) and sites (a place the company w... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-02 | Maintain the org unit tree | The tenant administrator builds the organisation as a tree of units (department, shop, team): adds a unit under a legal entity and a site... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-03 | Maintain positions and employees | The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (o... | TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-MASTER-04 | Maintain the location tree | The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MASTER-04 | Maintain the location tree | The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-MASTER-05 | Link org units to locations | The tenant administrator says which places an org unit works at, so that a unit's people see only their places. | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-06 | Load the catalog (units, items, counterparties) from a file | Units of measure and counterparties are not typed in on a screen, and an item can be added by hand one at a time (the New item form of th... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-07 | Load org units, locations and codes from a file | To seed a new tenant the administrator loads units, location nodes, code tags and code assignments with the same generic import, in depen... | TENANT_ADMIN | implemented | direct | yes | no | see report |
@@ -151,21 +151,24 @@ The tenant administrator records the posts of each unit and the people who hold 
 
 ## BP-MASTER-04 -- Maintain the location tree
 
-The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action. The create form says under the code, before saving, that the code cannot be changed after saving. The fields the server insists on carry the mark of a required field (the `*` beside the label), the error under a field names that field and its reason, and a press on Save with an empty required field writes nothing: the focus moves to the first wrong field. The pickers of the places are one search-and-choose field each: the parent of a new place and the target of a move. They show the name and the code of the place they pick and never its id, the search of the picker is in the field itself, and a place of the tree shows its parents on a second line.
+The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action. The create form says under the code, before saving, that the code cannot be changed after saving. The fields the server insists on carry the mark of a required field (the `*` beside the label), the error under a field names that field and its reason, and a press on Save with an empty required field writes nothing: the focus moves to the first wrong field. The pickers of the places are one search-and-choose field each: the parent of a new place and the target of a move. They show the name and the code of the place they pick and never its id, the search of the picker is in the field itself, and a place of the tree shows its parents on a second line. A place a stock count has frozen carries the Frozen mark on its row: the word on the mark, the number of the count and the end time in its accessible name and in its tooltip, and the detail of the place says the same in full in a banner under the header. Only the places the server lists are marked; a branch that holds a frozen place is not marked itself. The list is read only when the stock module is installed and the reader holds StockRead; without them, and when the read fails, no mark is shown and the tree works.
 
 **Actors and their permissions.**
 
 - `TENANT_ADMIN` -- LocationsWrite
+- `STOREKEEPER` -- StockRead
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `LocationTreePage`, `admin/locations`, call `POST /api/v1/modules/locations/nodes`, function `Letflow.Modules.Locations.create_node`
+1. **STOREKEEPER**: screen `LocationTreePage`, `admin/locations`, call `GET /api/v1/modules/stock/frozen-locations`
+   Result: the places a count holds carry the Frozen mark with the number of the count and the end time; the detail of such a place says it in full. Without the stock module or StockRead the route is not read and no mark is shown
+2. **TENANT_ADMIN**: screen `LocationTreePage`, `admin/locations`, call `POST /api/v1/modules/locations/nodes`, function `Letflow.Modules.Locations.create_node`
    Result: a place, root or under an active parent (201); address_pattern 'segments' composes the address
-2. **TENANT_ADMIN**: screen `LocationTreePage`, call `PATCH /api/v1/modules/locations/nodes/:id`, function `Letflow.Modules.Locations.update_node`
+3. **TENANT_ADMIN**: screen `LocationTreePage`, call `PATCH /api/v1/modules/locations/nodes/:id`, function `Letflow.Modules.Locations.update_node`
    Result: name or attributes changed (200)
-3. **TENANT_ADMIN**: screen `LocationTreePage`, call `POST /api/v1/modules/locations/nodes/:id/move`, function `Letflow.Modules.Locations.move_node`
+4. **TENANT_ADMIN**: screen `LocationTreePage`, call `POST /api/v1/modules/locations/nodes/:id/move`, function `Letflow.Modules.Locations.move_node`
    Result: the place sits under the new parent, or at the top for a null parent (200); a cycle is refused
-4. **TENANT_ADMIN**: screen `LocationTreePage`, call `POST /api/v1/modules/locations/nodes/:id/retire`, function `Letflow.Modules.Locations.retire_node`
+5. **TENANT_ADMIN**: screen `LocationTreePage`, call `POST /api/v1/modules/locations/nodes/:id/retire`, function `Letflow.Modules.Locations.retire_node`
    Result: the place is inactive (200); refused 422 has_active_descendants while a live sub-place exists
 
 **Refusals.**

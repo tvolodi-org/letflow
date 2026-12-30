@@ -372,17 +372,35 @@
     "id": "BP-MASTER-04",
     "area": "master",
     "title": "Maintain the location tree",
-    "description": "The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action. The create form says under the code, before saving, that the code cannot be changed after saving. The fields the server insists on carry the mark of a required field (the `*` beside the label), the error under a field names that field and its reason, and a press on Save with an empty required field writes nothing: the focus moves to the first wrong field. The pickers of the places are one search-and-choose field each: the parent of a new place and the target of a move. They show the name and the code of the place they pick and never its id, the search of the picker is in the field itself, and a place of the tree shows its parents on a second line.",
+    "description": "The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action. The create form says under the code, before saving, that the code cannot be changed after saving. The fields the server insists on carry the mark of a required field (the `*` beside the label), the error under a field names that field and its reason, and a press on Save with an empty required field writes nothing: the focus moves to the first wrong field. The pickers of the places are one search-and-choose field each: the parent of a new place and the target of a move. They show the name and the code of the place they pick and never its id, the search of the picker is in the field itself, and a place of the tree shows its parents on a second line. A place a stock count has frozen carries the Frozen mark on its row: the word on the mark, the number of the count and the end time in its accessible name and in its tooltip, and the detail of the place says the same in full in a banner under the header. Only the places the server lists are marked; a branch that holds a frozen place is not marked itself. The list is read only when the stock module is installed and the reader holds StockRead; without them, and when the read fails, no mark is shown and the tree works.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
         "permission": "LocationsWrite"
+      },
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockRead"
       }
     ],
     "preconditions": [
       "module locations installed (it needs org)"
     ],
     "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "LocationTreePage",
+          "admin/locations"
+        ],
+        "functions": [],
+        "route": "GET /api/v1/modules/stock/frozen-locations",
+        "code_refs": [
+          "web/src/modules/locations/locationsRoutes.tsx::LocationTreePage",
+          "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/frozen-locations"
+        ],
+        "result": "the places a count holds carry the Frozen mark with the number of the count and the end time; the detail of such a place says it in full. Without the stock module or StockRead the route is not read and no mark is shown"
+      },
       {
         "actor": "TENANT_ADMIN",
         "forms": [
