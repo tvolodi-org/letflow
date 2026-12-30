@@ -30,7 +30,7 @@ const MASTERS: Record<string, EntityRecord[]> = {
     rec('e2', 'org_employee', { full_name: 'Marat Kenzhebekov' }),
     rec('e3', 'org_employee', { full_name: 'Dana Serikbayeva' }),
   ],
-  assets_card: [rec('ac1', 'assets_card', { inventory_number: 'FA-9001', name: 'Hand cart', kind: 'fixed' })],
+  assets_card: [rec('ac1', 'assets_card', { inventory_number: 'FA-9001', name: 'Hand cart', kind: 'intangible' })],
 }
 
 const base = {
@@ -286,14 +286,13 @@ const sheetScreens: HarnessScreen[] = [
       { click: '[data-testid="found-add"]' },
     ),
   }),
-  // The add of a found item whose card the server cannot read any more.
+  // The add of a found item whose card the server cannot read any more. The card of the fixture is an intangible
+  // one: no place is asked for, so the chain of the clicks is short enough for the capture.
   sheet('found-cardgone', 'found-cardgone', {
     wrap: fill(
       { click: '[data-testid="found-show"]' },
       { click: '[data-testid="found-card-input"]' },
       { click: '[data-testid="found-card-option-ac1"]' },
-      { click: '[data-testid="found-place-input"]' },
-      { click: '[data-testid="found-place-option-l1"]' },
       { click: '[data-testid="found-add"]' },
     ),
   }),
