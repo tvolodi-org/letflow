@@ -96,8 +96,7 @@
       "says": "Find the new employee in the list of the cards by his surname (the list is one page of the company, ordered by the id of the record, so the new employee is not on the first page of a company that has many employees) and open his card.",
       "ui": [
         { "open": "/admin/hr/employees" },
-        { "select": { "Искать по": "Фамилии" } },
-        { "fill": { "Значение": "Уат-${run_id}" } },
+        { "fill": { "Табельный номер, фамилия или ИИН": "Уат-${run_id}" } },
         { "click": "Найти" },
         { "expect_row": "Уат-${run_id}" },
         { "click": { "id": "hr-employee-row-T-${run_id}" } },
@@ -146,8 +145,7 @@
       "says": "The archived card is hidden from the list of the company; the switch 'Показать архивные' shows it again, and Restore brings the card back into the list.",
       "ui": [
         { "open": "/admin/hr/employees" },
-        { "select": { "Искать по": "Фамилии" } },
-        { "fill": { "Значение": "Уат-${run_id}" } },
+        { "fill": { "Табельный номер, фамилия или ИИН": "Уат-${run_id}" } },
         { "click": "Найти" },
         { "expect_not_text": "T-${run_id}" },
         { "click": { "id": "hr-employees-show-archived" } },
