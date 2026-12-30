@@ -1,0 +1,239 @@
+# Tests of the kinds of test/exact_set.txt that are NOT in it (T-5423): 207 files. They are not
+# removed: the selection and the full nightly run still run them.
+#
+# A file here needs a database, or a live Keycloak. exact_set_problems() refuses a "cut-off" reason
+# on a test file that needs no database: such a file belongs in exact_set.txt, whatever its time.
+#
+# Four reasons for leaving a file out:
+# - "over the 3 s cut-off": it is in the list only because of its name and has more than 3 s recorded
+#   in test/shard_manifest.txt (or no record). CI has a 10-minute limit per job.
+# - "one-time migration, backfill or seeding" (34 files): it proves one migration, backfill or role
+#   seeding step, not a rule checked on each request. This includes the 8 ledger migration files
+#   (tables, keys, triggers, the leg cap), which guard ledger storage rules: an applied migration is
+#   not edited afterwards, and the posting rules themselves are in the set (test/letflow/ledger/).
+#   A change to their source may select them, and the full nightly run always runs them.
+# - "tests the test fixtures, not a guard of the product".
+# - "excluded by tag, run on demand": test/test_helper.exs excludes it, so the set would run nothing.
+# Some database files over the cut-off are in the set anyway: the guards of access, secrets and tenant
+# separation that exact_set.txt lists under its heading of the second widening.
+#
+# Timing: the set holds 493 files. The last hosted measurement (29 Dec 2026, CI run 52635592150) had
+# 298 files of it: 8689 s of test time, 272 s per partition if placed by test/plan_weights.txt, the
+# slowest partition one file of 374 s. It PREDATES the later widenings: the set as it is now has not
+# been timed on hosted runners. An estimate from test/plan_weights.txt for a plan of 30 Dec (a change
+# of lib/letflow/engine.ex, unit tier included) gives 32 partitions of about 287 s on average (9173 s
+# of test time in total), the slowest 374 s (one file, test/letflow/ci_select_tests_test.exs).
+# The estimate: echo lib/letflow/engine.ex | python3 scripts/ci_select_tests.py --event pull_request
+#   --unit-tier --exact-set --plan-out PLAN, then sum test/plan_weights.txt over the partitions of
+#   PLAN (a file with no recorded time counts 5 s, the default of the plan).
+# Read the slowest backend shard of a pull request against the 10-minute limit.
+# To move a file in, move its line. A new test does not belong here unless there is a reason against
+# running it every time.
+
+test/letflow/api/authz_deny_log_test.exs  # over the 3 s cut-off (89 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/import_any_type_scope_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/promote_source_tenant_test.exs  # over the 3 s cut-off (28 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/scope_for_holders_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/scope_grants_route_walk_test.exs  # over the 3 s cut-off (16 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/scope_retired_node_test.exs  # over the 3 s cut-off (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/scope_shadow_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/api/tenant_grants_lazy_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/ledger_consent_activated_by_test.exs  # over the 3 s cut-off (5 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/platform_call_activator_signature_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/platform_call_notify_beside_call_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/platform_call_source_class_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/definitions/register_tenant_start_permission_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/documents/documents_tenancy_audit_test.exs  # over the 3 s cut-off (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/instance_scope_node_test.exs  # over the 3 s cut-off (22 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/lua/platform_test.exs  # over the 3 s cut-off (13 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/platform_call_start_permission_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/platform_step_runner_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/purged_tenant_dispatchers_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/task_scope_writer_test.exs  # over the 3 s cut-off (9 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/engine/variable_labels_tenant_scope_test.exs  # over the 3 s cut-off (5 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/definitions_list_type_access_test.exs  # over the 3 s cut-off (10 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/query_scope_uuid_test.exs  # over the 3 s cut-off (13 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/records_scope_references_test.exs  # over the 3 s cut-off (22 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/records_write_hook_scope_test.exs  # over the 3 s cut-off (15 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/entities/scope_declaration_test.exs  # over the 3 s cut-off (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/event_store/platform_events_test.exs  # over the 3 s cut-off (15 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/binding_no_row_report_test.exs  # over the 3 s cut-off (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/binding_writers_modes_test.exs  # over the 3 s cut-off (42 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/enforced_audit_actions_test.exs  # over the 3 s cut-off (4 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/enforced_writers_lock_test.exs  # over the 3 s cut-off (15 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/gh2547_ta_audit_paths_test.exs  # over the 3 s cut-off (32 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/gh2558_revocation_vs_backfill_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/last_interactive_admin_race_test.exs  # over the 3 s cut-off (10 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/membership_scope_delta_test.exs  # over the 3 s cut-off (16 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/mint_service_principal_test.exs  # over the 3 s cut-off (6 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/pending_admin_binding_test.exs  # over the 3 s cut-off (100 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/pending_admin_grants_test.exs  # over the 3 s cut-off (27 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/platform_admin_tokens_test.exs  # over the 3 s cut-off (36 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_backfill_named_roles_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_backfill_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_revocations_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_scope_grants_backfill_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_scope_grants_fk_test.exs  # over the 3 s cut-off (11 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/role_scope_grants_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/scoped_approvers_holders_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/storekeeper_seeding_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_admin_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_admin_seeding_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_auditor_seeding_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_realm_bind_test.exs  # over the 3 s cut-off (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_timezone_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_type_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/tenant_wide_admins_test.exs  # over the 3 s cut-off (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/token_preconditions_test.exs  # over the 3 s cut-off (4 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity/user_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/integration/keycloak_auth_pipeline_test.exs  # needs a live Keycloak, not run by the backend gate
+test/letflow/integration/keycloak_mobile_client_auth_test.exs  # needs a live Keycloak, not run by the backend gate
+test/letflow/migrations/backfill_exam_tenant_modules_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/create_entity_scope_declarations_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/create_pending_tenant_admin_grants_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/create_shared_stock_access_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/drop_pending_tenant_admin_grants_open_idx_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/entity_type_write_access_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/instance_projections_scope_node_id_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_fk_move_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_partitioned_tables_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_per_ledger_id_keys_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_replay_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_tables_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/ledger_triggers_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/raise_ledger_leg_cap_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/tasks_scope_node_id_backfill_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/tasks_scope_node_id_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/tenant_module_upgrades_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/migrations/tenant_modules_accepted_hashes_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/asset_documents_scoped_read_test.exs  # over the 3 s cut-off (12 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/asset_stock_isolation_test.exs  # over the 3 s cut-off (186 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/asset_stock_scope_exports_test.exs  # over the 3 s cut-off (51 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/card_scope_test.exs  # over the 3 s cut-off (28 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/currency_migration_test.exs  # one-time migration, backfill or seeding: may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/currency_test.exs  # over the 3 s cut-off (16 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/kind_change_master_posting_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/kind_change_posting_test.exs  # over the 3 s cut-off (139 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/kinds_posting_test.exs  # over the 3 s cut-off (144 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/ledger_registration_test.exs  # over the 3 s cut-off (11 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/assets/tenant_settings_moved_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/exam/exam_stamped_tenant_test.exs  # over the 3 s cut-off (9 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/exam/snapshot_restrictions_test.exs  # over the 3 s cut-off (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/fresh_tenant_shipped_active_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/hr/access_file_routes_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/hr/role_access_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/hr/type_restrictions_upgrade_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/stock/batch_ledger_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/stock/count_posting_test.exs  # over the 3 s cut-off (103 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/stock/document_volume_posting_test.exs  # over the 3 s cut-off (144 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/stock/opening_posting_test.exs  # over the 3 s cut-off (128 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/stock/scoped_documents_router_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/oidc/provider_worker_isolation_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_bind_realm_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_create_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_grant_first_admins_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_install_default_modules_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_lifecycle_steps_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_notify_admin_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_provision_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_set_script_policy_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/impl/tenant_validate_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_functions/platform_call_idempotent_replay_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_processes/register_tenant_full_form_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_processes/tenant_data_precheck_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_processes/tenant_lifecycle_seed_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/platform_processes_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/proof/mes_p1/ledger_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/release/migrate_tenant_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/release/platform_admin_tokens_test.exs  # over the 3 s cut-off (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/release/scope_break_glass_test.exs  # over the 3 s cut-off (27 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/release/tenant_onboarding_check_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/req064_tenant_id_removal_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/currencies_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_attachments_type_access_test.exs  # over the 3 s cut-off (22 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_decimal_strict_reads_test.exs  # over the 3 s cut-off (37 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_decimal_strict_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_definition_write_type_access_test.exs  # over the 3 s cut-off (14 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_definitions_list_type_access_test.exs  # over the 3 s cut-off (15 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_scope_attachments_http_test.exs  # over the 3 s cut-off (16 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_scope_filter_test.exs  # over the 3 s cut-off (22 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_scope_production_shape_test.exs  # over the 3 s cut-off (11 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_scope_references_http_test.exs  # over the 3 s cut-off (24 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entities_type_access_joins_test.exs  # over the 3 s cut-off (36 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/entity_scope_declarations_test.exs  # over the 3 s cut-off (13 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/ledger_settings_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_functions_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_migrations_test.exs  # over the 3 s cut-off (4 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_module_rollouts_test.exs  # over the 3 s cut-off (30 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_owner_items_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_problem_reports_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_scope_routes_test.exs  # over the 3 s cut-off (64 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_status_admission_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/platform_status_test.exs  # over the 3 s cut-off (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/promotion_context_entries_scope_test.exs  # over the 3 s cut-off (21 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/promotion_platform_events_allowlist_drift_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/promotion_platform_events_shaping_test.exs  # over the 3 s cut-off (33 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/promotion_scope_test.exs  # over the 3 s cut-off (9 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/req388_attachment_access_denial_audit_test.exs  # over the 3 s cut-off (5 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/req442_tenants_mode_test.exs  # over the 3 s cut-off (42 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/req469_tenant_type_test.exs  # over the 3 s cut-off (27 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/shared_stock_access_address_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/shared_stock_access_codes_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/shared_stock_access_count_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/shared_stock_access_voice_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tasks_scope_writer_on_test.exs  # over the 3 s cut-off (6 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_config_bundle_test.exs  # over the 3 s cut-off (40 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_config_host_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_custom_roles_router_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_logo_public_test.exs  # over the 3 s cut-off (17 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_logo_test.exs  # over the 3 s cut-off (23 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_rollback_test.exs  # over the 3 s cut-off (89 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_settings_test.exs  # over the 3 s cut-off (8 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_test.exs  # over the 3 s cut-off (9 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_uninstall_test.exs  # over the 3 s cut-off (11 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_upgrade_plan_test.exs  # over the 3 s cut-off (79 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_modules_upgrade_test.exs  # over the 3 s cut-off (22 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_role_scope_grants_test.exs  # over the 3 s cut-off (48 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_scope_enforcement_integrity_test.exs  # over the 3 s cut-off (10 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_scope_enforcement_refusal_kinds_test.exs  # over the 3 s cut-off (4 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_scope_enforcement_test.exs  # over the 3 s cut-off (24 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_scope_node_paths_test.exs  # over the 3 s cut-off (10 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_settings_conclusion_warning_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_settings_test.exs  # over the 3 s cut-off (27 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenant_solutions_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenants_first_admin_reset_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenants_hostname_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenants_list_filter_sort_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenants_script_policy_test.exs  # over the 3 s cut-off (12 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/routers/tenants_test.exs  # over the 3 s cut-off (20 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scheduler/purged_tenant_sweeps_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_enforcement_last_resort_sql_test.exs  # over the 3 s cut-off (16 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_enforcement_on_e2e_test.exs  # over the 3 s cut-off (15 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_enforcement_out_of_band_test.exs  # over the 3 s cut-off (41 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_enforcement_transitions_test.exs  # over the 3 s cut-off (33 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scope_node_paths_allowed_ids_test.exs  # over the 3 s cut-off (18 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/scripts/hmac_secret_test.exs  # over the 3 s cut-off (13 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/support/tenant_fixture_pool_test.exs  # tests the test fixtures, not a guard of the product
+test/letflow/support/tenant_fixture_test.exs  # tests the test fixtures, not a guard of the product
+test/letflow/support/tenant_template_ledger_test.exs  # tests the test fixtures, not a guard of the product
+test/letflow/tenant_hosts_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_onboarding_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_outbound_hold_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_pause_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_provisioning/schema_access_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_provisioning_event_seed_test.exs  # over the 3 s cut-off (34 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_provisioning_test.exs  # over the 3 s cut-off (6 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/tenant_purge_test.exs  # over the 3 s cut-off (54 s recorded); may be selected when its source changes; can be deferred to nightly
+test/mix/tasks/letflow.migrate_tenant_admins_test.exs  # over the 3 s cut-off (65 s recorded); may be selected when its source changes; can be deferred to nightly
+test/support/tenant_fixture_dispatch_test.exs  # tests the test fixtures, not a guard of the product
+test/support/tenant_template_test.exs  # tests the test fixtures, not a guard of the product
+test/letflow/definitions/role_binding_install_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/mes_core/mes_role_matrix_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/mes_core/mes_role_seeds_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/support/bpm_default_realm_displacement_connect_test.exs  # over the 3 s cut-off (24 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/identity_migration_test.exs  # one-time migration, backfill or seeding
+test/letflow/login_directory/backfill_test.exs  # one-time migration, backfill or seeding
+test/letflow/migrations/create_outbound_destinations_test.exs  # one-time migration, backfill or seeding
+test/mix/tasks/letflow.backfill_login_directory_test.exs  # one-time migration, backfill or seeding
+test/letflow/ledger/counter_throughput_test.exs  # excluded by tag, run on demand (:ledger_throughput, test/test_helper.exs)
