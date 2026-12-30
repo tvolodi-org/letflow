@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_client.dart' show HttpGateway;
 import '../../api/api_error.dart' show ApiError;
 import '../../bootstrap/navigation_bootstrap.dart' show apiClientProvider;
+import '../../i18n/i18n.dart';
 import '../renderer_state.dart';
 import '../renderer_state_view.dart';
 
@@ -372,37 +373,43 @@ class _ProcessInstanceBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(detail.status.name, key: instanceStatusKey),
-        AnimatedBuilder(
-          animation: controller,
-          builder: (context, _) {
-            return RendererStateView<InstanceTimelinePage>(
-              state: controller.timelineState,
-              contentBuilder: (context, timeline) {
-                final currentStepNodeId =
-                    detail.status == InstanceStatus.active
-                        ? deriveCurrentStepNodeId(timeline)
-                        : null;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (detail.status == InstanceStatus.active)
-                      Text(
-                        currentStepNodeId ?? '',
-                        key: instanceCurrentStepKey,
+        Text(
+          tr('process.instance.status.${detail.status.name}'),
+          key: instanceStatusKey,
+        ),
+        // Bounded height: the timeline list inside expands to fill it.
+        Expanded(
+          child: AnimatedBuilder(
+            animation: controller,
+            builder: (context, _) {
+              return RendererStateView<InstanceTimelinePage>(
+                state: controller.timelineState,
+                contentBuilder: (context, timeline) {
+                  final currentStepNodeId =
+                      detail.status == InstanceStatus.active
+                      ? deriveCurrentStepNodeId(timeline)
+                      : null;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (detail.status == InstanceStatus.active)
+                        Text(
+                          currentStepNodeId ?? '',
+                          key: instanceCurrentStepKey,
+                        ),
+                      Expanded(
+                        child: _TimelineList(
+                          controller: controller,
+                          timeline: timeline,
+                        ),
                       ),
-                    Expanded(
-                      child: _TimelineList(
-                        controller: controller,
-                        timeline: timeline,
-                      ),
-                    ),
-                  ],
-                );
-              },
-              onRetryBackpressure: controller.retryTimelineBackpressure,
-            );
-          },
+                    ],
+                  );
+                },
+                onRetryBackpressure: controller.retryTimelineBackpressure,
+              );
+            },
+          ),
         ),
       ],
     );
