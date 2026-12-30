@@ -5,7 +5,7 @@
   "language": "en",
   "viewport": "1440x900",
   "catalogue": "web/src/components/processBindings/processBindingsMessages.ts",
-  "description": "Process binding B9 (D-275, design docs/bp/tenant-process-binding.md section 7): the tenant administrator copies the stock receipt process from the Definitions list, sees the binding block on the copy, binds the copy with a reason (by API, see U4), sees 'My copy' in the list and the strip on the stock documents screen, and goes back to the standard. The copy is never activated, so the cleanup deletes it as a draft and the scenario can run again. COVERED ELSEWHERE: the receipt posting under the copy (outline steps 4 and 7) by BP-STOCK-60 (test/uat/processes/BP-STOCK-60-tenant-copy-replaces-process.json) and the backend bound-copy tests; the 422 locked_node_changed refusal and the unlocked-node edit (outline steps 2 and 6b) by test/letflow/definitions/bindings_test.exs. NOT CHECKED: that no binding for stock_receipt existed BEFORE the run (the walk does not read the bindings of the tenant before it starts; U5 and U5b prove that the binding after U4 names THIS RUN's copy, and U11 and U11b prove that the standard of the key is the active definition again). Not played against QA yet.",
+  "description": "Process binding B9 (D-275, design docs/bp/tenant-process-binding.md section 7): the tenant administrator copies the stock receipt process from the Definitions list, sees the binding block on the copy, binds the copy with a reason (by API, see U4), sees 'My copy' in the list and the strip on the stock documents screen, and goes back to the standard. The copy is never activated, so the cleanup deletes it as a draft and the scenario can run again. COVERED ELSEWHERE: the receipt posting under the copy (outline steps 4 and 7) by BP-STOCK-60 (test/uat/processes/BP-STOCK-60-tenant-copy-replaces-process.json) and the backend bound-copy tests; the 422 locked_node_changed refusal and the unlocked-node edit (outline steps 2 and 6b) by test/letflow/definitions/bindings_test.exs. NOT CHECKED: that no binding for stock_receipt existed BEFORE the run (the walk does not read the bindings of the tenant before it starts; U5 and U5b prove that the binding after U4 names THIS RUN's copy, U11 and U11b prove that the standard of the key is the active definition again, and U11c proves that the binding is gone at the end of the run). Not played against QA yet.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -269,6 +269,18 @@
           "$.name": "stock_receipt",
           "$.status": "ACTIVE"
         }
+      }
+    },
+    {
+      "id": "U11c",
+      "actor": "admin",
+      "says": "The binding is gone: the delete of the key under which THIS RUN's copy was bound finds no binding and answers 404 (the answer of the route for a key that has no binding). The key of the binding is the name the route is addressed by, so the path of the step holds no value of the run.",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/process-bindings/stock_receipt"
+      },
+      "expect": {
+        "status": 404
       }
     }
   ],

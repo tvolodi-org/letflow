@@ -170,13 +170,15 @@ export function OfficialFormDetail(props: Props) {
       { id: 'download', label: t('officialForms.row.download'), testId: 'official-form-download', busy, onSelect: () => onDownload(r) },
       {
         // T-5434: the menu of the version holds the other language of the preview, Download, Retire
-        // and Restore (the approved table). "Switch back to standard" is a normalisation, not a
-        // destructive act, so it stays in the usual group; the two destructive acts stand last,
-        // after the line, in red.
+        // and Restore (the approved table), and the two destructive acts stand last, after the
+        // line, in red. "Discard", "Switch back to standard" and "Retire" are the SAME act: the
+        // product asks before it with the danger variant of the dialog (ReasonDialog.tsx:50) and
+        // writes it as the retire action (OfficialFormTemplatesPage.tsx:244), so all three names
+        // stand in the danger group, in the order of the table.
         id: 'retire',
         label: t(r.status === 'draft' ? 'officialForms.row.discard' : r.status === 'active' ? 'officialForms.row.switchBack' : 'officialForms.dialog.retire'),
         testId: 'official-form-retire',
-        danger: r.status !== 'active',
+        danger: true,
         lockedReason: r.status === 'retired' ? t('officialForms.lock.retired') : undefined,
         onSelect: () => onAction(r, 'retire'),
       },

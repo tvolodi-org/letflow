@@ -357,12 +357,20 @@ describe('W7 rollback', () => {
     expect(screen.getByTestId('official-form-rollback')).toHaveClass('lf-rowmenu__item--danger')
   })
 
-  it('the benign "Switch back to standard" of the active version is not drawn as a destructive act', async () => {
+  it('the active version: the retire act and the restore stand last, after the line', async () => {
     await ready()
     const all = within(tableOf(/Actions/)).getAllByRole('row')
     const active = all.find((r) => /v3/.test(r.textContent ?? ''))!
     menuOf(active)
-    expect(screen.getByRole('menuitem', { name: 'Switch back to standard' })).not.toHaveClass('lf-rowmenu__item--danger')
+    const menu = screen.getByRole('menu')
+    const entries = [...menu.children].map((c) =>
+      c.getAttribute('role') === 'separator' ? '-' : (c.querySelector('span')?.textContent ?? ''),
+    )
+    // The order of the approved table: the usual acts first, the two destructive acts after the
+    // line. "Switch back to standard" IS the retire act (the product asks before it with the
+    // danger variant of the dialog), so it stands in the danger group with the restore.
+    expect(entries).toEqual(['Download', '-', 'Switch back to standard', 'Restore'])
+    expect(screen.getByTestId('official-form-retire')).toHaveClass('lf-rowmenu__item--danger')
     expect(screen.getByTestId('official-form-rollback')).toHaveClass('lf-rowmenu__item--danger')
   })
 
