@@ -164,6 +164,23 @@ describe('U6 mode and phone', () => {
     expect(onMode).not.toHaveBeenCalled()
     spy.mockRestore()
   })
+  it('T-5428 on a phone (a window under 640 px) the choice of the mode is not offered at all (rule 29d)', () => {
+    // The lines of a document are cards on a phone, so there is one way to show them: the choice
+    // "Table / line by line" has no meaning there and is not shown.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('640px'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    render(<Host initial={mk(2)} />)
+    expect(screen.queryByTestId('mode-grid')).toBeNull()
+    expect(screen.queryByTestId('mode-form')).toBeNull()
+    expect(screen.getByTestId('lines-editor')).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
 })
 
 describe('U8 line by line', () => {
