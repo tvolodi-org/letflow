@@ -306,8 +306,6 @@ samp {
   .lf-doc > .lf-doc__list:not(.is-collapsed) { min-height: max(100%, min(40rem, calc(100vh - 2 * var(--space-4)))); }
   .lf-doc:has(> .lf-doc__blank) > .lf-doc__list:not(.is-collapsed) { height: auto; max-height: calc(100vh - 2 * var(--space-4)); }
 }
-/* T-1490: a disabled text input (inventory number of a posted card) reads as read-only, like the disabled select. */
-.lf-form input:disabled { opacity: .55; cursor: not-allowed; }
 /* T-1561: notification bell (badge, popover list). Reuses the lang-menu popover and item. */
 .lf-bell { position: relative; }
 .lf-bell__trigger { position: relative; }
@@ -876,3 +874,30 @@ samp {
 .lf-groups, .lf-groups__stack { display: grid; gap: var(--space-4); align-content: start; }
 .lf-groups__picker { display: grid; gap: var(--space-2); justify-items: start; max-height: 14rem; overflow: auto; }
 .lf-groups__member { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); }
+
+/* REQ-966 (T-5398): the unit filter of the positions and the employees lists stands in the body of the list
+   card, where the search above it stands in the tools area. Without a side space of its own the label and the
+   frame of the filter touched the edge of the card (the one look of the chief designer, 30 Dec 2026): the
+   filter takes the side space of the search above it. */
+.lf-org__filter { padding-inline: var(--space-4); }
+
+/* REQ-966 (T-5398): the shared picker opens its list in a portal on the body of the page. A picker that stands
+   inside a dialog (the transfer dialog of the employees, the move dialog of the units) opened its list BEHIND
+   the scrim of the dialog: the scrim stands on the layer of the modal (--z-modal) and the list on the layer of
+   the popover (--z-popover, below the modal), so the row could not be chosen with the mouse or with the finger.
+   The list of the picker stands one step above the scrim of the dialog. The rule lives here, in the style of the
+   app and not in the shared component: components.css is the released copy of the design system. */
+.lf-refpicker__pop { z-index: calc(var(--z-modal) + 1); }
+
+/* T-5396: a locked field is opened to be read. The value stays in the normal ink and only the box goes quiet
+   (sunken paper, light line, no shadow). No opacity: it made a value look like a placeholder. It overrides the
+   fade of components.css (this file loads after it). The `:has` half covers a control that is disabled on the
+   input alone. Buttons, checkboxes and switches keep their own disabled look. */
+.lf-control[aria-disabled="true"],
+.lf-control:has(> input:disabled:not([type="checkbox"], [type="radio"]), > select:disabled, > textarea:disabled) { opacity: 1; background: var(--paper-sunken); border-color: var(--line); box-shadow: none; cursor: not-allowed; }
+.lf-field--error .lf-control[aria-disabled="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.lf-control input:disabled, .lf-control select:disabled, .lf-control textarea:disabled { opacity: 1; color: var(--ink); -webkit-text-fill-color: var(--ink); cursor: not-allowed; }
+/* A locked field without a value shows no placeholder and no example text. */
+.lf-control input:disabled::placeholder, .lf-control textarea:disabled::placeholder,
+.lf-control--readonly input::placeholder, .lf-control--readonly textarea::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -webkit-text-fill-color: transparent; }

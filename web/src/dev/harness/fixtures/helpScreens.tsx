@@ -34,9 +34,9 @@ function withAuth(page: ReactElement): ReactElement {
       <AccessStateProvider
         state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['AssetsRead', 'AssetsCardWrite', 'StockRead', 'StockCountOrder', 'StockCountRecord'] } }}
       >
-        <div className="lf-main">
-          <main className="lf-content">{page}</main>
-        </div>
+        <>
+          {page}
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

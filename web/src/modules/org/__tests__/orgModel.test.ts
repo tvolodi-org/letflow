@@ -1,7 +1,7 @@
 /** P1 — GH 3609 / REQ-669: the pure helpers. */
 import { describe, expect, it } from 'vitest'
 import type { TreeNode } from '@/components/ui/TreeView'
-import { ORG_REASONS, binValid, branchIds, buildUnitTree, countNodes, descendantIds, errorMessageId, filterNodes, moveTargets, positionsOfUnit, reasonOf, unitOptions, unitPath, unitTreeNodes } from '../orgModel'
+import { ORG_REASONS, binValid, branchIds, buildUnitTree, countNodes, descendantIds, errorMessageId, filterNodes, moveTargets, positionsOfUnit, reasonOf, unitOptions, withCurrent, unitPath, unitTreeNodes } from '../orgModel'
 import { rec } from './orgTestKit'
 
 const u = (id: string, code: string, parent?: string, active = true) =>
@@ -55,11 +55,26 @@ describe('P1 orgModel', () => {
     expect(positionsOfUnit(ps, '')).toEqual([])
   })
 
-  it('unitOptions indents by depth in tree order', () => {
-    const opts = unitOptions([u('a', 'A'), u('b', 'B', 'a')])
-    expect(opts.map((o) => o.value)).toEqual(['a', 'b'])
-    expect(opts[1].label.startsWith('  ')).toBe(true)
-    expect(opts[0].label.startsWith(' ')).toBe(false)
+  it('unitOptions keeps the tree order, with name and code apart and the parents as the second line', () => {
+    const opts = unitOptions([u('a', 'A'), u('b', 'B', 'a'), u('c', 'C', 'b')])
+    expect(opts.map((o) => o.value)).toEqual(['a', 'b', 'c'])
+    expect(opts.map((o) => [o.name, o.code, o.parents])).toEqual([
+      ['A', 'A', undefined],
+      ['B', 'B', 'A'],
+      ['C', 'C', 'A / B'],
+    ])
+  })
+
+  it('the parents of a part of the rows are read from all of them', () => {
+    const all = [u('a', 'A'), u('b', 'B', 'a')]
+    expect(unitOptions([all[1]], all)[0].parents).toBe('A')
+  })
+
+  it('withCurrent adds the row the field holds when it is not offered', () => {
+    const all = [u('a', 'A'), u('b', 'B')]
+    expect(withCurrent([all[0]], all, 'b').map((r) => r.record_id)).toEqual(['a', 'b'])
+    expect(withCurrent([all[0]], all, 'a').map((r) => r.record_id)).toEqual(['a'])
+    expect(withCurrent([all[0]], all, '').map((r) => r.record_id)).toEqual(['a'])
   })
 })
 
