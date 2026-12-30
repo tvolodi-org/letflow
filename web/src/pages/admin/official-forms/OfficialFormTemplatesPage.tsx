@@ -49,6 +49,7 @@ import {
   uploadErrorKey,
   usesCompanyTemplate,
   type OfficialTemplateForm,
+  isShippedTemplateForm,
 } from './officialFormsModel'
 
 export interface OfficialFormTemplatesPageProps {
@@ -332,7 +333,9 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
           <span data-testid="official-forms-notice">
             {selected && !usesCompanyTemplate(selected.id)
               ? t('officialForms.notice.platformRenderedShort')
-              : t('officialForms.notice.printsPending')}
+              : selected && isShippedTemplateForm(selected.id)
+                ? t('officialForms.notice.wordOnly')
+                : t('officialForms.notice.printsPending')}
           </span>
         </Banner>
         <QueryStateBoundary

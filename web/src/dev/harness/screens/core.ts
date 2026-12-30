@@ -34,6 +34,7 @@ import { docsShellT2020Screens } from '../fixtures/docsShellT2020'
 import { responsibleProposalScreens } from '../fixtures/responsibleProposal'
 import { envBannerScreens } from '../fixtures/envBanner'
 import { installHintScreens } from '../fixtures/installHint'
+import { homePageScreens } from '../fixtures/homePage'
 import { reportProblemScreens } from '../fixtures/reportProblem'
 import { sessionNoticeScreens } from '../fixtures/sessionNotice'
 import { leftoversR15Screens, leftoversR15ShellScreens } from '../fixtures/leftoversR15'
@@ -219,4 +220,5 @@ export const moduleScreens: HarnessScreen[] = [
   ...formRequiredScreens,
   ...printWordOnlyScreens,
   ...refPickerScreens,
+  ...homePageScreens,
 ]

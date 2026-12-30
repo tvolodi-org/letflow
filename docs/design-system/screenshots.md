@@ -28,14 +28,16 @@ An unknown value falls back to `light`, `en`, `default`; an unknown screen lists
 
 ## Adding a screen
 
-Add one entry to the file of the module the screen belongs to: `web/src/dev/harness/screens/<module>.ts`, one file
-per module (`hr`, `stock`, `assets`, `maintenance`, `org`, `codes`, `catalog`, `locations`, `exam`, `procurement`,
-`platform`, `core`). The entry carries `name`, `initialPath` / `routePattern` if it reads route params,
-`routes` (the API calls it makes, with a reply per state), `render`. The registry
+Define the screen in the fixture file of its module (`web/src/dev/harness/fixtures/<name>.tsx`): the entry carries
+`name`, `initialPath` / `routePattern` if it reads route params, `routes` (the API calls it makes, with a reply per
+state) and `render`. Register it in the file of the module (`web/src/dev/harness/screens/<module>.ts`), one file per
+module (`hr`, `stock`, `assets`, `maintenance`, `org`, `codes`, `catalog`, `locations`, `exam`, `procurement`,
+`platform`, `core`): that file takes one line, `...yourScreens`. The registry
 (`web/src/dev/harness/registry.tsx`) only joins the modules, so a new screen of a module touches the file of that
 module alone and no other screen task edits one file with it. Worked example: `verify-certificate`
-(`VerifyCertificatePage`, a public page that reads `GET /api/public/certificate/:handle`). Fixture data is plain
-invented data: no real names, ids or secrets.
+(`VerifyCertificatePage`, a public page that reads `GET /api/public/certificate/:handle`), defined in
+`web/src/dev/harness/fixtures/publicPages.tsx` and registered by `web/src/dev/harness/screens/core.ts`. Fixture
+data is plain invented data: no real names, ids or secrets.
 
 Registered screens: `verify-certificate`; `org-legal`, `org-sites`, `org-units`, `org-positions`, `org-employees` (S1, S2, `web/src/dev/harness/orgFixtures.tsx`: the org module screens with an auth and access stub; in the default state the harness opens one record in the detail panel). A fixture route's `reply(state, path, body)` gets the parsed JSON request body, so one fake `POST /api/v1/entities/query` can answer by `entity_type`.
 

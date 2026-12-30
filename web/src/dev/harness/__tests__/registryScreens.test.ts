@@ -13,15 +13,15 @@ import { HARNESS_SCREENS } from '../registry'
 import { MODULE_SCREENS } from '../screens'
 import type { HarnessScreen } from '../types'
 
-/** The screens the trunk held before the split (T-5440): the registry of origin/main holds 1342 names in 1346
+/** The screens the trunk held before the split (T-5440): the registry of origin/main holds 1356 names in 1360
  *  registrations - four names are registered twice there (the list-detail slice 5 and the fixtures of their own
- *  page), every other name once. The split holds the same 1342 names in the same 1346 registrations. A screen
+ *  page), every other name once. The split holds the same 1356 names in the same 1360 registrations. A screen
  *  added later updates these two numbers. */
-const SCREENS_BEFORE_THE_SPLIT = 1342
+const SCREENS_BEFORE_THE_SPLIT = 1356
 /** The registrations of the split: the four names that two fixtures define are registered twice, so there are
  *  four more registrations than screens. `verify-certificate` is one of them NOT: the trunk held that screen
  *  inline in its registry.tsx and the split holds the same screen in the public-pages fixture, once each. */
-const REGISTRATIONS_BEFORE_THE_SPLIT = 1346
+const REGISTRATIONS_BEFORE_THE_SPLIT = 1360
 /** The four names that two fixtures define (the list-detail slice 5 and the fixtures of their own page). */
 const DOUBLE_SCREENS = ['module-rollouts', 'module-rollouts-halted', 'tasks-inbox', 'tasks-inbox-post']
 
