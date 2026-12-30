@@ -64,12 +64,12 @@ const AUTH = {
   isAuthenticated: true,
 } as unknown as AuthContextValue
 
-export function withAuth(page: ReactElement, fluid = false): ReactElement {
+export function withAuth(page: ReactElement): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
-      <div className="lf-main">
-        <main className={fluid ? 'lf-content lf-content--fluid' : 'lf-content'}>{page}</main>
-      </div>
+      <>
+        {page}
+      </>
     </AuthContext.Provider>
   )
 }

@@ -77,7 +77,7 @@ function Shell({ children }: { children: ReactElement }) {
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={ACCESS}>
         {/* The app shell's content column, so the screenshot shows the page as it sits in the app. */}
-        <main className="lf-content">{children}</main>
+        <>{children}</>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

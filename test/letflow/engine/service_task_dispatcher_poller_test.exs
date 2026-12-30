@@ -107,6 +107,23 @@ defmodule Letflow.Engine.ServiceTaskDispatcherPollerTest do
     |> Map.fetch!(:status)
   end
 
+  # Every message a task of the tick sends back is fed to the poller, as the
+  # GenServer would do, until no tenant is running or queued.
+  defp await_polls(%{running: running}) when map_size(running) == 0, do: :ok
+
+  defp await_polls(state) do
+    refs = Map.keys(state.running)
+
+    receive do
+      {ref, _result} = message when is_reference(ref) ->
+        true = ref in refs
+        {:noreply, state} = Poller.handle_info(message, state)
+        await_polls(state)
+    after
+      30_000 -> flunk("a tenant poll did not finish")
+    end
+  end
+
   describe "poll_schemas/1 -- a purged tenant in the list" do
     test "the tick finishes, the purged tenant is skipped quietly and the other tenants are served" do
       %{schema_name: healthy} =
@@ -161,15 +178,14 @@ defmodule Letflow.Engine.ServiceTaskDispatcherPollerTest do
       instance_id = insert_instance_projection!(healthy)
       dispatch = insert_due_dispatch!(healthy, instance_id)
 
-      state = %{
-        last_retention_run_at: nil,
-        last_tick_started_at: nil,
-        last_partition_maintenance_run_at: nil
-      }
+      # T-5445: the tick starts one task per tenant, so the state is the one
+      # `init/1` builds and the test waits for the two tenants' tasks.
+      {:ok, state} = Poller.init(Poller.initial_state())
 
       # The unmodified poller raised the `undefined_table` out of this call and
       # the process died here.
-      assert {:noreply, _new_state} = Poller.handle_info(:tick, state)
+      assert {:noreply, new_state} = Poller.handle_info(:tick, state)
+      await_polls(new_state)
 
       # The healthy tenant's due dispatch was claimed and served by the tick.
       assert dispatch_status!(healthy, dispatch.id) != "pending"

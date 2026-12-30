@@ -202,12 +202,11 @@ function HarnessHeader({ title }: { title: string }): ReactElement {
 function frame(title: string, props: Partial<DiagramEditPaneProps> & { def?: ProcessDefinition }): ReactElement {
   return (
     <ProcessDiagramIntlProvider>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <HarnessHeader title={title} />
           <DiagramEditPane def={props.def ?? DEF} editorDirty={false} onDirtyChange={() => {}} onSaved={() => {}} onReload={() => {}} demo={props.demo} />
-        </main>
-      </div>
+      </>
     </ProcessDiagramIntlProvider>
   )
 }
@@ -253,12 +252,11 @@ function GuideState({ kind }: { kind: 'loading' | 'failed' }): ReactElement {
   const loader = kind === 'loading' ? NEVER_LOADS : NO_DOCUMENT
   return (
     <ProcessDiagramIntlProvider>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <HarnessHeader title={DEF.name} />
           <DiagramEditPane def={DEF} editorDirty={false} onDirtyChange={() => {}} onSaved={() => {}} onReload={() => {}} />
-        </main>
-      </div>
+      </>
       <DesignerGuidePanel loader={loader} />
     </ProcessDiagramIntlProvider>
   )
@@ -302,12 +300,11 @@ function NotifyStepOpen({ clickLink }: { clickLink: boolean }): ReactElement {
   }, [clickLink])
   return (
     <ProcessDiagramIntlProvider>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <HarnessHeader title={DEF.name} />
           <DiagramEditPane def={DEF} editorDirty={false} onDirtyChange={() => {}} onSaved={() => {}} onReload={() => {}} />
-        </main>
-      </div>
+      </>
       <DesignerGuidePanel />
     </ProcessDiagramIntlProvider>
   )
@@ -335,11 +332,10 @@ function ListWithGuide({ open }: { open: boolean }): ReactElement {
   return (
     <AuthContext.Provider value={PAGE_AUTH}>
       <AccessStateProvider state={accessState('platformAdmin')}>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <DefinitionListPage />
-          </main>
-        </div>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

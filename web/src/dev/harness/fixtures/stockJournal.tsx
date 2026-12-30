@@ -89,9 +89,9 @@ const AUTH = {
 
 const shell = (page: React.ReactElement) => (
   <AuthContext.Provider value={AUTH}>
-    <div className="lf-main">
-      <main className="lf-content">{page}</main>
-    </div>
+    <>
+      {page}
+    </>
   </AuthContext.Provider>
 )
 

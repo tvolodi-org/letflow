@@ -608,7 +608,7 @@ function HrEmployeeCardInner({
                 />
               </div>
               {!dismissed && !archived && !editing && (
-                <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
+                <Button variant="secondary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
                   {t('hr.employees.card.edit')}
                 </Button>
               )}
@@ -986,7 +986,7 @@ function HrEmployeeCardInner({
                               key: 'order_date',
                               label: t('hr.orders.column.date'),
                               mono: true,
-                              render: (row: HrEmployeeDocument) => row.order_date,
+                              render: (row: HrEmployeeDocument) => formatDate(row.order_date, undefined, locale) || '—',
                             },
                             {
                               key: 'state',

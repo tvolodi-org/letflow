@@ -29,7 +29,7 @@ describe('T1 list', () => {
     const row = (await screen.findByText('AC-0001')).closest('tr')!
     await waitFor(() => expect(row).toHaveTextContent('Warehouse · Fixed asset, Intangible asset'))
     expect(within(row).getByText('Draft')).toBeInTheDocument()
-    expect(within(row).getByText('Nov 10, 2026 09:00')).toBeInTheDocument()
+    expect(within(row).getByText('2026-11-10 09:00')).toBeInTheDocument()
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'ordered')
     await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(COUNTS, { status: 'ordered' }))
     await waitFor(() => expect(screen.queryByText('AC-0001')).not.toBeInTheDocument())

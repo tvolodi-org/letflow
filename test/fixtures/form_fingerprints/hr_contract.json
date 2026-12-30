@@ -5,8 +5,8 @@
   "page": {"height": 16838, "orientation": "portrait", "width": 11906},
   "margins": {"bottom": 851, "left": 567, "right": 851, "top": 567},
   "tables": [
+    {"columns": 4, "head_merged": {"gridspan": 2, "vmerge": 0}, "nested_in": null, "shares": [23.5, 25.6, 25.2, 25.6]},
     {"columns": 2, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [49.2, 50.8]},
-    {"columns": 3, "head_merged": {"gridspan": 3, "vmerge": 0}, "nested_in": null, "shares": [0.1, 49.1, 50.8]},
     {"columns": 2, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [49.2, 50.8]},
     {"columns": 2, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [49.2, 50.8]}
   ]

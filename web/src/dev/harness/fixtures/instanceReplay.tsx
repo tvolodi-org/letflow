@@ -150,13 +150,12 @@ function page(initialStep?: number): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={ACCESS}>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <PageHeader eyebrow="Instances" title="Purchase request · instance" lede="Step through the recorded path of this instance." />
             <GraphModeSwitch mode="replay" onChange={() => {}} />
             <InstanceReplay instanceId="inst-replay" initialStep={initialStep} />
-          </main>
-        </div>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

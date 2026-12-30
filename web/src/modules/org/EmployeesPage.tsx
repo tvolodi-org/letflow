@@ -1,7 +1,7 @@
 /** EmployeesPage — GH 3608 / REQ-670, style S2. Employees of the departments: the list (optionally of one unit) on the
  *  left, the record in the detail panel on the right (create, edit name and user link, retire); the transfer to a unit
- *  and position is a short single-answer dialog. The user picker reads the tenant's users; without UsersManage that call
- *  is refused and the picker degrades to a note. Styling only: the writes and their rules are unchanged. */
+ *  and position is a short single-answer dialog. The user picker searches the tenant's users on the server; without
+ *  UsersGroupsRolesManage that call is refused and the picker degrades to a note. Styling only: the writes and their rules are unchanged. */
 import { useRef, useState } from 'react'
 import { Archive, ArrowRightLeft } from 'lucide-react'
 import type { UseQueryResult } from '@tanstack/react-query'
@@ -28,6 +28,7 @@ import {
   pickerMissingHint,
   useOrgRequired,
   useOrgRows,
+  useUserLoader,
   useUserSearch,
 } from './OrgListShell'
 import { OrgDetail, OrgEmptyList, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
@@ -40,8 +41,10 @@ import {
   isActive,
   positionsOfUnit,
   reasonOf,
+  recordOption,
   textOf,
   unitOptions,
+  withCurrent,
 } from './orgModel'
 import { ORG_EMPLOYEES_WRITE, ORG_STRUCTURE_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
@@ -58,8 +61,6 @@ function run(cmd: Cmd, key: string) {
   if (cmd.op === 'transfer') return orgApi.transferEmployee(cmd.id, cmd.body, key)
   return orgApi.retireEmployee(cmd.id, key)
 }
-
-const positionOption = (r: EntityRecord) => ({ value: r.record_id, label: textOf(r, 'name') || textOf(r, 'code') })
 
 type Panel = { kind: 'new' } | { kind: 'record'; id: string } | null
 
@@ -311,8 +312,9 @@ function EmployeesInner() {
               name="transfer_unit"
               label={t('org.employees.unit')}
               value={transferTo.org_unit_id}
-              options={unitOptions(unitRows.filter(isActive))}
-              placeholder={t('org.units.choose')}
+              options={unitOptions(withCurrent(unitRows.filter(isActive), unitRows, transferTo.org_unit_id), unitRows)}
+              display="codeName"
+              required
               invalid={fieldMarked(write.error, 'org_unit_id')}
               onChange={(v) => setTransferTo({ org_unit_id: v, position_id: '' })}
             />
@@ -320,8 +322,14 @@ function EmployeesInner() {
               name="transfer_position"
               label={t('org.employees.position')}
               value={transferTo.position_id}
-              options={positionsOfUnit(positionRows, transferTo.org_unit_id).map(positionOption)}
-              placeholder={t('org.employees.noPosition')}
+              options={withCurrent(
+                positionsOfUnit(positionRows, transferTo.org_unit_id),
+                positionRows,
+                transferTo.position_id,
+              ).map(recordOption)}
+              emptyChoice={t('org.employees.noPosition')}
+              disabled={transferTo.org_unit_id === ''}
+              hint={transferTo.org_unit_id === '' ? t('org.employees.chooseUnitFirst') : undefined}
               invalid={fieldMarked(write.error, 'position_id')}
               onChange={(v) => setTransferTo({ ...transferTo, position_id: v })}
             />
@@ -376,8 +384,10 @@ function EmployeeForm(props: {
     user_id: r ? textOf(r, 'user_id') : '',
   }
   const [form, setForm] = useState(initial)
-  const [userSearch, setUserSearch] = useState('')
-  const users = useUserSearch(userSearch, !props.readOnly)
+  const users = useUserSearch(!props.readOnly)
+  // A refused read cannot be mended by a Retry: the picker then offers no search, and the note says why.
+  const usersRefused = (users.error as { status?: number } | null)?.status === 403
+  const loadUsers = useUserLoader(form.user_id, t('org.employees.noUser'))
   const isNew = r === null
   const formRef = useRef<HTMLFormElement>(null)
   // REQ-961: the fields the form declares and the rule of the required ones. The server refuses an
@@ -401,15 +411,10 @@ function EmployeeForm(props: {
     if (!rule.check()) return
     props.onSubmit(form)
   }
-  const userOptions = (() => {
-    const found = (users.data ?? []).map((u) => ({ value: u.id, label: `${u.display_name} — ${u.email}` }))
-    if (form.user_id !== '' && !found.some((o) => o.value === form.user_id)) found.unshift({ value: form.user_id, label: form.user_id })
-    return found
-  })()
   // REQ-959: an employee needs a department. While it is missing the Save is blocked, and the field
   // says why: the empty picker (nothing to choose) or the hint (something to choose, none picked).
   // The position and the user account are optional: they block nothing.
-  const unitOptionsOf = unitOptions(props.units.filter(isActive))
+  const unitOptionsOf = unitOptions(props.units.filter(isActive), props.units)
   // The department the form holds: one the picker can offer. The filter may name a retired unit, and a
   // retired unit is not among the options: the picker shows the placeholder, so nothing is chosen.
   const unitAvailable = unitOptionsOf.some((o) => o.value === form.org_unit_id)
@@ -418,7 +423,7 @@ function EmployeeForm(props: {
   // The Save is blocked while no live department is held. A unit that the list has not answered yet is
   // kept: the preset may be a live one, so it is not dropped before the list is ready.
   const missingUnit = isNew && !props.readOnly && (form.org_unit_id === '' || (unitListReady && !unitAvailable))
-  const positionOptions = positionsOfUnit(props.positions, chosenUnit).map(positionOption)
+  const positionOptions = positionsOfUnit(props.positions, chosenUnit).map(recordOption)
   // The empty state of a picker is drawn only when its list is loaded and holds nothing to choose.
   // A list that loads, or that failed, is not an empty list: the unit field says so in its own hint
   // (the rule the stock document form states); the position and user pickers draw nothing then.
@@ -453,20 +458,18 @@ function EmployeeForm(props: {
           label: t('org.employees.pickerPositionLink'),
         })
   // The link to the users is drawn only for a person who may read them; without the atom the note of
-  // the refused list stays (org.employees.usersUnavailable). The list of the users is a search: a
-  // search that matched nothing says nothing about the users of the tenant, so the empty state is
-  // drawn only while no search is applied.
-  const userEmpty =
-    props.canReadUsers && userSearch.trim() === ''
-      ? pickerEmptyState({
-          list: users,
-          optionCount: userOptions.length,
-          text: t('org.employees.pickerUserMissing'),
-          reason: t('org.employees.pickerUserReason'),
-          to: '/admin/users',
-          label: t('org.employees.pickerUserLink'),
-        })
-      : undefined
+  // the refused list stays (org.employees.usersUnavailable). The state is about the users of the tenant
+  // (the first page, no search), and the picker draws it only while nothing is typed.
+  const userEmpty = props.canReadUsers
+    ? pickerEmptyState({
+        list: users,
+        optionCount: users.data?.length ?? 0,
+        text: t('org.employees.pickerUserMissing'),
+        reason: t('org.employees.pickerUserReason'),
+        to: '/admin/users',
+        label: t('org.employees.pickerUserLink'),
+      })
+    : undefined
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
@@ -513,7 +516,7 @@ function EmployeeForm(props: {
                 label={t('org.employees.unit')}
                 value={form.org_unit_id}
                 options={unitOptionsOf}
-                placeholder={t('org.units.choose')}
+                display="codeName"
                 disabled={props.readOnly}
                 width="m"
                 rule={rule}
@@ -527,8 +530,9 @@ function EmployeeForm(props: {
                 label={t('org.employees.position')}
                 value={form.position_id}
                 options={positionOptions}
-                placeholder={t('org.employees.noPosition')}
-                disabled={props.readOnly}
+                emptyChoice={t('org.employees.noPosition')}
+                disabled={props.readOnly || chosenUnit === ''}
+                hint={!props.readOnly && chosenUnit === '' ? t('org.employees.chooseUnitFirst') : undefined}
                 width="m"
                 rule={rule}
                 invalid={fieldMarked(props.writeError, 'position_id')}
@@ -561,22 +565,23 @@ function EmployeeForm(props: {
         </FormRow>
         {!props.readOnly && (
           <FormRow>
-            <OrgTextField name="user_search" label={t('org.employees.searchUser')} value={userSearch} width="m" onChange={setUserSearch} />
             <OrgSelectField
               name="user_id"
               label={t('org.employees.user')}
               value={form.user_id}
-              options={userOptions}
-              placeholder={t('org.employees.noUser')}
+              // Without the right to read the users there is nothing to search: only the empty choice.
+              options={usersRefused ? [] : undefined}
+              loadOptions={usersRefused ? undefined : loadUsers}
+              emptyChoice={t('org.employees.noUser')}
               width="m"
               rule={rule}
               invalid={fieldMarked(props.writeError, 'user_id')}
-              emptyState={userEmpty}
+              emptyState={usersRefused ? undefined : userEmpty}
               onChange={(v) => setForm({ ...form, user_id: v })}
             />
           </FormRow>
         )}
-        {!props.readOnly && users.isError && (
+        {!props.readOnly && usersRefused && (
           <p className="lf-hint" role="status">
             {t('org.employees.usersUnavailable')}
           </p>
