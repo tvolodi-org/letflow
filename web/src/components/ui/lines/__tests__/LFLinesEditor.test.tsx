@@ -226,6 +226,14 @@ describe('T-5428 the lines of a document are cards on a phone', () => {
     expect(cells[3]).toHaveAttribute('data-col', 'lot')
     expect(cells[3]).toHaveAttribute('data-empty', 'true')
   })
+
+  it('tapping a card opens that line (the card of the form keeps the click of the row)', () => {
+    onPhone()
+    render(<Host initial={mk(2)} start="form" />)
+    expect(screen.queryByText('Editing line 2')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Editing line 2' }))
+    expect(screen.getByText('Editing line 2')).toBeInTheDocument()
+  })
 })
 
 describe('U8 line by line', () => {
