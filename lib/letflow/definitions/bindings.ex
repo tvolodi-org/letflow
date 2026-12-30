@@ -15,7 +15,8 @@ defmodule Letflow.Definitions.Bindings do
     * `eligible?/3` -- may this row run as the copy of `standard_key`: it is the bound row, `:active`,
       `based_on_key` equals the key, and its locked nodes match the standard (`locked_nodes_match?/2`).
     * `locked_nodes_match?/2` -- every node of the copy that carries `module_writes` is IDENTICAL to the
-      standard's node of the same id (the "locked node" rule); the standard is the active stamped
+      standard's node of the same id (the "locked node" rule), and every `approval_route` mark of the
+      standard is on the copy's node of the same id; the standard is the active stamped
       definition named by the binding's key. A `module_call` node needs no comparison here (its
       authority is the signed activator plus the entry permission, checked at activation and at run).
 
@@ -137,6 +138,50 @@ defmodule Letflow.Definitions.Bindings do
   end
 
   @doc """
+  The module whose standard the definition `definition_id` is, or ever was, the bound copy of; `nil`
+  for a definition that was never bound. The current row first, then the binding audit entries, so a
+  run started from a copy keeps the module's approval route after an unbind or re-bind (T-5447).
+  """
+  @spec module_of_copy(String.t(), Ecto.UUID.t()) :: String.t() | nil
+  def module_of_copy(prefix, definition_id) when is_binary(prefix) and is_binary(definition_id) do
+    case binding_of(prefix, definition_id) do
+      %{standard_key: key} -> module_of_key(prefix, key)
+      nil -> prefix |> once_bound_key(definition_id) |> then(&module_of_key(prefix, &1))
+    end
+  rescue
+    exception in Postgrex.Error ->
+      if missing_table?(exception), do: nil, else: reraise(exception, __STACKTRACE__)
+  end
+
+  defp once_bound_key(prefix, definition_id) do
+    Repo.one(
+      from(e in Letflow.Audit.Entry,
+        where:
+          e.action == "process_binding_changed" and
+            fragment("?->>'to_definition_id' = ?", e.after_state, ^definition_id),
+        select: e.resource_id,
+        limit: 1
+      ),
+      prefix: prefix
+    )
+  end
+
+  defp module_of_key(_prefix, nil), do: nil
+
+  # Any status: a deprecated standard still names its module.
+  defp module_of_key(prefix, key) do
+    Repo.one(
+      from(d in ProcessDefinition,
+        where: d.name == ^key and not is_nil(d.owner_module),
+        order_by: [desc: d.created_at, desc: d.id],
+        select: d.owner_module,
+        limit: 1
+      ),
+      prefix: prefix
+    )
+  end
+
+  @doc """
   The run-time owner stamp of a BOUND copy (the copy carries none): the standard's module id, version
   and manifest hash with the copy's own body hash (the locked-node rule replaces the whole-graph body
   check). `nil` for a definition that is not a bound copy whose locked nodes match the standard's.
@@ -166,9 +211,17 @@ defmodule Letflow.Definitions.Bindings do
   end
 
   # The locked nodes are the SAME set in both graphs and each is identical: a copy that drops or adds a
-  # module_writes node is not the standard's posting.
+  # module_writes node is not the standard's posting. Every `approval_route` mark of the standard must
+  # also stay on the same node (T-5447): a copy may not drop the module's approval route.
   defp locked_equal?(graph, standard_graph) do
-    locked_of(graph) == locked_of(standard_graph)
+    locked_of(graph) == locked_of(standard_graph) and
+      Enum.all?(route_marks(standard_graph), fn {id, mark} -> route_marks(graph)[id] == mark end)
+  end
+
+  defp route_marks(graph) do
+    for {id, %{"attributes" => %{"approval_route" => mark}}} <- nodes_by_id(graph),
+        into: %{},
+        do: {id, mark}
   end
 
   defp locked_of(graph) do
