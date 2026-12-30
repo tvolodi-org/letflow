@@ -13,8 +13,11 @@ defmodule Letflow.Modules.MesCore.Deviations do
   * `raise_deviation/4`: a deviation on a work order that is `in_progress`; `deviation_no` from 1 per order,
     `category` (process, material, equipment, other), `description` text. Status `open`.
   * `sign/4`: a signature on an open deviation: `meaning` exactly one of the four keys and the signer, which is the
-    acting user. One signature per signer; signatures are never updated.
-  * `close_deviation/3`: `open -> closed`, only with at least one signature.
+    acting user. One signature per signer; signatures are never updated. The raiser may sign `prepared`
+    only: `verified`, `approved` and `released` by `raised_by` are refused (T-5447; MES design
+    `docs/design/mes/01-domain-and-fit-gap.md`, "GMP-like": release needs a second person; four-eyes).
+  * `close_deviation/3`: `open -> closed`, only with an `approved` signature by a person other than the
+    raiser.
 
   Same transaction, audit and `opts` as `Letflow.Modules.MesCore.WorkOrders`. Routes: `POST /work-orders/:id/deviations`, `POST /deviations/:id/signatures`, `POST /deviations/:id/close` of `Letflow.Modules.MesCore.Router`.
   """
@@ -86,8 +89,9 @@ defmodule Letflow.Modules.MesCore.Deviations do
   def sign(prefix, deviation_id, attrs, opts) when is_binary(prefix) and is_map(attrs) do
     Recipes.run(prefix, opts, "sign/4", fn actor, idem ->
       with {:ok, did} <- Recipes.fetch(prefix, deviation_id, @dev, :deviation_not_found),
-           {:ok, %{"status" => "open"}} <- get(prefix, did),
+           {:ok, %{"status" => "open"} = dev} <- get(prefix, did),
            {:ok, meaning} <- meaning(attrs["meaning"]),
+           :ok <- second_person(dev, meaning, actor),
            :ok <- not_signed(prefix, did, actor) do
         fv = %{
           "deviation_id" => did,
@@ -109,7 +113,7 @@ defmodule Letflow.Modules.MesCore.Deviations do
     Recipes.run(prefix, opts, "close_deviation/3", fn actor, idem ->
       with {:ok, did} <- Recipes.fetch(prefix, deviation_id, @dev, :deviation_not_found),
            {:ok, %{"status" => "open"} = fv} <- get(prefix, did),
-           :ok <- signed(prefix, did) do
+           :ok <- approved_by_another(prefix, did, fv["raised_by"]) do
         Recipes.write(
           prefix,
           :update,
@@ -134,12 +138,25 @@ defmodule Letflow.Modules.MesCore.Deviations do
     end
   end
 
-  defp signed(prefix, did),
-    do:
-      if(Recipes.rows(prefix, @sig, "deviation_id", did) != [],
-        do: :ok,
-        else: {:error, :not_signed}
-      )
+  defp second_person(%{"raised_by" => actor}, meaning, actor) when meaning != "prepared",
+    do: {:error, :raiser_cannot_approve}
+
+  defp second_person(_dev, _meaning, _actor), do: :ok
+
+  defp approved_by_another(prefix, did, raiser) do
+    signatures = for {_, fv} <- Recipes.rows(prefix, @sig, "deviation_id", did), do: fv
+
+    cond do
+      signatures == [] ->
+        {:error, :not_signed}
+
+      Enum.any?(signatures, &(&1["meaning"] == "approved" and &1["signer_id"] != raiser)) ->
+        :ok
+
+      true ->
+        {:error, :not_approved}
+    end
+  end
 
   defp not_signed(prefix, did, actor) do
     if Enum.any?(Recipes.rows(prefix, @sig, "deviation_id", did), fn {_, fv} ->
