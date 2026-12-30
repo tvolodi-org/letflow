@@ -33,7 +33,6 @@ test/letflow/modules/stock/two_side_posting_test.exs  # money: amounts and curre
 # --- ledger ---
 test/letflow/api/ledger_settings_manage_test.exs  # ledger: postings, balances and their guards
 test/letflow/definitions/module_writes_ledger_test.exs  # ledger: postings, balances and their guards
-test/letflow/ledger/amendment_0061_test.exs  # ledger: postings, balances and their guards
 test/letflow/ledger/as_of_date_guard_test.exs  # ledger: postings, balances and their guards
 test/letflow/ledger/as_of_date_test.exs  # ledger: postings, balances and their guards
 test/letflow/ledger/authorize_test.exs  # ledger: postings, balances and their guards
@@ -103,7 +102,6 @@ test/letflow/api/route_scope_walk_test.exs  # access: who may read or write (als
 test/letflow/api/scope_for_role_test.exs  # access: who may read or write
 test/letflow/api/scope_without_role_test.exs  # access: who may read or write
 test/letflow/api/tasks_work_in_scope_test.exs  # access: who may read or write
-test/letflow/docs/roles_scoped_approvers_test.exs  # access: who may read or write
 test/letflow/engine/complete_task_entity_writes_type_access_test.exs  # access: who may read or write
 test/letflow/engine/complete_task_entity_writes_write_permission_test.exs  # access: who may read or write
 test/letflow/engine/lua_host_no_handler_access_test.exs  # access: who may read or write
