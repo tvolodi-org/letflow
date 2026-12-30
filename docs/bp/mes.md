@@ -787,7 +787,7 @@ A QA releaser or an auditor prints the executed batch record over one route of m
 
 ## BP-MES-20 -- Raise, sign and close a deviation on a running work order (MES-M9 parts 2 and 3)
 
-A TENANT_ADMIN records a deviation (category process, material, equipment or other, and a description) against a work order that is in progress, signs it with one of four meanings (prepared, verified, approved, released), closes it once it holds at least one signature, and reads one deviation with its signatures or all the deviations of an order. The signer is the acting user, never a body key. Practice: 21 CFR 211.192 and ICH Q10 deviation handling, EU GMP Annex 11 records. The number is per order from 1; the writer sets status open, the raiser and the time. Customization points: the deviation categories are core; the meaning texts of a signature are the tenant's own wording in a later slice. Status: implemented (REQ-935 parts 2 and 3).
+A TENANT_ADMIN records a deviation (category process, material, equipment or other, and a description) against a work order that is in progress, signs it with one of four meanings (prepared, verified, approved, released), closes it once it holds an approved signature by a person other than the raiser (the raiser may sign prepared only), and reads one deviation with its signatures or all the deviations of an order. The signer is the acting user, never a body key. Practice: 21 CFR 211.192 and ICH Q10 deviation handling, EU GMP Annex 11 records. The number is per order from 1; the writer sets status open, the raiser and the time. Customization points: the deviation categories are core; the meaning texts of a signature are the tenant's own wording in a later slice. Status: implemented (REQ-935 parts 2 and 3).
 
 **Actors and their permissions.**
 
@@ -798,9 +798,9 @@ A TENANT_ADMIN records a deviation (category process, material, equipment or oth
 1. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/work-orders/:id/deviations`, function `MesCore.Deviations.raise_deviation/4`
    Result: 201 the deviation (deviation_no, status open, raised_by, raised_at)
 2. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/deviations/:id/signatures`, function `MesCore.Deviations.sign/4`
-   Result: 201 the signature (signer_id the caller, meaning one of four keys, signed_at, deviation_id); one audit entry mes_signature.signed
+   Result: 201 the signature (signer_id the caller, meaning one of four keys, signed_at, deviation_id); one audit entry mes_signature.signed; verified, approved or released by the raiser is 409 raiser_cannot_approve
 3. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/deviations/:id/close`, function `MesCore.Deviations.close_deviation/3`
-   Result: 200 the deviation with status closed; one audit entry mes_deviation.closed
+   Result: 200 the deviation with status closed; one audit entry mes_deviation.closed; without an approved signature by another person 409 not_approved
 4. **TENANT_ADMIN**: call `GET /api/v1/modules/mes_core/deviations/:id`
    Result: 200 one deviation with its signatures (signer_id, meaning, signed_at) ordered by signed_at
 5. **TENANT_ADMIN**: call `GET /api/v1/modules/mes_core/work-orders/:id/deviations`
@@ -814,7 +814,7 @@ A TENANT_ADMIN records a deviation (category process, material, equipment or oth
 - missing or over-long Idempotency-Key: 400; a replayed key on the raise route: 409 idempotency_key_reuse (a replay of a sign by the same signer: 409 already_signed; a replay of a close: 409 deviation_closed)
 - STOREKEEPER, TENANT_AUDITOR and a token without the permission: 403; no credential: 401
 - sign: meaning other than the four keys 422 meaning_invalid (field meaning); the same signer twice 409 already_signed (a second signer is accepted); a closed deviation 409 deviation_closed; a crafted signer_id, signed_at, deviation_id or status 422 field_not_allowed
-- close: no signature 409 not_signed; closed already 409 deviation_closed; any body key 422 field_not_allowed
+- close: no signature 409 not_signed, no approved signature by another person 409 not_approved, a meaning other than prepared by the raiser 409 raiser_cannot_approve on sign; closed already 409 deviation_closed; any body key 422 field_not_allowed
 
 **Tests.**
 
