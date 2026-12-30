@@ -15,6 +15,11 @@ defmodule Letflow.Documents.FormFingerprintTest do
   Row counts are not compared (they depend on the data); the small layout tables around the data
   tables are recorded in the fingerprint but not compared.
 
+  A shipped Word template (`Letflow.Documents.ShippedTemplate`, T-5358: the labour contract) has
+  no JSON layout and no annex: the file the platform ships is its own reference, so its
+  fingerprint is produced from `priv/print_templates/<form>.docx` with the same command, and a
+  change of that file's page or data tables fails here until the fingerprint is renewed.
+
   `@known_deviations` lists the forms whose print still differs from the template: each is a later
   slice of the same owner finding. A form on that list may differ; a form not on it must match, so a
   layout change that breaks the template fails here. A listed form that now matches fails too, so
@@ -23,7 +28,7 @@ defmodule Letflow.Documents.FormFingerprintTest do
   use ExUnit.Case, async: true
   @moduletag :unit
 
-  alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.{FormPrint, ShippedTemplate}
 
   @script Path.expand("../../../scripts/forms_compare.py", __DIR__)
   @dir Path.expand("../../fixtures/form_fingerprints", __DIR__)
@@ -60,6 +65,16 @@ defmodule Letflow.Documents.FormFingerprintTest do
   end
 
   defp stored(form), do: @dir |> Path.join("#{form}.json") |> File.read!() |> Jason.decode!()
+
+  # A shipped Word template has no layout, so it has no annex either.
+  defp annex(form) do
+    if ShippedTemplate.form?(form) do
+      nil
+    else
+      {:ok, layout} = FormPrint.layout(form)
+      layout["annex"]
+    end
+  end
 
   # The list of differences between the stored fingerprint and a generated one.
   defp differences(ref, gen) do
@@ -129,8 +144,7 @@ defmodule Letflow.Documents.FormFingerprintTest do
       fp = stored(f)
       assert fp["form"] == f
       assert fp["fingerprint_version"] == 1
-      assert {:ok, layout} = FormPrint.layout(f)
-      assert fp["annex"] == layout["annex"]
+      assert fp["annex"] == annex(f)
     end
   end
 

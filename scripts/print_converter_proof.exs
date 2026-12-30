@@ -1,7 +1,7 @@
 # Proof of the Word-to-PDF converter (T-5384, decision 0096) on two forms, INVENTED data only:
 # the labour contract (a .docx given by path) and the Ministry form Z-2 (the system's own starter).
 #
-#   PROOF_OUT=/abs/dir PROOF_CONTRACT=/abs/contract.docx [PDF_CONVERTER_URL=http://host:3000] \
+#   PROOF_OUT=/abs/dir [PROOF_CONTRACT=/abs/contract.docx] [PDF_CONVERTER_URL=http://host:3000] \
 #     MIX_ENV=test mix run --no-start scripts/print_converter_proof.exs
 #
 # It always writes the filled .docx files. With PDF_CONVERTER_URL it also converts them, writes the
@@ -11,7 +11,8 @@ alias Letflow.Documents.{FormTemplate, PdfConverter}
 {:ok, _} = Application.ensure_all_started(:inets)
 
 out = System.fetch_env!("PROOF_OUT")
-contract_path = System.fetch_env!("PROOF_CONTRACT")
+# Default: the shipped standard contract (T-5358).
+contract_path = System.get_env("PROOF_CONTRACT") || "priv/print_templates/hr_contract.docx"
 url = System.get_env("PDF_CONVERTER_URL")
 File.mkdir_p!(out)
 
@@ -37,6 +38,7 @@ contract_data = fn lang ->
     "salary" => "250000",
     "salary_words" => t.("двести пятьдесят тысяч тенге", "екі жүз елу мың теңге"),
     "probation" => t.("3 месяца", "3 ай"),
+    "annual_leave_days" => "24",
     "term_words" => t.("один год", "бір жыл"),
     "material_liability" =>
       t.("Работник несет материальную ответственность.", "Қызметкер материалдық жауапты болады."),
@@ -108,6 +110,13 @@ z2_data = fn lang ->
   }
 end
 
+# The whole-sentence names of the shipped contract: a fixed term with a probation.
+with_clauses = fn lang ->
+  data = contract_data.(lang)
+  shape = %{fixed_term?: true, probation?: true}
+  Map.merge(data, Letflow.Modules.Hr.ContractClauses.sentences(lang, data, shape))
+end
+
 # The contract file as handed over holds `customXml` parts (Word's document properties), which the
 # upload check refuses as a forbidden part. The proof removes exactly those parts, their
 # relationship and content types, and changes no other byte of any part.
@@ -142,7 +151,7 @@ contract = strip_custom_xml.(File.read!(contract_path))
 {:ok, z2} = FormTemplate.starter("z2")
 
 jobs = [
-  {"hr_contract", "hr_contract", contract, "ru", contract_data},
+  {"hr_contract", "hr_contract", contract, "ru", with_clauses},
   {"z2-ru", "z2", z2, "ru", z2_data},
   {"z2-kk", "z2", z2, "kk", z2_data}
 ]

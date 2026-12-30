@@ -35,7 +35,7 @@ export const REFUSAL_CODES = [
   'unknown_form', 'too_large', 'infected', 'scan_unavailable', 'not_docx', 'zip_too_many_entries',
   'zip_bad_entry', 'zip_inflated_too_large', 'zip_ratio', 'forbidden_part', 'image_type', 'image_too_large',
   'macro_enabled', 'xml_unreadable', 'doctype', 'external_relationship', 'unsupported_reference',
-  'field_code', 'tracked_change', 'data_binding',
+  'field_code', 'tracked_change', 'data_binding', 'outdated_wording',
 ] as const
 
 /** Reason codes per action; each matches the server rule `^[a-z][a-z0-9_]{0,63}$`. */
@@ -126,6 +126,12 @@ export function placeParts(place: Record<string, unknown> | null): { key: PlaceK
     if (typeof v === 'number' || (typeof v === 'string' && v !== '')) out.push({ key, value: String(v) })
   }
   return out
+}
+
+/** The forms the platform ships as a finished Word file (T-5358): the download IS the standard
+ *  form, so there is one download action and nothing to copy from a layout. */
+export function isShippedTemplateForm(form: string): boolean {
+  return form === 'hr_contract'
 }
 
 export function isKnownRefusalCode(code: string | null): code is (typeof REFUSAL_CODES)[number] {

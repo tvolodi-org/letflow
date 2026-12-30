@@ -63,6 +63,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.FormTemplate
   alias Letflow.Documents.OfficialFormTemplate
+  alias Letflow.Documents.ShippedTemplate
   alias Letflow.Documents.TemplateConstants
   alias Letflow.Repo
   alias Letflow.TenantProvisioning
@@ -382,6 +383,40 @@ defmodule Letflow.Documents.OfficialFormTemplates do
     case Keyword.get(opts, :localize) do
       nil -> opts
       localize -> Keyword.put(opts, :localize, &CompanyFacts.add(prefix, localize.(&1), &1))
+    end
+  end
+
+  @doc """
+  The docx of the SHIPPED Word template of `form` (T-5358): the same path as a company copy (the
+  company facts, `name.kk` / `name.ru`, the constants), on the platform's own file. `prefix` nil
+  (no tenant) fills without facts and constants.
+  """
+  @spec print_shipped(String.t() | nil, String.t(), map(), String.t(), keyword()) ::
+          {:ok, binary()} | {:error, :form_template_unavailable | :lang_not_supported}
+  def print_shipped(prefix, form, data, lang, opts \\ []) do
+    {data, opts, constants} =
+      if prefix,
+        do:
+          {CompanyFacts.add(prefix, data, lang), localize_with_company(prefix, opts),
+           TemplateConstants.for_print(prefix)},
+        else: {data, opts, %{}}
+
+    {:ok, bytes} = ShippedTemplate.bytes(form)
+
+    fill_opts =
+      Keyword.take(opts, [:catalog, :localize]) ++
+        [scanner: ShippedTemplate, constants: constants]
+
+    case FormTemplate.fill(form, bytes, data, lang, fill_opts) do
+      {:ok, bin} ->
+        {:ok, bin}
+
+      {:error, :lang_not_supported} = error ->
+        error
+
+      {:error, _} ->
+        Logger.warning("shipped form template not filled: form=#{form}")
+        {:error, :form_template_unavailable}
     end
   end
 

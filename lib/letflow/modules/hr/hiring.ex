@@ -27,6 +27,7 @@ defmodule Letflow.Modules.Hr.Hiring do
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.ContractRules
   alias Letflow.Modules.Hr.DocumentSigner
+  alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.ReadApi
@@ -328,6 +329,8 @@ defmodule Letflow.Modules.Hr.Hiring do
       |> Map.put("source", "hiring")
       |> put_liability(prefix)
       |> Map.merge(signer_values(prefix, contract))
+      # The paid annual leave is fixed at approval, as the signer is (T-5358).
+      |> Map.put("annual_leave_days", LeaveMovements.annual_days(prefix))
 
     entry = %{
       entity_type: @contract_register,

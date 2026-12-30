@@ -1,9 +1,17 @@
 defmodule Letflow.Documents.FormTemplate.Starter do
   @moduledoc false
-  alias Letflow.Documents.{FormPrint, FormTemplate}
+  alias Letflow.Documents.{FormPrint, FormTemplate, ShippedTemplate}
   alias FormTemplate.Keys
 
+  # The starter of a shipped Word template IS the shipped file (T-5358).
   def build(form, opts) do
+    case ShippedTemplate.bytes(form) do
+      {:ok, bytes} -> {:ok, bytes}
+      :error -> build_from_layout(form, opts)
+    end
+  end
+
+  defp build_from_layout(form, opts) do
     with {:ok, keys} <- Keys.for_form(form), {:ok, layout} <- FormPrint.layout(form) do
       model = Enum.zip_with(layout["blocks"], keys.blocks, &block(&1, &2, keys))
 
