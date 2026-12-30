@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { stockMessages } from '../stockMessages'
 import { BASE, LIST, READ_ONLY, accessOf, fakeCounts, order, renderCounts, writes } from './countsTestKit'
+import { choose } from './countsPickerDriver'
 import { queryBodies } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
@@ -70,12 +71,12 @@ describe('O3 create', () => {
     renderCounts(LIST)
     await userEvent.click(await screen.findByTestId('count-new'))
     const form = await screen.findByTestId('count-order-form')
-    await waitFor(() => expect(within(form).getByRole('option', { name: 'Main store' })).toBeInTheDocument())
-    await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
+    // REQ-968: the department and the chair are the shared picker: the row of the list is clicked.
+    await choose('org-unit', 'u1')
     await userEvent.selectOptions(within(form).getByLabelText('Kind'), 'selective')
     setDateTime(form, 'Planned start', '2026-11-10', '09:00')
     setDateTime(form, 'Planned end', '2026-11-11', '18:30')
-    await userEvent.selectOptions(within(form).getByLabelText('Chair of the commission'), 'e1')
+    await choose('chair', 'e1')
     await userEvent.click(await within(screen.getByTestId('members')).findByLabelText('Marat K.'))
     await userEvent.click(await within(screen.getByTestId('locations')).findByLabelText('Shelf A'))
     await userEvent.click(screen.getByTestId('count-save'))
@@ -181,14 +182,14 @@ async function openForm() {
   renderCounts(LIST)
   await userEvent.click(await screen.findByTestId('count-new'))
   const form = await screen.findByTestId('count-order-form')
-  await waitFor(() => expect(within(form).getByRole('option', { name: 'Main store' })).toBeInTheDocument())
+  await screen.findByTestId('count-field-org-unit-input')
   return form
 }
 async function fill(form: HTMLElement, skip: string[] = [], start = { date: '2026-11-10', time: '09:00' }) {
-  if (!skip.includes('org_unit_id')) await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
+  if (!skip.includes('org_unit_id')) await choose('org-unit', 'u1')
   if (!skip.includes('planned_start')) setDateTime(form, 'Planned start', start.date, start.time)
   if (!skip.includes('planned_end')) setDateTime(form, 'Planned end', '2026-11-11', '18:30')
-  if (!skip.includes('chair_employee_id')) await userEvent.selectOptions(within(form).getByLabelText('Chair of the commission'), 'e1')
+  if (!skip.includes('chair_employee_id')) await choose('chair', 'e1')
   await userEvent.click(await within(screen.getByTestId('members')).findByLabelText('Marat K.'))
   if (!skip.includes('location_ids')) await userEvent.click(await within(screen.getByTestId('locations')).findByLabelText('Shelf A'))
 }
@@ -251,8 +252,7 @@ describe('O11 locales', () => {
     renderCounts(LIST)
     await userEvent.click(await screen.findByTestId('count-new'))
     const form = await screen.findByTestId('count-order-form')
-    await waitFor(() => expect(form.querySelectorAll('select')[0]!.querySelectorAll('option').length).toBeGreaterThan(1))
-    await userEvent.selectOptions(form.querySelectorAll('select')[2]!, 'e1')
+    await choose('chair', 'e1')
     // the shared date-time field is typed in the format of the UI language (DD-MM-YYYY in ru and kk)
     setDateTime(form, stockMessages[loc]['counts.form.plannedEnd'], '11-11-2026', '18:30')
     await userEvent.click(await within(screen.getByTestId('locations')).findByLabelText('Shelf A'))
@@ -286,10 +286,10 @@ describe('AC1 the planned times in the shared date-time field (GUI audit F23, ru
     useUiLocaleStore.getState().setLocaleTransient('ru')
     const m = stockMessages.ru
     const form = await openForm()
-    await userEvent.selectOptions(within(form).getByLabelText(m['counts.form.orgUnit']), 'u1')
+    await choose('org-unit', 'u1')
     setDateTime(form, m['counts.form.plannedStart'], '10-11-2026', '09:00')
     setDateTime(form, m['counts.form.plannedEnd'], '11-11-2026', '18:30')
-    await userEvent.selectOptions(within(form).getByLabelText(m['counts.form.chair']), 'e1')
+    await choose('chair', 'e1')
     await userEvent.click(await within(screen.getByTestId('members')).findByLabelText('Marat K.'))
     await userEvent.click(await within(screen.getByTestId('locations')).findByLabelText('Shelf A'))
     await userEvent.click(screen.getByTestId('count-save'))
@@ -307,7 +307,7 @@ describe('O12 error clears when fixed', () => {
     await fill(form, ['org_unit_id'])
     await userEvent.click(screen.getByTestId('count-save'))
     await within(form).findByText('This field is required: choose a department.')
-    await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
+    await choose('org-unit', 'u1')
     expect(within(form).queryByText('This field is required: choose a department.')).toBeNull()
     await userEvent.click(screen.getByTestId('count-save'))
     await waitFor(() => expect(writes(clientMock)).toHaveLength(1))

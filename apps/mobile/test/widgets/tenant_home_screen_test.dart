@@ -87,8 +87,8 @@ void main() {
       // First frame: cached entries already visible, no spinner.
       expect(find.text('Onboarding'), findsOneWidget);
       expect(find.text('Expense Approval'), findsOneWidget);
-      expect(find.textContaining('process · v3'), findsOneWidget);
-      expect(find.textContaining('process · v1'), findsOneWidget);
+      expect(find.textContaining('Process · v3'), findsOneWidget);
+      expect(find.textContaining('Process · v1'), findsOneWidget);
       _expectNoLoadingIndicatorAnywhere();
 
       // The post-first-frame background sync fires and throws
