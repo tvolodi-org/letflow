@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:letflow/design_system/design_system.dart';
 import 'package:letflow/features/stock/documents/documents_providers.dart';
 import 'package:letflow/features/stock/stock.dart';
 import 'package:letflow/features/stock/voice/voice_source.dart';
@@ -16,6 +17,7 @@ import 'package:letflow/i18n/ui_locale.dart';
 
 import '../../support/fake_write_gateway.dart';
 import '../../support/load_test_catalogue.dart';
+import '../../support/theme_shots.dart';
 import 'fakes_voice.dart';
 
 const _docs = '/api/v1/modules/stock/documents';
@@ -38,22 +40,7 @@ Future<void> _shot(WidgetTester t, String name) async {
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(
-        File(
-          '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-        ).readAsBytes().then((b) => ByteData.sublistView(b)),
-      );
-    await icons.load();
-    for (final w in ['Regular', 'Medium', 'Bold']) {
-      final l = FontLoader('Roboto')
-        ..addFont(
-          File(
-            'assets/fonts/Roboto-$w.ttf',
-          ).readAsBytes().then((b) => ByteData.sublistView(b)),
-        );
-      await l.load();
-    }
+    await loadLetflowFonts();
   });
 
   for (final (lang, brightness) in [
@@ -88,7 +75,8 @@ void main() {
           child: RepaintBoundary(
             key: _key,
             child: MaterialApp.router(
-              theme: ThemeData(fontFamily: 'Roboto', brightness: brightness),
+              debugShowCheckedModeBanner: false,
+              theme: letflowTheme(brightness),
               routerConfig: router,
             ),
           ),

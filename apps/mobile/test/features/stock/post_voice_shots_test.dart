@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/design_system/design_system.dart';
 import 'package:letflow/api/api_client.dart';
 import 'package:letflow/features/stock/voice/post_voice_controller.dart';
 import 'package:letflow/features/stock/voice/post_voice_page.dart';
@@ -14,6 +15,7 @@ import 'package:letflow/features/stock/voice/voice_api.dart';
 import 'package:letflow/i18n/ui_locale.dart';
 
 import '../../support/load_test_catalogue.dart';
+import '../../support/theme_shots.dart';
 import 'fakes_voice.dart';
 
 final _key = GlobalKey();
@@ -33,15 +35,7 @@ const _states = <String, (PostVoiceState, String)>{
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
-    for (final w in ['Regular', 'Medium', 'Bold']) {
-      final l = FontLoader('Roboto')
-        ..addFont(
-          File(
-            'assets/fonts/Roboto-$w.ttf',
-          ).readAsBytes().then((b) => ByteData.sublistView(b)),
-        );
-      await l.load();
-    }
+    await loadLetflowFonts();
   });
 
   for (final lang in ['ru', 'en']) {
@@ -74,10 +68,8 @@ void main() {
             RepaintBoundary(
               key: _key,
               child: MaterialApp(
-                theme: ThemeData(
-                  fontFamily: 'Roboto',
-                  brightness: dark ? Brightness.dark : Brightness.light,
-                ),
+                debugShowCheckedModeBanner: false,
+                theme: letflowTheme(dark ? Brightness.dark : Brightness.light),
                 home: PostVoicePage(controller: c),
               ),
             ),

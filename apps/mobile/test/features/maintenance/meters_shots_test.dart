@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/design_system/design_system.dart';
 import 'package:letflow/api/api_error.dart';
 import 'package:letflow/features/maintenance/meters_api.dart';
 import 'package:letflow/features/maintenance/meters_controller.dart';
@@ -24,6 +25,7 @@ import 'package:letflow/renderers/renderer_state.dart';
 
 import '../../support/fake_write_gateway.dart';
 import '../../support/load_test_catalogue.dart';
+import '../../support/theme_shots.dart';
 
 const _cardPath = '/api/v1/modules/maintenance/cards/card-1/meters';
 const _readingsPath = '/api/v1/modules/maintenance/meters/meter-1/readings';
@@ -168,22 +170,7 @@ class _MetersPreviewState extends State<_MetersPreview> {
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(
-        File(
-          '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-        ).readAsBytes().then((b) => ByteData.sublistView(b)),
-      );
-    await icons.load();
-    for (final w in ['Regular', 'Medium', 'Bold']) {
-      final l = FontLoader('Roboto')
-        ..addFont(
-          File(
-            'assets/fonts/Roboto-$w.ttf',
-          ).readAsBytes().then((b) => ByteData.sublistView(b)),
-        );
-      await l.load();
-    }
+    await loadLetflowFonts();
   });
 
   for (final lang in ['en', 'ru', 'kk']) {
@@ -201,7 +188,8 @@ void main() {
             key: _key,
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
-              theme: ThemeData(fontFamily: 'Roboto', brightness: brightness),
+              debugShowCheckedModeBanner: false,
+              theme: letflowTheme(brightness),
               home: _MetersPreview(
                 key: const ValueKey('view'),
                 gateway: _gateway(),
@@ -226,7 +214,8 @@ void main() {
             key: _key,
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
-              theme: ThemeData(fontFamily: 'Roboto', brightness: brightness),
+              debugShowCheckedModeBanner: false,
+              theme: letflowTheme(brightness),
               home: _MetersPreview(
                 key: const ValueKey('refusal'),
                 gateway: _gateway(),

@@ -1,12 +1,7 @@
 // T-5429: 390 and 1440 px pictures of the app in its theme (sign-in, home, count list,
 // count sheet, a document form, a process instance, a task, an error), en/ru/kk, light/dark. Writes PNGs
 // to $TEAM_TASKDIR/shots (system temp when unset).
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
@@ -18,7 +13,6 @@ import 'package:letflow/bootstrap/navigation_bootstrap.dart';
 import 'package:letflow/definitions/definitions.dart';
 import 'package:letflow/definitions/pinned_form_cache.dart';
 import 'package:letflow/definitions/tenant_home_screen.dart';
-import 'package:letflow/design_system/design_system.dart';
 import 'package:letflow/features/codes/codes.dart';
 import 'package:letflow/features/stock/count_detail_screen.dart';
 import 'package:letflow/features/stock/count_list_screen.dart';
@@ -39,78 +33,27 @@ import '../support/fake_put_capable_http_gateway.dart';
 import '../support/fake_secure_storage_platform.dart';
 import '../support/fake_write_gateway.dart';
 import '../support/load_test_catalogue.dart';
+import '../support/theme_shots.dart';
 
-final _key = GlobalKey();
-
+/// The picture of the screen, in the app's own theme (T-5456: the shared
+/// wrapper of every picture test of the app).
 Future<void> _shot(
   WidgetTester t,
   String page,
   String lang,
   String theme,
 ) async {
-  await t.pump(const Duration(milliseconds: 400));
-  expect(t.takeException(), isNull);
-  final dir = Directory(
-    '${Platform.environment['TEAM_TASKDIR'] ?? Directory.systemTemp.path}/shots',
-  )..createSync(recursive: true);
   final locale = lang == 'en' ? '' : '-$lang';
-  await t.runAsync(() async {
-    final b = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final img = await b.toImage(pixelRatio: 1);
-    final data = await img.toByteData(format: ui.ImageByteFormat.png);
-    File(
-      '${dir.path}/app-$page$locale-$theme-${t.view.physicalSize.width.round()}.png',
-    ).writeAsBytesSync(data!.buffer.asUint8List());
-  });
-}
-
-Future<void> _loadFont(String family, List<String> paths) async {
-  final loader = FontLoader(family);
-  for (final path in paths) {
-    loader.addFont(
-      File(path).readAsBytes().then((b) => ByteData.sublistView(b)),
-    );
-  }
-  await loader.load();
-}
-
-/// The screen in the app's own theme, as [LetflowApp] builds it.
-Widget _app(Brightness brightness, {Widget? home, GoRouter? router}) {
-  final theme = letflowTheme(brightness);
-  return RepaintBoundary(
-    key: _key,
-    child: router == null
-        ? MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: theme,
-            home: home,
-          )
-        : MaterialApp.router(
-            debugShowCheckedModeBanner: false,
-            theme: theme,
-            routerConfig: router,
-          ),
+  await takeShot(
+    t,
+    'app-$page$locale-$theme-${t.view.physicalSize.width.round()}.png',
   );
 }
 
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
-    await _loadFont('MaterialIcons', [
-      '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-    ]);
-    await _loadFont('Onest', [
-      for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold'])
-        'assets/fonts/Onest-$w.ttf',
-    ]);
-    await _loadFont('Geologica', [
-      'assets/fonts/Geologica-Medium.ttf',
-      'assets/fonts/Geologica-SemiBold.ttf',
-    ]);
-    await _loadFont('Roboto', [
-      for (final w in ['Regular', 'Medium', 'Bold'])
-        'assets/fonts/Roboto-$w.ttf',
-    ]);
+    await loadLetflowFonts();
   });
 
   setUp(() {
@@ -151,7 +94,7 @@ void main() {
             overrides: [
               bootstrapControllerProvider.overrideWith((ref) => controller),
             ],
-            child: _app(brightness, home: const TenantSlugEntryScreen()),
+            child: shotApp(brightness, home: const TenantSlugEntryScreen()),
           ),
         );
         await t.pumpAndSettle();
@@ -197,7 +140,7 @@ void main() {
                 InstalledModule(moduleId: 'maintenance', version: '1.0.0'),
               ]),
             ],
-            child: _app(brightness, router: router),
+            child: shotApp(brightness, router: router),
           ),
         );
         await t.pumpAndSettle();
@@ -233,7 +176,7 @@ void main() {
                 counts.stockGatewayProvider.overrideWithValue(gateway),
                 voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
               ],
-              child: _app(brightness, home: screen),
+              child: shotApp(brightness, home: screen),
             ),
           );
           await t.pumpAndSettle();
@@ -256,7 +199,7 @@ void main() {
               stockGatewayProvider.overrideWithValue(gateway),
               voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
             ],
-            child: _app(brightness, router: router),
+            child: shotApp(brightness, router: router),
           ),
         );
         await t.pumpAndSettle();
@@ -271,12 +214,24 @@ void main() {
           ..getResponses[path] = ScriptedResponse(
             data: {
               'instance_id': 'i1',
+              'definition_id': 'd1',
               'status': 'ACTIVE',
               'started_at': '2026-01-01T00:00:00Z',
             },
           )
           ..getResponses['$path/timeline'] = ScriptedResponse(
             data: {'items': <Object>[], 'next_cursor': null},
+          )
+          ..getResponses['/api/v1/definitions/d1'] = ScriptedResponse(
+            data: {
+              'id': 'd1',
+              'name': 'Onboarding',
+              'graph': {
+                'nodes': [
+                  {'id': 'review', 'label': 'Review order'},
+                ],
+              },
+            },
           );
         await t.pumpWidget(
           ProviderScope(
@@ -286,11 +241,9 @@ void main() {
                     InstanceDetailController(client: gateway, instanceId: id),
               ),
             ],
-            child: _app(
+            child: shotApp(
               brightness,
-              home: const Scaffold(
-                body: SafeArea(child: ProcessInstanceScreen(instanceId: 'i1')),
-              ),
+              home: const ProcessInstanceScreen(instanceId: 'i1'),
             ),
           ),
         );
@@ -318,7 +271,7 @@ void main() {
                 (ref, id) => TaskDetailController(client: gateway, taskId: id),
               ),
             ],
-            child: _app(
+            child: shotApp(
               brightness,
               home: const Scaffold(
                 body: SafeArea(child: TaskDetailScreen(taskId: 't1')),
@@ -332,7 +285,7 @@ void main() {
 
       shots('error', (t) async {
         await t.pumpWidget(
-          _app(
+          shotApp(
             brightness,
             home: buildErrorScreen(
               BootstrapFailureReason.networkUnavailable,
@@ -374,7 +327,7 @@ void main() {
           counts.stockGatewayProvider.overrideWithValue(gateway),
           voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
         ],
-        child: _app(Brightness.light, home: const CountListScreen()),
+        child: shotApp(Brightness.light, home: const CountListScreen()),
       ),
     );
     await t.pumpAndSettle();

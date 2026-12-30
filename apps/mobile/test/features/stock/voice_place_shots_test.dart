@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/design_system/design_system.dart';
 import 'package:letflow/auth/auth.dart';
 import 'package:letflow/auth/kv_store.dart';
 import 'package:letflow/auth/web_pointer_kv.dart';
@@ -20,6 +21,7 @@ import 'package:letflow/i18n/ui_locale.dart';
 import '../../support/fake_write_gateway.dart';
 import '../../support/keep_signed_in_harness.dart' show MapStorage;
 import '../../support/load_test_catalogue.dart';
+import '../../support/theme_shots.dart';
 import 'fakes_voice.dart';
 
 const _base = '/api/v1/modules/stock/voice';
@@ -28,15 +30,7 @@ final _key = GlobalKey();
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
-    for (final w in ['Regular', 'Medium', 'Bold']) {
-      final l = FontLoader('Roboto')
-        ..addFont(
-          File(
-            'assets/fonts/Roboto-$w.ttf',
-          ).readAsBytes().then((b) => ByteData.sublistView(b)),
-        );
-      await l.load();
-    }
+    await loadLetflowFonts();
   });
 
   for (final lang in ['ru', 'en']) {
@@ -87,7 +81,8 @@ void main() {
           child: RepaintBoundary(
             key: _key,
             child: MaterialApp(
-              theme: ThemeData(fontFamily: 'Roboto'),
+                debugShowCheckedModeBanner: false,
+              theme: letflowTheme(Brightness.light),
               home: Scaffold(
                 body: SingleChildScrollView(
                   child: VoicePanel(
