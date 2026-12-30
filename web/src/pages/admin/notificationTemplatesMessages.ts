@@ -21,6 +21,14 @@ export type NotificationTemplatesStrings = {
   removed: string
   empty: string
   saveFailed: string
+  /** F13: the language of the person opens the page; a language without the company's own text says so. */
+  noText: string
+  languagesWithText: string
+  /** A change of the language with text that is not saved asks first. */
+  unsavedTitle: string
+  unsavedText: string
+  changeLanguage: string
+  keepEditing: string
 }
 
 export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplatesStrings> = {
@@ -45,6 +53,12 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     removed: 'Removed. The platform default is used again.',
     empty: 'No templates are registered.',
     saveFailed: 'The text was refused. Check the subject, the text and the placeholders.',
+    noText: 'There is no text of the company in this language for this template. The platform text is sent.',
+    languagesWithText: 'The company has its own text in:',
+    unsavedTitle: 'The text is not saved',
+    unsavedText: 'Changing the language loses the text you have not saved.',
+    changeLanguage: 'Change the language',
+    keepEditing: 'Keep editing',
   },
   ru: {
     title: 'Шаблоны уведомлений',
@@ -67,6 +81,12 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     removed: 'Удалено. Снова используется текст платформы.',
     empty: 'Шаблоны не зарегистрированы.',
     saveFailed: 'Текст отклонён. Проверьте тему, текст и поля подстановки.',
+    noText: 'В этом языке нет текста компании для этого шаблона. Отправляется текст платформы.',
+    languagesWithText: 'Свой текст компании есть на языках:',
+    unsavedTitle: 'Текст не сохранён',
+    unsavedText: 'Смена языка потеряет несохранённый текст.',
+    changeLanguage: 'Сменить язык',
+    keepEditing: 'Продолжить редактирование',
   },
   kk: {
     title: 'Хабарландыру үлгілері',
@@ -89,5 +109,11 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     removed: 'Жойылды. Платформа мәтіні қайта қолданылады.',
     empty: 'Үлгілер тіркелмеген.',
     saveFailed: 'Мәтін қабылданбады. Тақырыпты, мәтінді және өрістерді тексеріңіз.',
+    noText: 'Бұл тілде осы үлгі үшін компанияның өз мәтіні жоқ. Платформа мәтіні жіберіледі.',
+    languagesWithText: 'Компанияның өз мәтіні мына тілдерде бар:',
+    unsavedTitle: 'Мәтін сақталмаған',
+    unsavedText: 'Тілді ауыстырсаңыз, сақталмаған мәтін жоғалады.',
+    changeLanguage: 'Тілді ауыстыру',
+    keepEditing: 'Әзгертуді жалғастыру',
   },
 }

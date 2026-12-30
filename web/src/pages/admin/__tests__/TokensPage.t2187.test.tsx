@@ -134,7 +134,8 @@ describe('T-2187 TokensPage language', () => {
     renderPage()
     await waitFor(() => expect(screen.getAllByTestId('datatable-row')).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: m.revoke }))
-    expect(screen.getByRole('dialog', { name: m.revokeDialog })).toBeInTheDocument()
+    // T-5433: the question is the shared dialog; its name is the title of the question.
+    expect(screen.getByRole('dialog', { name: m.revokeTitle })).toBeInTheDocument()
     expect(screen.getByText(m.revokeTitle)).toBeInTheDocument()
     expect(screen.getByText(m.revokeText)).toBeInTheDocument()
   })
