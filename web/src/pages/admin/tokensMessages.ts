@@ -15,14 +15,13 @@ export interface TokensMessages {
   targetUser: string
   selectUser: string
   roleSet: string
-  rolesPlaceholder: string
   expiryDate: string
   generatedOnce: string
   issueSubmit: string
   cancel: string
   selectUserError: string
   rolesRequiredError: string
-  colName: string
+  colUser: string
   colRoles: string
   colExpires: string
   colCreated: string
@@ -41,6 +40,8 @@ export interface TokensMessages {
   revokeDialog: string
   revokeTitle: string
   revokeText: string
+  /** The question before the revoke names the token: whose it is and which roles it has (T-5433). */
+  revokeTarget: string
   revokeConfirm: string
   empty: string
 }
@@ -58,14 +59,13 @@ export const tokensMessages: Record<UiLocale, TokensMessages> = {
     targetUser: 'Target user',
     selectUser: 'Select a user',
     roleSet: 'Role set',
-    rolesPlaceholder: 'Comma-separated roles',
     expiryDate: 'Expiry date',
     generatedOnce: 'The generated value is shown once and can be copied from the confirmation dialog.',
     issueSubmit: 'Issue token',
     cancel: 'Cancel',
     selectUserError: 'Select a target user',
     rolesRequiredError: 'Enter at least one role',
-    colName: 'Name',
+    colUser: 'User',
     colRoles: 'Roles',
     colExpires: 'Expires',
     colCreated: 'Created',
@@ -84,6 +84,7 @@ export const tokensMessages: Record<UiLocale, TokensMessages> = {
     revokeDialog: 'Revoke token',
     revokeTitle: 'Revoke token?',
     revokeText: 'Revoking this API token immediately removes access for the associated user and roles.',
+    revokeTarget: 'The token of {user}. Roles: {roles}.',
     revokeConfirm: 'Revoke token',
     empty: 'No API tokens found.',
   },
@@ -96,17 +97,16 @@ export const tokensMessages: Record<UiLocale, TokensMessages> = {
     copyToken: 'Скопировать токен',
     copied: 'Скопировано',
     close: 'Закрыть',
-    targetUser: 'Пользователь',
+    targetUser: 'Кому выдаётся токен',
     selectUser: 'Выберите пользователя',
     roleSet: 'Набор ролей',
-    rolesPlaceholder: 'Роли через запятую',
     expiryDate: 'Срок действия',
     generatedOnce: 'Сгенерированное значение показывается один раз; его можно скопировать из окна подтверждения.',
     issueSubmit: 'Выпустить токен',
     cancel: 'Отмена',
-    selectUserError: 'Выберите пользователя',
+    selectUserError: 'Укажите пользователя',
     rolesRequiredError: 'Укажите хотя бы одну роль',
-    colName: 'Имя',
+    colUser: 'Пользователь',
     colRoles: 'Роли',
     colExpires: 'Истекает',
     colCreated: 'Создан',
@@ -125,6 +125,7 @@ export const tokensMessages: Record<UiLocale, TokensMessages> = {
     revokeDialog: 'Отзыв токена',
     revokeTitle: 'Отозвать токен?',
     revokeText: 'Отзыв этого API-токена сразу лишает доступа связанного пользователя и его роли.',
+    revokeTarget: 'Токен пользователя {user}. Роли: {roles}.',
     revokeConfirm: 'Отозвать токен',
     empty: 'API-токены не найдены.',
   },
@@ -137,17 +138,16 @@ export const tokensMessages: Record<UiLocale, TokensMessages> = {
     copyToken: 'Токенді көшіру',
     copied: 'Көшірілді',
     close: 'Жабу',
-    targetUser: 'Пайдаланушы',
+    targetUser: 'Токен кімге беріледі',
     selectUser: 'Пайдаланушыны таңдаңыз',
     roleSet: 'Рөлдер жиыны',
-    rolesPlaceholder: 'Рөлдер үтір арқылы',
     expiryDate: 'Жарамдылық мерзімі',
     generatedOnce: 'Жасалған мән бір рет көрсетіледі; оны растау терезесінен көшіруге болады.',
     issueSubmit: 'Токен шығару',
     cancel: 'Бас тарту',
-    selectUserError: 'Пайдаланушыны таңдаңыз',
+    selectUserError: 'Пайдаланушыны көрсетіңіз',
     rolesRequiredError: 'Кемінде бір рөлді көрсетіңіз',
-    colName: 'Аты',
+    colUser: 'Пайдаланушы',
     colRoles: 'Рөлдер',
     colExpires: 'Аяқталады',
     colCreated: 'Жасалған',
@@ -166,6 +166,7 @@ export const tokensMessages: Record<UiLocale, TokensMessages> = {
     revokeDialog: 'Токенді кері қайтару',
     revokeTitle: 'Токенді кері қайтару керек пе?',
     revokeText: 'Бұл API-токенді кері қайтару байланысты пайдаланушы мен рөлдердің қолжетімділігін бірден жояды.',
+    revokeTarget: '{user} пайдаланушысының токені. Рөлдер: {roles}.',
     revokeConfirm: 'Токенді кері қайтару',
     empty: 'API-токендер табылмады.',
   },
