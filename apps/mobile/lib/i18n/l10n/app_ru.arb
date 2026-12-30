@@ -490,9 +490,9 @@
   "stock.count.status.posted": "Проведена",
   "stock.count.status.cancelled": "Отменена",
   "stock.count.status.unknown": "Неизвестный статус",
-  "process.instance.status.active": "Выполняется",
-  "process.instance.status.completed": "Завершён",
-  "process.instance.status.cancelled": "Отменён",
+  "process.instance.status.active": "Активно",
+  "process.instance.status.completed": "Завершено",
+  "process.instance.status.cancelled": "Отменено",
   "process.instance.status.error": "Ошибка",
   "definitions.type.process": "Процесс",
   "definitions.type.other": "Определение"

@@ -41,6 +41,6 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(t.widget<Text>(find.byKey(instanceStatusKey)).data, 'Выполняется');
+    expect(t.widget<Text>(find.byKey(instanceStatusKey)).data, 'Активно');
   });
 }

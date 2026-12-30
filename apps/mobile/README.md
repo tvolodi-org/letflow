@@ -391,6 +391,10 @@ Text is Onest and screen titles are Geologica. The TTF files in `assets/fonts/` 
 subsets of `web/src/fonts/` by `tool/build_fonts.py`; the OFL licence texts lie beside them. Nothing is
 downloaded at run time.
 
+A status the app shows (a process instance, a task) takes its Russian and Kazakh word from the
+platform's own glossary, `web/src/i18n/glossary.ts`, so the app and the web never read one status two
+ways (`test/i18n/glossary_status_words_test.dart` fails when the two drift).
+
 ## Static guards
 
 `test/guards/` holds three ordinary Dart tests that fail `flutter test` (and
