@@ -678,7 +678,7 @@ The storekeeper speaks (or types) a phrase; the system turns it into a server-ch
 **Steps.**
 
 1. **STOREKEEPER**: screen `admin/stock/documents/new -> DocumentNewPage`, call `POST /api/v1/modules/stock/voice/draft`, `POST /api/v1/modules/stock/voice/transcribe`, `POST /api/v1/modules/stock/voice/draft-text`, `POST /api/v1/modules/stock/voice/documents/:id/post-intent`, `POST /api/v1/modules/stock/voice/documents/:id/post-confirm`, `POST /api/v1/modules/stock/voice/documents/:id/post-direct`, function `Letflow.Modules.Stock.VoicePostGuard.check`, `Letflow.Modules.Stock.VoicePostGuard.four_eyes_on?`
-   Result: a draft (kind, items, location, quantity, transcript); read only. The typed post-direct route issues and posts a draft document, or refuses with the reason
+   Result: a draft (kind, items, location, quantity, transcript); read only. A quantity that is not a number is dropped with the reason invalid_quantity, and the model prompt names the language of the request when the request carries one. The typed post-direct route issues and posts a draft document, or refuses with the reason
 2. **SHARED_ACCESS**: call `POST /qoimeks/:tenant_slug/voice`
    Result: the same draft on the old address (only the /api form is served)
 

@@ -4,7 +4,7 @@ defmodule Letflow.Modules.Stock.VoiceRegressionTest do
   @moduledoc """
   T-1348 / D2d (`docs/assets/voice-port-design.md` section 8): the typed layer of the voice regression
   tests. The 20 phrases of `test/fixtures/voice/phrases.yaml` (10 ru, 10 kk) go through the real
-  `VoiceService.draft_text/2`: real `VoicePrompt.build/2` on a committed fixture tenant, real
+  `VoiceService.draft_text/2`: real `VoicePrompt.build/3` on a committed fixture tenant, real
   `VoiceDraft.parse_answer/1` and `check/3`. Only the model client is a double that answers the stored
   `model_answer` of the phrase. Tests R-1..R-9; L-1 (`:voice_live`, real model, opt-in) is excluded by
   default. Runbook: `docs/runbooks/stock-voice-regression.md`.
