@@ -46,13 +46,32 @@ const ENTRIES = [
   { entry_no: 1, line_no: 1, method: 'typed', quantity_before: null, quantity_after: '38', entered_by: 'aigerim', entered_at: '2026-11-03T05:02:00Z' },
 ]
 
-export const routes: FixtureRoute[] = [
+/** REQ-968: the masters of the picker screens carry a code and a name each (the shared picker
+ *  shows the two apart), and a place stands under another place (a tree: it shows its parents). */
+const PICKER_MASTERS: Record<string, EntityRecord[]> = {
+  org_unit: [rec('u1', 'org_unit', { code: 'WH-01', name: 'Central warehouse' })],
+  org_employee: [
+    rec('e1', 'org_employee', { code: 'E-01', full_name: 'Aigerim Sarsenova' }),
+    rec('e2', 'org_employee', { code: 'E-02', full_name: 'Marat Kenzhebekov' }),
+    rec('e3', 'org_employee', { code: 'E-03', full_name: 'Dana Serikova' }),
+  ],
+  location_node: [
+    rec('l1', 'location_node', { code: 'LOC-1', name: 'Hall A, shelf 1' }),
+    rec('l2', 'location_node', { code: 'LOC-2', name: 'Receiving dock', parent_id: 'l1' }),
+  ],
+  catalog_item: [rec('i1', 'catalog_item', { code: 'IT-9', name: 'Safety helmet' })],
+  catalog_uom: [rec('m1', 'catalog_uom', { code: 'UOM1', name: 'pcs' })],
+  catalog_lot: [rec('t1', 'catalog_lot', { code: 'LOT-2026-001', item_id: 'i1' })],
+}
+
+/** The routes of the count screens; the masters of the entity query are the ones of the screen. */
+const routesOf = (masters: Record<string, EntityRecord[]>): FixtureRoute[] => [
   {
     match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
     reply: (state, _p, body) => {
       const b = (body ?? {}) as { entity_type?: string; filters?: { field: string; value?: unknown }[] }
       const ids = b.filters?.find((f) => f.field === 'record_id')?.value
-      let items = state === 'empty' ? [] : (MASTERS[b.entity_type ?? ''] ?? [])
+      let items = state === 'empty' ? [] : (masters[b.entity_type ?? ''] ?? [])
       if (Array.isArray(ids)) items = items.filter((r) => ids.includes(r.record_id))
       return { status: 200, body: { items, next_cursor: null } }
     },
@@ -74,6 +93,10 @@ export const routes: FixtureRoute[] = [
     reply: (state) => ({ status: 200, body: { rows: state === 'empty' ? [] : ENTRIES, next_cursor: null } }),
   },
 ]
+
+export const routes: FixtureRoute[] = routesOf(MASTERS)
+/** The routes of the screens that show a picker of the shared search-and-choose field (REQ-968). */
+export const pickerRoutes: FixtureRoute[] = routesOf(PICKER_MASTERS)
 
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
@@ -109,10 +132,95 @@ function FormAfterFailedSave({ order }: { order?: CountOrder }) {
 }
 const PARTIAL = { ...ORDERS[0], chair_employee_id: '', location_ids: [], planned_end: '2026-11-09T12:00:00Z' } as unknown as CountOrder
 
+/** REQ-968: opens a picker of the count screens the way a person does, by its focus; a `term` is
+ *  typed into it, so the capture shows the list of the records or the state of "nothing found". */
+function OpenPicker({ name, term }: { name: string; term?: string }) {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    const tick = () => {
+      const input = document.querySelector<HTMLInputElement>(`[data-testid="count-field-${name}-input"]`)
+      if (input && !input.disabled) {
+        input.focus()
+        input.click()
+        if (term !== undefined) {
+          Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, term)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+        return
+      }
+      if (tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [name, term])
+  return null
+}
+
+/** REQ-968: opens the form of a new count order (the button of the page header). */
+function OpenNew() {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    const tick = () => {
+      const button = document.querySelector<HTMLButtonElement>('[data-testid="count-new"]')
+      if (button) {
+        button.click()
+        return
+      }
+      if (tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return null
+}
+
+/** REQ-968: opens the surplus form of the count sheet (the button of the section). */
+function OpenSurplus() {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    const tick = () => {
+      const button = document.querySelector<HTMLButtonElement>('[data-testid="surplus-show"]')
+      if (button) {
+        button.click()
+        return
+      }
+      if (tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return null
+}
+
 export const stockCountScreens: HarnessScreen[] = [
   { name: 'stock-counts', initialPath: '/admin/stock/counts/c1', routePattern: '/admin/stock/counts/:id', routes, render: () => withAuth(<CountsPage />) },
   { name: 'stock-count-notfound', initialPath: '/admin/stock/counts/c9', routePattern: '/admin/stock/counts/:id', routes: [{ match: (path, method) => /\/counts\/c9$/.test(path) && method === 'GET', reply: () => ({ status: 404, body: { type: 'about:blank', title: 'x', status: 404 } }) }, ...routes], render: () => withAuth(<CountsPage />) },
   { name: 'stock-count-sheet', initialPath: '/admin/stock/counts/c2', routePattern: '/admin/stock/counts/:id', routes, render: () => withAuth(<CountsPage />) },
   { name: 'stock-count-form-errors', routes, render: () => withAuth(<FormAfterFailedSave />) },
   { name: 'stock-count-form-partial', routes, render: () => withAuth(<FormAfterFailedSave order={PARTIAL} />) },
+  // REQ-968: the pickers of the count screens with their list open (the shared search-and-choose field).
+  {
+    name: 'stock-count-order-form-picker',
+    initialPath: '/admin/stock/counts',
+    routePattern: '/admin/stock/counts',
+    routes: pickerRoutes,
+    render: () => withAuth(<><CountsPage /><OpenNew /><OpenPicker name="org-unit" /></>),
+  },
+  {
+    name: 'stock-count-sheet-picker',
+    initialPath: '/admin/stock/counts/c2',
+    routePattern: '/admin/stock/counts/:id',
+    routes: pickerRoutes,
+    render: () => withAuth(<><CountsPage /><OpenSurplus /><OpenPicker name="place" /></>),
+  },
+  {
+    name: 'stock-count-scan-field-picker',
+    initialPath: '/admin/stock/counts/c2',
+    routePattern: '/admin/stock/counts/:id',
+    routes: pickerRoutes,
+    render: () => withAuth(<><CountsPage /><OpenPicker name="current-place" /></>),
+  },
 ]
