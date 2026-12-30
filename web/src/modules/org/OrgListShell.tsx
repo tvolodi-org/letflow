@@ -1,7 +1,7 @@
 /** OrgListShell — GH 3609 / REQ-669. The list query hook and the small form pieces shared by the org screens
  *  (the page frame is OrgScreen). The query hooks here only return results: OrgScreen shows their loading skeleton and
  *  load error itself, in place of a QueryStateBoundary. */
-import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { Link } from 'react-router-dom'
 import type { RefObject } from 'react'
@@ -10,7 +10,8 @@ import { useAuth } from '@/auth/AuthContext'
 import { Banner } from '@/components/ui/Banner'
 import { Field } from '@/components/ui/Field'
 import { ModuleNotInstalledBanner } from '@/components/ui/ModuleNotInstalledBanner'
-import { Select, type PickerEmptyState } from '@/components/ui/Select'
+import { RefPicker, type RefPickerDisplay, type RefPickerLoader, type RefPickerOption } from '@/components/ui/RefPicker'
+import type { PickerEmptyState } from '@/components/ui/Select'
 import { fieldErrorText, useFormRequired, type FormRequired, type RequiredField } from '@/components/ui/formRequired'
 import type { EntityRecord, User } from '@/types/api'
 import { ACTIVE_TRUE, DELETED_FALSE, fetchAllRecords } from './org.api'
@@ -124,13 +125,22 @@ export function OrgTextField(props: {
   )
 }
 
+/** The one place where the screens of the module draw a picker of a record (REQ-966): the shared
+ *  search-and-choose field. Its test id is `org-field-<name>`. */
 export function OrgSelectField(props: {
   name: string
   label: string
   value: string
   onChange: (v: string) => void
-  options: { value: string; label: string }[]
-  placeholder: string
+  /** The list the screen has loaded; a list asked of the server comes through `loadOptions`. */
+  options?: RefPickerOption[]
+  loadOptions?: RefPickerLoader
+  /** The word of the empty choice, for a field that may be empty; it stands first in the list. */
+  emptyChoice?: string
+  /** `codeName` is `CODE – Title` (the department); the default is the name first and the code small. */
+  display?: RefPickerDisplay
+  /** The mark of a required field of a form that has no `rule` (a dialog). */
+  required?: boolean
   /** The rule of the required fields of the form (REQ-961). */
   rule?: FormRequired
   invalid?: boolean
@@ -145,27 +155,33 @@ export function OrgSelectField(props: {
   emptyState?: PickerEmptyState
 }) {
   const intl = useIntl()
-  const locale = useOrgLocale()
   const field = props.rule?.fields.find((f) => f.name === props.name)
   const error =
     props.error ??
     props.rule?.errorFor(props.name) ??
     (props.invalid ? fieldErrorText(props.label, intl.formatMessage({ id: 'org.error.field_invalid' })) : undefined)
+  // A list that the screen has loaded gets the empty choice here; the loader of a server list
+  // carries its own.
+  const options =
+    props.options && props.emptyChoice !== undefined
+      ? [{ value: '', name: props.emptyChoice }, ...props.options]
+      : props.options
   return (
-    <Select
+    <RefPicker
       name={props.name}
+      data-testid={`org-field-${props.name}`}
       label={props.label}
-      value={props.value}
-      options={props.options}
-      placeholder={props.placeholder}
-      onChange={props.onChange}
+      value={props.value === '' && props.emptyChoice === undefined ? null : props.value}
+      options={options}
+      loadOptions={props.loadOptions}
+      display={props.display}
+      onChange={(v) => props.onChange(v ?? '')}
       error={error}
       hint={props.hint}
       permanent={props.permanent}
       disabled={props.disabled}
       width={props.width}
-      locale={locale}
-      required={field?.required}
+      required={props.required ?? field?.required}
       optional={props.rule !== undefined && field !== undefined ? props.rule.optionalFor(props.name) : undefined}
       emptyState={props.emptyState}
     />
@@ -235,7 +251,7 @@ export function pickerMissingHint<T>(props: {
 }
 
 /** The unit filter of the position and employee lists; empty value = all units. */
-export function OrgUnitFilter(props: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+export function OrgUnitFilter(props: { value: string; onChange: (v: string) => void; options: RefPickerOption[] }) {
   const intl = useIntl()
   return (
     <OrgSelectField
@@ -243,23 +259,56 @@ export function OrgUnitFilter(props: { value: string; onChange: (v: string) => v
       label={intl.formatMessage({ id: 'org.common.unitFilter' })}
       value={props.value}
       options={props.options}
-      placeholder={intl.formatMessage({ id: 'org.common.allUnits' })}
+      emptyChoice={intl.formatMessage({ id: 'org.common.allUnits' })}
+      display="codeName"
       onChange={props.onChange}
     />
   )
 }
 
-/** Users of the tenant for the employee user picker. Kept out of the page's list queries: a 403 (no UsersManage)
- *  must not blank the screen. */
-export function useUserSearch(search: string, enabled: boolean): UseQueryResult<User[]> {
+/** The first users of the tenant: whether the person may read them, and whether there are any. Kept out of
+ *  the page's list queries: a 403 (no UsersManage) must not blank the screen. */
+export function useUserSearch(enabled: boolean): UseQueryResult<User[]> {
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''
   return useQuery({
-    queryKey: orgQueryKeys.users(tenantId, search),
-    queryFn: async () => (await usersApi.list({ search: search || undefined, page_size: 20 })).items,
+    queryKey: orgQueryKeys.users(tenantId, ''),
+    queryFn: async () => (await usersApi.list({ page_size: 20 })).items,
     enabled,
     retry: false,
   })
+}
+
+/** The user account as the picker shows it: the display name, and the e-mail as the small second part. */
+const userOption = (u: User): RefPickerOption => ({ value: u.id, name: u.display_name || u.email, code: u.email })
+
+/** The loader of the user picker (REQ-966): the server matches the username, the display name or the e-mail,
+ *  twenty users at a time. A linked user that the answer does not hold is read by its id, so it is shown
+ *  by name and never by its id. */
+export function useUserLoader(value: string, emptyChoice: string): RefPickerLoader {
+  const { session } = useAuth()
+  const tenantId = session?.tenant_id ?? ''
+  const queryClient = useQueryClient()
+  return async (term) => {
+    const search = term.trim()
+    const page = await queryClient.fetchQuery({
+      queryKey: orgQueryKeys.userPage(tenantId, search),
+      queryFn: () => usersApi.list({ search: search || undefined, page_size: 20 }),
+      retry: false,
+    })
+    let current: RefPickerOption | undefined
+    if (value !== '' && !page.items.some((u) => u.id === value)) {
+      // A linked user that cannot be read stays unnamed; the list itself is still offered.
+      current = await queryClient
+        .fetchQuery({ queryKey: orgQueryKeys.user(tenantId, value), queryFn: () => usersApi.get(value), retry: false })
+        .then(userOption, () => undefined)
+    }
+    return {
+      options: [{ value: '', name: emptyChoice }, ...page.items.map(userOption)],
+      current,
+      truncated: !!page.next_cursor,
+    }
+  }
 }
 
 export function labelOf(rows: EntityRecord[], id: string, dash: string): string {
