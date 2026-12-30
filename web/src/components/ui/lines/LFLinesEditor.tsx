@@ -602,7 +602,6 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
     if (!phone) return cols
     const rank = (c: LeColumn<L>) => (c.grow ? 0 : c.num ? 1 : 2)
     return [...cols].sort((a, b) => rank(a) - rank(b))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columns, phone])
   const savedTable = () => {
     const w = savedV.win
