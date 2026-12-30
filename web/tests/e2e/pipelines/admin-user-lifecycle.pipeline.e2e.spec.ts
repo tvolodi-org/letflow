@@ -16,7 +16,7 @@
  * mid-way, preventing orphaned test users.
  */
 
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { randomUUID } from 'crypto'
 import {
   createPipeline,
