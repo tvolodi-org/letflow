@@ -4,7 +4,8 @@
  * DefinitionListPage.tsx, gated to platform-admin + ACTIVE-status rows only.
  *
  * See lib/letflow/design/req371-rollback-withdrawal-screen.md §6 and
- * DefinitionListPage.tsx:211 — the exact gating condition under test is
+ * web/src/pages/definitions/DefinitionListPage.tsx::rowActions — the exact gating
+ * condition under test is
  * `def.status === 'ACTIVE' && isPlatformAdmin`, read directly from the
  * component (not assumed). Mocks `@/hooks/useDefinitions` directly, matching
  * `DefinitionRollbackPage.test.tsx` / `DefinitionEditorPage.promote.test.tsx`'s
