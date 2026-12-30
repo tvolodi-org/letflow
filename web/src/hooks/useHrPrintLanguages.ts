@@ -16,12 +16,15 @@ import { useHrQueryKeys } from '@/modules/hr/hrQueryKeys'
 /** The languages that share one file, per form. */
 export type PrintCapabilities = Record<string, string[]>
 
+/** The answer changes when the company changes its own copy of a form, not every minute. */
+const PRINT_LANGUAGES_STALE_MS = 60_000
+
 export function useHrPrintLanguages(): PrintCapabilities {
   const keys = useHrQueryKeys()
   const query = useQuery({
     queryKey: keys.printLanguages(),
     queryFn: () => hrApi.printLanguages(),
-    staleTime: 60_000,
+    staleTime: PRINT_LANGUAGES_STALE_MS,
   })
   return query.data?.forms ?? {}
 }

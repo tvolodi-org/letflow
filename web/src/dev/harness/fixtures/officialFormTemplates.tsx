@@ -234,7 +234,15 @@ function routesOf(spec: Spec): FixtureRoute[] {
       reply: () =>
         spec.get && spec.get !== 'pending'
           ? { status: spec.get.status, body: spec.get.body ?? { status: spec.get.status, message: 'error' } }
-          : { status: 200, body: { templates: [...added, ...(spec.rows ?? ROWS)] } },
+          : {
+              status: 200,
+              body: {
+                templates: [...added, ...(spec.rows ?? ROWS)],
+                // T-5464: the labour contract is ONE Word file with a Kazakh and a Russian column, so
+                // its Current line is ONE line naming the two languages. The server says it.
+                print_languages: { hr_contract: ['ru', 'kk'] },
+              },
+            },
     },
     {
       match: (path, method) => path.startsWith(`${base}/fields/`) && method === 'GET',

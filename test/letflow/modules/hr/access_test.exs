@@ -26,6 +26,7 @@ defmodule Letflow.Modules.Hr.AccessTest do
   @routes [
     {"GET", "/employees", :HrAccess},
     {"POST", "/employees", :HrAccess},
+    {"GET", "/employees/print-languages", :HrAccess},
     {"GET", "/employees/print-empty", :HrAccess},
     {"GET", "/employees/:id", :HrAccess},
     {"GET", "/employees/:id/print", :HrAccess},

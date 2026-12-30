@@ -176,8 +176,6 @@ function ProbationBlock({ card }: { card: HrCard }) {
   const locale = useUiLocale()
   const queryClient = useQueryClient()
   const keys = useHrQueryKeys()
-  // T-5464: the card documents whose languages come out of ONE file (the labour contract).
-  const printLanguages = useHrPrintLanguages()
   const toast = useToast()
   const [error, setError] = useState<string | null>(null)
 
@@ -267,6 +265,9 @@ function HrEmployeeCardInner({
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const access = useAccess()
+  // T-5464: the card documents whose languages come out of ONE file (the labour contract: one Word
+  // file with a Kazakh and a Russian column), so their print asks no language.
+  const printLanguages = useHrPrintLanguages()
 
   const [tab, setTab] = useState<string>(initialTab)
   /** The leave tab stays mounted once opened: a tab switch must not drop a typed application. */

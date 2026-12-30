@@ -71,6 +71,9 @@ let postReply: (() => Response) | null
 /** A reply that depends on the route of the call (the copy and the retire of one click). */
 let postRoute: ((url: string, method: string) => Response | Promise<Response> | null) | null
 let getReply: (() => Response) | null
+/** T-5464: the languages of every form that come out of ONE file (the labour contract is one Word
+ *  file with a Kazakh and a Russian column). The server says it. */
+let printLanguages: Record<string, string[]>
 let widthSpy: ReturnType<typeof vi.spyOn> | null = null
 
 function json(status: number, body: unknown): Response {
@@ -90,6 +93,7 @@ beforeEach(() => {
   postReply = null
   postRoute = null
   getReply = null
+  printLanguages = {}
   saveBlob.mockClear()
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
     const url = typeof input === 'string' ? input : (input as Request).url
@@ -97,7 +101,8 @@ beforeEach(() => {
     const isForm = init?.body instanceof FormData
     const body = init?.body && !isForm ? (JSON.parse(init.body as string) as unknown) : undefined
     calls.push({ method, url, body, form: isForm ? (init!.body as FormData) : undefined })
-    if (method === 'GET' && url.endsWith('/official-form-templates')) return getReply ? getReply() : json(200, { templates: rows })
+    if (method === 'GET' && url.endsWith('/official-form-templates'))
+      return getReply ? getReply() : json(200, { templates: rows, print_languages: printLanguages })
     if (method === 'GET' && url.includes('/fields/')) return json(200, FIELDS)
     if (method === 'GET') {
       const name = url.includes('/starter/') ? 'z1-starter.docx' : url.includes('/preview') ? 'z1-ru-v3-preview-ru.docx' : 'z1-ru-v3.docx'
@@ -373,6 +378,35 @@ describe('W8 version history', () => {
     await ready()
     expect(screen.getByTestId('official-forms-current')).toHaveTextContent('Russian: own template v3, active since')
     expect(screen.getByTestId('official-forms-current')).toHaveTextContent('Kazakh: standard layout')
+  })
+})
+
+// T-5464 (the follow-up of T-5358): the labour contract is ONE Word file with a Kazakh and a
+// Russian column, so its "Current" line is ONE line naming the two languages. A form that prints
+// a file per language keeps one line per language.
+describe('T-5464 a form whose languages share one file', () => {
+  it('the Current section has ONE line naming the two languages', async () => {
+    printLanguages = { hr_contract: ['ru', 'kk'] }
+    rows = []
+    render({ initialSelectedKey: 'hr_contract' })
+    await screen.findByTestId('official-forms-current')
+    await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull())
+    const lines = within(screen.getByTestId('official-forms-current')).getAllByRole('listitem')
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toHaveTextContent('Kazakh and Russian: standard template')
+  })
+
+  it('a form that prints a file per language keeps one line per language', async () => {
+    printLanguages = {}
+    rows = []
+    render({ initialSelectedKey: 'hr_contract' })
+    await screen.findByTestId('official-forms-current')
+    await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull())
+    const current = screen.getByTestId('official-forms-current')
+    const lines = within(current).getAllByRole('listitem')
+    expect(lines).toHaveLength(2)
+    expect(current).toHaveTextContent('Russian: standard template')
+    expect(current).toHaveTextContent('Kazakh: standard template')
   })
 })
 
