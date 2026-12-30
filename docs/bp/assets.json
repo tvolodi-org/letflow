@@ -942,13 +942,12 @@
           "documents/:id -> DocumentPage"
         ],
         "functions": [
-          "Letflow.Modules.Assets.Documents.Posting.reversal_reason"
+          "Letflow.Modules.Assets.Documents.Posting.reversal_reason/1"
         ],
         "route": "POST /api/v1/modules/assets/documents/:id/reverse",
         "code_refs": [
           "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
-          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/reverse",
-          "lib/letflow/modules/assets/documents/posting.ex::Letflow.Modules.Assets.Documents.Posting.reversal_reason"
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/reverse"
         ],
         "result": "the reversal instance starts; a reason code outside the closed list is 422 reason_invalid, other without a reason text is 422 reason_required and a reason text over 500 characters is 422 reason_too_long"
       },
