@@ -55393,7 +55393,7 @@ requirements:
     title: "Assets count K7: web screens of the fixed asset count: order list and form, count sheet with typed and keyboard-scanner input, sheet marks, the result with decisions and signing, the signer role message, and print buttons, in en, ru and kk"
     owner: FRONTEND-DEV
     status: in_progress
-    # synced 2026-12-23: merged: 9dd6eba90 (the count order list, form and detail - K7a); not built: criteria 1 to 4 - the count sheet with the scan field (K7b), the result panel, the decision and the signing texts (K7c) and their shots
+    # synced 2026-12-30: built: the count order list, form and detail (K7a, 9dd6eba90) and the count sheet with the scan field, its print and paper signatures (K7b); left: the result panel, the decision and the signing texts (K7c) and their shots
     stage: S7
     gh: 4369
     # Source: task T-1844 (operator, owner decision D-128). Spec: docs/assets/asset-count.md (planned, not yet on main; added by the same task) sections 2 to 7. Files read on origin/main 8d1c91fde: web/src/modules/assets/ and web/src/modules/stock/ (directory listing; the stock count screens of REQ-702 and REQ-766 are the pattern), lib/letflow/modules/stock/router.ex (count routes). Written by the business analyst (T-1844) 2026-11-13. Not yet validated.
@@ -59819,8 +59819,8 @@ requirements:
   - id: REQ-932
     title: "MES M7: two trace routes, backward and forward, over the stock ledger of the tenant: what went into a lot and where a lot went; no screen (BP-MES-17, extends BP-MES-06 and BP-MES-04)"
     owner: ELIXIR-DEV
-    status: pending
-    # synced 2026-12-29: merged: 61a8bca77; not built: AC4 the backward trace answers per-lot sums of absolute quantities, not the signed leg quantities (forward does); deliberate departure named in PR #6073, no owner acceptance found. All other criteria found.
+    status: done
+    # synced 2026-12-30: done: merged: 61a8bca77 (the trace routes) and the change that answers the signed leg quantity of every consumed line; AC4 is built: the backward answer carries the signed leg quantity of every consumed line of the batch, as the forward answer carries the signed leg quantity of every movement (the departure of PR #6073 is gone). All 10 criteria found.
     stage: S7
     gh: 5974
     # Source: task T-5069; docs/design/mes/13-phase1-plan.md sections 3 (row M7), 6 and 12 (the trace SQL and the INV-6 point), read on origin/main; docs/design/mes/10-batch-slice-P2.md sections 3 (the trace table T1..T6), 5 (the limits) and 6 (core changes needed, point 4); docs/design/mes/09-ledger-proof-P1.md section 9; docs/migration/decisions/0087-mes-posting-without-third-copy.md D1, D3 and D7; code read on origin/main: lib/letflow/ledger.ex::authorize/3 (the ledger read needs the read permission of the registration), lib/letflow/ledger/authorized.ex, lib/letflow/modules/stock/stock.ex::manifest/0 (the stock registration: the slots sku, location, org_unit, responsible, lot and the read permission StockRead), lib/letflow/modules/mes_core/router.ex, lib/letflow/modules/mes_core/mes_core.ex::manifest/0 (the mes_batch registration: the batch id travels in related_document_id), lib/letflow/modules/stock/posting_guard.ex (the lot rule of the stock registration), docs/bp/mes.json BP-MES-06 and BP-MES-04.
