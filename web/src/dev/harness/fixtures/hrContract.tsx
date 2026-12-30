@@ -297,6 +297,11 @@ export const hrContractScreens: HarnessScreen[] = [
     name: 'hr-contract-card-refused',
   },
   {
+    // T-5427: an empty save: every wrong field at the field and in the summary that takes the focus.
+    ...card(contractRoutes(), { press: true }),
+    name: 'hr-contract-card-empty-save',
+  },
+  {
     // The card of a dismissed employee: the terms of the contract and no save button (the card is
     // read-only, the server refuses the write of a dismissed card).
     ...card(dismissedRoutes()),
