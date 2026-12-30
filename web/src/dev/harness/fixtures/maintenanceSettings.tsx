@@ -38,9 +38,9 @@ const READER = access(['MaintenanceRead'])
 const withAuth = (page: ReactElement, state = PLANNER): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={state}>
-      <div className="lf-main">
-        <main className="lf-content">{page}</main>
-      </div>
+      <>
+        {page}
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )

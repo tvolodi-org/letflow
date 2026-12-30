@@ -141,6 +141,30 @@ defmodule Letflow.Modules.MesCore.DeviationsTest do
              MesCore.sign(c.s, d["record_id"], %{"meaning" => "released"}, o())
   end
 
+  # T-5447 (audit T-5436, finding 12): the attacker is ONE operator who raises, signs and closes.
+  test "D-07 the raiser cannot sign verified, approved or released, and cannot close alone", c do
+    run!(c)
+    me = Ecto.UUID.generate()
+    attrs = %{"category" => "process", "description" => "Oven too hot"}
+    {:ok, d} = MesCore.raise_deviation(c.s, c.w, attrs, o(me))
+    id = d["record_id"]
+
+    for k <- ["verified", "approved", "released"] do
+      assert {:error, :raiser_cannot_approve} = MesCore.sign(c.s, id, %{"meaning" => k}, o(me))
+    end
+
+    assert {:ok, _} = MesCore.sign(c.s, id, %{"meaning" => "prepared"}, o(me))
+    assert {:error, :not_approved} = MesCore.close_deviation(c.s, id, o(me))
+
+    for k <- ["prepared", "verified", "released"] do
+      assert {:ok, _} = MesCore.sign(c.s, id, %{"meaning" => k}, o())
+    end
+
+    assert {:error, :not_approved} = MesCore.close_deviation(c.s, id, o(me))
+    assert {:ok, _} = MesCore.sign(c.s, id, %{"meaning" => "approved"}, o())
+    assert {:ok, %{"status" => "closed"}} = MesCore.close_deviation(c.s, id, o(me))
+  end
+
   test "D-06: a work order id is not a deviation id", c do
     run!(c)
 

@@ -69,6 +69,19 @@ defmodule Letflow.Plugs.HttpMetricsTest do
     assert metadata.status == 404
   end
 
+  test "an unknown request method is labelled \"other\" (T-5449)" do
+    handler_id = "http-metrics-test-method-#{System.unique_integer([:positive, :monotonic])}"
+    attach_test_handler(self(), handler_id)
+
+    for method <- ["AAAA1", "AAAA2"] do
+      conn(:get, "/http-metrics-probe/x")
+      |> Map.put(:method, method)
+      |> Letflow.Plugs.HttpMetricsProbeRouter.call(@probe_opts)
+
+      assert_receive {:telemetry_event, _measurements, %{method: "other"}}
+    end
+  end
+
   test "GET /metrics itself is excluded -- no event emitted" do
     handler_id = "http-metrics-test-excluded-#{System.unique_integer([:positive, :monotonic])}"
     attach_test_handler(self(), handler_id)

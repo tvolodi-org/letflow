@@ -79,8 +79,8 @@ function withAuth(children: ReactElement): ReactElement {
 function DynamicForm(): ReactElement {
   const [submitted, setSubmitted] = useState<string>('')
   return (
-    <div className="lf-main">
-      <main className="lf-content">
+    <>
+      
         <h2>Purchase request</h2>
         <DynamicFormRenderer
           formSchema={FORM_SCHEMA}
@@ -88,8 +88,7 @@ function DynamicForm(): ReactElement {
           onSubmit={async (values) => setSubmitted(JSON.stringify(values))}
         />
         <p data-testid="submitted">{submitted}</p>
-      </main>
-    </div>
+    </>
   )
 }
 
@@ -97,8 +96,8 @@ function EntityForm(): ReactElement {
   const [submitted, setSubmitted] = useState<string>('')
   return (
     <IntlProvider locale="en" messages={{}}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <h2>Event</h2>
           <EntityRecordForm
             definition={DEFINITION}
@@ -109,20 +108,18 @@ function EntityForm(): ReactElement {
             cancelLabel="Cancel"
           />
           <p data-testid="submitted">{submitted}</p>
-        </main>
-      </div>
+      </>
     </IntlProvider>
   )
 }
 
 function HistoryPanel(): ReactElement {
   return (
-    <div className="lf-main">
-      <main className="lf-content">
+    <>
+      
         <h2>History</h2>
         <EventHistoryPanel instanceId="inst-t5114" />
-      </main>
-    </div>
+    </>
   )
 }
 

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
+import type { RefPickerOption } from '@/components/ui/RefPicker'
 import type { TreeNode } from '@/components/ui/TreeView'
 import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
@@ -172,7 +173,7 @@ function PositionsInner() {
           key={selected?.record_id ?? 'new'}
           record={selected ?? null}
           readOnly={!canWrite || (selected !== undefined && !isActive(selected))}
-          units={unitOptions(unitRows.filter(isActive))}
+          units={unitOptions(unitRows.filter(isActive), unitRows)}
           unitsList={units}
           unitLabel={selected ? labelOf(unitRows, textOf(selected, 'org_unit_id'), dash) : ''}
           presetUnit={unitFilter}
@@ -249,7 +250,7 @@ function PositionsInner() {
 function PositionForm(props: {
   record: EntityRecord | null
   readOnly: boolean
-  units: { value: string; label: string }[]
+  units: RefPickerOption[]
   /** The query the options come from: its state decides whether the empty state is drawn. */
   unitsList: UseQueryResult<EntityRecord[]>
   unitLabel: string
@@ -399,7 +400,7 @@ function PositionForm(props: {
               label={t('org.positions.unit')}
               value={form.org_unit_id}
               options={props.units}
-              placeholder={t('org.units.choose')}
+              display="codeName"
               permanent
               disabled={props.readOnly}
               width="m"

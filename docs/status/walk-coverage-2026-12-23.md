@@ -180,7 +180,7 @@ No browser walk file names these rows, but a process scenario or a chain names t
 | `BP-ASSETS-16` | Photo upload types and limits (security) | - | test/uat/processes/BP-ASSETS-16-photo-types-limits.json | test/uat/chains/rc-bp-assets.json |
 | `BP-ASSETS-17` | Crafted completion or start refused (write targets) (security) | - | test/uat/processes/SEC-ASSETS-04-start-route-refused.json, test/uat/processes/SEC-ASSETS-06-crafted-completion-real-target.json | - |
 | `BP-ASSETS-18` | Fixed asset acquisition: the composite assets_acquire | - | test/uat/processes/BP-SUB-02-fixed-asset-acquisition.json | - |
-| `BP-ASSETS-19` | The company administrator sets the six settings of the assets module on one screen | - | test/uat/processes/BP-ASSETS-19-module-settings-screen.json | - |
+| `BP-ASSETS-19` | The company administrator sets the settings of the assets module on one screen | - | test/uat/processes/BP-ASSETS-19-module-settings-screen.json | - |
 
 ### tenant-admin
 

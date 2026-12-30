@@ -45,7 +45,8 @@ defmodule Letflow.Modules.MesCore.Router do
   deviation id of another type or company, malformed or unknown, is the uniform 404.
   Sign and close (M9 part 3, REQ-935): the signer is the acting user, never a body key; a body key outside
   `meaning` is 422 `field_not_allowed` and a close body with any key too. 409: `already_signed` (the same signer
-  twice), `deviation_closed`, `not_signed` (close without a signature). 422: `meaning_invalid` (field `meaning`).
+  twice), `deviation_closed`, `not_signed` (close without a signature), `raiser_cannot_approve` (the raiser signs a
+  meaning other than `prepared`), `not_approved` (close without an `approved` signature by another person). 422: `meaning_invalid` (field `meaning`).
 
   Certificate of a lot (M11): no body, no Idempotency-Key, no write; query parameters are ignored. An unknown,
   other-type, malformed or foreign lot is the uniform 404.
@@ -167,6 +168,8 @@ defmodule Letflow.Modules.MesCore.Router do
     :sample_decided,
     :not_signed,
     :already_signed,
+    :raiser_cannot_approve,
+    :not_approved,
     :deviation_closed,
     :no_results,
     :results_out_of_limits,
@@ -409,6 +412,9 @@ defmodule Letflow.Modules.MesCore.Router do
 
         {:error, :pdf_own_template} ->
           RouterKit.unprocessable(conn, "pdf_own_template", %{})
+
+        {:error, reason} when reason in [:pdf_busy, :pdf_unavailable, :pdf_not_possible] ->
+          RouterKit.unprocessable(conn, Atom.to_string(reason), %{})
 
         {:error, _} ->
           Response.internal_error(conn)

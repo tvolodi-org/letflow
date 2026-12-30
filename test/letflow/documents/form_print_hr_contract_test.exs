@@ -250,8 +250,70 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     end
   end
 
+  # T-5476: the header of the contract. The place and the date stood on one line, separated by
+  # about 45 typed spaces, so a date in words fell apart under the place name (the proof of the
+  # fault: state/tasks/T-5471/proof/hr_contract-01.png). They stand in their own cells of a
+  # second row of the title table now, in both language columns.
+  test "S12 the header: the place and the date stand in their own cells of a second row" do
+    xml = part(bytes(), "word/document.xml")
+    table = Enum.find(tables(xml), &(text_of(&1) =~ "ЕҢБЕК ШАРТЫ"))
+
+    assert [titles, header] = rows(table)
+
+    # Row 1: the two titles, as before.
+    assert [kk_title, ru_title] = cells(titles)
+    assert text_of(kk_title) =~ "ЕҢБЕК ШАРТЫ"
+    assert text_of(ru_title) =~ "ТРУДОВОЙ ДОГОВОР"
+
+    # Row 2: in each language column two cells, the place and then the date.
+    assert [kk_place, kk_date, ru_place, ru_date] = cells(header)
+    assert text_of(kk_place) == "{{place}}"
+    assert text_of(kk_date) == "{{contract_date.kk}}"
+    assert text_of(ru_place) == "{{place}}"
+    assert text_of(ru_date) == "{{contract_date.ru}}"
+
+    # The place is on the left of its cell, the date on the right of its own.
+    for {place, date} <- [{kk_place, kk_date}, {ru_place, ru_date}] do
+      assert place =~ ~s(<w:jc w:val="left"/>)
+      assert date =~ ~s(<w:jc w:val="right"/>)
+    end
+
+    # No line between the title and this row and none between the place and the date: the table
+    # draws no inner line, and the only cell border is the line between the two languages.
+    refute table =~ "<w:insideH"
+    refute table =~ "<w:insideV"
+    assert language_line(kk_title)
+    assert language_line(kk_date)
+    refute kk_place =~ "<w:tcBorders"
+    refute ru_place =~ "<w:tcBorders"
+    refute ru_date =~ "<w:tcBorders"
+    refute ru_title =~ "<w:tcBorders"
+
+    # No typed spaces stand between the place and the date.
+    for cell <- cells(table) do
+      refute text_of(cell) =~ ~r/ {3}/, "typed spaces in the header: #{text_of(cell)}"
+    end
+  end
+
+  test "S13 the filled contract prints the place and the date in their own cells" do
+    bin = fill(data(%{fixed_term?: true, probation?: true}), "kk")
+    table = Enum.find(tables(part(bin, "word/document.xml")), &(text_of(&1) =~ "ЕҢБЕК ШАРТЫ"))
+
+    assert [_titles, header] = rows(table)
+    assert [kk_place, kk_date, ru_place, ru_date] = cells(header)
+
+    assert text_of(kk_place) == "Invented City"
+    assert text_of(kk_date) == "1 March 2026"
+    assert text_of(ru_place) == "Invented City"
+    assert text_of(ru_date) == "1 March 2026"
+  end
+
   defp tables(xml), do: ~r/<w:tbl>.*?<\/w:tbl>/s |> Regex.scan(xml) |> Enum.map(&hd/1)
   defp rows(table), do: ~r/<w:tr[ >].*?<\/w:tr>/s |> Regex.scan(table) |> Enum.map(&hd/1)
+  defp cells(row), do: ~r/<w:tc>.*?<\/w:tc>/s |> Regex.scan(row) |> Enum.map(&hd/1)
+
+  # The right border of a cell: the line between the two language columns.
+  defp language_line(cell), do: cell =~ ~s(<w:tcBorders><w:right w:val="single")
 
   # The names on the lines `________________ /name/` of the employer and then of the employee,
   # by column (the Kazakh cell is the first of a row).
@@ -374,9 +436,10 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
             text =~ ~r/^_{12}(\s+_{12})*$/u,
             do: length(Regex.scan(~r/_{12}/, text))
 
-      # In file order: place and date under the two titles; then the requisites of the two
-      # columns: the company (with the signer's position), and the employee.
-      assert lines == [2, 2, 1, 2, 1, 2, 1, 1], lang
+      # In file order: the place and the date of each language column stand in their own cells
+      # (T-5476), so each is a line of its own; then the requisites of the two columns: the
+      # company (with the signer's position), and the employee.
+      assert lines == [1, 1, 1, 1, 1, 2, 1, 2, 1, 1], "#{lang}: #{inspect(lines)}"
     end
   end
 end

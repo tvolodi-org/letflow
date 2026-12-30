@@ -30,13 +30,12 @@ function ClickWorkbook({ children }: { children: ReactElement }): ReactElement {
 
 const page = (
   <AuthContext.Provider value={AUTH}>
-    <div className="lf-main">
-      <main className="lf-content">
+    <>
+      
         <ClickWorkbook>
           <BalancesPage />
         </ClickWorkbook>
-      </main>
-    </div>
+    </>
   </AuthContext.Provider>
 )
 

@@ -16,9 +16,10 @@ describe('DeactivateUserDialog focus (T-1586 D3)', () => {
     const { rerender } = render(<DeactivateUserDialog {...base} onCancel={onCancel} />)
     const input = screen.getByRole('textbox')
     expect(input).toHaveFocus()
+    // The shared dialog (T-5432) has its close cross as the first control: Tab wraps from the last one to it.
     screen.getByRole('button', { name: 'Deactivate' }).focus()
     fireEvent.keyDown(window, { key: 'Tab' })
-    expect(input).toHaveFocus()
+    expect(screen.getByTestId('deactivate-user-dialog-close')).toHaveFocus()
     fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
     expect(screen.getByRole('button', { name: 'Deactivate' })).toHaveFocus()
     fireEvent.keyDown(window, { key: 'Escape' })

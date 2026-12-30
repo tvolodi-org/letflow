@@ -112,6 +112,13 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
   @default_max_dispatches_per_cycle 64
   @default_backoff_base_ms 1_000
   @default_backoff_cap_ms 60_000
+  # T-5445: the longest one outbound request may take, whatever the definition says (the
+  # default node timeout is 30 s). A tenant's slow host holds only that tenant's task.
+  @default_max_timeout_ms 60_000
+  # T-5445: what a claim adds on top of twice the request timeout (connect + request) before
+  # the row counts as abandoned by its dispatcher and becomes due again.
+  @claim_lease_margin_ms 60_000
+  @default_max_concurrent_tenants 16
 
   @http_content_type ~c"application/json"
 
@@ -238,7 +245,7 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
     @spec retry_changeset(t(), attrs :: map()) :: Ecto.Changeset.t()
     def retry_changeset(dispatch, attrs) do
       dispatch
-      |> cast(attrs, [:attempt_index, :next_attempt_at, :last_failure_kind])
+      |> cast(attrs, [:attempt_index, :next_attempt_at, :last_failure_kind, :dispatched_at])
       |> validate_required([:attempt_index, :next_attempt_at])
     end
 
@@ -274,6 +281,15 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
   def max_dispatches_per_cycle do
     dispatcher_config()[:max_dispatches_per_cycle] || @default_max_dispatches_per_cycle
   end
+
+  @doc "T-5445: the upper bound applied to every request's `timeout_ms`."
+  @spec max_timeout_ms() :: pos_integer()
+  def max_timeout_ms, do: positive_config(:max_timeout_ms, @default_max_timeout_ms)
+
+  @doc "T-5445: how many tenants' dispatches the poller runs at the same time."
+  @spec max_concurrent_tenants() :: pos_integer()
+  def max_concurrent_tenants,
+    do: positive_config(:max_concurrent_tenants, @default_max_concurrent_tenants)
 
   @spec default_backoff_base_ms() :: pos_integer()
   def default_backoff_base_ms do
@@ -922,13 +938,16 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
           | :retry_scheduled
 
   @doc """
-  Mirrors `Letflow.Scheduler.fire_timer/2`'s one-`Repo.transaction/1`-per-
-  claimed-row shape exactly (design §5.6). Never calls
+  One attempt of one row (design §5.6, amended by T-5445): a first transaction
+  claims the row with a lease, the request is sent with no transaction open, and
+  a second transaction records the outcome, only if the row is still the one
+  claimed (otherwise `{:ok, :already_final}`). A row whose lease is still running
+  is also `{:ok, :already_final}`. Never calls
   `Letflow.Engine.set_instance_error/2` or `ExecutionError.append_multi/3`
   anywhere in this function or its helpers (INV-STD-2).
 
-  BLOCKER fix (SECURITY-REVIEWER, queue task 415): the `Repo.transaction/1`
-  call is wrapped in an outer `try/rescue`, mirroring
+  BLOCKER fix (SECURITY-REVIEWER, queue task 415): the whole attempt
+  is wrapped in an outer `try/rescue`, mirroring
   `Letflow.Scheduler.attempt_fire/2`'s own boundary
   (`lib/letflow/scheduler.ex:415-421`) exactly. `Repo.transaction/1` does
   NOT swallow a raise — only `Repo.rollback/1`'s cooperative throw becomes
@@ -944,30 +963,27 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
           {:ok, dispatch_outcome()} | {:ok, :already_final} | {:error, term()}
   def attempt_dispatch(dispatch_id, tenant_schema) when is_binary(tenant_schema) do
     try do
-      Repo.transaction(fn ->
-        case fetch_and_lock_dispatch(dispatch_id, tenant_schema) do
-          nil ->
-            {:ok, {:already_final, nil}}
+      case claim_dispatch(dispatch_id, tenant_schema) do
+        {:ok, :already_final} ->
+          {:ok, :already_final}
 
-          %ServiceTaskDispatch{status: status} when status != :pending ->
-            {:ok, {:already_final, nil}}
+        {:ok, %ServiceTaskDispatch{} = claimed} ->
+          # T-5445: no transaction, row lock or pool connection is held while the request is
+          # in flight.
+          {attempt, audit_context} = send_request(claimed, tenant_schema)
+          result = record_outcome(claimed, tenant_schema, attempt)
 
-          %ServiceTaskDispatch{} = row ->
-            do_attempt_dispatch(row, tenant_schema)
-        end
-        |> case do
-          {:ok, result} -> result
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      end)
-      # ISS-0946 -- everything below this line runs strictly after
-      # Repo.transaction/1 has returned (committed or rolled back), still
-      # inside this existing try, still before rescue (design
-      # lib/letflow/design/iss0946-service-task-audit-decision.md §3.3).
-      |> case do
-        {:ok, {outcome, audit_context}} ->
-          if audit_context, do: audit_outbound_request(audit_context, tenant_schema)
-          {:ok, outcome}
+          # ISS-0946 -- the audit runs strictly after the recording transaction has returned
+          # (design lib/letflow/design/iss0946-service-task-audit-decision.md §3.3). A request
+          # that was sent is audited even when the row was closed meanwhile (cancellation).
+          case result do
+            {:ok, outcome} ->
+              if audit_context, do: audit_outbound_request(audit_context, tenant_schema)
+              {:ok, outcome}
+
+            {:error, reason} ->
+              {:error, reason}
+          end
 
         {:error, reason} ->
           {:error, reason}
@@ -977,6 +993,83 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
     end
   end
 
+  # T-5445: the first transaction. It takes the row for one attempt by moving
+  # `next_attempt_at` to the end of a lease and stamping `dispatched_at`: a pending row with a
+  # `dispatched_at` and a lease in the future is in flight, and nobody else sends it. A
+  # dispatcher that dies mid-request leaves the row due again when the lease ends.
+  defp claim_dispatch(dispatch_id, tenant_schema) do
+    Repo.transaction(fn ->
+      now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
+
+      case fetch_and_lock_dispatch(dispatch_id, tenant_schema) do
+        %ServiceTaskDispatch{status: :pending} = row ->
+          if in_flight?(row, now),
+            do: :already_final,
+            else: take_lease(row, tenant_schema, now)
+
+        _missing_or_final ->
+          :already_final
+      end
+    end)
+  end
+
+  defp in_flight?(%ServiceTaskDispatch{dispatched_at: nil}, _now), do: false
+
+  defp in_flight?(%ServiceTaskDispatch{next_attempt_at: lease_end}, now),
+    do: DateTime.compare(lease_end, now) == :gt
+
+  defp take_lease(row, tenant_schema, now) do
+    lease_ms = 2 * request_timeout_ms(row.config_snapshot["timeout_ms"]) + @claim_lease_margin_ms
+
+    row
+    |> Ecto.Changeset.change(
+      dispatched_at: now,
+      next_attempt_at: DateTime.add(now, lease_ms, :millisecond)
+    )
+    |> Repo.update(prefix: tenant_schema)
+    |> case do
+      {:ok, claimed} -> claimed
+      {:error, changeset} -> Repo.rollback(changeset)
+    end
+  end
+
+  # The definition's own timeout, never above `max_timeout_ms/0`.
+  defp request_timeout_ms(timeout_ms) when is_integer(timeout_ms) and timeout_ms > 0,
+    do: min(timeout_ms, max_timeout_ms())
+
+  defp request_timeout_ms(_missing_or_invalid), do: max_timeout_ms()
+
+  # T-5445: the second transaction. The outcome is written only if the row is still the one
+  # this attempt claimed: not cancelled, not finished, not re-claimed after the lease ended.
+  defp record_outcome(claimed, tenant_schema, {retry_limit, result}) do
+    Repo.transaction(fn ->
+      case fetch_and_lock_dispatch(claimed.id, tenant_schema) do
+        %ServiceTaskDispatch{status: :pending} = row ->
+          if same_claim?(row, claimed),
+            do: apply_result(row, tenant_schema, retry_limit, result),
+            else: {:ok, :already_final}
+
+        _missing_or_final ->
+          {:ok, :already_final}
+      end
+      |> case do
+        {:ok, outcome} -> outcome
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp same_claim?(row, claimed),
+    do:
+      row.attempt_index == claimed.attempt_index and
+        row.dispatched_at == claimed.dispatched_at
+
+  defp apply_result(row, tenant_schema, _retry_limit, {:success, decoded_body}),
+    do: handle_success(row, tenant_schema, decoded_body)
+
+  defp apply_result(row, tenant_schema, retry_limit, failure_kind),
+    do: handle_failure(row, tenant_schema, retry_limit, failure_kind)
+
   defp fetch_and_lock_dispatch(dispatch_id, tenant_schema) do
     ServiceTaskDispatch
     |> where([d], d.id == ^dispatch_id)
@@ -984,34 +1077,16 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
     |> Repo.one(prefix: tenant_schema)
   end
 
-  defp do_attempt_dispatch(%ServiceTaskDispatch{} = row, tenant_schema) do
+  # Builds and sends the request of a claimed row, outside any transaction. Returns
+  # `{{retry_limit, result}, audit_context}`, `result` being `ServiceTask.classify_failure_kind/1`'s.
+  defp send_request(%ServiceTaskDispatch{} = row, tenant_schema) do
     case config_from_snapshot(row) do
       {:ok, %ServiceTask.Config{route_kind: :inline_url} = config} ->
         rendered_url = row.config_snapshot["rendered_url"]
         rendered_body = row.config_snapshot["rendered_body"]
 
         raw_outcome = dispatch_inline(tenant_schema, config, rendered_url, rendered_body)
-
-        audit_context =
-          if genuine_attempt?(raw_outcome) do
-            build_outbound_audit_context(
-              row,
-              :inline_url,
-              config.method,
-              rendered_url,
-              rendered_body
-            )
-          end
-
-        case ServiceTask.classify_failure_kind(raw_outcome) do
-          {:success, decoded_body} ->
-            handle_success(row, tenant_schema, decoded_body)
-            |> wrap_with_audit_context(audit_context)
-
-          failure_kind ->
-            handle_failure(row, tenant_schema, config.retry_limit, failure_kind)
-            |> wrap_with_audit_context(audit_context)
-        end
+        finish_request(row, config, raw_outcome, rendered_url, rendered_body)
 
       # ISS-0917: a :catalog_service row is snapshot-driven exactly like an
       # inline row -- Letflow.Engine resolved the instance's pinned catalog
@@ -1026,33 +1101,12 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
             rendered_body = row.config_snapshot["rendered_body"]
 
             raw_outcome = http_transport(config, rendered_url, rendered_body)
-
-            audit_context =
-              if genuine_attempt?(raw_outcome) do
-                build_outbound_audit_context(
-                  row,
-                  :catalog_service,
-                  config.method,
-                  rendered_url,
-                  rendered_body
-                )
-              end
-
-            case ServiceTask.classify_failure_kind(raw_outcome) do
-              {:success, decoded_body} ->
-                handle_success(row, tenant_schema, decoded_body)
-                |> wrap_with_audit_context(audit_context)
-
-              failure_kind ->
-                handle_failure(row, tenant_schema, config.retry_limit, failure_kind)
-                |> wrap_with_audit_context(audit_context)
-            end
+            finish_request(row, config, raw_outcome, rendered_url, rendered_body)
 
           _missing_or_unusable ->
             # no http_transport call ever happens on this branch -- audit_context
             # is unconditionally nil, same as the original design's intent.
-            handle_failure(row, tenant_schema, config.retry_limit, :request_build_error)
-            |> wrap_with_audit_context(nil)
+            {{config.retry_limit, :request_build_error}, nil}
         end
 
       {:error, _malformed_reason} ->
@@ -1067,14 +1121,23 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
         # snapshot (never from the Config.t() this branch failed to build)
         # since it does not depend on route_kind/method at all. No
         # http_transport call on this branch either -- nil, same reasoning.
-        handle_failure(
-          row,
-          tenant_schema,
-          row.config_snapshot["retry_limit"],
-          :request_build_error
-        )
-        |> wrap_with_audit_context(nil)
+        {{row.config_snapshot["retry_limit"], :request_build_error}, nil}
     end
+  end
+
+  defp finish_request(row, config, raw_outcome, rendered_url, rendered_body) do
+    audit_context =
+      if genuine_attempt?(raw_outcome) do
+        build_outbound_audit_context(
+          row,
+          config.route_kind,
+          config.method,
+          rendered_url,
+          rendered_body
+        )
+      end
+
+    {{config.retry_limit, ServiceTask.classify_failure_kind(raw_outcome)}, audit_context}
   end
 
   # ===========================================================================
@@ -1106,28 +1169,9 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
   defp genuine_attempt?({:request_build_error, _reason}), do: false
   defp genuine_attempt?(_other), do: true
 
-  # design §3.3 -- Option (b)'s one new private helper. Wraps
-  # do_attempt_dispatch/2's four call-site results (handle_success/3 or
-  # handle_failure/4, never handle_retry/3 or handle_give_up/4 directly --
-  # those stay reached only through handle_failure/4's own unchanged internal
-  # routing) into the uniform {outcome, audit_context} shape attempt_dispatch/2
-  # unwraps after its own Repo.transaction/1 returns. handle_success/3,
-  # handle_failure/4, handle_retry/3, and handle_give_up/4 are NOT changed by
-  # this helper -- it wraps their already-produced result, it does not alter
-  # how they are called or what they compute.
-  @spec wrap_with_audit_context(
-          {:ok, outcome} | {:error, reason},
-          audit_context :: outbound_audit_context() | nil
-        ) :: {:ok, {outcome, outbound_audit_context() | nil}} | {:error, reason}
-        when outcome: var, reason: var
-  defp wrap_with_audit_context({:ok, outcome}, audit_context), do: {:ok, {outcome, audit_context}}
-  defp wrap_with_audit_context({:error, _} = err, _audit_context), do: err
-
-  # design §3.3 -- built immediately after raw_outcome is computed, inside
-  # do_attempt_dispatch/2's existing transaction -- every field is already
-  # available at that call site. Returns the context map to thread out of the
-  # transaction; callers only invoke this when genuine_attempt?(raw_outcome)
-  # is true.
+  # design §3.3 -- built immediately after raw_outcome is computed (T-5445:
+  # outside any transaction); callers only invoke this when
+  # genuine_attempt?(raw_outcome) is true.
   @spec build_outbound_audit_context(
           row :: ServiceTaskDispatch.t(),
           route_kind :: :inline_url | :catalog_service,
@@ -1379,7 +1423,7 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
          method: method,
          body_template: snapshot["body_template"],
          headers: snapshot["headers"] || %{},
-         timeout_ms: snapshot["timeout_ms"],
+         timeout_ms: request_timeout_ms(snapshot["timeout_ms"]),
          retry_limit: snapshot["retry_limit"]
        }}
     end
@@ -1445,7 +1489,8 @@ defmodule Letflow.Engine.ServiceTaskDispatcher do
     retry_attrs = %{
       attempt_index: row.attempt_index + 1,
       next_attempt_at: DateTime.add(now, next_delay_ms, :millisecond),
-      last_failure_kind: to_string(failure_kind)
+      last_failure_kind: to_string(failure_kind),
+      dispatched_at: nil
     }
 
     row

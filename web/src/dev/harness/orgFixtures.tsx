@@ -180,10 +180,10 @@ function OrgHarness(props: {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={props.access ?? ACCESS}>
-        <main className="lf-content">
+        <>
           {props.children}
           <AutoOpen nodeId={props.nodeId} active={props.state === 'default'} then={props.then} />
-        </main>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )
@@ -371,7 +371,7 @@ export const orgEmployeesNoMatch: HarnessScreen = {
 }
 
 /** The entity query route for the org screens, exported so shell-based fixtures can reuse the data. */
-export const orgQueryRoutes: FixtureRoute[] = [queryRoute()]
+export const orgQueryRoutes: FixtureRoute[] = [queryRoute(), usersRoute()]
 
 /** REQ-959: the empty pickers of the forms of a site, of a position and of an employee. The harness
  *  state `empty` is a tenant with no legal company, no org unit, no position and no user, so every
@@ -412,17 +412,16 @@ function OpenFormWithUnitFilter({ unit }: { unit: string }) {
     let tries = 0
     let applied = false
     const tick = () => {
-      const select = document.querySelector<HTMLSelectElement>('select[name="unit_filter"]')
-      if (!select) {
-        if (tries++ < 600) frame = requestAnimationFrame(tick)
-        return
-      }
       if (!applied) {
-        applied = true
-        const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set
-        setter?.call(select, unit)
-        select.dispatchEvent(new Event('change', { bubbles: true }))
-        frame = requestAnimationFrame(tick)
+        // the filter is the shared picker: focus opens its list, the row of the unit is clicked
+        const input = document.querySelector<HTMLInputElement>('[data-testid="org-field-unit_filter-input"]')
+        const option = document.querySelector<HTMLElement>(`[data-testid="org-field-unit_filter-option-${unit}"]`)
+        if (option) {
+          option.click()
+          input?.blur()
+          applied = true
+        } else input?.focus()
+        if (tries++ < 600) frame = requestAnimationFrame(tick)
         return
       }
       const button = document.querySelector<HTMLElement>('[data-testid="org-create"]')
@@ -435,7 +434,58 @@ function OpenFormWithUnitFilter({ unit }: { unit: string }) {
   return null
 }
 
+/** REQ-966: presses `first` (the action that opens the form) and then opens the list of a picker the way a
+ *  person does, by its focus; a `term` is typed into it, so the capture shows the list or "nothing found". */
+function OpenPicker({ name, first, term }: { name: string; first: string; term?: string }) {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    let pressed = false
+    const tick = () => {
+      const input = document.querySelector<HTMLInputElement>(`[data-testid="org-field-${name}-input"]`)
+      if (input && !input.disabled) {
+        input.focus()
+        input.click()
+        if (term !== undefined) {
+          Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, term)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+        return
+      }
+      if (!pressed) {
+        const button = document.querySelector<HTMLElement>(`[data-testid="${first}"]`)
+        if (button) {
+          button.click()
+          pressed = true
+        }
+      }
+      if (tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [name, first, term])
+  return null
+}
+
+const pickerScreen = (name: string, page: ReactNode, picker: ReactNode, nodeId = '', then?: string): HarnessScreen => ({
+  name,
+  routes: [queryRoute(), usersRoute()],
+  render: ({ lang, state }) => (
+    <OrgHarness lang={lang} state={state} nodeId={nodeId} then={then}>
+      {page}
+      {picker}
+    </OrgHarness>
+  ),
+})
+
 export const orgEmptyPickerScreens: HarnessScreen[] = [
+  pickerScreen('org-employees-picker-open', <EmployeesPage />, <OpenPicker name="org_unit_id" first="org-create" />),
+  pickerScreen('org-employees-picker-nomatch', <EmployeesPage />, <OpenPicker name="org_unit_id" first="org-create" term="zzz" />),
+  pickerScreen('org-employees-transfer', <EmployeesPage />, null, 'e-1', 'org-transfer-open'),
+  // REQ-966 (T-5398): the list of a picker inside a dialog. The list of the picker is portaled to the body
+  // of the page, so it stands on a layer of its own: without it the list opened behind the scrim of the
+  // dialog and the row could not be chosen (the fix is the layer of the popup, base.css).
+  pickerScreen('org-employees-transfer-picker', <EmployeesPage />, <OpenPicker name="transfer_unit" first="org-transfer-open" />, 'e-1', 'org-transfer-open'),
   {
     name: 'org-sites-empty-refs',
     routes: [queryRoute()],

@@ -1,0 +1,539 @@
+# The exact set (T-5423): the test files that protect money, the ledger, access and tenant
+# separation. Every backend pull request runs all of them, whatever the selection says
+# (scripts/ci_select_tests.py --exact-set, passed by ci.yml); the CI plan names this file.
+# One test file per line, `#` then the rule it protects. They are never deferred.
+#
+# A NEW TEST of these kinds goes here. The check: test/letflow/ci_select_tests_test.exs runs
+# exact_set_problems(), and fails on a file of test/letflow/{ledger,identity,plugs,security_probe,
+# api/scope,scope_enforcement,scope_node_paths,secrets,tenant_purge,tenant_provisioning,
+# tenant_provisioner,currencies,approval,login_directory}/ or one named *ledger|posting|currenc (not
+# concurrency)|money|decimal|authoriz|authz|permission|access|scope|isolation|tenant|tenancy|platform_|
+# auth_|secret|module_guard|read_gate|field_grant|restrictions|restricted|token|credential|role|redact|
+# leak|realm|grant|participation|sod|visib|separation_of_duties|distinct_from|self_add|identity|login|
+# cross_tenant|approv|outbound* that is neither here nor in test/exact_set_left_out.txt.
+#
+# Where "of these kinds" ends: a file belongs here when money, the ledger, access or tenant separation
+# is its SUBJECT. A test with another name is not found by the check, so add it by hand (the route
+# tests of the core resources: tasks, instances, entities, definitions, audit, attachments, webhooks,
+# promotions are here by hand). A feature test that merely includes a 403 or a cross-tenant case
+# (most module route tests do) is left to the selection and the nightly run.
+# The check also refuses to leave a file out for its time ("cut-off") when it needs no database.
+# Taking a line out of this file is the owner's decision.
+
+# --- money ---
+test/letflow/api/currencies_route_classes_test.exs  # money: amounts and currencies
+test/letflow/currencies_test.exs  # money: amounts and currencies
+test/letflow/engine/ledger_audit_test.exs  # money: amounts and currencies
+test/letflow/engine/ledger_failure_mapping_test.exs  # money: amounts and currencies
+test/letflow/engine/service_ledger_posting_test.exs  # money: amounts and currencies
+test/letflow/entities/decimal_strict_test.exs  # money: amounts and currencies
+test/letflow/entities/ledger_boundaries_test.exs  # money: amounts and currencies
+test/letflow/entities/record/decimals_reads_test.exs  # money: amounts and currencies
+test/letflow/entities/record/decimals_test.exs  # money: amounts and currencies
+test/letflow/modules/assets/posting_test.exs  # money: amounts and currencies
+test/letflow/modules/exam/exam_pack_no_strict_decimal_test.exs  # money: amounts and currencies
+test/letflow/modules/installs_ledger_storage_test.exs  # money: amounts and currencies
+test/letflow/modules/stock/negative_balance_test.exs  # money: amounts and currencies
+test/letflow/modules/stock/posting_guard_test.exs  # money: amounts and currencies
+test/letflow/modules/stock/posting_test.exs  # money: amounts and currencies
+test/letflow/modules/stock/receipt_posting_test.exs  # money: amounts and currencies
+test/letflow/modules/stock/two_side_posting_test.exs  # money: amounts and currencies
+
+# --- ledger ---
+test/letflow/api/ledger_settings_manage_test.exs  # ledger: postings, balances and their guards
+test/letflow/definitions/module_writes_ledger_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/as_of_date_guard_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/as_of_date_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/authorize_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/available_disclosure_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/balance_reconcile_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/codes_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/concurrent_no_negative_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/credential_callers_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/credential_plumbing_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/cutoff_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/document_posted_audit_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/expected_on_hand_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/gap_free_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/handler_post_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/idempotency_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/key_bound_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/lock_order_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/negative_balance_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/offline_fields_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/policy_pure_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/policy_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/post_balance_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/posting_guard_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/posting_plan_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/read_tenancy_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/report_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/reversal_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/scope_refusal_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/scoped_read_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/security_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/storage_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/tenancy_test.exs  # ledger: postings, balances and their guards
+test/letflow/ledger/two_posting_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/assets/kind_change_posting_registration_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/assets/ledger_policy_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/catalog_ledger_hash_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/ledger_registration_test.exs  # ledger: postings, balances and their guards (also a fixed security pin)
+test/letflow/modules/stock/ledger_policy_test.exs  # ledger: postings, balances and their guards
+
+# --- access ---
+test/letflow/api/authorization_ac9_test.exs  # access: who may read or write
+test/letflow/api/authorization_enforcement_test.exs  # access: who may read or write
+test/letflow/api/authorization_overlay_test.exs  # access: who may read or write
+test/letflow/api/authorization_role_realm_test.exs  # access: who may read or write
+test/letflow/api/authorization_tenant_admin_test.exs  # access: who may read or write
+test/letflow/api/authorization_tenant_auditor_test.exs  # access: who may read or write
+test/letflow/api/authorization_test.exs  # access: who may read or write
+test/letflow/api/data_export_permission_test.exs  # access: who may read or write
+test/letflow/api/hr_access_test.exs  # access: who may read or write
+test/letflow/api/permission_matrix_files_test.exs  # access: who may read or write
+test/letflow/api/permission_matrix_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/api/photos_permissions_test.exs  # access: who may read or write
+test/letflow/api/platform_admin_role_binding_test.exs  # access: who may read or write
+test/letflow/api/platform_scope_authorization_test.exs  # access: who may read or write
+test/letflow/api/platform_scope_inventory_test.exs  # access: who may read or write
+test/letflow/api/platform_scope_not_conferred_test.exs  # access: who may read or write
+test/letflow/api/role_scope_grants_policy_keys_test.exs  # access: who may read or write
+test/letflow/api/route_scope_exam_guard_test.exs  # access: who may read or write
+test/letflow/api/route_scope_module_rows_test.exs  # access: who may read or write
+test/letflow/api/route_scope_on_flip_blocker_test.exs  # access: who may read or write
+test/letflow/api/route_scope_resolver_test.exs  # access: who may read or write
+test/letflow/api/route_scope_self_service_entry_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/api/route_scope_self_service_test.exs  # access: who may read or write
+test/letflow/api/route_scope_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/api/route_scope_walk_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/api/scope_for_role_test.exs  # access: who may read or write
+test/letflow/api/scope_without_role_test.exs  # access: who may read or write
+test/letflow/api/tasks_work_in_scope_test.exs  # access: who may read or write
+test/letflow/engine/complete_task_entity_writes_type_access_test.exs  # access: who may read or write
+test/letflow/engine/complete_task_entity_writes_write_permission_test.exs  # access: who may read or write
+test/letflow/engine/lua_host_no_handler_access_test.exs  # access: who may read or write
+test/letflow/entities/record_access_test.exs  # access: who may read or write
+test/letflow/entities/request_access_test.exs  # access: who may read or write
+test/letflow/entities/scope_all_scan_test.exs  # access: who may read or write
+test/letflow/entities/scoped_writes_test.exs  # access: who may read or write
+test/letflow/entities/type_access_test.exs  # access: who may read or write
+test/letflow/entities/write_access_test.exs  # access: who may read or write
+test/letflow/entities/write_scope_test.exs  # access: who may read or write
+test/letflow/identity/audit_context_test.exs  # access: who may read or write
+test/letflow/identity/binding_writers_scan_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/identity/color_contrast_test.exs  # access: who may read or write
+test/letflow/identity/last_admin_paths_test.exs  # access: who may read or write
+test/letflow/identity/role_scope_grants_test.exs  # access: who may read or write
+test/letflow/identity/role_scope_grants_writers_test.exs  # access: who may read or write
+test/letflow/identity/scoped_approvers_test.exs  # access: who may read or write
+test/letflow/identity/tenant_admin_guard_test.exs  # access: who may read or write
+test/letflow/identity/tenant_update_changeset_removed_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/modules/access_file_test.exs  # access: who may read or write
+test/letflow/modules/assets/access_test.exs  # access: who may read or write
+test/letflow/modules/catalog_items/access_test.exs  # access: who may read or write
+test/letflow/modules/catalog_scope_declarations_test.exs  # access: who may read or write
+test/letflow/modules/codes/access_test.exs  # access: who may read or write
+test/letflow/modules/hr/access_test.exs  # access: who may read or write
+test/letflow/modules/locations/access_test.exs  # access: who may read or write
+test/letflow/modules/maintenance/access_test.exs  # access: who may read or write
+test/letflow/modules/org/access_test.exs  # access: who may read or write
+test/letflow/modules/stock/access_test.exs  # access: who may read or write
+test/letflow/plugs/admission_observability_test.exs  # access: who may read or write
+test/letflow/plugs/admission_pipeline_test.exs  # access: who may read or write
+test/letflow/plugs/admission_test.exs  # access: who may read or write
+test/letflow/plugs/api_pipeline_body_errors_test.exs  # access: who may read or write
+test/letflow/plugs/api_pipeline_integration_test.exs  # access: who may read or write
+test/letflow/plugs/api_pipeline_scope_set_error_test.exs  # access: who may read or write
+test/letflow/plugs/api_pipeline_too_large_test.exs  # access: who may read or write
+test/letflow/plugs/auth_attempt_limit_test.exs  # access: who may read or write
+test/letflow/plugs/auth_outage_test.exs  # access: who may read or write
+test/letflow/plugs/auth_pipeline_configurable_verifier_test.exs  # access: who may read or write
+test/letflow/plugs/auth_pipeline_scope_on_test.exs  # access: who may read or write
+test/letflow/plugs/auth_pipeline_scope_test.exs  # access: who may read or write
+test/letflow/plugs/auth_pipeline_test.exs  # access: who may read or write
+test/letflow/plugs/authorize_scope_on_test.exs  # access: who may read or write
+test/letflow/plugs/authorize_test.exs  # access: who may read or write
+test/letflow/plugs/client_ip_config_test.exs  # access: who may read or write
+test/letflow/plugs/client_ip_test.exs  # access: who may read or write
+test/letflow/plugs/content_type_test.exs  # access: who may read or write
+test/letflow/plugs/cors_test.exs  # access: who may read or write
+test/letflow/plugs/crash_log_authorization_redaction_test.exs  # access: who may read or write
+test/letflow/plugs/csv_body_parser_test.exs  # access: who may read or write
+test/letflow/plugs/http_metrics_test.exs  # access: who may read or write
+test/letflow/plugs/iss0736_oidc_live_revocation_test.exs  # access: who may read or write
+test/letflow/plugs/iss0778_platform_role_seeding_e2e_test.exs  # access: who may read or write
+test/letflow/plugs/login_discovery_rate_limit/bucket_test.exs  # access: who may read or write
+test/letflow/plugs/login_discovery_rate_limit_test.exs  # access: who may read or write
+test/letflow/plugs/multipart_length_limit_test.exs  # access: who may read or write
+test/letflow/plugs/pending_admin_login_response_test.exs  # access: who may read or write
+test/letflow/plugs/platform_scope_facts_test.exs  # access: who may read or write
+test/letflow/plugs/public_read_rate_limit_test.exs  # access: who may read or write
+test/letflow/plugs/safe_json_parser_test.exs  # access: who may read or write
+test/letflow/plugs/tenant_status_test.exs  # access: who may read or write
+test/letflow/plugs/xlsx_body_parser_test.exs  # access: who may read or write
+test/letflow/scripts/vortex_karl_entities_access_test.exs  # access: who may read or write
+test/letflow/security_probe/g01_matrix_shard_0_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g01_matrix_shard_1_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g01_matrix_shard_2_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g01_matrix_shard_3_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g01_route_role_matrix_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g02_writer_start_inventory_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g03_source_provenance_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g04_artifact_surfaces_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g04_canary_detector_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g04_dlq_surface_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g04_http_surfaces_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g04_outbound_surfaces_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g05_audit_row_schema_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g05_audit_writer_matrix_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g06_outbound_dispatch_probes_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g06_outbound_http_inventory_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g07_cursor_codec_probe_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g07_cursor_traversal_probe_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g08_uat_safety_equivalence_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g09_migration_impact_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g10_config_registry_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g11_route_inventory_probe_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g11_secret_scan_probe_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g12_advisory_gate_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g13_malformed_input_matrix_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g13_route_no_5xx_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/security_probe/g14_refusal_mapping_matrix_test.exs  # access: who may read or write (also a fixed security pin)
+test/letflow/tasks/scope_node_id_no_writer_scan_test.exs  # access: who may read or write
+
+# --- tenant ---
+test/letflow/entities/query_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/entities/records_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/entities/records_write_hook_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/modules/catalog_items/tracking_policy_cross_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/record_triggers/tenant_isolation_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/entities_scope_writes_http_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/promotion_platform_events_two_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/req446_cross_tenant_denial_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tasks_scope_inv5_http_test.exs  # tenant separation: no row crosses a tenant or a scope
+
+# --- added: access ---
+test/letflow/api/tenant_security_manage_test.exs  # access: authentication and secrets
+test/letflow/api_token_auth_pipeline_test.exs  # access: authentication and secrets
+test/letflow/engine/platform_hosts_redaction_test.exs  # access: authentication and secrets
+test/letflow/instances/step_log_secret_test.exs  # access: authentication and secrets
+test/letflow/secrets_test.exs  # access: authentication and secrets
+
+# --- added: access ---
+test/letflow/api/platform_admin_outside_platform_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/api/platform_catalogue_has_no_write_route_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/api/platform_escalation_guard_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/api/platform_marker_not_writable_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/api/platform_prefix_uniform_403_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/api/platform_tenant_status_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/platform_call_activation_authority_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/platform_call_company_tenant_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/platform_call_foreign_source_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/platform_call_person_taint_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/platform_call_write_path_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/definitions/register_tenant_start_inv5_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/engine/module_call_authority_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/engine/platform_call_completer_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/engine/platform_call_subprocess_start_refused_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/engine/platform_dispatch_tenant_guard_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/platform_functions/module_tenant_rule_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/platform_functions/tenant_create_callers_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/platform_tenant_test.exs  # access: platform authority stays with the platform tenant
+test/letflow/routers/platform_call_start_route_test.exs  # access: platform authority stays with the platform tenant
+
+# --- added: access ---
+test/letflow/api/module_guard_test.exs  # access: who may read or write
+test/letflow/api/scope_allowed_set_test.exs  # access: who may read or write
+test/letflow/api/scope_gate_test.exs  # access: who may read or write
+test/letflow/api/scope_test.exs  # access: who may read or write
+test/letflow/api/tenant_custom_roles_test.exs  # access: who may read or write
+test/letflow/definitions/promotion_access_test.exs  # access: who may read or write
+test/letflow/definitions/start_permission_scope_test.exs  # access: who may read or write
+test/letflow/definitions/start_permission_test.exs  # access: who may read or write
+test/letflow/entities/module_read_gate_test.exs  # access: who may read or write
+test/letflow/entities/query_cursor_field_grants_test.exs  # access: who may read or write
+test/letflow/entities/restrictions_test.exs  # access: who may read or write
+test/letflow/identity/binding_refusal_test.exs  # access: who may read or write
+test/letflow/identity/enforced_writers_invariant_test.exs  # access: who may read or write
+test/letflow/identity/last_interactive_admin_controls_test.exs  # access: who may read or write
+test/letflow/identity/last_interactive_admin_guard_test.exs  # access: who may read or write
+test/letflow/identity/sync_scope_guard_test.exs  # access: who may read or write
+test/letflow/identity/tenant_admin_guard_scoped_test.exs  # access: who may read or write
+test/letflow/routers/entities_write_permission_test.exs  # access: who may read or write
+test/letflow/routers/entities_write_type_access_test.exs  # access: who may read or write
+test/letflow/routers/me_access_test.exs  # access: who may read or write
+test/letflow/routers/tenant_admin_routes_test.exs  # access: who may read or write
+test/letflow/routers/tenant_auditor_routes_test.exs  # access: who may read or write
+
+# --- added: cheap (no database, or 3 s or less) ---
+test/letflow/admission_tenant_floor_config_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/definitions/service_scope_validator_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/definitions/solution_pack_bilimbaga_field_restrictions_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/engine/wasm/plugin_handler_ac7_cross_platform_regression_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/event_store/registry_tenant_schema_missing_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/help/platform_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/identity/group_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/identity/sync_read_count_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/identity/tenant_membership_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/identity/tenant_role_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/identity/tenant_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/keycloak_tenant_realm_template_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/keycloak_tenant_realm_template_v2_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/keycloak_tenant_realm_template_v3_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/keycloak_tenant_realm_template_v4_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/modules/exam/exam_analytics_reports_scope_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/no_smtp_secret_guard_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/platform_tenant_prefix_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/platform_tenant_runtime_config_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/release/platform_admin_token_runbook_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/req442_tenant_mode_schema_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/mobile_tenant_config_inactive_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/mobile_tenant_config_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/no_tenant_wasm_registration_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/onboarding_scope_extension_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_default_slug_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_env_label_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_inactive_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_oidc_env_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_tenant_type_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_config_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/routers/tenant_install_ddl_failure_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/secrets_runtime_config_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/signup_tenant_create_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/letflow/tenant_provisioning_script_events_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/mix/tasks/letflow.backfill_script_hmac_secrets_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/mix/tasks/letflow.check_scope_node_paths_writers_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/mix/tasks/letflow_scope_enforcement_break_glass_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/scripts/uat_platform_skipped_sidecars_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/scripts/uat_preflight_platform_admin_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/support/tenant_schema_reaper_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+test/support/tenant_template_retry_test.exs  # cheap (no database, or 3 s or less): kinds by its name
+
+# --- added: ledger ---
+test/letflow/modules/assets/opening_posting_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/assets/opening_posting_unit_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/mes_core/batch_posting_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/stock/master_posting_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/stock/posting_refusal_log_test.exs  # ledger: postings, balances and their guards
+test/letflow/modules/stock/posting_registration_test.exs  # ledger: postings, balances and their guards
+
+# --- added: tenant separation ---
+test/letflow/api/tenant_target_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/engine/service_task_tenant_isolation_test.exs  # tenant separation: one tenant's host does not stall the service tasks of others
+test/letflow/routers/attachment_link_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/audit_platform_entries_isolation_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/entities_scope_http_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/self_service_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/shared_stock_access_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/shared_stock_access_writes_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tasks_form_hook_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tasks_required_permission_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tasks_scope_http_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tenant_scope_enforcement_on_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/routers/tenant_settings_scope_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/scope_enforcement_on_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/scope_enforcement_test.exs  # tenant separation: no row crosses a tenant or a scope
+test/letflow/scripts/entity_write_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
+# --- added: the guards of the directories and words of the second widening, whatever their time ---
+test/letflow/api/keycloak_realm_audience_mapper_test.exs  # access: tokens, roles and realms
+test/letflow/api/keycloak_realm_mobile_client_test.exs  # access: tokens, roles and realms
+test/letflow/api/roles_matrix_parity_test.exs  # access: tokens, roles and realms
+test/letflow/api/scope/deny_reason_agreement_test.exs  # access: scope enforcement
+test/letflow/api/scope/enforce_backstop_test.exs  # access: scope enforcement
+test/letflow/api/scope/enforce_test.exs  # access: scope enforcement
+test/letflow/api/scope/shadow_counters_migration_test.exs  # access: scope enforcement
+test/letflow/api/scope/shadow_evidence_test.exs  # access: scope enforcement
+test/letflow/currencies/catalog_test.exs  # money: amounts and currencies
+test/letflow/definitions/role_binding_test.exs  # access: tokens, roles and realms
+test/letflow/docs/roles_on_flip_docs_test.exs  # access: tokens, roles and realms
+test/letflow/engine/complete_task_redacted_sentinel_test.exs  # access: secrets and answers do not leak
+test/letflow/engine/token_test.exs  # access: tokens, roles and realms
+test/letflow/engine/variable_labels_redaction_test.exs  # access: secrets and answers do not leak
+test/letflow/iss0408_join_token_record_test.exs  # access: tokens, roles and realms
+test/letflow/login_discovery/notifier_no_leak_test.exs  # access: secrets and answers do not leak
+test/letflow/modules/catalog_items/mes_role_grants_test.exs  # access: tokens, roles and realms
+test/letflow/modules/exam/exam_snapshot_leak_test.exs  # access: secrets and answers do not leak
+test/letflow/modules/stock/mes_role_grants_test.exs  # access: tokens, roles and realms
+test/letflow/oidc/provider_registry_multi_realm_test.exs  # access: tokens, roles and realms
+test/letflow/oidc/realm_probe_test.exs  # access: tokens, roles and realms
+test/letflow/realm_users_runtime_config_test.exs  # access: tokens, roles and realms
+test/letflow/role_registry_test.exs  # access: tokens, roles and realms
+test/letflow/routers/claimed_task_and_attachment_participation_test.exs  # access: tokens, roles and realms
+test/letflow/routers/entities_answer_key_field_leak_test.exs  # access: secrets and answers do not leak
+test/letflow/routers/gh2552_token_issuer_test.exs  # access: tokens, roles and realms
+test/letflow/routers/gh2564_deactivation_revokes_tokens_test.exs  # access: tokens, roles and realms
+test/letflow/routers/gh2573_revoke_token_errors_test.exs  # access: tokens, roles and realms
+test/letflow/routers/history_redaction_test.exs  # access: secrets and answers do not leak
+test/letflow/routers/identity_pending_admin_grants_test.exs  # access: tokens, roles and realms
+test/letflow/routers/identity_role_rebind_test.exs  # access: tokens, roles and realms
+test/letflow/routers/identity_roles_guard_test.exs  # access: tokens, roles and realms
+test/letflow/routers/variable_redaction_routes_test.exs  # access: secrets and answers do not leak
+test/letflow/scope_enforcement/on_flip_guards_test.exs  # access: scope enforcement
+test/letflow/scope_enforcement/on_gate_test.exs  # access: scope enforcement
+test/letflow/scope_enforcement/refused_audit_test.exs  # access: scope enforcement
+test/letflow/scope_enforcement/shadow_window_test.exs  # access: scope enforcement
+test/letflow/scope_node_paths/consistency_check_test.exs  # access: scope enforcement
+test/letflow/scope_node_paths/migration_test.exs  # access: scope enforcement
+test/letflow/scope_node_paths/read_test.exs  # access: scope enforcement
+test/letflow/scope_node_paths/retire_guard_test.exs  # access: scope enforcement
+test/letflow/scope_node_paths/write_test.exs  # access: scope enforcement
+test/letflow/secrets/log_filter_test.exs  # access: secrets and answers do not leak
+test/letflow/secrets/redaction_test.exs  # access: secrets and answers do not leak
+test/letflow/signup/realm_users_test.exs  # access: tokens, roles and realms
+test/letflow/tenant_provisioner/default_modules_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioner/limit_messages_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioner/realm_request_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioner/request_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioner/sweep_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/backfill_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/column_promotion_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/constraint_fk_activation_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/entity_event_type_seeding_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/migration_replay_boot_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/task_completed_backfill_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_purge/aside_test.exs  # tenant separation: provisioning and purge
+test/letflow/webhooks_redaction_test.exs  # access: secrets and answers do not leak
+test/scripts/check_realm_roles_test.exs  # access: tokens, roles and realms
+test/scripts/seed_least_role_token_check_test.exs  # access: tokens, roles and realms
+test/scripts/uat_preflight_no_app_role_test.exs  # access: tokens, roles and realms
+test/support/bpm_default_realm_displacement_gate_test.exs  # access: tokens, roles and realms
+test/support/bpm_default_realm_displacement_test.exs  # access: tokens, roles and realms
+
+# --- added: every file of these kinds that needs no database, whatever its time ---
+test/letflow/definitions/platform_call_write_paths_scan_test.exs  # access: source scan of every writer of a definition row that can hold a platform call
+test/letflow/definitions/required_permission_validation_test.exs  # access: a definition's required permission is validated
+test/letflow/entities/records_scope_all_scan_test.exs  # access: source scan of the callers that read records with scope all
+test/letflow/identity/binding_writers_membership_rows_test.exs  # access: source scan of the writers of memberships and role bindings
+test/letflow/identity/tenant_outbound_cap_env_test.exs  # tenant separation: the per-tenant outbound cap setting
+test/letflow/login_directory/no_secret_in_repo_test.exs  # access: no secret is committed
+test/letflow/modules/access_files_baseline_test.exs  # access: the module access files match their baseline
+test/letflow/platform_functions/impl/tenant_derive_hostname_test.exs  # tenant separation: the tenant's derived host name
+test/letflow/platform_functions/impl/tenant_provision_realm_and_invite_test.exs  # tenant separation: realm and invite of a new tenant
+test/letflow/production_tenant_onboarding_runbook_test.exs  # tenant separation: the production tenant onboarding runbook
+test/letflow/qa_platform_step_runner_env_test.exs  # access: the platform step runner's QA environment gate
+test/letflow/scope_enforcement_flip_authority_test.exs  # access: only the named authority switches scope enforcement on
+test/mix/tasks/letflow.check_role_scope_grants_writers_test.exs  # access: source check of the writers of role scope grants
+test/scripts/bp_platform_01_onboarding_status_test.exs  # tenant separation: the tenant onboarding scenario script
+test/scripts/bp_platform_01_step_log_test.exs  # tenant separation: the step log of the tenant onboarding script
+test/scripts/qoimeks_qa2_fixture_ledger3_test.exs  # ledger: the QA tenant's ledger fixture script
+test/support/tenant_slug_test.exs  # tenant separation: test tenant slugs do not collide
+
+# --- added: access and tenant separation whose names did not say so before ---
+test/letflow/api/admin_plane_under_on_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/api/approval_routes_manage_test.exs  # access: four-eyes and separation of duties
+test/letflow/api/approval_rules_manage_test.exs  # access: four-eyes and separation of duties
+test/letflow/api/context_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/api/identity_id_hardening_test.exs  # access: identity, sign-in and login discovery
+test/letflow/approval/routes_test.exs  # access: four-eyes and separation of duties
+test/letflow/approval/stage_test.exs  # access: four-eyes and separation of duties
+test/letflow/approval_rules_default_test.exs  # access: four-eyes and separation of duties
+test/letflow/approval_rules_test.exs  # access: four-eyes and separation of duties
+test/letflow/attachments_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/audit_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/definitions/distinct_from_single_member_warning_test.exs  # access: four-eyes and separation of duties
+test/letflow/definitions/distinct_from_validation_test.exs  # access: four-eyes and separation of duties
+test/letflow/definitions/outbound_destinations_override_http_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/definitions/outbound_destinations_refused_http_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/definitions/promotion_review_store_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine/completer_overwrite_test.exs  # access: a completer cannot overwrite another step's variable (INV-2)
+test/letflow/engine/module_call_approval_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine/q1051_meridian_l1_cro_and_assessment_sod_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine/req465_meridian_loan_distinct_from_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine/req465_meridian_regulatory_distinct_from_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine/req466_swiftroute_distinct_from_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine/req466_vortex_distinct_from_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine/restricted_variable_entity_writes_test.exs  # access: restricted fields (INV-2)
+test/letflow/engine/separation_of_duties_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine/service_task_dispatcher_poller_test.exs  # tenant separation: the dispatch poller does not stall on one tenant
+test/letflow/engine/service_task_restricted_outbound_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/engine_distinct_from_concurrency_test.exs  # access: four-eyes and separation of duties
+test/letflow/engine_distinct_from_test.exs  # access: four-eyes and separation of duties
+test/letflow/event_store/instance_visibility_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/gh2718_instance_visible_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/identity_login_directory_concurrency_test.exs  # access: identity, sign-in and login discovery
+test/letflow/identity_login_directory_test.exs  # access: identity, sign-in and login discovery
+test/letflow/identity_test.exs  # access: identity, sign-in and login discovery
+test/letflow/login_directory/key_rotation_test.exs  # access: identity, sign-in and login discovery
+test/letflow/login_directory/plan_user_change_test.exs  # access: identity, sign-in and login discovery
+test/letflow/login_directory_runtime_config_test.exs  # access: identity, sign-in and login discovery
+test/letflow/login_directory_test.exs  # access: identity, sign-in and login discovery
+test/letflow/login_discovery_runtime_config_test.exs  # access: identity, sign-in and login discovery
+test/letflow/login_discovery_test.exs  # access: identity, sign-in and login discovery
+test/letflow/modules/assets/approval_route_test.exs  # access: four-eyes and separation of duties
+test/letflow/modules/assets/assets_approve_tasks_test.exs  # access: four-eyes and separation of duties
+test/letflow/modules/hr/contract_approval_test.exs  # access: four-eyes and separation of duties
+test/letflow/modules/hr/order_approval_test.exs  # access: four-eyes and separation of duties
+test/letflow/modules/pack_outbound_guard_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/modules/stock/approval_route_test.exs  # access: four-eyes and separation of duties
+test/letflow/modules/stock/quick_count_self_approval_test.exs  # access: four-eyes and separation of duties
+test/letflow/modules/stock/stock_approve_tasks_test.exs  # access: four-eyes and separation of duties
+test/letflow/modules/stock/storekeeper_test.exs  # access: the STOREKEEPER role holds the stock permissions and nothing administrative
+test/letflow/notifications/outbound_cap_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/outbound_destination_allow_list_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/outbound_destination_byte_caps_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/outbound_destination_recheck_at_dispatch_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/outbound_destinations_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/platform_processes/script_policy_approval_test.exs  # access: four-eyes and separation of duties
+test/letflow/req442_login_directory_disclose_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/approval_routes_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/approval_rules_corpus_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/approval_rules_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/audit_visibility_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/data_export_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/definitions_distinct_from_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/definitions_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/definitions_write_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/documents_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/entities_aggregate_restricted_join_test.exs  # access: restricted fields (INV-2)
+test/letflow/routers/entities_export_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/entities_managed_by_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/entities_query_restricted_filter_test.exs  # access: restricted fields (INV-2)
+test/letflow/routers/entities_query_restricted_walker_test.exs  # access: restricted fields (INV-2)
+test/letflow/routers/entities_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/gh2718_attachment_instance_check_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/gh2778_attachment_malformed_id_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/group_member_self_add_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/identity_gh2547_audit_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/identity_login_directory_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/identity_reset_password_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/identity_sign_in_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/identity_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/identity_users_import_sign_in_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/identity_users_import_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/instances_restricted_field_events_test.exs  # access: restricted fields (INV-2)
+test/letflow/routers/instances_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/last_interactive_admin_routes_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/login_discovery_mount_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/login_discovery_notifier_uniform_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/login_discovery_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/login_discovery_timing_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/off_shadow_byte_identity_2c_i_b_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/off_shadow_byte_identity_test.exs  # access: identity, sign-in and login discovery
+test/letflow/routers/outbound_destinations_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/routers/promotion_approve_reject_stored_ids_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/promotion_context_shaping_test.exs  # access: the promotion context is shaped for the caller (INV-10)
+test/letflow/routers/promotions_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/public_read_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/req077_promotion_pipeline_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/req078_supporting_routes_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/req196_audit_route_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/req212_attachments_routes_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/req317_record_attachments_routes_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/req386_attachment_links_routes_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/script_policy_sod_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/service_principal_route_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/sys_variables_response_test.exs  # access: the engine-written _sys values never reach a client (INV-2)
+test/letflow/routers/tasks_approval_route_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/tasks_distinct_from_test.exs  # access: four-eyes and separation of duties
+test/letflow/routers/tasks_test.exs  # access: tenant separation, permission refusals and visibility
+test/letflow/routers/webhooks_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/row_approval_test.exs  # access: four-eyes and separation of duties
+test/letflow/scripts/meridian_l1_distinct_from_memo_review_fixture_test.exs  # access: four-eyes and separation of duties
+test/letflow/scripts/req465_meridian_distinct_from_fixture_test.exs  # access: four-eyes and separation of duties
+test/letflow/scripts/req466_distinct_from_fixture_test.exs  # access: four-eyes and separation of duties
+test/letflow/scripts/sod_test.exs  # access: four-eyes and separation of duties
+test/letflow/scripts/validation_restricted_inputs_test.exs  # access: restricted fields (INV-2)
+test/letflow/webhooks_mapping_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/letflow/webhooks_test.exs  # access: outbound destinations and webhooks (SSRF)
+test/mix/tasks/letflow.login_directory_tasks_test.exs  # access: identity, sign-in and login discovery
