@@ -1,7 +1,7 @@
 defmodule Letflow.Documents.FormTemplateTest do
   use ExUnit.Case, async: true
   @moduletag :unit
-  alias Letflow.Documents.{FormPrint, FormTemplate}
+  alias Letflow.Documents.{FormPrint, FormTemplate, ShippedTemplate}
   alias FormTemplate.{Keys, Xml}
   alias Letflow.FormTemplateDocx, as: D
 
@@ -25,7 +25,7 @@ defmodule Letflow.Documents.FormTemplateTest do
   end
 
   test "S1-accept all shipped forms and S1-one-parse fixed point" do
-    for form <- FormPrint.forms() do
+    for form <- FormPrint.forms() -- ShippedTemplate.forms() do
       assert {:ok, first} = FormTemplate.check(form, D.valid(form) |> D.zip()), form
       assert {:ok, second} = FormTemplate.check(form, first.bytes), form
       assert second.bytes == first.bytes
@@ -49,6 +49,31 @@ defmodule Letflow.Documents.FormTemplateTest do
                :web_settings
              ]
 
+      {:ok, ct} = Xml.parse(parts["[Content_Types].xml"])
+
+      for node <- Xml.named(ct, "Override") do
+        assert Map.has_key?(parts, String.trim_leading(Xml.attr(node, "PartName"), "/"))
+      end
+
+      {:ok, rel} = Xml.parse(parts["_rels/.rels"])
+
+      for node <- Xml.named(rel, "Relationship"),
+          do: assert(Map.has_key?(parts, Xml.attr(node, "Target")))
+    end
+  end
+
+  test "S1-accept a shipped .docx template as it is, and S1-one-parse fixed point" do
+    for form <- ShippedTemplate.forms() do
+      {:ok, shipped} = ShippedTemplate.bytes(form)
+      assert {:ok, first} = FormTemplate.check(form, shipped), form
+      assert {:ok, second} = FormTemplate.check(form, first.bytes), form
+      assert second.bytes == first.bytes
+      assert second.sha256 == first.sha256
+      assert first.sha256 == Base.encode16(:crypto.hash(:sha256, first.bytes), case: :lower)
+      parts = D.unpack(first.bytes)
+      refute parts["word/settings.xml"] =~ "footnotePr"
+      refute parts["word/settings.xml"] =~ "endnotePr"
+      refute parts["word/settings.xml"] =~ "rsids"
       {:ok, ct} = Xml.parse(parts["[Content_Types].xml"])
 
       for node <- Xml.named(ct, "Override") do

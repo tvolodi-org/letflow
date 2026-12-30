@@ -98,6 +98,10 @@
     {
       "name": "signer_snapshot",
       "type": "json"
+    },
+    {
+      "name": "annual_leave_days",
+      "type": "integer"
     }
   ],
   "foreign_keys": [
