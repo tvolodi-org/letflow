@@ -41,6 +41,7 @@ import HrEmployeeCardPage, { type HrCardTab } from './HrEmployeeCardPage'
 import HrEmployeeCreatePage from './HrEmployeeCreatePage'
 import type { DismissalType } from './hrDismissal.api'
 import { hrEmployeesApi, hrRefusal, type HrCard } from './hrEmployees.api'
+import { hrApi } from './hr.api'
 import { HrIntlProvider } from './hrMessages'
 import { printErrorId } from './hrPrint'
 import { cardPrintDocuments } from './hrPrintDocuments'
@@ -86,7 +87,10 @@ function HrEmployeesInner({
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const keys = useHrQueryKeys()
   // T-5464: the card documents whose languages come out of ONE file (the labour contract).
-  const printLanguages = useHrPrintLanguages()
+  const printLanguages = useHrPrintLanguages({
+    readKey: keys.printLanguages(),
+    read: hrApi.printLanguages,
+  })
   const navigate = useNavigate()
   const org = useHrOrgOptions(useHrQueryKeys())
   /** The language of the interface: the print dialog opens in it when the document has it (REQ-938). */

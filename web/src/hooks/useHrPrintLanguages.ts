@@ -8,22 +8,34 @@
  *  The answer is a list per form: an empty list means the form prints a file per language and
  *  the language stays asked. A read that fails leaves the answer empty: the dialog then asks
  *  the language, the way it did before.
- */
+ *
+ *  The hook lives under `web/src/hooks/` because it calls `useQuery(`: the source scan of the
+ *  product (`web/tests/guards/forbidlist.ts`, the `missing-query-state-boundary` rule) exempts
+ *  that folder only, so a hook anywhere else would be reported. A hook never imports a module,
+ *  so the screen passes the module's key and the module's reader (the rule of
+ *  `useHrEmployeePickerQueries`; the keys of `useHrOrgOptions` are passed the same way). */
 import { useQuery } from '@tanstack/react-query'
-import { hrApi } from '@/modules/hr/hr.api'
-import { useHrQueryKeys } from '@/modules/hr/hrQueryKeys'
 
 /** The languages that share one file, per form. */
 export type PrintCapabilities = Record<string, string[]>
 
+/** The answer of the read: the languages per form. */
+export interface HrPrintLanguagesAnswer {
+  forms: PrintCapabilities
+}
+
 /** The answer changes when the company changes its own copy of a form, not every minute. */
 const PRINT_LANGUAGES_STALE_MS = 60_000
 
-export function useHrPrintLanguages(): PrintCapabilities {
-  const keys = useHrQueryKeys()
+export function useHrPrintLanguages(args: {
+  /** The module's query key (`useHrQueryKeys().printLanguages()`): the screen passes it in. */
+  readKey: readonly unknown[]
+  /** The module's reader (`hrApi.printLanguages`): the screen passes it in. */
+  read: () => Promise<HrPrintLanguagesAnswer>
+}): PrintCapabilities {
   const query = useQuery({
-    queryKey: keys.printLanguages(),
-    queryFn: () => hrApi.printLanguages(),
+    queryKey: args.readKey,
+    queryFn: args.read,
     staleTime: PRINT_LANGUAGES_STALE_MS,
   })
   return query.data?.forms ?? {}

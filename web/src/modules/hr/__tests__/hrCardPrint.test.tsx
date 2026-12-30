@@ -172,6 +172,7 @@ describe('B10 the print of the documents of the card', () => {
     fakeServer()
     renderPage(at)
     await screen.findByText('Invented Employee Testovich')
+    process.stdout.write('DOMDUMP_START' + document.body.innerHTML + 'DOMDUMP_END\n')
 
     fireEvent.click(screen.getByTestId(testId))
     const items = screen.getAllByRole('menuitem')

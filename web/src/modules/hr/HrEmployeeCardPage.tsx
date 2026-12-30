@@ -267,7 +267,10 @@ function HrEmployeeCardInner({
   const access = useAccess()
   // T-5464: the card documents whose languages come out of ONE file (the labour contract: one Word
   // file with a Kazakh and a Russian column), so their print asks no language.
-  const printLanguages = useHrPrintLanguages()
+  const printLanguages = useHrPrintLanguages({
+    readKey: keys.printLanguages(),
+    read: hrApi.printLanguages,
+  })
 
   const [tab, setTab] = useState<string>(initialTab)
   /** The leave tab stays mounted once opened: a tab switch must not drop a typed application. */
@@ -608,7 +611,6 @@ function HrEmployeeCardInner({
                     'filled',
                     current.record_id,
                     header => signerPrintNotice(header, t, locale),
-                    printLanguages,
                   )}
                   defaultLocale={locale}
                   errorId={printError ?? undefined}
