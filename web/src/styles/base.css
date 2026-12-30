@@ -876,4 +876,5 @@ body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), 
 .lf-hr-contract .lf-form__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .lf-hr-contract .lf-form__row > * { min-width: 0; }
 .lf-hr-contract .lf-form__row .lf-field, .lf-hr-contract .lf-form__row .lf-refpicker { width: 100%; }
+.lf-hr-contract .lf-form__row .lf-refpicker__anchor { flex: 1 1 auto; }
 @media (max-width: 640px) { .lf-hr-contract .lf-form__row { grid-template-columns: minmax(0, 1fr); } }
