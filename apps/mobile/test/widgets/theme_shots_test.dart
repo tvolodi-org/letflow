@@ -1,5 +1,5 @@
 // T-5429: 390 and 1440 px pictures of the app in its theme (sign-in, home, count list,
-// count sheet, a document form, a process instance, an error), en/ru/kk, light/dark. Writes PNGs
+// count sheet, a document form, a process instance, a task, an error), en/ru/kk, light/dark. Writes PNGs
 // to $TEAM_TASKDIR/shots (system temp when unset).
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -28,11 +28,13 @@ import 'package:letflow/features/stock/stock_providers.dart' as counts;
 import 'package:letflow/features/stock/voice/voice_source.dart';
 import 'package:letflow/i18n/ui_locale.dart';
 import 'package:letflow/renderers/process/process.dart';
+import 'package:letflow/renderers/task/task.dart';
 
 import '../features/codes/fakes.dart';
 import '../features/stock/fakes_voice.dart';
 import '../support/fake_app_auth_adapter.dart';
 import '../support/fake_http_gateway.dart';
+import '../support/fake_post_capable_http_gateway.dart' as post;
 import '../support/fake_put_capable_http_gateway.dart';
 import '../support/fake_secure_storage_platform.dart';
 import '../support/fake_write_gateway.dart';
@@ -294,6 +296,38 @@ void main() {
         );
         await t.pumpAndSettle();
         await _shot(t, 'process-instance', lang, theme);
+      });
+
+      shots('task', (t) async {
+        final gateway = post.FakePostCapableHttpGateway()
+          ..getResponses['/api/v1/tasks/t1'] = post.ScriptedResponse(
+            data: {
+              'id': 't1',
+              'instance_id': 'i1',
+              'node_id': 'n1',
+              'node_name': 'Review order',
+              'status': 'PENDING',
+              'created_at': '2026-01-01T00:00:00Z',
+              'updated_at': '2026-01-01T00:00:00Z',
+            },
+          );
+        await t.pumpWidget(
+          ProviderScope(
+            overrides: [
+              taskDetailControllerProvider.overrideWith(
+                (ref, id) => TaskDetailController(client: gateway, taskId: id),
+              ),
+            ],
+            child: _app(
+              brightness,
+              home: const Scaffold(
+                body: SafeArea(child: TaskDetailScreen(taskId: 't1')),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        await _shot(t, 'task', lang, theme);
       });
 
       shots('error', (t) async {
