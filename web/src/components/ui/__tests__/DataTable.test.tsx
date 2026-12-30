@@ -157,3 +157,18 @@ describe('T-1445 C4 tableRef and data-col', () => {
     expect(Array.from(ref.current!.querySelectorAll('th')).map((t) => t.getAttribute('data-col'))).toEqual(['a', 'b'])
   })
 })
+
+describe('T-5433 the column of the actions carries the class of the design system', () => {
+  it('the cell of the actions is `is-actions`: a phone card shows no "Actions" line', () => {
+    const columns: DataTableColumn<Row>[] = [
+      { id: 'name', header: 'Name', accessor: (r) => r.name },
+      { id: 'actions', header: 'Actions', actions: true, accessor: () => null },
+    ]
+    render(<DataTable columns={columns} data={ROWS} emptyMessage="No rows" />)
+    const cell = screen.getAllByTestId('datatable-cell-actions')[0]
+    expect(cell).toHaveClass('is-actions')
+    // The other columns keep their own classes.
+    expect(screen.getAllByTestId('datatable-cell-name')[0]).not.toHaveClass('is-actions')
+    expect(screen.getByTestId('datatable-header-actions')).toHaveClass('is-actions')
+  })
+})
