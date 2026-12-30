@@ -880,3 +880,12 @@ describe('T-5358 the form shipped as a Word file', () => {
     expect(screen.getByTestId('official-forms-notice')).not.toHaveTextContent('PDF')
   })
 })
+
+describe('T-5472 the Word-to-PDF converter is on', () => {
+  it.each(['z1', 'hr_contract'])('does not say "Word only" (%s); nothing replaces it', async (key) => {
+    getReply = () => json(200, { templates: rows, word_pdf: true })
+    render({ initialSelectedKey: key })
+    await screen.findByTestId('official-forms-current')
+    await waitFor(() => expect(screen.queryByTestId('official-forms-notice')).toBeNull())
+  })
+})

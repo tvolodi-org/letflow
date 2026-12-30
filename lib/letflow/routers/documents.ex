@@ -348,18 +348,24 @@ defmodule Letflow.Routers.Documents do
     filters = %{form: conn.query_params["form"], locale: conn.query_params["locale"]}
 
     case OFT.list(prefix(conn), filters) do
-      {:ok, rows} ->
-        Response.ok(conn, %{
-          "templates" => Enum.map(rows, &render_template_meta/1),
-          # T-5464: which languages of every form come out of ONE file. The screen shows one
-          # line for such a form and does not know the names of the forms.
-          "print_languages" =>
-            PrintLanguages.capabilities(prefix(conn), PrintLanguages.forms(), ["ru", "kk"])
-        })
-
-      other ->
-        reply_template_error(conn, other)
+      {:ok, rows} -> Response.ok(conn, template_list(rows, prefix(conn)))
+      other -> reply_template_error(conn, other)
     end
+  end
+
+  # T-5472: `word_pdf` says that a form printed from a Word template also prints as PDF, so the
+  # screen does not say "Word only". Absent while the converter is off: the answer is as before.
+  # T-5464: `print_languages` says which languages of every form come out of ONE file. The screen
+  # shows one line for such a form and does not know the names of the forms.
+  defp template_list(rows, prefix) do
+    body = %{"templates" => Enum.map(rows, &render_template_meta/1)}
+
+    body =
+      if Letflow.Documents.PdfConverter.enabled?(),
+        do: Map.put(body, "word_pdf", true),
+        else: body
+
+    Map.put(body, "print_languages", PrintLanguages.capabilities(prefix, PrintLanguages.forms(), ["ru", "kk"]))
   end
 
   defp handle_template_get(conn, id) do

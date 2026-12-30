@@ -15,6 +15,7 @@ defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
   import Letflow.DocumentSqlFixture, only: [exec!: 2, table: 2]
 
   alias Letflow.CompanyTemplateFixture, as: C
+  alias Letflow.PdfConverterStandIn, as: StandIn
   alias Letflow.Documents.PrintHeaders
   alias Letflow.Identity.TenantTimezone
   alias Letflow.Modules.Stock.CountPaperworkSource
@@ -66,6 +67,26 @@ defmodule Letflow.Modules.Stock.FormTemplatePrintRouterTest do
     {:ok, files} = :zip.unzip(conn.resp_body, [:memory])
     {_, xml} = Enum.find(files, fn {n, _} -> n == ~c"word/document.xml" end)
     xml |> String.replace("</w:p>", "\n") |> String.replace(~r/<[^>]+>/, "")
+  end
+
+  # T-5472: with the converter on, the PDF of a form with an own template is the converted copy.
+  test "P1 converter on: the official form and the plain act of an own template answer PDF",
+       ctx do
+    StandIn.switch_on!(StandIn.serve!(:pdf))
+    C.active!(ctx.schema, "z2", "ru")
+    id = issued(ctx)["id"]
+
+    pdf = print(ctx, id, "form=z2&format=pdf&lang=ru")
+    assert pdf.status == 200, pdf.resp_body
+    assert pdf.resp_body == StandIn.pdf()
+    assert header(pdf, PrintHeaders.own_header()) == "usable"
+    assert_received {:converted, _}
+
+    StandIn.switch_on!(StandIn.serve!(:refuses))
+    failed = print(ctx, id, "form=z2&format=pdf&lang=ru")
+    assert failed.status == 422, failed.resp_body
+    assert Jason.decode!(failed.resp_body)["reason"] == "pdf_unavailable"
+    assert print(ctx, id, "form=z2&format=docx&lang=ru").status == 200
   end
 
   test "R1 an active template is printed and filled with the document's data", ctx do

@@ -210,6 +210,8 @@ interface Spec {
   post?: { status: number; body: unknown }
   props?: OfficialFormTemplatesPageProps
   denied?: boolean
+  /** T-5472: the list says that Word forms also print as PDF. */
+  wordPdf?: boolean
 }
 
 function routesOf(spec: Spec): FixtureRoute[] {
@@ -240,6 +242,7 @@ function routesOf(spec: Spec): FixtureRoute[] {
                 // T-5464: the labour contract is ONE Word file with a Kazakh and a Russian column, so
                 // its Current line is ONE line naming the two languages. The server says it.
                 print_languages: { hr_contract: ['ru', 'kk'] },
+                ...(spec.wordPdf ? { word_pdf: true } : {}),
               },
             },
     },
@@ -394,6 +397,8 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // list too, so the detail header is the place where a shot shows its code and its name.
   mkScreen('official-forms-hr-contract', { props: { initialSelectedKey: 'hr_contract' } }),
   mkShellScreen('official-forms-hr-contract-shell', { props: { initialSelectedKey: 'hr_contract' } }),
+  // T-5472: the converter on: no "Word only" sentence.
+  mkShellScreen('official-forms-word-pdf-shell', { wordPdf: true, props: { initialSelectedKey: 'hr_contract' } }),
   // T-4438: the personal sheet of the list, selected (the same reason).
   mkScreen('official-forms-hr-pers-sheet', { props: { initialSelectedKey: 'hr_pers_sheet' } }),
   // T-4591: the three time orders of the list (work on a day off, overtime and a business trip).
