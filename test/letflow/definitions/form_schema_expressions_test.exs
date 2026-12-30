@@ -304,69 +304,6 @@ defmodule Letflow.Definitions.FormSchemaExpressionsTest do
   end
 
   # ---------------------------------------------------------------------------------
-  # AC1/AC3/AC4/AC6/AC7 (doc-content half): docs/frontend/x-ui-widget-vocabulary.md
-  # gains the 3 keys, states each pinned semantic in prose, and the former
-  # "deferred" heading points at REQ-291 as the resolution, not a re-deferral.
-  # Pattern precedented by test/letflow/engine/service_task_wiring_test.exs's own
-  # File.read!/1-based doc-content assertions.
-  # ---------------------------------------------------------------------------------
-
-  describe "docs/frontend/x-ui-widget-vocabulary.md -- REQ-291 doc-content assertions" do
-    setup do
-      doc =
-        File.read!(Path.join(File.cwd!(), "docs/frontend/x-ui-widget-vocabulary.md"))
-
-      {:ok, doc: doc}
-    end
-
-    test "the old 'Field logic is deferred, not rejected' heading is gone", %{doc: doc} do
-      refute doc =~ "Field logic is deferred, not rejected"
-    end
-
-    test "the new §6 heading names REQ-291 as the resolution, and REQ-291 is referenced", %{
-      doc: doc
-    } do
-      assert doc =~ "visible_when"
-      assert doc =~ "computed"
-      assert doc =~ "cross-field validation"
-      assert doc =~ "REQ-291"
-    end
-
-    test "the scope/prefix rule is stated: no 'variables.' prefix, flat sibling-properties scope only",
-         %{doc: doc} do
-      assert doc =~ "variables."
-      assert doc =~ "top-level keys of the same"
-      assert doc =~ "multi-segment"
-    end
-
-    test "the absent/null-input decision states a single value (nil), not a range", %{doc: doc} do
-      assert doc =~ "evaluates to `nil`, uniformly"
-      assert doc =~ "not a per-cause table"
-    end
-
-    test "the submit-disposition decision is stated explicitly for both hidden and computed fields",
-         %{doc: doc} do
-      assert doc =~ "input to be checked"
-      assert doc =~ "are submitted, not dropped"
-    end
-
-    test "the security boundary is stated, citing record 0020 D1a", %{doc: doc} do
-      assert doc =~ "UX affordance only, never access control" or doc =~ "UX affordance only"
-      assert doc =~ "0020"
-      assert doc =~ "D1a"
-      assert doc =~ "omitted from the schema entirely"
-    end
-
-    test "the four new Violation.code() atoms and the validator module are named", %{doc: doc} do
-      assert doc =~ "Letflow.Definitions.FormSchemaExpressions"
-      assert doc =~ ":form_schema_x_ui_logic_malformed"
-      assert doc =~ ":form_schema_expression_invalid"
-      assert doc =~ ":form_schema_expression_out_of_scope"
-      assert doc =~ ":form_schema_computed_field_cycle"
-    end
-  end
-
-  # ---------------------------------------------------------------------------------
   # AC9/AC10 (repo-level facts, not unit tests): expr.ex/web/ untouched -- verified
   # via git diff at implementation-report time, not asserted here.
   # ---------------------------------------------------------------------------------

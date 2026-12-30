@@ -24,7 +24,7 @@ export function ActionsTable({ rows }: { rows: ActionRow[] }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id: `problemReports.${id}` })
   const columns: DataTableColumn<ActionRow & { rowKey: string }>[] = [
-    { id: 'at', header: t('col.at'), mono: true, render: (r) => r.at || '—' },
+    { id: 'at', header: t('col.at'), mono: true, render: (r) => formatDateTime(r.at, { second: 'numeric' }) || '—' },
     { id: 'kind', header: t('col.kind'), render: (r) => r.kind },
     { id: 'name', header: t('col.name'), render: (r) => r.name },
   ]
@@ -39,7 +39,7 @@ export function RequestsTable({ rows }: { rows: RequestRow[] }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id: `problemReports.${id}` })
   const columns: DataTableColumn<RequestRow & { rowKey: string }>[] = [
-    { id: 'at', header: t('col.at'), mono: true, render: (r) => r.at || '—' },
+    { id: 'at', header: t('col.at'), mono: true, render: (r) => formatDateTime(r.at, { second: 'numeric' }) || '—' },
     { id: 'method', header: t('col.method'), mono: true, render: (r) => r.method },
     { id: 'path', header: t('col.path'), mono: true, render: (r) => r.path || '—' },
     { id: 'status', header: t('col.httpStatus'), mono: true, render: (r) => r.status || '—' },

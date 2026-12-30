@@ -1,307 +1,382 @@
 defmodule Letflow.Documents.FormPrintHrContractTest do
   @moduledoc """
-  REQ-960 slice 1: the CATALOGUE of the labour contract carries the eleven sections and every
-  clause of the owner's reference contract, in Russian and in Kazakh, and the layout holds them
-  in the order of the file.
+  T-5358: the standard labour contract is the shipped Word file
+  `priv/print_templates/hr_contract.docx` (two columns, Kazakh | Russian), filled by the same
+  engine as a company's own template. No JSON layout and no drawing code of it remain.
 
-  The wording is the file's own text, taken verbatim; the facts of ONE contract (the position,
-  the place of work, the salary, the dates of the work) are the PLACEHOLDERS of the wording, and
-  the print puts the value of the fact in the place the wording names it.
-
-  Pure (no database): the layout, the catalog and the print engine. IDs C1..C7.
+  Pure (no database). Every value here is invented. IDs S1..S8.
   """
 
   use ExUnit.Case, async: true
 
-  alias Letflow.Documents.FormPrint
-  alias Letflow.Documents.FormTemplate
+  alias Letflow.Documents.{FormPrint, FormTemplate, ShippedTemplate}
+  alias Letflow.Documents.FormTemplate.{Keys, Sample}
+  alias Letflow.Modules.Hr.{CardPrint, ContractClauses}
 
-  @clauses 190
-  @headings 11
+  @form "hr_contract"
+  @clean [scanner: ShippedTemplate]
 
-  # The facts the clauses of the file name, and the values the print of a contract carries for
-  # them. A slot the data carries no value for (here the length of the term and the two renewal
-  # ranges) carries an empty text: nothing is invented.
-  #
-  # The values are INVENTED (D-261): the position and the city of the reference contract are
-  # facts of that person and of that employer and are in no file of this repository.
+  # The values of one contract, all invented.
   @facts %{
     "org_name" => "Invented Company",
+    "org_bin" => "000000000000",
+    "number" => "T-1",
+    "contract_date" => "1 March 2026",
+    "place" => "Invented City",
     "position" => "Storekeeper",
-    "work_place" => "Astana",
-    "probation_months" => "3",
-    "probation_months_words" => "три",
-    "start_date" => "15 марта 2026 года",
+    "unit" => "Warehouse",
+    "employee" => "Invented Person",
+    "iin" => "000000000000",
+    "start_date" => "15 March 2026",
+    "end_date" => "14 March 2027",
     "salary" => "150000",
-    "salary_words" => "сто пятьдесят тысяч",
-    "term_length" => "",
-    "end_date" => "14 марта 2027 года",
-    "renewal_range" => "",
-    "prolongation_range" => ""
+    "salary_words" => "one hundred and fifty thousand",
+    "probation_months" => "3",
+    "probation_months_words" => "three",
+    "term_length" => "one year",
+    "renewal_range" => "range one",
+    "prolongation_range" => "range two",
+    "work_place" => "Invented City",
+    "annual_leave_days" => 28
   }
 
-  defp catalog, do: FormPrint.catalog()
+  defp bytes, do: elem(ShippedTemplate.bytes(@form), 1)
 
-  defp layout, do: elem(FormPrint.layout("hr_contract"), 1)
+  # Every name the file takes has a value: what the print builder of the contract offers, filled
+  # with invented text.
+  defp data(shape) do
+    {:ok, keys} = Keys.for_form(@form)
 
-  defp texts(layout, data, lang) do
-    layout
-    |> FormPrint.resolve(data, lang, catalog())
-    |> Enum.flat_map(fn
-      {:text, t} -> [t]
-      _ -> []
-    end)
+    base =
+      keys.data
+      |> Enum.reject(&String.starts_with?(&1, "sig."))
+      |> Map.new(&{&1, "value of " <> &1})
+      |> Map.merge(@facts)
+      |> Map.merge(%{
+        "employee" => "Invented Person",
+        "employer" => "Invented Signer",
+        "employer_position" => "Director"
+      })
+
+    localized =
+      Map.new(["ru", "kk"], &{&1, ContractClauses.sentences(&1, base, shape)})
+
+    base
+    |> Map.merge(Map.take(localized["ru"], ["notice_clause_number"]))
+    |> Map.put("localized", localized)
   end
 
-  # The text of a printed `.docx`: the runs of `word/document.xml` as one string.
-  defp docx_text(bin) do
+  defp fill(data, lang \\ "ru") do
+    assert {:ok, bin} = FormTemplate.fill(@form, bytes(), data, lang, @clean)
+    bin
+  end
+
+  defp part(bin, name) do
     {:ok, files} = :zip.unzip(bin, [:memory])
-    {_, xml} = Enum.find(files, fn {name, _} -> name == ~c"word/document.xml" end)
-    String.replace(xml, ~r/<[^>]*>/, " ")
-  end
 
-  test "C1 the catalogue carries the 190 clause texts and the 11 section headings of the file" do
-    cat = catalog()
-    keys = Map.keys(cat)
-
-    clauses = Enum.filter(keys, &String.starts_with?(&1, "hr_contract.clause_"))
-    headings = Enum.filter(keys, &String.starts_with?(&1, "hr_contract.section_"))
-
-    assert length(clauses) == @clauses
-    assert length(headings) == @headings
-
-    # the keys of the form grow from 34 to at least 225
-    form_keys = Enum.filter(keys, &String.starts_with?(&1, "hr_contract."))
-    assert length(form_keys) >= 225
-
-    # the clause keys are the clauses of the file, by their number
-    assert "hr_contract.clause_1_1" in clauses
-    assert "hr_contract.clause_1_5" in clauses
-    assert "hr_contract.clause_6_9_21" in clauses
-    assert "hr_contract.clause_10_6" in clauses
-  end
-
-  test "C2 every key of the form has a Russian and a Kazakh text and is official" do
-    cat = catalog()
-
-    for key <- Map.keys(cat), String.starts_with?(key, "hr_contract.") do
-      assert %{"ru" => ru, "kk" => kk, "kk_status" => "official"} = cat[key], key
-      assert ru != "", key
-      assert kk != "", key
+    case List.keyfind(files, String.to_charlist(name), 0) do
+      {_, xml} -> xml
+      nil -> nil
     end
-
-    # a Kazakh print of the form carries no draft notice of the catalog: the wording of the file
-    # is not a machine draft. The refute reads the notice of the catalog ITSELF, so it can fail
-    # (C2b is the proof).
-    layout = layout()
-
-    assert {:ok, bytes} = FormPrint.build("hr_contract", @facts, "kk", :docx)
-    assert FormPrint.languages(layout, catalog(), @facts) == ["ru", "kk"]
-
-    notice = FormPrint.catalog_text(catalog(), "draft_notice", "kk")
-    assert notice != ""
-    refute docx_text(bytes) =~ notice
   end
 
-  test "C2b a Kazakh print carries the draft notice when a text of the form is a machine draft" do
-    # the proof that the refute of C2 CAN fail: one key of the form set back to a machine draft
-    cat = catalog()
-    draft = put_in(cat["hr_contract.clause_1_1"]["kk_status"], "machine_draft")
-
-    assert {:ok, bytes} = FormPrint.build("hr_contract", @facts, "kk", :docx, catalog: draft)
-
-    notice = FormPrint.catalog_text(catalog(), "draft_notice", "kk")
-    assert docx_text(bytes) =~ notice
+  defp text_of(xml) do
+    ~r/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/
+    |> Regex.scan(xml, capture: :all_but_first)
+    |> Enum.map_join(&hd/1)
   end
 
-  test "C3 the layout holds the eleven sections of the file in the order of the file" do
-    layout = layout()
+  defp paragraphs(xml) do
+    ~r/<w:p(?: [^>]*)?\/>|<w:p(?: [^>]*)?>.*?<\/w:p>/s |> Regex.scan(xml) |> Enum.map(&hd/1)
+  end
 
-    titles =
-      layout["blocks"]
-      |> Enum.filter(&(&1["type"] == "title"))
-      |> Enum.map(& &1["label"])
+  # The automatic number Word draws in front of each paragraph of the list `num_id`:
+  # `[{"5.1", text}]`, in document order.
+  defp numbered(xml, num_id) do
+    {rows, _} =
+      xml
+      |> paragraphs()
+      |> Enum.flat_map_reduce([0, 0, 0], fn p, counters ->
+        case Regex.run(~r/<w:ilvl w:val="(\d)"\/>\s*<w:numId w:val="#{num_id}"\/>/, p) do
+          [_, level] ->
+            level = String.to_integer(level)
 
-    assert Enum.filter(titles, &String.starts_with?(&1, "hr_contract.section_")) ==
-             Enum.map(1..11, &"hr_contract.section_#{&1}_title")
+            counters =
+              counters
+              |> Enum.with_index()
+              |> Enum.map(fn
+                {n, i} when i < level -> n
+                {n, ^level} -> n + 1
+                _ -> 0
+              end)
 
-    # the clauses of a section follow its heading, and the sections follow each other
-    blocks = layout["blocks"]
+            number = counters |> Enum.take(level + 1) |> Enum.join(".")
+            {[{number, text_of(p)}], counters}
 
-    order =
-      Enum.map(blocks, fn b ->
-        case b["label"] do
-          "hr_contract.section_" <> rest -> rest
-          _ -> nil
+          nil ->
+            {[], counters}
         end
       end)
 
-    assert order |> Enum.reject(&is_nil/1) == Enum.map(1..11, &"#{&1}_title")
-
-    # the clause texts of the print of today are gone: the file's clauses are here
-    labels = Enum.map(blocks, & &1["label"])
-
-    for old <- ~w(section1_subject section2_employee section3_employer section4_time section5_pay
-                   section6_probation section7_term section8_other) do
-      refute "hr_contract.#{old}" in labels
-    end
-
-    # the field label of the probation stays: the probation is still a field of the register row
-    assert "hr_contract.probation" in labels
+    rows
   end
 
-  test "C4 the print puts the value of a fact in the place the wording names it" do
-    layout = layout()
-    printed = texts(layout, @facts, "ru")
+  # The two columns: {list id, words of the salary clause, words of the agreement notice clause,
+  # words that carry the reference to the salary clause, words that carry the notice reference}.
+  @columns %{
+    "kk" => %{
+      list: 4,
+      salary: "еңбекақысы гросс",
+      notice: "келісімі бойынша бұзуға ниет білдірген",
+      refers_salary: ~r/Шарттың (\d[\d.]*?)\. ?т\. көрсетілген/u,
+      refers_notice: ~r/осы Шарттың (\d[\d.]*?)\. ?тармағының талаптарын сақтамастан/u
+    },
+    "ru" => %{
+      list: 5,
+      salary: "заработная плата Работника составляет",
+      notice: "изъявившая желание расторгнуть Договор по соглашению сторон",
+      refers_salary: ~r/указанной в п\. (\d[\d.]*?)\. ?Договора/u,
+      refers_notice: ~r/пункт\p{L}* (\d+\.\d+\.\d+)/u
+    }
+  }
 
-    # the position, in the sentence of the file that names it
-    clause_12 = Enum.find(printed, &String.starts_with?(&1, "1.2."))
-    assert clause_12 =~ "на должность Storekeeper."
-
-    # the place of work, in the sentence of the file that names it
-    clause_13 = Enum.find(printed, &String.starts_with?(&1, "1.3."))
-    assert clause_13 =~ "Место работы: Astana"
-
-    # the salary, in figures and in words
-    clause_51 = Enum.find(printed, &String.starts_with?(&1, "5.1."))
-    assert clause_51 =~ "составляет 150000 (сто пятьдесят тысяч) тенге"
-
-    # the start date of the work
-    clause_16 = Enum.find(printed, &String.starts_with?(&1, "1.6."))
-    assert clause_16 =~ "является 15 марта 2026 года."
-
-    # the length of the probation, in figures and in words
-    clause_15 = Enum.find(printed, &String.starts_with?(&1, "1.5."))
-    assert clause_15 =~ "испытательным сроком – 3 (три) месяца"
-
-    # the name of a placeholder is never printed
-    for text <- printed do
-      refute text =~ "{{"
-    end
+  defp number_of(rows, words) do
+    assert [number] = for({n, t} <- rows, t =~ words, do: n)
+    number
   end
 
-  test "C4b the first renewal period prints in clause 6.3.1 alone" do
-    layout = layout()
-    range = "с 15 марта 2027 года по 14 марта 2028 года"
-    printed = texts(layout, Map.put(@facts, "renewal_range", range), "ru")
-
-    assert Enum.find(printed, &String.starts_with?(&1, "6.3.1.")) =~ range
-    refute Enum.find(printed, &String.starts_with?(&1, "6.3.2.")) =~ range
-    refute Enum.find(printed, &String.starts_with?(&1, "6.3.3.")) =~ range
+  test "S1 the file is the standard form: every name is known, in both languages" do
+    assert ShippedTemplate.form?(@form)
+    assert @form in FormPrint.forms()
+    assert FormPrint.layout(@form) == :error
+    assert {:ok, result} = FormTemplate.check(@form, bytes(), @clean)
+    assert result.summary.warnings == []
+    assert {:ok, starter} = FormTemplate.starter(@form)
+    assert starter == bytes()
   end
 
-  test "C5 a fact the source holds no value for prints blank and not a word" do
-    layout = layout()
+  test "S2 filled with invented data no placeholder is left, and both columns stay" do
+    for lang <- ["ru", "kk"] do
+      bin = fill(data(%{fixed_term?: true, probation?: true}), lang)
 
-    # the data carries no length of the term and no renewal range
-    printed = texts(layout, @facts, "ru")
+      {:ok, files} = :zip.unzip(bin, [:memory])
 
-    clause_61 = Enum.find(printed, &String.starts_with?(&1, "6.1."))
-    assert clause_61 =~ "заключается сроком на  год"
-    refute clause_61 =~ "term_length"
+      for {name, xml} <- files, List.to_string(name) =~ ~r/\.xml$/ do
+        refute xml =~ "{{", "placeholder left in #{name} (#{lang})"
+      end
 
-    clause_631 = Enum.find(printed, &String.starts_with?(&1, "6.3.1."))
-    assert clause_631 =~ "на срок с ."
-    refute clause_631 =~ "renewal_range"
+      xml = part(bin, "word/document.xml")
+      assert text_of(xml) =~ "ПРЕДМЕТ ДОГОВОРА"
+      assert text_of(xml) =~ "ШАРТ МӘНІ"
+      assert text_of(xml) =~ "Invented Person"
+      assert text_of(xml) =~ "Invented Signer"
 
-    # a data map that carries no value at all prints the blanks and no name
-    printed = texts(layout, %{}, "ru")
-
-    for text <- printed do
-      refute text =~ "{{"
+      assert Regex.scan(~r/<w:gridCol /, xml) ==
+               Regex.scan(~r/<w:gridCol /, part(bytes(), "word/document.xml"))
     end
 
-    clause_51 = Enum.find(printed, &String.starts_with?(&1, "5.1."))
-    assert clause_51 =~ "составляет  () тенге"
+    assert {:ok, sample} = Sample.data(@form)
+    refute part(fill(sample), "word/document.xml") =~ "{{"
   end
 
-  test "C6 the clauses that depend on the contract are left out of the print of the other kind" do
-    layout = layout()
+  test "S3 the sections are numbered 1 to 11 in both columns by two list definitions" do
+    xml = part(bytes(), "word/document.xml")
+    numbering = part(bytes(), "word/numbering.xml")
 
-    labels =
-      layout["blocks"]
-      |> Enum.filter(&(&1["type"] == "text"))
-      |> Map.new(&{&1["label"], &1["hide_if"]})
+    ids =
+      for %{list: list} <- Map.values(@columns) do
+        heads = for {n, _} <- numbered(xml, list), not String.contains?(n, "."), do: n
+        assert heads == Enum.map(1..11, &Integer.to_string/1)
 
-    # the clauses that state a TERM: printed only for a fixed-term row
-    for clause <- ~w(clause_6_1 clause_6_2 clause_6_3 clause_6_3_1 clause_6_3_2 clause_6_3_3
-                     clause_6_5_2) do
-      assert labels["hr_contract.#{clause}"] == "hide_term_clauses", clause
-    end
+        [_, abstract] =
+          Regex.run(
+            ~r/<w:num w:numId="#{list}"[^>]*><w:abstractNumId w:val="(\d+)"/,
+            numbering
+          )
 
-    # the clauses that state a PROBATION: printed only for a row that carries a probation
-    for clause <- ~w(clause_1_5 clause_6_9_5) do
-      assert labels["hr_contract.#{clause}"] == "hide_probation_clauses", clause
-    end
+        [_, nsid] =
+          Regex.run(
+            ~r/<w:abstractNum w:abstractNumId="#{abstract}"[^>]*><w:nsid w:val="(\w+)"/,
+            numbering
+          )
 
-    # every other clause of the file prints always: the clauses that depend on the contract are
-    # EXACTLY the nine above, so a clause that is given a condition by mistake is caught here
-    conditional =
-      for {label, hide} <- labels, hide != nil, do: {label, hide}
+        nsid
+      end
 
-    assert Enum.sort(conditional) ==
-             Enum.sort(
-               Enum.map(
-                 ~w(clause_6_1 clause_6_2 clause_6_3 clause_6_3_1 clause_6_3_2 clause_6_3_3
-                    clause_6_5_2),
-                 &{"hr_contract.#{&1}", "hide_term_clauses"}
-               ) ++
-                 Enum.map(
-                   ~w(clause_1_5 clause_6_9_5),
-                   &{"hr_contract.#{&1}", "hide_probation_clauses"}
-                 )
-             )
-
-    # the print of a contract that carries the facts keeps them
-    printed = texts(layout, Map.put(@facts, "hide_term_clauses", true), "ru")
-    refute Enum.any?(printed, &String.starts_with?(&1, "6.1."))
-
-    printed = texts(layout, Map.put(@facts, "hide_probation_clauses", true), "ru")
-    refute Enum.any?(printed, &String.starts_with?(&1, "1.5."))
+    assert length(Enum.uniq(ids)) == 2
   end
 
-  test "C8 the amendments rule stays in an open-ended print and clause 1.1 starts with its number" do
-    layout = layout()
+  # T-5471: the converter (LibreOffice) drew the Kazakh headings 1, 3, 5 ... 19, 20. A row that
+  # starts after a spacer grid column (`w:gridBefore`) gets an empty cell there, which takes the
+  # numbering of the cell beside it and counts once more. The list itself (S3) was always right.
+  test "S9 no row of the file starts or ends beside an empty grid column" do
+    xml = part(bytes(), "word/document.xml")
 
-    for lang <- ~w(ru kk) do
-      printed = texts(layout, Map.put(@facts, "hide_term_clauses", true), lang)
-      refute Enum.any?(printed, &String.starts_with?(&1, "6.3.3.")), lang
+    refute xml =~ "gridBefore"
+    refute xml =~ "gridAfter"
+  end
 
-      amendments = FormPrint.catalog_text(FormPrint.catalog(), "hr_contract.amendments", lang)
-      assert amendments in printed, lang
+  test "S10 the last heading stays with its table: a header row, kept with the next one" do
+    xml = part(bytes(), "word/document.xml")
+    table = Enum.find(tables(xml), &(text_of(&1) =~ "РЕКВИЗИТЫ"))
+    [heading, parties] = rows(table)
 
-      assert Enum.any?(printed, &String.starts_with?(&1, "1.1.")), lang
+    assert heading =~ "<w:tblHeader/>"
+    assert Enum.all?(paragraphs(heading), &(&1 =~ "<w:keepNext/>"))
+    assert text_of(parties) =~ "Работодатель"
+    assert parties =~ "<w:cantSplit/>"
+  end
 
-      lead = FormPrint.catalog_text(FormPrint.catalog(), "hr_contract.lead_1_1", lang)
-      assert lead in printed, lang
-      refute Enum.any?(printed, &(&1 =~ ~r/\S 1\.1\. /)), lang
+  test "S11 each column's signature lines print the name of its language, else the name held" do
+    held = data(%{fixed_term?: true, probation?: true})
+    ru = Map.merge(held, %{"employee" => "Ru Person", "employer" => "Ru Signer"})
+    kk = Map.merge(held, %{"employee" => "Kk Person", "employer" => "Kk Signer"})
+    own = %{"ru" => ru, "kk" => kk}
+
+    assert {:ok, bin} =
+             FormTemplate.fill(@form, bytes(), ru, "ru", @clean ++ [localize: &own[&1]])
+
+    assert signature_names(bin) == %{
+             kk: ["Kk Signer", "Kk Person"],
+             ru: ["Ru Signer", "Ru Person"]
+           }
+
+    for lang <- ["ru", "kk"] do
+      assert signature_names(fill(ru, lang)) == %{
+               kk: ["Ru Signer", "Ru Person"],
+               ru: ["Ru Signer", "Ru Person"]
+             },
+             lang
     end
   end
 
-  test "C7 the company's own copy of the form states the same facts and leaves the hidden clauses out" do
-    # The company's own copy of the form (0089 S3): the starter of the form, filled with the
-    # facts of ONE contract. The wording of a clause names the facts of that contract, so the
-    # copy states them in the same places as the platform's print, and a clause the contract
-    # does not carry is left out of it (REQ-960 slice 1).
-    assert {:ok, starter} = FormTemplate.starter("hr_contract")
+  defp tables(xml), do: ~r/<w:tbl>.*?<\/w:tbl>/s |> Regex.scan(xml) |> Enum.map(&hd/1)
+  defp rows(table), do: ~r/<w:tr[ >].*?<\/w:tr>/s |> Regex.scan(table) |> Enum.map(&hd/1)
 
-    data =
-      @facts
-      |> Map.put("hide_term_clauses", true)
-      |> Map.put("hide_probation_clauses", true)
+  # The names on the lines `________________ /name/` of the employer and then of the employee,
+  # by column (the Kazakh cell is the first of a row).
+  defp signature_names(bin) do
+    cells =
+      for table <- tables(part(bin, "word/document.xml")),
+          row <- rows(table),
+          {cell, column} <-
+            ~r/<w:tc>.*?<\/w:tc>/s
+            |> Regex.scan(row)
+            |> Enum.map(&hd/1)
+            |> Enum.zip([:kk, :ru]),
+          paragraph <- paragraphs(cell),
+          [_, name] <- [Regex.run(~r/_{12,}\s*\/\s*([^\/]*?)\s*\//u, text_of(paragraph))],
+          do: {column, name}
 
-    assert {:ok, bytes} = FormTemplate.fill("hr_contract", starter, data, "ru")
-    text = docx_text(bytes)
+    Enum.group_by(cells, &elem(&1, 0), &elem(&1, 1))
+  end
 
-    # the value of a fact is in the place the wording of the file names it
-    assert text =~ "на должность Storekeeper."
-    assert text =~ "Место работы: Astana"
+  test "S4 the references point to their clauses in all four cases" do
+    for fixed? <- [true, false], probation? <- [true, false], {lang, column} <- @columns do
+      bin = fill(data(%{fixed_term?: fixed?, probation?: probation?}), lang)
+      rows = numbered(part(bin, "word/document.xml"), column.list)
+      case_name = "#{lang} fixed=#{fixed?} probation=#{probation?}"
 
-    # the name of a placeholder is never printed
-    refute text =~ "{{"
+      assert Enum.all?(rows, fn {_, t} -> String.trim(t) != "" end), "empty clause: #{case_name}"
 
-    # the clauses the contract does not carry are left out of the copy
-    refute text =~ "сроком на"
-    refute text =~ "испытательным сроком"
+      salary = number_of(rows, column.salary)
+      notice = number_of(rows, column.notice)
+
+      assert [salary] == referenced(rows, column.refers_salary), case_name
+      assert [notice] == referenced(rows, column.refers_notice), case_name
+      assert notice == if(fixed?, do: "6.6.1", else: "6.4.1"), case_name
+    end
+  end
+
+  defp referenced(rows, pattern) do
+    rows
+    |> Enum.flat_map(fn {_, t} -> Regex.scan(pattern, t, capture: :all_but_first) end)
+    |> Enum.map(&hd/1)
+    |> Enum.uniq()
+  end
+
+  test "S5 the layout of the page: rows that do not split, one footer, Times New Roman" do
+    xml = part(bytes(), "word/document.xml")
+
+    for words <- ["РЕКВИЗИТЫ", "Жеке бас куәлігінің №"] do
+      table =
+        ~r/<w:tbl>.*?<\/w:tbl>/s
+        |> Regex.scan(xml)
+        |> Enum.map(&hd/1)
+        |> Enum.find(&(text_of(&1) =~ words))
+
+      rows = ~r/<w:tr[ >].*?<\/w:tr>/s |> Regex.scan(table) |> Enum.map(&hd/1)
+      assert Enum.all?(rows, &(&1 =~ "<w:cantSplit/>")), words
+    end
+
+    first = text_of(part(bytes(), "word/footer1.xml"))
+    assert String.trim(first) != ""
+    assert text_of(part(bytes(), "word/footer2.xml")) == first
+    refute xml =~ "Helv"
+    refute xml =~ ~s(<w:w w:val="128"/>)
+  end
+
+  test "S6 an absent sentence is left out; a write-in line, a cell and a text paragraph stay" do
+    p = fn text -> "<w:p><w:r><w:t>#{text}</w:t></w:r></w:p>" end
+    cell = fn inner -> "<w:tc><w:tcPr/>#{inner}</w:tc>" end
+
+    body =
+      p.("{{probation_clause}}") <>
+        p.("{{material_liability.ru}}") <>
+        p.("{{place}}") <>
+        p.("Place: {{place}}") <>
+        p.("{{number}}") <>
+        "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol/><w:gridCol/></w:tblGrid><w:tr>" <>
+        cell.(p.("{{probation_clause}}") <> p.("{{probation_clause}}")) <>
+        cell.(p.("kept")) <> "</w:tr></w:tbl>" <> p.("end")
+
+    {:ok, files} = :zip.unzip(bytes(), [:memory])
+
+    files =
+      Enum.map(files, fn
+        {~c"word/document.xml" = name, xml} ->
+          {name, String.replace(xml, ~r/<w:body>.*<\/w:body>/s, "<w:body>#{body}</w:body>")}
+
+        other ->
+          other
+      end)
+
+    {:ok, {_, template}} = :zip.zip(~c"t.docx", files, [:memory])
+
+    assert {:ok, bin} =
+             FormTemplate.fill(@form, template, %{"number" => "7", "place" => ""}, "ru", @clean)
+
+    xml = part(bin, "word/document.xml")
+
+    assert Enum.map(paragraphs(xml), &text_of/1) ==
+             ["____________", "Place: ____________", "7", "", "kept", "end"]
+  end
+
+  test "S7 the contract prints as Word only, with and without a tenant" do
+    assert FormPrint.build(@form, %{}, "ru", :pdf) == {:error, :pdf_own_template}
+
+    assert {:ok, bin} =
+             FormPrint.build(@form, data(%{fixed_term?: true, probation?: true}), "kk", :docx)
+
+    refute part(bin, "word/document.xml") =~ "{{"
+    assert FormPrint.build(@form, %{}, "en", :docx) == {:error, :lang_not_supported}
+  end
+
+  test "S8 the empty print keeps the lines to write on: city and date, company and employee name" do
+    assert {:ok, @form, empty} = CardPrint.empty_data(@form)
+
+    for lang <- ["ru", "kk"] do
+      assert {:ok, bin} = FormPrint.build(@form, empty, lang, :docx)
+
+      lines =
+        for p <- paragraphs(part(bin, "word/document.xml")),
+            text = String.trim(text_of(p)),
+            text =~ ~r/^_{12}(\s+_{12})*$/u,
+            do: length(Regex.scan(~r/_{12}/, text))
+
+      # In file order: place and date under the two titles; then the requisites of the two
+      # columns: the company (with the signer's position), and the employee.
+      assert lines == [2, 2, 1, 2, 1, 2, 1, 1], lang
+    end
   end
 end

@@ -66,13 +66,12 @@ defmodule Letflow.Modules.Org.RegistrationTest do
     assert Letflow.Modules.Org.manifest().version == "0.6.0"
   end
 
-  test "REQ-665 M1: two write permissions, 17 route policies, the router, no role grants" do
+  test "REQ-665 M1: two write permissions, route policies, the router, no role grants" do
     m = Letflow.Modules.Org.manifest()
     assert Letflow.Modules.Catalog.permissions_of(m) == [:OrgStructureWrite, :OrgEmployeesWrite]
     assert m.role_grants == %{}
     assert Letflow.Modules.Org.router() == Letflow.Modules.Org.Router
-    assert length(Letflow.Modules.Catalog.route_policies_of(m)) == 17
-    assert length(Enum.uniq(Letflow.Modules.Catalog.route_policies_of(m))) == 17
+    Letflow.Test.ModuleRouteRule.assert_policies_match_router(Letflow.Modules.Org)
 
     structure = ~w(legal-entities sites units)
 

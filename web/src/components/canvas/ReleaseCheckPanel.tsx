@@ -9,6 +9,7 @@
  */
 
 import type { ValidationError } from './ValidationSummaryBar'
+import { formatDateTime } from '@/i18n/format'
 
 export type ReleaseCheckState =
   | { phase: 'idle' }
@@ -55,7 +56,7 @@ export default function ReleaseCheckPanel({ state }: ReleaseCheckPanelProps) {
           borderBottom: '1px solid var(--color-success)',
         }}
       >
-        All rules passed a fresh check at {state.checkedAt}.
+        All rules passed a fresh check at {formatDateTime(state.checkedAt)}.
       </div>
     )
   }
@@ -79,7 +80,7 @@ export default function ReleaseCheckPanel({ state }: ReleaseCheckPanelProps) {
           }}
         >
           Release blocked — {state.violations.length} problem
-          {state.violations.length !== 1 ? 's' : ''} found on submission (checked at {state.checkedAt})
+          {state.violations.length !== 1 ? 's' : ''} found on submission (checked at {formatDateTime(state.checkedAt)})
         </div>
         <div style={{ padding: '0 16px 8px', maxHeight: 160, overflowY: 'auto' }}>
           {state.violations.map((v, idx) => (

@@ -67,6 +67,12 @@ repository (`project/skills/letflow-standard-practice.md`), items 7 (one way to 
 columns and the signatures, not the margins. Keeping the wording in one reviewed catalog is the rule the mapping already
 follows (design section 1.1).
 
+**T-5358 (29 Dec 2026): the labour contract.** `hr_contract` has no layout file: the platform's standard
+form is the shipped Word file `priv/print_templates/hr_contract.docx`, filled by the same engine as a company's
+copy and downloaded as the template to edit. Its wording is the file's own, so it has no `legal.*` name; a company
+copy that holds one was made from the old standard form, counts as outdated (D5: the shipped file prints and the
+screens say so) and cannot be activated. Until a converter exists it prints as Word only (D6 does not apply).
+
 ### D2. Template form: a docx with locked placeholders (bare names only)
 
 **Decision.** A company template is a `.docx` (WordprocessingML) package per form and locale, holding placeholders
@@ -163,6 +169,8 @@ process owner, and S1 may only tighten it):
 |---|---|
 | Upload size, compressed | at most 1 MiB (A) |
 | Uncompressed total; entries; ratio per entry | at most 10 MiB; at most 200 entries; at most 100:1 (A) |
+| XML tags and namespace declarations per part | at most 400 000 tags and 4 096 `xmlns`, counted before the parse (security audit T-5436) |
+| Filled output | at most 500 000 element nodes and 20 MiB of text and attributes, measured before a repeated row is copied (security audit T-5436) |
 | Content type | WordprocessingML document only; `.docm`, `.dotm`, `.doc`, `.rtf` refused (A) |
 | Parts kept | `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`, `word/styles.xml`, `word/settings.xml`, `word/fontTable.xml`, `word/numbering.xml`, `word/theme/theme1.xml`, `word/header*.xml`, `word/footer*.xml`, their `_rels`, `word/media/*.png|jpg|jpeg` (A) |
 | Parts that refuse the upload (never silently dropped) | `vbaProject.bin`, `activeX/*`, `embeddings/*`, `oleObject*`, any `.bin`, `customXml/*`, `altChunk`, `attachedTemplate`, embedded fonts (`w:embedTrueTypeFonts`, `word/fonts/*`) (A) |

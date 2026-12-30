@@ -74,6 +74,7 @@ import { moduleNotInstalledScreens } from './fixtures/moduleNotInstalled'
 import { stockR7Screens } from './fixtures/stockR7'
 import { envBannerScreens } from './fixtures/envBanner'
 import { installHintScreens } from './fixtures/installHint'
+import { homePageScreens } from './fixtures/homePage'
 import { reportProblemScreens } from './fixtures/reportProblem'
 import { sessionNoticeScreens } from './fixtures/sessionNotice'
 import { leftoversR15Screens, leftoversR15ShellScreens } from './fixtures/leftoversR15'
@@ -206,6 +207,7 @@ import { orgEmptyPickerScreens, orgMissingHintScreens } from './orgFixtures'
 import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
 import { publicPagesScreens } from './fixtures/publicPages'
 import { formRequiredScreens } from './fixtures/formRequired'
+import { framedDateScreens, shownDatesScreens } from './fixtures/shownDates'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -619,5 +621,8 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...printWordOnlyScreens,
     ...stockInspectionScreens,
     ...refPickerScreens,
+    ...homePageScreens,
+    ...shownDatesScreens,
+    ...framedDateScreens(),
   ].map(s => [s.name, s]),
 )

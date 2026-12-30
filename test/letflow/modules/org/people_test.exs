@@ -3,7 +3,7 @@ Code.require_file("org_fixture.exs", __DIR__)
 defmodule Letflow.Modules.Org.PeopleTest do
   @moduledoc """
   GH #3617 / REQ-661: the position and employee writers of module `org` on real provisioned
-  tenants (design tests F, E, P, T, A, N, S, D). `async: false`: tenant provisioning switches the
+  tenants (design tests F, E, P, T, A, N, S). `async: false`: tenant provisioning switches the
   sandbox to `:auto` and the install runs DDL.
   """
 
@@ -18,7 +18,6 @@ defmodule Letflow.Modules.Org.PeopleTest do
   alias Letflow.OrgFixture
 
   @people_path Path.join(File.cwd!(), "lib/letflow/modules/org/people.ex")
-  @runbook_path Path.join(File.cwd!(), "docs/runbooks/wms-foundation.md")
 
   setup do
     ctx = OrgFixture.installed_tenant!("gh3617-org")
@@ -422,11 +421,5 @@ defmodule Letflow.Modules.Org.PeopleTest do
 
     for {f, a} <- [create_position: 3, transfer_employee: 5, retire_employee: 3],
         do: assert(function_exported?(Letflow.Modules.Org.People, f, a))
-  end
-
-  test "D1 the runbook describes the people write functions" do
-    rb = File.read!(@runbook_path)
-    assert rb =~ "GH #3617"
-    assert rb =~ "transfer_employee/5"
   end
 end

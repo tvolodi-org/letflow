@@ -470,19 +470,27 @@ defmodule Letflow.Routers.Instances do
   # "/:id"`/`authz_post "/"` below -- same ordering hazard class as
   # /:id/history etc. above (see moduledoc's "Route ordering" section).
   authz_post "/:id/attachments", :AttachmentsManage do
-    handle_upload_attachment(conn, conn.params["id"])
+    with_attachment_participation(conn, conn.params["id"], fn ->
+      handle_upload_attachment(conn, conn.params["id"])
+    end)
   end
 
   authz_get "/:id/attachments", :AttachmentsRead do
-    handle_list_attachments(conn, conn.params["id"])
+    with_attachment_participation(conn, conn.params["id"], fn ->
+      handle_list_attachments(conn, conn.params["id"])
+    end)
   end
 
   authz_get "/:id/attachments/:attachment_id", :AttachmentsRead do
-    handle_get_attachment_content(conn, conn.params["id"], conn.params["attachment_id"])
+    with_attachment_participation(conn, conn.params["id"], fn ->
+      handle_get_attachment_content(conn, conn.params["id"], conn.params["attachment_id"])
+    end)
   end
 
   authz_delete "/:id/attachments/:attachment_id", :AttachmentsManage do
-    handle_delete_attachment(conn, conn.params["id"], conn.params["attachment_id"])
+    with_attachment_participation(conn, conn.params["id"], fn ->
+      handle_delete_attachment(conn, conn.params["id"], conn.params["attachment_id"])
+    end)
   end
 
   # REQ-386 -- signed, time-limited attachment links. Same ordering hazard
@@ -496,12 +504,16 @@ defmodule Letflow.Routers.Instances do
   # default-sourced) and the route walk fails if either is reclassified while no issue-time
   # scoped lookup of the attachment's parent exists (decision 0051 M7).
   authz_post "/:id/attachments/:attachment_id/link", :AttachmentLinksIssue, scope: :tenant_wide do
-    handle_issue_attachment_link(conn, conn.params["id"], conn.params["attachment_id"])
+    with_attachment_participation(conn, conn.params["id"], fn ->
+      handle_issue_attachment_link(conn, conn.params["id"], conn.params["attachment_id"])
+    end)
   end
 
   authz_get "/:id/attachments/:attachment_id/link-content", :AttachmentsRead,
     scope: :tenant_wide do
-    handle_get_attachment_link_content(conn, conn.params["id"], conn.params["attachment_id"])
+    with_attachment_participation(conn, conn.params["id"], fn ->
+      handle_get_attachment_link_content(conn, conn.params["id"], conn.params["attachment_id"])
+    end)
   end
 
   # REQ-392 design §1.2 -- tenant-wide storage-usage figure. No `:id` path
@@ -1062,7 +1074,8 @@ defmodule Letflow.Routers.Instances do
   end
 
   # GH #2932: a caller whose roles make it a task worker only (the same `is_task_worker_only?/1`
-  # rule `GET /tasks/inbox` uses) reads the variables and event payloads of an instance only when
+  # rule `GET /tasks/inbox` uses) reads the variables, event payloads and attachments (T-5446) of
+  # an instance only when
   # it takes part in it: it started it or holds a task of it (user, group or role assignee).
   # Anyone else gets the ordinary 404, the same as a nonexistent id (INV-2/INV-5). Roles that watch
   # live processes (operator, designer, admin, auditor) keep the tenant-wide read.
@@ -1080,6 +1093,15 @@ defmodule Letflow.Routers.Instances do
       Response.not_found(conn)
     else
       fun.()
+    end
+  end
+
+  # T-5446: the attachment routes follow the same participation rule. A malformed id falls through
+  # to the handler's own 422.
+  defp with_attachment_participation(conn, raw_id, fun) do
+    case cast_instance_id(raw_id) do
+      {:ok, id} -> with_participation(conn, id, conn.assigns.scoped_opts, fun)
+      {:error, :invalid_instance_id} -> fun.()
     end
   end
 

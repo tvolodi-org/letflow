@@ -43,6 +43,6 @@ describe('T-1435 UsersPage', () => {
     cleanup()
     useUiLocaleStore.getState().setLocaleTransient('en')
     renderWithAccess(<UsersPage />, 'tenantAdmin')
-    expect(screen.getByText('Nov 6, 2026')).toBeInTheDocument()
+    expect(screen.getByText('2026-11-06')).toBeInTheDocument()
   })
 })
