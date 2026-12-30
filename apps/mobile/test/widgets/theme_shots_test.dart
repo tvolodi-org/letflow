@@ -220,7 +220,17 @@ void main() {
             },
           )
           ..getResponses['$path/timeline'] = ScriptedResponse(
-            data: {'items': <Object>[], 'next_cursor': null},
+            data: {
+              'items': [
+                {
+                  'event_id': 'ev-1',
+                  'event_type': 'NODE_ENTERED',
+                  'node_id': 'review',
+                  'timestamp': '2026-01-01T00:00:00Z',
+                },
+              ],
+              'next_cursor': null,
+            },
           )
           ..getResponses['/api/v1/definitions/d1'] = ScriptedResponse(
             data: {

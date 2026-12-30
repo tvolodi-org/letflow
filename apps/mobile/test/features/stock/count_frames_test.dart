@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/features/codes/camera_status_view.dart';
 import 'package:letflow/features/codes/codes.dart';
 import 'package:letflow/features/stock/count_detail_screen.dart';
 import 'package:letflow/features/stock/count_list_screen.dart';
@@ -129,5 +130,52 @@ void main() {
     expect(place.data, contains('ST-1'));
     expect(place.data, contains('Main store'));
     expect(place.data, isNot(contains(_loc)));
+  });
+
+  testWidgets('no gap between the place and the code field while the camera is off', (
+    t,
+  ) async {
+    setUserUiLocale('ru');
+    final g = FakePutCapableHttpGateway((c) {
+      if (c.path.endsWith('/lines')) {
+        return {'rows': <Object>[], 'next_cursor': null};
+      }
+      if (c.path.endsWith('/c1')) {
+        return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+      }
+      return {'rows': <Object>[], 'next_cursor': null};
+    });
+    final source = FakeScanSource();
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          scanSourceProvider.overrideWithValue(() => source),
+          stockGatewayProvider.overrideWithValue(g),
+          voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
+        ],
+        child: const MaterialApp(home: CountDetailScreen(countId: 'c1')),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+
+    // The camera is off: the camera block is the only thing between the
+    // place line and the code field -- never an empty band (a SizedBox).
+    source.controller.add(const ScanPermissionRefused());
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+
+    // The place line and the code field are neighbours: the camera block
+    // is the only thing between them, and it touches both -- no empty
+    // band. With the camera off the block is absent and the two are
+    // direct neighbours.
+    final placeBottom = t
+        .getBottomLeft(find.byKey(const Key('stock-count-place-row')))
+        .dy;
+    final fieldTop = t.getTopLeft(find.byKey(const Key('stock-typed'))).dy;
+    final camera = find.byType(CameraStatusView);
+    expect(camera, findsOneWidget);
+    expect(t.getTopLeft(camera).dy, placeBottom);
+    expect(fieldTop, t.getBottomLeft(camera).dy);
   });
 }

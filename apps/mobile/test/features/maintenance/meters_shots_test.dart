@@ -13,7 +13,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:letflow/design_system/design_system.dart';
 import 'package:letflow/api/api_error.dart';
@@ -188,7 +187,6 @@ void main() {
             key: _key,
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
-              debugShowCheckedModeBanner: false,
               theme: letflowTheme(brightness),
               home: _MetersPreview(
                 key: const ValueKey('view'),
@@ -213,7 +211,6 @@ void main() {
           RepaintBoundary(
             key: _key,
             child: MaterialApp(
-              debugShowCheckedModeBanner: false,
               debugShowCheckedModeBanner: false,
               theme: letflowTheme(brightness),
               home: _MetersPreview(

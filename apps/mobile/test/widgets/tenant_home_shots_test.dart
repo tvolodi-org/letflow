@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -63,7 +62,11 @@ Future<void> _pumpHome(WidgetTester t, List<InstalledModule> mods) async {
       ],
       child: RepaintBoundary(
         key: _key,
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: letflowTheme(Brightness.light),
+          routerConfig: router,
+        ),
       ),
     ),
   );

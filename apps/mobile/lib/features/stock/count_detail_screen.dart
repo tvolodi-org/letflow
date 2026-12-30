@@ -122,6 +122,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
         // "scan another place" action beside it, so that the code field
         // follows the place without a gap while the camera is off.
         Row(
+          key: const Key('stock-count-place-row'),
           children: [
             Expanded(
               child: Text(
