@@ -48,6 +48,7 @@ defmodule Letflow.Oidc.TokenVerifier do
   @type verify_error ::
           :malformed_token
           | :untrusted_issuer
+          | :not_an_access_token
           | {:verifier_crashed,
              %{kind: :error | :exit | :throw, classification: module() | atom()}}
           | {:unavailable, term()}

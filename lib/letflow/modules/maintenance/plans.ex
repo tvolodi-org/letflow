@@ -569,7 +569,8 @@ defmodule Letflow.Modules.Maintenance.Plans do
   defp move_reason(text) when is_binary(text) do
     cond do
       byte_size(text) > @max_reason -> {:error, :reason_too_long}
-      String.valid?(text) -> {:ok, text}
+      # A NUL byte cannot be stored in the audit row's jsonb, so it is refused up front.
+      String.valid?(text) and not String.contains?(text, <<0>>) -> {:ok, text}
       true -> {:error, :reason_invalid}
     end
   end
@@ -701,14 +702,17 @@ defmodule Letflow.Modules.Maintenance.Plans do
       if old == new_iso and (move.scope == "this_date" or same_anchors?) do
         {:ok, move_view(ctx, move, order_id, keys, false)}
       else
-        with {:ok, _} <- redate_unless_same(prefix, order_id, old, new_iso, actor),
-             :ok <- store_anchors(prefix, ctx, move, keys, actor),
-             :ok <- audit_move(prefix, actor, ctx, move, keys, order_id, old, false) do
-          {:ok, move_view(ctx, move, order_id, keys, true)}
-        else
-          {:error, :not_found} -> {:error, :order_not_redatable}
-          {:error, _} = error -> error
-        end
+        # One transaction: a move whose audit row cannot be written does not happen.
+        Repo.transaction(fn ->
+          with {:ok, _} <- redate_unless_same(prefix, order_id, old, new_iso, actor),
+               :ok <- store_anchors(prefix, ctx, move, keys, actor),
+               :ok <- audit_move(prefix, actor, ctx, move, keys, order_id, old, false) do
+            move_view(ctx, move, order_id, keys, true)
+          else
+            {:error, :not_found} -> Repo.rollback(:order_not_redatable)
+            {:error, reason} -> Repo.rollback(reason)
+          end
+        end)
       end
     end
   end
@@ -769,10 +773,16 @@ defmodule Letflow.Modules.Maintenance.Plans do
         if r["work_key"] == cand.entry["work_key"] and r["due_date"] == due_iso, do: r["order_id"]
       end)
 
-    with :ok <- store_anchors(prefix, ctx, move, keys, actor),
-         :ok <- audit_move(prefix, actor, ctx, move, keys, order_id, due_iso, true) do
-      {:ok, move_view(ctx, move, order_id, keys, true)}
-    end
+    # The series anchors and the audit row together. The order itself was made above, outside
+    # any transaction (the replay path of `Orders.create/3` cannot run inside one).
+    Repo.transaction(fn ->
+      with :ok <- store_anchors(prefix, ctx, move, keys, actor),
+           :ok <- audit_move(prefix, actor, ctx, move, keys, order_id, due_iso, true) do
+        move_view(ctx, move, order_id, keys, true)
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
   end
 
   defp store_anchors(_prefix, _ctx, %{scope: "this_date"}, _keys, _actor), do: :ok
