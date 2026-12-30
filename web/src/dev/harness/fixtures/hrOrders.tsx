@@ -13,6 +13,7 @@ import { OpenPicker } from './openPicker'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { RequirePermission } from '@/auth/access'
+import { inShell } from './listDetailSlice5'
 import HrOrdersPage from '@/modules/hr/HrOrdersPage'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -564,6 +565,8 @@ export const hrOrdersScreens: HarnessScreen[] = [
   pickerScreen('hr-order-picker-refused', '000001', pickerListRoute([], 403)),
   pickerScreen('hr-order-picker-chosen', '', pickerListRoute(PICKER_CARDS), '/orders/new?kind=bonus&employee=c-1'),
   lockedScreen('hr-order-bonus-approved', APPROVED_BONUS),
+  // T-5396: the same approved order inside the real frame with the side menu (the wide list shot).
+  { ...lockedScreen('hr-order-bonus-approved-shell', APPROVED_BONUS), render: inShell(ACCESS, <HrOrdersPage orderId="o-12" />) },
   lockedScreen('hr-order-weekend-approved', APPROVED_WEEKEND),
   lockedScreen('hr-order-bonus-draft', DRAFT_BONUS),
   lockedScreen('hr-order-hiring-approved', APPROVED_HIRING),
