@@ -67,14 +67,18 @@ export function CountLinesPanel({
         </Banner>
       )}
       {editable && anyPickerTruncated(...pickers.truncated) && <TruncatedNotice messageId="assets.pickers.truncated" count={MAX_ROWS} />}
-      {query.isError ? (
-        <RegisterError error={query.error} onRetry={() => void query.refetch()} />
-      ) : query.isPending ? (
+      {query.isPending && rows.length === 0 ? (
         <p className="lf-hint">{t('assets.count.loading')}</p>
       ) : rows.length === 0 ? (
-        <EmptyState title={t('assets.sheet.lines.empty')} text={t('assets.sheet.lines.emptyText')} />
+        query.isError ? (
+          <RegisterError error={query.error} onRetry={() => void query.refetch()} />
+        ) : (
+          <EmptyState title={t('assets.sheet.lines.empty')} text={t('assets.sheet.lines.emptyText')} />
+        )
       ) : (
         <>
+          {/* A later page that fails keeps the lines that are there: a value the person typed does not go with them. */}
+          {query.isError && <RegisterError error={query.error} onRetry={() => void query.refetch()} />}
           <ul className="lf-countlines" data-testid="count-lines">
             {rows.map((line) => (
               <CountLineCard key={line.line_no} orderId={orderId} line={line} editable={editable} mark={mark(line.line_no)} pickers={pickers} name={name} onAnswered={onAnswered} />

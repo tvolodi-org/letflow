@@ -2,7 +2,12 @@
  *  found, not found: two buttons, none pressed at the start); any other line takes a whole number. "Differs from the
  *  book" opens on demand; an empty value means "as in the book". The server replaces the whole input of a line, so every
  *  save sends all its values, and no input of the line takes a change while a save is in flight. Without `editable` the
- *  line is read only. */
+ *  line is read only.
+ *
+ *  A value the person typed and that the server does not hold yet stays on the line: a scan that counts the line sends
+ *  it with the counted value, so a typed condition is not lost by the scan that counted the line. A value the server
+ *  holds is a difference only when it differs from the book: the place a scan stores (the place the person is in) is
+ *  not a difference when it is the place of the book. */
 import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Check } from 'lucide-react'
@@ -15,7 +20,18 @@ import { StatusPill } from '@/components/ui/StatusPill'
 import { formatQuantity } from '@/lib/formatQuantity'
 import type { ReferenceType } from '@/lib/references/referenceLabel'
 import { assetCountsApi, type CountLine, type CountLineInput } from './assetCounts.api'
-import { CONDITIONS, hasObserved, isFoundLine, isWhole, lineBody, observedOf, sheetErrorId, type Observed } from './countSheetModel'
+import {
+  CONDITIONS,
+  hasObserved,
+  isFoundLine,
+  isWhole,
+  lineBody,
+  mergeObserved,
+  observedOf,
+  sameObserved,
+  sheetErrorId,
+  type Observed,
+} from './countSheetModel'
 import { useAssetCountsWrite } from './useAssetCountsWrite'
 import type { CountPickers } from './useCountSheet'
 
@@ -44,41 +60,92 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name, on
   const [quantity, setQuantity] = useState(counted ?? '')
   const [invalid, setInvalid] = useState(false)
   const [open, setOpen] = useState(false)
-  // What the server holds wins when it changes (another device, a scan).
+  /** The values the server held the last time it answered: a value the person typed over them is not the server's. */
+  const serverValues = useRef<Observed>(stored)
+  /** The counted value the server held the last time it answered. */
+  const serverCounted = useRef<string | null>(counted)
+  /** The counted value this card sent: a server value that is the same one is this card's own save. */
+  const ownCounted = useRef<string | null>(null)
+  /** The values on the screen; the effect and the saves read them without waiting for a render. */
+  const shown = useRef<Observed>(stored)
+  /** A save is in flight: a second one is not sent. */
+  const saving = useRef(false)
+  const write = useAssetCountsWrite((body: CountLineInput) => assetCountsApi.recordLine(orderId, line.line_no, body))
+
+  const show = (next: Observed) => {
+    shown.current = next
+    setObserved(next)
+  }
+
+  /** A save of the line: the whole input goes, because the server replaces it. */
+  async function save(next: Observed, countedPart: { found: boolean } | { quantity: string }): Promise<boolean> {
+    if (saving.current) return false
+    saving.current = true
+    ownCounted.current = 'found' in countedPart ? (countedPart.found ? '1' : '0') : countedPart.quantity
+    try {
+      const res = await write.submit(lineBody(countedPart, next))
+      if (!res.ok) {
+        // The server refused the value: what it holds stands again, so the refused value is not shown as saved.
+        show(serverValues.current)
+        ownCounted.current = null
+      }
+      return res.ok
+    } finally {
+      saving.current = false
+    }
+  }
+
+  // What the server holds wins when it changes (another device, a scan), but a value the person typed and that the
+  // server does not hold yet stays; a scan that counts the line sends it with the counted value.
   useEffect(() => {
-    setObserved(observedOf(line))
-    setQuantity(line.counted_quantity ?? '')
+    const previous = serverValues.current
+    const previousCounted = serverCounted.current
+    serverValues.current = stored
+    serverCounted.current = counted
+    const merged = mergeObserved(shown.current, previous, stored)
+    show(merged)
+    setQuantity(counted ?? '')
+    if (counted !== null && previousCounted === null && ownCounted.current !== counted && !sameObserved(merged, stored)) {
+      // The server counted the line and this card did not: the values the person typed go with it.
+      void save(merged, byFound ? { found: true } : { quantity: counted })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storedKey])
+
   useEffect(() => {
     if (mark === 'uncounted') root.current?.scrollIntoView?.({ block: 'center' })
   }, [mark])
-  const write = useAssetCountsWrite((body: CountLineInput) => assetCountsApi.recordLine(orderId, line.line_no, body))
 
-  const save = (next: Observed, found?: boolean, qty?: string) =>
-    write.submit(lineBody(found === undefined ? { quantity: qty ?? '' } : { found }, next))
-
-  /** Found / Not found: the next wedge scan goes to the scan field again. */
-  async function answer(found: boolean) {
-    await save(observed, found)
+  /** The browser puts the focus on the body when the control that had it is disabled during its save. The scan field
+   *  takes it back, unless the person has moved to another control. */
+  function toScanField() {
     const at = document.activeElement
     if (at === null || at === document.body || root.current?.contains(at)) onAnswered?.()
   }
 
-  function commitQuantity() {
+  /** Found / Not found: the next wedge scan goes to the scan field again. */
+  async function answer(found: boolean) {
+    await save(shown.current, { found })
+    toScanField()
+  }
+
+  /** The quantity of a low-value line. Enter sends it and gives the scan field the focus back; a blur sends it where
+   *  the person went. */
+  async function commitQuantity(fromEnter: boolean) {
+    if (saving.current) return
     if (quantity === (counted ?? '')) return setInvalid(false)
     if (!isWhole(quantity)) return setInvalid(true)
     setInvalid(false)
-    void save(observed, undefined, quantity)
+    await save(shown.current, { quantity })
+    if (fromEnter) toScanField()
   }
 
   /** A changed "differs" value: saved at once on a counted line, else kept for the save that counts the line. */
   function change(patch: Partial<Observed>) {
-    const next = { ...observed, ...patch }
-    setObserved(next)
+    const next = { ...shown.current, ...patch }
+    show(next)
     if (counted === null) return
-    if (byFound) void save(next, counted === '1')
-    else void save(next, undefined, counted)
+    void save(next, byFound ? { found: counted === '1' } : { quantity: counted }).then(() => toScanField())
   }
 
   const title = line.name ?? line.description ?? ''
@@ -87,11 +154,22 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name, on
   const bookUser = name('org_employee', line.book_actual_user_id)
   const asInBook = (v: string) => v || t('assets.sheet.line.asInBook')
 
+  // A difference is a value that is not the book value: the place a scan stores is the place of the book when it is
+  // the same one, and a condition is a difference only when the asset is not in use or is damaged (as the result of
+  // the count reads it).
   const differences: [string, string][] = []
-  if (stored.location) differences.push([t('assets.sheet.field.place'), name('location_node', stored.location)])
-  if (stored.responsible) differences.push([t('assets.sheet.field.responsible'), name('org_employee', stored.responsible)])
-  if (stored.user) differences.push([t('assets.sheet.field.user'), name('org_employee', stored.user)])
-  if (stored.condition) differences.push([t('assets.sheet.field.condition'), t(`assets.sheet.condition.${stored.condition}`)])
+  if (observed.location && observed.location !== line.book_location_id) {
+    differences.push([t('assets.sheet.field.place'), name('location_node', observed.location)])
+  }
+  if (observed.responsible && observed.responsible !== line.book_material_responsible_id) {
+    differences.push([t('assets.sheet.field.responsible'), name('org_employee', observed.responsible)])
+  }
+  if (observed.user && observed.user !== line.book_actual_user_id) {
+    differences.push([t('assets.sheet.field.user'), name('org_employee', observed.user)])
+  }
+  if (observed.condition === 'damaged' || observed.condition === 'not_in_use') {
+    differences.push([t('assets.sheet.field.condition'), t(`assets.sheet.condition.${observed.condition}`)])
+  }
 
   // A line not found differs in nothing; what was typed before stays on the line and returns with "Found".
   const notFound = byFound && counted === '0'
@@ -150,9 +228,9 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name, on
                 value={quantity}
                 disabled={write.isPending}
                 onChange={(e) => setQuantity(e.target.value)}
-                onBlur={commitQuantity}
+                onBlur={() => void commitQuantity(false)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') commitQuantity()
+                  if (e.key === 'Enter') void commitQuantity(true)
                 }}
                 data-testid={`line-quantity-${line.line_no}`}
               />

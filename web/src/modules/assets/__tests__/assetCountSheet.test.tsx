@@ -2,7 +2,7 @@
 /** REQ-822 (K7b): the asset count sheet (web/src/modules/assets/counts/AssetCountWork.tsx and its panels) against a fake API. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import type { AccessState } from '@/auth/access/types'
@@ -10,7 +10,7 @@ import type { CountLine } from '../counts/assetCounts.api'
 import { lineBody, sheetSigners } from '../counts/countSheetModel'
 import { assetsMessages } from '../assetsMessages'
 import { COUNTS, COUNT_MASTERS, FULL, LIST, READ_ONLY, order } from './assetCountsTestKit'
-import { fakeMasters, refusal, renderAssets } from './registerTestKit'
+import { fakeMasters, rec, refusal, renderAssets } from './registerTestKit'
 
 expect.extend(jestDomMatchers)
 afterEach(() => cleanup())
@@ -356,6 +356,137 @@ describe('count sheet: a save in flight', () => {
     await open()
     await userEvent.click(await screen.findByTestId(button))
     await waitFor(() => expect(screen.getByTestId('scan-input')).toHaveFocus())
+  })
+})
+
+describe('count sheet: what a scan does to a line', () => {
+  it('a scan that counts the line sends the values the person typed with it', async () => {
+    fake({ lines: [line(1)] })
+    let scanned = false
+    const post = clientMock.post.getMockImplementation()!
+    clientMock.post.mockImplementation(async (path: string, body?: Record<string, unknown>) => {
+      const res = await post(path, body)
+      if (path === `${COUNTS}/c1/scan`) scanned = true
+      return res
+    })
+    override(`${COUNTS}/c1/lines`, () =>
+      Promise.resolve({ rows: [line(1, scanned ? { counted_quantity: '1' } : {})], next_cursor: null }),
+    )
+    await open()
+    const card = await screen.findByTestId('count-line-1')
+    await userEvent.click(within(card).getByTestId('line-differs-1'))
+    await userEvent.selectOptions(within(card).getByLabelText('Condition'), 'damaged')
+    expect(clientMock.put).not.toHaveBeenCalled()
+    await userEvent.type(await scanInput(), 'FA-0001{Enter}')
+    await waitFor(() => expect(clientMock.put).toHaveBeenCalledWith(`${COUNTS}/c1/lines/1`, { found: true, condition: 'damaged' }))
+  })
+
+  it('does not call the place of the book a difference', async () => {
+    fake({ lines: [line(1, { counted_quantity: '1', observed_location_id: 'l1' })] })
+    await open()
+    const card = await screen.findByTestId('count-line-1')
+    expect(card.querySelector('.lf-btn-row .lf-hint')).toBeNull()
+  })
+
+  it('does not call the condition of the book a difference', async () => {
+    fake({ lines: [line(1, { counted_quantity: '1', condition: 'in_use' })] })
+    await open()
+    const card = await screen.findByTestId('count-line-1')
+    expect(card.querySelector('.lf-btn-row .lf-hint')).toBeNull()
+  })
+
+  it('calls a place that is not the place of the book a difference', async () => {
+    fake({ lines: [line(1, { counted_quantity: '1', observed_location_id: 'l2' })] })
+    await open()
+    const card = await screen.findByTestId('count-line-1')
+    expect(card.querySelector('.lf-btn-row .lf-hint')).toHaveTextContent('Room 2')
+  })
+
+  it('does not call the place of the book a difference in a read-only sheet', async () => {
+    fake({ status: 'counted', lines: [line(1, { counted_quantity: '1', observed_location_id: 'l1' })] })
+    await open()
+    const card = await screen.findByTestId('count-line-1')
+    expect(card).not.toHaveTextContent('Differs from the book')
+  })
+
+  it('a refused value does not stay on the line as if it were saved', async () => {
+    fake({ lines: [line(1, { counted_quantity: '1' })], fail: { 'PUT /lines/1': refusal(422, 'employee_inactive') } })
+    await open()
+    const card = await screen.findByTestId('count-line-1')
+    await userEvent.click(within(card).getByTestId('line-differs-1'))
+    await userEvent.selectOptions(within(card).getByLabelText('Condition'), 'damaged')
+    await waitFor(() => expect(within(card).getByRole('alert')).toBeInTheDocument())
+    expect(within(card).getByLabelText('Condition')).toHaveValue('')
+  })
+
+  it('keeps the lines it has when a later page fails', async () => {
+    fake({ lines: [line(1)] })
+    override(`${COUNTS}/c1/lines`, (params) =>
+      params?.['cursor'] ? Promise.reject(refusal(500)) : Promise.resolve({ rows: [line(1)], next_cursor: 'p2' }),
+    )
+    await open()
+    await screen.findByTestId('count-line-1')
+    await userEvent.click(screen.getByTestId('load-more'))
+    await screen.findByRole('alert')
+    expect(screen.getByTestId('count-line-1')).toBeInTheDocument()
+  })
+})
+
+describe('count sheet: the focus after a save', () => {
+  it('gives the focus back to the scan field after a quantity is sent with Enter', async () => {
+    fake({ lines: [line(1, { asset_kind: 'low_value', book_quantity: '4' })] })
+    await open()
+    const input = await screen.findByTestId('line-quantity-1')
+    await userEvent.type(input, '3{Enter}')
+    await waitFor(() => expect(clientMock.put).toHaveBeenCalledWith(`${COUNTS}/c1/lines/1`, { counted_quantity: '3' }))
+    await waitFor(() => expect(screen.getByTestId('scan-input')).toHaveFocus())
+  })
+
+  it('gives the focus back to the scan field after a differs value is saved', async () => {
+    fake({ lines: [line(1, { counted_quantity: '1' })] })
+    await open()
+    const card = await screen.findByTestId('count-line-1')
+    await userEvent.click(within(card).getByTestId('line-differs-1'))
+    await userEvent.selectOptions(within(card).getByLabelText('Condition'), 'damaged')
+    await waitFor(() => expect(screen.getByTestId('scan-input')).toHaveFocus())
+  })
+})
+
+describe('count sheet: the found item', () => {
+  it('says that there was no answer when the add is not answered', async () => {
+    fake({ fail: { 'POST /surplus-lines': new TypeError('network') } })
+    await open()
+    await userEvent.click(await screen.findByTestId('found-show'))
+    await userEvent.type(screen.getByTestId('found-description'), 'Old chair')
+    await userEvent.type(screen.getByTestId('found-quantity'), '2')
+    await userEvent.click(screen.getByTestId('found-add'))
+    await waitFor(() => expect(screen.getByText('No answer. Check the lines before you add it again.')).toBeInTheDocument())
+  })
+
+  it('marks the place as optional when the found item has no card', async () => {
+    fake()
+    await open()
+    await userEvent.click(await screen.findByTestId('found-show'))
+    expect(screen.getByTestId('found-place').querySelector('.lf-label__opt')).not.toBeNull()
+  })
+
+  it('says that the asset card cannot be read when the card is gone', async () => {
+    fake({ fail: { 'POST /surplus-lines': refusal(404) } })
+    const post = clientMock.post.getMockImplementation()!
+    clientMock.post.mockImplementation(async (path: string, body?: Record<string, unknown>) => {
+      if (path === '/api/v1/entities/query' && body?.['entity_type'] === 'assets_card') {
+        return { items: [rec('a9', 'assets_card', { inventory_number: 'FA-0009', name: 'Old chair', kind: 'intangible' })], next_cursor: null }
+      }
+      return post(path, body)
+    })
+    await open()
+    await userEvent.click(await screen.findByTestId('found-show'))
+    const input = screen.getByTestId('found-card-input')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'FA-0009' } })
+    await userEvent.click(await screen.findByTestId('found-card-option-a9'))
+    await userEvent.click(screen.getByTestId('found-add'))
+    await waitFor(() => expect(screen.getByText('The asset card cannot be read.')).toBeInTheDocument())
   })
 })
 

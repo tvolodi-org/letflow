@@ -28,6 +28,22 @@ export const observedOf = (l: CountLine): Observed => ({
 
 export const hasObserved = (o: Observed): boolean => Object.values(o).some((v) => v !== '')
 
+/** The four values of a line, in the order the model reads them. */
+const OBSERVED_KEYS = ['location', 'responsible', 'user', 'condition'] as const
+
+/** The values on the line: the server's, with the values the person typed since the last answer of the server over
+ *  them. A value the server holds again (a scan that counted the line) does not erase what the person typed. */
+export function mergeObserved(typed: Observed, previous: Observed, server: Observed): Observed {
+  const out = { ...server }
+  for (const key of OBSERVED_KEYS) if (typed[key] !== previous[key]) out[key] = typed[key]
+  return out
+}
+
+/** Whether two sets of values are the same, field by field. */
+export function sameObserved(a: Observed, b: Observed): boolean {
+  return OBSERVED_KEYS.every((key) => a[key] === b[key])
+}
+
 /** The server replaces the whole input of a line, so every save sends all its values; empty ones are left out. */
 export function lineBody(counted: { found: boolean } | { quantity: string }, o: Observed): CountLineInput {
   return {

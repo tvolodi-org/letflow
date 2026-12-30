@@ -1,6 +1,6 @@
 /** CountFoundItemForm — REQ-822 (K7b). Add a found item that has no line: the asset card or, when there is no card, a
  *  description; then place, responsible person, user, condition, and a quantity for low-value items and descriptions. */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
@@ -17,7 +17,7 @@ import { anyPickerTruncated, usePickerState } from '../assetsPickers'
 import { assetsQueryKeys } from '../assetsQueryKeys'
 import { assetCountsApi, type AssetCountOrder, type CountSurplusInput } from './assetCounts.api'
 import { fieldOf } from './assetCountsModel'
-import { CONDITIONS, isWhole, sheetErrorId } from './countSheetModel'
+import { CONDITIONS, isNoAnswer, isWhole, sheetErrorId } from './countSheetModel'
 import { useAssetCountsWrite } from './useAssetCountsWrite'
 import { useCountPickers } from './useCountSheet'
 
@@ -32,13 +32,24 @@ export function CountFoundItemForm({ order }: { order: AssetCountOrder }) {
   const [open, setOpen] = useState(false)
   const [f, setF] = useState(EMPTY)
   const [problem, setProblem] = useState<'item' | 'place' | 'quantity' | null>(null)
+  const [noAnswer, setNoAnswer] = useState(false)
+  /** The Add button is disabled while it saves, so the browser puts the focus on the body; it comes back. */
+  const [focusAdd, setFocusAdd] = useState(false)
+  const formRef = useRef<HTMLDivElement>(null)
   const set = (patch: Partial<typeof EMPTY>) => {
     setF((x) => ({ ...x, ...patch }))
     setProblem(null)
+    setNoAnswer(false)
   }
   const cards = usePickerState('assets_card', [], open)
   const pickers = useCountPickers(open)
   const write = useAssetCountsWrite((body: CountSurplusInput) => assetCountsApi.addSurplus(order.id, body))
+
+  useEffect(() => {
+    if (write.isPending || !focusAdd) return
+    setFocusAdd(false)
+    formRef.current?.querySelector<HTMLButtonElement>('[data-testid="found-add"]')?.focus()
+  }, [write.isPending, focusAdd])
 
   if (!open) {
     return (
@@ -60,6 +71,8 @@ export function CountFoundItemForm({ order }: { order: AssetCountOrder }) {
     if (f.card === '' && f.description.trim() === '') return setProblem('item')
     if (needsPlace && f.location === '') return setProblem('place')
     if (needsQuantity && (!isWhole(f.quantity) || f.quantity === '0')) return setProblem('quantity')
+    setNoAnswer(false)
+    setFocusAdd(true)
     const res = await write.submit({
       ...(f.card ? { asset_id: f.card } : { description: f.description }),
       ...(needsQuantity ? { counted_quantity: f.quantity } : {}),
@@ -71,17 +84,27 @@ export function CountFoundItemForm({ order }: { order: AssetCountOrder }) {
     if (res.ok) {
       toast.success(t('assets.sheet.toast.added'))
       setF(EMPTY)
+    } else if (res.error !== null && isNoAnswer(res.error)) {
+      // The item may have been added: the person checks the lines before adding it again.
+      setNoAnswer(true)
     }
   }
 
   const failed = cards.status === 'error' || pickers.failed
   const field = fieldOf(write.error)
-  const errorText = write.error !== null ? t(sheetErrorId(write.error)) : null
+  const status = (write.error as { status?: unknown } | null | undefined)?.status
+  // A 404 of a chosen card is the card, not the count: the count stands on the screen.
+  const cardGone = f.card !== '' && status === 404
+  const errorText = write.error !== null ? t(cardGone ? 'assets.sheet.add.cardNotFound' : sheetErrorId(write.error)) : null
   const serverAt = (...names: string[]) => (field !== null && names.includes(field) && errorText !== null ? errorText : undefined)
   return (
     <FormSection title={t('assets.sheet.add.title')}>
-      <div className="lf-form" data-testid="found-form">
-        {errorText !== null && <Banner tone="danger">{errorText}</Banner>}
+      <div className="lf-form" data-testid="found-form" ref={formRef}>
+        {noAnswer ? (
+          <Banner tone="warning">{t('assets.sheet.add.noAnswer')}</Banner>
+        ) : errorText !== null ? (
+          <Banner tone="danger">{errorText}</Banner>
+        ) : null}
         {failed && (
           <Banner
             tone="danger"
@@ -118,6 +141,7 @@ export function CountFoundItemForm({ order }: { order: AssetCountOrder }) {
             onChange={(v) => set({ location: v ?? '' })}
             options={pickers.places}
             error={problem === 'place' ? t('assets.sheet.add.needPlace') : serverAt('observed_location_id')}
+            optional={!needsPlace}
             data-testid="found-place"
           />
         )}
@@ -155,6 +179,7 @@ export function CountFoundItemForm({ order }: { order: AssetCountOrder }) {
                 setOpen(false)
                 setF(EMPTY)
                 setProblem(null)
+                setNoAnswer(false)
                 write.reset()
               }}
             >
