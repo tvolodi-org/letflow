@@ -35,6 +35,7 @@ import {
   type HrContractRegisterRow,
 } from './hr.api'
 import { HrIntlProvider } from './hrMessages'
+import { formatDate } from '@/i18n/format'
 
 /** The two registers of the screen; the tab of each one. */
 export type HrRegisterTab = 'contracts' | 'assignments'
@@ -169,7 +170,7 @@ function HrRegistersInner({ tab }: { tab: HrRegisterTab }) {
                       key: 'contract_date',
                       label: t('hr.registers.column.date'),
                       mono: true,
-                      render: (row) => row.contract_date,
+                      render: (row) => formatDate(row.contract_date, undefined, intl.locale) || '—',
                     },
                     {
                       key: 'employee',
@@ -185,13 +186,13 @@ function HrRegistersInner({ tab }: { tab: HrRegisterTab }) {
                       key: 'start_date',
                       label: t('hr.registers.column.start'),
                       mono: true,
-                      render: (row) => row.start_date,
+                      render: (row) => formatDate(row.start_date, undefined, intl.locale) || '—',
                     },
                     {
                       key: 'end_date',
                       label: t('hr.registers.column.end'),
                       mono: true,
-                      render: (row) => row.end_date ?? '',
+                      render: (row) => formatDate(row.end_date, undefined, intl.locale) || '—',
                     },
                     {
                       key: 'state',
@@ -229,13 +230,13 @@ function HrRegistersInner({ tab }: { tab: HrRegisterTab }) {
                       key: 'from_date',
                       label: t('hr.registers.column.start'),
                       mono: true,
-                      render: (row) => row.from_date,
+                      render: (row) => formatDate(row.from_date, undefined, intl.locale) || '—',
                     },
                     {
                       key: 'to_date',
                       label: t('hr.registers.column.end'),
                       mono: true,
-                      render: (row) => row.to_date ?? '',
+                      render: (row) => formatDate(row.to_date, undefined, intl.locale) || '—',
                     },
                   ]}
                 />

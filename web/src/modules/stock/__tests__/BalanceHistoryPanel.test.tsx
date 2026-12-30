@@ -68,7 +68,7 @@ describe('P2 lines', () => {
     const outs = within(panel).getAllByTestId('datatable-cell-out').map((c) => c.textContent)
     expect(outs[0]).toBe('-')
     expect(outs[1]).toMatch(/^2\.5/)
-    expect(panel).toHaveTextContent('Nov 4, 2026')
+    expect(panel).toHaveTextContent('2026-11-04')
   })
 
   it('formats the time per language', async () => {

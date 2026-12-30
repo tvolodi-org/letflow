@@ -29,7 +29,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { useQueryKeyTenantId } from '@/api/useTenantScopedQueryKeys'
-import { formatDateTime } from '@/i18n/format'
+import { formatDateTime, formatDate } from '@/i18n/format'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { CalendarGrid, shiftMonth } from '@/components/ui/CalendarGrid'
@@ -257,7 +257,7 @@ function HrCalendarInner() {
     if (!before || !after) return null
     const parts: string[] = []
     if (before.date && after.date && before.date !== after.date) {
-      parts.push(`${before.date} → ${after.date}`)
+      parts.push(`${formatDate(before.date, undefined, intl.locale)} → ${formatDate(after.date, undefined, intl.locale)}`)
     }
     if (before.kind && after.kind && before.kind !== after.kind) {
       parts.push(`${t(`hr.calendar.kind.${before.kind}`)} → ${t(`hr.calendar.kind.${after.kind}`)}`)
@@ -424,7 +424,7 @@ function HrCalendarInner() {
                       : t('hr.calendar.empty.text.noDefault', { year })
                   }
                   columns={[
-                    { key: 'date', label: t('hr.calendar.column.date'), mono: true, render: (row) => row.date },
+                    { key: 'date', label: t('hr.calendar.column.date'), mono: true, render: (row) => formatDate(row.date, undefined, intl.locale) || '—' },
                     {
                       key: 'kind',
                       label: t('hr.calendar.column.kind'),
@@ -560,7 +560,7 @@ function HrCalendarInner() {
                   )}
                   <dl className="lf-dl" data-testid="hr-calendar-day-facts">
                     <dt>{t('hr.calendar.column.date')}</dt>
-                    <dd className="mono">{day.date}</dd>
+                    <dd className="mono">{formatDate(day.date, undefined, intl.locale) || '—'}</dd>
                     <dt>{t('hr.calendar.column.kind')}</dt>
                     <dd>{t(`hr.calendar.kind.${day.kind}`)}</dd>
                     <dt>{t('hr.calendar.column.name')}</dt>
@@ -577,7 +577,7 @@ function HrCalendarInner() {
                       <>
                         <dt>{t('hr.calendar.day.pair')}</dt>
                         <dd className="mono">
-                          {pair.date} · {t(`hr.calendar.kind.${pair.kind}`)}
+                          {formatDate(pair.date, undefined, intl.locale)} · {t(`hr.calendar.kind.${pair.kind}`)}
                         </dd>
                       </>
                     )}

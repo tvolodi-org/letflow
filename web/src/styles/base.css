@@ -873,6 +873,10 @@ samp {
 .lf-counthead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
 .lf-counthead .lf-form__title { margin: 0; }
 
+/* T-5393: the value of a locked control that must wrap (a chosen employee of an HR order). */
+.lf-control > output { flex: 1; min-width: 0; align-self: center; padding: var(--space-2) var(--space-3); font: var(--type-control); color: var(--ink); overflow-wrap: anywhere; }
+.lf-chosen-name { align-self: center; min-width: 0; padding-left: var(--space-3); overflow-wrap: anywhere; }
+
 /* T-5430: the home page. The page's own gap spaces the blocks, so the hint blocks add no margin of their own. */
 .lf-dashboard .lf-install-hint { margin: 0; }
 .lf-dashboard__panels { display: grid; gap: var(--space-4); min-width: 0; }

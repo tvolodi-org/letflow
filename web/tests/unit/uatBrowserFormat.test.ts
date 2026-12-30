@@ -151,7 +151,7 @@ describe('validateScenario', () => {
     s.steps = [{
       id: 'U1', actor: 'admin',
       do: { api: 'POST', path: '/api/v1/identity/users/x/sign-in' }, expect: { status: 201 },
-      limit: { status: 409, code: 'sign_in_creation_off', because: 'the setting is off on QA' },
+      limit: { status: 409, code: 'sign_in_creation_off', because: 'the setting is off in this deployment' },
     }]
     expect(validateScenario(s)).toEqual([])
   })
@@ -161,14 +161,14 @@ describe('validateScenario', () => {
       s.steps = [{ id: 'U1', actor: 'admin', do: { api: 'GET', path: '/x' }, expect: { status: 200 }, limit }]
       return validateScenario(s).join()
     }
-    expect(withLimit({ because: 'the setting is off on QA' })).toMatch(/limit needs the status/)
+    expect(withLimit({ because: 'the setting is off in this deployment' })).toMatch(/limit needs the status/)
     expect(withLimit({ status: 409 })).toMatch(/limit needs "because"/)
-    expect(withLimit({ status: '409', because: 'the setting is off on QA' })).toMatch(/limit needs the status/)
-    expect(withLimit({ status: 409, code: 7, because: 'the setting is off on QA' })).toMatch(/limit "code"/)
+    expect(withLimit({ status: '409', because: 'the setting is off in this deployment' })).toMatch(/limit needs the status/)
+    expect(withLimit({ status: 409, code: 7, because: 'the setting is off in this deployment' })).toMatch(/limit "code"/)
   })
   it('refuses a limit on a step that calls no route', () => {
     const s = good()
-    s.steps[0].limit = { status: 409, because: 'the setting is off on QA' }
+    s.steps[0].limit = { status: 409, because: 'the setting is off in this deployment' }
     expect(validateScenario(s).join()).toMatch(/limit is the answer of a route/)
   })
 })

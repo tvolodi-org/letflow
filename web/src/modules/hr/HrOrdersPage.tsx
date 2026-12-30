@@ -45,6 +45,7 @@ import HrOrderPage from './HrOrderPage'
 import { HrIntlProvider } from './hrMessages'
 import { printErrorId } from './hrPrint'
 import { emptyOrderPrintDocuments } from './hrPrintDocuments'
+import { formatDate } from '@/i18n/format'
 
 /** The series of the register (design 6): the tab of each series, Л/С, К and П. */
 const SERIES = ['ls', 'k', 'p']
@@ -302,7 +303,7 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
                       key: 'order_date',
                       label: t('hr.orders.column.date'),
                       mono: true,
-                      render: (row) => row.order_date,
+                      render: (row) => formatDate(row.order_date, undefined, intl.locale) || '—',
                     },
                     {
                       key: 'kind',

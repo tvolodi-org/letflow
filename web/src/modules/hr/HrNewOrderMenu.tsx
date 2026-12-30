@@ -39,6 +39,7 @@ import { hrApi, type HrOrder, type HrOrderKind } from './hr.api'
 import { HrEmployeePicker } from './HrEmployeePicker'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { HR_ACCESS } from './hrPermissions'
+import { formatDate } from '@/i18n/format'
 
 /** The states of an order that another order may cancel. The rule of the server is the rule of the
  *  picker: an approved, a printed or a closed order can be cancelled
@@ -330,7 +331,7 @@ function HrCancelOrderDialog({
           emptyText={t('hr.orders.new.noOrderText')}
           columns={[
             { key: 'number', label: t('hr.orders.column.number'), mono: true, render: (row) => row.number ?? '' },
-            { key: 'order_date', label: t('hr.orders.column.date'), mono: true, render: (row) => row.order_date },
+            { key: 'order_date', label: t('hr.orders.column.date'), mono: true, render: (row) => formatDate(row.order_date, undefined, intl.locale) || '—' },
             { key: 'kind', label: t('hr.orders.column.kind'), render: (row) => t(`hr.orders.kind.${row.kind}`) },
           ]}
         />
