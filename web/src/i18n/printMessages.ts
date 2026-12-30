@@ -8,9 +8,9 @@ type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI = {
   'print.template.wordOnly': [
-    "This form uses your company's own template and prints as Word (.docx) only.",
-    'Эта форма печатается по шаблону вашей организации, только в Word (.docx).',
-    'Бұл нысан ұйымыңыздың үлгісі бойынша тек Word (.docx) түрінде басылады.',
+    'This form is printed from a Word template, so it prints as Word (.docx) only.',
+    'Эта форма печатается по шаблону Word, только в Word (.docx).',
+    'Бұл нысан Word үлгісі бойынша тек Word (.docx) түрінде басылады.',
   ],
   'print.template.saveWord': ['Save Word (.docx)', 'Сохранить Word (.docx)', 'Word (.docx) сақтау'],
   'print.template.fallback.standard': [

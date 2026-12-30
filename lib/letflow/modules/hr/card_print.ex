@@ -41,7 +41,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   T-4438 (HR slice H3, build task B7; design `docs/bp/hr/h3-hiring.md` section 6) adds the two
   forms of the card that the hiring order and the application do not carry: the labour contract
-  (`priv/print_forms/hr_contract.json`) and the personal sheet
+  (the shipped Word template `priv/print_templates/hr_contract.docx`) and the personal sheet
   (`priv/print_forms/hr_pers_sheet.json`).
 
   The FILLED print of the CONTRACT is built from the LABOUR CONTRACT REGISTER ROW of the employee
@@ -51,12 +51,13 @@ defmodule Letflow.Modules.Hr.CardPrint do
   words, the position and the unit of the row (NOT of the assignment row: a printed contract
   shows the terms that were agreed, not the place of work today), the salary in figures and in
   Russian words (the helper of the shared value module, so the words and the figures state the
-  SAME amount), the probation and the place of work of the row. The identity of the employee (the
+  SAME amount), the probation and the place of work of the row (the company's address in the
+  language of the column when the row types none). The identity of the employee (the
   name, the IIN and the identity document as ordinary fields, D-277) is the card's, and the
   company and its BIN and the signer are the card's as well. The print NEVER falls back to the
   contract document: a card whose contract is not in the register prints the form with empty
   contract terms, and a row that was posted before the register carried the terms prints its
-  number and its dates and no salary, no position, no probation and no place of work. The place
+  number and its dates and no salary, no position, no probation and no typed place of work. The place
   where the contract is concluded is the optional `conclusion_place` of the register row and prints
   blank when the row names none. The citizenship and the registration and residence addresses are the
   card's, and so are the personal e-mail and the bank of the employee. The legal address, the bank and
@@ -107,7 +108,9 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   alias Letflow.Dictionaries
   alias Letflow.Documents.CompanyFacts
+  alias Letflow.Modules.Hr.ContractClauses
   alias Letflow.Modules.Hr.DocumentSigner
+  alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Entities.Record.Latest
   alias Letflow.Modules.Hr.Leave
@@ -134,6 +137,16 @@ defmodule Letflow.Modules.Hr.CardPrint do
                         renewal_end_date renewal2_start_date renewal2_end_date
                         material_liability signer_name signer_position signer_preamble
                         signer_basis)
+  # The labour contract is a shipped Word template (T-5358): the names that print an empty line
+  # when unset, and its two signature blocks.
+  @contract_fields ~w(org_name org_bin number contract_date place kind employee position unit
+                      iin id_doc_kind id_doc_number id_doc_issuer id_doc_issue_date citizenship
+                      registration_address start_date end_date salary salary_words probation
+                      work_place annual_leave_days)
+  @contract_signatures [
+    %{"key" => "employee", "parts" => ["name", "position"]},
+    %{"key" => "employer", "parts" => ["name", "position"]}
+  ]
   @contract_older ~w(employer employer_position employee_position employer_address employer_bank
                      employer_email employee_email employee_bank residence_address term_length
                      renewal_range prolongation_range)
@@ -150,8 +163,11 @@ defmodule Letflow.Modules.Hr.CardPrint do
   def print_names("hr_contract") do
     %{
       employee: @person_names ++ PrintValues.employee_names(),
-      document: @contract_document,
-      older: @contract_older
+      document: @contract_document ++ ContractClauses.names(),
+      older: @contract_older,
+      fields: @contract_fields,
+      signatures: @contract_signatures,
+      sentences: ContractClauses.names() ++ ["material_liability"]
     }
   end
 
@@ -181,6 +197,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
   """
   @spec empty_data(term()) :: {:ok, String.t(), map()} | {:error, :invalid_form}
   def empty_data("hr_tax_ded"), do: {:ok, "hr_tax_ded", empty_boxes()}
+  def empty_data("hr_contract"), do: {:ok, "hr_contract", blank_contract()}
   def empty_data(form) when form in @forms, do: {:ok, form, %{}}
   def empty_data(_form), do: {:error, :invalid_form}
 
@@ -483,6 +500,19 @@ defmodule Letflow.Modules.Hr.CardPrint do
   defp box(card, n),
     do: if(card["tax_deduction_" <> Integer.to_string(n)] == true, do: @box_on, else: @box_off)
 
+  # The empty print of the contract: every clause of the file with its value slots empty, in each
+  # language of the file.
+  defp blank_contract do
+    shape = %{fixed_term?: true, probation?: true}
+
+    # the one clause name the file writes without a language suffix is at the top level too
+    %{
+      "notice_clause_number" =>
+        ContractClauses.sentences("ru", %{}, shape)["notice_clause_number"],
+      "localized" => Map.new(["ru", "kk"], &{&1, ContractClauses.sentences(&1, %{}, shape)})
+    }
+  end
+
   # --- the labour contract (T-4438, H3 B7; REQ-942, SR-21) --------------------------------------
 
   # The labour contract of the card is the LABOUR CONTRACT REGISTER ROW of the employee (REQ-942):
@@ -503,7 +533,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
     position = position_name(prefix, terms["position_id"], lang)
     term = contract_term(terms, lang)
 
-    %{
+    data = %{
       "org_name" => text(company["name"]),
       "org_bin" => text(company["bin"]),
       "number" => contract_number(prefix, row),
@@ -531,7 +561,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "probation" => probation(terms, lang),
       "probation_months" => probation_months(terms),
       "probation_months_words" => count_words(probation_months_count(terms), lang),
-      "work_place" => text(terms["work_place"]),
+      "work_place" => work_place(terms["work_place"], company, lang),
       "citizenship" => dictionary_name(prefix, "countries", card["citizenship"], lang),
       "registration_address" => text(card["registration_address"]),
       "residence_address" => text(card["residence_address"]),
@@ -559,17 +589,40 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "signer_position" => signer["title"],
       "signer_preamble" => signer["preamble"],
       "signer_basis" => signer["basis"],
-      # The clauses that state a TERM are printed only for a fixed-term row, and the clauses that
-      # state a PROBATION only for a row that carries a probation (REQ-960 slice 1). A card
-      # without a register row has no contract at all, so it prints the BLANK form of the file:
-      # every clause of the file with its value slots empty, the shape of the empty print of the
-      # form. The entry decides the clauses of a contract without a term and of a contract
-      # without a probation; the card without a contract is the blank form, and the BA confirms
-      # that choice (REQ-960, criterion 4).
-      "hide_term_clauses" => hide_term_clauses(terms, row),
-      "hide_probation_clauses" => hide_probation_clauses(terms, row)
+      "annual_leave_days" => annual_leave_days(prefix, row)
     }
+
+    # The clauses that state a TERM are printed only for a fixed-term row, and the clauses that
+    # state a PROBATION only for a row that carries a probation (REQ-960 slice 1). A card without
+    # a register row has no contract at all, so it prints every clause with its slots empty.
+    Map.merge(data, ContractClauses.sentences(lang, data, clause_shape(terms, row)))
   end
+
+  # The place of work of the contract: the place typed on the contract, else the company's address
+  # in the language of the column (its single address when that language has none). The file ends
+  # the sentence itself, so a closing full stop of the value is dropped.
+  defp work_place(typed, company, lang) do
+    [typed, company["legal_address_" <> lang], company["legal_address"]]
+    |> Enum.map(&String.replace(text(&1), ~r/[\s.]+\z/u, ""))
+    |> Enum.find("", &(&1 != ""))
+  end
+
+  # The paid annual leave of the contract: fixed on the register row at approval, else (a row
+  # approved before T-5358, or no row) the company setting of today or the country minimum.
+  defp annual_leave_days(prefix, row) do
+    case row && row["annual_leave_days"] do
+      days when is_integer(days) -> Integer.to_string(days)
+      _ -> Integer.to_string(LeaveMovements.annual_days(prefix))
+    end
+  end
+
+  defp clause_shape(_terms, nil), do: %{fixed_term?: true, probation?: true}
+
+  defp clause_shape(terms, _row),
+    do: %{
+      fixed_term?: terms["kind"] == "fixed_term",
+      probation?: probation_months_count(terms) != nil
+    }
 
   # The account, the bank and the BIK of one party, what of the three is held.
   defp requisites(values),
@@ -622,17 +675,6 @@ defmodule Letflow.Modules.Hr.CardPrint do
   defp term_length(years, _lang) do
     if rem(years, 10) == 1 and rem(years, 100) != 11, do: Integer.to_string(years), else: ""
   end
-
-  # The clauses that state a term are printed only for a fixed-term row. A card without a
-  # register row has no contract that carries a term, so it prints the blank form.
-  defp hide_term_clauses(_terms, nil), do: false
-  defp hide_term_clauses(terms, _row), do: terms["kind"] != "fixed_term"
-
-  # The clauses that state a probation are printed only for a row that carries a probation. A
-  # card without a register row has no contract that carries a probation, so it prints the
-  # blank form.
-  defp hide_probation_clauses(_terms, nil), do: false
-  defp hide_probation_clauses(terms, _row), do: probation_months_count(terms) == nil
 
   # The length of the probation of the row: the months in figures and in words (the wording of
   # the clause 1.5 of the reference contract names both). A row without a probation carries

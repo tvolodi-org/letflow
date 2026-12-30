@@ -18,6 +18,7 @@ defmodule Letflow.Documents.FormTemplate do
   S4b (`Letflow.Routers.Documents`); preview: `preview/4` and the S4c route; printing: `OfficialFormTemplates.print_docx/5` (S3).
   """
   alias __MODULE__.{Check, Keys, Package, Sanitizer}
+  alias Letflow.Documents.ShippedTemplate
 
   # The most placeholders one template may hold: a bound of the size of a print, not a rule of
   # its content.
@@ -26,7 +27,7 @@ defmodule Letflow.Documents.FormTemplate do
   @codes ~w(unknown_form too_large infected scan_unavailable not_docx zip_too_many_entries
     zip_bad_entry zip_inflated_too_large zip_ratio forbidden_part image_type image_too_large
     macro_enabled xml_unreadable doctype external_relationship unsupported_reference
-    field_code tracked_change data_binding)a
+    field_code tracked_change data_binding outdated_wording)a
 
   @type refusal :: %{
           code: atom(),
@@ -139,10 +140,21 @@ defmodule Letflow.Documents.FormTemplate do
              {:ok, parts} <- Package.read(bytes),
              {:ok, clean} <- Sanitizer.run(parts, opts),
              names = Check.names(clean.parts),
-             :ok <- bounded(names) do
+             :ok <- bounded(names),
+             :ok <- wording(form, names) do
           {:ok, Map.put(clean, :names, names), keys}
         end
     end
+  end
+
+  # A shipped Word template carries its own wording and has no `legal.*` name (T-5358). A company
+  # copy made from the form's old layout names such wording that no longer exists, so it is
+  # outdated: the shipped file prints instead and the copy cannot be activated.
+  defp wording(form, names) do
+    if ShippedTemplate.form?(form) and
+         Enum.any?(names, fn {name, _} -> String.starts_with?(name, "legal.") end),
+       do: error(:outdated_wording, "D3"),
+       else: :ok
   end
 
   defp bounded(names) do

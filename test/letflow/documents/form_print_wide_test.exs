@@ -98,7 +98,8 @@ defmodule Letflow.Documents.FormPrintWideTest do
                "z7"
              ]
 
-      for form <- FormPrint.forms() do
+      # a shipped Word file has no JSON layout (T-5358)
+      for form <- FormPrint.forms() -- Letflow.Documents.ShippedTemplate.forms() do
         {:ok, layout} = FormPrint.layout(form)
         assert FormPrint.validate_layout(layout, cat) == :ok, form
 

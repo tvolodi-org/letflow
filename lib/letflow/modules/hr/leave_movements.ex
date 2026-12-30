@@ -340,22 +340,26 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
     end
   end
 
-  defp days_per_year(prefix) do
+  defp days_per_year(prefix), do: Decimal.new(annual_days(prefix))
+
+  @doc """
+  The paid annual leave of the company, in days a year: the setting `leave.days_per_year`, else
+  the legal minimum of the country. The labour contract prints it (T-5358).
+  """
+  @spec annual_days(String.t()) :: non_neg_integer()
+  def annual_days(prefix) when is_binary(prefix) do
     settings = settings(prefix)
 
-    days =
-      case settings["leave.days_per_year"] do
-        d when is_integer(d) ->
-          d
+    case settings["leave.days_per_year"] do
+      d when is_integer(d) ->
+        d
 
-        _ ->
-          case CountryPack.leave_minimum(CountryPack.country_of(settings), "annual") do
-            %{days: d} -> d
-            _ -> 0
-          end
-      end
-
-    Decimal.new(days)
+      _ ->
+        case CountryPack.leave_minimum(CountryPack.country_of(settings), "annual") do
+          %{days: d} -> d
+          _ -> 0
+        end
+    end
   end
 
   # The year bound keeps the number of accrual lines bounded.
