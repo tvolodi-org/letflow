@@ -992,7 +992,7 @@
         "code_refs": [
           "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/post",
-          "lib/letflow/modules/assets/documents/post_routes.ex::Letflow.Modules.Assets.Documents.PostRoutes.posting_missing"
+          "lib/letflow/modules/assets/documents/post_routes.ex"
         ],
         "result": "retry of a lost posting start (REQ-752 criterion 4): an issued document with no posting instance gets one; 409 posting_pending, document_posted or document_cancelled otherwise; no ledger row is written. The document screen offers the button (REQ-756 criterion 4) only where the read carries `posting_missing`: the retry route would accept the document"
       },
@@ -1006,7 +1006,7 @@
         "code_refs": [
           "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/cancel",
-          "lib/letflow/modules/assets/documents/post_routes.ex::Letflow.Modules.Assets.Documents.PostRoutes.posting_missing"
+          "lib/letflow/modules/assets/documents/post_routes.ex"
         ],
         "result": "a reversed document, or an issued one with no posting and no pending task, reads cancelled (AssetsReverse, never grantable); 409 document_posted for a posted one that is not reversed; no ledger row is written. The document screen offers the button (REQ-756 criterion 4) for a reversed document and for an issued one whose read carries `posting_missing`"
       }
