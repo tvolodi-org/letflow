@@ -12,6 +12,7 @@ import { useVirtualRows } from './useVirtualRows'
 import { useLinesT } from './linesMessages'
 import { EmptyState, ErrorState, LoadingState, NoMatchState, NoPermissionState } from './LinesStates'
 import { useColResize } from '../layout/ColumnResize'
+import { usePhoneLayout } from '../layout/usePhoneLayout'
 import { useLayoutMessages } from '../layout/layoutMessages'
 import type { LeError, LeImportController, LeMode, LFLinesEditorProps } from './types'
 
@@ -758,6 +759,8 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   }
 
   const stateReady = !props.noPermission && state === 'ready'
+  // T-5428: the choice of the mode of the lines is not offered on a phone.
+  const phone = usePhoneLayout()
   const showTools = stateReady
   const countText = search.trim() !== '' ? t('countView', { a: view.length, n: lines.length }) : t('count', { n: emptyDoc ? 0 : lines.length, max })
   const gridDisabledWhy = narrow ? t('gridOff') : undefined
@@ -766,15 +769,19 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
     <div className="lf-le" ref={rootRef} onPaste={onPaste} data-mode={effMode} data-readonly={readOnly ? 'true' : 'false'} data-testid={props['data-testid'] ?? 'lines-editor'}>
       {showTools && (
         <div className="lf-le__toolbar">
-          <div className="lf-seg" role="group" aria-label={t('modeLabel')}>
-            <button type="button" aria-pressed={effMode === 'grid'} disabled={narrow} title={gridDisabledWhy} onClick={() => onModeChange('grid')} data-testid="mode-grid">
-              {t('grid')}
-              {narrow && <span className="sr-only"> — {t('gridOff')}</span>}
-            </button>
-            <button type="button" aria-pressed={effMode === 'form'} onClick={() => onModeChange('form')} data-testid="mode-form">
-              {t('form')}
-            </button>
-          </div>
+          {/* T-5428 (rule 29d): on a phone the choice "Table / line by line" is not offered - the lines of
+              the document are cards there, so there is one way to show them. */}
+          {!phone && (
+            <div className="lf-seg" role="group" aria-label={t('modeLabel')}>
+              <button type="button" aria-pressed={effMode === 'grid'} disabled={narrow} title={gridDisabledWhy} onClick={() => onModeChange('grid')} data-testid="mode-grid">
+                {t('grid')}
+                {narrow && <span className="sr-only"> — {t('gridOff')}</span>}
+              </button>
+              <button type="button" aria-pressed={effMode === 'form'} onClick={() => onModeChange('form')} data-testid="mode-form">
+                {t('form')}
+              </button>
+            </div>
+          )}
           {props.scan && !readOnly && (
             <div className="lf-field lf-le__scanf">
               <label className="lf-label sr-only" htmlFor={`${screenId}-scan`}>

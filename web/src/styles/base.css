@@ -930,3 +930,25 @@ body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), 
 .lf-control input:disabled::placeholder, .lf-control textarea:disabled::placeholder,
 .lf-control--readonly input::placeholder, .lf-control--readonly textarea::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
 select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -webkit-text-fill-color: transparent; }
+
+/* T-5428 (platform rule 29): the phone layout of the page header and of the filter bar.
+   The header of a converted page is ONE row: the title, the one main button and the "⋯" menu of the
+   further actions (the eyebrow and the lede are not shown on a phone). The filter bar keeps the search
+   visible and puts every other control behind one button "Filters (2)"; the sheet is the shared dialog
+   in full width. components.css is the released copy of the design system, so the rules live here. */
+@media (max-width: 640px) {
+  .lf-pagehead--row { flex-wrap: nowrap; align-items: center; gap: var(--space-3); }
+  .lf-pagehead--row .lf-pagehead__text { flex: 1 1 auto; min-width: 0; }
+  .lf-pagehead--row .lf-pagehead__actions { width: auto; flex: 0 0 auto; flex-wrap: nowrap; }
+  .lf-pagehead--row .lf-pagehead__actions .lf-btn { width: auto; flex: 0 0 auto; }
+
+  .lf-toolbar--phone { flex-wrap: nowrap; align-items: flex-end; gap: var(--space-2); }
+  .lf-toolbar--phone .lf-toolbar__search { flex: 1 1 auto; min-width: 0; }
+  .lf-toolbar--phone .lf-toolbar__search .lf-field { width: 100%; min-width: 0; }
+  .lf-toolbar--phone .lf-toolbar__phone { flex: 0 0 auto; }
+
+  .lf-toolbar--sheet { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: 0; background: none; border: 0; border-radius: 0; }
+  .lf-toolbar--sheet > .lf-field, .lf-toolbar--sheet > .lf-refpicker { width: 100%; min-width: 0; }
+  .lf-scrim:has(> .lf-dialog[data-testid="filter-bar-sheet"]) { padding: 0; }
+  .lf-dialog[data-testid="filter-bar-sheet"] { width: 100%; border-radius: 0; }
+}

@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+/** T-5428 (platform rule 29a): the header of a converted page on a phone is one row - the title, the one
+ *  main button and the "⋯" menu of the further actions. The eyebrow and the lede are not shown there.
+ *  A page that is not converted keeps today's look. */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { PageHeader } from '../PageHeader'
+
+expect.extend(jestDomMatchers)
+
+/** The window of a phone (640 px and less) or of a desktop. */
+function phoneWindow(phone: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: phone && query.includes('640px'),
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }))
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('T-5428 PageHeader on a phone', () => {
+  it('shows the title, the one main button and the "⋯" menu, and not the eyebrow and the lede', () => {
+    phoneWindow(true)
+    render(
+      <PageHeader
+        eyebrow="Stock"
+        title="Documents"
+        lede="The documents of the company."
+        primary={<button type="button">New</button>}
+        more={<button type="button">Help</button>}
+      />,
+    )
+
+    expect(screen.getByTestId('page-header')).toHaveTextContent('Documents')
+    expect(screen.queryByText('Stock')).toBeNull()
+    expect(screen.queryByText('The documents of the company.')).toBeNull()
+    // the main button stays on the page, the further actions do not
+    expect(screen.getByRole('button', { name: 'New' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Help' })).toBeNull()
+    expect(screen.getByTestId('page-header-more')).toBeInTheDocument()
+  })
+
+  it('the "⋯" menu opens the further actions', () => {
+    phoneWindow(true)
+    render(<PageHeader title="Documents" primary={<button type="button">New</button>} more={<button type="button">Help</button>} />)
+
+    expect(screen.queryByRole('button', { name: 'Help' })).toBeNull()
+    fireEvent.click(screen.getByTestId('page-header-more'))
+    expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument()
+  })
+
+  it('a page that is not converted keeps today\'s look', () => {
+    phoneWindow(true)
+    render(<PageHeader eyebrow="Stock" title="Documents" lede="The documents of the company." actions={<button type="button">Print</button>} />)
+
+    expect(screen.getByText('Stock')).toBeInTheDocument()
+    expect(screen.getByText('The documents of the company.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument()
+    expect(screen.queryByTestId('page-header-more')).toBeNull()
+  })
+})
+
+describe('T-5428 PageHeader on a desktop', () => {
+  it('shows the eyebrow, the lede and both actions in a row', () => {
+    phoneWindow(false)
+    render(
+      <PageHeader
+        eyebrow="Stock"
+        title="Documents"
+        lede="The documents of the company."
+        primary={<button type="button">New</button>}
+        more={<button type="button">Help</button>}
+      />,
+    )
+
+    expect(screen.getByText('Stock')).toBeInTheDocument()
+    expect(screen.getByText('The documents of the company.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument()
+    expect(screen.queryByTestId('page-header-more')).toBeNull()
+  })
+})
