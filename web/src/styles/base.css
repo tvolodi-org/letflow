@@ -959,6 +959,36 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
   .lf-toolbar--sheet > .lf-field, .lf-toolbar--sheet > .lf-refpicker { width: 100%; min-width: 0; }
   .lf-scrim:has(> .lf-dialog[data-testid="filter-bar-sheet"]) { padding: 0; }
   .lf-dialog[data-testid="filter-bar-sheet"] { width: 100%; border-radius: 0; }
+
+  /* T-5428 (the chief designer's second look, 31 Dec 02:10): the lines of a document are CARDS on a
+     phone, not a table. The card says the number and the item in full (the item may take two lines),
+     below it the quantity with its unit, then the rest in small (the lot is left out when the line has
+     none). The saved table has no frame of its own (no frame inside a frame) and no scroll bar of its
+     own: the page scrolls. The card of a line in the form opens that line (the row keeps its click). */
+  .lf-le__saved .lf-le__scroll { overflow: visible; height: auto; max-height: none; border: 0; border-radius: 0; }
+  /* The panel of the lines has no height of its own on a phone: the page scrolls (no second scroll bar). */
+  .lf-le, .lf-doc__lines .lf-le { height: auto; min-height: 0; overflow: visible; }
+  .lf-le__body { overflow: visible; }
+  .lf-le__formwrap { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; }
+  .lf-le__formrow { grid-template-columns: minmax(0, 1fr); }
+  .lf-le__table--saved { min-width: 0; }
+  .lf-le__table--saved:has(th.is-col-bookQuantity) { min-width: 0; }
+  .lf-le__table--saved thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .lf-le__table--saved, .lf-le__table--saved tbody { display: block; width: 100%; }
+  .lf-le__table--saved tr.lf-le__row { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-2); align-items: start; margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-raised); }
+  .lf-le__table--saved tr.lf-le__row:last-child { margin-bottom: 0; }
+  /* The cells of the card: the number stands in the margin, the item beside it, the quantity below the item,
+     the rest of the line in small under that. The order of the columns is the order of the card (the editor
+     sorts them there). */
+  .lf-le__table--saved td { grid-column: 2; display: block; height: auto; padding: 2px 0; border: 0; background: none; white-space: normal; overflow: visible; text-overflow: clip; text-align: left; color: var(--ink-muted); font: var(--type-label); }
+  .lf-le__table--saved td.is-num { text-align: left; }
+  .lf-le__table--saved td.is-idx { grid-column: 1; color: var(--ink-faint); font: var(--type-mono-s); }
+  .lf-le__table--saved td[data-card="main"], .lf-le__table--saved td[data-card="num"] { color: var(--ink); font: var(--type-body-s); }
+  .lf-le__table--saved td[data-card="num"] { margin-top: var(--space-1); }
+  .lf-le__table--saved td[data-empty="true"] { display: none; }
+  .lf-le__table--saved .lf-le__cut { overflow: visible; text-overflow: clip; white-space: normal; }
+  .lf-le__table--saved .lf-ref { flex-wrap: wrap; }
+  .lf-le__table--saved .lf-ref__title { overflow: visible; text-overflow: clip; white-space: normal; }
 }
 
 /* T-5428 (the chief designer, 31 Dec): the filter bar of a LIST PANEL is not a card of its own — the
@@ -987,3 +1017,20 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
    between them: the header, the filters, the count and the list touched. */
 .lf-concl__filters { margin-block: var(--space-3); }
 .lf-concl__count { margin-bottom: var(--space-3); }
+/* T-5433: the Tokens screen and the Notification templates screen - the page, the stack of a form and the
+   one-time value of a token. */
+.lf-tokens, .lf-tokens__stack, .lf-templates, .lf-templates__stack { display: grid; gap: var(--space-4); align-content: start; }
+.lf-tokens__revoked { text-decoration: line-through; opacity: 0.75; }
+.lf-tokens__value { display: block; word-break: break-all; }
+.lf-templates__list { flex: 0 1 22rem; min-width: 0; }
+.lf-templates__editor { flex: 1 1 24rem; min-width: 0; }
+.lf-templates__layout { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: flex-start; }
+.lf-templates__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.lf-templates__langs { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.lf-templates__scope { margin: 0; }
+.lf-templates__placeholder { margin-right: var(--space-2); }
+.lf-templates__preview-title { margin: 0; }
+
+/* T-5433: the ticked roles of the issue form of a token, and the line of the revoke question. */
+.lf-tokens__checks { display: grid; gap: var(--space-2); }
+.lf-tokens__target { margin: 0; font-weight: 600; }
