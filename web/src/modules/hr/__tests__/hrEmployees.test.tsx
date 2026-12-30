@@ -1249,7 +1249,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(screen.queryByText('true')).not.toBeInTheDocument()
     expect(screen.queryByText('false')).not.toBeInTheDocument()
     // the date of the statement is shown by the shared formatter (in en the text is YYYY-MM-DD, rule 27)
-    expect(screen.getAllByText(formatDate('2026-12-01', undefined, 'en')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('2026-12-01').length).toBeGreaterThan(0)
   })
 })
 
