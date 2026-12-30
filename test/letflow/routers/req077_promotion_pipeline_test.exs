@@ -388,6 +388,49 @@ defmodule Letflow.Routers.Req077PromotionPipelineTest do
     end
   end
 
+  # T-5447 (audit T-5436, finding 9): the source designer activates a new version after the review
+  # is approved; the operator applies with the approved digest.
+  describe "T-5447: R7 applies only the reviewed graph" do
+    test "409 and nothing written when the source's active version changed after approval" do
+      source = provisioned_tenant("t5447-src")
+      target = provisioned_tenant("t5447-tgt")
+      process_key = unique_process_key()
+
+      reviewed =
+        insert_active_definition!(source.schema_name, %{name: process_key, version: "2.0.0"})
+
+      %{"review_id" => review_id, "plan_digest" => digest} =
+        submit!(target, source.tenant_id, target.tenant_id, process_key)
+
+      assert approve(target, review_id, digest, user_id: Ecto.UUID.generate()).status == 200
+      insert_passing_assertion_run!(target, review_id, digest)
+
+      assert {:ok, %{num_rows: 1}} =
+               Repo.query(
+                 ~s(UPDATE "#{source.schema_name}"."process_definitions" ) <>
+                   "SET status = 'deprecated' WHERE id = $1",
+                 [Ecto.UUID.dump!(reviewed.id)]
+               )
+
+      unreviewed =
+        put_in(valid_graph(), ["nodes", Access.at(0), "attributes"], %{"note" => "unreviewed"})
+
+      insert_active_definition!(source.schema_name, %{
+        name: process_key,
+        version: "3.0.0",
+        graph: unreviewed
+      })
+
+      resp = apply_promotion(target, review_id, digest)
+
+      assert resp.status == 409, resp.resp_body
+      assert Jason.decode!(resp.resp_body)["detail"] =~ "changed after the review"
+
+      refute Repo.get_by(ProcessDefinition, [name: process_key], prefix: target.schema_name)
+      refute Repo.get!(PromotionReview, review_id, prefix: target.schema_name).status == :applied
+    end
+  end
+
   # ISS-0732 design §2/§3 -- the three ORIGINAL gate paths (pre-dating the §9
   # OQ-2 amendment): no rehearsal recorded at all, a rehearsal recorded
   # against a stale/different plan_digest, and a completed rehearsal that

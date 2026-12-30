@@ -14,7 +14,7 @@ defmodule Letflow.Routers.TenantModules do
   `PLATFORM_ADMIN`, per the roles matrix): `POST /` (full path `POST /api/v1/tenant/modules`),
   `PUT /:module_id/settings`, (T-4249, BP-ASSETS-19) `GET /:module_id/settings` (the stored settings map, so a
   screen can send every key back to the whole-map PUT), and (REQ-578) `POST /:module_id/uninstall` and
-  `POST /:module_id/reactivate`. A setting key the module writes ITSELF (its own audited setter; the module names those keys with `Letflow.Modules.Module`'s optional `owned_setting_keys/0`) is refused here with 422 and keeps its stored value, so the module's own setter stays the only writer of that setting (owner rule 15 Dec 2026: one way to do a thing); every other key of the map is written as before — the body replaces the whole map. (REQ-768) `POST /:module_id/upgrade/plan` is the read-only upgrade plan report
+  `POST /:module_id/reactivate`. A role-grant key and a key the module writes ITSELF (`owned_setting_keys/0`) cannot be changed here (422; omitted or echoed unchanged it keeps its stored value, `Installs.put_settings/3`), so its own audited writer stays the only one (owner rule 15 Dec 2026: one way to do a thing); the body replaces every other key, and each write is audited. (REQ-768) `POST /:module_id/upgrade/plan` is the read-only upgrade plan report
   (`Letflow.Modules.UpgradePlan`). (Rollback slice, decision 0055 D9) `POST /:module_id/rollback` returns the module to its previous applied version
   (`Letflow.ModuleUpgrade.Rollback`; body `rationale`, `target_version`, optional `dry_run`).
   (T-2217) `POST /:module_id/ensure-seeds` creates what an older install lacks (`Letflow.Modules.EnsureSeeds`; optional body `rationale`).
@@ -431,47 +431,30 @@ defmodule Letflow.Routers.TenantModules do
     Response.not_found(conn)
   end
 
-  # The keys the module writes ITSELF (through its own audited setter) are not writable here:
-  # this route refuses them and keeps their stored value, so the module's own setter stays the
-  # only writer of that setting (owner rule 15 Dec 2026: one way to do a thing). Every other
-  # key is written as before: the body replaces the whole settings map.
+  # `Installs.put_settings/3` holds the rule of the protected keys (role grants, module-owned
+  # keys): the body replaces every other key of the map (T-5449).
   defp put_settings(conn, module_id, settings, prefix) do
-    owned = Letflow.Modules.Catalog.owned_setting_keys(module_id)
+    opts = [
+      prefix: prefix,
+      actor_id: conn.assigns.auth_context.user_id,
+      trace_id: conn.assigns[:trace_id]
+    ]
 
-    case Enum.find(Map.keys(settings), &(&1 in owned)) do
-      nil ->
-        write_settings(
-          conn,
-          module_id,
-          Map.merge(kept_owned(owned, prefix, module_id), settings),
-          prefix
-        )
-
-      key ->
-        Response.unprocessable(conn, "#{key}: the module writes this setting itself")
-    end
-  end
-
-  defp write_settings(conn, module_id, settings, prefix) do
-    case Installs.put_settings(module_id, settings, prefix: prefix) do
+    case Installs.put_settings(module_id, settings, opts) do
       {:ok, tenant_module} ->
         Response.ok(conn, %{"settings" => tenant_module.settings})
 
       {:error, {:module_not_installed, _}} ->
         Response.not_found(conn)
 
+      {:error, {:protected_setting, key}} ->
+        Response.unprocessable(conn, "#{key}: this setting cannot be changed here")
+
       {:error, {:settings_validation_failed, failures}} ->
         Response.unprocessable(conn, format_validation_failures(failures))
-    end
-  end
 
-  # The stored value of the keys the module owns, so that a write of the other keys cannot
-  # change them (the map is replaced as a whole; without this the owned key would be dropped
-  # and the setting would silently fall back to its default).
-  defp kept_owned(owned, prefix, module_id) do
-    case Enum.find(Installs.list_installed(prefix: prefix), &(&1.module_id == module_id)) do
-      nil -> %{}
-      row -> Map.take(row.settings || %{}, owned)
+      {:error, :audit_failed} ->
+        Response.internal_error(conn)
     end
   end
 

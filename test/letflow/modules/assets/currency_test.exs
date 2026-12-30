@@ -32,9 +32,10 @@ defmodule Letflow.Modules.Assets.CurrencyTest do
 
   test "A-CUR-1: KZT without the key; the stored value after put_settings", %{schema: schema} do
     assert Assets.currency(schema) == "KZT"
+    before = stored(schema)
     assert {:ok, _} = Installs.put_settings("assets", %{"currency" => "USD"}, prefix: schema)
     assert Assets.currency(schema) == "USD"
-    assert stored(schema) == %{"currency" => "USD"}
+    assert stored(schema) == Map.put(before, "currency", "USD")
   end
 
   test "A-CUR-2: bad settings are refused and the stored settings are unchanged", %{

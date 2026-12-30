@@ -48,11 +48,17 @@ defmodule Letflow.Engine.VariableLabelsSubProcessTest do
   end
 
   # START -> HUMAN_TASK("work") -> END
+  # T-5445: `y` is inherited from the parent, so the child's task may change it only because
+  # it declares it.
   defp child_graph do
     %{
       "nodes" => [
         %{"id" => "start", "node_type" => "START"},
-        %{"id" => "work", "node_type" => "HUMAN_TASK", "attributes" => %{"role" => "worker"}},
+        %{
+          "id" => "work",
+          "node_type" => "HUMAN_TASK",
+          "attributes" => %{"role" => "worker", "completer_inputs" => ["y"]}
+        },
         %{"id" => "end", "node_type" => "END"}
       ],
       "edges" => [
