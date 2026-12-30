@@ -1133,7 +1133,7 @@
     "id": "BP-MES-17",
     "area": "mes",
     "title": "Trace a lot backward and forward over the stock ledger (MES-M7)",
-    "description": "A quality user or an auditor asks where a lot came from and where it went, over two read routes of mes_core keyed by a lot. The answers are read from the stock ledger of the company: the batch record id in related_document_id, the item, lot and place in the slots of the stock registration, the unit in unit_ref; an entry with a later reversal is left out. The read goes through the ledger authorization (StockRead as well as MesTraceRead; a refusal is the uniform 404). Practice: ISO 9001 clause 8.5.2 (traceability) and ISA-95 material genealogy. Customization points: none; the answer names item, lot, quantity and unit, never free text. Quantities: the forward answer carries the signed leg quantity; the backward answer carries, per consumed lot and unit, the summed magnitude. Scope: a reader narrowed to org units sees only the legs of those units (the consume and produce postings set the unit from the location), so a narrowed reader may get an empty chain. Status: implemented (REQ-932).",
+    "description": "A quality user or an auditor asks where a lot came from and where it went, over two read routes of mes_core keyed by a lot. The answers are read from the stock ledger of the company: the batch record id in related_document_id, the item, lot and place in the slots of the stock registration, the unit in unit_ref; an entry with a later reversal is left out. The read goes through the ledger authorization (StockRead as well as MesTraceRead; a refusal is the uniform 404). Practice: ISO 9001 clause 8.5.2 (traceability) and ISA-95 material genealogy. Customization points: none; the answer names item, lot, quantity and unit, never free text. Quantities: both answers carry the signed leg quantity of the entries that stand (a consume is negative); the backward answer carries one consumed line per leg of the batch, the forward one movement per leg. Scope: a reader narrowed to org units sees only the legs of those units (the consume and produce postings set the unit from the location), so a narrowed reader may get an empty chain. Status: implemented (REQ-932).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1158,7 +1158,7 @@
           "lib/letflow/ledger/trace_read.ex",
           "test/letflow/modules/mes_core/trace_routes_test.exs"
         ],
-        "result": "200 with the batch that produced the lot (batch_no, work order number, recipe version number) and, for every consumed line, the lot, item, quantity and unit; a consumed lot made by a batch carries that batch, one level only; a lot not produced here has an empty chain"
+        "result": "200 with the batch that produced the lot (batch_no, work order number, recipe version number) and, for every consumed line of the batch, the lot, item, the signed quantity of its leg and the unit; a consumed lot made by a batch carries that batch, one level only; a lot not produced here has an empty chain"
       },
       {
         "actor": "TENANT_ADMIN",
