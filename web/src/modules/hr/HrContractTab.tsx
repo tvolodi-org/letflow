@@ -45,6 +45,7 @@ import { useToast } from '@/hooks/useToast'
 import { hrApi, type HrContractTerms, type HrEmployeeContractSummary } from './hr.api'
 import { hrCalendarApi, hrCalendarQueryKeys } from './hrCalendar.api'
 import { useHrQueryKeys } from './hrQueryKeys'
+import { HrOrgPicker } from './HrOrgPicker'
 import { HrSignerField } from './HrSignerField'
 
 /** The fields of the form, in the order of the form. */
@@ -598,7 +599,8 @@ function HrContractForm({
             </p>
           )}
           <FormRow>
-            <Select
+            <HrOrgPicker
+              kind="unit"
               name="hr-contract-unit"
               label={t('hr.hiring.contract.unit')}
               value={fields.unitId}
@@ -606,28 +608,22 @@ function HrContractForm({
                 setField('unitId', value)
                 setField('positionId', '')
               }}
+              options={unitOptions}
+              ready={!org.loading && !org.unitsUnavailable}
               error={errors.unitId}
               disabled={readOnly}
-              width="m"
-              data-testid="hr-contract-unit"
-              options={[
-                { value: '', label: t('hr.hiring.contract.chooseUnit') },
-                ...unitOptions.map(u => ({ value: u.id, label: u.label })),
-              ]}
             />
-            <Select
+            <HrOrgPicker
+              kind="position"
               name="hr-contract-position"
               label={t('hr.hiring.contract.position')}
               value={fields.positionId}
               onChange={value => setField('positionId', value)}
+              options={positionOptions}
+              ready={!org.loading && !org.positionsUnavailable}
+              needsUnit={fields.unitId === '' && fields.positionId === ''}
               error={errors.positionId}
               disabled={readOnly}
-              width="m"
-              data-testid="hr-contract-position"
-              options={[
-                { value: '', label: t('hr.hiring.contract.choosePosition') },
-                ...positionOptions.map(p => ({ value: p.id, label: p.label })),
-              ]}
             />
           </FormRow>
           <FormRow>

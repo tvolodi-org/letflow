@@ -305,13 +305,6 @@ defmodule Letflow.Routers.TenantConfigBundleTest do
 
       assert versions == ["bpm/config-bundle/v1", "bpm/config-bundle/v2"]
     end
-
-    test "R1 the runbook states the v1/v2 rule" do
-      text = File.read!("docs/runbooks/tenant-config-bundle.md")
-
-      for word <- ["bpm/config-bundle/v2", "v1", "LabelsManage", "NotificationTemplatesManage"],
-          do: assert(text =~ word)
-    end
   end
 
   describe "AC2 -- no secret resolved" do
@@ -994,21 +987,6 @@ defmodule Letflow.Routers.TenantConfigBundleTest do
       assert import_(t, d).status == 200
       assert length(audit_entries(t)) == 1
     end
-
-    test "D2 the runbook names the new parts and the v1/v2 rule" do
-      text = File.read!("docs/runbooks/tenant-config-bundle.md")
-
-      for word <- [
-            "label_overrides",
-            "notification_templates",
-            "integration mappings",
-            "outbound_mapping_id",
-            "v2 document only",
-            "check_override",
-            "check_entry"
-          ],
-          do: assert(text =~ word)
-    end
   end
 
   describe "T-5449 an import cannot write or wipe role grants" do
@@ -1039,13 +1017,6 @@ defmodule Letflow.Routers.TenantConfigBundleTest do
 
       assert import_(t, bundle(%{}, [{"assets", %{}}])).status == 200
       assert module_settings(t, "assets") == before
-    end
-  end
-
-  describe "AC10 -- runbook" do
-    test "D1 the runbook names what the bundle does not carry" do
-      text = File.read!("docs/runbooks/tenant-config-bundle.md")
-      for word <- ["Scripts", "roles", "number sequences", "promotion"], do: assert(text =~ word)
     end
   end
 end

@@ -252,12 +252,12 @@
         },
         {
           "select": {
-            "Подразделение": "UAT HR32C unit ${run_id} (UAT-HR32C-UNIT-${run_id})"
+            "Подразделение": "UAT-HR32C-UNIT-${run_id} – UAT HR32C unit ${run_id}"
           }
         },
         {
           "select": {
-            "Должность": "UAT HR32C position ${run_id} (UAT-HR32C-POS-${run_id})"
+            "Должность": "UAT HR32C position ${run_id} – UAT-HR32C-POS-${run_id}"
           }
         },
         {
