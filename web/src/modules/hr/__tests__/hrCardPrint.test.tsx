@@ -147,6 +147,19 @@ function Routes() {
   return useRoutes(hrRouteObjects)
 }
 
+/** The name of the employee is on the screen TWICE by design: in the row of the list and in the
+ *  heading of the card that is open (the card is the pane of the list of the cards). A wait on the
+ *  TEXT finds both of them and refuses to choose -- and which of the two arrives first depends on
+ *  the timing of the queries -- so the wait names the element it means. */
+async function waitForEmployeeRow(): Promise<void> {
+  await screen.findByRole('cell', { name: 'Invented Employee Testovich' })
+}
+
+/** The card that is open: its heading carries the name of the employee. */
+async function waitForEmployeeCard(): Promise<void> {
+  await screen.findByRole('heading', { name: 'Invented Employee Testovich' })
+}
+
 beforeEach(() => {
   clientMock.get.mockReset()
   clientMock.post.mockReset()
@@ -165,14 +178,13 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('B10 the print of the documents of the card', () => {
-  it.each([
-    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty'],
-    ['the card of the employee', '/admin/hr/employees/card-1', 'hr-employee-card-print'],
-  ])('AC1: the menu of %s lists the six names, no format and no language', async (_what, at, testId) => {
+  it.each<[string, string, string, () => Promise<void>]>([
+    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty', waitForEmployeeRow],
+    ['the card of the employee', '/admin/hr/employees/card-1', 'hr-employee-card-print', waitForEmployeeCard],
+  ])('AC1: the menu of %s lists the six names, no format and no language', async (_what, at, testId, wait) => {
     fakeServer()
     renderPage(at)
-    await screen.findByText('Invented Employee Testovich')
-    process.stdout.write('DOMDUMP_START' + document.body.innerHTML + 'DOMDUMP_END\n')
+    await wait()
 
     fireEvent.click(screen.getByTestId(testId))
     const items = screen.getAllByRole('menuitem')
@@ -194,7 +206,7 @@ describe('B10 the print of the documents of the card', () => {
       headers: new Headers({ 'x-letflow-hr-signer-warning': 'period;expired=2026-02-01' }),
     }))
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
@@ -210,7 +222,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
@@ -226,23 +238,30 @@ describe('B10 the print of the documents of the card', () => {
     expect(await screen.findByTestId('hr-employee-card-print-preview')).toBeInTheDocument()
   })
 
-  it.each([
-    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty', `${EMPLOYEES_PATH}/print-empty`],
+  it.each<[string, string, string, string, () => Promise<void>]>([
+    [
+      'the list of the cards',
+      '/admin/hr/employees',
+      'hr-employees-print-empty',
+      `${EMPLOYEES_PATH}/print-empty`,
+      waitForEmployeeRow,
+    ],
     [
       'the card of the employee',
       '/admin/hr/employees/card-1',
       'hr-employee-card-print',
       `${EMPLOYEES_PATH}/card-1/print`,
+      waitForEmployeeCard,
     ],
   ])(
     'AC3: the Kazakh of the dialog is the language of the preview and of the Word file (%s)',
-    async (_what, at, testId, path) => {
+    async (_what, at, testId, path, wait) => {
       fakeServer()
       clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
         printAnswer(params.form, params.format),
       )
       renderPage(at)
-      await screen.findByText('Invented Employee Testovich')
+      await wait()
 
       fireEvent.click(screen.getByTestId(testId))
       fireEvent.click(screen.getByTestId(`${testId}-hr_contract`))
@@ -267,17 +286,24 @@ describe('B10 the print of the documents of the card', () => {
     },
   )
 
-  it.each([
-    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty', `${EMPLOYEES_PATH}/print-empty`],
+  it.each<[string, string, string, string, () => Promise<void>]>([
+    [
+      'the list of the cards',
+      '/admin/hr/employees',
+      'hr-employees-print-empty',
+      `${EMPLOYEES_PATH}/print-empty`,
+      waitForEmployeeRow,
+    ],
     [
       'the card of the employee',
       '/admin/hr/employees/card-1',
       'hr-employee-card-print',
       `${EMPLOYEES_PATH}/card-1/print`,
+      waitForEmployeeCard,
     ],
   ])(
     'AC3: the interface in Kazakh opens the preview in Kazakh (%s)',
-    async (_what, at, testId, path) => {
+    async (_what, at, testId, path, wait) => {
       // The interface in the language the document has: the preview opens in it, with no choice made.
       useUiLocaleStore.getState().setLocaleTransient('kk')
       fakeServer()
@@ -285,7 +311,7 @@ describe('B10 the print of the documents of the card', () => {
         printAnswer(params.form, params.format),
       )
       renderPage(at)
-      await screen.findByText('Invented Employee Testovich')
+      await wait()
 
       fireEvent.click(screen.getByTestId(testId))
       fireEvent.click(screen.getByTestId(`${testId}-hr_contract`))
@@ -302,7 +328,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
@@ -324,7 +350,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeRow()
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
     fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_app_hire'))
@@ -344,7 +370,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeRow()
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
     fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_app_hire'))
@@ -366,7 +392,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
@@ -388,7 +414,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     fireEvent.click(screen.getByTestId(`hr-employee-card-print-${form}`))
@@ -404,7 +430,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeRow()
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
     fireEvent.click(screen.getByTestId(`hr-employees-print-empty-${form}`))
@@ -421,7 +447,7 @@ describe('B10 the print of the documents of the card', () => {
     fakeServer()
     clientMock.getBlob.mockRejectedValue(REFUSED)
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
     expect(screen.queryByText(REFUSED_TEXT)).toBeNull()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
@@ -435,7 +461,7 @@ describe('B10 the print of the documents of the card', () => {
     fakeServer()
     clientMock.getBlob.mockRejectedValue(REFUSED)
     renderPage('/admin/hr/employees')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeRow()
     expect(screen.queryByText(REFUSED_TEXT)).toBeNull()
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))

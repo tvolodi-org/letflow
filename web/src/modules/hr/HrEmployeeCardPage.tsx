@@ -611,6 +611,7 @@ function HrEmployeeCardInner({
                     'filled',
                     current.record_id,
                     header => signerPrintNotice(header, t, locale),
+                    printLanguages,
                   )}
                   defaultLocale={locale}
                   errorId={printError ?? undefined}
