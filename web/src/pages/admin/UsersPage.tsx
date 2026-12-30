@@ -23,11 +23,38 @@ import { formatDate } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { fillFeedback, useFeedbackMessages } from '@/components/ui/feedbackMessages'
 import { saveErrorText } from '@/utils/saveError'
-import { usersMessages } from './usersMessages'
+import { usersMessages, type UsersMessages } from './usersMessages'
 import { fillReason, signInErrorText, signInMessages } from './signInMessages'
 
 function roleList(user: User): string[] {
   return Array.isArray(user.roles) ? user.roles : []
+}
+
+/** The fields of the New user form that the server refuses a user without (`Routers.Identity` `@create_schema`),
+ *  with the server's limit of characters. The password is not one of them. */
+const REQUIRED_FIELDS = { username: 'errorUsername', display_name: 'errorDisplayName', email: 'errorEmail' } as const
+type RequiredField = keyof typeof REQUIRED_FIELDS
+type FieldErrors = Partial<Record<RequiredField, string>>
+const MAX_CHARS = 255
+
+function isRequiredField(key: string): key is RequiredField {
+  return key in REQUIRED_FIELDS
+}
+
+/** The refusal of the server, field by field: the `errors` list of a 422, or the 409 of a taken username. Only the
+ *  field name and the constraint are read; the server's message never reaches the screen. */
+function serverFieldErrors(err: unknown, m: UsersMessages): FieldErrors {
+  const { status, details } = (err ?? {}) as { status?: unknown; details?: unknown }
+  if (status === 409) return { username: m.errorUsernameTaken }
+  const out: FieldErrors = {}
+  if (status !== 422 || !Array.isArray(details)) return out
+  for (const item of details as { field?: unknown; constraint?: unknown }[]) {
+    if (typeof item?.field !== 'string' || !isRequiredField(item.field)) continue
+    out[item.field] = item.constraint === 'max_length'
+      ? fillFeedback(m.errorTooLong, { n: MAX_CHARS })
+      : m[REQUIRED_FIELDS[item.field]]
+  }
+  return out
 }
 
 function displayUsername(user: User): string {
@@ -49,6 +76,7 @@ export default function UsersPage() {
   const [form, setForm] = useState({ username: '', email: '', display_name: '', password: '' })
   const [createRoleIds, setCreateRoleIds] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const feedback = useFeedbackMessages()
   const uiLocale = useUiLocale()
   const signIn = useCreateUserSignIn()
@@ -94,9 +122,23 @@ export default function UsersPage() {
       })
     },
     onError: (e) => {
-      setError(saveErrorText(e, feedback))
+      const refused = serverFieldErrors(e, usersMessages[uiLocale])
+      setFieldErrors(refused)
+      // A taken username is said at its field; the text of a 409 ("changed in the meantime") would be wrong here.
+      setError((e as { status?: unknown })?.status === 409 && refused.username ? null : saveErrorText(e, feedback))
     },
   })
+
+  function save(): void {
+    const empty: FieldErrors = {}
+    for (const key of Object.keys(REQUIRED_FIELDS) as RequiredField[]) {
+      if (form[key].trim() === '') empty[key] = usersMessages[uiLocale][REQUIRED_FIELDS[key]]
+    }
+    setFieldErrors(empty)
+    const refused = Object.keys(empty).length > 0
+    setError(refused ? feedback.saveInvalid : null)
+    if (!refused) createUser.mutate()
+  }
 
   function toggleRole(roleId: string, selectedIds: string[], setter: (next: string[]) => void): void {
     setter(selectedIds.includes(roleId) ? selectedIds.filter((id) => id !== roleId) : [...selectedIds, roleId])
@@ -232,8 +274,21 @@ export default function UsersPage() {
               { key: 'email', label: um.email, type: 'email' },
               { key: 'password', label: um.password, type: 'password' },
             ] as const).map((f) => (
-              <Field key={f.key} label={f.label} width="l">
-                <input type={f.type} value={form[f.key]} onChange={(e) => setForm((p) => ({ ...p, [f.key]: e.target.value }))} />
+              <Field
+                key={f.key}
+                label={f.label}
+                width="l"
+                required={isRequiredField(f.key)}
+                error={isRequiredField(f.key) ? fieldErrors[f.key] : undefined}
+              >
+                <input
+                  type={f.type}
+                  value={form[f.key]}
+                  onChange={(e) => {
+                    setForm((p) => ({ ...p, [f.key]: e.target.value }))
+                    setFieldErrors((p) => ({ ...p, [f.key]: undefined }))
+                  }}
+                />
               </Field>
             ))}
 
@@ -253,10 +308,10 @@ export default function UsersPage() {
             <Checkbox data-testid="admin-users-create-sign-in" checked={withSignIn} onChange={setWithSignIn} label={sm.checkbox} />
 
             <div className="lf-btn-row">
-              <Button variant="primary" loading={createUser.isPending} onClick={() => createUser.mutate()}>
+              <Button variant="primary" loading={createUser.isPending} onClick={save}>
                 {um.createUser}
               </Button>
-              <Button variant="secondary" onClick={() => { setCreating(false); setError(null); setWithSignIn(false) }}>
+              <Button variant="secondary" onClick={() => { setCreating(false); setError(null); setFieldErrors({}); setWithSignIn(false) }}>
                 {um.cancel}
               </Button>
             </div>

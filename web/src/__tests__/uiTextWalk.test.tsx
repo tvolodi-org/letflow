@@ -288,7 +288,8 @@ describe.each(UI_LOCALES)('T-1553 text walk, locale %s', (locale) => {
       expect(screen.getByText(m.apply)).toBeTruthy()
       expect(screen.getByPlaceholderText(m.searchPlaceholder)).toBeTruthy()
       fireEvent.click(screen.getByText(m.newUser))
-      expect(screen.getByLabelText(m.displayName)).toBeTruthy()
+      // The display name is required (T-5432): its label carries the mark after the name.
+      expect(screen.getByLabelText(m.displayName, { exact: false })).toBeTruthy()
       expect(screen.getByLabelText(m.password)).toBeTruthy()
     })
 

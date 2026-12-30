@@ -19,9 +19,9 @@ vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return { ...actual, useNavigate: () => vi.fn(), useParams: () => ({ userId: 'u1' }) }
 })
-const api = vi.hoisted(() => ({ list: vi.fn() }))
+const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn() }))
 vi.mock('@/api/identity', () => ({
-  usersApi: { list: api.list },
+  usersApi: { list: api.list, create: api.create },
   rolesApi: { list: () => Promise.resolve({ items: [] }) },
 }))
 vi.mock('../UserCustomRolesLine', () => ({ default: () => null }))
@@ -80,8 +80,57 @@ describe('T-5432 the Users list', () => {
     fireEvent.click(screen.getByRole('button', { name: m.newUser }))
     expect(filled()).toEqual([m.createUser])
     for (const label of [m.username, m.displayName, m.email, m.password]) {
-      expect(screen.getByLabelText(label).closest('.lf-field')).not.toBeNull()
+      expect(screen.getByLabelText(new RegExp(`^${label}`)).closest('.lf-field')).not.toBeNull()
     }
+  })
+})
+
+describe('T-5432 the New user form names the field that is wrong', () => {
+  const open = (locale: (typeof UI_LOCALES)[number]) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: usersMessages[locale].newUser }))
+  }
+  const box = (label: string) => screen.getByLabelText(new RegExp(`^${label}`)) as HTMLInputElement
+  const errorOf = (label: string) => box(label).closest('.lf-field')?.querySelector('.lf-error')?.textContent ?? null
+
+  it.each(UI_LOCALES)('an empty save marks the three required fields, sends nothing and keeps what was typed (%s)', (locale) => {
+    open(locale)
+    const m = usersMessages[locale]
+    for (const label of [m.username, m.displayName, m.email]) expect(box(label)).toHaveAttribute('aria-required', 'true')
+    expect(box(m.password)).not.toHaveAttribute('aria-required')
+    fireEvent.change(box(m.displayName), { target: { value: 'Ann' } })
+    fireEvent.click(screen.getByRole('button', { name: m.createUser }))
+    expect(errorOf(m.username)).toBe(m.errorUsername)
+    expect(errorOf(m.email)).toBe(m.errorEmail)
+    expect(errorOf(m.displayName)).toBeNull()
+    expect(box(m.displayName)).toHaveValue('Ann')
+    expect(api.create).not.toHaveBeenCalled()
+    fireEvent.change(box(m.username), { target: { value: 'ann' } })
+    expect(errorOf(m.username)).toBeNull()
+  })
+
+  const fill = () => {
+    const m = usersMessages.en
+    for (const label of [m.username, m.displayName, m.email]) fireEvent.change(box(label), { target: { value: 'ann' } })
+    fireEvent.click(screen.getByRole('button', { name: m.createUser }))
+  }
+
+  it("shows the server's 422 at the field it names", async () => {
+    api.create.mockRejectedValue({ status: 422, message: 'validation failed', details: [{ field: 'email', constraint: 'max_length', message: 'too long' }] })
+    open('en')
+    fill()
+    await waitFor(() => expect(errorOf(usersMessages.en.email)).toBe('No more than 255 characters.'))
+    expect(errorOf(usersMessages.en.username)).toBeNull()
+    expect(box(usersMessages.en.email)).toHaveValue('ann')
+  })
+
+  it('shows a taken username at its field, not as a changed record', async () => {
+    api.create.mockRejectedValue({ status: 409, message: 'Conflict' })
+    open('en')
+    fill()
+    await waitFor(() => expect(errorOf(usersMessages.en.username)).toBe(usersMessages.en.errorUsernameTaken))
+    expect(screen.queryByTestId('admin-users-save-error')).toBeNull()
   })
 })
 
@@ -92,7 +141,10 @@ describe('T-5432 the user detail', () => {
     const name = screen.getByTestId('admin-user-username')
     expect(name.tagName).not.toBe('INPUT')
     expect(name).toHaveTextContent('ann.s')
-    expect(screen.getByTestId('page-header')).toHaveTextContent(usersMessages[locale].detailTitle)
+    // The person is the title, the user name stands below it, the whole record on one card.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ann')
+    expect(screen.getByTestId('page-header')).toContainElement(name)
+    expect(screen.getByTestId('admin-user-detail-form').closest('.lf-card')).not.toBeNull()
     expect(filled()).toEqual([usersMessages[locale].save])
   })
 

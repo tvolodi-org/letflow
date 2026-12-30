@@ -83,7 +83,7 @@
       "id": "U10", "actor": "tenant_admin",
       "says": "The administrator opens the screen of the user of the run (the route admin/users/:userId): the screen shows the user, its Status field and the Deactivate button, which the screen draws only while the user is ACTIVE.",
       "wait_s": 60,
-      "ui": [{ "open": "/admin/users/${user_id}" }, { "expect_visible": "User details" }, { "expect_visible": "Status" }, { "expect_visible": "Deactivate" }, { "screenshot": "user-active" }]
+      "ui": [{ "open": "/admin/users/${user_id}" }, { "expect_visible": "UAT user ${run_id}" }, { "expect_visible": "Status" }, { "expect_visible": "Deactivate" }, { "screenshot": "user-active" }]
     },
     {
       "id": "U11", "actor": "tenant_admin",
@@ -99,9 +99,9 @@
     },
     {
       "id": "U13", "actor": "tenant_admin",
-      "says": "THE STATE THAT WAS STORED: the list of the users of the company shows the status of every user in words, and the ROW OF THE USER OF THE RUN says INACTIVE. The row is asked for by the e-mail of the user of the run and the status that stands next to it (the Roles cell of this user is empty, so the two texts are neighbours in the row), so the state is bound to the user of the run and no other user of the company answers for it. The list is read from the server, so this proves the stored state and not only the local state of the form.",
+      "says": "THE STATE THAT WAS STORED: the list of the users of the company shows the status of every user in words, and the ROW OF THE USER OF THE RUN says Inactive. The row is asked for by the e-mail of the user of the run and the status that stands next to it (the Roles cell of this user is empty, so the two texts are neighbours in the row), so the state is bound to the user of the run and no other user of the company answers for it. The list is read from the server, so this proves the stored state and not only the local state of the form.",
       "wait_s": 60,
-      "ui": [{ "open": "/admin/users" }, { "expect_row": "uat-user-${run_id}@example.testINACTIVE" }, { "screenshot": "user-inactive-in-the-list" }]
+      "ui": [{ "open": "/admin/users" }, { "expect_row": "uat-user-${run_id}@example.testInactive" }, { "screenshot": "user-inactive-in-the-list" }]
     },
     {
       "id": "U14", "actor": "tenant_admin",

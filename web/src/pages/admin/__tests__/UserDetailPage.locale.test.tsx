@@ -38,8 +38,10 @@ describe.each(UI_LOCALES)('T-1716 user detail page, locale %s', (locale) => {
     useUiLocaleStore.getState().setLocaleTransient(locale)
     renderWithAccess(<MemoryRouter><UserDetailPage /></MemoryRouter>, 'tenantAdmin')
     const m = usersMessages[locale]
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(m.detailTitle)
-    for (const t of [m.back, m.username, m.status, m.displayName, m.email, m.roleAssignments, m.groupMemberships, m.save, m.deactivate]) {
+    // T-5432: the person is the title and the user name stands below it, without a label.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(user.display_name)
+    expect(screen.getByTestId('admin-user-username')).toHaveTextContent(user.username)
+    for (const t of [m.back, m.status, m.displayName, m.email, m.roleAssignments, m.groupMemberships, m.save, m.deactivate]) {
       expect(screen.getAllByText(t).length, t).toBeGreaterThan(0)
     }
     expect(screen.getByText(roleLabel(ACCESS_FIXTURES.tenantAdmin.roles[0], locale))).toBeInTheDocument()

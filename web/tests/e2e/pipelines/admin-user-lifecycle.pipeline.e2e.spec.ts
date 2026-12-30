@@ -141,10 +141,10 @@ test.describe('Pipeline: admin user lifecycle (ADM-UI-01..04)', () => {
 
       await page.getByTestId('admin-user-deactivate').click()
       await page.getByText('Active tasks assigned to this user remain assigned').waitFor()
-      await page.getByText('cannot complete them while INACTIVE').waitFor()
+      await page.getByText('cannot complete them while inactive').waitFor()
 
       await page.getByLabel('Deactivate user').getByRole('button', { name: 'Deactivate' }).click()
-      await page.getByTestId('admin-user-status').getByText('INACTIVE').waitFor({ timeout: 10_000 })
+      await expect(page.getByTestId('admin-user-status')).toHaveValue('INACTIVE', { timeout: 10_000 })
 
       pl.gate(true, 'user deactivated — pipeline complete')
     })

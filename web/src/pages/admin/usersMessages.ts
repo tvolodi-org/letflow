@@ -43,6 +43,13 @@ export interface UsersMessages {
   /** {name} is the name of the user; the dialog renders it in bold. */
   deactivateText: string
   deactivating: string
+  /** Field errors of the New user form (T-5432): each one names its field. */
+  errorUsername: string
+  errorDisplayName: string
+  errorEmail: string
+  /** {n} is the server's limit of characters. */
+  errorTooLong: string
+  errorUsernameTaken: string
 }
 
 export const usersMessages: Record<UiLocale, UsersMessages> = {
@@ -65,8 +72,8 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     roles: 'Roles',
     status: 'Status',
     created: 'Created',
-    active: 'ACTIVE',
-    inactive: 'INACTIVE',
+    active: 'Active',
+    inactive: 'Inactive',
     saved: 'Saved',
     deactivated: 'User deactivated',
     detailTitle: 'User details',
@@ -79,8 +86,13 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     deactivate: 'Deactivate',
     deactivateTitle: 'Deactivate user',
     deactivateText:
-      'Deactivating {name} will set the account to INACTIVE. Active tasks assigned to this user remain assigned, but the user cannot complete them while INACTIVE.',
+      'Deactivating {name} will set the account to inactive. Active tasks assigned to this user remain assigned, but the user cannot complete them while inactive.',
     deactivating: 'Deactivating...',
+    errorUsername: 'Enter the username.',
+    errorDisplayName: 'Enter the display name.',
+    errorEmail: 'Enter the email.',
+    errorTooLong: 'No more than {n} characters.',
+    errorUsernameTaken: 'This username is already taken.',
   },
   ru: {
     empty: 'Пользователей пока нет.',
@@ -101,8 +113,8 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     roles: 'Роли',
     status: 'Статус',
     created: 'Создан',
-    active: 'АКТИВЕН',
-    inactive: 'НЕАКТИВЕН',
+    active: 'Активен',
+    inactive: 'Неактивен',
     saved: 'Сохранено',
     deactivated: 'Пользователь деактивирован',
     detailTitle: 'Данные пользователя',
@@ -115,8 +127,13 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     deactivate: 'Деактивировать',
     deactivateTitle: 'Деактивировать пользователя',
     deactivateText:
-      'Деактивация {name} переведёт учётную запись в статус INACTIVE. Активные задачи этого пользователя останутся за ним, но выполнять их в статусе INACTIVE он не сможет.',
+      'После деактивации {name} учётная запись будет неактивна. Активные задачи этого пользователя останутся за ним, но выполнять их, пока учётная запись неактивна, он не сможет.',
     deactivating: 'Деактивирование...',
+    errorUsername: 'Введите имя пользователя.',
+    errorDisplayName: 'Введите отображаемое имя.',
+    errorEmail: 'Введите эл. почту.',
+    errorTooLong: 'Не более {n} символов.',
+    errorUsernameTaken: 'Это имя пользователя уже занято.',
   },
   kk: {
     empty: 'Пайдаланушылар әзірге жоқ.',
@@ -137,8 +154,8 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     roles: 'Рөлдер',
     status: 'Күйі',
     created: 'Жасалды',
-    active: 'БЕЛСЕНДІ',
-    inactive: 'БЕЛСЕНДІ ЕМЕС',
+    active: 'Белсенді',
+    inactive: 'Белсенді емес',
     saved: 'Сақталды',
     deactivated: 'Пайдаланушы өшірілді',
     detailTitle: 'Пайдаланушы деректері',
@@ -151,7 +168,12 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     deactivate: 'Өшіру',
     deactivateTitle: 'Пайдаланушыны өшіру',
     deactivateText:
-      '{name} пайдаланушысы өшірілгенде есеп жазбасы INACTIVE күйіне ауысады. Осы пайдаланушыға тағайындалған белсенді тапсырмалар тағайындалған күйінде қалады, бірақ INACTIVE күйінде ол оларды аяқтай алмайды.',
+      '{name} пайдаланушысы өшірілгенде есеп жазбасы белсенді емес болады. Осы пайдаланушыға тағайындалған белсенді тапсырмалар тағайындалған күйінде қалады, бірақ есеп жазбасы белсенді емес кезде ол оларды аяқтай алмайды.',
     deactivating: 'Өшірілуде...',
+    errorUsername: 'Пайдаланушы атын енгізіңіз.',
+    errorDisplayName: 'Көрсетілетін атты енгізіңіз.',
+    errorEmail: 'Эл. поштаны енгізіңіз.',
+    errorTooLong: '{n} таңбадан аспауы керек.',
+    errorUsernameTaken: 'Бұл пайдаланушы аты бос емес.',
   },
 }
