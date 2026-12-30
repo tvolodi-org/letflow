@@ -38,7 +38,8 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
       admin: Users.user!(ctx, ["TENANT_ADMIN"]),
       keeper: Users.user!(ctx, ["STOREKEEPER"]),
       auditor: Users.user!(ctx, ["TENANT_AUDITOR"]),
-      worker: Users.user!(ctx, ["TASK_WORKER"])
+      worker: Users.user!(ctx, ["TASK_WORKER"]),
+      lead: Users.user!(ctx, ["MES_SHIFT_LEAD"])
     })
   end
 
@@ -284,8 +285,7 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
     assert mismatch.status == 404
   end
 
-  test "AC7: no Idempotency-Key is 400 and writes nothing; a replayed key writes nothing twice",
-       c do
+  test "AC7: no Idempotency-Key is 400 and writes nothing", c do
     a = c.a
     body = %{"product_item_id" => a.bread, "code" => "R-1", "name" => "Bread"}
     path = @base <> "/recipes"
@@ -299,22 +299,99 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
 
     assert conn.status == 400 and json(conn)["reason"] == "idempotency_key_required"
     assert json(call(:get, path, a.admin))["items"] == []
+  end
 
-    assert call(:post, path, a.admin, body, "k-1").status == 201
+  test "AC7: a replayed key answers the stored result and writes no second row", c do
+    a = c.a
+    body = %{"product_item_id" => a.bread, "code" => "R-1", "name" => "Bread"}
+    path = @base <> "/recipes"
 
-    # a replayed recipe create is refused (409) before the key is looked at: nothing is written twice
-    assert call(:post, path, a.admin, body, "k-1").status == 409
+    first = call(:post, path, a.admin, body, "k-1")
+    assert first.status == 201
+    recipe = json(first)
+
+    replay = call(:post, path, a.admin, body, "k-1")
+    assert replay.status == 201
+    assert json(replay) == recipe
     assert length(json(call(:get, path, a.admin))["items"]) == 1
 
-    # a replayed version create: the plain refusal of the writer, no second version
-    r = hd(json(call(:get, path, a.admin))["items"])
-    vpath = "#{@base}/recipes/#{r["record_id"]}/versions"
-    assert call(:post, vpath, a.admin, %{}, "k-2").status == 201
-    replay = call(:post, vpath, a.admin, %{}, "k-2")
-    assert replay.status == 409 and json(replay)["reason"] == "idempotency_key_reuse"
+    # a version: the replay answers the stored version (version_no 1), not a second one
+    vpath = "#{@base}/recipes/#{recipe["record_id"]}/versions"
+    created = call(:post, vpath, a.admin, %{}, "k-2")
+    assert created.status == 201
+    version = json(created)
+    assert version["version_no"] == 1
 
-    assert json(call(:get, "#{@base}/recipes/#{r["record_id"]}", a.admin))["versions"] |> length() ==
+    replay = call(:post, vpath, a.admin, %{}, "k-2")
+    assert replay.status == 201
+    assert json(replay) == version
+
+    assert json(call(:get, "#{@base}/recipes/#{recipe["record_id"]}", a.admin))["versions"] |> length() ==
              1
+
+    # a line: the replay answers the stored line (line_no 1)
+    lpath = lines_path(recipe, version)
+    line = json(call(:post, lpath, a.admin, line_body(a), "k-3"))
+    assert line["line_no"] == 1
+
+    replay = call(:post, lpath, a.admin, line_body(a), "k-3")
+    assert replay.status == 201
+    assert json(replay) == line
+    assert count(a, "mes_recipe_line") == 1
+
+    # the approve: the replay answers the approved version, not the frozen refusal
+    apath = approve_path(recipe, version)
+    approved = call(:post, apath, a.admin, %{}, "k-4")
+    assert approved.status == 200
+    assert json(approved)["status"] == "approved"
+
+    replay = call(:post, apath, a.admin, %{}, "k-4")
+    assert replay.status == 200
+    assert json(replay)["status"] == "approved"
+    assert json(replay)["record_id"] == version["record_id"]
+  end
+
+  test "AC7: a replayed key writes no second audit entry", c do
+    a = c.a
+    n = fn -> Letflow.Repo.aggregate(Letflow.Audit.Entry, :count, prefix: a.schema) end
+    before = n.()
+    body = %{"product_item_id" => a.bread, "code" => "R-1", "name" => "Bread"}
+
+    assert call(:post, @base <> "/recipes", a.admin, body, "k-1").status == 201
+    assert n.() == before + 1
+
+    assert call(:post, @base <> "/recipes", a.admin, body, "k-1").status == 201
+    assert n.() == before + 1
+  end
+
+  test "AC7: a different body under the same key stays refused", c do
+    a = c.a
+    body = %{"product_item_id" => a.bread, "code" => "R-1", "name" => "Bread"}
+    path = @base <> "/recipes"
+    assert call(:post, path, a.admin, body, "k-1").status == 201
+
+    for changed <- [
+          %{"code" => "R-2"},
+          %{"name" => "Rye"},
+          %{"product_item_id" => a.flour}
+        ] do
+      conn = call(:post, path, a.admin, Map.merge(body, changed), "k-1")
+      assert conn.status == 409 and json(conn)["reason"] == "idempotency_key_reuse"
+    end
+
+    assert length(json(call(:get, path, a.admin))["items"]) == 1
+  end
+
+  test "AC7: another actor's replay of the same key is refused", c do
+    a = c.a
+    body = %{"product_item_id" => a.bread, "code" => "R-1", "name" => "Bread"}
+    path = @base <> "/recipes"
+    assert call(:post, path, a.admin, body, "k-1").status == 201
+
+    # the shift lead holds MesRecipeManage but is another principal: the key belongs to the admin
+    conn = call(:post, path, a.lead, body, "k-1")
+    assert conn.status == 409 and json(conn)["reason"] == "idempotency_key_reuse"
+    assert length(json(call(:get, path, a.admin))["items"]) == 1
   end
 
   test "AC7: every write writes one audit entry", c do
