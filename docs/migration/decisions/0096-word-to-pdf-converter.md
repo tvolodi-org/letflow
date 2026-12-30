@@ -137,8 +137,24 @@ caller-supplied bytes. An uploaded file is never passed on as it was uploaded.
 | status other than 200 (429, 400, 503, a redirect, ...) | `{:error, {:converter_status, n}}`; redirects are not followed |
 | answer over the limit, or not a PDF | `{:error, :output_too_large}` / `{:error, :not_pdf}` |
 
-No caller exists yet: no screen, menu, route or print behaviour changes. A later step decides what a user is told
-(until then a form printed from a Word template offers Word only).
+## The caller (T-5472, 30 Dec 2026)
+
+The one caller is the print engine, `lib/letflow/documents/form_print.ex::build_marked`, behind the print routes that
+exist: the same route, the same permission as the Word print of the form, `format=pdf`. It passes the template and the
+data of the Word print to `convert_filled/5`; the tenant is the schema of the authenticated caller. A failed
+conversion changes no state of the document (no order marked printed, no print log line). A company copy found
+outdated at this print is recorded as at a Word print.
+
+| Result of the client | Answer of the route (422) | The screen |
+|---|---|---|
+| `:busy` | `pdf_busy` | try again, or save the Word file |
+| `:unavailable`, `:timeout`, `:bad_url`, `{:converter_status, n}` | `pdf_unavailable` | try again, or save the Word file |
+| `:input_too_large`, `:output_too_large`, `:not_pdf` | `pdf_not_possible` | save the Word file |
+| `:tenant_required` | 500 | the general error |
+
+With the switch off every screen and answer is as before (a form printed from a Word template offers Word only,
+`pdf_own_template`). With it on, `GET /official-form-templates` also carries `word_pdf: true`, so the screen stops
+saying "Word only". The switch is not turned on by T-5472: the security review of this calling code comes first.
 
 ## Host steps for infra (QA server only; nothing here was run)
 
@@ -168,8 +184,8 @@ In `/opt/apps/letflow-qa`, after this change is on `main`:
      has swap.
    - **Restart when hung:** `dc exec converter sh -c 'kill -s STOP $(pgrep -o gotenberg)'` (or any way to stop the service
      answering); within about 2 minutes `docker inspect -f '{{.RestartCount}}'` has grown and the container is healthy.
-7. Do **not** set `LETFLOW_PDF_CONVERTER_ENABLED` for the proof: the proof script passes the switch itself. Nothing calls the
-   client, so setting it changes nothing today.
+7. Do **not** set `LETFLOW_PDF_CONVERTER_ENABLED` for the proof: the proof script passes the switch itself. Since T-5472
+   the print routes call the client, so setting it offers PDF to users: not before the security review of that code.
 
 Roll back: remove `deploy/.pdf-converter-on`, `... --profile converter rm -sf converter converter-relay`, recreate the app.
 

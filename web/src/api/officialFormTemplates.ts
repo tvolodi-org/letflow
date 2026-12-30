@@ -76,7 +76,7 @@ export interface TemplateFields {
 export type TemplateAction = 'activate' | 'retire' | 'rollback'
 
 export const officialFormTemplatesApi = {
-  list: () => client.get<{ templates: OfficialFormTemplateMeta[] }>(BASE),
+  list: () => client.get<{ templates: OfficialFormTemplateMeta[]; word_pdf?: boolean }>(BASE),
   upload: (form: string, locale: TemplateLocale, file: File) => {
     const body = new FormData()
     body.append('form', form)
