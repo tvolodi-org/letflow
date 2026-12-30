@@ -20,8 +20,9 @@
 # Timing: the set holds 487 files. The last hosted measurement (29 Dec 2026, CI run 52635592150) had
 # 298 files of it: 8689 s of test time, 272 s per partition if placed by test/plan_weights.txt, the
 # slowest partition one file of 374 s. It PREDATES both later widenings: the set as it is now has not
-# been timed on hosted runners. Read the slowest backend shard of a pull request against the 10-minute
-# limit.
+# been timed on hosted runners. An estimate from test/plan_weights.txt for a plan of 30 Dec (a change
+# of lib/letflow/engine.ex, unit tier included) gives 32 partitions of about 352 s, the slowest 374 s.
+# Read the slowest backend shard of a pull request against the 10-minute limit.
 # To move a file in, move its line. A new test does not belong here unless there is a reason against
 # running it every time.
 

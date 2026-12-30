@@ -1,5 +1,6 @@
 # Measured time of each test file, in ms, summed over its modules (T-5423).
 # Source: the eight backend shard jobs of CI run 52635592150, attempt 1 (29 Dec 2026, --slowest-modules).
+# Files added to the exact set after that run carry times measured on the team host (30 Dec 2026), at the end.
 # scripts/ci_select_tests.py uses it only to PLACE the files of a bounded plan that holds the exact set
 # (test/exact_set.txt) on the 32 partitions, heaviest first, so the slow files do not share one. It never
 # changes which tests are selected. A file not listed here counts its test/shard_manifest.txt time, else 5 s.
@@ -799,3 +800,29 @@ test/scripts/bp_platform_01_onboarding_status_test.exs 2
 test/scripts/bp_platform_01_step_log_test.exs 12
 test/scripts/qoimeks_qa2_fixture_ledger3_test.exs 415
 test/support/tenant_slug_test.exs 7054
+test/letflow/approval/routes_test.exs 25433
+test/letflow/approval/stage_test.exs 38091
+test/letflow/approval_rules_default_test.exs 19620
+test/letflow/approval_rules_test.exs 11889
+test/letflow/attachments_test.exs 78184
+test/letflow/definitions/outbound_destinations_override_http_test.exs 3232
+test/letflow/definitions/outbound_destinations_refused_http_test.exs 15349
+test/letflow/modules/assets/approval_route_test.exs 31425
+test/letflow/modules/assets/assets_approve_tasks_test.exs 12377
+test/letflow/modules/hr/contract_approval_test.exs 52250
+test/letflow/modules/hr/order_approval_test.exs 41946
+test/letflow/modules/pack_outbound_guard_test.exs 24
+test/letflow/modules/stock/approval_route_test.exs 44812
+test/letflow/modules/stock/quick_count_self_approval_test.exs 108760
+test/letflow/modules/stock/stock_approve_tasks_test.exs 24321
+test/letflow/notifications/outbound_cap_test.exs 8649
+test/letflow/outbound_destination_allow_list_test.exs 19314
+test/letflow/outbound_destination_byte_caps_test.exs 15763
+test/letflow/outbound_destination_recheck_at_dispatch_test.exs 11683
+test/letflow/outbound_destinations_test.exs 39289
+test/letflow/platform_processes/script_policy_approval_test.exs 61833
+test/letflow/routers/approval_routes_test.exs 15655
+test/letflow/routers/approval_rules_corpus_test.exs 7331
+test/letflow/routers/approval_rules_test.exs 17253
+test/letflow/routers/outbound_destinations_test.exs 15842
+test/letflow/routers/tasks_approval_route_test.exs 9197
