@@ -930,3 +930,21 @@ body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), 
 .lf-control input:disabled::placeholder, .lf-control textarea:disabled::placeholder,
 .lf-control--readonly input::placeholder, .lf-control--readonly textarea::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
 select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -webkit-text-fill-color: transparent; }
+
+/* T-5433: the Tokens screen and the Notification templates screen - the page, the stack of a form and the
+   one-time value of a token. */
+.lf-tokens, .lf-tokens__stack, .lf-templates, .lf-templates__stack { display: grid; gap: var(--space-4); align-content: start; }
+.lf-tokens__revoked { text-decoration: line-through; opacity: 0.75; }
+.lf-tokens__value { display: block; word-break: break-all; }
+.lf-templates__list { flex: 0 1 22rem; min-width: 0; }
+.lf-templates__editor { flex: 1 1 24rem; min-width: 0; }
+.lf-templates__layout { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: flex-start; }
+.lf-templates__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.lf-templates__langs { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.lf-templates__scope { margin: 0; }
+.lf-templates__placeholder { margin-right: var(--space-2); }
+.lf-templates__preview-title { margin: 0; }
+
+/* T-5433: the ticked roles of the issue form of a token, and the line of the revoke question. */
+.lf-tokens__checks { display: grid; gap: var(--space-2); }
+.lf-tokens__target { margin: 0; font-weight: 600; }

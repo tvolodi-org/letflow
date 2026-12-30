@@ -115,6 +115,8 @@ import { printPdfConverterScreens } from '../fixtures/printPdfConverter'
 import { refPickerScreens } from '../fixtures/refPicker'
 import { rowMenuScreens } from '../fixtures/rowMenu'
 import { framedDateScreens, shownDatesScreens } from '../fixtures/shownDates'
+import { tokensT5433Screens } from '../fixtures/tokensT5433'
+import { notificationTemplatesT5433Screens } from '../fixtures/notificationTemplatesT5433'
 import { none, own } from './frame'
 import type { HarnessScreen } from '../types'
 
@@ -233,4 +235,6 @@ export const moduleScreens: HarnessScreen[] = [
   ...framedDateScreens(),
   // the print screens of the PDF converter (the trunk registered them last, next to the print family above)
   ...printPdfConverterScreens,
+  ...tokensT5433Screens,
+  ...notificationTemplatesT5433Screens,
 ]
