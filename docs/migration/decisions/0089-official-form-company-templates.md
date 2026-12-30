@@ -169,6 +169,8 @@ process owner, and S1 may only tighten it):
 |---|---|
 | Upload size, compressed | at most 1 MiB (A) |
 | Uncompressed total; entries; ratio per entry | at most 10 MiB; at most 200 entries; at most 100:1 (A) |
+| XML tags and namespace declarations per part | at most 400 000 tags and 4 096 `xmlns`, counted before the parse (security audit T-5436) |
+| Filled output | at most 500 000 element nodes and 20 MiB of text and attributes, measured before a repeated row is copied (security audit T-5436) |
 | Content type | WordprocessingML document only; `.docm`, `.dotm`, `.doc`, `.rtf` refused (A) |
 | Parts kept | `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`, `word/styles.xml`, `word/settings.xml`, `word/fontTable.xml`, `word/numbering.xml`, `word/theme/theme1.xml`, `word/header*.xml`, `word/footer*.xml`, their `_rels`, `word/media/*.png|jpg|jpeg` (A) |
 | Parts that refuse the upload (never silently dropped) | `vbaProject.bin`, `activeX/*`, `embeddings/*`, `oleObject*`, any `.bin`, `customXml/*`, `altChunk`, `attachedTemplate`, embedded fonts (`w:embedTrueTypeFonts`, `word/fonts/*`) (A) |
