@@ -25,6 +25,7 @@ defmodule Letflow.Engine.CompleteTaskRedactedSentinelTest do
   end
 
   # START -> svc (script: total = 4, labelled) -> review (HUMAN_TASK) -> END
+  # T-5445: `total` is the script's output, so the review may submit it only because it says so.
   defp graph(key, version) do
     %{
       "nodes" => [
@@ -34,7 +35,11 @@ defmodule Letflow.Engine.CompleteTaskRedactedSentinelTest do
           "node_type" => "SERVICE_TASK",
           "attributes" => %{"script_key" => key, "script_version" => version}
         },
-        %{"id" => "review", "node_type" => "HUMAN_TASK", "attributes" => %{"role" => "REVIEWER"}},
+        %{
+          "id" => "review",
+          "node_type" => "HUMAN_TASK",
+          "attributes" => %{"role" => "REVIEWER", "completer_inputs" => ["total"]}
+        },
         %{"id" => "end", "node_type" => "END"}
       ],
       "edges" => [
