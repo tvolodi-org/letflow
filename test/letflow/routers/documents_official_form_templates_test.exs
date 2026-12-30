@@ -149,6 +149,18 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
   end
 
   describe "preview" do
+    test "T-5472 the list says that Word forms print as PDF only while the converter is on", %{
+      fx: fx
+    } do
+      off = call(fx, :get, "")
+      assert off.status == 200
+      refute Map.has_key?(Jason.decode!(off.resp_body), "word_pdf")
+
+      Letflow.PdfConverterStandIn.switch_on!("http://127.0.0.1:1")
+      on = call(fx, :get, "")
+      assert Jason.decode!(on.resp_body)["word_pdf"] == true
+    end
+
     test "V1 filled draft attachment is read only; active and retired also preview", %{
       fx: fx,
       tmp: tmp

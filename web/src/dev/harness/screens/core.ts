@@ -111,6 +111,7 @@ import { dateFieldScreens } from '../fixtures/dateFields'
 import { helpComponentScreens } from '../fixtures/helpComponents'
 import { formRequiredScreens } from '../fixtures/formRequired'
 import { printWordOnlyScreens } from '../fixtures/printWordOnly'
+import { printPdfConverterScreens } from '../fixtures/printPdfConverter'
 import { refPickerScreens } from '../fixtures/refPicker'
 import { framedDateScreens, shownDatesScreens } from '../fixtures/shownDates'
 import { none, own } from './frame'
@@ -228,4 +229,6 @@ export const moduleScreens: HarnessScreen[] = [
   // of their own and the core file holds them.
   ...shownDatesScreens,
   ...framedDateScreens(),
+  // the print screens of the PDF converter (the trunk registered them last, next to the print family above)
+  ...printPdfConverterScreens,
 ]

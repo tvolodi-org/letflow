@@ -18,6 +18,7 @@ defmodule Letflow.Modules.Assets.FormTemplatePrintRouterTest do
   alias Letflow.AssetsCountsFixture, as: F
   alias Letflow.AssetsDocsFixture, as: D
   alias Letflow.CompanyTemplateFixture, as: C
+  alias Letflow.PdfConverterStandIn, as: StandIn
   alias Letflow.Documents.PrintHeaders
 
   @moduletag timeout: 300_000
@@ -61,6 +62,37 @@ defmodule Letflow.Modules.Assets.FormTemplatePrintRouterTest do
       )
 
     Enum.map(rows, fn [actor, id] -> {actor, id} end)
+  end
+
+  # T-5472: with the converter on, the PDF of a form with an own template is the converted copy.
+  test "P1 converter on: the card form and the act of an own template answer PDF or a code",
+       ctx do
+    C.active!(ctx.schema, "da2", "ru")
+    card = card!(ctx)
+
+    StandIn.switch_on!(StandIn.serve!(:pdf))
+    pdf = print(ctx, card, "form=da2&format=pdf&lang=ru")
+    assert pdf.status == 200, pdf.resp_body
+    assert pdf.resp_body == StandIn.pdf()
+    assert_received {:converted, _}
+
+    ctx = %{ctx | ma: %{ctx.ma | fixed: card}}
+    doc = D.issue!(ctx, D.writeoff_body(ctx.ma, %{}))
+    C.active!(ctx.schema, "asset_act_writeoff", "ru")
+
+    act = print_doc(ctx, doc["id"], "lang=ru")
+    assert act.status == 200, act.resp_body
+    assert act.resp_body == StandIn.pdf()
+
+    StandIn.switch_on!(StandIn.serve!(:html))
+
+    for failed <- [
+          print(ctx, card, "form=da2&format=pdf&lang=ru"),
+          print_doc(ctx, doc["id"], "lang=ru")
+        ] do
+      assert failed.status == 422, failed.resp_body
+      assert Jason.decode!(failed.resp_body)["reason"] == "pdf_not_possible"
+    end
   end
 
   test "A1 an active da2 template is printed and the headers say so", ctx do

@@ -152,9 +152,9 @@ describe('REQ-943 criterion 5 — the shared print helper and the fallback notic
     const ru = printMessages.ru['print.template.fallback.standard']
     const kk = printMessages.kk['print.template.fallback.standard']
 
-    expect(en).toBe('Your own template is out of date; the standard layout was printed.')
-    expect(ru).toBe('Ваш шаблон устарел; напечатан стандартный макет.')
-    expect(kk).toBe('Сіздің үлгіңіз ескірген; стандартты макет басылды.')
+    expect(en).toBe('Your own template is out of date; the standard form was printed.')
+    expect(ru).toBe('Ваш шаблон устарел; напечатана стандартная форма.')
+    expect(kk).toBe('Сіздің үлгіңіз ескірген; стандартты түр басылды.')
     expect(kk).not.toBe(ru)
 
     // the helper reads the language it is given, and nothing else
