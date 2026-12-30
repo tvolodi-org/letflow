@@ -30,9 +30,9 @@ const UI = {
     'Бұл құжатты PDF түрінде сақтау мүмкін емес. Word файлын сақтаңыз.',
   ],
   'print.template.fallback.standard': [
-    'Your own template is out of date; the standard layout was printed.',
-    'Ваш шаблон устарел; напечатан стандартный макет.',
-    'Сіздің үлгіңіз ескірген; стандартты макет басылды.',
+    'Your own template is out of date; the standard form was printed.',
+    'Ваш шаблон устарел; напечатана стандартная форма.',
+    'Сіздің үлгіңіз ескірген; стандартты түр басылды.',
   ],
 } as const satisfies Record<string, Triple>
 
