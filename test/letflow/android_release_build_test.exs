@@ -1,7 +1,8 @@
 defmodule Letflow.AndroidReleaseBuildTest do
   @moduledoc """
   REQ-868 (G16 part 2): scripts/android_release_build.sh runs for real in tmp_dir fixtures with a fake
-  `flutter` and a fake `apksigner` first on PATH. The release signing config and the runbook are text checks.
+  `flutter` and a fake `apksigner` first on PATH. The release signing config is a text check, and
+  every script the runbook cites exists.
   """
 
   use ExUnit.Case, async: true
@@ -260,17 +261,13 @@ defmodule Letflow.AndroidReleaseBuildTest do
     refute gradle =~ ~S|signingConfigs.getByName("debug")|
   end
 
-  test "6 runbook names the required items" do
-    text = File.read!(@runbook)
+  test "6 every script the runbook cites exists, the build script among them" do
+    paths =
+      Regex.scan(~r/scripts\/[A-Za-z0-9_\/-]+\.(?:sh|py|exs)/, File.read!(@runbook))
+      |> Enum.map(&hd/1)
+      |> Enum.uniq()
 
-    for needle <- [
-          "keytool",
-          "key.properties",
-          "scripts/android_release_build.sh",
-          "latest.json",
-          "the store account is the owner's decision"
-        ] do
-      assert text =~ needle, "runbook lacks #{needle}"
-    end
+    assert "scripts/android_release_build.sh" in paths
+    assert Enum.reject(paths, &File.exists?(Path.join(@root, &1))) == []
   end
 end

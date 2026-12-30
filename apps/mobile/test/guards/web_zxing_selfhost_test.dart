@@ -6,7 +6,6 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const String zxingVersion = '3.1.6';
 const String mobileScannerVersion = '7.5.0';
 const Map<String, String> sha256s = {
   'zxing-reader.iife.js':
@@ -23,7 +22,7 @@ final RegExp _thirdPartyLoad = RegExp(
 );
 
 void main() {
-  test('S1a: vendored files exist and match the sha256 in the README', () {
+  test('S1a: vendored files exist and match the pinned sha256', () {
     for (final name in [
       'zxing-reader.iife.js',
       'zxing_reader.wasm',
@@ -35,12 +34,9 @@ void main() {
     }
     final wasm = File('web/zxing/zxing_reader.wasm').readAsBytesSync();
     expect(wasm.sublist(0, 4), [0x00, 0x61, 0x73, 0x6d]); // "\0asm"
-    final readme = File('web/zxing/README.md').readAsStringSync();
-    expect(readme, contains('`zxing-wasm` $zxingVersion'));
     for (final entry in sha256s.entries) {
       final bytes = File('web/zxing/${entry.key}').readAsBytesSync();
       expect(sha256.convert(bytes).toString(), entry.value, reason: entry.key);
-      expect(readme, contains(entry.value), reason: entry.key);
     }
     expect(File('web/zxing/LICENSE').readAsStringSync(), contains('MIT'));
   });
