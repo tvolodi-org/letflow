@@ -4212,7 +4212,7 @@ defmodule Letflow.Engine do
             repo,
             prefix,
             refusal_context(graph, task)
-            |> Map.put(:overwrite_check, {task, submitted})
+            |> Map.put(:overwrite_check, {task, submitted, projection.parent_instance_id != nil})
           )
           |> prepend_form_expression_events(form_events)
       end
@@ -9551,7 +9551,7 @@ defmodule Letflow.Engine do
   # T-5445: `Letflow.Engine.WriteTargets.overwritten_keys/5` with the facts it needs from the
   # database: what each completed step of this instance wrote, and the SUB_PROCESS children.
   defp overwritten_output_keys(
-         %{graph: graph, node_id: node_id, overwrite_check: {task, submitted}},
+         %{graph: graph, node_id: node_id, overwrite_check: {task, submitted, child?}},
          current_variables,
          repo,
          prefix
@@ -9576,7 +9576,8 @@ defmodule Letflow.Engine do
     WriteTargets.overwritten_keys(graph, node_id, current_variables, submitted,
       form_schema: task.form_schema,
       completions: completions,
-      child_graphs: child_graphs
+      child_graphs: child_graphs,
+      child_instance?: child?
     )
   end
 

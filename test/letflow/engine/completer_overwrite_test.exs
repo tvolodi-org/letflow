@@ -121,7 +121,7 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
               "id" => "g2",
               "source" => "gw",
               "target" => "b",
-              "condition" => "variables.approved_amount > 1000"
+              "condition" => "variables.approved_amount > 1000 and variables.requested > 0"
             },
             %{"id" => "g3", "source" => "gw", "target" => "b", "is_default" => true}
           ]
@@ -350,7 +350,8 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
 
   test "names a module's own completion writes (server_outputs) are not judged" do
     schema = tenant!()
-    definition = active!(schema, key("t5445-server"), chain([human("a"), human("b")]))
+    graph = gated(%{}, %{}, "variables.operator == \"x\"")
+    definition = active!(schema, key("t5445-server"), graph)
     instance = start!(schema, definition, %{"operator" => "Aigerim"})
 
     attrs = %{
@@ -419,5 +420,30 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
     refute Map.has_key?(merged, "admin_email")
     assert merged["tenant_name"] == "Acme"
     assert merged["child_note"] == "kept"
+  end
+
+  test "a sub-process completer cannot change a variable inherited from the parent" do
+    schema = tenant!()
+    child_name = key("t5445-inherit-child")
+    active!(schema, child_name, chain([human("work")]))
+
+    sub = %{
+      "id" => "sp",
+      "node_type" => "SUB_PROCESS",
+      "attributes" => %{"definition_name" => child_name}
+    }
+
+    parent = active!(schema, key("t5445-inherit-parent"), chain([sub, human("after")]))
+    instance = start!(schema, parent, %{"approved_amount" => 10})
+
+    child =
+      InstanceProjection
+      |> where([p], p.parent_instance_id == ^instance)
+      |> Repo.one!(prefix: schema)
+
+    assert {:error, {:output_refused, %{rejected_keys: ["approved_amount"]}}} =
+             complete(schema, child.instance_id, %{"approved_amount" => 999_999})
+
+    assert variables(schema, instance)["approved_amount"] == 10
   end
 end

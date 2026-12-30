@@ -220,16 +220,19 @@ defmodule Letflow.Engine.WriteTargets do
     * a NEW name the definition (or a SUB_PROCESS child of it) mentions is refused unless a
       condition reads it DIRECTLY after this step (no other HUMAN_TASK in between): an earlier
       completer cannot plant the value a later gateway or write reads;
-    * an EXISTING name may be changed only when an earlier completion wrote it (never a start,
-      system or service variable) and either nothing in the definition mentions it (a free
-      value, e.g. a `comment` of two steps) or this step and every step that wrote it decide it
-      directly (each decides its own gateway).
+    * an EXISTING name nothing in the definition mentions (and no script, plugin or service
+      can read) is a free value and may be changed, except that in a SUB_PROCESS child only
+      a value an earlier completion of the child wrote is free (never an inherited one);
+    * an EXISTING name something reads may be changed only when an earlier completion wrote it
+      (never a start, system or service variable) and this step and every step that wrote it
+      decide it directly (each decides its own gateway).
 
   A refusal does not depend on the submitted value, so the answer does not tell a guess from a
   miss. A `module_task` step is completed by module code only and is not judged here.
 
   Options: `:form_schema` (the task's own form), `:completions` (`{node_id, output_variables}`
-  of the instance's completed tasks, oldest first), `:child_graphs` (the SUB_PROCESS children).
+  of the instance's completed tasks, oldest first), `:child_graphs` (the SUB_PROCESS children),
+  `:child_instance?` (the completing instance is a SUB_PROCESS child).
   """
   @spec overwritten_keys(Graph.t() | term(), String.t(), map(), map(), keyword()) :: [String.t()]
   def overwritten_keys(%Graph{nodes: nodes} = graph, node_id, current, submitted, opts)
@@ -247,6 +250,7 @@ defmodule Letflow.Engine.WriteTargets do
           node_id: node_id,
           current: current,
           completions: Keyword.get(opts, :completions, []),
+          child_instance?: Keyword.get(opts, :child_instance?, false),
           declared_elsewhere:
             nodes
             |> Enum.reject(&(&1.id == node_id))
@@ -284,9 +288,18 @@ defmodule Letflow.Engine.WriteTargets do
       true ->
         writers = for {id, output} <- facts.completions, Map.has_key?(output, key), do: id
 
-        writers == [] or
-          ((mentioned?(facts.graphs, key) or opaque_reader?(facts.graphs)) and
-             not Enum.all?([node_id | writers], &decides?(facts.graph, &1, key)))
+        cond do
+          # nothing reads it: free to change, except that a SUB_PROCESS child may not change
+          # what it inherited (the parent's conditions are not in the child's graphs)
+          not (mentioned?(facts.graphs, key) or opaque_reader?(facts.graphs)) ->
+            writers == [] and facts.child_instance?
+
+          writers == [] ->
+            true
+
+          true ->
+            not Enum.all?([node_id | writers], &decides?(facts.graph, &1, key))
+        end
     end
   end
 
