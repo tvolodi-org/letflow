@@ -119,7 +119,6 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
     {Letflow.Routers.AdminServices, "/admin/services", :post, "/", :route},
     {Letflow.Routers.Entities, "/entities", :post, "/records/:entity_type", :route},
     {Letflow.Routers.PublicReadHandles, "/public-read-handles", :post, "/", :route},
-    {Letflow.Routers.PublicReadHandles, "/public-read-handles", :post, "/revoke", :route},
     {Letflow.Routers.Help, "/help", :post, "/resolved", :probe},
     {Letflow.Routers.PlatformMigrations, "/platform-migrations", :post, "/rollouts", :route},
     {Letflow.Routers.PlatformProblemReports, "/platform-problem-reports", :get, "/", :route},
@@ -185,7 +184,9 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
     {Letflow.Routers.Entities, :post, "/records/:entity_type/export"},
     {Letflow.Routers.Entities, :post, "/records/:entity_type/import"},
     {Letflow.Routers.Entities, :post, "/definitions"},
-    {Letflow.Routers.Entities, :post, "/restrictions/import"}
+    {Letflow.Routers.Entities, :post, "/restrictions/import"},
+    # T-5450: revoking a public read link uses the issue permission, not an auditor one.
+    {Letflow.Routers.PublicReadHandles, :post, "/revoke"}
   ]
 
   # Design 2.5 / F16: every NON-GET route whose permission the auditor holds, each verified

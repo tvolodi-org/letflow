@@ -97,7 +97,6 @@ defmodule Letflow.Webhooks do
   alias Letflow.Secrets
   alias Letflow.TenantProvisioning
   alias Letflow.Webhooks.Delivery
-  alias Letflow.Webhooks.PinnedTarget
   alias Letflow.Webhooks.Subscription
   alias Letflow.Webhooks.UrlValidator
 
@@ -127,10 +126,6 @@ defmodule Letflow.Webhooks do
 
   @signature_header "X-Letflow-Signature"
   @http_timeout_ms 10_000
-  # T-5450: the cap of a target's answer. `:httpc` has no option for it, so the request is
-  # streamed and cancelled above the cap. OTP streams 200 and 206 answers only: an answer with
-  # another status is buffered whole by `:httpc` (bounded by the timeout) before we see it.
-  @max_response_bytes 1024 * 1024
 
   # ===========================================================================
   # create/2 (design §3.1)
@@ -534,120 +529,51 @@ defmodule Letflow.Webhooks do
     if Application.get_env(:letflow, :webhook_ssrf_validation_enabled, true) do
       dispatch_http(target_url, json_body, signature, &UrlValidator.default_resolver/1)
     else
-      do_dispatch_http({target_url, nil}, json_body, signature)
+      do_dispatch_http(target_url, json_body, signature)
     end
   end
 
-  # Test-injectable variant for DNS-rebinding tests (AC4 per design §6.2). The name is resolved
-  # ONCE: the validator judges that answer and the request connects to an address of it, so a
-  # second, different answer of the DNS (rebinding) is never used.
+  # Test-injectable variant for DNS-rebinding tests (AC4 per design §6.2).
   defp dispatch_http(target_url, json_body, signature, dns_resolver) do
-    host = URI.parse(target_url).host || ""
-    answer = dns_resolver.(String.to_charlist(host))
-
-    case UrlValidator.validate(target_url, fn _host -> answer end) do
+    case UrlValidator.validate(target_url, dns_resolver) do
       {:error, :target_url_not_allowed} ->
         {:FAILED, nil, "target_url not allowed (SSRF protection)"}
 
       :ok ->
-        do_dispatch_http({target_url, first_address(answer)}, json_body, signature)
+        do_dispatch_http(target_url, json_body, signature)
     end
   end
 
-  defp first_address({:ok, [{_family, address, _opts} | _]}), do: address
-  defp first_address(_no_answer), do: nil
+  defp do_dispatch_http(target_url, json_body, signature) do
+    headers = [
+      {~c"content-type", ~c"application/json"},
+      {String.to_charlist(@signature_header), String.to_charlist(signature)}
+    ]
 
-  # A delivery record holds the status code only: the response body and the text of a transport
-  # error can carry the target's data or internal addresses.
-  defp do_dispatch_http({target_url, address}, json_body, signature) do
-    {url, host_headers, tls_options} = PinnedTarget.build(target_url, address)
-
-    headers =
-      [
-        {~c"content-type", ~c"application/json"},
-        {String.to_charlist(@signature_header), String.to_charlist(signature)}
-      ] ++ host_headers
-
-    request = {url, headers, ~c"application/json", json_body}
+    request = {String.to_charlist(target_url), headers, ~c"application/json", json_body}
 
     # `autoredirect: false` is NOT the :httpc default: without it :httpc
     # follows up to five redirects, so a validated target could answer 302
-    # and make the server fetch an unvalidated internal URL (SSRF).
-    # A task of its own: the streamed answer arrives as messages, which must not reach (or
-    # stay in) the caller's mailbox. The deadline is enforced by `await_answer/2`.
-    fn ->
-      deadline = System.monotonic_time(:millisecond) + @http_timeout_ms
-
-      case :httpc.request(
-             :post,
-             request,
-             [{:timeout, @http_timeout_ms}, {:autoredirect, false}] ++ tls_options,
-             sync: false,
-             stream: :self,
-             body_format: :binary
-           ) do
-        {:ok, ref} -> await_answer(ref, %{deadline: deadline, size: 0, status: 200})
-        {:error, reason} -> {:FAILED, nil, "transport error: #{error_class(reason)}"}
-      end
-    end
-    |> Task.async()
-    |> Task.await(:infinity)
-  end
-
-  defp await_answer(ref, %{deadline: deadline} = state) do
-    receive do
-      {:http, {^ref, :stream_start, headers}} ->
-        if declared_length(headers) > @max_response_bytes,
-          do: give_up(ref, "response too large"),
-          else: await_answer(ref, %{state | status: streamed_status(headers)})
-
-      {:http, {^ref, :stream, chunk}} ->
-        size = state.size + byte_size(chunk)
-
-        if size > @max_response_bytes,
-          do: give_up(ref, "response too large"),
-          else: await_answer(ref, %{state | size: size})
-
-      {:http, {^ref, :stream_end, _headers}} ->
-        {:SUCCESS, state.status, nil}
-
-      {:http, {^ref, {{_version, status_code, _reason_phrase}, _headers, _body}}}
+    # and the follow-up request would reach a host the validator never saw
+    # (INV-9: "redirects not followed or revalidated per hop").
+    case :httpc.request(
+           :post,
+           request,
+           [{:timeout, @http_timeout_ms}, {:autoredirect, false}],
+           []
+         ) do
+      {:ok, {{_http_version, status_code, _reason_phrase}, _resp_headers, _resp_body}}
       when status_code >= 200 and status_code < 300 ->
         {:SUCCESS, status_code, nil}
 
-      {:http, {^ref, {{_version, status_code, _reason_phrase}, _headers, _body}}} ->
-        {:FAILED, status_code, "HTTP #{status_code}"}
+      {:ok, {{_http_version, status_code, _reason_phrase}, _resp_headers, resp_body}} ->
+        body_snippet = resp_body |> to_string() |> String.slice(0, 500)
+        {:FAILED, status_code, "HTTP #{status_code}: #{body_snippet}"}
 
-      {:http, {^ref, {:error, reason}}} ->
-        {:FAILED, nil, "transport error: #{error_class(reason)}"}
-    after
-      max(deadline - System.monotonic_time(:millisecond), 0) ->
-        give_up(ref, "timeout")
+      {:error, reason} ->
+        {:FAILED, nil, "transport error: #{inspect(reason)}"}
     end
   end
-
-  defp give_up(ref, class) do
-    :ok = :httpc.cancel_request(ref)
-    {:FAILED, nil, "transport error: #{class}"}
-  end
-
-  # A streamed answer is a 200 or a 206; a 206 always names its `content-range`.
-  defp streamed_status(headers),
-    do: if(Enum.any?(headers, &match?({~c"content-range", _}, &1)), do: 206, else: 200)
-
-  defp declared_length(headers) do
-    with {_name, value} <- List.keyfind(headers, ~c"content-length", 0),
-         {length, ""} <- value |> to_string() |> Integer.parse() do
-      length
-    else
-      _unknown -> 0
-    end
-  end
-
-  # The kind of a transport failure and nothing of its content.
-  defp error_class(:timeout), do: "timeout"
-  defp error_class({:failed_connect, _details}), do: "connection failed"
-  defp error_class(_other), do: "request failed"
 
   # design §4.2 -- private so a test can assert the delay computation
   # directly without sleeping through it.

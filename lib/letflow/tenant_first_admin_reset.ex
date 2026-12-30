@@ -4,8 +4,7 @@ defmodule Letflow.TenantFirstAdminReset do
   for ANOTHER tenant (owner case of 11 Dec 2026: the welcome mail was refused, lost or failed).
 
   The steps: find the tenant's first administrator (the oldest pending administrator grant of the
-  tenant: an open grant names the e-mail, a bound grant names the user), record that the reset was
-  asked for (T-5450: an entry that exists even when a later step fails), ask the tenant provisioner
+  tenant: an open grant names the e-mail, a bound grant names the user), ask the tenant provisioner
   for a NEW one-time password (`RealmProvisioner.reset_first_admin/2`, same bearer token and URL as the
   realm create call), try to mail it ONCE through the app mailer after the outbound allow-list of the
   platform tenant (G14, the same list the registration notice uses), and answer which of
@@ -21,8 +20,6 @@ defmodule Letflow.TenantFirstAdminReset do
   entry (platform chain only, no tenant-chain entry names the operator) holds the mail outcome and
   nothing else.
   """
-
-  import Ecto.Query, only: [from: 2]
 
   alias Letflow.{Audit, Identity, OutboundDestinations, PlatformTenant, Repo}
   alias Letflow.Identity.{PendingAdminGrant, PendingAdminGrants, User}
@@ -51,7 +48,6 @@ defmodule Letflow.TenantFirstAdminReset do
   def run(%{id: tenant_id}, actor_id, trace_id) do
     with {:ok, email} <- first_admin_email(tenant_id),
          :ok <- configured(),
-         :ok <- audit_request(tenant_id, actor_id, trace_id),
          {:ok, password} <- reset(tenant_id),
          mail = send_mail(email, password),
          :ok <- audit(tenant_id, actor_id, trace_id, mail) do
@@ -61,9 +57,7 @@ defmodule Letflow.TenantFirstAdminReset do
   end
 
   @doc """
-  The address of the tenant's first administrator: the address the provisioner's account was made
-  with. A tenant administrator can change the user's e-mail (`PATCH /users/:id`), so for a bound
-  grant it is the address BEFORE the first change in the tenant's audit chain (T-5450).
+  The address of the tenant's first administrator, as it is on record.
 
   The oldest grant of the tenant is the first administrator's: an open grant names the e-mail, a
   bound grant names the user (and the user's e-mail). `{:error, :no_first_admin}` when the tenant
@@ -107,33 +101,13 @@ defmodule Letflow.TenantFirstAdminReset do
 
       :bound ->
         case Repo.get(User, grant.consumed_by_user_id, prefix: prefix) do
-          %User{email: email} = user -> original_email(user.id, prefix) || email
+          %User{email: email} -> email
           nil -> nil
         end
 
       :revoked ->
         nil
     end
-  end
-
-  # The `email` in the `before_state` of the first audit entry that changed it, or nil when no
-  # entry did. Audit entries are append-only, so a tenant administrator cannot remove one.
-  defp original_email(user_id, prefix) do
-    Repo.one(
-      from(e in Audit.Entry,
-        where: e.resource_type == "user" and e.resource_id == ^user_id,
-        where:
-          fragment(
-            "lower(btrim(?->>'email')) <> lower(btrim(?->>'email'))",
-            e.before_state,
-            e.after_state
-          ),
-        order_by: [asc: e.timestamp, asc: e.id],
-        limit: 1,
-        select: fragment("?->>'email'", e.before_state)
-      ),
-      prefix: prefix
-    )
   end
 
   defp send_mail(email, password) do
@@ -152,28 +126,6 @@ defmodule Letflow.TenantFirstAdminReset do
 
       _other ->
         :failed
-    end
-  end
-
-  defp audit_request(tenant_id, actor_id, trace_id) do
-    with {:ok, prefix} <- PlatformTenant.platform_prefix(),
-         {:ok, _entry} <-
-           Audit.insert_entry(
-             Repo,
-             %{
-               actor_id: actor_id,
-               action: "platform.tenant_first_admin.reset_requested",
-               resource_type: "tenant",
-               resource_id: tenant_id,
-               before_state: nil,
-               after_state: nil,
-               trace_id: trace_id
-             },
-             prefix
-           ) do
-      :ok
-    else
-      _failed -> {:error, :audit_failed}
     end
   end
 

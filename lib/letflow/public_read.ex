@@ -103,65 +103,6 @@ defmodule Letflow.PublicRead do
     end
   end
 
-  # ── Revocation (T-5450) ─────────────────────────────────────────────────
-
-  @doc """
-  Revokes the handle `plaintext` of the tenant `tenant_id`, with its audit entry in the same
-  transaction. A handle of another tenant and an unknown one answer the same `:not_found`; a
-  handle revoked before is left as it is (`:ok`, no second entry).
-  """
-  @spec revoke_handle(Ecto.UUID.t(), String.t(), Ecto.UUID.t() | nil) ::
-          :ok | {:error, :not_found | :revoke_failed}
-  def revoke_handle(tenant_id, plaintext, actor_id) when is_binary(plaintext) do
-    with {:ok, prefix} <- TenantProvisioning.schema_name_for_tenant(tenant_id) do
-      hash = hash_handle(plaintext)
-
-      Repo.transaction(fn ->
-        from(h in Handle,
-          where: h.handle_hash == ^hash and h.tenant_id == ^tenant_id,
-          lock: "FOR UPDATE"
-        )
-        |> Repo.one()
-        |> do_revoke(actor_id, prefix)
-      end)
-      |> case do
-        {:ok, :ok} -> :ok
-        {:error, reason} -> {:error, reason}
-      end
-    else
-      _invalid -> {:error, :not_found}
-    end
-  rescue
-    _exception -> {:error, :revoke_failed}
-  end
-
-  defp do_revoke(nil, _actor_id, _prefix), do: Repo.rollback(:not_found)
-  defp do_revoke(%Handle{revoked_at: %DateTime{}}, _actor_id, _prefix), do: :ok
-
-  defp do_revoke(%Handle{} = handle, actor_id, prefix) do
-    revoked =
-      handle
-      |> Ecto.Changeset.change(revoked_at: DateTime.utc_now())
-      |> Repo.update!()
-
-    case Audit.insert_entry(
-           Repo,
-           %{
-             actor_id: actor_id,
-             action: "public_read_handle.revoke",
-             resource_type: handle.kind,
-             resource_id: handle.resource_id,
-             before_state: Audit.struct_state(handle, [:handle_hash]),
-             after_state: Audit.struct_state(revoked, [:handle_hash]),
-             trace_id: nil
-           },
-           prefix
-         ) do
-      {:ok, _} -> :ok
-      {:error, _} -> Repo.rollback(:revoke_failed)
-    end
-  end
-
   defp mint_plaintext do
     :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
   end

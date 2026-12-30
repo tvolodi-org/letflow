@@ -165,16 +165,10 @@ defmodule Letflow.Oidc.TokenVerifier.Oidcc do
 
     with {:ok, client_context} <- client_context(provider_ref, client_id),
          {:ok, claims} <-
-           Oidcc.Token.validate_jwt(raw_token, client_context, %{signing_algs: signing_algs}),
-         :ok <- access_token(claims) do
+           Oidcc.Token.validate_jwt(raw_token, client_context, %{signing_algs: signing_algs}) do
       {:ok, claims}
     end
   end
-
-  # T-5450: an ID token (`typ` "ID") passes the same signature, issuer and audience checks as an
-  # access token; only the access token, which Keycloak marks `typ` "Bearer", may call the API.
-  defp access_token(%{"typ" => "Bearer"}), do: :ok
-  defp access_token(_claims), do: {:error, :not_an_access_token}
 
   # T-3204: no provider process, or one whose discovery document or signing keys are not
   # loaded (the identity provider is unreachable, or the first load failed), means the

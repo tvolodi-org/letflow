@@ -13,10 +13,7 @@ defmodule Letflow.Webhooks.UrlValidator do
   - 172.16.0.0/12 — RFC-1918 private
   - 192.168.0.0/16 — RFC-1918 private
   - 169.254.0.0/16 — link-local, including 169.254.169.254 (cloud metadata)
-  - 0.0.0.0/8 — "this network" (a connect to it reaches the local host)
-  - 100.64.0.0/10 — carrier-grade NAT (RFC 6598), used inside clouds
-  - ::/128 — unspecified, and ::1/128 — IPv6 loopback
-  - 64:ff9b::/96 and 64:ff9b:1::/48 — NAT64 (an IPv4 address behind a translator)
+  - ::1/128 — IPv6 loopback
   - fc00::/7 — IPv6 ULA (unique local)
   - fe80::/10 — IPv6 link-local (REVIEWER-approved, OQ-1 — same attack class as 169.254.0.0/16)
   - IPv4-mapped-IPv6 forms (::ffff:A.B.C.D and ::A.B.C.D) of any IPv4 ranges above
@@ -167,8 +164,7 @@ defmodule Letflow.Webhooks.UrlValidator do
             {:inet6, tuple, _} -> blocked_ipv6?(tuple)
           end)
 
-        # An empty answer names no address to connect to: blocked like a failed lookup.
-        if blocked or addrs == [], do: {:error, :target_url_not_allowed}, else: :ok
+        if blocked, do: {:error, :target_url_not_allowed}, else: :ok
 
       {:error, _} ->
         {:error, :target_url_not_allowed}
@@ -176,8 +172,6 @@ defmodule Letflow.Webhooks.UrlValidator do
   end
 
   @spec blocked_ipv4?({byte(), byte(), byte(), byte()}) :: boolean()
-  defp blocked_ipv4?({0, _, _, _}), do: true
-  defp blocked_ipv4?({100, b, _, _}) when b >= 64 and b <= 127, do: true
   defp blocked_ipv4?({127, _, _, _}), do: true
   defp blocked_ipv4?({10, _, _, _}), do: true
   defp blocked_ipv4?({172, b, _, _}) when b >= 16 and b <= 31, do: true
@@ -188,9 +182,7 @@ defmodule Letflow.Webhooks.UrlValidator do
   @spec blocked_ipv6?(
           {0..65535, 0..65535, 0..65535, 0..65535, 0..65535, 0..65535, 0..65535, 0..65535}
         ) :: boolean()
-  defp blocked_ipv6?({0, 0, 0, 0, 0, 0, 0, a}) when a in [0, 1], do: true
-  # NAT64: the well-known 64:ff9b::/96 and the local-use 64:ff9b:1::/48
-  defp blocked_ipv6?({0x64, 0xFF9B, a, _, _, _, _, _}) when a in [0, 1], do: true
+  defp blocked_ipv6?({0, 0, 0, 0, 0, 0, 0, 1}), do: true
   # fc00::/7: first 16-bit group in 0xFC00..0xFDFF
   defp blocked_ipv6?({a, _, _, _, _, _, _, _}) when a in 0xFC00..0xFDFF, do: true
   # fe80::/10 — IPv6 link-local (same attack class as 169.254.0.0/16, REVIEWER-approved OQ-1)

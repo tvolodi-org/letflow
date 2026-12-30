@@ -44,15 +44,13 @@ defmodule Letflow.Plugs.PublicReadRateLimit do
     ip_capacity = Keyword.get(config, :ip_capacity, 20)
     ip_refill_per_sec = Keyword.get(config, :ip_refill_per_sec, 2)
 
-    # The per-address bucket first: a visitor over their own limit must not use up the tokens of
-    # the global bucket that everybody shares.
-    with :ok <-
+    with :ok <- Bucket.consume(:global, global_capacity, global_refill_per_sec),
+         :ok <-
            Bucket.consume(
              {:ip, Map.get(conn.assigns, :client_ip) || conn.remote_ip},
              ip_capacity,
              ip_refill_per_sec
-           ),
-         :ok <- Bucket.consume(:global, global_capacity, global_refill_per_sec) do
+           ) do
       conn
     else
       :rate_limited ->
