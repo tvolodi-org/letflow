@@ -882,6 +882,20 @@ samp {
 .lf-lang__item.lf-rowmenu__item { min-height: 44px; }
 .lf-lang__item.lf-rowmenu__item--danger { color: var(--danger); }
 
+/* REQ-966 (T-5398): the unit filter of the positions and the employees lists stands in the body of the list
+   card, where the search above it stands in the tools area. Without a side space of its own the label and the
+   frame of the filter touched the edge of the card (the one look of the chief designer, 30 Dec 2026): the
+   filter takes the side space of the search above it. */
+.lf-org__filter { padding-inline: var(--space-4); }
+
+/* REQ-966 (T-5398): the shared picker opens its list in a portal on the body of the page. A picker that stands
+   inside a dialog (the transfer dialog of the employees, the move dialog of the units) opened its list BEHIND
+   the scrim of the dialog: the scrim stands on the layer of the modal (--z-modal) and the list on the layer of
+   the popover (--z-popover, below the modal), so the row could not be chosen with the mouse or with the finger.
+   The list of the picker stands one step above the scrim of the dialog. The rule lives here, in the style of the
+   app and not in the shared component: components.css is the released copy of the design system. */
+.lf-refpicker__pop { z-index: calc(var(--z-modal) + 1); }
+
 /* T-5396: a locked field is opened to be read. The value stays in the normal ink and only the box goes quiet
    (sunken paper, light line, no shadow). No opacity: it made a value look like a placeholder. It overrides the
    fade of components.css (this file loads after it). The `:has` half covers a control that is disabled on the

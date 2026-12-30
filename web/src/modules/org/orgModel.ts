@@ -1,5 +1,8 @@
 /** Pure helpers of the org screens (GH 3609 / REQ-669): the unit tree, move targets, BIN check, error mapping. */
+import type { RefPickerOption } from '@/components/ui/RefPicker'
 import type { TreeNode } from '@/components/ui/TreeView'
+import { parentsOf } from '@/lib/entities/pickerOptions'
+import { foldReference, matchReference } from '@/lib/references/refMatch'
 import type { EntityRecord } from '@/types/api'
 
 export const LEGAL_ENTITY = 'org_legal_entity'
@@ -128,12 +131,25 @@ function isReason(value: string | undefined): value is OrgReason {
   return value !== undefined && (ORG_REASONS as readonly string[]).includes(value)
 }
 
-/** The units as picker options in tree order, indented by depth. */
-export function unitOptions(rows: EntityRecord[]): { value: string; label: string }[] {
-  return buildUnitTree(rows).map(({ record, depth }) => ({
-    value: record.record_id,
-    label: '  '.repeat(depth) + (textOf(record, 'name') || textOf(record, 'code')),
-  }))
+/** A record as a picker option: the name and the code apart. */
+export function recordOption(record: EntityRecord): RefPickerOption {
+  const code = textOf(record, 'code')
+  return { value: record.record_id, name: textOf(record, 'name') || code, code: code || undefined }
+}
+
+/** The units as picker options in tree order, each with its parents as the second line. `all` holds the rows
+ *  the parents are read from, when `rows` is only a part of them. */
+export function unitOptions(rows: EntityRecord[], all: EntityRecord[] = rows): RefPickerOption[] {
+  const parents = parentsOf('org_unit', all)
+  return buildUnitTree(rows).map(({ record }) => ({ ...recordOption(record), parents: parents(record.record_id) }))
+}
+
+/** The offered rows, and the row the field holds when it is not offered any more (retired): it stays
+ *  visible by its name. */
+export function withCurrent(offered: EntityRecord[], all: EntityRecord[], currentId: string): EntityRecord[] {
+  if (offered.some((r) => r.record_id === currentId)) return offered
+  const current = all.find((r) => r.record_id === currentId)
+  return current ? [...offered, current] : offered
 }
 
 /** Active positions of one unit (none when no unit is chosen). */
@@ -184,27 +200,15 @@ export function countNodes(nodes: TreeNode[]): number {
   return nodes.reduce((sum, node) => sum + 1 + countNodes(node.children ?? []), 0)
 }
 
-/** The text of a node as a search reads it: without the spaces around it, in lower case, with `ё` read
- *  as `е` (the two letters are the same word in Russian). */
-function foldSearch(text: string): string {
-  return text.trim().toLowerCase().replace(/ё/g, 'е')
-}
-
-/** True when the node's name or its code holds the query. */
-function nodeMatches(node: TreeNode, query: string): boolean {
-  return foldSearch(node.name).includes(query) || foldSearch(node.code ?? '').includes(query)
-}
-
 /** The nodes that match the query: a node stays when it or a descendant matches. The ancestors of a match
  *  are kept, their other children are not; a node that matches itself keeps its whole branch.
  *  An empty query keeps the list as it is. */
 export function filterNodes(nodes: TreeNode[], query: string): TreeNode[] {
-  const q = foldSearch(query)
-  if (q === '') return nodes
+  if (foldReference(query) === '') return nodes
   const walk = (list: TreeNode[]): TreeNode[] => {
     const kept: TreeNode[] = []
     for (const node of list) {
-      if (nodeMatches(node, q)) {
+      if (matchReference(node, query)) {
         kept.push(node)
         continue
       }
