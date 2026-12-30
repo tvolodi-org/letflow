@@ -32,7 +32,7 @@ The area `mes` has 22 process(es): 19 implemented, 2 partial, 1 planned. Execute
 | BP-MES-19 | Print the batch report as one document (MES-M8 part 2) | A QA releaser or an auditor prints the executed batch record over one route of mes_core on the platform print engine (FormPrint) and the... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-20 | Raise, sign and close a deviation on a running work order (MES-M9 parts 2 and 3) | A TENANT_ADMIN records a deviation (category process, material, equipment or other, and a description) against a work order that is in pr... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-21 | The four roles of the plant (operator, shift lead, QC analyst, QA releaser) and their grants (MES-M10) | The platform roles MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST and MES_QA_RELEASER are bound to groups through the role registry and hol... | MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST, MES_QA_RELEASER | implemented | direct | no | no | see report |
-| BP-MES-22 | Certificate of quality of a lot: one document over one read route (MES-M11) | A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry... | MES_QA_RELEASER, MES_SHIFT_LEAD | implemented | direct | no | no | see report |
+| BP-MES-22 | Certificate of quality of a lot: one document over a read route and its print (MES-M11, M11b) | A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry... | MES_QA_RELEASER, MES_SHIFT_LEAD | implemented | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -316,7 +316,7 @@ A QA releaser or an auditor reads the executed batch record as one document: the
 
 **Gaps.**
 
-- OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1) and (2) of the earlier gap (print layout, print route) are closed; parts (3) and (4) remain open, as listed above. The printed certificate of quality of a lot (BP-MES-22 has the read route only) is a later slice.
+- OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1) and (2) of the earlier gap (print layout, print route) are closed; parts (3) and (4) remain open, as listed above. The printed certificate of quality of a lot is built too: BP-MES-22 carries the print of the certificate (T-5505).
 
 ## BP-MES-09 -- Hold a lot in quarantine until quality releases or rejects it (MES-L1)
 
@@ -883,9 +883,9 @@ The platform roles MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST and MES_QA_RELEA
 - A tenant that installed mes_core before the roles existed binds them with POST /api/v1/tenant/modules/mes_core/ensure-seeds (REQ-967, mes_core.ex::ensure_seeds); infra has to create the four realm roles and groups in an existing realm (QA only; production waits for the owner's go, D-290). The four-eyes rule and the independence of the releaser stay open (plan caveat C3). Who signs a deviation with which meaning is the owner's decision.
 - COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.5 and 8.6, EU GMP Part I chapter 5, ISA-95 (as quoted by REQ-936, editions not verified here). CORE / TENANT CUSTOMIZATION: CORE = the four roles and their grants; TENANT = group membership.
 
-## BP-MES-22 -- Certificate of quality of a lot: one document over one read route (MES-M11)
+## BP-MES-22 -- Certificate of quality of a lot: one document over a read route and its print (MES-M11, M11b)
 
-A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry its lot code for its item, their QC samples with result lines and decisions, the deviations of those work orders with their signatures, and the release decision (the newest decided sample). Practice: certificate of analysis, 21 CFR 211.188 and 211.192, ISO 9001 clauses 7.5 and 8.6. It reads the same rows as the batch report (BP-MES-18). Customization points: none in this slice; a printed form and its layout are a later slice. Status: implemented (REQ-937).
+A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry its lot code for its item, their QC samples with result lines and decisions, the deviations of those work orders with their signatures, and the release decision (the newest decided sample). Practice: certificate of analysis, 21 CFR 211.188 and 211.192, ISO 9001 clauses 7.5 and 8.6. It reads the same rows as the batch report (BP-MES-18). The print of the same document (T-5505, MES M11b) is one route over the platform print engine and the shipped form mes_certificate, like the print of the batch report (BP-MES-19); the mapper FormCertificate.data/2 is pure; ru, kk and en; the kk wording is a machine draft and carries the draft notice. Customization points: none in this slice; the printed form and its layout are the working form of the module. Status: implemented (REQ-937; the print: T-5505).
 
 **Actors and their permissions.**
 
@@ -896,16 +896,21 @@ A QA releaser or a shift lead reads the certificate of quality of ONE lot: the l
 
 1. **MES_QA_RELEASER**: call `GET /api/v1/modules/mes_core/lots/:lot_id/certificate`, function `MesCore.Certificate.read/2`
    Result: the certificate of one lot of the tenant: lot, batches, QC samples with result lines, deviations with signatures, release decision; an unknown or another tenant's lot is the uniform 404; an empty section means nothing was recorded, not a pass
+2. **MES_QA_RELEASER**: screen `priv/print_forms/mes_certificate.json`, call `GET /api/v1/modules/mes_core/lots/:lot_id/certificate/print`, function `MesCore.Certificate.read/2`, `MesCore.FormCertificate.data/2`
+   Result: 200 application/pdf (or docx) of the certificate of quality; lang ru|kk|en default ru, format pdf|docx default pdf; no body, no write, no Idempotency-Key; an empty section prints as an empty table, never as a pass word
 
 **Refusals.**
 
 - unknown, malformed, other-type or another tenant's lot: uniform 404
 - a role without MesCertificateRead: 403
+- 422 invalid_lang, invalid_format, print_unsupported_character; the REQ-943 headers x-letflow-template-layout and x-letflow-own-template
 
 **Tests.**
 
+- `test/letflow/modules/mes_core/certificate_print_routes_test.exs`
 - `test/letflow/modules/mes_core/certificate_routes_test.exs`
 - `test/letflow/modules/mes_core/certificate_test.exs`
+- `test/letflow/modules/mes_core/form_certificate_test.exs`
 
 **Runner scenario.**
 
@@ -919,8 +924,8 @@ A QA releaser or a shift lead reads the certificate of quality of ONE lot: the l
 
 **Gaps.**
 
-- No printable form (a later slice), no signature of the certificate, no screen; sample_no is per batch, so a lot of several batches has equal sample numbers (each sample carries its batch_no).
-- CORE / TENANT CUSTOMIZATION: CORE = the certificate content and the release rule; TENANT = group membership of the two roles.
+- No signature of the certificate, no screen; sample_no is per batch, so a lot of several batches has equal sample numbers (each sample carries its batch_no); the consumed and produced stock lines are not printed.
+- CORE / TENANT CUSTOMIZATION: CORE = the certificate content and the release rule; TENANT = group membership of the two roles. The print half (T-5505, MES M11b) has no requirement entry of its own: the read route and the print of the same document are one row.
 
 ## Orphans (docs/bp/orphans-mes.md)
 
