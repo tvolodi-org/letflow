@@ -58,6 +58,13 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
   Any other raise out of one tenant's poll is rescued per tenant: it is logged (schema and
   exception module only), that tenant is skipped for this tick and the others are served.
   This process is shared by every tenant; a crash loop in it trips the pollers breaker.
+
+  ## One tenant never waits for another (T-5445)
+
+  A tick does not poll in this process. Each tenant's poll runs in its own task, at most one
+  per tenant and `max_concurrent_tenants` at a time; a tenant whose host does not answer
+  keeps one task busy and the other tenants are served. Tenants that found no free slot
+  wait in a queue and are started, oldest first, as tasks finish.
   """
 
   use GenServer
@@ -73,6 +80,9 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
   import Ecto.Query
 
   @type state :: %{
+          optional(:task_supervisor) => pid(),
+          optional(:running) => %{reference() => String.t()},
+          optional(:queue) => [String.t()],
           last_tick_started_at: DateTime.t() | nil,
           last_sweep_at: DateTime.t() | nil,
           stuck_cursors: %{String.t() => StuckSweep.cursor()},
@@ -86,8 +96,11 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
 
   @impl true
   def init(state) do
+    # Linked: the per-tenant tasks stop when this process stops.
+    {:ok, task_supervisor} = Task.Supervisor.start_link()
     Process.send_after(self(), :tick, 0)
-    {:ok, state}
+
+    {:ok, Map.merge(state, %{task_supervisor: task_supervisor, running: %{}, queue: []})}
   end
 
   @impl true
@@ -97,7 +110,7 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
     new_state =
       case fetch_tenant_schemas() do
         {:ok, schemas} ->
-          _ = poll_schemas(schemas)
+          state = enqueue(state, schemas)
 
           %{maybe_sweep(state, schemas, now) | last_tick_started_at: now}
 
@@ -109,6 +122,46 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
 
     {:noreply, new_state}
   end
+
+  def handle_info({ref, _result}, state) when is_reference(ref) do
+    Process.demonitor(ref, [:flush])
+    {:noreply, finished(state, ref)}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, state),
+    do: {:noreply, finished(state, ref)}
+
+  # A tenant already running or queued is not added again.
+  defp enqueue(%{task_supervisor: _} = state, schemas) do
+    busy = Map.values(state.running)
+    waiting = Enum.filter(state.queue, &(&1 in schemas))
+    new = Enum.reject(schemas, &(&1 in busy or &1 in waiting))
+
+    start_queued(%{state | queue: waiting ++ new})
+  end
+
+  # A state with no task supervisor is not the running process (`init/1` adds it): it is
+  # `handle_info/2` called as a plain function on `initial_state/0`, which polls in the caller.
+  defp enqueue(state, schemas) do
+    _ = poll_schemas(schemas)
+    state
+  end
+
+  defp finished(state, ref),
+    do: start_queued(%{state | running: Map.delete(state.running, ref)})
+
+  defp start_queued(%{queue: [schema | rest]} = state) do
+    if map_size(state.running) < ServiceTaskDispatcher.max_concurrent_tenants() do
+      task =
+        Task.Supervisor.async_nolink(state.task_supervisor, fn -> poll_schemas([schema]) end)
+
+      start_queued(%{state | queue: rest, running: Map.put(state.running, task.ref, schema)})
+    else
+      state
+    end
+  end
+
+  defp start_queued(state), do: state
 
   @doc """
   One tick over `schemas`: polls the due dispatches of every tenant.
