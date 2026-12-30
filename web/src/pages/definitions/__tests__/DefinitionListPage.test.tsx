@@ -189,7 +189,7 @@ describe('DefinitionListPage — rollback button gating (REQ-371 AC1)', () => {
     expect(mockNavigate).not.toHaveBeenCalled()
   })
 
-  it('TC-REQ371-07c: btn-rollback is absent for a non-platform-admin session, even on an ACTIVE row', () => {
+  it('TC-REQ371-07c: the row menu of a non-platform-admin session carries no btn-rollback item, even on an ACTIVE row', () => {
     mockAuth()
     mockDefinitions([ACTIVE_DEF])
 
