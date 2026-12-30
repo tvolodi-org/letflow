@@ -206,6 +206,26 @@ defmodule Letflow.Modules.Assets.PostingTest do
     assert posted["state"] == "posted" and posted["posting_check"] == "ok"
   end
 
+  test "AC3 an asset is registered once: a posted card cannot be commissioned again", ctx do
+    m = ctx.ma
+    doc = D.issue!(ctx)
+    assert D.run_task!(ctx, doc["id"])["state"] == "posted"
+
+    # the same fixed card: the second commission is refused, the draft stays a draft
+    second = D.save!(ctx, D.body(m))
+
+    conn = D.request(:post, "/documents/#{second["id"]}/issue", ctx.tok_a)
+    assert %{"reason" => "asset_already_in_register"} = Map.take(D.status!(conn, 422), ~w(reason))
+    assert D.get!(ctx, second["id"])["state"] == "draft"
+
+    # the register holds the asset once
+    balances =
+      Letflow.AssetsRegisterFixture.get("/balances?asset=#{m.fixed}", ctx.tok_a) |> D.status!(200)
+
+    assert [row] = balances["rows"]
+    assert Decimal.equal?(Decimal.new(row["quantity"]), 1)
+  end
+
   test "P4 refusals: an unauthorised completer writes no entry and no mark", ctx do
     doc = D.issue!(ctx)
     id = doc["id"]

@@ -354,8 +354,8 @@ A posted asset document is reversed by the tenant administrator (AssetsReverse i
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `documents/:id -> DocumentPage`, call `POST /api/v1/modules/assets/documents/:id/reverse`
-   Result: the reversal instance starts
+1. **TENANT_ADMIN**: screen `documents/:id -> DocumentPage`, call `POST /api/v1/modules/assets/documents/:id/reverse`, function `Letflow.Modules.Assets.Documents.Posting.reversal_reason`
+   Result: the reversal instance starts; a reason code outside the closed list is 422 reason_invalid, other without a reason text is 422 reason_required and a reason text over 500 characters is 422 reason_too_long
 2. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_reversal/reverse`, `assets.reverse_document`
    Result: the document reads reversed; the placement is removed from the register
 3. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_kind_change_reversal/reverse`, `assets.reverse_document`
@@ -369,6 +369,7 @@ A posted asset document is reversed by the tenant administrator (AssetsReverse i
 
 - a storekeeper is 403 (AssetsReverse is administrator only)
 - a document already reversed is refused 409
+- a reason code outside the closed list is 422 reason_invalid; other without a reason text is 422 reason_required; a reason text over 500 characters is 422 reason_too_long
 
 **Runner scenario.**
 
