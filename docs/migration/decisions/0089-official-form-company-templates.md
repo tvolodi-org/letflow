@@ -71,7 +71,8 @@ follows (design section 1.1).
 form is the shipped Word file `priv/print_templates/hr_contract.docx`, filled by the same engine as a company's
 copy and downloaded as the template to edit. Its wording is the file's own, so it has no `legal.*` name; a company
 copy that holds one was made from the old standard form, counts as outdated (D5: the shipped file prints and the
-screens say so) and cannot be activated. Until a converter exists it prints as Word only (D6 does not apply).
+screens say so) and cannot be activated. It prints as Word only while the Word-to-PDF converter is off (the default);
+with it on, its PDF is the filled Word file converted (0096, T-5472).
 
 ### D2. Template form: a docx with locked placeholders (bare names only)
 
@@ -244,6 +245,11 @@ company's own template (`own_state/4` answers `:usable`), a PDF request is refus
 bytes are sent (one place: `FormPrint.build_marked/5`). In every other state (no copy, outdated, unknown) the PDF is the
 platform layout as before; a form the platform draws itself (the timesheet) keeps its PDF. The screens say that the form
 prints as Word (.docx) only and offer the Word file.
+
+**Amendment, 30 Dec 2026 (T-5472, decision 0096).** The amendment above holds while the Word-to-PDF converter is off
+(the default). With it on, the PDF of a form printed from a Word template (a usable company copy, or the shipped
+`hr_contract`) is the filled Word file converted, so no refusal; an outdated copy of a layout form answers the platform
+PDF marked `standard-fallback`, as the Word print is.
 
 ### D7. Difference to the options 0068 D2 rejected
 
