@@ -213,6 +213,6 @@ defmodule Letflow.Modules.Assets.ResponsibleTest do
     D.run_task!(ctx, doc["id"])
 
     assert Responsible.employee_id(ctx.schema, card) == {:ok, emp.employee}
-    assert Responsible.employee_id(b.schema, card) == :none
+    assert Responsible.employee_id(b.b.schema_name, card) == :none
   end
 end

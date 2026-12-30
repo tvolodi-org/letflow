@@ -69,8 +69,7 @@ defmodule Letflow.Modules.Assets.Responsible do
         :none
 
       headers ->
-        marks =
-          Posting.marks(prefix, headers |> Enum.map(&document_id/1) |> Enum.reject(&is_nil/1))
+        marks = Posting.marks(prefix, document_ids(headers))
 
         live =
           for {type, record_id, fields} <- headers,
@@ -93,7 +92,14 @@ defmodule Letflow.Modules.Assets.Responsible do
     end
   end
 
-  defp document_id(fields), do: fields["document_id"]
+  defp document_id(fields), do: Map.get(fields, "document_id")
+
+  # The document ids of the headers (the ones that name no document are left out).
+  defp document_ids(headers) do
+    headers
+    |> Enum.map(fn {_type, _record_id, fields} -> document_id(fields) end)
+    |> Enum.reject(&is_nil/1)
+  end
 
   # The newest posting wins; the record id breaks a tie (two postings in the same microsecond).
   # The comparison is on the microseconds, not on the DateTime struct: a struct comparison is not
