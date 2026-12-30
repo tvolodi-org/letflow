@@ -345,4 +345,40 @@ void main() {
       });
     }
   }
+
+  // T-5418: a list screen owes one wide frame of the list. The mobile tier has no side menu,
+  // so the wide frame is the phone layout at the wide width.
+  testWidgets('count list wide frame en light 2133', (t) async {
+    setUserUiLocale('en');
+    addTearDown(() => setUserUiLocale(null));
+    t.view.physicalSize = const Size(2133, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final gateway = FakePutCapableHttpGateway((c) {
+      if (c.path.endsWith('/entities/query')) return {'items': <Object>[]};
+      if (c.path.endsWith('/lines')) {
+        return {'rows': <Object>[], 'next_cursor': null};
+      }
+      return {
+        'rows': [
+          {'id': 'c1', 'status': 'counting', 'number': 'N-7'},
+          {'id': 'c2', 'status': 'counting', 'number': 'N-8'},
+        ],
+        'next_cursor': null,
+      };
+    });
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          scanSourceProvider.overrideWithValue(() => FakeScanSource()),
+          counts.stockGatewayProvider.overrideWithValue(gateway),
+          voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
+        ],
+        child: _app(Brightness.light, home: const CountListScreen()),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await _shot(t, 'count-list', 'en', 'light');
+  });
 }
