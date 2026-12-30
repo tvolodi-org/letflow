@@ -15,8 +15,10 @@ defmodule Letflow.Modules.MesCore.DeviationMeaningsTest do
 
   @source "priv/modules/mes_core/entity_definitions/mes_signature.json"
   @pack "priv/modules/mes_core/pack.json"
-  @previous_packs ["test/fixtures/previous_packs/mes_core_0_7_0.json",
-                   "test/fixtures/previous_packs/mes_core_0_8_0.json"]
+  @previous_packs [
+    "test/fixtures/previous_packs/mes_core_0_7_0.json",
+    "test/fixtures/previous_packs/mes_core_0_8_0.json"
+  ]
 
   test "M9A-03 meanings/0 has exactly the four keys and each carries a non-empty en, ru and kk text" do
     m = Deviations.meanings()

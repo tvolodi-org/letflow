@@ -30,7 +30,6 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   import Plug.Test
   import Ecto.Query, only: [from: 2]
 
-  alias Letflow.Definitions.OwnerStamp
   alias Letflow.Definitions.SolutionPack
   alias Letflow.Entities.Definitions
   alias Letflow.Entities.ManagedTypes
@@ -114,9 +113,9 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     # A type whose old shape equals the active one has nothing to roll back (and the shape index
     # refuses a duplicate row).
     names =
-      for %{"name" => name, "definition_json" => json} <- document["entity_definitions"],
+      for %{"name" => name, "logical_shape_version" => shape} <- document["entity_definitions"],
           name in Map.get(entry.manifest(), :manages_entity_types, []),
-          differs?(name, json, schema),
+          differs?(name, shape, schema),
           do: name
 
     created =
@@ -177,9 +176,16 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     end
   end
 
-  defp differs?(name, json, schema) do
+  # The SHAPE decides, not the text: the `(tenant, name, logical shape)` index refuses a second row
+  # with the same shape, and a description (or a display name) is no part of the logical shape. A
+  # type whose old definition differs from the active one only in those cannot be rolled back, and
+  # does not need to be: the upgrade of such a type changes nothing and the stored text stays. That
+  # is the rule the product applies itself (`reject_existing_shape/2` of
+  # lib/letflow/definitions/solution_pack.ex); REQ-935 part 4 moved the pack description of
+  # mes_signature, which is such a type.
+  defp differs?(name, shape, schema) do
     {:ok, active} = Definitions.get_active_definition_by_name(name, schema)
-    OwnerStamp.graph_hash(active.definition_json) != OwnerStamp.graph_hash(json)
+    Base.encode16(active.logical_shape_version, case: :lower) != shape
   end
 
   defp post_json(ctx, path, body) do
