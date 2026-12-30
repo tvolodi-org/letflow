@@ -32,6 +32,13 @@ export type NotificationTemplatesStrings = {
   /** The header of the list of templates and of its column of the state. */
   colTemplate: string
   colState: string
+  /**
+   * The names of the languages the chooser offers (T-5433). Every word the screen shows is in this
+   * catalogue, so the name of a language is here too and not only in the shared store of the shell.
+   */
+  localeEn: string
+  localeRu: string
+  localeKk: string
 }
 
 /**
@@ -108,6 +115,9 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     keepEditing: 'Keep editing',
     colTemplate: 'Template',
     colState: 'State',
+    localeEn: 'English',
+    localeRu: 'Русский',
+    localeKk: 'Қазақша',
   },
   ru: {
     title: 'Шаблоны уведомлений',
@@ -138,6 +148,9 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     keepEditing: 'Продолжить редактирование',
     colTemplate: 'Шаблон',
     colState: 'Состояние',
+    localeEn: 'English',
+    localeRu: 'Русский',
+    localeKk: 'Қазақша',
   },
   kk: {
     title: 'Хабарландыру үлгілері',
@@ -168,5 +181,8 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     keepEditing: 'Әзгертуді жалғастыру',
     colTemplate: 'Үлгі',
     colState: 'Күйі',
+    localeEn: 'English',
+    localeRu: 'Русский',
+    localeKk: 'Қазақша',
   },
 }

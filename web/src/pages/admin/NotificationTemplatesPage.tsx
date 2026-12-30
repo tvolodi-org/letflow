@@ -21,11 +21,21 @@ import { Select } from '@/components/ui/Select'
 import { classifyError } from '@/utils/classifyError'
 import { notificationTemplatesApi } from '@/api/notificationTemplates'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
-import { UI_LOCALE_LABELS, useUiLocale } from '@/i18n/uiLocaleStore'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
 import type { NotificationTemplatePreview } from '@/types/api'
-import { notificationTemplateNames, notificationTemplatesMessages } from './notificationTemplatesMessages'
+import {
+  notificationTemplateNames,
+  notificationTemplatesMessages,
+  type NotificationTemplatesStrings,
+} from './notificationTemplatesMessages'
 
 const TEMPLATE_LOCALES = ['en', 'ru', 'kk'] as const
+
+/** The name of a language in the chooser: the name of the language, in its own language. */
+function localeLabel(locale: string, msg: NotificationTemplatesStrings): string {
+  const names: Record<string, string> = { en: msg.localeEn, ru: msg.localeRu, kk: msg.localeKk }
+  return names[locale] ?? locale
+}
 
 /** The name of a template: the list shows names, not codes (T-5433). A key that the message file does not
  *  name (a key of a later version of the registry) shows its code. */
@@ -185,7 +195,7 @@ export default function NotificationTemplatesPage(): React.ReactElement {
                     <Select
                       label={msg.locale}
                       width="s"
-                      options={TEMPLATE_LOCALES.map((l) => ({ value: l, label: UI_LOCALE_LABELS[l] }))}
+                      options={TEMPLATE_LOCALES.map((l) => ({ value: l, label: localeLabel(l, msg) }))}
                       value={locale}
                       onChange={askLocale}
                     />
@@ -197,7 +207,7 @@ export default function NotificationTemplatesPage(): React.ReactElement {
                             <span className="lf-muted">{msg.languagesWithText}</span>
                             {languagesWithText.map((l) => (
                               <Button key={l} variant="secondary" size="sm" onClick={() => askLocale(l)}>
-                                {UI_LOCALE_LABELS[l as keyof typeof UI_LOCALE_LABELS] ?? l}
+                                {localeLabel(l, msg)}
                               </Button>
                             ))}
                           </div>
