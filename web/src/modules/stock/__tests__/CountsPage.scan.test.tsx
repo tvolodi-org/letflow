@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { countsEn } from '../counts/countsMessages'
 import { BASE, LIST, READ_ONLY, fakeCounts, line, order, problem, renderCounts, writes } from './countsTestKit'
+import { choose, pickerInput } from './countsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -29,9 +30,8 @@ const setup = (extra: Parameters<typeof fakeCounts>[1] = {}) =>
 const scans = () => writes(clientMock).filter(([, p]) => p.endsWith('/scan'))
 
 async function pickPlace() {
-  const place = await screen.findByTestId('scan-place')
-  await waitFor(() => expect(place.querySelectorAll('option').length).toBeGreaterThan(1))
-  await userEvent.selectOptions(place.querySelector('select')!, 'l1')
+  // REQ-968: the current place is the shared picker (the row of the list is clicked).
+  await choose('current-place', 'l1')
 }
 
 describe('S1 focus', () => {
@@ -79,7 +79,7 @@ describe('S3 answers', () => {
     await pickPlace()
     const input = await screen.findByTestId('scan-input')
     await userEvent.type(input, 'LOC{Enter}')
-    await waitFor(() => expect((screen.getByTestId('scan-place').querySelector('select') as HTMLSelectElement).value).toBe('l2'))
+    await waitFor(() => expect(pickerInput('current-place')).toHaveValue('Shelf B'))
     await userEvent.type(input, 'X{Enter}')
     expect(await screen.findByText('Scanned')).toBeInTheDocument()
     await userEvent.type(input, 'X{Enter}')

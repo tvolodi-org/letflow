@@ -9,9 +9,10 @@ import { DetailHeader } from '@/components/ui/DetailHeader'
 import { DateTimeField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
 import { FormActions } from '@/components/ui/FormSection'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/hooks/useToast'
-import { usePickerOptions, anyPickerTruncated } from '../register/stockPickers'
+import { usePickerOptions, anyPickerTruncated, refOptions } from '../register/stockPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { countsApi, type CountOrder } from './counts.api'
@@ -103,13 +104,18 @@ export function CountOrderForm({ order, onSaved, onDiscard }: { order?: CountOrd
           </Banner>
         )}
         {errorText !== undefined && <Banner tone="danger">{errorText}</Banner>}
-        <Select
+        {/* REQ-968: the department and the chair of the commission are the shared search-and-choose picker
+            (a combobox with the search in the field itself). The department is shown CODE - Name (rule 17:
+            the org unit codes are the codes people type), the chair is shown with the name first and the code
+            small. The kind of the count keeps the plain list: it holds a fixed word, not a record. */}
+        <RefPicker
           name="org_unit_id"
+          data-testid="count-field-org-unit"
           label={t('counts.form.orgUnit')}
           value={form.org_unit_id}
-          onChange={set('org_unit_id')}
-          options={units}
-          placeholder={t('counts.form.select')}
+          onChange={(v) => set('org_unit_id')(v ?? '')}
+          options={refOptions(units)}
+          display="codeName"
           error={err('org_unit_id')}
         />
         <Select
@@ -142,13 +148,13 @@ export function CountOrderForm({ order, onSaved, onDiscard }: { order?: CountOrd
           onProblem={onProblem('planned_end')}
         />
         <span className="lf-hint">{t('counts.form.timeHint')}</span>
-        <Select
+        <RefPicker
           name="chair_employee_id"
+          data-testid="count-field-chair"
           label={t('counts.form.chair')}
           value={form.chair_employee_id}
-          onChange={(v) => setForm((f) => ({ ...f, chair_employee_id: v, member_employee_ids: f.member_employee_ids.filter((m) => m !== v) }))}
-          options={people}
-          placeholder={t('counts.form.select')}
+          onChange={(v) => setForm((f) => ({ ...f, chair_employee_id: v ?? '', member_employee_ids: f.member_employee_ids.filter((m) => m !== v) }))}
+          options={refOptions(people)}
           error={err('chair_employee_id')}
         />
         <fieldset className="lf-field" data-testid="members">
