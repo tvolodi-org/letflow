@@ -203,21 +203,21 @@ export const stockCountScreens: HarnessScreen[] = [
   { name: 'stock-count-form-partial', routes, render: () => withAuth(<FormAfterFailedSave order={PARTIAL} />) },
   // REQ-968: the pickers of the count screens with their list open (the shared search-and-choose field).
   {
-    name: 'stock-count-picker-open',
+    name: 'stock-count-order-form-picker',
     initialPath: '/admin/stock/counts',
     routePattern: '/admin/stock/counts',
     routes: pickerRoutes,
     render: () => withAuth(<><CountsPage /><OpenNew /><OpenPicker name="org-unit" /></>),
   },
   {
-    name: 'stock-count-surplus-picker',
+    name: 'stock-count-sheet-picker',
     initialPath: '/admin/stock/counts/c2',
     routePattern: '/admin/stock/counts/:id',
     routes: pickerRoutes,
     render: () => withAuth(<><CountsPage /><OpenSurplus /><OpenPicker name="place" /></>),
   },
   {
-    name: 'stock-count-scan-picker',
+    name: 'stock-count-scan-field-picker',
     initialPath: '/admin/stock/counts/c2',
     routePattern: '/admin/stock/counts/:id',
     routes: pickerRoutes,

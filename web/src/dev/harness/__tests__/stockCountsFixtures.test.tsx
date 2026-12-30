@@ -30,15 +30,15 @@ describe('the harness screens of the count family', () => {
   it('registers the screens of the family', () => {
     expect(Object.keys(HARNESS_SCREENS)).toEqual(
       expect.arrayContaining([
-        'stock-count-picker-open',
-        'stock-count-surplus-picker',
-        'stock-count-scan-picker',
+        'stock-count-order-form-picker',
+        'stock-count-sheet-picker',
+        'stock-count-scan-field-picker',
       ]),
     )
   })
 
   it('the department picker of the count order opens its list with the departments of the tenant', async () => {
-    renderHarness('stock-count-picker-open')
+    renderHarness('stock-count-order-form-picker')
     const list = await screen.findByTestId('count-field-org-unit-list')
     // the department is shown CODE - Title (rule 17: the org unit codes are what people type)
     expect(list.textContent).toContain('WH-01')
@@ -46,14 +46,14 @@ describe('the harness screens of the count family', () => {
   })
 
   it('the place picker of the surplus form opens its list, a place of the tree with its parents', async () => {
-    renderHarness('stock-count-surplus-picker')
+    renderHarness('stock-count-sheet-picker')
     const list = await screen.findByTestId('count-field-place-list')
     expect(list.textContent).toContain('Hall A, shelf 1')
     expect(screen.getByTestId('count-field-place-option-l2').textContent).toContain('Receiving dock')
   })
 
   it('the current place of the scanner opens its list', async () => {
-    renderHarness('stock-count-scan-picker')
+    renderHarness('stock-count-scan-field-picker')
     const list = await screen.findByTestId('count-field-current-place-list')
     expect(list.textContent).toContain('Hall A, shelf 1')
   })
