@@ -7,6 +7,8 @@ import { useAuth } from '@/auth/AuthContext'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { RefPicker, type RefPickerDisplay, type RefPickerOption } from '@/components/ui/RefPicker'
+import type { PickerEmptyState } from '@/components/ui/Select'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS, anyTruncated } from '@/lib/entities/fetchAllRecords'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
@@ -111,4 +113,53 @@ export function fieldMarked(error: unknown, name: string): boolean {
 export function labelOf(rows: EntityRecord[], id: string, dash: string): string {
   const row = rows.find((r) => r.record_id === id)
   return row ? textOf(row, 'name') || textOf(row, 'code') : dash
+}
+
+/** The one place where the screens of the module draw a picker of a record (REQ-969): the shared
+ *  search-and-choose field of REQ-964. Its test id is `loc-field-<name>`.
+ *
+ *  The list is the one the screen has already loaded (the screens read it through the query route they
+ *  already read), so the picker filters it in the client and asks the server nothing. The empty choice
+ *  (the word of the screen) stands first in the list; a field without one holds no value until a row
+ *  is chosen. */
+export function LocationsPickerField(props: {
+  name: string
+  label: string
+  value: string
+  onChange: (v: string) => void
+  /** The list the screen has loaded. */
+  options?: RefPickerOption[]
+  /** The word of the empty choice, for a field that may be empty; it stands first in the list. */
+  emptyChoice?: string
+  /** `codeName` is `CODE – Title` (the department); the default is the name first and the code small. */
+  display?: RefPickerDisplay
+  required?: boolean
+  error?: string
+  hint?: string
+  disabled?: boolean
+  width?: 's' | 'm' | 'l'
+  /** The empty state of a picker whose list holds nothing to choose (REQ-959's prop). */
+  emptyState?: PickerEmptyState
+}) {
+  const options =
+    props.options && props.emptyChoice !== undefined
+      ? [{ value: '', name: props.emptyChoice }, ...props.options]
+      : props.options
+  return (
+    <RefPicker
+      name={props.name}
+      data-testid={`loc-field-${props.name}`}
+      label={props.label}
+      value={props.value === '' && props.emptyChoice === undefined ? null : props.value}
+      options={options}
+      display={props.display}
+      onChange={(v) => props.onChange(v ?? '')}
+      error={props.error}
+      hint={props.hint}
+      disabled={props.disabled}
+      width={props.width}
+      required={props.required}
+      emptyState={props.emptyState}
+    />
+  )
 }

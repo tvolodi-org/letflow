@@ -15,6 +15,7 @@ export const publicPagesScreens: HarnessScreen[] = [
   {
     // The certificate is valid: the page shows the candidate and the result.
     name: 'verify-certificate',
+    frame: 'none',
     initialPath: '/verify/demo-handle',
     routePattern: '/verify/:handle',
     routes: [

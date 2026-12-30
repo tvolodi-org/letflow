@@ -23,22 +23,25 @@ import { locationsScreens } from '../fixtures/locations'
 import { webhooksScreens } from '../fixtures/webhooks'
 import { platformOperatorScreens } from '../fixtures/platformOperatorScreens'
 import { platformOperatorScreens2 } from '../fixtures/platformOperatorScreens2'
+import { none, own } from './frame'
+import { usersT5432Screens } from '../fixtures/usersT5432'
 import type { HarnessScreen } from '../types'
 
 export const moduleScreens: HarnessScreen[] = [
   ...platformCallPickerScreens,
   ...registerTenantDesignerScreens,
   ...registerTenantPageScreens,
-  ...signupScreens,
+  ...none(signupScreens),
   ...editTenantPageScreens,
-  ...registerTenantEntryScreens,
-  ...tenantSwitchScreens,
+  ...own(registerTenantEntryScreens),
+  ...own(tenantSwitchScreens),
   ...scheduledJobsScreens,
   ...tenantsPageScreens,
-  ...moduleInstallScreens,
+  ...own(moduleInstallScreens),
   ...tenantsFirstAdminScreens,
   ...moduleNotInstalledScreens([...orgListScreens, orgUnits, catalogItemsLotsCreate, ...assetsScreens, ...locationsScreens]),
   ...webhooksScreens,
   ...platformOperatorScreens,
   ...platformOperatorScreens2,
+  ...usersT5432Screens,
 ]

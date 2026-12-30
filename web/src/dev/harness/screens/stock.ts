@@ -37,23 +37,24 @@ import { lowStockScreens } from '../fixtures/lowStockScreens'
 import { conclusionScreens } from '../fixtures/conclusionScreens'
 import { stockEmptyPickersScreens } from '../fixtures/stockEmptyPickers'
 import { stockInspectionScreens } from '../fixtures/stockInspection'
+import { own } from './frame'
 import type { HarnessScreen } from '../types'
 
 export const moduleScreens: HarnessScreen[] = [
   ...officialFormsScreens,
   ...stockSheetZ7Screens,
-  ...stockR7Screens,
+  ...stockR7Screens.map((s): HarnessScreen => (s.name === 'stock-r7-banner-menu' ? { ...s, frame: 'none' } : s)),
   ...stockScreens,
   ...stockBalanceHistoryScreens,
   ...stockBalancesLayoutScreens,
-  ...stockBalancesShellScreens,
+  ...own(stockBalancesShellScreens),
   ...stockJournalScreens,
-  ...stockJournalLayoutScreens,
+  ...own(stockJournalLayoutScreens),
   ...stockDocumentsScreens,
   ...stockDocumentsEditScreens,
   ...stockDocumentsKeyReuseScreens,
   ...linesEditorScreens,
-  ...stockDocumentsLayoutScreens,
+  ...own(stockDocumentsLayoutScreens, (n) => n === 'stock-docs-shell'),
   ...stockPrintButtonsScreens,
   ...stockTwoSidesScreens,
   ...stockOpeningScreens,

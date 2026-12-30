@@ -17,10 +17,11 @@ import { hrContractScreens } from '../fixtures/hrContract'
 import { hrScreens } from '../fixtures/hr'
 import { hrCalendarScreens } from '../fixtures/hrCalendar'
 import { hrOpenProcessesScreens } from '../fixtures/hrOpenProcesses'
+import { own } from './frame'
 import type { HarnessScreen } from '../types'
 
 export const moduleScreens: HarnessScreen[] = [
-  ...hrNavScreens,
+  ...own(hrNavScreens),
   ...hrEmployeeScreens,
   ...hrCardDocumentScreens,
   ...hrOrdersScreens,

@@ -81,9 +81,9 @@ function codesScreen(name: string, initial?: CodesInitial): HarnessScreen {
     render: ({ lang }) => (
       <AuthContext.Provider value={harnessAuth}>
         <AccessStateProvider state={withWrite}>
-          <main className="lf-content">
+          <>
             <CodesPage locale={lang} initial={initial} />
-          </main>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

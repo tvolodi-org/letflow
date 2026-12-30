@@ -71,9 +71,9 @@ function CatalogItemsLotsHarness({ lang, open }: { lang: HarnessLang; open?: 'cr
       <AccessStateProvider
         state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CatalogLotsWrite'] } }}
       >
-        <main className="lf-content">
+        <>
           <LotsPage locale={lang} />
-        </main>
+        </>
         <ToastContainer />
       </AccessStateProvider>
     </AuthContext.Provider>

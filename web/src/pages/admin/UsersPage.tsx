@@ -5,6 +5,12 @@ import { usersApi, rolesApi } from '@/api/identity'
 import { useCreateUserSignIn } from '@/hooks/useAdminUsers'
 import { TemporaryPasswordPanel } from '@/components/admin/users/TemporaryPasswordPanel'
 import { Banner } from '@/components/ui/Banner'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { Field } from '@/components/ui/Field'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { StatusPill } from '@/components/ui/StatusPill'
+import { Search, X } from 'lucide-react'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import type { User } from '@/types/api'
 import { useNavigate } from 'react-router-dom'
@@ -17,25 +23,46 @@ import { formatDate } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { fillFeedback, useFeedbackMessages } from '@/components/ui/feedbackMessages'
 import { saveErrorText } from '@/utils/saveError'
-import { usersMessages } from './usersMessages'
+import { usersMessages, type UsersMessages } from './usersMessages'
 import { fillReason, signInErrorText, signInMessages } from './signInMessages'
-
-// NOTE: user active/inactive is rendered as a tokenized custom badge, not
-// StatusBadge (REQ-272) -- StatusBadgeDomain has no "user" member (only
-// definition|instance|task|timer|dlq), so it cannot type-check this status
-// pair without extending the primitive itself, which is out of this
-// mechanical migration's scope.
 
 function roleList(user: User): string[] {
   return Array.isArray(user.roles) ? user.roles : []
 }
 
-function displayUsername(user: User): string {
+/** The fields of the New user form that the server refuses a user without (`Routers.Identity` `@create_schema`),
+ *  with the server's limit of characters. The password is not one of them. */
+const REQUIRED_FIELDS = { username: 'errorUsername', display_name: 'errorDisplayName', email: 'errorEmail' } as const
+type RequiredField = keyof typeof REQUIRED_FIELDS
+type FieldErrors = Partial<Record<RequiredField, string>>
+const MAX_CHARS = 255
+
+function isRequiredField(key: string): key is RequiredField {
+  return key in REQUIRED_FIELDS
+}
+
+/** The refusal of the server, field by field: the `errors` list of a 422, or the 409 of a taken username. Only the
+ *  field name and the constraint are read; the server's message never reaches the screen. */
+function serverFieldErrors(err: unknown, m: UsersMessages): FieldErrors {
+  const { status, details } = (err ?? {}) as { status?: unknown; details?: unknown }
+  if (status === 409) return { username: m.errorUsernameTaken }
+  const out: FieldErrors = {}
+  if (status !== 422 || !Array.isArray(details)) return out
+  for (const item of details as { field?: unknown; constraint?: unknown }[]) {
+    if (typeof item?.field !== 'string' || !isRequiredField(item.field)) continue
+    out[item.field] = item.constraint === 'max_length'
+      ? fillFeedback(m.errorTooLong, { n: MAX_CHARS })
+      : m[REQUIRED_FIELDS[item.field]]
+  }
+  return out
+}
+
+function displayUsername(user: User, fallback: string): string {
   if (typeof user.username === 'string' && user.username.length > 0) return user.username
   if (typeof user.email === 'string' && user.email.length > 0) {
     return user.email.split('@')[0]
   }
-  return 'unknown-user'
+  return fallback
 }
 
 export default function UsersPage() {
@@ -49,6 +76,7 @@ export default function UsersPage() {
   const [form, setForm] = useState({ username: '', email: '', display_name: '', password: '' })
   const [createRoleIds, setCreateRoleIds] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const feedback = useFeedbackMessages()
   const uiLocale = useUiLocale()
   const signIn = useCreateUserSignIn()
@@ -94,9 +122,23 @@ export default function UsersPage() {
       })
     },
     onError: (e) => {
-      setError(saveErrorText(e, feedback))
+      const refused = serverFieldErrors(e, usersMessages[uiLocale])
+      setFieldErrors(refused)
+      // A taken username is said at its field; the text of a 409 ("changed in the meantime") would be wrong here.
+      setError((e as { status?: unknown })?.status === 409 && refused.username ? null : saveErrorText(e, feedback))
     },
   })
+
+  function save(): void {
+    const empty: FieldErrors = {}
+    for (const key of Object.keys(REQUIRED_FIELDS) as RequiredField[]) {
+      if (form[key].trim() === '') empty[key] = usersMessages[uiLocale][REQUIRED_FIELDS[key]]
+    }
+    setFieldErrors(empty)
+    const refused = Object.keys(empty).length > 0
+    setError(refused ? feedback.saveInvalid : null)
+    if (!refused) createUser.mutate()
+  }
 
   function toggleRole(roleId: string, selectedIds: string[], setter: (next: string[]) => void): void {
     setter(selectedIds.includes(roleId) ? selectedIds.filter((id) => id !== roleId) : [...selectedIds, roleId])
@@ -105,62 +147,89 @@ export default function UsersPage() {
   const um = usersMessages[uiLocale]
   const sm = signInMessages[uiLocale]
   const columns: DataTableColumn<User>[] = [
-    { id: 'username', header: um.username, accessor: displayUsername },
+    { id: 'username', header: um.username, accessor: (user: User) => displayUsername(user, um.noUsername) },
     { id: 'display_name', header: um.displayName, accessor: (u) => u.display_name },
     { id: 'email', header: um.email, accessor: (u) => u.email },
     {
       id: 'roles',
       header: um.roles,
       accessor: (u) => (
-        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>{roleList(u).map((name) => roleLabel(name, uiLocale)).join(', ')}</span>
+        <span className="lf-muted">{roleList(u).map((name) => roleLabel(name, uiLocale)).join(', ')}</span>
       ),
     },
     {
       id: 'status',
       header: um.status,
       accessor: (u) => (
-        <span style={{ color: u.status === 'active' ? 'var(--color-success-dark)' : 'var(--text-disabled)', fontWeight: 600, fontSize: 'var(--text-xs)' }}>
+        <StatusPill tone={u.status === 'active' ? 'success' : 'neutral'} glyph={u.status === 'active' ? 'dot' : 'ring'}>
           {u.status === 'active' ? um.active : um.inactive}
-        </span>
+        </StatusPill>
       ),
     },
     { id: 'created', header: um.created, accessor: (u) => formatDate(u.inserted_at, { year: 'numeric', month: 'short', day: 'numeric' }, uiLocale) },
   ]
 
-  return (
-    <div style={{ padding: '1.5rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem', marginBottom: '1.25rem' }}>
-        <h2 style={{ margin: 0 }}>{um.title}</h2>
-        {canManage && (
-          <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: '.5rem' }}>
-            <span data-testid="admin-users-import">
-              <Button variant="secondary" size="sm" onClick={() => navigate('/admin/users/import')}>
-                {um.importButton}
-              </Button>
-            </span>
-            <span data-testid="admin-users-new">
-              <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-                {um.newUser}
-              </Button>
-            </span>
-          </span>
-        )}
-      </div>
+  const clearSearch = () => {
+    setSearchDraft('')
+    setSearchApplied('')
+  }
 
-      <div style={{ display: 'flex', gap: '.5rem', marginBottom: '1rem' }}>
-        <input
-          data-testid="admin-users-search"
-          value={searchDraft}
-          onChange={(e) => setSearchDraft(e.target.value)}
-          placeholder={um.searchPlaceholder}
-          style={{ width: '100%', maxWidth: '20rem', minWidth: 0, flex: '1 1 12rem', padding: '.45rem .7rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-base)', boxSizing: 'border-box' }}
-        />
-        <Button variant="primary" size="sm" onClick={() => setSearchApplied(searchDraft)}>
+  return (
+    <div className="lf-users">
+      <PageHeader
+        title={um.title}
+        actions={
+          canManage && (
+            <>
+              <span data-testid="admin-users-import">
+                <Button variant="secondary" onClick={() => navigate('/admin/users/import')}>
+                  {um.importButton}
+                </Button>
+              </span>
+              <span data-testid="admin-users-new">
+                {/* Rule 28: one filled button. While the create form is open its button is the filled one. */}
+                <Button variant={creating ? 'secondary' : 'primary'} onClick={() => setCreating(true)}>
+                  {um.newUser}
+                </Button>
+              </span>
+            </>
+          )
+        }
+      />
+
+      <FilterBar
+        search={
+          <Field
+            label={um.searchPlaceholder}
+            hideLabel
+            width="l"
+            leadingIcon={<Search className="lf-icon" aria-hidden="true" />}
+            trailing={
+              searchDraft !== '' ? (
+                <Button variant="ghost" size="sm" iconOnly label={um.clearSearch} icon={<X className="lf-icon" aria-hidden="true" />} onClick={clearSearch} />
+              ) : undefined
+            }
+          >
+            <input
+              type="search"
+              className="lf-users__search"
+              data-testid="admin-users-search"
+              value={searchDraft}
+              placeholder={um.searchPlaceholder}
+              onChange={(e) => setSearchDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') setSearchApplied(searchDraft)
+              }}
+            />
+          </Field>
+        }
+      >
+        <Button variant="secondary" onClick={() => setSearchApplied(searchDraft)}>
           {um.apply}
         </Button>
-      </div>
+      </FilterBar>
 
-      <div aria-live="polite" data-testid="admin-users-sign-in-live" style={{ display: 'grid', gap: 'var(--space-2)', marginBottom: signInResult ? '1.25rem' : 0 }}>
+      <div aria-live="polite" data-testid="admin-users-sign-in-live" className="lf-users__live">
         {signInResult?.kind === 'created' && (
           <TemporaryPasswordPanel
             username={signInResult.username}
@@ -189,61 +258,65 @@ export default function UsersPage() {
       </div>
 
       {creating && (
-        <div style={{ background: 'var(--surface-page)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', padding: '1.25rem', marginBottom: '1.25rem' }}>
-          <h3 style={{ margin: '0 0 1rem' }}>{um.createUser}</h3>
-          {error && <p data-testid="admin-users-save-error" role="alert" style={{ color: 'var(--color-error)', marginBottom: '.75rem', fontSize: 'var(--text-sm)' }}>{error}</p>}
-          {([
-            { key: 'username', label: um.username, type: 'text' },
-            { key: 'display_name', label: um.displayName, type: 'text' },
-            { key: 'email', label: um.email, type: 'email' },
-            { key: 'password', label: um.password, type: 'password' },
-          ] as const).map((f) => (
-            <div key={f.key} style={{ marginBottom: '.75rem' }}>
-              <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>{f.label}</label>
-              <input
-                type={f.type}
-                aria-label={f.label}
-                value={form[f.key]}
-                onChange={(e) => setForm((p) => ({ ...p, [f.key]: e.target.value }))}
-                style={{ width: '100%', padding: '.45rem .7rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-base)', boxSizing: 'border-box' }}
-              />
-            </div>
-          ))}
-
-          <div style={{ marginBottom: '.75rem' }}>
-            <p style={{ margin: '0 0 .35rem', fontSize: '.875rem', fontWeight: 500 }}>{um.roles}</p>
-            {(roles?.items ?? []).map((role) => (
-              <label key={role.id} style={{ display: 'flex', alignItems: 'center', gap: '.4rem', marginBottom: '.25rem' }}>
+        <section className="lf-card">
+          <div className="lf-card__head">
+            <h3 className="lf-card__title">{um.createUser}</h3>
+          </div>
+          <div className="lf-card__body lf-users__stack">
+            {error && (
+              <div data-testid="admin-users-save-error">
+                <Banner tone="danger">{error}</Banner>
+              </div>
+            )}
+            {([
+              { key: 'username', label: um.username, type: 'text' },
+              { key: 'display_name', label: um.displayName, type: 'text' },
+              { key: 'email', label: um.email, type: 'email' },
+              { key: 'password', label: um.password, type: 'password' },
+            ] as const).map((f) => (
+              <Field
+                key={f.key}
+                label={f.label}
+                width="l"
+                required={isRequiredField(f.key)}
+                error={isRequiredField(f.key) ? fieldErrors[f.key] : undefined}
+              >
                 <input
+                  type={f.type}
+                  value={form[f.key]}
+                  onChange={(e) => {
+                    setForm((p) => ({ ...p, [f.key]: e.target.value }))
+                    setFieldErrors((p) => ({ ...p, [f.key]: undefined }))
+                  }}
+                />
+              </Field>
+            ))}
+
+            <div role="group" aria-label={um.roles} className="lf-users__checks">
+              <span className="lf-label">{um.roles}</span>
+              {(roles?.items ?? []).map((role) => (
+                <Checkbox
+                  key={role.id}
                   name="role_ids"
-                  type="checkbox"
                   checked={createRoleIds.includes(role.id)}
                   onChange={() => toggleRole(role.id, createRoleIds, setCreateRoleIds)}
+                  label={roleLabel(role.name, uiLocale)}
                 />
-                <span>{roleLabel(role.name, uiLocale)}</span>
-              </label>
-            ))}
-          </div>
+              ))}
+            </div>
 
-          <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', marginBottom: '.75rem' }}>
-            <input
-              type="checkbox"
-              data-testid="admin-users-create-sign-in"
-              checked={withSignIn}
-              onChange={(e) => setWithSignIn(e.target.checked)}
-            />
-            <span>{sm.checkbox}</span>
-          </label>
+            <Checkbox data-testid="admin-users-create-sign-in" checked={withSignIn} onChange={setWithSignIn} label={sm.checkbox} />
 
-          <div style={{ display: 'flex', gap: '.5rem' }}>
-            <Button variant="primary" size="sm" loading={createUser.isPending} onClick={() => createUser.mutate()}>
-              {um.createUser}
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => { setCreating(false); setError(null); setWithSignIn(false) }}>
-              {um.cancel}
-            </Button>
+            <div className="lf-btn-row">
+              <Button variant="primary" loading={createUser.isPending} onClick={save}>
+                {um.createUser}
+              </Button>
+              <Button variant="secondary" onClick={() => { setCreating(false); setError(null); setFieldErrors({}); setWithSignIn(false) }}>
+                {um.cancel}
+              </Button>
+            </div>
           </div>
-        </div>
+        </section>
       )}
 
       <QueryStateBoundary
@@ -265,7 +338,6 @@ export default function UsersPage() {
         />
       </div>
       </QueryStateBoundary>
-
     </div>
   )
 }
