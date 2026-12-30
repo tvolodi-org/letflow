@@ -306,8 +306,6 @@ samp {
   .lf-doc > .lf-doc__list:not(.is-collapsed) { min-height: max(100%, min(40rem, calc(100vh - 2 * var(--space-4)))); }
   .lf-doc:has(> .lf-doc__blank) > .lf-doc__list:not(.is-collapsed) { height: auto; max-height: calc(100vh - 2 * var(--space-4)); }
 }
-/* T-1490: a disabled text input (inventory number of a posted card) reads as read-only, like the disabled select. */
-.lf-form input:disabled { opacity: .55; cursor: not-allowed; }
 /* T-1561: notification bell (badge, popover list). Reuses the lang-menu popover and item. */
 .lf-bell { position: relative; }
 .lf-bell__trigger { position: relative; }
@@ -883,3 +881,16 @@ samp {
 @media (max-width: 640px) { .lf-btn.lf-btn.lf-rowmenu__trigger { --h: 44px; min-width: 44px; } }
 .lf-lang__item.lf-rowmenu__item { min-height: 44px; }
 .lf-lang__item.lf-rowmenu__item--danger { color: var(--danger); }
+
+/* T-5396: a locked field is opened to be read. The value stays in the normal ink and only the box goes quiet
+   (sunken paper, light line, no shadow). No opacity: it made a value look like a placeholder. It overrides the
+   fade of components.css (this file loads after it). The `:has` half covers a control that is disabled on the
+   input alone. Buttons, checkboxes and switches keep their own disabled look. */
+.lf-control[aria-disabled="true"],
+.lf-control:has(> input:disabled:not([type="checkbox"], [type="radio"]), > select:disabled, > textarea:disabled) { opacity: 1; background: var(--paper-sunken); border-color: var(--line); box-shadow: none; cursor: not-allowed; }
+.lf-field--error .lf-control[aria-disabled="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.lf-control input:disabled, .lf-control select:disabled, .lf-control textarea:disabled { opacity: 1; color: var(--ink); -webkit-text-fill-color: var(--ink); cursor: not-allowed; }
+/* A locked field without a value shows no placeholder and no example text. */
+.lf-control input:disabled::placeholder, .lf-control textarea:disabled::placeholder,
+.lf-control--readonly input::placeholder, .lf-control--readonly textarea::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -webkit-text-fill-color: transparent; }
