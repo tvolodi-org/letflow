@@ -180,10 +180,10 @@ function OrgHarness(props: {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={props.access ?? ACCESS}>
-        <main className="lf-content">
+        <>
           {props.children}
           <AutoOpen nodeId={props.nodeId} active={props.state === 'default'} then={props.then} />
-        </main>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

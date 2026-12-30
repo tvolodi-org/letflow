@@ -3,8 +3,6 @@
  *  `notification-bell-99` the "99+" badge. The bell reads the signed-in session, so a stub is provided. */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
-import { NotificationBell } from '@/components/layout/NotificationBell'
-import { TopBar } from '@/components/ui/TopBar'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
@@ -45,10 +43,7 @@ function OpenOnMount({ active }: { active: boolean }) {
 function page(open: boolean): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
-      <div className="lf-main">
-        <TopBar end={<NotificationBell />} />
-        <OpenOnMount active={open} />
-      </div>
+      <OpenOnMount active={open} />
     </AuthContext.Provider>
   )
 }

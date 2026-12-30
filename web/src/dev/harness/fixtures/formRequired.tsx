@@ -111,12 +111,11 @@ export const formRequiredScreens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <LocationTreePage />
               <Driver steps={LOCATION_STEPS} />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -127,10 +126,10 @@ export const formRequiredScreens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <main className="lf-content">
+          <>
             <LegalEntitiesPage />
             <Driver steps={LEGAL_STEPS} />
-          </main>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
