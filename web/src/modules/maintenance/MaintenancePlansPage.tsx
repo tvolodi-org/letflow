@@ -32,6 +32,7 @@ import { maintenanceApi, type MaintenanceClass, type PlanStatus } from './mainte
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_PLAN_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
 import { errorMessageId, planStatusLook, planStatusMessageId } from './maintenanceModel'
+import { formatDate } from '@/i18n/format'
 
 export default function MaintenancePlansPage() {
   return (
@@ -130,7 +131,7 @@ function MaintenancePlansScreen() {
       key: 'resumed',
       label: t('maintenance.plans.resumedOn'),
       mono: true,
-      render: (r) => r.plan_resumed_on ?? t('maintenance.common.dash'),
+      render: (r) => formatDate(r.plan_resumed_on, undefined, intl.locale) || t('maintenance.common.dash'),
     },
     { key: 'works', label: t('maintenance.plans.works'), render: (r) => String(r.work_types.length) },
     {

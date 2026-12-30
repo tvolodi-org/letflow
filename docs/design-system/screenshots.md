@@ -33,8 +33,12 @@ Define the screen in the fixture file of its module (`web/src/dev/harness/fixtur
 state) and `render`. Register it in the file of the module (`web/src/dev/harness/screens/<module>.ts`), one file per
 module (`hr`, `stock`, `assets`, `maintenance`, `org`, `codes`, `catalog`, `locations`, `exam`, `procurement`,
 `platform`, `core`): that file takes one line, `...yourScreens`. The registry
-(`web/src/dev/harness/registry.tsx`) only joins the modules, so a new screen of a module touches the file of that
-module alone and no other screen task edits one file with it. Worked example: `verify-certificate`
+(`web/src/dev/harness/registry.tsx`) only joins the modules, so a new screen of a module touches the files of that
+module alone (the fixture file that draws it and the file of the module that registers it) and no other screen task
+edits one file with it. The test of the registry (`web/src/dev/harness/__tests__/registryScreens.test.ts`) derives
+the population of the screens from the fixtures, so a screen added later needs no change there. The harness lists
+the screens grouped by module, in the order of the index (`web/src/dev/harness/screens/index.ts`). Worked example:
+`verify-certificate`
 (`VerifyCertificatePage`, a public page that reads `GET /api/public/certificate/:handle`), defined in
 `web/src/dev/harness/fixtures/publicPages.tsx` and registered by `web/src/dev/harness/screens/core.ts`. Fixture
 data is plain invented data: no real names, ids or secrets.

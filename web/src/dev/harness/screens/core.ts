@@ -112,6 +112,7 @@ import { helpComponentScreens } from '../fixtures/helpComponents'
 import { formRequiredScreens } from '../fixtures/formRequired'
 import { printWordOnlyScreens } from '../fixtures/printWordOnly'
 import { refPickerScreens } from '../fixtures/refPicker'
+import { framedDateScreens, shownDatesScreens } from '../fixtures/shownDates'
 import type { HarnessScreen } from '../types'
 
 export const moduleScreens: HarnessScreen[] = [
@@ -221,4 +222,9 @@ export const moduleScreens: HarnessScreen[] = [
   ...printWordOnlyScreens,
   ...refPickerScreens,
   ...homePageScreens,
+  // the group of T-5425: the shown dates and the same screens of several modules inside the real frame (the
+  // capture of a wide screen). They are frames of the screens of other modules, so they belong to no module
+  // of their own and the core file holds them.
+  ...shownDatesScreens,
+  ...framedDateScreens(),
 ]

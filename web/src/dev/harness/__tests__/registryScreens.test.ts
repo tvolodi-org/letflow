@@ -2,28 +2,23 @@
 /**
  * T-5440: the screen registry of the harness is split into one file per module (`web/src/dev/harness/screens/`).
  * This proves what the split claims:
- *   - the registry holds every screen the fixtures define and nothing else: no screen was lost in the join;
- *   - it holds as many screens as the trunk held before the split (a screen added later updates the number);
- *   - the screens of the HR fixtures are registered by the HR file alone: a new HR screen is registered in the
- *     HR file and in no other;
- *   - the four names that two fixtures define still show the screen the trunk showed.
+ *   - the registry holds every screen the fixtures define: no screen was lost in the split;
+ *   - the join of the modules loses nothing: the registry holds every name the modules register;
+ *   - every screen is registered in the file of ONE module: a new screen of a module is registered in the file of
+ *     that module and in no other, so two screen tasks of two modules never edit one file;
+ *   - the screens of the HR fixtures are registered by the HR file alone;
+ *   - the four names that two fixtures define still show the screen the trunk showed;
+ *   - the harness lists the screens grouped by module, in the order of the index.
+ *
+ * The NUMBER of the screens is not pinned here. A number in this file would be an edit that every screen task of
+ * every module has to make - the hotspot this split removes. The population is derived from the fixtures instead,
+ * so a screen added later needs no change in this file. The comparison with the trunk (the list of the screens
+ * before and after the split is equal) is the one-time parity run of the task, in the task folder.
  */
 import { describe, expect, it } from 'vitest'
 import { HARNESS_SCREENS } from '../registry'
 import { MODULE_SCREENS } from '../screens'
 import type { HarnessScreen } from '../types'
-
-/** The screens the trunk held before the split (T-5440): the registry of origin/main holds 1367 names in 1371
- *  registrations - four names are registered twice there (the list-detail slice 5 and the fixtures of their own
- *  page), every other name once. The split holds the same 1367 names in the same 1371 registrations. A screen
- *  added later updates these two numbers. */
-const SCREENS_BEFORE_THE_SPLIT = 1367
-/** The registrations of the split: the four names that two fixtures define are registered twice, so there are
- *  four more registrations than screens. `verify-certificate` is one of them NOT: the trunk held that screen
- *  inline in its registry.tsx and the split holds the same screen in the public-pages fixture, once each. */
-const REGISTRATIONS_BEFORE_THE_SPLIT = 1371
-/** The four names that two fixtures define (the list-detail slice 5 and the fixtures of their own page). */
-const DOUBLE_SCREENS = ['module-rollouts', 'module-rollouts-halted', 'tasks-inbox', 'tasks-inbox-post']
 
 /** Every fixture file of the harness: the screens they export are the screens the registry must hold. */
 const FIXTURE_FILES = import.meta.glob<Record<string, unknown>>([
@@ -33,23 +28,35 @@ const FIXTURE_FILES = import.meta.glob<Record<string, unknown>>([
   '../*.ts',
 ])
 
-/** The screens every fixture file exports, by file. A fixture exports its screens as an array or as one
- *  screen; a fixture that exports the same screens twice (the hr fixture does) is counted once per file:
- *  the registry holds one screen per name. */
+/** A screen of the harness: the entry of the registry. */
+const isScreen = (item: unknown): item is HarnessScreen =>
+  !!item && typeof item === 'object' && 'name' in item && 'render' in item
+
+/** The screens one export of a fixture carries: an array of them, one of them, or the screens a builder
+ *  returns. A builder that takes arguments is skipped: the file of the module calls it with them. */
+function screensOf(value: unknown): HarnessScreen[] {
+  if (Array.isArray(value)) return value.filter(isScreen)
+  if (isScreen(value)) return [value]
+  if (typeof value === 'function' && value.length === 0 && value.name.endsWith('Screens')) {
+    try {
+      const built = (value as () => unknown)()
+      if (Array.isArray(built)) return built.filter(isScreen)
+      if (isScreen(built)) return [built]
+    } catch {
+      // a builder that needs a React dispatcher is no screen builder
+    }
+  }
+  return []
+}
+
+/** The screens every fixture file exports, by file. A fixture that exports the same screens twice (the hr
+ *  fixture does) is counted once per file: the registry holds one screen per name. */
 async function screensByFixture(): Promise<Map<string, HarnessScreen[]>> {
   const byFile = new Map<string, HarnessScreen[]>()
-  const isScreen = (item: unknown): item is HarnessScreen =>
-    !!item && typeof item === 'object' && 'name' in item && 'render' in item
   for (const [path, load] of Object.entries(FIXTURE_FILES)) {
     const fixture = await load()
     const screens: HarnessScreen[] = []
-    for (const value of Object.values(fixture)) {
-      if (Array.isArray(value)) {
-        for (const item of value) if (isScreen(item)) screens.push(item)
-      } else if (isScreen(value)) {
-        screens.push(value)
-      }
-    }
+    for (const value of Object.values(fixture)) screens.push(...screensOf(value))
     byFile.set(path, screens)
   }
   return byFile
@@ -65,28 +72,22 @@ describe('the screen registry of the harness', () => {
     expect(missing).toEqual([])
   })
 
-  it('holds as many screens as the trunk held before the split', () => {
-    expect(Object.keys(HARNESS_SCREENS)).toHaveLength(SCREENS_BEFORE_THE_SPLIT)
-  })
-
-  it('registers the screens of the modules and every screen once but the four the trunk defined twice', () => {
+  it('joins the modules without losing a screen', () => {
     const registrations = Object.values(MODULE_SCREENS).flat()
-    expect(registrations).toHaveLength(REGISTRATIONS_BEFORE_THE_SPLIT)
-    const counts = new Map<string, number>()
-    for (const screen of registrations) counts.set(screen.name, (counts.get(screen.name) ?? 0) + 1)
-    expect([...counts].filter(([, n]) => n > 1).map(([name]) => name).sort()).toEqual([...DOUBLE_SCREENS].sort())
     expect(new Set(registrations.map(s => s.name))).toEqual(new Set(Object.keys(HARNESS_SCREENS)))
   })
 
-  it('shows the screen the trunk showed for the names that two fixtures define', () => {
-    expect(HARNESS_SCREENS['tasks-inbox'].initialPath).toBe('/tasks')
-    expect(HARNESS_SCREENS['tasks-inbox-post'].initialPath).toBe('/tasks')
-    expect(HARNESS_SCREENS['module-rollouts'].initialPath).toBe('/admin/module-rollouts')
-    expect(HARNESS_SCREENS['module-rollouts-halted'].initialPath).toBe('/admin/module-rollouts?rollout=r-halt')
-    // the trunk held `verify-certificate` inline in its registry.tsx; the split holds the same screen in the
-    // public-pages fixture, once
-    expect(HARNESS_SCREENS['verify-certificate'].initialPath).toBe('/verify/demo-handle')
-    expect(HARNESS_SCREENS['verify-certificate'].routePattern).toBe('/verify/:handle')
+  it('registers every screen in the file of one module alone', () => {
+    const modulesOf = new Map<string, Set<string>>()
+    for (const [module, screens] of Object.entries(MODULE_SCREENS)) {
+      for (const screen of screens) {
+        const modules = modulesOf.get(screen.name) ?? new Set<string>()
+        modules.add(module)
+        modulesOf.set(screen.name, modules)
+      }
+    }
+    const shared = [...modulesOf].filter(([, modules]) => modules.size > 1).map(([name]) => name).sort()
+    expect(shared).toEqual([])
   })
 
   it('keeps the screens of the HR fixtures in the HR file', async () => {
@@ -108,5 +109,27 @@ describe('the screen registry of the harness', () => {
     for (const screen of MODULE_SCREENS.hr) {
       expect(otherNames.has(screen.name)).toBe(false)
     }
+  })
+
+  it('shows the screen the trunk showed for the names that two fixtures define', () => {
+    expect(HARNESS_SCREENS['tasks-inbox'].initialPath).toBe('/tasks')
+    expect(HARNESS_SCREENS['tasks-inbox-post'].initialPath).toBe('/tasks')
+    expect(HARNESS_SCREENS['module-rollouts'].initialPath).toBe('/admin/module-rollouts')
+    expect(HARNESS_SCREENS['module-rollouts-halted'].initialPath).toBe('/admin/module-rollouts?rollout=r-halt')
+    // the two registrations of 'module-rollouts-halted' carry the same path, so the path tells them apart no:
+    // the one the trunk showed is the screen inside the real frame, and only that one answers the shell's routes
+    expect(HARNESS_SCREENS['module-rollouts-halted'].routes.some(r => r.match('/health', 'GET'))).toBe(true)
+    // the trunk held `verify-certificate` inline in its registry.tsx; the split holds the same screen in the
+    // public-pages fixture, once
+    expect(HARNESS_SCREENS['verify-certificate'].initialPath).toBe('/verify/demo-handle')
+    expect(HARNESS_SCREENS['verify-certificate'].routePattern).toBe('/verify/:handle')
+  })
+
+  it('lists the screens grouped by module, in the order of the index', () => {
+    const expected: string[] = []
+    for (const screens of Object.values(MODULE_SCREENS)) {
+      for (const screen of screens) if (!expected.includes(screen.name)) expected.push(screen.name)
+    }
+    expect(Object.keys(HARNESS_SCREENS)).toEqual(expected)
   })
 })
