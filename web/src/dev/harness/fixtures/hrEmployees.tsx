@@ -2,13 +2,10 @@
  *  empty list, the create form, the card and the change log of the card. Invented employees only (D-261):
  *  no name of a real person is in this file. Own file (one registry line). */
 import { signerChoicesRoute } from './hrSignerChoices'
-import { lazy, Suspense, useEffect, useRef, type ReactElement } from 'react'
+import { useEffect, useRef, type ReactElement } from 'react'
 import { useIntl } from 'react-intl'
-import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
-import { BrandingProvider } from '@/theming/BrandingProvider'
-import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
 import { ToastContainer } from '@/components/ui/Toast'
 import { dismissToast, getToastSnapshot, useToast } from '@/hooks/useToast'
 import { HrDismissalTab } from '@/modules/hr/HrDismissal'
@@ -20,8 +17,6 @@ import type { UserSession } from '@/types/api'
 import { holdHarnessReady } from '../fixtureFetch'
 import { OpenPicker } from './openPicker'
 import type { FixtureRoute, HarnessScreen } from '../types'
-
-const AppShell = lazy(() => import('@/components/layout/AppShell').then(m => ({ default: m.AppShell })))
 
 /** An invented card of the company. */
 const CARD = {
@@ -532,28 +527,6 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     name: 'hr-employees',
     routes: [employeesRoute(CARDS), cardRoute, secondCardRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage />),
-  },
-  {
-    // T-5427: the list inside the real frame with the side menu (a list screen is shot at 2133 px there).
-    name: 'hr-employees-shell',
-    routes: [employeesRoute(CARDS), cardRoute, secondCardRoute, orgUnitRoute],
-    render: () => (
-      <AuthContext.Provider value={AUTH}>
-        <BrandingProvider>
-          <AccessStateProvider state={ACCESS}>
-            <LayoutPrefsProvider>
-              <Suspense fallback={null}>
-                <Routes>
-                  <Route element={<AppShell fluid />}>
-                    <Route path="*" element={<HrEmployeesPage />} />
-                  </Route>
-                </Routes>
-              </Suspense>
-            </LayoutPrefsProvider>
-          </AccessStateProvider>
-        </BrandingProvider>
-      </AuthContext.Provider>
-    ),
   },
   { name: 'hr-employees-empty', routes: [employeesRoute([]), orgUnitRoute], render: () => page(<HrEmployeesPage />) },
   {
