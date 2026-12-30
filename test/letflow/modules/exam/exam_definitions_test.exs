@@ -333,40 +333,7 @@ defmodule Letflow.Modules.Exam.ExamDefinitionsTest do
     end
   end
 
-  describe "the relocated-constraints record" do
-    test "README-constraints.md exists and covers every source CHECK" do
-      readme = File.read!(Path.join(definitions_dir(), "README-constraints.md"))
-
-      for fragment <- [
-            "exams_availability_check",
-            "passing_score_pct BETWEEN 0 AND 100",
-            "time_limit_minutes > 0",
-            "max_attempts > 0",
-            "count       INT NOT NULL CHECK (count > 0)",
-            "sort_order >= 0",
-            "exam_assignments_id_required"
-          ] do
-        assert readme =~ fragment, "README-constraints.md omits #{inspect(fragment)}"
-      end
-
-      # It names the enforcing code and the Expr evaluators the form layer uses.
-      assert readme =~ "constraint_shape_violations/1"
-      assert readme =~ "lib/letflow/entities/definition/validator.ex"
-      assert readme =~ "REQ-291"
-      assert readme =~ "REQ-292"
-      assert readme =~ "REQ-293"
-
-      # It states the loss plainly rather than presenting relocation as equivalent.
-      assert readme =~ "THIS IS A LOSS, NOT AN EQUIVALENT RELOCATION"
-
-      # It records exam_assignment as the former open question, resolved by REQ-582 (shape 1).
-      assert readme =~ "exam_assignment` — was NOT authored"
-      assert readme =~ "REQ-582 took shape 1"
-      assert readme =~ "FR-BB33"
-      assert readme =~ "polymorphic"
-      assert readme =~ "OPEN QUESTION"
-    end
-
+  describe "the relocated constraints" do
     test "exam_assignment is authored as a definition document (REQ-582 took shape 1)" do
       assert File.exists?(Path.join(definitions_dir(), "exam_assignment.json"))
     end

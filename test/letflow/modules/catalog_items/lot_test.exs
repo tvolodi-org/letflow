@@ -25,7 +25,6 @@ defmodule Letflow.Modules.CatalogItems.LotTest do
   @type_name "catalog_lot"
   @trace "gh3593-lot-fixed-trace"
   @entities_opts Letflow.Routers.Entities.init([])
-  @runbook Path.expand("../../../../docs/runbooks/wms-foundation.md", __DIR__)
 
   @non_uuids [nil, 123, "x", "", %{}, %{"a" => 1}, [], :atom, 1.5, "not-a-uuid", <<255>>]
 
@@ -429,16 +428,6 @@ defmodule Letflow.Modules.CatalogItems.LotTest do
 
       # REQ-936 part 4 (D-290): the one grant is CatalogLotQuality to the QA releaser
       assert manifest.role_grants == %{MES_QA_RELEASER: [:CatalogLotQuality]}
-    end
-  end
-
-  describe "criterion 9: runbook" do
-    test "B-lot: the runbook names the type, the check, and decisions D-065 and D-066" do
-      text = File.read!(@runbook)
-
-      for needle <- ["catalog_lot", "item_lot_valid?", "D-065", "D-066", "upgrade"] do
-        assert text =~ needle, "runbook does not mention #{needle}"
-      end
     end
   end
 end

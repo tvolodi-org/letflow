@@ -23,7 +23,9 @@ defmodule Letflow.Modules.Hr.PrintTest do
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.OrderPrint
 
-  @forms ["hr_order_hire", "hr_app_hire", "hr_tax_ded", "hr_contract", "hr_pers_sheet"]
+  @forms ["hr_order_hire", "hr_app_hire", "hr_tax_ded", "hr_pers_sheet"]
+  # The labour contract is a shipped Word file, not a layout (T-5358): Word only.
+  @contract "hr_contract"
 
   defp docx_text(bin) do
     {:ok, files} = :zip.unzip(bin, [:memory])
@@ -41,7 +43,7 @@ defmodule Letflow.Modules.Hr.PrintTest do
   test "P-2: the three forms are the KZ defaults, so a tenant may copy them" do
     kz = CountryPack.print_forms("KZ")
 
-    for form <- @forms, do: assert(form in kz)
+    for form <- [@contract | @forms], do: assert(form in kz)
   end
 
   test "P-3: the hiring order prints the form of its kind, and the empty order prints it blank" do
@@ -56,6 +58,10 @@ defmodule Letflow.Modules.Hr.PrintTest do
       assert {:ok, docx} = FormPrint.build(form, %{}, "ru", :docx)
       assert byte_size(docx) > 0
     end
+
+    assert FormPrint.build(@contract, %{}, "ru", :pdf) == {:error, :pdf_own_template}
+    assert {:ok, docx} = FormPrint.build(@contract, %{}, "ru", :docx)
+    assert byte_size(docx) > 0
   end
 
   test "P-5: the empty print carries no employee data and no number" do
@@ -74,7 +80,7 @@ defmodule Letflow.Modules.Hr.PrintTest do
       "number" => "№ 01-Л/С"
     }
 
-    for form <- @forms do
+    for form <- [@contract | @forms] do
       {:ok, filled} = FormPrint.build(form, data, "ru", :docx)
       assert docx_text(filled) =~ "Иванов"
 
@@ -143,15 +149,16 @@ defmodule Letflow.Modules.Hr.PrintTest do
 
   # T-4438 (H3 B7): the labour contract and the personal sheet.
   test "P-10: the empty print of the two forms of the card carries no data" do
-    assert CardPrint.empty_data("hr_contract") == {:ok, "hr_contract", %{}}
+    assert {:ok, "hr_contract", blank} = CardPrint.empty_data("hr_contract")
     assert CardPrint.empty_data("hr_pers_sheet") == {:ok, "hr_pers_sheet", %{}}
 
     # the empty print of both forms builds a pdf and a docx, and the empty contract carries
     # neither a number nor an employee (design 5.1)
-    for form <- ["hr_contract", "hr_pers_sheet"] do
-      assert {:ok, pdf} = FormPrint.build(form, %{}, "ru", :pdf)
-      assert byte_size(pdf) > 0
-      assert {:ok, docx} = FormPrint.build(form, %{}, "ru", :docx)
+    assert {:ok, pdf} = FormPrint.build("hr_pers_sheet", %{}, "ru", :pdf)
+    assert byte_size(pdf) > 0
+
+    for {form, data} <- [{"hr_contract", blank}, {"hr_pers_sheet", %{}}] do
+      assert {:ok, docx} = FormPrint.build(form, data, "ru", :docx)
       assert byte_size(docx) > 0
 
       text = docx_text(docx)
@@ -162,41 +169,27 @@ defmodule Letflow.Modules.Hr.PrintTest do
   end
 
   test "P-11: the contract carries its sections and the signatures of both sides" do
-    {:ok, layout} = FormPrint.layout("hr_contract")
+    {:ok, docx} =
+      FormPrint.build(
+        "hr_contract",
+        %{"employee" => "Invented Person", "employer" => "Invented Signer"},
+        "ru",
+        :docx
+      )
 
-    # the title of the form and the sections of the contract (the design, section 6)
-    assert Enum.any?(layout["blocks"], &(&1["type"] == "title"))
-    assert Enum.any?(layout["blocks"], &(&1["type"] == "text"))
+    text = docx |> docx_text() |> String.replace(~r/<[^>]*>/, "")
 
-    # the eleven sections of the owner's reference contract, in the order of the file
-    # (REQ-960 slice 1), each with its clauses
-    titles =
-      layout["blocks"]
-      |> Enum.filter(&(&1["type"] == "title"))
-      |> Enum.map(& &1["label"])
-
-    assert "hr_contract.title" in titles
-
-    assert Enum.filter(titles, &String.starts_with?(&1, "hr_contract.section_")) ==
-             Enum.map(1..11, &"hr_contract.section_#{&1}_title")
-
-    # the sections of the contract are named by the layout, not by the data
-    clauses =
-      layout["blocks"]
-      |> Enum.filter(&(&1["type"] == "text"))
-      |> Enum.map(& &1["label"])
-
-    assert "hr_contract.clause_1_1" in clauses
-    assert "hr_contract.clause_10_6" in clauses
-
-    # the standalone probation section of the print is gone: the probation is the clause 1.5
-    # of the file
-    refute "hr_contract.section6_probation" in clauses
-
-    # both sides sign: the employee and the employer (the director of the company)
-    signatures = Enum.filter(layout["blocks"], &(&1["type"] == "signature_table"))
-    assert length(signatures) == 2
-    assert Enum.map(signatures, & &1["key"]) == ["employee", "employer"]
+    for section <- [
+          "ПРЕДМЕТ ДОГОВОРА",
+          "РАБОЧЕЕ ВРЕМЯ",
+          "ОПЛАТА ТРУДА",
+          "СРОК ДЕЙСТВИЯ ДОГОВОРА",
+          "ОТВЕТСТВЕННОСТЬ СТОРОН",
+          "ЗАКЛЮЧИТЕЛЬНЫЕ ПОЛОЖЕНИЯ",
+          "Invented Person",
+          "Invented Signer"
+        ],
+        do: assert(text =~ section, section)
   end
 
   test "P-12: the personal sheet carries the fields of the card" do
