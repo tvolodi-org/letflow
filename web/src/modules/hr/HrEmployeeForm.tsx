@@ -23,6 +23,7 @@ import { Field } from '@/components/ui/Field'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { Select } from '@/components/ui/Select'
 import type { HrOrgOption } from '@/hooks/useHrOrgOptions'
+import { HrOrgPicker } from './HrOrgPicker'
 
 /** The values of the form: the card fields, a text or a flag. */
 export type HrEmployeeValues = Record<string, string | boolean>
@@ -110,6 +111,8 @@ export interface HrEmployeeFormProps {
   unitsUnavailable?: boolean
   /** The positions cannot be read: the form then says so instead of offering an empty picker. */
   positionsUnavailable?: boolean
+  /** The reads of the units and of the positions have not answered yet. */
+  orgLoading?: boolean
   /** The create form names the unit and the position; the change form does not (the server refuses them). */
   withOrg?: boolean
   /** The refusal of the server under a field: the key of the field and the sentence under it. */
@@ -129,7 +132,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export default function HrEmployeeForm(props: HrEmployeeFormProps) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const { values, onChange, units = [], positions = [], unitsUnavailable, positionsUnavailable, withOrg, errors, disabled } =
+  const { values, onChange, units = [], positions = [], unitsUnavailable, positionsUnavailable, orgLoading, withOrg, errors, disabled } =
     props
 
   const genderOptions = [
@@ -275,15 +278,16 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
               {t('hr.card.unitsUnavailable')}
             </p>
           ) : (
-            <Select
+            <HrOrgPicker
+              kind="unit"
               name="hr-org-unit"
-              label={`${t('hr.card.field.org_unit_id')} *`}
+              label={t('hr.card.field.org_unit_id')}
+              required
               error={errorOf('org_unit_id')}
               value={String(hrValue(values, 'org_unit_id'))}
-              options={activeUnits.map(u => ({ value: u.id, label: u.label }))}
-              placeholder={t('hr.card.chooseUnit')}
+              options={activeUnits}
+              ready={!orgLoading}
               onChange={v => onChange('org_unit_id', v)}
-              width="m"
               disabled={disabled}
             />
           )}
@@ -292,15 +296,15 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
               {t('hr.card.positionsUnavailable')}
             </p>
           ) : (
-            <Select
+            <HrOrgPicker
+              kind="position"
               name="hr-org-position"
               label={t('hr.card.field.position_id')}
               error={errorOf('position_id')}
               value={String(hrValue(values, 'position_id'))}
-              options={positionOptions.map(p => ({ value: p.id, label: p.label }))}
-              placeholder={t('hr.card.choosePosition')}
+              options={positionOptions}
+              ready={!orgLoading}
               onChange={v => onChange('position_id', v)}
-              width="m"
               disabled={disabled}
             />
           )}

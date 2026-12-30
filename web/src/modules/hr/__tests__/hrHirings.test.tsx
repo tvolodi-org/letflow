@@ -22,6 +22,7 @@ vi.mock('@/auth/AuthContext', () => ({
 import { hrQueryKeys } from '../hrQueryKeys'
 import { HR_CARD_FIELDS } from '../HrEmployeeForm'
 import { hrMessages } from '../hrMessages'
+import { choose } from './hrPickerDriver'
 
 const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
@@ -555,6 +556,29 @@ describe('B8 the hirings are one screen', () => {
   })
 })
 
+describe('REQ-971 the position of the application belongs to its unit', () => {
+  it('is locked until a unit is chosen, and a new unit drops it', async () => {
+    fakeServer()
+    const second = { record_id: 'u-2', field_values: { code: 'ACC', name: 'Accounting', parent: 'u-1', active: true } }
+    const base = clientMock.post.getMockImplementation() as (path: string, body?: unknown) => Promise<unknown>
+    clientMock.post.mockImplementation(async (path: string, body?: unknown) =>
+      path === ENTITIES && (body as { entity_type: string }).entity_type === 'org_unit'
+        ? { items: [UNIT, second], next_cursor: null }
+        : base(path, body),
+    )
+    renderPage('/admin/hr/hirings/h-1')
+    const position = await screen.findByTestId('hr-hiring-position-input')
+    expect(position).toBeDisabled()
+    expect(screen.getByText('Choose a department first.')).toBeInTheDocument()
+    await choose('hr-hiring-unit', 'u-1')
+    await choose('hr-hiring-position', 'p-1')
+    expect(position).toHaveValue('HR specialist – HR-SPEC')
+    await choose('hr-hiring-unit', 'u-2')
+    expect(screen.getByTestId('hr-hiring-unit-input')).toHaveValue('ACC – Accounting')
+    expect(position).toHaveValue('')
+  })
+})
+
 describe('B9 the labour contract of the hiring (step 2)', () => {
   it('saves the contract of the hiring and completes the step with it', async () => {
     fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
@@ -563,8 +587,8 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-01-01' } })
-    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
-    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    await choose('hr-hiring-contract-unit', 'u-1')
+    await choose('hr-hiring-contract-position', 'p-1')
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '3' } })
     fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
@@ -591,8 +615,8 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'fixed_term' } })
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
-    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
-    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    await choose('hr-hiring-contract-unit', 'u-1')
+    await choose('hr-hiring-contract-position', 'p-1')
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
     expect(await screen.findByText('A fixed-term contract needs an end date.')).toBeInTheDocument()
@@ -610,8 +634,8 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     // The date of the contract is written, the start date is not: the error under the start date must
     // name the start date (the rule 10 of the design system: every error names its field).
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
-    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
-    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    await choose('hr-hiring-contract-unit', 'u-1')
+    await choose('hr-hiring-contract-position', 'p-1')
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
 
@@ -633,8 +657,8 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'open_ended' } })
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
-    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
-    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    await choose('hr-hiring-contract-unit', 'u-1')
+    await choose('hr-hiring-contract-position', 'p-1')
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '3' } })
     fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-03-01' } })
@@ -653,8 +677,8 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'open_ended' } })
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
-    fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'u-1' } })
-    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    await choose('hr-hiring-contract-unit', 'u-1')
+    await choose('hr-hiring-contract-position', 'p-1')
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '6' } })
     expect(
@@ -697,19 +721,17 @@ describe('B9 the contract form names what stops the save', () => {
     if (skip !== 'kind') fireEvent.change(kind, { target: { value: 'open_ended' } })
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-20' } })
-    const unit = document.querySelector('select[name="hr-hiring-contract-unit"]') as HTMLSelectElement
-    const position = document.querySelector('select[name="hr-hiring-contract-position"]') as HTMLSelectElement
     if (skip !== 'unit') {
-      await waitFor(() => expect(unit.querySelector('option[value="u-1"]')).not.toBeNull())
-      fireEvent.change(unit, { target: { value: 'u-1' } })
-      if (skip !== 'position') fireEvent.change(position, { target: { value: 'p-1' } })
+      await choose('hr-hiring-contract-unit', 'u-1')
+      if (skip !== 'position') await choose('hr-hiring-contract-position', 'p-1')
     }
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-reason'), { target: { value: 'Not agreed' } })
     fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
   }
 
-  const select = (name: string) => document.querySelector(`select[name="hr-hiring-contract-${name}"]`)
+  const select = (name: string) =>
+    document.querySelector(name === 'kind' ? 'select[name="hr-hiring-contract-kind"]' : `input[name="hr-hiring-contract-${name}"]`)
 
   it.each(['kind', 'unit', 'position'] as const)('shows the error of a missing %s and sends nothing', async (field) => {
     await fill(field)
@@ -727,10 +749,8 @@ describe('B9 the contract form names what stops the save', () => {
     fireEvent.change(kind, { target: { value: 'open_ended' } })
     fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-20' } })
-    const unit = select('unit') as HTMLSelectElement
-    await waitFor(() => expect(unit.querySelector('option[value="u-1"]')).not.toBeNull())
-    fireEvent.change(unit, { target: { value: 'u-1' } })
-    fireEvent.change(select('position') as HTMLSelectElement, { target: { value: 'p-1' } })
+    await choose('hr-hiring-contract-unit', 'u-1')
+    await choose('hr-hiring-contract-position', 'p-1')
     fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
     fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-reason'), { target: { value: 'Not agreed' } })
     fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))

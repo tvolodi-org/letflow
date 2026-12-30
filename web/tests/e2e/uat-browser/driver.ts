@@ -60,8 +60,10 @@ class StepFailure extends Error {
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-/** A label as the user sees it: a required field carries a trailing " *" the robot ignores (TaskDetail.tsx). */
-const labelRe = (label: string) => new RegExp(`^\\s*${esc(label)}\\s*\\*?\\s*$`, 'i')
+/** A label as the user sees it: a required field carries a trailing " *" the robot ignores (TaskDetail.tsx).
+ *  The shared Field adds, after its star, the word of the required state for the speech reader (REQ-961). */
+export const labelRe = (label: string) =>
+  new RegExp(`^\\s*${esc(label)}\\s*(\\*(\\s*(required|обязательно|міндетті))?)?\\s*$`, 'i')
 /**
  * A label as the user sees it on a button that carries a COUNT BADGE: the visible text of the task filter
  * "All Tasks" is "All Tasks 50" (the count is a badge in the button, TaskInboxPage.tsx). The user calls the
