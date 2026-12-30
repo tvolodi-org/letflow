@@ -2,37 +2,45 @@
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 
 export interface DashboardMessages {
-  welcome: string
   tenantUnknown: string
+  myTasks: string
+  noTasks: string
+  allTasks: string
   recentDefinitions: string
   activeInstances: string
-  pendingTasks: string
+  openInstances: string
   noDefinitions: string
 }
 
 export const dashboardMessages: Record<UiLocale, DashboardMessages> = {
   en: {
-    welcome: 'Here is a summary of your current activity.',
     tenantUnknown: 'Tenant name could not be loaded. Contact your administrator.',
+    myTasks: 'My tasks',
+    noTasks: 'No tasks for you now.',
+    allTasks: 'All my tasks',
     recentDefinitions: 'Recent Definitions',
     activeInstances: 'Active Instances',
-    pendingTasks: 'Pending Tasks',
+    openInstances: 'Open the list',
     noDefinitions: 'No definitions yet.',
   },
   ru: {
-    welcome: 'Сводка вашей текущей активности.',
     tenantUnknown: 'Не удалось загрузить название организации. Обратитесь к администратору.',
+    myTasks: 'Мои задачи',
+    noTasks: 'Сейчас для вас нет задач.',
+    allTasks: 'Все мои задачи',
     recentDefinitions: 'Последние определения',
     activeInstances: 'Активные экземпляры',
-    pendingTasks: 'Задачи в ожидании',
+    openInstances: 'Открыть список',
     noDefinitions: 'Определений пока нет.',
   },
   kk: {
-    welcome: 'Ағымдағы белсенділігіңіздің қысқаша мазмұны.',
     tenantUnknown: 'Ұйым атауын жүктеу мүмкін болмады. Әкімшіге хабарласыңыз.',
+    myTasks: 'Менің тапсырмаларым',
+    noTasks: 'Қазір сізге тапсырма жоқ.',
+    allTasks: 'Менің барлық тапсырмаларым',
     recentDefinitions: 'Соңғы анықтамалар',
     activeInstances: 'Белсенді даналар',
-    pendingTasks: 'Күтіп тұрған тапсырмалар',
+    openInstances: 'Тізімді ашу',
     noDefinitions: 'Анықтамалар әзірге жоқ.',
   },
 }
