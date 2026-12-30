@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "description": "T-5463: the walk that prints, once each through the app, the EMPTY labour contract (hr_contract, BP-HR-35, a Word template) and the stock form Z-2 of an issued issue document, before the PDF converter is turned on. It makes NO realm user: it registers one throw-away TEST-type company, and the first administrator of that company is the only person who signs in. The administrator installs HR (Stock is there already), gives the role TENANT_ADMIN the permission HrAccess, prints the contract from the list of the employee cards, makes the organisation, the place and the item, posts a receipt and an issue, and prints Z-2 (Word and PDF) from the issue. The company is deactivated and purged at the end. All data are invented. WHAT THE RUN DOES NOT PROVE: the content of the files (the runner reads a status, not a file) and the download the button starts (the API step asks the same route for the same file; the screen step checks only that no error is shown). The file is not on the nightly list.",
+  "description": "T-5463: the walk that prints, once each through the app, the EMPTY labour contract (hr_contract, BP-HR-35, a Word template) and the stock form Z-2 of an issued issue document. T-5507 (31 Dec 2026): the Word-to-PDF converter is ON in QA (T-5473), so the labour contract has a PDF as well: the walk saves it with the PDF button of the dialog and reads the same file from the route. A Word template has NO PDF only while the converter is off: with it off the route refuses the format with 422 pdf_own_template and the dialog offers the Word file alone. It makes NO realm user: it registers one throw-away TEST-type company, and the first administrator of that company is the only person who signs in. The administrator installs HR (Stock is there already), gives the role TENANT_ADMIN the permission HrAccess, prints the contract from the list of the employee cards (as a Word file and as a PDF), makes the organisation, the place and the item, posts a receipt and an issue, and prints Z-2 (Word and PDF) from the issue. The company is deactivated and purged at the end. All data are invented. WHAT THE RUN DOES NOT PROVE: the content of the files (the runner reads a status, not a file) and the download the button starts (the API step asks the same route for the same file; the screen step checks only that no error is shown). The format of the walk has no way to keep a downloaded file: the driver lets the browser take the download into its own temporary place, which is gone when the run ends, so the PDF of the run is the operator's to take while the run is alive. The file is not on the nightly list.",
   "inputs": [
     "slug",
     "hostname_suffix",
@@ -245,7 +245,7 @@
     {
       "id": "H1",
       "actor": "tenant_admin",
-      "says": "Prints the EMPTY labour contract from the list of the employee cards: the name is chosen in the menu and the Word file is saved in the dialog (the form is a Word template with no PDF). The list is opened by its address, which loads the application again with the new grant.",
+      "says": "Prints the EMPTY labour contract from the list of the employee cards: the name is chosen in the menu and the Word file is saved in the dialog. The form is a shipped Word file, so it has a PDF as well only while the Word-to-PDF converter is on (it is on in QA since 31 Dec 2026, T-5473); the PDF save is a step of its own. The list is opened by its address, which loads the application again with the new grant.",
       "ui": [
         {
           "open": "/admin/hr/employees"
@@ -296,6 +296,63 @@
       "ui": [
         {
           "expect_not_text": "The form could not be prepared."
+        },
+        {
+          "click": {
+            "id": "hr-employees-print-empty-dialog-close"
+          }
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "H4",
+      "actor": "tenant_admin",
+      "says": "The server answers the empty labour contract with a PDF: the Word-to-PDF converter is on, so the format the route refused while it was off is answered with the file. This step comes before the screen step, so an environment without the converter stops the walk here (a fault of the environment, not a red of the product).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/print-empty?form=hr_contract&format=pdf&lang=ru"
+      },
+      "expect": {
+        "status": 200
+      },
+      "limit": {
+        "status": 422,
+        "code": "pdf_own_template",
+        "because": "this deployment has the setting LETFLOW_PDF_CONVERTER_ENABLED off, so a Word template has no PDF (QA has it on since 31 Dec 2026, T-5473)"
+      }
+    },
+    {
+      "id": "H5",
+      "actor": "tenant_admin",
+      "says": "Opens the same empty labour contract again and saves it as a PDF with the button of the dialog: the dialog of a Word template offers the PDF as well while the converter is on. The buttons are named by their test id, because their texts are the same in the three languages of the interface.",
+      "ui": [
+        {
+          "click": {
+            "id": "hr-employees-print-empty"
+          }
+        },
+        {
+          "expect_visible": "Labour contract"
+        },
+        {
+          "click": {
+            "id": "hr-employees-print-empty-hr_contract"
+          }
+        },
+        {
+          "click": {
+            "id": "hr-employees-print-empty-save-pdf"
+          }
+        },
+        {
+          "expect_not_text": "The form could not be prepared."
+        },
+        {
+          "expect_not_text": "This form is printed from a Word template, so it prints as Word (.docx) only."
+        },
+        {
+          "screenshot": "print-empty-contract-pdf"
         },
         {
           "click": {
