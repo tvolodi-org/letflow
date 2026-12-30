@@ -4,7 +4,8 @@
  * DefinitionListPage.tsx, gated to platform-admin + ACTIVE-status rows only.
  *
  * See lib/letflow/design/req371-rollback-withdrawal-screen.md §6 and
- * DefinitionListPage.tsx:211 — the exact gating condition under test is
+ * web/src/pages/definitions/DefinitionListPage.tsx::rowActions — the exact gating
+ * condition under test is
  * `def.status === 'ACTIVE' && isPlatformAdmin`, read directly from the
  * component (not assumed). Mocks `@/hooks/useDefinitions` directly, matching
  * `DefinitionRollbackPage.test.tsx` / `DefinitionEditorPage.promote.test.tsx`'s
@@ -82,6 +83,9 @@ const ACTIVE_DEF = {
 
 const DRAFT_DEF = { ...ACTIVE_DEF, id: 'def-draft-1', status: 'DRAFT' as const }
 
+/** T-5434: copy, archive and roll back stand in the row menu. */
+const openMenu = (id: string) => fireEvent.click(screen.getByTestId(`def-actions-${id}`))
+
 function mockAuth() {
   vi.mocked(useAuth).mockReturnValue({
     session: {
@@ -138,6 +142,7 @@ describe('T-2013 copy a process as a draft', () => {
     const mutateAsync = vi.fn().mockResolvedValue({ id: 'def-copy-1' })
     vi.mocked(useCreateDefinition).mockReturnValue({ mutateAsync, isPending: false } as unknown as ReturnType<typeof useCreateDefinition>)
     renderWithAccess(<DefinitionListPage />, 'platformAdmin')
+    openMenu(ACTIVE_DEF.id)
     fireEvent.click(screen.getByTestId(`btn-copy-${ACTIVE_DEF.id}`))
     await vi.waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/definitions/def-copy-1'))
     expect(mutateAsync).toHaveBeenCalledWith(
@@ -151,6 +156,7 @@ describe('T-2013 copy a process as a draft', () => {
     const mutateAsync = vi.fn().mockRejectedValue({ status: 409 })
     vi.mocked(useCreateDefinition).mockReturnValue({ mutateAsync, isPending: false } as unknown as ReturnType<typeof useCreateDefinition>)
     renderWithAccess(<DefinitionListPage />, 'platformAdmin')
+    openMenu(ACTIVE_DEF.id)
     fireEvent.click(screen.getByTestId(`btn-copy-${ACTIVE_DEF.id}`))
     expect(await screen.findByTestId('copy-error')).toBeInTheDocument()
     expect(mockNavigate).not.toHaveBeenCalled()
@@ -164,25 +170,35 @@ describe('DefinitionListPage — rollback button gating (REQ-371 AC1)', () => {
 
     renderWithAccess(<DefinitionListPage />, 'platformAdmin')
 
+    openMenu(ACTIVE_DEF.id)
     expect(screen.getByTestId(`btn-rollback-${ACTIVE_DEF.id}`)).toBeInTheDocument()
     expect(screen.getByTestId(`btn-rollback-${ACTIVE_DEF.id}`)).toHaveTextContent('Rollback…')
+    // UNLOCKED: an item that is locked carries aria-disabled, so its absence is what tells the
+    // two apart (the spec of REQ-371 names this case "renders UNLOCKED").
+    expect(screen.getByTestId(`btn-rollback-${ACTIVE_DEF.id}`)).not.toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('TC-REQ371-07b: btn-rollback is absent for a non-ACTIVE row, even as platform-admin', () => {
+  it('TC-REQ371-07b: btn-rollback stays locked with its reason for a non-ACTIVE row', () => {
     mockAuth()
     mockDefinitions([DRAFT_DEF])
 
     renderWithAccess(<DefinitionListPage />, 'platformAdmin')
 
-    expect(screen.queryByTestId(`btn-rollback-${DRAFT_DEF.id}`)).not.toBeInTheDocument()
+    openMenu(DRAFT_DEF.id)
+    const item = screen.getByTestId(`btn-rollback-${DRAFT_DEF.id}`)
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+    expect(item).toHaveTextContent('Only an active version can be rolled back.')
+    fireEvent.click(item)
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
-  it('TC-REQ371-07c: btn-rollback is absent for a non-platform-admin session, even on an ACTIVE row', () => {
+  it('TC-REQ371-07c: the row menu of a non-platform-admin session carries no btn-rollback item, even on an ACTIVE row', () => {
     mockAuth()
     mockDefinitions([ACTIVE_DEF])
 
     renderWithAccess(<DefinitionListPage />, 'designer')
 
+    openMenu(ACTIVE_DEF.id)
     expect(screen.queryByTestId(`btn-rollback-${ACTIVE_DEF.id}`)).not.toBeInTheDocument()
   })
 
@@ -192,7 +208,8 @@ describe('DefinitionListPage — rollback button gating (REQ-371 AC1)', () => {
 
     renderWithAccess(<DefinitionListPage />, 'platformAdmin')
 
-    screen.getByTestId(`btn-rollback-${ACTIVE_DEF.id}`).click()
+    openMenu(ACTIVE_DEF.id)
+    fireEvent.click(screen.getByTestId(`btn-rollback-${ACTIVE_DEF.id}`))
 
     expect(mockNavigate).toHaveBeenCalledWith(`/definitions/${ACTIVE_DEF.id}/rollback`)
   })
@@ -209,8 +226,9 @@ describe('DefinitionListPage — write controls follow DefinitionsWrite (GH 2238
     expect(screen.queryByTestId('btn-new-definition')).not.toBeInTheDocument()
     expect(screen.queryByTestId('btn-import-definition')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
-    expect(screen.queryByTestId(`btn-rollback-${ACTIVE_DEF.id}`)).not.toBeInTheDocument()
+    // an action this person may never do is not shown: no row menu at all
+    expect(screen.queryByTestId(`def-actions-${ACTIVE_DEF.id}`)).not.toBeInTheDocument()
+    expect(screen.queryByTestId(`def-actions-${DRAFT_DEF.id}`)).not.toBeInTheDocument()
   })
 
   it('a designer sees new, import, activate and archive', () => {
@@ -222,7 +240,10 @@ describe('DefinitionListPage — write controls follow DefinitionsWrite (GH 2238
     expect(screen.getByTestId('btn-new-definition')).toBeInTheDocument()
     expect(screen.getByTestId('btn-import-definition')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Activate' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument()
+    // the dangerous and rare actions are not visible in the row
+    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+    openMenu(ACTIVE_DEF.id)
+    expect(screen.getByRole('menuitem', { name: /^Archive/ })).toBeInTheDocument()
   })
 })
 
@@ -286,14 +307,15 @@ describe('T-2815 D5 runner residue and D8 archive refusal', () => {
     expect(screen.getByTestId('open-process-def-res')).toBeInTheDocument()
   })
 
-  it('disables archive of an active version and says why', () => {
+  it('keeps archive of an active version in the menu, locked, with its reason', () => {
     mockAuth()
     mockDefinitions([ACTIVE_DEF])
     renderWithAccess(<DefinitionListPage />, 'designer')
-    const btn = screen.getByRole('button', { name: 'Archive' })
-    expect(btn).toBeDisabled()
-    expect(screen.getByText('Only a deprecated version can be archived.')).toBeVisible()
-    expect(btn.getAttribute('aria-describedby')).toBe(`archive-why-${ACTIVE_DEF.id}`)
+    expect(screen.queryByText('Only a deprecated version can be archived.')).toBeNull()
+    openMenu(ACTIVE_DEF.id)
+    const item = screen.getByTestId(`btn-archive-${ACTIVE_DEF.id}`)
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+    expect(item).toHaveTextContent('Only a deprecated version can be archived.')
   })
 
   it('says why when archive is refused', async () => {

@@ -54,7 +54,8 @@ describe('ISS-0916 — ServicesPage defers click-driven state', () => {
     vi.useFakeTimers()
     renderWithAccess(React.createElement(ServicesPage))
 
-    fireEvent.click(screen.getByRole('button', { name: /^delete$/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Actions: svc-1' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^delete$/i }))
     expect(screen.queryAllByRole('button', { name: /cancel/i })).toHaveLength(0)
 
     act(() => { vi.runAllTimers() })
@@ -71,7 +72,8 @@ describe('ISS-0916 — ServicesPage defers click-driven state', () => {
     vi.useFakeTimers()
     renderWithAccess(React.createElement(ServicesPage))
 
-    fireEvent.click(screen.getByRole('button', { name: /edit scope/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Actions: svc-1' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /edit scope/i }))
     expect(screen.queryAllByRole('button', { name: /cancel/i })).toHaveLength(0)
 
     act(() => { vi.runAllTimers() })

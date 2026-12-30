@@ -882,6 +882,7 @@ samp {
 .lf-mytasks li + li { border-top: 1px solid var(--line); }
 .lf-mytasks__link { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); padding-block: var(--space-2); color: var(--ink); text-decoration: none; }
 .lf-mytasks__all { margin: var(--space-3) 0 0; }
+
 /* T-5431: the Groups screen - the page, the blocks of its members dialog, the tick list and a member row. */
 .lf-groups, .lf-groups__stack { display: grid; gap: var(--space-4); align-content: start; }
 .lf-groups__picker { display: grid; gap: var(--space-2); justify-items: start; max-height: 14rem; overflow: auto; }
@@ -900,6 +901,12 @@ body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), 
 .lf-hr-contract .lf-form__row .lf-field, .lf-hr-contract .lf-form__row .lf-refpicker { width: 100%; }
 .lf-hr-contract .lf-form__row .lf-refpicker__anchor { flex: 1 1 auto; }
 @media (max-width: 640px) { .lf-hr-contract .lf-form__row { grid-template-columns: minmax(0, 1fr); } }
+
+/* T-5434: the shared row menu (RowMenu). The trigger is as high as the button beside it, 44 px on a phone; items are
+   44 px; a dangerous item is red. */
+@media (max-width: 640px) { .lf-btn.lf-btn.lf-rowmenu__trigger { --h: 44px; min-width: 44px; } }
+.lf-lang__item.lf-rowmenu__item { min-height: 44px; }
+.lf-lang__item.lf-rowmenu__item--danger { color: var(--danger); }
 
 /* REQ-966 (T-5398): the unit filter of the positions and the employees lists stands in the body of the list
    card, where the search above it stands in the tools area. Without a side space of its own the label and the
