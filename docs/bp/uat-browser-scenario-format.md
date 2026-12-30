@@ -218,7 +218,7 @@ for the class).
 
 ```json
 { "id": "U14", "actor": "tenant_admin",
-  "do": { "api": "POST", "path": "/api/v1/procurement/requests", "body": {} },
+  "do": { "api": "POST", "path": "/api/v1/modules/procurement/purchase-requests", "body": {} },
   "expect": { "status": 201 },
   "limit": { "status": 404,
              "because": "the procurement module is not installed in the company of the run (section 9.2)" } }
