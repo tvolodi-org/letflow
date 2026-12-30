@@ -20,6 +20,7 @@ import { clearAllToasts } from '@/hooks/useToast'
 import { HrContractTab } from '../HrContractTab'
 import { HrIntlProvider, hrMessages } from '../hrMessages'
 import { hrQueryKeys } from '../hrQueryKeys'
+import { choose, pickerInput } from './hrPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -210,15 +211,15 @@ function fakeServerWithSigners(contract: Record<string, unknown> = EMPTY_CONTRAC
 }
 
 /** Fills the form with a contract that breaks no rule. */
-function fillGoodForm(kind = 'fixed_term', endDate: string | null = '2027-01-15') {
+async function fillGoodForm(kind = 'fixed_term', endDate: string | null = '2027-01-15') {
   fireEvent.change(select('Kind of the contract'), { target: { value: kind } })
   fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-01-10' } })
   fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-15' } })
   if (kind === 'fixed_term' && endDate !== null) {
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: endDate } })
   }
-  fireEvent.change(select('Department'), { target: { value: 'u-1' } })
-  fireEvent.change(select('Position'), { target: { value: 'p-1' } })
+  await choose('hr-contract-unit', 'u-1')
+  await choose('hr-contract-position', 'p-1')
   fireEvent.change(input('hr-contract-salary'), { target: { value: '150000' } })
   fireEvent.change(input('hr-contract-probation-reason'), { target: { value: 'No probation for the new hire' } })
 }
@@ -299,12 +300,8 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
 
     // The pickers name the retired unit and the retired position: the contract of the card names them.
-    await waitFor(() => expect(picker('hr-contract-unit').value).toBe('u-9'))
-    expect(picker('hr-contract-unit').value).toBe('u-9')
-    expect(picker('hr-contract-position').value).toBe('p-9')
-    // The names are shown, not only the ids.
-    expect(within(picker('hr-contract-unit')).getByRole('option', { name: 'Old unit (OLD)' })).toBeInTheDocument()
-    expect(within(picker('hr-contract-position')).getByRole('option', { name: 'Old position (OLD-SPEC)' })).toBeInTheDocument()
+    await waitFor(() => expect(pickerInput('hr-contract-unit').value).toBe('OLD – Old unit'))
+    expect(pickerInput('hr-contract-position').value).toBe('Old position – OLD-SPEC')
   })
 
   it('C2 the term of the contract is the period between the two dates', async () => {
@@ -370,7 +367,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />, undefined, client)
     await screen.findByTestId('hr-contract-form')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
     fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
     fireEvent.click(screen.getByTestId('hr-contract-save'))
@@ -438,7 +435,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
     await screen.findByTestId('hr-contract-form')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
     fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
     fireEvent.click(screen.getByTestId('hr-contract-save'))
@@ -482,7 +479,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     await screen.findByTestId('hr-contract-form')
 
     // A fixed-term contract needs an end date.
-    fillGoodForm('fixed_term', null)
+    await fillGoodForm('fixed_term', null)
     fireEvent.click(screen.getByTestId('hr-contract-save'))
     expect(await screen.findByText('A fixed-term contract needs an end date.')).toBeInTheDocument()
     expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
@@ -542,7 +539,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
     await screen.findByTestId('hr-contract-form')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '4' } })
     fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
     expect(await screen.findByTestId('hr-contract-probation-warning')).toHaveTextContent(
@@ -557,7 +554,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
     await screen.findByTestId('hr-contract-form')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
     fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
     fireEvent.click(screen.getByTestId('hr-contract-save'))
@@ -625,7 +622,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
     await screen.findByTestId('hr-contract-form')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
     fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
     fireEvent.click(screen.getByTestId('hr-contract-save'))
@@ -663,7 +660,7 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
       })
       wrap(<HrContractTab cardId="card-1" />)
       await screen.findByTestId('hr-contract-form')
-      fillGoodForm()
+      await fillGoodForm()
       fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
       fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
       fireEvent.click(screen.getByTestId('hr-contract-save'))
@@ -811,9 +808,8 @@ describe('T-5366 the signer of the contract form', () => {
   it('sends the chosen signer with the terms', async () => {
     fakeServerWithSigners()
     wrap(<HrContractTab cardId="card-1" />)
-    await screen.findByRole('option', { name: 'Unit (U1)' }).catch(() => undefined)
-    await waitFor(() => expect(select('Department').options.length).toBeGreaterThan(1))
-    fillGoodForm()
+    await screen.findByTestId('hr-contract-form')
+    await fillGoodForm()
     await chooseDeputy()
     fireEvent.click(screen.getByTestId('hr-contract-save'))
     await waitFor(() => expect(posted()).toHaveLength(1))

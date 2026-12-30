@@ -15,6 +15,7 @@ import HrOrderPage from '@/modules/hr/HrOrderPage'
 import { HrIntlProvider } from '@/modules/hr/hrMessages'
 import type { UserSession } from '@/types/api'
 import { holdHarnessReady } from '../fixtureFetch'
+import { OpenPicker } from './openPicker'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
 /** An invented card of the company. */
@@ -423,6 +424,12 @@ function ArchiveWriteRefused({ children }: { children: ReactElement }): ReactEle
   return children
 }
 
+/** A company with no unit and no position yet. */
+const noOrgRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
+  reply: () => ({ status: 200, body: { items: [], next_cursor: null } }),
+}
+
 export const hrEmployeeScreens: HarnessScreen[] = [
   {
     // The tab "Dismissal" as the officer opens it: the type choice and the empty application (H4-4).
@@ -708,5 +715,23 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     routePattern: '/admin/hr/employees/:id',
     routes: [employeesRoute(ALL_CARDS), probationPassedCardRoute, historyRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-probation-passed" />),
+  },
+  {
+    // REQ-971: the open list of the unit picker of the create form.
+    name: 'hr-picker-unit',
+    routes: [employeesRoute(CARDS), orgUnitRoute, dictionaryRoute],
+    render: () => page(<OpenPicker name="hr-org-unit"><HrEmployeesPage newEmployee /></OpenPicker>),
+  },
+  {
+    // REQ-971: a search that matched no unit.
+    name: 'hr-picker-unit-nomatch',
+    routes: [employeesRoute(CARDS), orgUnitRoute, dictionaryRoute],
+    render: () => page(<OpenPicker name="hr-org-unit" term="zzz"><HrEmployeesPage newEmployee /></OpenPicker>),
+  },
+  {
+    // REQ-971: a company with no unit yet: the line under the field.
+    name: 'hr-picker-unit-empty',
+    routes: [employeesRoute(CARDS), noOrgRoute, dictionaryRoute],
+    render: () => page(<OpenPicker name="hr-org-unit"><HrEmployeesPage newEmployee /></OpenPicker>),
   },
 ]
