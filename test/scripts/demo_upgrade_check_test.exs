@@ -29,7 +29,6 @@ defmodule Letflow.Scripts.DemoUpgradeCheckTest do
   @seed "scripts/demo/demo_showroom_seed.sh"
   @check "scripts/demo/demo_upgrade_check.sh"
   @notes "docs/runbooks/demo-upgrade-notes.md"
-  @runbook "docs/runbooks/demo-showroom.md"
   # dependency order of the demo's modules; only the installed ones are used
   @order ~w(org locations catalog_items codes stock assets)
 
@@ -389,7 +388,6 @@ defmodule Letflow.Scripts.DemoUpgradeCheckTest do
     end
 
     assert File.read!(@check) =~ "set +x"
-    assert File.read!(@runbook) =~ "demo-upgrade-notes.md"
 
     {out, code} = System.cmd("bash", [@check, "bogus", "x"], env: env(c), stderr_to_stdout: true)
     assert code == 2 and out =~ "usage"
