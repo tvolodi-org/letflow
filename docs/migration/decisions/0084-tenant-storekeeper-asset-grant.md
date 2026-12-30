@@ -20,8 +20,9 @@ D3. **Upgrade chain.** The manifest `role_grants` stays empty; a module upgrade 
 silently widen or narrow a tenant.
 D4. **Defaults.** A tenant that installs `assets` after this change gets read and post (`Assets.on_install/3`).
 Existing tenants have no key and stay off until a tenant administrator (holding `UsersGroupsRolesManage`
-tenant-wide, interactive credential) switches it on with `PUT /tenant/role-grants`; the platform operator may also
-use the module settings route. Turning it off takes effect on the next request (the ledger authority reloads it
+tenant-wide, interactive credential) switches it on with `PUT /tenant/role-grants`. Amended 30 Dec 2026 (T-5449):
+that route is the only writer of the key; the module settings route and the config bundle import refuse to change
+it (`Installs.put_settings/3`), for the platform operator too. Turning it off takes effect on the next request (the ledger authority reloads it
 inside the posting transaction).
 D5. **Routes** `GET` and `PUT /tenant/role-grants` use the existing permission `UsersGroupsRolesManage`
 (policy keys `RoleGrantsRead`, `RoleGrantsManage`, admin plane), take no tenant identifier, and audit each change.

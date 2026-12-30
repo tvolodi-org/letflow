@@ -8,8 +8,8 @@ defmodule Letflow.Modules.Maintenance.Settings do
   `put_combine_mode/3` stores through `Letflow.Modules.Installs.put_settings/3` (the schema of the
   manifest validates it) and writes one audit entry naming the actor with the value before and after,
   in the same transaction. It is the ONLY writer of `combine_mode`: the generic
-  `PUT /api/v1/tenant/modules/maintenance/settings` route refuses that key and keeps its stored
-  value (owner rule 15 Dec 2026: one way to do a thing). Own file: the entry file is scanned by the
+  `PUT /api/v1/tenant/modules/maintenance/settings` route refuses a change of that key (omitted or
+  echoed unchanged it keeps its stored value; owner rule 15 Dec 2026: one way to do a thing). Own file: the entry file is scanned by the
   H4 handler purity scan (no `Repo` there). The tenant is `prefix` from the token (INV-1).
   """
 
@@ -19,6 +19,7 @@ defmodule Letflow.Modules.Maintenance.Settings do
   alias Letflow.Repo
 
   @modes ~w(absorb add_up)
+  @owned_setting_keys ["combine_mode"]
   @default "absorb"
 
   @doc "The allowed values."
@@ -81,7 +82,11 @@ defmodule Letflow.Modules.Maintenance.Settings do
         before = combine_mode(prefix)
 
         with {:ok, row} <-
-               Installs.put_settings("maintenance", settings(prefix, mode), prefix: prefix),
+               Installs.put_settings("maintenance", settings(prefix, mode),
+                 prefix: prefix,
+                 actor_id: actor,
+                 own_keys: @owned_setting_keys
+               ),
              :ok <- audit(prefix, actor, before, mode) do
           row.settings["combine_mode"]
         else
@@ -119,11 +124,10 @@ defmodule Letflow.Modules.Maintenance.Settings do
     _ -> {:error, :audit_failed}
   end
 
-  @owned_setting_keys ["combine_mode"]
-
   @doc """
   The setting keys this module writes itself, through its own audited setter. The generic
-  module-settings route refuses them and keeps their stored value, so `put_combine_mode/3` is the
+  module-settings route refuses a change of them (omitted or echoed unchanged they keep their
+  stored value), so `put_combine_mode/3` is the
   only writer of `combine_mode` (owner rule 15 Dec 2026: one way to do a thing).
   """
   @spec owned_setting_keys() :: [String.t()]

@@ -40,7 +40,7 @@ defmodule Letflow.Modules.Maintenance.Router do
   `note_required`, `note_too_long`.
 
   M-6 notes: the setting is written by this module's `PUT /settings` only. The generic `PUT /api/v1/tenant/modules/maintenance/settings`
-  (`ModulesManage`) REFUSES `combine_mode` and keeps its stored value (the module declares the key it owns; owner rule 15 Dec 2026: one way to do a thing).
+  (`ModulesManage`) REFUSES a change of `combine_mode`; omitted or echoed unchanged it keeps its stored value (the module declares the key it owns; owner rule 15 Dec 2026: one way to do a thing).
   Refusals of M-6: 409 `class_code_taken`, `card_has_class`, `definition_not_active` (not yet upgraded to
   0.7.0); 422 `code_invalid`, `name_required`, `work_types_invalid`, `work_type_invalid`,
   `work_type_key_duplicate`, `asset_card_not_found`, `asset_card_inactive`, `class_not_found`,
