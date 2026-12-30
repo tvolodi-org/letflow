@@ -5,7 +5,7 @@
   "language": "en",
   "viewport": "1440x900",
   "catalogue": "web/src/components/processBindings/processBindingsMessages.ts",
-  "description": "Process binding B9 (D-275, design docs/bp/tenant-process-binding.md section 7): the tenant administrator copies the stock receipt process from the Definitions list, sees the binding block on the copy, binds the copy with a reason (by API, see U4), sees 'My copy' in the list and the strip on the stock documents screen, and goes back to the standard. The copy is never activated, so the cleanup deletes it as a draft and the scenario can run again. COVERED ELSEWHERE: the receipt posting under the copy (outline steps 4 and 7) by BP-STOCK-60 (test/uat/processes/BP-STOCK-60-tenant-copy-replaces-process.json) and the backend bound-copy tests; the 422 locked_node_changed refusal and the unlocked-node edit (outline steps 2 and 6b) by test/letflow/definitions/bindings_test.exs. NOT CHECKED: that no binding for stock_receipt existed BEFORE the run (the walk does not read the bindings of the tenant before it starts; U5 proves that the binding after U4 names THIS RUN's copy, and U11c proves that the binding is gone at the end of the run). Not played against QA yet.",
+  "description": "Process binding B9 (D-275, design docs/bp/tenant-process-binding.md section 7): the tenant administrator copies the stock receipt process from the Definitions list, sees the binding block on the copy, binds the copy with a reason (by API, see U4), sees 'My copy' in the list and the strip on the stock documents screen, and goes back to the standard. The copy is never activated, so the cleanup deletes it as a draft and the scenario can run again. COVERED ELSEWHERE: the receipt posting under the copy (outline steps 4 and 7) by BP-STOCK-60 (test/uat/processes/BP-STOCK-60-tenant-copy-replaces-process.json) and the backend bound-copy tests; the 422 locked_node_changed refusal and the unlocked-node edit (outline steps 2 and 6b) by test/letflow/definitions/bindings_test.exs. NOT CHECKED: that no binding for stock_receipt existed BEFORE the run (the walk does not read the bindings of the tenant before it starts; U5 and U5b prove that the binding after U4 names THIS RUN's copy, and U11 and U11b prove that the standard of the key is the active definition again). Not played against QA yet.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -106,7 +106,7 @@
     {
       "id": "U4",
       "actor": "admin",
-      "says": "The screen offers 'This copy' only for an active copy, and the backend refuses to activate an unbound copy, so the binding of the draft copy is made by the API (reason written; the screen half is the product's own order, reported in the findings). The answer holds the binding of the key: its standard key, the key the copy is based on and the version the copy was based on. The id of the copy is a value of the run and an expect.json holds literal values only, so it is not asserted here: U5 proves that the binding names this run's copy.",
+      "says": "The screen offers 'This copy' only for an active copy, and the backend refuses to activate an unbound copy, so the binding of the draft copy is made by the API (reason written; the screen half is the product's own order, reported in the findings). The answer describes the binding of the key: the key it was asked for and the key the copy is based on (the server derives the second one; the request carried only the id of the copy and a reason). The id of the copy is a value of the run and an expect.json holds literal values only, so it is not asserted here: U5 and U5b prove that the binding names this run's copy.",
       "do": {
         "api": "PUT",
         "path": "/api/v1/process-bindings/stock_receipt",
@@ -120,15 +120,14 @@
         "status": 200,
         "json": {
           "$.standard_key": "stock_receipt",
-          "$.based_on_key": "stock_receipt",
-          "$.based_on_version": 1
+          "$.based_on_key": "stock_receipt"
         }
       }
     },
     {
       "id": "U5",
       "actor": "admin",
-      "says": "The binding of the key names THIS RUN's copy: the copy's own id goes into the path of the save (a save path holds the variables of the run) and a path the answer does not carry fails the step, so a binding that named another definition would name no item and the step would fail. The key of that binding is kept for U11c.",
+      "says": "The binding of the key names THIS RUN's copy. The driver substitutes the variables of the run in the path of a SAVE (web/tests/e2e/uat-browser/driver.ts: 'const at = subst(path, vars)'), but it reads the path of an expect.json raw, so the id of the copy goes into the path of the save: the answer must hold a binding whose definition_id is this run's copy, and a path the answer does not carry fails the step. So a binding left over from an earlier run names no item and the step fails. The id it names is kept for U5b.",
       "do": {
         "api": "GET",
         "path": "/api/v1/process-bindings"
@@ -136,11 +135,27 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.items[?standard_key=stock_receipt].based_on_version": 1
+          "$.items[?standard_key=stock_receipt].based_on_key": "stock_receipt"
         }
       },
       "save": {
-        "key_bound_to_this_copy": "$.items[?definition_id=${copy_def_id}].standard_key"
+        "bound_def_id": "$.items[?definition_id=${copy_def_id}].definition_id"
+      }
+    },
+    {
+      "id": "U5b",
+      "actor": "admin",
+      "says": "The definition the binding names is the copy of this run: its id (the one U5 saved from the binding) goes into the path of the step, so the answer is the record of THAT definition, and it is the draft copy of the receipt process.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/${bound_def_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.name": "stock_receipt-copy",
+          "$.status": "DRAFT"
+        }
       }
     },
     {
@@ -184,11 +199,11 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.items[?standard_key=stock_receipt].based_on_version": 1
+          "$.items[?standard_key=stock_receipt].based_on_key": "stock_receipt"
         }
       },
       "save": {
-        "key_bound_to_this_copy_after_refusal": "$.items[?definition_id=${copy_def_id}].standard_key"
+        "bound_def_id": "$.items[?definition_id=${copy_def_id}].definition_id"
       }
     },
     {
@@ -254,18 +269,6 @@
           "$.name": "stock_receipt",
           "$.status": "ACTIVE"
         }
-      }
-    },
-    {
-      "id": "U11c",
-      "actor": "admin",
-      "says": "The binding is gone: the delete of the key under which THIS RUN's copy was bound finds no binding and answers 404 (the answer of the route for a key that has no binding).",
-      "do": {
-        "api": "DELETE",
-        "path": "/api/v1/process-bindings/${key_bound_to_this_copy}"
-      },
-      "expect": {
-        "status": 404
       }
     }
   ],

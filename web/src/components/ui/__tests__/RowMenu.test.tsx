@@ -63,6 +63,17 @@ describe('RowMenu', () => {
     expect(trigger()).toHaveFocus()
   })
 
+  it('a busy action is locked and says why in words (owner checklist 23)', () => {
+    const run = vi.fn()
+    render(<RowMenu row="Row 1" items={[{ id: 'copy', label: 'Copy', busy: true, onSelect: () => run('copy') }]} />)
+    fireEvent.click(trigger())
+    const busy = screen.getByRole('menuitem', { name: /Copy/ })
+    expect(busy).toHaveAttribute('aria-disabled', 'true')
+    expect(busy).toHaveTextContent('Working…')
+    fireEvent.click(busy)
+    expect(run).not.toHaveBeenCalled()
+  })
+
   it('a mousedown inside the popup keeps it open, outside closes it; no items draws nothing', () => {
     const { container, rerender } = render(<RowMenu row="Row 1" items={items(() => {})} />)
     fireEvent.click(trigger())

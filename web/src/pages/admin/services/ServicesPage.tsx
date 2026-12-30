@@ -222,7 +222,7 @@ export default function ServicesPage() {
                       label: m.retire,
                       testId: 'service-retire',
                       danger: true,
-                      lockedReason: row.status === 'RETIRED' ? m.retire409 : undefined,
+                      lockedReason: row.status === 'RETIRED' ? m.retiredLocked : undefined,
                       onSelect: () => deferClickState(() => setRetireTarget(row.service_id)),
                     },
                     { id: 'delete', label: words['action.delete'], testId: 'service-delete', danger: true, onSelect: () => deferClickState(() => setDeleteTarget(row.service_id)) },

@@ -4,10 +4,13 @@ import type { UiLocale } from '@/i18n/uiLocaleStore'
 
 export interface RowMenuMessages {
   trigger: string
+  /** The reason a busy action is locked: its own request is running. The words are the ones of
+   *  the other catalogues of the product ("Working…", `import.busy`). */
+  working: string
 }
 
 export const rowMenuMessages: Record<UiLocale, RowMenuMessages> = {
-  en: { trigger: 'Actions: {row}' },
-  ru: { trigger: 'Действия: {row}' },
-  kk: { trigger: 'Әрекеттер: {row}' },
+  en: { trigger: 'Actions: {row}', working: 'Working…' },
+  ru: { trigger: 'Действия: {row}', working: 'Выполняется…' },
+  kk: { trigger: 'Әрекеттер: {row}', working: 'Орындалуда…' },
 }

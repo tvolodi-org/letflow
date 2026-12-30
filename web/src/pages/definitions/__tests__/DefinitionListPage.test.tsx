@@ -173,6 +173,9 @@ describe('DefinitionListPage — rollback button gating (REQ-371 AC1)', () => {
     openMenu(ACTIVE_DEF.id)
     expect(screen.getByTestId(`btn-rollback-${ACTIVE_DEF.id}`)).toBeInTheDocument()
     expect(screen.getByTestId(`btn-rollback-${ACTIVE_DEF.id}`)).toHaveTextContent('Rollback…')
+    // UNLOCKED: an item that is locked carries aria-disabled, so its absence is what tells the
+    // two apart (the spec of REQ-371 names this case "renders UNLOCKED").
+    expect(screen.getByTestId(`btn-rollback-${ACTIVE_DEF.id}`)).not.toHaveAttribute('aria-disabled', 'true')
   })
 
   it('TC-REQ371-07b: btn-rollback stays locked with its reason for a non-ACTIVE row', () => {

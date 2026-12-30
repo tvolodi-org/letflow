@@ -340,11 +340,37 @@ describe('W7 rollback', () => {
     expect(restore(/v4/)).toBe(false)
   })
 
+  // T-5434: the approved table of the form versions - "the other language of the preview, Download,
+  // Retire, Restore" - and the rule of the design system: the destructive acts stand last, after a
+  // line, in red.
+  it('the menu of a draft version holds the other language and Download first, the destructive acts after the line', async () => {
+    await ready()
+    const all = within(tableOf(/Actions/)).getAllByRole('row')
+    const draft = all.find((r) => /v6/.test(r.textContent ?? ''))!
+    menuOf(draft)
+    const menu = screen.getByRole('menu')
+    const entries = [...menu.children].map((c) =>
+      c.getAttribute('role') === 'separator' ? '-' : (c.querySelector('span')?.textContent ?? ''),
+    )
+    expect(entries).toEqual(['Preview kk', 'Download', '-', 'Discard', 'Restore'])
+    expect(screen.getByTestId('official-form-retire')).toHaveClass('lf-rowmenu__item--danger')
+    expect(screen.getByTestId('official-form-rollback')).toHaveClass('lf-rowmenu__item--danger')
+  })
+
+  it('the benign "Switch back to standard" of the active version is not drawn as a destructive act', async () => {
+    await ready()
+    const all = within(tableOf(/Actions/)).getAllByRole('row')
+    const active = all.find((r) => /v3/.test(r.textContent ?? ''))!
+    menuOf(active)
+    expect(screen.getByRole('menuitem', { name: 'Switch back to standard' })).not.toHaveClass('lf-rowmenu__item--danger')
+    expect(screen.getByTestId('official-form-rollback')).toHaveClass('lf-rowmenu__item--danger')
+  })
+
   it('posts the reason, toasts the new active version; a 409 shows the mapped text', async () => {
     postReply = () => json(201, tpl(9, { status: 'active' }))
     await ready()
     const v2 = within(tableOf(/Actions/)).getAllByRole('row').find((r) => /v2/.test(r.textContent ?? ''))!
-    pick('Roll back to this version', v2)
+    pick('Restore', v2)
     const dialog = await screen.findByTestId('official-forms-dialog')
     fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'new_version_wrong' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Roll back' }))

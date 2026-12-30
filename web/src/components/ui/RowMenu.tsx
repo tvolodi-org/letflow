@@ -18,7 +18,8 @@ export interface RowMenuItem {
   /** An action that leaves the screen is a real link. */
   href?: string
   lockedReason?: string
-  /** Its own request is running: locked for the moment, no reason to give. */
+  /** Its own request is running: locked for the moment, with the shared "Working…" word as its
+   *  reason (owner checklist 23: a disabled action says why in plain words). */
   busy?: boolean
   danger?: boolean
   testId?: string
@@ -115,7 +116,10 @@ export function RowMenu({ items, row, text, testId, initialOpen = false, onOpenC
   }
 
   const renderItem = (item: RowMenuItem) => {
-    const locked = item.lockedReason !== undefined || item.busy === true
+    // A locked action says why in words (owner checklist 23): the reason the caller gave, or the
+    // shared word of a busy action, whose own request is running.
+    const reason = item.lockedReason ?? (item.busy === true ? rowMenuMessages[locale].working : undefined)
+    const locked = reason !== undefined
     const pick = () => {
       if (locked) return
       close()
@@ -137,7 +141,7 @@ export function RowMenu({ items, row, text, testId, initialOpen = false, onOpenC
         tabIndex={-1}
         className={className}
         aria-disabled={locked ? 'true' : undefined}
-        title={item.lockedReason}
+        title={reason}
         data-testid={item.testId}
         onClick={(e) => {
           e.preventDefault()
@@ -151,7 +155,7 @@ export function RowMenu({ items, row, text, testId, initialOpen = false, onOpenC
         }}
       >
         <span>{item.label}</span>
-        {item.lockedReason !== undefined && <span className="lf-lang__code lf-formmenu__reason">{item.lockedReason}</span>}
+        {reason !== undefined && <span className="lf-lang__code lf-formmenu__reason">{reason}</span>}
       </a>
     )
   }

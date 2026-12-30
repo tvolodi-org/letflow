@@ -299,7 +299,7 @@ export default function DefinitionListPage() {
       header: dm.colActions,
       // T-5434: the row shows Open and Activate (a draft); the rest stands in the row menu.
       accessor: (def) => (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'center' }}>
+        <div className="lf-btn-row">
           <Button variant="secondary" size="sm" data-testid={`open-process-${def.id}`} onClick={() => navigate(`/definitions/${def.id}`)}>
             {dm.openProcess}
           </Button>

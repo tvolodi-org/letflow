@@ -169,10 +169,14 @@ export function OfficialFormDetail(props: Props) {
     items.push(
       { id: 'download', label: t('officialForms.row.download'), testId: 'official-form-download', busy, onSelect: () => onDownload(r) },
       {
+        // T-5434: the menu of the version holds the other language of the preview, Download, Retire
+        // and Restore (the approved table). "Switch back to standard" is a normalisation, not a
+        // destructive act, so it stays in the usual group; the two destructive acts stand last,
+        // after the line, in red.
         id: 'retire',
         label: t(r.status === 'draft' ? 'officialForms.row.discard' : r.status === 'active' ? 'officialForms.row.switchBack' : 'officialForms.dialog.retire'),
         testId: 'official-form-retire',
-        danger: true,
+        danger: r.status !== 'active',
         lockedReason: r.status === 'retired' ? t('officialForms.lock.retired') : undefined,
         onSelect: () => onAction(r, 'retire'),
       },
@@ -180,6 +184,7 @@ export function OfficialFormDetail(props: Props) {
         id: 'rollback',
         label: t('officialForms.row.rollback'),
         testId: 'official-form-rollback',
+        danger: true,
         lockedReason: rollbackable(r) ? undefined : t('officialForms.lock.rollback'),
         onSelect: () => onAction(r, 'rollback'),
       },
