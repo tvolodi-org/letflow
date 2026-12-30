@@ -60,15 +60,17 @@ preconditions:
       where the creation of a sign-in can succeed (decision 0072 section 8b).
     check: system_seeded
     detail: >
-      The operator confirms the realm of the company before the run. If the company has no realm, or a realm the provisioner
-      did not make, report BLOCKED for the whole scenario, not PASS. Never switch the setting on by hand.
+      The operator confirms the realm of the company in step 2, where the record of the company names it - the company is
+      registered in step 1, so there is no realm to confirm before the run. If the company has no realm, or a realm the
+      provisioner did not make, report BLOCKED for the whole scenario, not PASS. Never switch the setting on by hand.
   - description: >
       The administrator of the company of the run signs in with the one-time password of the invitation mail (the QA mail
       trap; the run purges the trap first and reads the mail with scripts/mail_trap.sh wait).
     check: system_seeded
     detail: If the invitation mail does not arrive, report BLOCKED for steps 3 to 6, not FAIL.
   - description: >
-      The Bilimbaga administrator can sign in and sees a Users list with at least himself; the run notes his user identifier.
+      The Bilimbaga administrator can sign in and sees a Users list with at least himself; the run notes his user identifier
+      AND the sign-in method of his own row (auth_source), the value EO-005 compares the record of step 8 with.
     check: system_seeded
     detail: If the identifier cannot be read, report BLOCKED for step 5 only.
 
@@ -95,8 +97,9 @@ steps:
     actor: admin
     action: >
       The administrator makes a user of her own company on the Users screen (a user name and an e-mail address of the run's
-      own domain, no role at all), notes the identifier of that user, and asks the platform to create the sign-in of that
-      user (no data sent with the request).
+      own domain, no role at all), notes the identifier of that user, reads that user again through the API and notes the
+      sign-in method of its row (auth_source, "internal" before the request - the value EO-004 compares the record of step 7
+      with), and asks the platform to create the sign-in of that user (no data sent with the request).
     via: api
   - step: 5
     actor: admin
@@ -173,9 +176,9 @@ expected_outcomes:
     verification:
       method: api_response
       detail: >
-        Step 7 shows the row of the user of step 4 with auth_source "oidc" (it was "internal" before the request). The
-        one-time password is in no answer of the run but the one of step 4.
-      evidence: The body of step 7 and the value noted in step 4.
+        Step 7 shows the row of the user of step 4 with auth_source "oidc" (it was "internal", the value step 4 noted before
+        the request). The one-time password is in no answer of the run but the one of step 4.
+      evidence: The body of step 7 and the sign-in method (auth_source) noted in step 4 before the request.
     on_fail:
       severity: MAJOR
       business_impact: The administrator would not know whether the person can sign in.
@@ -185,9 +188,9 @@ expected_outcomes:
     verification:
       method: api_response
       detail: >
-        The Bilimbaga administrator's user record in step 8 shows the same sign-in method (auth_source) as before step 5;
-        nothing was created in that company.
-      evidence: Body of step 8 and the value noted before step 5.
+        The Bilimbaga administrator's user record in step 8 shows the same sign-in method (auth_source) as the precondition
+        noted before step 5; nothing was created in that company.
+      evidence: Body of step 8 and the sign-in method (auth_source) the precondition noted before step 5.
     on_fail:
       severity: BLOCKER
       business_impact: A request from one company changed another company's user.

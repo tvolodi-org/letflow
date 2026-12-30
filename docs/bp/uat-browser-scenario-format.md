@@ -611,8 +611,8 @@ ONE group, so that answers 409 `role_already_bound` (section 9.2).
 created by `POST /users/{id}/sign-in`, and that route answers 409 `sign_in_creation_off` while the setting
 `LETFLOW_REALM_USERS_ENABLED` is off. The owner turned the setting ON for QA on 30 Dec 2026, after infra built
 the provisioner call (`docs/migration/decisions/0072-tenant-provisioner-realm-per-tenant-on-qa.md` section 8b); it stays
-OFF for the pilot and for production (`docs/runbooks/pilot-first-month.md`, section "The created-user sign-in flag
-(option b): ON on QA, OFF for the pilot"). On QA the route answers 201 with the one-time password once, so a
+OFF on the pilot's own deployment and in production (`docs/runbooks/pilot-first-month.md`, section "The created-user sign-in flag
+(option b): ON on QA, OFF on the pilot's own deployment"). On QA the route answers 201 with the one-time password once, so a
 walk that builds a persona CAN sign that persona in. The realm of the company matters: only a realm the
 PROVISIONER made qualifies (the tenant's `idp_realm_id` must equal `Letflow.Signup.RealmProvisioner.label/1` of
 its tenant id), so the company of a walk is registered through the platform's own form (recipe 9.0), which is

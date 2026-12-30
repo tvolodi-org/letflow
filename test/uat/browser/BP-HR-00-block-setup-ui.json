@@ -298,7 +298,7 @@
     {
       "id": "U22",
       "actor": "hr_officer",
-      "says": "The HR officer signs in on the company's own address with the one-time password of the run (saved at U14). The one-time password exists only while the setting LETFLOW_REALM_USERS_ENABLED is on, so on QA the walk stopped at U14, where the route refuses; this step is reachable only after the owner approves the setting. The members of the block stay blocked while the setup of the block does not pass.",
+      "says": "The HR officer signs in on the company's own address with the one-time password of the run (saved at U14). THE SETTING LETFLOW_REALM_USERS_ENABLED IS ON ON QA (the owner's decision of 30 Dec 2026, after infra built the provisioner call of decision 0072 section 8b), so the route of U14 answered 201 with the one-time password and the walk reaches this step.",
       "ui": [
         { "open": "/" },
         { "fill": { "Username or email": "${hr_officer_username}" } },
@@ -311,7 +311,7 @@
     {
       "id": "U23",
       "actor": "hr_officer",
-      "says": "The HR officer is made to set a new password; sets one and submits. The password of the run is generated from the run id. The limit of U22 applies here too: on QA the walk never reaches this step, because the setting LETFLOW_REALM_USERS_ENABLED is off.",
+      "says": "The HR officer is made to set a new password; sets one and submits. The password of the run is generated from the run id. The sign-in of U22 reaches this step, because the setting LETFLOW_REALM_USERS_ENABLED is ON on QA.",
       "ui": [
         { "expect_visible": "Update password" },
         { "fill": { "New Password": "${hr_officer_password}" } },
@@ -323,7 +323,7 @@
     {
       "id": "U24",
       "actor": "director",
-      "says": "The director signs in on the company's own address with the one-time password of the run (saved at U19). The limit of U22 applies here too: on QA the walk never reaches this step, because the setting LETFLOW_REALM_USERS_ENABLED is off.",
+      "says": "The director signs in on the company's own address with the one-time password of the run (saved at U19). THE SETTING LETFLOW_REALM_USERS_ENABLED IS ON ON QA, so the route of U19 answered 201 with the one-time password and the walk reaches this step.",
       "ui": [
         { "open": "/" },
         { "fill": { "Username or email": "${director_username}" } },
@@ -336,7 +336,7 @@
     {
       "id": "U25",
       "actor": "director",
-      "says": "The director is made to set a new password; sets one and submits. The limit of U22 applies here too: on QA the walk never reaches this step, because the setting LETFLOW_REALM_USERS_ENABLED is off.",
+      "says": "The director is made to set a new password; sets one and submits. The sign-in of U24 reaches this step, because the setting LETFLOW_REALM_USERS_ENABLED is ON on QA.",
       "ui": [
         { "expect_visible": "Update password" },
         { "fill": { "New Password": "${director_password}" } },
