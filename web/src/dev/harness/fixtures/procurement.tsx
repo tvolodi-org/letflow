@@ -154,13 +154,12 @@ const ACCESS = { status: 'ready' as const, info: { roles: [], platform_tenant: f
 const page = (permissions = ['ProcurementRequestRead']): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={{ ...ACCESS, info: { ...ACCESS.info, permissions } }}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <RequirePermission permission="ProcurementRequestRead">
             <PurchaseRequestsPage />
           </RequirePermission>
-        </main>
-      </div>
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )
@@ -190,9 +189,8 @@ const listScreen = (name: string): HarnessScreen => ({ name, initialPath: '/requ
 const formPage = (children: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={{ ...ACCESS, info: { ...ACCESS.info, permissions: ['ProcurementRequestRead', 'ProcurementRequestWrite'] } }}>
-      <div className="lf-main"><main className="lf-content">
-        <RequirePermission permission="ProcurementRequestWrite">{children}</RequirePermission>
-      </main></div>
+      <>
+        <RequirePermission permission="ProcurementRequestWrite">{children}</RequirePermission></>
     </AccessStateProvider>
   </AuthContext.Provider>
 )

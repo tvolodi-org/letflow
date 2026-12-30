@@ -58,9 +58,9 @@ function screen(name: string, initial?: CodesInitial): HarnessScreen {
     render: ({ lang }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <main className="lf-content">
+          <>
             <CodesPage locale={lang} initial={initial} />
-          </main>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

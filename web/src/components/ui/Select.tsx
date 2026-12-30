@@ -53,7 +53,7 @@ export function Select(props: SelectProps): React.ReactElement {
         }
       >
         <select name={name} value={value} onChange={e => onChange(e.target.value)}>
-          {placeholder !== undefined && <option value="">{placeholder}</option>}
+          {placeholder !== undefined && <option value="" data-placeholder="">{placeholder}</option>}
           {options.map(o => (
             <option key={o.value} value={o.value} disabled={o.disabled}>
               {o.label}

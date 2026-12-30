@@ -13,6 +13,8 @@ defmodule Letflow.Approval.StageTest do
   alias Letflow.Approval.Decision
   alias Letflow.Approval.Routes
   alias Letflow.Audit.Entry
+  alias Letflow.Definitions.Bindings
+  alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Engine
   alias Letflow.Engine.Task, as: EngineTask
   alias Letflow.EventStore.InstanceProjection
@@ -424,5 +426,125 @@ defmodule Letflow.Approval.StageTest do
     assert assignee(ctx) == {"USER", ctx.b.id}
     assert {:ok, _} = decide(ctx, ctx.b, "approve")
     assert [%{status: :pending}] = node_tasks(ctx, "after-node")
+  end
+
+  # T-5447 (audit T-5436, finding 8): a tenant's copy of a module process carries no owner stamp.
+  # The starter runs the BOUND copy and completes its approval step alone.
+  defp bound_copy_case!(route_stages, after_start) do
+    ctx = case!(%{}, route_stages)
+    key = S.unique("t5447-standard")
+    marked = graph(%{"approval_route" => true})
+
+    standard =
+      Repo.insert!(
+        %ProcessDefinition{
+          name: key,
+          version: "1",
+          status: :active,
+          graph: marked,
+          created_by: ctx.starter.id,
+          owner_module: "stock",
+          owner_module_version: "1.0.0",
+          owner_manifest_hash: String.duplicate("a", 64),
+          owner_body_hash: String.duplicate("b", 64)
+        },
+        prefix: ctx.schema_name
+      )
+
+    copy =
+      Repo.insert!(
+        %ProcessDefinition{
+          name: key <> "-copy",
+          version: "1",
+          status: :active,
+          graph: standard.graph,
+          created_by: ctx.starter.id
+        },
+        prefix: ctx.schema_name
+      )
+
+    {:ok, _} =
+      Bindings.bind(
+        ctx.schema_name,
+        key,
+        %{"definition_id" => copy.id, "based_on_version" => 1, "reason" => "UAT"},
+        %{
+          user_id: ctx.a.id
+        }
+      )
+
+    {:ok, created} =
+      Engine.create(
+        %{
+          definition_id: copy.id,
+          initial_variables: %{},
+          actor_id: ctx.starter.id,
+          idempotency_key: S.unique("t5447-start")
+        },
+        prefix: ctx.schema_name
+      )
+
+    after_start.(ctx, key)
+    %{ctx | instance_id: created.instance_id}
+  end
+
+  test "T-5447 a bound copy keeps the module's route: the starter is refused, two people approve" do
+    ctx = bound_copy_case!(role_stage(2), fn _ctx, _key -> :ok end)
+
+    assert {:error, :approval_route_starter} = decide(ctx, ctx.starter, "approve")
+    assert decisions(ctx) == []
+    assert {:ok, %{approval: %{"state" => "open"}}} = decide(ctx, ctx.a, "approve")
+    assert node_tasks(ctx, "after-node") == []
+  end
+
+  test "T-5447 the route stays for a running copy after an unbind" do
+    ctx =
+      bound_copy_case!(role_stage(1), fn ctx, key ->
+        {:ok, _} = Bindings.unbind(ctx.schema_name, key, %{user_id: ctx.a.id})
+      end)
+
+    assert {:error, :approval_route_starter} = decide(ctx, ctx.starter, "approve")
+    assert decisions(ctx) == []
+    assert [%{status: :pending}] = node_tasks(ctx, @node)
+  end
+
+  test "T-5447 a copy that drops the approval_route mark cannot be bound" do
+    ctx = case!(%{}, role_stage(1))
+    key = S.unique("t5447-drop")
+
+    insert = fn name, graph, extra ->
+      Repo.insert!(
+        struct(
+          %ProcessDefinition{
+            name: name,
+            version: "1",
+            status: :active,
+            graph: graph,
+            created_by: ctx.starter.id
+          },
+          extra
+        ),
+        prefix: ctx.schema_name
+      )
+    end
+
+    insert.(key, graph(%{"approval_route" => true}),
+      owner_module: "stock",
+      owner_module_version: "1.0.0",
+      owner_manifest_hash: String.duplicate("a", 64),
+      owner_body_hash: String.duplicate("b", 64)
+    )
+
+    for {attrs, n} <- Enum.with_index([%{}, %{"approval_route" => "other"}]) do
+      copy = insert.("#{key}-copy-#{n}", graph(attrs), [])
+
+      assert {:error, :locked_node_changed} =
+               Bindings.bind(
+                 ctx.schema_name,
+                 key,
+                 %{"definition_id" => copy.id, "based_on_version" => 1, "reason" => "UAT"},
+                 %{user_id: ctx.a.id}
+               )
+    end
   end
 end

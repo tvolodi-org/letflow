@@ -175,9 +175,12 @@ defmodule Letflow.Modules.MesCore.DeviationSignRoutesTest do
     assert s["signer_id"] == a.admin.user_id and s["meaning"] == "prepared"
     assert s["deviation_id"] == d["record_id"] and is_binary(s["signed_at"])
 
+    # T-5447: the raiser (a.admin) may not sign these; a second person does.
     for m <- ["verified", "approved", "released"] do
       {_o, d2} = deviation!(a)
-      assert sign(a, d2, %{"meaning" => m}).status == 201
+      own = sign(a, d2, %{"meaning" => m})
+      assert own.status == 409 and json(own)["reason"] == "raiser_cannot_approve"
+      assert sign(a, d2, %{"meaning" => m}, a.admin2).status == 201
     end
 
     for m <- ["Reviewed", "", "PREPARED"] do
@@ -190,12 +193,12 @@ defmodule Letflow.Modules.MesCore.DeviationSignRoutesTest do
     assert nontext.status == 422
     assert %{"reason" => "field_invalid", "field" => "meaning"} = json(nontext)
 
-    dup = sign(a, d, %{"meaning" => "approved"})
+    dup = sign(a, d, %{"meaning" => "prepared"})
     assert dup.status == 409 and json(dup)["reason"] == "already_signed"
     assert sign(a, d, %{"meaning" => "approved"}, a.admin2).status == 201
 
     {_o, d3} = deviation!(a)
-    assert sign(a, d3, %{"meaning" => "prepared"}).status == 201
+    assert sign(a, d3, %{"meaning" => "approved"}, a.admin2).status == 201
     assert close(a, d3).status == 200
     late = sign(a, d3, %{"meaning" => "approved"}, a.admin2)
     assert late.status == 409 and json(late)["reason"] == "deviation_closed"
@@ -219,7 +222,7 @@ defmodule Letflow.Modules.MesCore.DeviationSignRoutesTest do
     r = close(a, d)
     assert r.status == 409 and json(r)["reason"] == "not_signed"
 
-    assert sign(a, d, %{"meaning" => "verified"}).status == 201
+    assert sign(a, d, %{"meaning" => "approved"}, a.admin2).status == 201
     ok = close(a, d)
     assert ok.status == 200 and json(ok)["status"] == "closed"
 
@@ -229,6 +232,25 @@ defmodule Letflow.Modules.MesCore.DeviationSignRoutesTest do
     again = close(a, d)
     assert again.status == 409 and json(again)["reason"] == "deviation_closed"
     assert close(a, %{"record_id" => Ecto.UUID.generate()}).status == 404
+  end
+
+  # T-5447: one TENANT_ADMIN raises, signs "approved" and closes. Every step of it is refused.
+  test "T-5447 one person cannot raise, approve and close a deviation", c do
+    a = c.a
+    {_o, d} = deviation!(a)
+
+    approve = sign(a, d, %{"meaning" => "approved"})
+    assert approve.status == 409 and json(approve)["reason"] == "raiser_cannot_approve"
+
+    none = close(a, d)
+    assert none.status == 409 and json(none)["reason"] == "not_signed"
+
+    assert sign(a, d, %{"meaning" => "prepared"}).status == 201
+    own = close(a, d)
+    assert own.status == 409 and json(own)["reason"] == "not_approved"
+
+    assert json(call(:get, "#{@base}/deviations/#{d["record_id"]}", a.admin))["status"] == "open"
+    assert audit_count(a, "mes_deviation.closed") == 0
   end
 
   test "AC8 Idempotency-Key 400, replay writes nothing, audit entries in the same transaction",
@@ -257,6 +279,7 @@ defmodule Letflow.Modules.MesCore.DeviationSignRoutesTest do
 
     assert count(a, "mes_signature") == 1 and audit_count(a, "mes_signature.signed") == 1
 
+    assert sign(a, d, %{"meaning" => "approved"}, a.admin2).status == 201
     ckey = Ecto.UUID.generate()
     assert close(a, d, %{}, nil, ckey).status == 200
     assert close(a, d, %{}, nil, ckey).status == 409
@@ -309,7 +332,7 @@ defmodule Letflow.Modules.MesCore.DeviationSignRoutesTest do
     end
 
     assert count(a, "mes_signature") == 0
-    assert sign(a, d, %{"meaning" => "prepared"}).status == 201
+    assert sign(a, d, %{"meaning" => "approved"}, a.admin2).status == 201
     assert close(a, d).status == 200
   end
 

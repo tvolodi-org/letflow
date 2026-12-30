@@ -40,19 +40,23 @@ function parseBody(raw: unknown): unknown {
   }
 }
 
-export function makeFixtureFetch(routes: FixtureRoute[], state: HarnessState): typeof window.fetch {
+/** `fallback` (T-5426: the reads of the frame around a screen) answers what no route of the screen matches, always
+ *  with its `default` reply: the state of a shot is the state of the screen, not of the frame. */
+export function makeFixtureFetch(routes: FixtureRoute[], state: HarnessState, fallback: FixtureRoute[] = []): typeof window.fetch {
   return (input, init) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const path = new URL(raw, 'http://harness.invalid').pathname
     const method = (init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET')).toUpperCase()
-    const route = routes.find(r => r.match(path, method))
+    const own = routes.find(r => r.match(path, method))
+    const route = own ?? fallback.find(r => r.match(path, method))
     if (!route) {
       console.warn(`[harness] no fixture for ${method} ${path}`)
       return Promise.resolve(jsonResponse(404, { title: 'No fixture', status: 404 }))
     }
-    if (state === 'loading' || route.pending) return new Promise<Response>(() => {})
-    if (state === 'error') return Promise.resolve(jsonResponse(500, PROBLEM_500))
-    const { status, body, headers } = route.reply(state, path, parseBody(init?.body))
+    const asked: HarnessState = own ? state : 'default'
+    if (asked === 'loading' || route.pending) return new Promise<Response>(() => {})
+    if (asked === 'error') return Promise.resolve(jsonResponse(500, PROBLEM_500))
+    const { status, body, headers } = route.reply(asked, path, parseBody(init?.body))
     inFlight += 1
     return Promise.resolve(jsonResponse(status, body, headers)).finally(() => {
       inFlight -= 1
@@ -61,9 +65,9 @@ export function makeFixtureFetch(routes: FixtureRoute[], state: HarnessState): t
 }
 
 /** Installs the fixture fetch; returns the restore function. */
-export function installFixtureFetch(routes: FixtureRoute[], state: HarnessState): () => void {
+export function installFixtureFetch(routes: FixtureRoute[], state: HarnessState, fallback?: FixtureRoute[]): () => void {
   const original = window.fetch
-  window.fetch = makeFixtureFetch(routes, state)
+  window.fetch = makeFixtureFetch(routes, state, fallback)
   return () => {
     window.fetch = original
   }

@@ -26,6 +26,24 @@ An unknown value falls back to `light`, `en`, `default`; an unknown screen lists
   the harness reports it has drawn and its fixture requests have settled (`readySignal.ts`; 3 s cap for the
   never-answering loading state, 10 s cap on the server).
 
+## The frame around a screen
+
+A screen is drawn inside the real frame of the product (`AppShell`: side menu, top bar, content column), so a shot
+shows what a user sees. The width of the column is the one the page declares (`PageTypeDeclaration`), as in the
+product. So a fixture renders the page itself: it adds **no** `<main className="lf-content">` of its own.
+
+- The frame is signed in as a tenant administrator (`HarnessFrame.tsx`). A screen's own `AuthContext` and
+  `AccessStateProvider` apply to its page, not to the side menu. No module items are in the menu unless the screen
+  brings its own frame.
+- The frame's reads (menu, notifications, preferences) are answered "nothing to show" (`frameRoutes.ts`) unless a
+  route of the screen matches first. They ignore `?state=`.
+- `frame: 'own'` on a screen: it mounts `AppShell` itself (for example to choose the access set of the menu).
+- `frame: 'none'` on a screen: the real page has no frame (the public pages: sign-up, certificate check), or the
+  screen is a component showcase that draws its own top bar (`topbar-language`, `stock-r7-banner-menu`).
+- The menu does not mark the current page: the harness address is not the page's address.
+- The Playwright specs do not use the frame: `playwright.config.ts` sets `lf.harness.bare` in localStorage, and a
+  screen is then drawn in the plain page column, at the window width the spec chose.
+
 ## Adding a screen
 
 Define the screen in the fixture file of its module (`web/src/dev/harness/fixtures/<name>.tsx`): the entry carries
@@ -51,10 +69,14 @@ Registered screens: `verify-certificate`; `org-legal`, `org-sites`, `org-units`,
 web/scripts/screenshot.sh <screen> <out.png> [width] [height]    # 1440x900 by default
 LF_SHOT_THEME=dark LF_SHOT_LANG=ru LF_SHOT_STATE=empty web/scripts/screenshot.sh <screen> out.png 390 844
 web/scripts/screenshot.sh --all <screen> [state]                 # 1440 and 390 x light, dark x en, ru, kk
+web/scripts/screenshot.sh --all-list <screen> [state]            # a list screen: 2133 px instead of one dark 1440
 ```
 
 `--all` writes `<screen>-<lang if not en>-<theme>-<width>.png` into `$TEAM_TASKDIR/shots/` (`./shots` when the
 variable is unset): 12 files, for example `verify-certificate-ru-dark-390.png`.
+
+`--all-list` is for a list screen. It writes 12 files too: `<screen>-light-2133.png` (2133x1200, light, English)
+takes the place of `<screen>-ru-dark-1440.png`.
 
 The script starts `vite` on a free port, waits (60 s) until it answers, runs Firefox with
 `--headless --no-remote --profile <fresh temp dir>` (never the default profile; the owner's Firefox is running) under

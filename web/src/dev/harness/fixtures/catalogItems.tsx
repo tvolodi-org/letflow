@@ -108,15 +108,14 @@ function screen(selected: boolean, itemId: string = SELECTED, filters: { search?
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'EntitiesRecordsImportAnyType', ...(write ? ['CatalogItemsWrite'] : [])] } }}>
         <LayoutPrefsProvider>
-          <div className="lf-main">
-            <main className="lf-content lf-content--fluid">
+          <>
+            
               <ItemsPage
                 initialItemId={selected ? itemId : undefined}
                 initialSearch={filters.search}
                 initialTracking={filters.tracking}
               />
-            </main>
-          </div>
+          </>
         </LayoutPrefsProvider>
       </AccessStateProvider>
     </AuthContext.Provider>

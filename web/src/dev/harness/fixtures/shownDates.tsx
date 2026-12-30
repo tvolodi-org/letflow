@@ -82,6 +82,7 @@ function framed(screens: HarnessScreen[], name: string, permissions: string[]): 
   return {
     ...screen,
     name: `${name}-framed`,
+    frame: 'own', // inShell mounts AppShell
     routes: [...screen.routes, ...makeRoutes(null)],
     render: (ctx) => inShell({ status: 'ready', info: { roles: [], platform_tenant: false, permissions } }, screen.render(ctx))({ lang: ctx.lang, state: ctx.state }),
   }

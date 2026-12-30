@@ -134,8 +134,8 @@ export const refPickerScreens: HarnessScreen[] = [
     name: 'ref-picker-states',
     routes: refPickerRoutes,
     render: () => (
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <div className="lf-form" style={grid}>
             <Picker label="Place" value="loc-1" />
             <Picker
@@ -158,16 +158,15 @@ export const refPickerScreens: HarnessScreen[] = [
               }}
             />
           </div>
-        </main>
-      </div>
+      </>
     ),
   },
   {
     name: 'ref-picker-states-more',
     routes: refPickerRoutes,
     render: () => (
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <div className="lf-form" style={grid}>
             {/* A stored value that matches no record: the field shows it as unmatched. */}
             <Picker label="Place, the value matches no record" value="Kazakhstan, old text" allowUnmatched />
@@ -178,8 +177,7 @@ export const refPickerScreens: HarnessScreen[] = [
             <Picker label="Place, the server is busy" loader={busy} />
             <Picker label="Place, the list open" value="loc-2" initialOpen />
           </div>
-        </main>
-      </div>
+      </>
     ),
   },
   {
@@ -187,8 +185,8 @@ export const refPickerScreens: HarnessScreen[] = [
     name: 'ref-picker-closed',
     routes: refPickerRoutes,
     render: () => (
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <div className="lf-form" style={grid}>
             <Picker label="Place, empty" />
             <Picker label="Place, with a value" value="loc-2" />
@@ -197,8 +195,7 @@ export const refPickerScreens: HarnessScreen[] = [
             <Picker label="Place, no longer in the list" value="old" loader={withCurrent} />
             <Picker label="Place, a long value that is cut" value="loc-3" />
           </div>
-        </main>
-      </div>
+      </>
     ),
   },
   {
@@ -206,13 +203,12 @@ export const refPickerScreens: HarnessScreen[] = [
     name: 'ref-picker-tree',
     routes: refPickerRoutes,
     render: () => (
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <div className="lf-form" style={grid}>
             <Picker label="Place in the tree" options={TREE} initialTerm="zone" initialOpen />
           </div>
-        </main>
-      </div>
+      </>
     ),
   },
   {
@@ -220,13 +216,12 @@ export const refPickerScreens: HarnessScreen[] = [
     name: 'ref-picker-nothing',
     routes: refPickerRoutes,
     render: () => (
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <div className="lf-form" style={grid}>
             <Picker label="Place of the filter" value="" options={[{ value: '', name: 'All' }, ...PLACES]} initialTerm="nothing matches this" initialOpen />
           </div>
-        </main>
-      </div>
+      </>
     ),
   },
   {
@@ -234,26 +229,24 @@ export const refPickerScreens: HarnessScreen[] = [
     name: 'ref-picker-nothing-to-choose',
     routes: refPickerRoutes,
     render: () => (
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <div className="lf-form" style={grid}>
             <Picker label="Place, nothing to choose" options={[]} initialOpen />
           </div>
-        </main>
-      </div>
+      </>
     ),
   },
   {
     name: 'ref-picker-server',
     routes: refPickerRoutes,
     render: () => (
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <div className="lf-form" style={grid}>
             <Picker label="Place, loaded from the server" loader={loadPlaces} initialOpen />
           </div>
-        </main>
-      </div>
+      </>
     ),
   },
 ]

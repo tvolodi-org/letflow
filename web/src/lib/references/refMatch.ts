@@ -2,9 +2,8 @@
  *
  *  A picker searches the NAME and the CODE of a reference, whichever of the two it shows first: the user types
  *  what they see. The case, the spaces around the term and the Russian ё (which reads as its е on a Russian
- *  keyboard) are ignored — the rule of the Organization search (web/src/modules/org/orgModel.ts::foldSearch,
- *  a private function of that module; the Organization family replaces it with an import of this helper when
- *  it is migrated, so that from then on the rule lives in one place).
+ *  keyboard) are ignored. The search of the Organization lists reads this rule too
+ *  (web/src/modules/org/orgModel.ts::filterNodes), so it lives in one place.
  *
  *  Pure: no screen's folder, no server. */
 
