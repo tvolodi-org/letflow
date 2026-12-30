@@ -1660,6 +1660,12 @@ defmodule Letflow.Modules.Stock.Router do
       when reason in [:print_not_available, :document_not_issued, :pdf_own_template] ->
         unprocessable(conn, Atom.to_string(reason))
 
+      {:error, reason} when reason in [:pdf_busy, :pdf_unavailable, :pdf_not_possible] ->
+        unprocessable(conn, Atom.to_string(reason))
+
+      {:error, :pdf_converter_fault} ->
+        Response.internal_error(conn)
+
       {:error, :unsupported_glyph} ->
         unprocessable(conn, "print_unsupported_character")
 
@@ -1748,6 +1754,10 @@ defmodule Letflow.Modules.Stock.Router do
 
   defp form_failure(conn, :pdf_own_template), do: unprocessable(conn, "pdf_own_template")
 
+  defp form_failure(conn, reason)
+       when reason in [:pdf_busy, :pdf_unavailable, :pdf_not_possible],
+       do: unprocessable(conn, Atom.to_string(reason))
+
   # REQ-943: a company copy that no longer passes the check is NOT a refusal any more: the print
   # answers the standard layout and names the fallback in the headers. Only a copy that cannot be
   # checked at all (the scanner is unavailable) is an error, and it is the catch-all below: a 500
@@ -1823,6 +1833,12 @@ defmodule Letflow.Modules.Stock.Router do
           {:error, reason}
           when reason in [:document_not_issued, :print_too_large, :pdf_own_template] ->
             unprocessable(conn, Atom.to_string(reason))
+
+          {:error, reason} when reason in [:pdf_busy, :pdf_unavailable, :pdf_not_possible] ->
+            unprocessable(conn, Atom.to_string(reason))
+
+          {:error, :pdf_converter_fault} ->
+            Response.internal_error(conn)
 
           {:error, :unsupported_glyph} ->
             unprocessable(conn, "print_unsupported_character")

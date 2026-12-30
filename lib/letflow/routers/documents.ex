@@ -347,9 +347,19 @@ defmodule Letflow.Routers.Documents do
     filters = %{form: conn.query_params["form"], locale: conn.query_params["locale"]}
 
     case OFT.list(prefix(conn), filters) do
-      {:ok, rows} -> Response.ok(conn, %{"templates" => Enum.map(rows, &render_template_meta/1)})
+      {:ok, rows} -> Response.ok(conn, template_list(rows))
       other -> reply_template_error(conn, other)
     end
+  end
+
+  # T-5472: `word_pdf` says that a form printed from a Word template also prints as PDF, so the
+  # screen does not say "Word only". Absent while the converter is off: the answer is as before.
+  defp template_list(rows) do
+    body = %{"templates" => Enum.map(rows, &render_template_meta/1)}
+
+    if Letflow.Documents.PdfConverter.enabled?(),
+      do: Map.put(body, "word_pdf", true),
+      else: body
   end
 
   defp handle_template_get(conn, id) do

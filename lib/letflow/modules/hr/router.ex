@@ -1428,6 +1428,11 @@ defmodule Letflow.Modules.Hr.Router do
   defp print_error(conn, :pdf_own_template),
     do: Response.unprocessable(conn, "pdf_own_template")
 
+  # T-5472: the converter gave no PDF; the reader is offered the Word file.
+  defp print_error(conn, reason)
+       when reason in [:pdf_busy, :pdf_unavailable, :pdf_not_possible],
+       do: Response.unprocessable(conn, Atom.to_string(reason))
+
   defp print_error(conn, {:render_failed, rules}) do
     Logger.error("hr order print render failed: " <> Enum.map_join(rules, ",", &inspect/1))
     Response.internal_error(conn)
@@ -1472,6 +1477,10 @@ defmodule Letflow.Modules.Hr.Router do
   # `calendar_year_empty` above and like the same code in the stock and assets modules.
   defp calendar_print_error(conn, :pdf_own_template),
     do: RouterKit.unprocessable(conn, "pdf_own_template", %{})
+
+  defp calendar_print_error(conn, reason)
+       when reason in [:pdf_busy, :pdf_unavailable, :pdf_not_possible],
+       do: RouterKit.unprocessable(conn, Atom.to_string(reason), %{})
 
   defp calendar_print_error(conn, reason), do: print_error(conn, reason)
 
