@@ -12,6 +12,7 @@ defmodule Letflow.Documents.FormTemplate.Fields do
   alias Letflow.Documents.CompanyFacts
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.FormTemplate.Keys
+  alias Letflow.Documents.ShippedTemplate
 
   @company ["org_name", "org_bin"]
 
@@ -19,13 +20,17 @@ defmodule Letflow.Documents.FormTemplate.Fields do
   @spec catalog(term()) :: {:ok, map()} | :error
   def catalog(form) do
     with {:ok, keys} <- Keys.for_form(form),
-         {:ok, layout} <- FormPrint.layout(form) do
+         {:ok, layout} <- layout(form) do
       messages = FormPrint.catalog()
+
+      # A shipped Word template has no layout blocks to take a label from: its data names are
+      # captioned by the catalog, like the facts beside a layout.
+      named = if ShippedTemplate.form?(form), do: keys.data ++ keys.extra, else: keys.extra
 
       captions =
         Map.merge(
           captions(layout, keys),
-          Map.new(keys.extra, &{&1, caption_of("template_name." <> &1, messages)})
+          Map.new(named, &{&1, caption_of("template_name." <> &1, messages)})
         )
 
       data = Enum.reject(keys.data, &(&1 == keys.logo))
@@ -51,6 +56,12 @@ defmodule Letflow.Documents.FormTemplate.Fields do
 
       {:ok, %{form: form, groups: Enum.reject(groups, &(&1.entries == []))}}
     end
+  end
+
+  defp layout(form) do
+    if ShippedTemplate.form?(form),
+      do: {:ok, %{"blocks" => []}},
+      else: FormPrint.layout(form)
   end
 
   # The names of the form that no other group holds.

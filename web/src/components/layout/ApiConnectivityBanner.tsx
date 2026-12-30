@@ -1,5 +1,7 @@
 import type React from 'react'
 import { useApiConnectivity } from '@/hooks/useApiConnectivity'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { apiConnectivityMessages } from './apiConnectivityMessages'
 
 interface ApiConnectivityBannerProps {
   /**
@@ -16,6 +18,8 @@ export function ApiConnectivityBanner(
       ? { intervalMs: props.pollIntervalMs }
       : undefined,
   )
+
+  const t = apiConnectivityMessages[useUiLocale()]
 
   // Don't show during initial load (null) or when online
   if (isOnline === null || isOnline === true) {
@@ -58,7 +62,7 @@ export function ApiConnectivityBanner(
         <line x1="12" y1="9" x2="12" y2="13" />
         <line x1="12" y1="17" x2="12.01" y2="17" />
       </svg>
-      Platform is currently unavailable — some actions may fail.
+      {t.unavailable}
     </div>
   )
 }

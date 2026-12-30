@@ -30,6 +30,13 @@ defmodule Letflow.FormTemplateDocx do
   def rels(children), do: ~s(<Relationships xmlns="#{@rels}">#{children}</Relationships>)
 
   def valid(form \\ "z2") do
+    case Letflow.Documents.ShippedTemplate.bytes(form) do
+      {:ok, bytes} -> unpack(bytes)
+      :error -> from_layout(form)
+    end
+  end
+
+  defp from_layout(form) do
     {:ok, keys} = Keys.for_form(form)
     {:ok, layout} = FormPrint.layout(form)
 

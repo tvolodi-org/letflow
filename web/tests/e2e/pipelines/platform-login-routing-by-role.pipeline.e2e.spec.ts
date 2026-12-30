@@ -122,13 +122,13 @@ test.describe('Pipeline: platform-login-routing-by-role', () => {
     // identical assertion in the PLATFORM_ADMIN branch above, back when both
     // roles landed on the same TenantDashboardPage workspace root. REQ-369
     // moved PLATFORM_ADMIN to its own distinct /platform-dashboard route
-    // with its own tile set (tile-tenant-count, not these three), so that
-    // comparison no longer holds — these three tiles are now specific to
+    // with its own tile set (tile-tenant-count, not these), so that
+    // comparison no longer holds — these blocks are now specific to
     // TenantDashboardPage / tenant-scoped roles only. Left asserting here
     // regardless: it still proves TenantDashboardPage's own tile set renders
     // for a tenant-scoped role, which is this branch's own claim regardless
     // of what PLATFORM_ADMIN's separate page does.
-    for (const testid of ['tile-definitions', 'tile-instances', 'tile-tasks']) {
+    for (const testid of ['my-tasks', 'tile-definitions', 'tile-instances']) {
       await expect(page.getByTestId(testid)).toBeVisible()
     }
 
@@ -146,12 +146,9 @@ test.describe('Pipeline: platform-login-routing-by-role', () => {
     // for PLATFORM_ADMIN and TASK_WORKER alike — it is a host-routing signal,
     // not a role/data-scoping one, so asserting on it here would be
     // measuring the wrong thing. The minimal thing this branch CAN prove
-    // without a second tenant: the count tiles actually render live data (not
-    // stuck on their loading skeleton, not replaced by the QueryStateBoundary
-    // error state), confirming the scoped list queries
-    // (queryKeys.instances.list/tasks.list, both filtered by the
-    // authenticated tenant context) genuinely executed and resolved for this
-    // token/role rather than being skipped or erroring.
+    // without a second tenant: my tasks and the process cards are
+    // drawn for this token/role (T-5430: the home page draws no instance or
+    // task counter, the list answers no total).
     // The deeper claim — tenant A's data never appears in tenant B's
     // tiles — currently has NO working coverage anywhere in this repo.
     // web/tests/e2e/tenant-dashboard.e2e.spec.ts's 'TC-TD-UI-01-04' looks
@@ -172,8 +169,8 @@ test.describe('Pipeline: platform-login-routing-by-role', () => {
     // given to the still-BLOCKED
     // test/fixtures/uat/scenarios/platform/attachment-cross-tenant-probe.yaml:
     // documented as uncoverable rather than citing a test that cannot pass.
-    await expect(page.getByTestId('tile-instances-count')).toBeVisible()
-    await expect(page.getByTestId('tile-tasks-count')).toBeVisible()
+    await expect(page.getByTestId('my-tasks-all')).toBeVisible()
+    await expect(page.getByTestId('tile-instances-link')).toBeVisible()
 
     await shot(page, 'tenant-scoped')
   })
