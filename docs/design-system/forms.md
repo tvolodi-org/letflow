@@ -19,6 +19,10 @@ replaces the hint. `readOnly` draws the dashed box. Keyboard: normal tab order, 
 `required` is the mark of a required field (the rule below). `permanent` says under the control that the
 value cannot be changed after saving.
 
+## Locked fields (T-5396)
+A locked (disabled) field keeps its value readable: normal ink on a quiet box (`web/src/styles/base.css`), never
+opacity, and an empty one shows no placeholder or example text.
+
 ## Required fields of a form (REQ-961)
 The mark of a required field (`web/src/components/ui/Field.tsx::Field`): the label carries a `*` right
 after the label text (a span with `aria-hidden="true"` and the class `lf-label__req`; the style is in
