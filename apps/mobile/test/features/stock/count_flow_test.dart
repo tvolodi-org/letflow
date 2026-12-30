@@ -329,10 +329,13 @@ void main() {
       final put = g.where('PUT', '$_base/lines/1/count').single;
       expect(put.data, {'counted_quantity': '12.5'});
       expect(c.lines.single.countedQuantity, '12.5');
-      for (final bad in ['abc', '-1', '1,5', '', ' 1']) {
+      // A decimal comma is a decimal separator: it is sent as a dot.
+      expect(await c.setCount(1, '1,5'), isTrue);
+      expect(g.where('PUT', '/count').last.data, {'counted_quantity': '1.5'});
+      for (final bad in ['abc', '-1', '1,5,5', '1.5,5', '', ' 1']) {
         expect(await c.setCount(1, bad), isFalse, reason: bad);
       }
-      expect(g.where('PUT', '/count'), hasLength(1));
+      expect(g.where('PUT', '/count'), hasLength(2));
     });
 
     test('D9: surplus body keys; count_line_exists is a message', () async {
@@ -363,6 +366,21 @@ void main() {
       expect(body['counted_quantity'], '3');
       expect(body.containsKey('responsible_employee_id'), isFalse);
       expect(c.lines.map((l) => l.lineNo), [1, 2]);
+      // A decimal comma is a decimal separator: it is sent as a dot.
+      expect(
+        await c.addSurplus(
+          locationId: _loc,
+          catalogItemId: _item,
+          unitRef: _unit,
+          quantity: '2,5',
+        ),
+        isTrue,
+      );
+      expect(
+        (g.where('POST', '/surplus-lines').last.data
+            as Map)['counted_quantity'],
+        '2.5',
+      );
       refuse = true;
       await c.addSurplus(
         locationId: _loc,
@@ -386,7 +404,7 @@ void main() {
         ),
         isFalse,
       );
-      expect(g.where('POST', '/surplus-lines'), hasLength(2));
+      expect(g.where('POST', '/surplus-lines'), hasLength(3));
     });
 
     group('D9b: surplus prefill', () {

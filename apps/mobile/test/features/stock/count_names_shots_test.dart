@@ -1,6 +1,7 @@
 // T-5335 (REQ-745): the 390 px pictures of the count screen with the names
-// of the masters on its lines, of the surplus sheet with its pickers and of
-// the unit picker with the active catalog_uom list. en/ru/kk, light/dark.
+// of the masters on its lines, of the typed quantity of a line, of the surplus
+// sheet with its pickers and of the unit picker with the active catalog_uom
+// list. en/ru/kk, light/dark.
 // Writes the PNGs to $TEAM_TASKDIR/shots: the evidence of the state table.
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -184,6 +185,44 @@ void main() {
         );
         await t.pumpAndSettle();
         await _shot(t, 'count-detail-screen-$lang-$theme-390.png');
+      });
+
+      // The typed quantity of a line with a decimal comma: the field takes
+      // it (no error text) and the Save button is on.
+      testWidgets('quantity dialog with a decimal comma $lang $theme', (
+        t,
+      ) async {
+        setUserUiLocale(lang);
+        addTearDown(() => setUserUiLocale(null));
+        t.view.physicalSize = const Size(390, 900);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        source = FakeScanSource();
+        final g = FakePutCapableHttpGateway((c) {
+          if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
+          if (c.path.endsWith('/lines')) {
+            return {
+              'rows': [_line()],
+              'next_cursor': null,
+            };
+          }
+          return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+        });
+        await t.pumpWidget(
+          _app(g, const CountDetailScreen(countId: 'c1'), dark),
+        );
+        await t.pumpAndSettle();
+        await t.scrollUntilVisible(
+          find.byKey(const Key('stock-line-1')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('stock-line-1')));
+        await t.pumpAndSettle();
+        await t.enterText(find.byKey(const Key('stock-qty-field')), '12,5');
+        await t.pumpAndSettle();
+        await _shot(t, 'count-qty-dialog-$lang-$theme-390.png');
       });
 
       testWidgets('surplus sheet with the pickers $lang $theme', (t) async {

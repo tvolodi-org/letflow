@@ -151,7 +151,7 @@ The tenant administrator records the posts of each unit and the people who hold 
 
 ## BP-MASTER-04 -- Maintain the location tree
 
-The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action. The create form says under the code, before saving, that the code cannot be changed after saving. The fields the server insists on carry the mark of a required field (the `*` beside the label), the error under a field names that field and its reason, and a press on Save with an empty required field writes nothing: the focus moves to the first wrong field. The pickers of the places are one search-and-choose field each: the parent of a new place and the target of a move. They show the name and the code of the place they pick and never its id, the search of the picker is in the field itself, and a place of the tree shows its parents on a second line.
+The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action. The create form says under the code, before saving, that the code cannot be changed after saving. The fields the server insists on carry the mark of a required field (the `*` beside the label), the error under a field names that field and its reason, and a press on Save with an empty required field writes nothing: the focus moves to the first wrong field. The external reference of a place (the key another system knows it by) is one pair: a place carries both its halves or neither, and a save that gives only one of them is refused naming the field, with nothing written. The pickers of the places are one search-and-choose field each: the parent of a new place and the target of a move. They show the name and the code of the place they pick and never its id, the search of the picker is in the field itself, and a place of the tree shows its parents on a second line.
 
 **Actors and their permissions.**
 
@@ -160,9 +160,9 @@ The tenant administrator builds the tree of places goods and assets are kept at 
 **Steps.**
 
 1. **TENANT_ADMIN**: screen `LocationTreePage`, `admin/locations`, call `POST /api/v1/modules/locations/nodes`, function `Letflow.Modules.Locations.create_node`
-   Result: a place, root or under an active parent (201); address_pattern 'segments' composes the address
+   Result: a place, root or under an active parent (201); address_pattern 'segments' composes the address; the external reference of a place is one pair, given with both its halves or with neither
 2. **TENANT_ADMIN**: screen `LocationTreePage`, call `PATCH /api/v1/modules/locations/nodes/:id`, function `Letflow.Modules.Locations.update_node`
-   Result: name or attributes changed (200)
+   Result: name or attributes changed (200); the external reference of a place stays one pair, given with both its halves or with neither
 3. **TENANT_ADMIN**: screen `LocationTreePage`, call `POST /api/v1/modules/locations/nodes/:id/move`, function `Letflow.Modules.Locations.move_node`
    Result: the place sits under the new parent, or at the top for a null parent (200); a cycle is refused
 4. **TENANT_ADMIN**: screen `LocationTreePage`, call `POST /api/v1/modules/locations/nodes/:id/retire`, function `Letflow.Modules.Locations.retire_node`
@@ -171,7 +171,7 @@ The tenant administrator builds the tree of places goods and assets are kept at 
 **Refusals.**
 
 - 403 for a role without LocationsWrite
-- 422 cycle, has_active_descendants, parent_inactive, field_invalid (address_pattern other than segments)
+- 422 cycle, has_active_descendants, parent_inactive, field_invalid (address_pattern other than segments, an external reference given by one half of its pair)
 - unknown or foreign id: the same 404
 
 **Runner scenario.**

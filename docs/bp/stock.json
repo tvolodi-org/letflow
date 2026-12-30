@@ -979,7 +979,8 @@
       {
         "actor": "STOREKEEPER",
         "forms": [
-          "admin/stock/counts/:id -> CountsPage"
+          "admin/stock/counts/:id -> CountsPage",
+          "mobile: stock count -> count_detail_screen.dart (the typed quantity of a line)"
         ],
         "functions": [],
         "route": [
@@ -993,9 +994,11 @@
           "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/documents/:id/withdraw",
           "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/documents",
           "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/voice/draft",
-          "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/voice/transcribe"
+          "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/voice/transcribe",
+          "apps/mobile/lib/features/stock/count_detail_controller.dart",
+          "apps/mobile/lib/features/stock/count_detail_screen.dart"
         ],
-        "result": "counted quantity per line, surplus lines added, append-only entry log"
+        "result": "counted quantity per line, surplus lines added, append-only entry log; on the phone a quantity typed with a decimal comma is sent as the server's decimal text (12,5 is sent as 12.5)"
       },
       {
         "actor": "STOREKEEPER",

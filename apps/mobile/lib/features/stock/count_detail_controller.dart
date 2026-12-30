@@ -22,11 +22,23 @@ final RegExp _uuidPattern = RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 );
 final RegExp _quantityPattern = RegExp(r'^\d+(\.\d+)?$');
+final RegExp _commaQuantityPattern = RegExp(r'^\d+(,\d+)?$');
 
 bool isUuidText(String v) => _uuidPattern.hasMatch(v);
 
-/// A decimal >= 0 with a dot; a comma, a sign or letters are refused.
-bool isQuantityText(String v) => _quantityPattern.hasMatch(v);
+/// A decimal >= 0 with a dot or with one comma (the decimal comma of a
+/// Russian or a Kazakh keyboard); a sign, a second separator or letters are
+/// refused.
+bool isQuantityText(String v) =>
+    _quantityPattern.hasMatch(v) || _commaQuantityPattern.hasMatch(v);
+
+/// The server's decimal text: one comma becomes a dot, the text is otherwise
+/// unchanged. Null when the text is not a quantity.
+String? normalizeQuantityText(String v) {
+  if (_quantityPattern.hasMatch(v)) return v;
+  if (_commaQuantityPattern.hasMatch(v)) return v.replaceFirst(',', '.');
+  return null;
+}
 
 /// Up to this many extra line pages are read to find the unit of an item.
 const int kSurplusExtraPages = 5;
@@ -351,11 +363,13 @@ class CountDetailController extends ChangeNotifier {
   // -- typed quantity and surplus ----------------------------------------------
 
   /// Returns true when the server accepted [text]; an invalid [text] is
-  /// refused here and nothing is sent.
+  /// refused here and nothing is sent. A decimal comma becomes a dot: the
+  /// server reads a decimal text.
   Future<bool> setCount(int lineNo, String text) async {
-    if (!isQuantityText(text)) return false;
+    final quantity = normalizeQuantityText(text);
+    if (quantity == null) return false;
     return _guardOk(() async {
-      final line = await api.setCount(id, lineNo, text);
+      final line = await api.setCount(id, lineNo, quantity);
       _putLine(line);
       await _readNames([line]);
       lastLineNo = lineNo;
@@ -430,11 +444,12 @@ class CountDetailController extends ChangeNotifier {
     required String quantity,
     String catalogLotId = '',
   }) async {
-    if (!isUuidText(locationId) ||
+    final count = normalizeQuantityText(quantity);
+    if (count == null ||
+        !isUuidText(locationId) ||
         !isUuidText(catalogItemId) ||
         !isUuidText(unitRef) ||
-        (catalogLotId.isNotEmpty && !isUuidText(catalogLotId)) ||
-        !isQuantityText(quantity)) {
+        (catalogLotId.isNotEmpty && !isUuidText(catalogLotId))) {
       return false;
     }
     return _guardOk(() async {
@@ -443,7 +458,7 @@ class CountDetailController extends ChangeNotifier {
         locationId: locationId,
         catalogItemId: catalogItemId,
         unitRef: unitRef,
-        countedQuantity: quantity,
+        countedQuantity: count,
         catalogLotId: catalogLotId.isEmpty ? null : catalogLotId,
       );
       _putLine(line);
