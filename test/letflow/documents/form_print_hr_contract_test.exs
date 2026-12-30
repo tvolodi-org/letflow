@@ -206,6 +206,71 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     assert length(Enum.uniq(ids)) == 2
   end
 
+  # T-5471: the converter (LibreOffice) drew the Kazakh headings 1, 3, 5 ... 19, 20. A row that
+  # starts after a spacer grid column (`w:gridBefore`) gets an empty cell there, which takes the
+  # numbering of the cell beside it and counts once more. The list itself (S3) was always right.
+  test "S9 no row of the file starts or ends beside an empty grid column" do
+    xml = part(bytes(), "word/document.xml")
+
+    refute xml =~ "gridBefore"
+    refute xml =~ "gridAfter"
+  end
+
+  test "S10 the last heading stays with its table: a header row, kept with the next one" do
+    xml = part(bytes(), "word/document.xml")
+    table = Enum.find(tables(xml), &(text_of(&1) =~ "РЕКВИЗИТЫ"))
+    [heading, parties] = rows(table)
+
+    assert heading =~ "<w:tblHeader/>"
+    assert Enum.all?(paragraphs(heading), &(&1 =~ "<w:keepNext/>"))
+    assert text_of(parties) =~ "Работодатель"
+    assert parties =~ "<w:cantSplit/>"
+  end
+
+  test "S11 each column's signature lines print the name of its language, else the name held" do
+    held = data(%{fixed_term?: true, probation?: true})
+    ru = Map.merge(held, %{"employee" => "Ru Person", "employer" => "Ru Signer"})
+    kk = Map.merge(held, %{"employee" => "Kk Person", "employer" => "Kk Signer"})
+    own = %{"ru" => ru, "kk" => kk}
+
+    assert {:ok, bin} =
+             FormTemplate.fill(@form, bytes(), ru, "ru", @clean ++ [localize: &own[&1]])
+
+    assert signature_names(bin) == %{
+             kk: ["Kk Signer", "Kk Person"],
+             ru: ["Ru Signer", "Ru Person"]
+           }
+
+    for lang <- ["ru", "kk"] do
+      assert signature_names(fill(ru, lang)) == %{
+               kk: ["Ru Signer", "Ru Person"],
+               ru: ["Ru Signer", "Ru Person"]
+             },
+             lang
+    end
+  end
+
+  defp tables(xml), do: ~r/<w:tbl>.*?<\/w:tbl>/s |> Regex.scan(xml) |> Enum.map(&hd/1)
+  defp rows(table), do: ~r/<w:tr[ >].*?<\/w:tr>/s |> Regex.scan(table) |> Enum.map(&hd/1)
+
+  # The names on the lines `________________ /name/` of the employer and then of the employee,
+  # by column (the Kazakh cell is the first of a row).
+  defp signature_names(bin) do
+    cells =
+      for table <- tables(part(bin, "word/document.xml")),
+          row <- rows(table),
+          {cell, column} <-
+            ~r/<w:tc>.*?<\/w:tc>/s
+            |> Regex.scan(row)
+            |> Enum.map(&hd/1)
+            |> Enum.zip([:kk, :ru]),
+          paragraph <- paragraphs(cell),
+          [_, name] <- [Regex.run(~r/_{12,}\s*\/\s*([^\/]*?)\s*\//u, text_of(paragraph))],
+          do: {column, name}
+
+    Enum.group_by(cells, &elem(&1, 0), &elem(&1, 1))
+  end
+
   test "S4 the references point to their clauses in all four cases" do
     for fixed? <- [true, false], probation? <- [true, false], {lang, column} <- @columns do
       bin = fill(data(%{fixed_term?: fixed?, probation?: probation?}), lang)

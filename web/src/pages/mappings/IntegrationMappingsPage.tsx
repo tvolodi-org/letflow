@@ -24,6 +24,7 @@ import { classifyError } from '@/utils/classifyError'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { IntegrationMappingsIntlProvider } from '@/i18n/IntegrationMappingsIntlProvider'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
+import { formatDate } from '@/i18n/format'
 import {
   integrationMappingsApi,
   type IntegrationMapping,
@@ -175,7 +176,7 @@ function Inner({
       ),
     },
     { id: 'rules', header: f({ id: 'mappings.col.rules' }), mono: true, render: (m) => String(m.rules.length) },
-    { id: 'updated', header: f({ id: 'mappings.col.updated' }), mono: true, render: (m) => m.updated_at.slice(0, 10) },
+    { id: 'updated', header: f({ id: 'mappings.col.updated' }), mono: true, render: (m) => formatDate(m.updated_at) || '—' },
   ]
 
   const patchRule = (i: number, patch: Partial<RuleDraft>) =>

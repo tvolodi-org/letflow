@@ -372,12 +372,12 @@ defmodule Letflow.Documents.FormTemplate.Sanitizer do
               Map.has_key?(parts, resolved) ->
                 {:cont,
                  {:ok,
-                  kept ++
-                    [
-                      {"Relationship",
-                       Enum.filter(elem(rel, 1), fn {k, _} -> k in ["Id", "Type", "Target"] end),
-                       []}
-                    ], MapSet.put(ids, id)}}
+                  [
+                    {"Relationship",
+                     Enum.filter(elem(rel, 1), fn {k, _} -> k in ["Id", "Type", "Target"] end),
+                     []}
+                    | kept
+                  ], MapSet.put(ids, id)}}
 
               true ->
                 {:cont, {:ok, kept, MapSet.put(ids, id)}}
@@ -386,7 +386,8 @@ defmodule Letflow.Documents.FormTemplate.Sanitizer do
 
         case result do
           {:ok, kept, _} ->
-            {:cont, {:ok, Map.put(acc, name, {"Relationships", [{"xmlns", @rel_ns}], kept})}}
+            tree = {"Relationships", [{"xmlns", @rel_ns}], Enum.reverse(kept)}
+            {:cont, {:ok, Map.put(acc, name, tree)}}
 
           error ->
             {:halt, error}
@@ -411,12 +412,12 @@ defmodule Letflow.Documents.FormTemplate.Sanitizer do
       Enum.reduce_while(segments, [], fn
         s, acc when s in ["", "."] -> {:cont, acc}
         "..", [] -> {:halt, :error}
-        "..", acc -> {:cont, Enum.drop(acc, -1)}
-        s, acc -> {:cont, acc ++ [s]}
+        "..", [_ | acc] -> {:cont, acc}
+        s, acc -> {:cont, [s | acc]}
       end)
       |> case do
         :error -> :error
-        path -> Enum.join(path, "/")
+        path -> path |> Enum.reverse() |> Enum.join("/")
       end
     end
   end
@@ -428,12 +429,12 @@ defmodule Letflow.Documents.FormTemplate.Sanitizer do
 
         ids =
           if parts[relpath],
-            do: Enum.map(Xml.named(parts[relpath], "Relationship"), &Xml.attr(&1, "Id")),
-            else: []
+            do: MapSet.new(Xml.named(parts[relpath], "Relationship"), &Xml.attr(&1, "Id")),
+            else: MapSet.new()
 
         Enum.any?(Xml.nodes(tree), fn {_, attrs, _} ->
           Enum.any?(attrs, fn {k, v} ->
-            (String.starts_with?(k, "r:") or k == "o:relid") and v not in ids
+            (String.starts_with?(k, "r:") or k == "o:relid") and not MapSet.member?(ids, v)
           end)
         end)
       end)
