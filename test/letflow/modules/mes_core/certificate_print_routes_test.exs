@@ -160,7 +160,8 @@ defmodule Letflow.Modules.MesCore.CertificatePrintRoutesTest do
       body = Jason.decode!(call("/lots/#{a.lot}/certificate", a.tok_a).resp_body)
 
       assert text =~ "L1"
-      assert text =~ body["batches"][0]["work_order_number"]
+      [batch | _] = body["batches"]
+      assert text =~ batch["work_order_number"]
       assert text =~ "pH"
       assert text =~ "mixer stopped"
 
