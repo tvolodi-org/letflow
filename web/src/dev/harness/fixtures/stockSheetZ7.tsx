@@ -13,12 +13,11 @@ const noop = () => undefined
 
 const headed = (children: ReactElement, extra?: ReactElement): ReactElement => (
   <StockIntlProvider>
-    <div className="lf-main">
-      <main className="lf-content">
+    <>
+      
         <PageHeader eyebrow="Stock" title="Balances" lede="Official forms are in one menu." actions={children} />
         {extra}
-      </main>
-    </div>
+    </>
   </StockIntlProvider>
 )
 

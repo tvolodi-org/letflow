@@ -99,7 +99,7 @@ Pins that move (grep at build time, from the T-4219 precedent): `length(snapshot
 
 ## 6. The screens
 
-- Definition screen (`DefinitionEditorPage`, copy button "Copy as draft" in `web/src/pages/definitions/DefinitionListPage.tsx` exists): for a draft or active copy of a module-shipped process, a block "Use this copy for: <module process>" with the choice "the standard / this copy", a reason box, and a Save. Locked nodes are drawn read-only (T-2611 section 3). The copy's header shows "based on <key> version Y".
+- Definition screen (`DefinitionEditorPage`, the copy action "Copy as draft" in the row menu of `web/src/pages/definitions/DefinitionListPage.tsx` exists): for a draft or active copy of a module-shipped process, a block "Use this copy for: <module process>" with the choice "the standard / this copy", a reason box, and a Save. Locked nodes are drawn read-only (T-2611 section 3). The copy's header shows "based on <key> version Y".
 - Definition list: for a module-shipped process the row shows which one runs ("the standard" / "my copy").
 - Module screen (stock documents, assets, maintenance): a strip above the document actions, only for the tenant administrator: "This tenant runs its own copy of <process>" with the name of the copy, the standard version it was based on, a stale notice when the module's standard is newer, and a "Go back to the standard" button (DELETE of the binding; the copy stays in the list). Nothing else on the module screens changes for other users.
 - Every label comes from the i18n catalog; none is written in this page. The label list and the shot matrix (1440/390, light/dark, en/ru/kk) belong to the web build task.

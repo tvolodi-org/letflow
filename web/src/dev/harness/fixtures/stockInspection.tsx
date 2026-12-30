@@ -165,9 +165,9 @@ function withAccess(page: ReactElement, access: AccessState): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={access}>
-        <div className="lf-main">
-          <main className="lf-content">{page}</main>
-        </div>
+        <>
+          {page}
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

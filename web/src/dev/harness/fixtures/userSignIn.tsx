@@ -43,7 +43,7 @@ function Shell({ children }: { children: React.ReactElement }) {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={ACCESS}>
-        <main className="lf-content">{children}</main>
+        <>{children}</>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

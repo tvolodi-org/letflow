@@ -58,11 +58,10 @@ const screen = (name: string, state: ReturnType<typeof access>, fixtureRoutes = 
   render: () => (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={state}>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <FirstStepsChecklist />
-          </main>
-        </div>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   ),

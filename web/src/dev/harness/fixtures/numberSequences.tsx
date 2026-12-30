@@ -74,11 +74,10 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
     render: ({ lang }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <NumberSequencesPage locale={lang} {...spec.props} />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

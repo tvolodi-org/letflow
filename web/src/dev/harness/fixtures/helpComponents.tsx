@@ -73,9 +73,9 @@ function Shell({ children }: { children: ReactElement }): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={ACCESS}>
-        <div className="lf-main">
-          <main className="lf-content">{children}</main>
-        </div>
+        <>
+          {children}
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

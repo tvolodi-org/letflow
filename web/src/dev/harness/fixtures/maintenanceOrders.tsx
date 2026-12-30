@@ -184,9 +184,9 @@ const TECHNICIAN = access(['TasksRead', 'TasksComplete'])
 const withAuth = (page: ReactElement, state = MANAGER): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={state}>
-      <div className="lf-main">
-        <main className="lf-content">{page}</main>
-      </div>
+      <>
+        {page}
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )
