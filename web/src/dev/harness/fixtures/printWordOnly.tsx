@@ -15,9 +15,9 @@ const offer = { save: () => undefined }
 function page(menu: ReactElement): ReactElement {
   return (
     <IntlProvider locale="en" messages={{}}>
-      <div className="lf-main">
-        <main className="lf-content lf-content--fluid">{menu}</main>
-      </div>
+      <>
+        {menu}
+      </>
     </IntlProvider>
   )
 }

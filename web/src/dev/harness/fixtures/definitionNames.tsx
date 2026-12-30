@@ -64,11 +64,10 @@ const AUTH = {
 function frame(page: ReactElement): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           {page}
-        </main>
-      </div>
+      </>
     </AuthContext.Provider>
   )
 }

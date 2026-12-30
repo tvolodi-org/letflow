@@ -104,9 +104,9 @@ const PLANNER = {
 const withAuth = (screen: ReactElement, state = READER): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={state}>
-      <div className="lf-main">
-        <main className="lf-content lf-content--fluid">{screen}</main>
-      </div>
+      <>
+        {screen}
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )
