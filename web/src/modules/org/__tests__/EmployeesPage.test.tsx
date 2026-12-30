@@ -474,6 +474,26 @@ describe('W4 W5 edit transfer retire', () => {
     expect(writeCalls(clientMock)[1].body['user_id']).toBeNull()
   })
 
+  it('REQ-966: the empty choice of the user picker is "No user account" and it empties the value', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Emp E1')
+    pick('Emp E1')
+    // the linked user is shown by its name (the list of the users holds it)
+    await waitFor(() => expect(pickerInput('user_id')).toHaveValue('Ann – ann@x.kz'))
+    // the empty choice stands first in the list of the picker, with the word of the screen
+    await openPicker('user_id')
+    const empty = await screen.findByTestId('org-field-user_id-option-')
+    expect(empty.textContent).toContain(orgMessages.en['org.employees.noUser'])
+    fireEvent.click(empty)
+    // the value is empty now: the field shows the word of the choice
+    expect(pickerInput('user_id')).toHaveValue(orgMessages.en['org.employees.noUser'])
+    fireEvent.change(screen.getByLabelText(/^Full name/), { target: { value: 'Ann Smith' } })
+    fireEvent.click(screen.getByTestId('org-save'))
+    await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
+    expect(writeCalls(clientMock)[0].body['user_id']).toBeNull()
+  })
+
   it('transfers with a position, then without one (null), and retires', async () => {
     fakeServer(clientMock, DATA)
     renderOrg(PATH, withEmployeesAtom)

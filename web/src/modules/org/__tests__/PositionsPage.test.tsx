@@ -6,7 +6,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { fakeServer, problem, queryBodies, rec, renderOrg, withBothAtoms, withEmployeesAtom, writeCalls } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
 import { uiMessages } from '@/components/ui/uiMessages'
-import { choose, optionIds } from './orgPickerDriver'
+import { choose, optionIds, openPicker, pickerInput, shownRows } from './orgPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -65,6 +65,31 @@ describe('L1 L2 list and unit filter', () => {
     expect(await screen.findByText('Pos P2')).toBeInTheDocument()
     const last = queryBodies(clientMock, 'org_position').at(-1) as { filters: unknown[] }
     expect(last.filters).toContainEqual({ field: 'org_unit_id', op: 'eq', value: 'u-2' })
+  })
+
+  it('REQ-966: the unit filter narrows as the term is typed and the empty value means all units', async () => {
+    fakeServer(clientMock, DATA)
+    renderOrg(PATH, withEmployeesAtom)
+    await screen.findByText('Pos P2')
+    const input = await openPicker('unit_filter')
+    // a code: the list of the filter narrows to the one department
+    fireEvent.change(input, { target: { value: 'U1' } })
+    expect(shownRows('unit_filter')).toEqual(['All departments', 'U1–Unit U1'])
+    // a name: the same list narrows the other way
+    fireEvent.change(input, { target: { value: 'Unit U2' } })
+    expect(shownRows('unit_filter')).toEqual(['All departments', 'U2–Unit U2'])
+    // the term is dropped: the list holds every department again
+    fireEvent.change(input, { target: { value: '' } })
+    // a chosen department filters the list of the positions
+    await choose('unit_filter', 'u-1')
+    await waitFor(() => expect(screen.queryByText('Pos P2')).not.toBeInTheDocument())
+    expect(await screen.findByText('Pos P1')).toBeInTheDocument()
+    // the empty value means all units: the list of the positions holds them all again
+    await choose('unit_filter', '')
+    expect(pickerInput('unit_filter')).toHaveValue('All departments')
+    await waitFor(() => expect(screen.getByText('Pos P2')).toBeInTheDocument())
+    const last = queryBodies(clientMock, 'org_position').at(-1) as { filters: unknown[] }
+    expect(last.filters).not.toContainEqual(expect.objectContaining({ field: 'org_unit_id' }))
   })
 })
 

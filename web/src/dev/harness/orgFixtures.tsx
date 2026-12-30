@@ -180,10 +180,10 @@ function OrgHarness(props: {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={props.access ?? ACCESS}>
-        <main className="lf-content">
+        <>
           {props.children}
           <AutoOpen nodeId={props.nodeId} active={props.state === 'default'} then={props.then} />
-        </main>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )
@@ -482,6 +482,10 @@ export const orgEmptyPickerScreens: HarnessScreen[] = [
   pickerScreen('org-employees-picker-open', <EmployeesPage />, <OpenPicker name="org_unit_id" first="org-create" />),
   pickerScreen('org-employees-picker-nomatch', <EmployeesPage />, <OpenPicker name="org_unit_id" first="org-create" term="zzz" />),
   pickerScreen('org-employees-transfer', <EmployeesPage />, null, 'e-1', 'org-transfer-open'),
+  // REQ-966 (T-5398): the list of a picker inside a dialog. The list of the picker is portaled to the body
+  // of the page, so it stands on a layer of its own: without it the list opened behind the scrim of the
+  // dialog and the row could not be chosen (the fix is the layer of the popup, base.css).
+  pickerScreen('org-employees-transfer-picker', <EmployeesPage />, <OpenPicker name="transfer_unit" first="org-transfer-open" />, 'e-1', 'org-transfer-open'),
   {
     name: 'org-sites-empty-refs',
     routes: [queryRoute()],

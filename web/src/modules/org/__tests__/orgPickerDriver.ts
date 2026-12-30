@@ -35,3 +35,8 @@ export async function optionTexts(name: string): Promise<string[]> {
   fireEvent.keyDown(input, { key: 'Escape' })
   return texts
 }
+
+/** The rows of the open list as they read, without the parents line; the list stays open. */
+export function shownRows(name: string): string[] {
+  return rows(name).map((r) => r.querySelector('.lf-ref')!.textContent ?? '')
+}

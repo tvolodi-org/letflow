@@ -47,7 +47,7 @@ function BannerBar() {
   }, [])
   const setLocale = useUiLocaleStore((s) => s.setLocale)
   return (
-    <div className="lf-main">
+    <>
       <TopBar
         end={
           <LanguageSwitcher
@@ -57,10 +57,8 @@ function BannerBar() {
           />
         }
       />
-      <main className="lf-content">
-        <TestEnvironmentBanner />
-      </main>
-    </div>
+      <TestEnvironmentBanner />
+    </>
   )
 }
 
@@ -70,11 +68,10 @@ export const stockR7Screens: HarnessScreen[] = [
     routes,
     render: () => (
       <AuthContext.Provider value={AUTH}>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <MovementsPage />
-          </main>
-        </div>
+        </>
       </AuthContext.Provider>
     ),
   },

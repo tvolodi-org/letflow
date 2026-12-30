@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { noUuidOnScreen } from '@/test-utils/noUuidInDom'
-import { choose, openPicker, optionIds, optionTexts, pickerInput } from './orgPickerDriver'
+import { choose, openPicker, optionIds, optionTexts, pickerInput, shownRows } from './orgPickerDriver'
 import { fakeServer, problem, rec, renderOrg, withAllAtoms, withBothAtoms, writeCalls } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
 
@@ -63,8 +63,6 @@ const type = async (name: string, term: string) => {
   fireEvent.change(input, { target: { value: term } })
   return input
 }
-const shownRows = (name: string) =>
-  Array.from(document.querySelectorAll(`[data-testid^="org-field-${name}-option-"] .lf-ref`)).map((r) => r.textContent)
 
 async function newSite() {
   fakeServer(clientMock, DATA)
@@ -159,6 +157,22 @@ describe('search and keyboard of the legal company', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'Tab' })
     expect(list()).not.toBeInTheDocument()
+  })
+
+  it('Escape with the list closed clears the typed field', async () => {
+    await newSite()
+    const input = await screen.findByTestId<HTMLInputElement>('org-field-legal_entity_id-input')
+    const list = () => screen.queryByTestId('org-field-legal_entity_id-list')
+    // the typed term opens the list
+    fireEvent.change(input, { target: { value: 'alp' } })
+    expect(list()).toBeInTheDocument()
+    // the first Escape closes the list and keeps the term
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(list()).not.toBeInTheDocument()
+    expect(input).toHaveValue('alp')
+    // the list is closed now: the Escape clears the field
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(input).toHaveValue('')
   })
 })
 

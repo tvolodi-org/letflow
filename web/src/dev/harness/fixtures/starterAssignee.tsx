@@ -37,12 +37,11 @@ const EDIT_ROUTES: FixtureRoute[] = [
 function Frame({ children }: { children: ReactElement }): ReactElement {
   const intl = useIntl()
   return (
-    <div className="lf-main">
-      <main className="lf-content">
+    <>
+      
         <PageHeader eyebrow={intl.formatMessage({ id: 'processDiagram.edit.pageEyebrow' })} title="Register visitor" lede={intl.formatMessage({ id: 'processDiagram.edit.pageLede' })} />
         {children}
-      </main>
-    </div>
+    </>
   )
 }
 
@@ -78,9 +77,9 @@ const taskScreen = (name: string, isStarter: boolean): HarnessScreen => ({
   render: () => (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={ACCESS}>
-        <div className="lf-main">
-          <main className="lf-content"><TaskInboxPage /></main>
-        </div>
+        <>
+          <TaskInboxPage />
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   ),

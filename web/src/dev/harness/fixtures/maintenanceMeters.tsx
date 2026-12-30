@@ -166,9 +166,9 @@ const TECHNICIAN = access(['MaintenanceRead', 'MaintenanceMeterReadingEnter'])
 const withAuth = (page: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={TECHNICIAN}>
-      <div className="lf-main">
-        <main className="lf-content">{page}</main>
-      </div>
+      <>
+        {page}
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )

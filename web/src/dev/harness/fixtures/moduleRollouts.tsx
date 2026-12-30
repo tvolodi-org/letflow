@@ -85,9 +85,9 @@ function screen(name: string, id: string | null, notFound = false): HarnessScree
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <main className="lf-content">
+          <>
             <ModuleRolloutsPage />
-          </main>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -103,11 +103,11 @@ const forbidden: HarnessScreen = {
   render: () => (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={DENIED}>
-        <main className="lf-content">
+        <>
           <RequirePermission permission="ModuleRolloutsManage" platformOnly>
             <ModuleRolloutsPage />
           </RequirePermission>
-        </main>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   ),
