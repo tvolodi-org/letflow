@@ -194,6 +194,7 @@ defmodule Letflow.Routers.TenantsFirstAdminResetTest do
       Repo.insert!(
         %Letflow.Identity.User{
           username: "first-admin",
+          password_hash: "__NO_PASSWORD_SET__",
           display_name: "First admin",
           email: @email,
           status: :active

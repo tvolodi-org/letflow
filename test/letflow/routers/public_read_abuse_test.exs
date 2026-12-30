@@ -8,6 +8,8 @@ defmodule Letflow.Routers.PublicReadAbuseTest do
 
   use Letflow.DataCase, async: false
 
+  import Ecto.Query, only: [from: 2]
+
   import Plug.Test
   import Plug.Conn
 
