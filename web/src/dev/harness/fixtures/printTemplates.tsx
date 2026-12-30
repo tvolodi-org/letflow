@@ -10,7 +10,8 @@ const ACCESS: AccessState = { status: 'ready', info: { roles: [], platform_tenan
 
 const row = (id: string, status: string, version: number) => ({
   id, type_key: 'invoice', locale: 'ru', version_no: version, status, layout_hash: `hash-${id}`, layout_schema_version: 1,
-  created_by: 'Aida Nurova', activated_by: null, activated_at: null, retired_at: null, reason_code: null,
+  created_by: 'Aida Nurova', activated_by: null, activated_at: status === 'draft' ? null : '2026-10-03T09:15:00Z',
+  retired_at: status === 'retired' ? '2026-10-20T16:40:00Z' : null, reason_code: null,
   inserted_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z',
 })
 
