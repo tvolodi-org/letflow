@@ -99,7 +99,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
       children: [
         Text(
           key: const Key('stock-count-status'),
-          '${order.number ?? order.id} · ${order.status}',
+          '${order.number ?? order.id} · ${countStatusLabel(order.status)}',
         ),
         Row(
           children: [
