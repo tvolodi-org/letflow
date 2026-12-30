@@ -35,7 +35,6 @@ const _unit2 = '44444444-4444-4444-8444-444444444444';
 const _query = '/api/v1/entities/query';
 
 late FakeScanSource source;
-late Directory _dir;
 
 Map<String, dynamic> _line() => {
   'line_no': 1,
@@ -129,7 +128,9 @@ Future<void> _shot(WidgetTester t, String name) async {
     final b = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final img = await b.toImage(pixelRatio: 1);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
-    File('${_dir.path}/$name').writeAsBytesSync(data!.buffer.asUint8List());
+    File('${shotDirectory().path}/$name').writeAsBytesSync(
+      data!.buffer.asUint8List(),
+    );
   });
 }
 
@@ -137,9 +138,7 @@ void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
     await loadLetflowFonts();
-    _dir = Directory(
-      '${Platform.environment['TEAM_TASKDIR'] ?? Directory.systemTemp.path}/shots',
-    )..createSync(recursive: true);
+    shotDirectory();
   });
 
   for (final lang in ['en', 'ru', 'kk']) {

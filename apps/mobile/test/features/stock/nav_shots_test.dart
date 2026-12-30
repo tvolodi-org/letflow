@@ -26,14 +26,12 @@ const _query = '/api/v1/entities/query';
 final _key = GlobalKey();
 
 Future<void> _shot(WidgetTester t, String name) async {
-  final dir = Directory(
-    '${Platform.environment['TEAM_TASKDIR'] ?? Directory.systemTemp.path}/shots',
-  )..createSync(recursive: true);
+  final dir = shotDirectory();
   await t.runAsync(() async {
     final b = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final img = await b.toImage(pixelRatio: 1);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
-    File('${dir.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+    File('${dir.path}/$name').writeAsBytesSync(data!.buffer.asUint8List());
   });
 }
 
