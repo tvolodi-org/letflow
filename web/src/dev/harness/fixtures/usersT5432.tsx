@@ -100,7 +100,7 @@ function screen(name: string, page: React.ReactElement, extra: Partial<HarnessSc
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <main className="lf-content">{page}</main>
+          {page}
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
