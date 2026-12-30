@@ -11,8 +11,10 @@ defmodule Letflow.Routers.TenantConfigBundleTest do
   import Plug.Test
   import Plug.Conn
   import ExUnit.CaptureLog
+  import Ecto.Query, only: [from: 2]
 
   alias Letflow.Audit
+  alias Letflow.Audit.Entry
   alias Letflow.Identity
   alias Letflow.Identity.Tenant
   alias Letflow.Modules.Installs
@@ -986,6 +988,67 @@ defmodule Letflow.Routers.TenantConfigBundleTest do
 
       assert import_(t, d).status == 200
       assert length(audit_entries(t)) == 1
+    end
+  end
+
+  describe "T-5449 an import cannot write or wipe role grants" do
+    test "a different grant list is refused; a bundle without the key keeps it" do
+      t = tenant!("t5449-bundle")
+
+      # Global tables with an FK to tenants; runs before the fixture's own teardown.
+      on_exit(fn ->
+        for table <-
+              ~w(solution_pack_installs solution_pack_artefact_bases entity_column_promotions) do
+          Repo.query!("DELETE FROM #{table} WHERE tenant_id = $1", [
+            Ecto.UUID.dump!(t.tenant_id)
+          ])
+        end
+      end)
+
+      for id <- ["catalog_items", "codes", "org", "locations", "stock", "assets"] do
+        {:ok, _} =
+          Installs.install(id, Ecto.UUID.generate(), prefix: t.schema_name, rationale: "test")
+      end
+
+      before = module_settings(t, "assets")
+      assert before["storekeeper_grants"] == ["AssetsRead", "AssetsPost"]
+
+      conn = import_(t, bundle(%{}, [{"assets", %{"storekeeper_grants" => ["AssetsRead"]}}]))
+      assert conn.status == 422
+      assert module_settings(t, "assets") == before
+
+      assert import_(t, bundle(%{}, [{"assets", %{}}])).status == 200
+      assert module_settings(t, "assets") == before
+
+      # REQ-552 criterion 6: the omitted protected key is no difference on a re-import.
+      audited = fn ->
+        Repo.aggregate(
+          from(e in Entry,
+            where: e.action in ["module.settings_changed", "tenant_config_bundle.import"]
+          ),
+          :count,
+          prefix: t.schema_name
+        )
+      end
+
+      count = audited.()
+      again = import_(t, bundle(%{}, [{"assets", %{}}]))
+      assert again.status == 200
+      assert %{"modules_changed" => 0, "modules_unchanged" => 1} = Jason.decode!(again.resp_body)
+      assert audited.() == count
+
+      changed = bundle(%{}, [{"assets", %{"count_signer_role" => "DISTINCTROLE"}}])
+      assert import_(t, changed).status == 200
+
+      entries =
+        Repo.all(from(e in Entry, where: e.action == "module.settings_changed"),
+          prefix: t.schema_name
+        )
+
+      assert Enum.any?(entries, &("count_signer_role" in &1.after_state["changed_keys"]))
+
+      encoded = Jason.encode!(Enum.map(entries, &[&1.before_state, &1.after_state]))
+      refute encoded =~ "DISTINCTROLE"
     end
   end
 end
