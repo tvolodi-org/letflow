@@ -131,12 +131,11 @@ const RUNNER = access(['MaintenanceRead', 'MaintenancePlanManage', 'MaintenanceO
 const withAuth = (state: typeof PLANNER, driver: ReactElement | null = null): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={state}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <MaintenancePlansPage />
           {driver}
-        </main>
-      </div>
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )

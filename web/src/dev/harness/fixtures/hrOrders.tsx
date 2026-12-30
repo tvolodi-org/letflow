@@ -292,11 +292,10 @@ const failingOrgRoute: FixtureRoute = {
 const page = (children: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <RequirePermission permission="HrAccess">{children}</RequirePermission>
-        </main>
-      </div>
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )
@@ -400,9 +399,9 @@ const signNotFoundRoute: FixtureRoute = {
 const directorPage = (children: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={DIRECTOR_ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">{children}</main>
-      </div>
+      <>
+        {children}
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )
