@@ -1,49 +1,56 @@
 // @vitest-environment jsdom
-/** O-003 / checklist 19: the install how-to sits on the main screen, can be marked read, and opens again. */
+/** O-003 / checklist 19 and T-5430: the install guide is a closed line on a phone that opens on a tap; it is not
+ *  drawn on a wider screen or in the installed app. */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { InstallHint } from '../InstallHint'
 import { installHintMessages } from '../installHintMessages'
 expect.extend(jestDomMatchers)
 
-beforeEach(() => window.localStorage.clear())
+function device({ phone, installed = false }: { phone: boolean; installed?: boolean }) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width') ? phone : installed,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }))
+}
+
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   useUiLocaleStore.getState().setLocaleTransient(null)
 })
 
 describe('InstallHint', () => {
-  it('H1 unread: how-to open with iPhone and Android steps', () => {
-    render(<InstallHint userKey="u1" />)
-    expect(screen.getByTestId('install-hint')).toBeInTheDocument()
-    expect(screen.getByText(/Add to Home Screen/)).toBeInTheDocument()
-    expect(screen.getByText(/Install app/)).toBeInTheDocument()
-    expect(screen.queryByTestId('install-hint-open')).toBeNull()
-  })
-
-  it('H2 "I have read it" hides it, remembers per user, entry stays and opens it again', async () => {
+  it('H1 phone: one closed line that opens on a tap and closes again', async () => {
+    device({ phone: true })
     const user = userEvent.setup()
-    const { unmount } = render(<InstallHint userKey="u1" />)
-    await user.click(screen.getByTestId('install-hint-read'))
-    expect(screen.queryByTestId('install-hint')).toBeNull()
+    render(<InstallHint />)
     expect(screen.getByTestId('install-hint-open')).toBeInTheDocument()
-    unmount()
-    // remembered after a reload, only for the same user
-    render(<InstallHint userKey="u1" />)
     expect(screen.queryByTestId('install-hint')).toBeNull()
     await user.click(screen.getByTestId('install-hint-open'))
     expect(screen.getByTestId('install-hint')).toBeInTheDocument()
     await user.click(screen.getByTestId('install-hint-read'))
+    expect(screen.queryByTestId('install-hint')).toBeNull()
     expect(screen.getByTestId('install-hint-open')).toBeInTheDocument()
-    cleanup()
-    render(<InstallHint userKey="u2" />)
-    expect(screen.getByTestId('install-hint')).toBeInTheDocument()
   })
 
-  it.each(['ru', 'kk'] as const)('H3 %s texts exist and differ from English', (loc) => {
+  it('H2 a wide screen draws nothing', () => {
+    device({ phone: false })
+    const { container } = render(<InstallHint />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('H3 the installed app draws nothing', () => {
+    device({ phone: true, installed: true })
+    const { container } = render(<InstallHint />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it.each(['ru', 'kk'] as const)('H4 %s has its own words', (loc) => {
     expect(installHintMessages[loc].title).not.toBe(installHintMessages.en.title)
     expect(installHintMessages[loc].read).not.toBe(installHintMessages.en.read)
     expect(installHintMessages[loc].iphoneSteps).toHaveLength(installHintMessages.en.iphoneSteps.length)
