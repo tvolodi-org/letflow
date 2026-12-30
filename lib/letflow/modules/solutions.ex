@@ -159,7 +159,7 @@ defmodule Letflow.Modules.Solutions do
         with :ok <- check_none_already_installed(solution.modules, prefix),
              sorted = topo_sort(solution.modules),
              {:ok, tenant_modules} <- install_all(sorted, actor_id, opts),
-             :ok <- apply_all_settings(sorted, opts) do
+             :ok <- apply_all_settings(sorted, Keyword.put(opts, :actor_id, actor_id)) do
           tenant_modules
         else
           {:error, reason} -> Repo.rollback(reason)
@@ -226,10 +226,8 @@ defmodule Letflow.Modules.Solutions do
 
   @spec apply_all_settings([solution_module()], keyword()) :: :ok | {:error, term()}
   defp apply_all_settings(sorted_modules, opts) do
-    prefix = opts[:prefix]
-
     Enum.reduce_while(sorted_modules, :ok, fn module_entry, :ok ->
-      case Installs.put_settings(module_entry.module_id, module_entry.settings, prefix: prefix) do
+      case Installs.put_settings(module_entry.module_id, module_entry.settings, opts) do
         {:ok, _} -> {:cont, :ok}
         {:error, _} = err -> {:halt, err}
       end
