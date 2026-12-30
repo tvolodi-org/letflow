@@ -1,7 +1,7 @@
 /** CountScanPanel — REQ-822 (K7b), REQ-818. The scan field of the count sheet (keyboard-wedge scanner): it keeps the
  *  focus, sends on Enter and is always emptied. A scan made while another is being sent is kept and sent next, in order.
  *  The server keeps the current place; a request with no answer is never repeated (a repeat would count one more). */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useIntl } from 'react-intl'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
@@ -26,17 +26,19 @@ export function CountScanPanel({
   orderId,
   knownPlaceId,
   onLine,
+  inputRef,
 }: {
   orderId: string
-  /** The place of the caller's last place scan as the entry log tells it (after a reload). */
-  knownPlaceId: string | null
+  /** The place of the caller's last place scan as the entry log tells it (after a reload): null when the log has
+   *  none, undefined while the log is not fully loaded, and then nothing is said about the place. */
+  knownPlaceId: string | null | undefined
   onLine: (lineNo: number | null) => void
+  inputRef: RefObject<HTMLInputElement>
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const queryClient = useQueryClient()
   const tenantId = useAuth().session?.tenant_id ?? ''
-  const inputRef = useRef<HTMLInputElement | null>(null)
   const queue = useRef<string[]>([])
   const sending = useRef(false)
   const [text, setText] = useState('')
@@ -48,7 +50,7 @@ export function CountScanPanel({
 
   useEffect(() => {
     inputRef.current?.focus()
-  }, [])
+  }, [inputRef])
 
   async function drain() {
     if (sending.current) return
@@ -101,11 +103,13 @@ export function CountScanPanel({
     <FormSection title={t('assets.sheet.scan.title')}>
       <div className="lf-form" data-testid="count-scan">
         {/* A wrong place makes every following line wrong: normal text, the name in bold. */}
-        <p className="lf-countplace" data-testid="scan-place">
-          {placeId
-            ? intl.formatMessage({ id: 'assets.sheet.scan.place' }, { name: <strong key="name">{name('location_node', placeId)}</strong> })
-            : t('assets.sheet.scan.noPlace')}
-        </p>
+        {placeId || knownPlaceId === null ? (
+          <p className="lf-countplace" data-testid="scan-place">
+            {placeId
+              ? intl.formatMessage({ id: 'assets.sheet.scan.place' }, { name: <strong key="name">{name('location_node', placeId)}</strong> })
+              : t('assets.sheet.scan.noPlace')}
+          </p>
+        ) : null}
         <Field label={t('assets.sheet.scan.label')} hint={t('assets.sheet.scan.hint')} mono>
           <input
             ref={inputRef}

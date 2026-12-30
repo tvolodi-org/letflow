@@ -5,8 +5,10 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
+import type { AccessState } from '@/auth/access/types'
 import type { CountLine } from '../counts/assetCounts.api'
 import { lineBody, sheetSigners } from '../counts/countSheetModel'
+import { assetsMessages } from '../assetsMessages'
 import { COUNTS, COUNT_MASTERS, FULL, LIST, READ_ONLY, order } from './assetCountsTestKit'
 import { fakeMasters, refusal, renderAssets } from './registerTestKit'
 
@@ -42,15 +44,21 @@ interface Fake {
   lines?: CountLine[]
   scans?: (unknown | Promise<unknown>)[]
   fail?: Record<string, unknown>
+  freeze?: boolean
+  /** Pages of the entry log, the first first. */
+  entries?: unknown[][]
 }
 
 function fake(f: Fake = {}) {
-  const current = order({ status: f.status ?? 'counting', sheet_document_id: f.status === 'counted' ? 'sd1' : null, location_ids: ['l1'] })
+  const current = order({ status: f.status ?? 'counting', sheet_document_id: f.status === 'counted' ? 'sd1' : null, location_ids: ['l1'], freeze_locations: f.freeze ?? false })
   fakeMasters(clientMock, COUNT_MASTERS)
   const masters = clientMock.post.getMockImplementation()!
-  clientMock.get.mockImplementation(async (path: string) => {
+  clientMock.get.mockImplementation(async (path: string, params?: Record<string, string>) => {
     if (path === `${COUNTS}/c1/lines`) return { rows: f.lines ?? [line(1), line(2)], next_cursor: null }
-    if (path === `${COUNTS}/c1/entries`) return { rows: [], next_cursor: null }
+    if (path === `${COUNTS}/c1/entries`) {
+      const page = Number(params?.['cursor'] ?? 0)
+      return { rows: f.entries?.[page] ?? [], next_cursor: page + 1 < (f.entries?.length ?? 0) ? String(page + 1) : null }
+    }
     if (path === `${COUNTS}/c1`) return current
     if (path === COUNTS) return { rows: [current], next_cursor: null }
     return { rows: [], next_cursor: null }
@@ -255,6 +263,102 @@ describe('count sheet: lines', () => {
   })
 })
 
+const ME: AccessState = {
+  status: 'ready',
+  info: { roles: [], platform_tenant: false, permissions: ['AssetsRead', 'AssetsCountOrder', 'AssetsCountRecord'], user_id: 'u1' },
+}
+const placeScan = (n: number, place: string, who = 'u1') => ({
+  entry_no: n,
+  line_no: null,
+  action: 'scan',
+  method: 'scan',
+  scanned_text: 'ROOM',
+  scan_outcome: 'location_set',
+  location_id: place,
+  entered_by: who,
+  entered_by_employee_id: null,
+  entered_at: '2026-11-10T05:00:00Z',
+})
+/** Makes one read answer by `respond` instead of the fake. */
+function override(path: string, respond: (params?: Record<string, string>) => Promise<unknown> | undefined) {
+  const get = clientMock.get.getMockImplementation()!
+  clientMock.get.mockImplementation(async (p: string, params?: Record<string, string>) => {
+    if (p === path) {
+      const mine = respond(params)
+      if (mine !== undefined) return mine
+    }
+    return get(p, params)
+  })
+}
+
+describe('count sheet: the current place after a reload', () => {
+  it("shows the caller's last place of the log, not another person's", async () => {
+    fake({ entries: [[placeScan(1, 'l2'), placeScan(2, 'l1', 'u2')]] })
+    await open(ME)
+    await waitFor(() => expect(screen.getByTestId('scan-place')).toHaveTextContent('Room 2'))
+  })
+
+  it('loads every page of the log before it tells the place', async () => {
+    fake({ entries: [[placeScan(1, 'l1')], [placeScan(201, 'l2')]] })
+    await open(ME)
+    await waitFor(() => expect(screen.getByTestId('scan-place')).toHaveTextContent('Room 2'))
+  })
+
+  it.each([
+    ['is still loading', () => new Promise(() => {})],
+    ['failed to load', () => Promise.reject(refusal(500))],
+  ])('does not claim that there is no place while the log %s', async (_, respond) => {
+    fake()
+    override(`${COUNTS}/c1/entries`, respond)
+    await open(ME)
+    await screen.findByTestId('count-line-1')
+    expect(screen.queryByText('No place scanned yet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('scan-place')).not.toBeInTheDocument()
+  })
+
+  it('does not claim that there is no place when a later page of the log fails', async () => {
+    fake({ entries: [[], []] })
+    override(`${COUNTS}/c1/entries`, (params) => (params?.['cursor'] ? Promise.reject(refusal(500)) : undefined))
+    await open(ME)
+    await screen.findByTestId('count-line-1')
+    await waitFor(() => expect(clientMock.get.mock.calls.some(([, p]) => (p as Record<string, string>)?.['cursor'] === '1')).toBe(true))
+    expect(screen.queryByTestId('scan-place')).not.toBeInTheDocument()
+  })
+})
+
+describe('count sheet: a save in flight', () => {
+  it('takes no other change of the line until it is answered', async () => {
+    fake({ lines: [line(1, { counted_quantity: '1' })] })
+    let release: (v: unknown) => void = () => {}
+    clientMock.put.mockImplementation(() => new Promise((r) => (release = r)))
+    await open()
+    const card = await screen.findByTestId('count-line-1')
+    await userEvent.click(within(card).getByTestId('line-differs-1'))
+    await userEvent.selectOptions(within(card).getByLabelText('Condition'), 'damaged')
+    const inputs = () => [...card.querySelectorAll('input, select')]
+    expect(inputs().length).toBeGreaterThanOrEqual(4)
+    for (const input of inputs()) expect(input).toBeDisabled()
+    release(line(1))
+    await waitFor(() => expect(within(card).getByLabelText('Condition')).toBeEnabled())
+  })
+
+  it('takes no other quantity until it is answered', async () => {
+    fake({ lines: [line(1, { asset_kind: 'low_value', book_quantity: '4' })] })
+    clientMock.put.mockImplementation(() => new Promise(() => {}))
+    await open()
+    const input = await screen.findByTestId('line-quantity-1')
+    await userEvent.type(input, '3{Enter}')
+    await waitFor(() => expect(input).toBeDisabled())
+  })
+
+  it.each(['line-found-1', 'line-not-found-1'])('gives the focus back to the scan field after %s', async (button) => {
+    fake()
+    await open()
+    await userEvent.click(await screen.findByTestId(button))
+    await waitFor(() => expect(screen.getByTestId('scan-input')).toHaveFocus())
+  })
+})
+
 describe('count sheet: the actions of each state', () => {
   it('ordered: opens after one question', async () => {
     fake({ status: 'ordered' })
@@ -263,6 +367,24 @@ describe('count sheet: the actions of each state', () => {
     expect(clientMock.post.mock.calls.some(([p]) => p === `${COUNTS}/c1/open`)).toBe(false)
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open the count' }))
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(`${COUNTS}/c1/open`))
+  })
+
+  it('ordered with a freeze: the question says that the places are frozen', async () => {
+    fake({ status: 'ordered', freeze: true })
+    await open()
+    await userEvent.click(await screen.findByTestId('count-open'))
+    expect(screen.getByRole('dialog')).toHaveTextContent(assetsMessages.en['assets.sheet.confirm.open.freeze']!)
+  })
+
+  it('counted: a page of lines that fails is not told as still loading', async () => {
+    fake({ status: 'counted' })
+    override(`${COUNTS}/c1/lines`, (params) =>
+      params?.['cursor'] ? Promise.reject(refusal(500)) : Promise.resolve({ rows: [line(1)], next_cursor: 'p2' }),
+    )
+    await open()
+    await screen.findByRole('alert')
+    expect(screen.queryByText('Loading all lines to list who must sign.')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('count-sign')).not.toBeInTheDocument()
   })
 
   it('ordered: the refusal of the server is shown in words at the action', async () => {

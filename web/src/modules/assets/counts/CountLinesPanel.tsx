@@ -18,6 +18,7 @@ export function CountLinesPanel({
   scannedLine = null,
   uncountedLine = null,
   progress = false,
+  onAnswered,
 }: {
   orderId: string
   lines: ReturnType<typeof useCountLines>
@@ -26,6 +27,8 @@ export function CountLinesPanel({
   uncountedLine?: number | null
   /** Show "Counted n of m" (from the loaded lines) beside the heading. */
   progress?: boolean
+  /** Called when a Found or Not found save of a line is answered. */
+  onAnswered?: () => void
 }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
@@ -74,7 +77,7 @@ export function CountLinesPanel({
         <>
           <ul className="lf-countlines" data-testid="count-lines">
             {rows.map((line) => (
-              <CountLineCard key={line.line_no} orderId={orderId} line={line} editable={editable} mark={mark(line.line_no)} pickers={pickers} name={name} />
+              <CountLineCard key={line.line_no} orderId={orderId} line={line} editable={editable} mark={mark(line.line_no)} pickers={pickers} name={name} onAnswered={onAnswered} />
             ))}
           </ul>
           <LoadMore visible={query.hasNextPage} loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()} />

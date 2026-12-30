@@ -1,6 +1,6 @@
 /** CountSheetSignPanel — REQ-822 (K7b). The paper signatures of the closed sheet: the people who must sign, each with a
  *  tick, and one action for all. The list needs every line (the material responsible people), so it loads all pages. */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
@@ -12,18 +12,14 @@ import { useNames } from '../assetsNames'
 import { assetCountsApi, type AssetCountOrder } from './assetCounts.api'
 import { sheetErrorId, sheetSigners } from './countSheetModel'
 import { useAssetCountsWrite } from './useAssetCountsWrite'
-import type { useCountLines } from './useCountSheet'
+import { useAllPages, type useCountLines } from './useCountSheet'
 
 export function CountSheetSignPanel({ order, lines }: { order: AssetCountOrder; lines: ReturnType<typeof useCountLines> }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const toast = useToast()
   const { query, rows } = lines
-  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = query
-  useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage])
-  const complete = query.isSuccess && !hasNextPage
+  const complete = useAllPages(lines)
   const signers = complete ? sheetSigners(order, rows) : []
   const name = useNames([{ org_employee: signers.map((s) => s.id) }])
   const [ticked, setTicked] = useState<string[]>([])
@@ -36,6 +32,9 @@ export function CountSheetSignPanel({ order, lines }: { order: AssetCountOrder; 
     setAsking(false)
     if (res.ok) toast.success(t('assets.sheet.toast.sheetSigned'))
   }
+
+  // Without all lines nobody can be listed; the lines panel shows the error and its retry.
+  if (query.isError) return null
 
   return (
     <FormSection title={t('assets.sheet.sign.title')}>

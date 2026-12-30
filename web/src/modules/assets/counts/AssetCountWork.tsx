@@ -1,7 +1,7 @@
 /** AssetCountWork — REQ-822. The panels below the facts of an order, only what fits its state. K7b: the count sheet
  *  (open; scan, lines, found item, entry log, close; print and paper signatures). K7c adds the result. A person without
  *  `AssetsCountRecord` sees the panels without the actions; the server decides who is the chair. */
-import { useState } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import { useIntl } from 'react-intl'
 import { useAccess } from '@/auth/access/useAccess'
 import { ASSETS_COUNT_RECORD } from '../assetsPermissions'
@@ -14,7 +14,7 @@ import { CountScanPanel } from './CountScanPanel'
 import { CountSheetPrintMenu } from './CountSheetPrintMenu'
 import { CountSheetSignPanel } from './CountSheetSignPanel'
 import { CountStateAction } from './CountStateAction'
-import { useCountEntries, useCountLines } from './useCountSheet'
+import { useAllPages, useCountEntries, useCountLines } from './useCountSheet'
 
 function Counting({ order, canRecord }: { order: AssetCountOrder; canRecord: boolean }) {
   const { userId } = useAccess()
@@ -22,15 +22,25 @@ function Counting({ order, canRecord }: { order: AssetCountOrder; canRecord: boo
   const entries = useCountEntries(order.id)
   const [scanned, setScanned] = useState<number | null>(null)
   const [refusedClose, setRefusedClose] = useState(false)
-  // The caller's last place scan of the log; known only once the whole log is loaded.
-  const knownPlace = entries.query.hasNextPage
-    ? null
-    : ([...entries.rows].reverse().find((e) => e.scan_outcome === 'location_set' && e.entered_by === userId)?.location_id ?? null)
+  const scanRef: RefObject<HTMLInputElement> = useRef<HTMLInputElement>(null)
+  // The caller's last place scan of the log; unknown (undefined) until the whole log is loaded.
+  const logComplete = useAllPages(entries)
+  const knownPlace = logComplete
+    ? ([...entries.rows].reverse().find((e) => e.scan_outcome === 'location_set' && e.entered_by === userId)?.location_id ?? null)
+    : undefined
   const uncounted = refusedClose ? (lines.rows.find((l) => l.counted_quantity === null)?.line_no ?? null) : null
   return (
     <div className="lf-countwork">
-      {canRecord && <CountScanPanel orderId={order.id} knownPlaceId={knownPlace} onLine={setScanned} />}
-      <CountLinesPanel orderId={order.id} lines={lines} editable={canRecord} scannedLine={scanned} uncountedLine={uncounted} progress />
+      {canRecord && <CountScanPanel orderId={order.id} knownPlaceId={knownPlace} onLine={setScanned} inputRef={scanRef} />}
+      <CountLinesPanel
+        orderId={order.id}
+        lines={lines}
+        editable={canRecord}
+        scannedLine={scanned}
+        uncountedLine={uncounted}
+        onAnswered={() => scanRef.current?.focus({ preventScroll: true })}
+        progress
+      />
       {canRecord && <CountFoundItemForm order={order} />}
       <CountEntryLog entries={entries} />
       {canRecord && (

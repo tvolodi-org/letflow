@@ -1,5 +1,6 @@
 /** useCountSheet — REQ-822 (K7b). The paged reads of the count sheet and the pickers of the "differs from the book"
  *  values. The keys sit under `assetsQueryKeys.counts`, so every accepted or refused write reloads them. */
+import { useEffect } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { assetsQueryKeys } from '../assetsQueryKeys'
@@ -16,6 +17,16 @@ function usePaged<T>(key: readonly unknown[], load: (cursor: string) => Promise<
     retry: false,
   })
   return { query, rows: (query.data?.pages ?? []).flatMap((p) => p.rows) }
+}
+
+/** Loads the further pages of a paged read one after another. `complete` is true only when every page is there: not
+ *  while loading, not after a failed page. */
+export function useAllPages({ query }: { query: ReturnType<typeof usePaged>['query'] }): boolean {
+  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = query
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage()
+  }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage])
+  return query.isSuccess && !hasNextPage
 }
 
 export function useCountLines(orderId: string) {

@@ -1,7 +1,8 @@
 /** CountLineCard — REQ-822 (K7b). One line of the count sheet. A fixed or intangible line has three states (not counted,
  *  found, not found: two buttons, none pressed at the start); any other line takes a whole number. "Differs from the
  *  book" opens on demand; an empty value means "as in the book". The server replaces the whole input of a line, so every
- *  save sends all its values. Without `editable` the line is read only. */
+ *  save sends all its values, and no input of the line takes a change while a save is in flight. Without `editable` the
+ *  line is read only. */
 import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Check } from 'lucide-react'
@@ -27,9 +28,11 @@ export interface CountLineCardProps {
   mark: LineMark
   pickers: CountPickers
   name: (type: ReferenceType, id: string | null | undefined) => string
+  /** Called when a Found or Not found save is answered, unless the person has moved to another control. */
+  onAnswered?: () => void
 }
 
-export function CountLineCard({ orderId, line, editable, mark, pickers, name }: CountLineCardProps) {
+export function CountLineCard({ orderId, line, editable, mark, pickers, name, onAnswered }: CountLineCardProps) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const root = useRef<HTMLLIElement | null>(null)
@@ -53,13 +56,20 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
   const write = useAssetCountsWrite((body: CountLineInput) => assetCountsApi.recordLine(orderId, line.line_no, body))
 
   const save = (next: Observed, found?: boolean, qty?: string) =>
-    void write.submit(lineBody(found === undefined ? { quantity: qty ?? '' } : { found }, next))
+    write.submit(lineBody(found === undefined ? { quantity: qty ?? '' } : { found }, next))
+
+  /** Found / Not found: the next wedge scan goes to the scan field again. */
+  async function answer(found: boolean) {
+    await save(observed, found)
+    const at = document.activeElement
+    if (at === null || at === document.body || root.current?.contains(at)) onAnswered?.()
+  }
 
   function commitQuantity() {
     if (quantity === (counted ?? '')) return setInvalid(false)
     if (!isWhole(quantity)) return setInvalid(true)
     setInvalid(false)
-    save(observed, undefined, quantity)
+    void save(observed, undefined, quantity)
   }
 
   /** A changed "differs" value: saved at once on a counted line, else kept for the save that counts the line. */
@@ -67,8 +77,8 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
     const next = { ...observed, ...patch }
     setObserved(next)
     if (counted === null) return
-    if (byFound) save(next, counted === '1')
-    else save(next, undefined, counted)
+    if (byFound) void save(next, counted === '1')
+    else void save(next, undefined, counted)
   }
 
   const title = line.name ?? line.description ?? ''
@@ -125,10 +135,10 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
         <>
           {byFound ? (
             <div className="lf-btn-row">
-              <Button variant="secondary" icon={counted === '1' ? check : undefined} pressed={counted === '1'} disabled={write.isPending} onClick={() => save(observed, true)} data-testid={`line-found-${line.line_no}`}>
+              <Button variant="secondary" icon={counted === '1' ? check : undefined} pressed={counted === '1'} disabled={write.isPending} onClick={() => void answer(true)} data-testid={`line-found-${line.line_no}`}>
                 {t('assets.sheet.line.found')}
               </Button>
-              <Button variant="secondary" icon={counted === '0' ? check : undefined} pressed={counted === '0'} disabled={write.isPending} onClick={() => save(observed, false)} data-testid={`line-not-found-${line.line_no}`}>
+              <Button variant="secondary" icon={counted === '0' ? check : undefined} pressed={counted === '0'} disabled={write.isPending} onClick={() => void answer(false)} data-testid={`line-not-found-${line.line_no}`}>
                 {t('assets.sheet.line.notFound')}
               </Button>
               {counted === null && <span className="lf-hint">{t('assets.sheet.line.notCounted')}</span>}
@@ -138,6 +148,7 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
               <input
                 inputMode="numeric"
                 value={quantity}
+                disabled={write.isPending}
                 onChange={(e) => setQuantity(e.target.value)}
                 onBlur={commitQuantity}
                 onKeyDown={(e) => {
@@ -162,6 +173,7 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
                       label={t('assets.sheet.field.place')}
                       value={observed.location || null}
                       onChange={(v) => change({ location: v ?? '' })}
+                      disabled={write.isPending}
                       options={pickers.places}
                       placeholder={asInBook(bookPlace)}
                       data-testid={`line-place-${line.line_no}`}
@@ -171,6 +183,7 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
                     label={t('assets.sheet.field.responsible')}
                     value={observed.responsible || null}
                     onChange={(v) => change({ responsible: v ?? '' })}
+                    disabled={write.isPending}
                     options={pickers.people}
                     placeholder={asInBook(bookResponsible)}
                     data-testid={`line-responsible-${line.line_no}`}
@@ -179,6 +192,7 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
                     label={t('assets.sheet.field.user')}
                     value={observed.user || null}
                     onChange={(v) => change({ user: v ?? '' })}
+                    disabled={write.isPending}
                     options={pickers.people}
                     placeholder={asInBook(bookUser)}
                     data-testid={`line-user-${line.line_no}`}
@@ -187,6 +201,7 @@ export function CountLineCard({ orderId, line, editable, mark, pickers, name }: 
                     label={t('assets.sheet.field.condition')}
                     value={observed.condition}
                     onChange={(v) => change({ condition: v })}
+                    disabled={write.isPending}
                     options={CONDITIONS.map((c) => ({ value: c, label: t(`assets.sheet.condition.${c}`) }))}
                     placeholder={t('assets.sheet.line.asInBook')}
                     data-testid={`line-condition-${line.line_no}`}
