@@ -159,6 +159,11 @@ void main() {
       });
       await tester.pumpWidget(_app(g, const CountDetailScreen(countId: 'c1')));
       await tester.pumpAndSettle();
+      // T-5429: the status is a word, never its code.
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stock-count-status'))).data,
+        'N-7 · Counting',
+      );
       source.controller.add(const ScanPermissionRefused());
       await tester.pumpAndSettle();
       expect(

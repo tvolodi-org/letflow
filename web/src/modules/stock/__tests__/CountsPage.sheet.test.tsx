@@ -6,6 +6,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { BASE, LIST, accessOf, entry, fakeCounts, line, order, renderCounts, writes } from './countsTestKit'
+import { choose } from './countsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -85,10 +86,10 @@ describe('S5 surplus line', () => {
     renderCounts(`${LIST}/c1`)
     await userEvent.click(await screen.findByTestId('surplus-show'))
     const form = await screen.findByTestId('surplus-form')
-    await waitFor(() => expect(within(form).getByRole('option', { name: 'Shelf B' })).toBeInTheDocument())
-    await userEvent.selectOptions(within(form).getByLabelText('Location'), 'l2')
-    await userEvent.selectOptions(within(form).getByLabelText('Item'), 'i1')
-    await userEvent.selectOptions(within(form).getByLabelText('Unit'), 'm1')
+    // REQ-968: the place, the item and the unit are the shared picker (the row of the list is clicked).
+    await choose('place', 'l2')
+    await choose('item', 'i1')
+    await choose('unit', 'm1')
     await userEvent.type(within(form).getByLabelText('Counted quantity'), '-2')
     await userEvent.click(screen.getByTestId('surplus-add'))
     expect(await within(form).findByText('Enter a number, 0 or more, with a dot for the fraction.')).toBeInTheDocument()

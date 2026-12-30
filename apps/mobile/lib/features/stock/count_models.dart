@@ -5,6 +5,8 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../../i18n/i18n.dart';
+
 class MalformedStockAnswer implements Exception {
   const MalformedStockAnswer();
 }
@@ -181,3 +183,21 @@ class ScanLocation extends ScanAnswer {
 
   final String locationId;
 }
+
+/// The statuses of a count order (entity definition `count_order`).
+const Set<String> kCountOrderStatuses = {
+  'draft',
+  'ordered',
+  'counting',
+  'counted',
+  'signed',
+  'posted',
+  'cancelled',
+};
+
+/// The word for [status]; a status this build does not know never shows its
+/// code.
+String countStatusLabel(String status) => tr(
+  'stock.count.status.'
+  '${kCountOrderStatuses.contains(status) ? status : 'unknown'}',
+);

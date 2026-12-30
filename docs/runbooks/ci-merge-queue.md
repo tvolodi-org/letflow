@@ -14,7 +14,7 @@ list into `scripts/ci_changed_paths.sh`. It prints three lines: `backend=`, `fro
 |---|---|---|
 | backend | `BACKEND_PATHS_RE` | `lib/`, `priv/`, `test/`, `config/`, `mix.*`, `scripts/*.sh`, `scripts/uat/` (the UAT runner tooling; the backend gate runs its own suite through `test/scripts/uat_tooling_test.exs`), `deploy/`, `.github/workflows/`, `docs/requirements.yaml`, `docs/roles.md`, `docs/runbooks/` and the other docs the suite reads by name |
 | frontend | `FRONTEND_PATHS_RE` | `web/`, `priv/labels/`, `priv/permission_matrix/`, `ci.yml`, the script itself, the two **kinds files** and the other web-test inputs outside `web/` (below) |
-| mobile | `MOBILE_PATHS_RE` | `apps/mobile/`, `ci.yml`, the script itself |
+| mobile | `MOBILE_PATHS_RE` | `apps/mobile/`, `web/src/styles/tokens.css` (the phone's colours are generated from it, so a change of the web's tokens runs the mobile gate), `ci.yml`, the script itself |
 
 **The kinds-files rule (T-1509).** `lib/letflow/modules/assets/documents/kinds.ex` and
 `lib/letflow/modules/stock/documents/kinds.ex` (their `header_keys`) are mirrored by the web

@@ -8,6 +8,7 @@ import 'auth/auth.dart' show readUiLocalePref;
 import 'bootstrap/keep_signed_in_screens.dart';
 import 'i18n/i18n.dart' show setUserUiLocale, userUiLocale;
 import 'bootstrap/navigation_bootstrap.dart';
+import 'design_system/letflow_theme.dart';
 import 'definitions/tenant_home_screen.dart' show TenantHomeScreen;
 import 'shared/sheet_back_guard.dart';
 
@@ -155,7 +156,13 @@ class _LetflowAppState extends ConsumerState<LetflowApp> {
   @override
   Widget build(BuildContext context) {
     return SheetBackScope(
-      child: MaterialApp.router(title: 'Letflow', routerConfig: _router),
+      child: MaterialApp.router(
+        title: 'Letflow',
+        theme: letflowTheme(Brightness.light),
+        darkTheme: letflowTheme(Brightness.dark),
+        themeMode: ThemeMode.system,
+        routerConfig: _router,
+      ),
     );
   }
 }
