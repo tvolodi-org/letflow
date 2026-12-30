@@ -299,6 +299,81 @@ defmodule Letflow.Modules.Maintenance.ClassesRouterTest do
     end
   end
 
+  describe "CR: the stored exceptions of a card" do
+    test "CR-1 the route answers what is stored, not what the plan derives", ctx do
+      card = card!(ctx.a.schema_name, ctx.unit_a)
+      c = class!(ctx)
+      path = "/cards/#{card}/class"
+
+      # a card that is not linked: an empty link
+      empty = ok!(mnt(ctx.tok_a, :get, path), 200)
+      assert empty["card_id"] == card
+      assert empty["class_id"] == nil and empty["exceptions"] == %{}
+
+      ex = %{
+        "check" => %{"excluded" => true},
+        "lube" => %{"period_value" => 6, "period_unit" => "month"}
+      }
+
+      link = ok!(mnt(ctx.tok_a, :put, path, %{"class_id" => c["id"], "exceptions" => ex}), 200)
+
+      stored = ok!(mnt(ctx.tok_a, :get, path), 200)
+      assert stored["card_id"] == card and stored["class_id"] == c["id"]
+      assert stored["exceptions"] == ex
+      assert stored["linked_on"] == link["linked_on"]
+
+      # the plan of the card drops the excluded work and takes the own period; the route keeps both
+      plan = ok!(mnt(ctx.tok_a, :get, "/cards/#{card}/plan"), 200)
+      assert Enum.map(plan["works"], & &1["key"]) == ["lube"]
+      assert hd(plan["works"])["period_value"] == 6
+      assert Enum.sort(Map.keys(stored["exceptions"])) == ["check", "lube"]
+
+      # the unlink clears the stored exceptions
+      ok!(mnt(ctx.tok_a, :put, path, %{"class_id" => nil}), 200)
+      cleared = ok!(mnt(ctx.tok_a, :get, path), 200)
+      assert cleared["class_id"] == nil and cleared["exceptions"] == %{}
+    end
+
+    test "CR-2 another tenant's card answers the 404 of an unknown id", ctx do
+      card_a = card!(ctx.a.schema_name, ctx.unit_a)
+      c = class!(ctx)
+      ok!(mnt(ctx.tok_a, :put, "/cards/#{card_a}/class", %{"class_id" => c["id"]}), 200)
+
+      foreign = mnt(ctx.tok_b, :get, "/cards/#{card_a}/class")
+      missing = mnt(ctx.tok_b, :get, "/cards/#{Ecto.UUID.generate()}/class")
+
+      # the same answer for both (apart from the trace id of the request): the caller learns
+      # nothing about the card of the other tenant (INV-5)
+      assert foreign.status == 404 and missing.status == 404
+
+      assert Plug.Conn.get_resp_header(foreign, "content-type") ==
+               Plug.Conn.get_resp_header(missing, "content-type")
+
+      assert Map.delete(Jason.decode!(foreign.resp_body), "trace_id") ==
+               Map.delete(Jason.decode!(missing.resp_body), "trace_id")
+
+      # the card of the own tenant is still there
+      assert ok!(mnt(ctx.tok_a, :get, "/cards/#{card_a}/class"), 200)["class_id"] == c["id"]
+    end
+
+    test "CR-3 a role without the atom gets 403 and the flag off 404", ctx do
+      card = card!(ctx.a.schema_name, ctx.unit_a)
+      c = class!(ctx)
+      ok!(mnt(ctx.tok_a, :put, "/cards/#{card}/class", %{"class_id" => c["id"]}), 200)
+
+      for role <- ["TASK_WORKER", "PROCESS_OPERATOR", "STOREKEEPER", "TENANT_AUDITOR"] do
+        tok = S.token(ctx, :a, [role], sub: "mnt-cr-#{role}")
+        assert ok!(mnt(tok, :get, "/cards/#{card}/class"), 403)["title"] == "Forbidden"
+      end
+
+      old = Application.get_env(:letflow, :maintenance_enabled)
+      Application.put_env(:letflow, :maintenance_enabled, false)
+      on_exit(fn -> Application.put_env(:letflow, :maintenance_enabled, old) end)
+
+      ok!(mnt(ctx.tok_a, :get, "/cards/#{card}/class"), 404)
+    end
+  end
+
   describe "OF: order fields" do
     test "OF-1..3 type, planned date and the type filter", ctx do
       card = card!(ctx.a.schema_name, ctx.unit_a)
