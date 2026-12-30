@@ -160,7 +160,9 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
       assert batch["recipe_version_no"] == 1
 
       assert line["lot_id"] == mid and line["item_id"] == a.product
-      assert Decimal.equal?(Decimal.new(line["quantity"]), 2)
+
+      # the quantity is the signed leg quantity of the consume leg, as the forward answer carries it
+      assert Decimal.equal?(Decimal.new(line["quantity"]), -2)
       assert line["uom_id"] == a.m.uom and is_binary(line["lot_code"])
 
       # the consumed lot was made by batch 1: it carries that batch, and nothing deeper
@@ -173,7 +175,40 @@ defmodule Letflow.Modules.MesCore.TraceRoutesTest do
       mid_body = ok!(backward(a, mid))
       assert [%{"consumed" => [raw]}] = mid_body["chain"]
       assert raw["lot_id"] == a.m.lot and raw["produced_by"] == nil
-      assert Decimal.equal?(Decimal.new(raw["quantity"]), 3)
+      assert Decimal.equal?(Decimal.new(raw["quantity"]), -3)
+    end
+  end
+
+  # REQ-932 AC4: the backward answer carries the signed leg quantity of every consumed line, as the
+  # forward answer carries the signed leg quantity of every movement.
+  describe "T9 signed quantities" do
+    setup :world!
+
+    test "T9 the same lot consumed twice into one batch: one entry per leg, each with its own signed quantity",
+         %{a: a} do
+      consume!(a, a.m.lot, "3")
+      consume!(a, a.m.lot, "2")
+
+      mid = produce!(a, "MID-" <> Fx.unique("L"), "5")
+      {:ok, _} = CatalogItems.set_lot_quality(a.schema, mid, "released", opts())
+
+      body = ok!(backward(a, mid))
+
+      assert [%{"batch" => batch, "consumed" => [first, second]}] = body["chain"]
+      assert batch["batch_record_id"] == a.batch
+
+      for line <- [first, second] do
+        assert line["lot_id"] == a.m.lot
+        assert line["item_id"] == a.m.lot_item
+        assert line["uom_id"] == a.m.uom
+        assert is_binary(line["lot_code"])
+        # the raw lot was not made by a batch
+        assert line["produced_by"] == nil
+      end
+
+      # the ledger order, oldest first: the first consume, then the second
+      assert Decimal.equal?(Decimal.new(first["quantity"]), -3)
+      assert Decimal.equal?(Decimal.new(second["quantity"]), -2)
     end
   end
 
