@@ -183,6 +183,19 @@ function renderPage(at: string, qc = new QueryClient({ defaultOptions: { queries
   )
 }
 
+/** The name of the employee is on the screen TWICE by design: in the row of the list and in the heading
+ *  of the card that is open (the card is the pane of the list of the cards). A wait on the TEXT finds
+ *  both of them and refuses to choose -- and which of the two arrives first depends on the timing of
+ *  the queries -- so the wait names the element it means. */
+async function waitForEmployeeRow(): Promise<void> {
+  await screen.findByRole('cell', { name: 'Invented Employee Testovich' })
+}
+
+/** The card that is open: its heading carries the name of the employee. */
+async function waitForEmployeeCard(): Promise<void> {
+  await screen.findByRole('heading', { name: 'Invented Employee Testovich' })
+}
+
 beforeEach(() => {
   clientMock.get.mockReset()
   clientMock.post.mockReset()
@@ -203,7 +216,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     fakeServer()
     renderPage('/admin/hr/employees')
     expect(await screen.findByText('000001')).toBeInTheDocument()
-    expect(screen.getByText('Invented Employee Testovich')).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Invented Employee Testovich' })).toBeInTheDocument()
     // the unit and the position are named, never shown as a raw id
     expect(screen.getByText('Invented Unit (U-1)')).toBeInTheDocument()
     expect(screen.getByText('Invented Position (P-1)')).toBeInTheDocument()
@@ -889,7 +902,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     fakeServer()
     useUiLocaleStore.getState().setLocaleTransient('en')
     renderPage('/admin/hr/employees')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeRow()
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
@@ -906,7 +919,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     fakeServer()
     useUiLocaleStore.getState().setLocaleTransient('en')
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
