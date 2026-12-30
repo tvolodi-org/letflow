@@ -199,7 +199,7 @@ describe('MV1 movements', () => {
     const rows = await screen.findAllByTestId('journal-row')
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('Hand over')
-    expect(rows[0]).toHaveTextContent('Nov 4, 2026 10:00')
+    expect(rows[0]).toHaveTextContent('2026-11-04 10:00')
     expect(routeCalls(clientMock, 'movements')[0]).toEqual({})
     fireEvent.click(screen.getAllByRole('button', { name: /Filters/ })[0])
     fireEvent.change(await screen.findByLabelText('Cause'), { target: { value: 'writeoff' } })

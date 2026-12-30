@@ -26,6 +26,7 @@ import { Link } from 'react-router-dom'
 import { P, useAccess } from '@/auth/access'
 import { navMessages } from '@/components/layout/navMessages'
 import { PrintLayoutEditor } from '@/components/admin/PrintLayoutEditor'
+import { formatDateTime } from '@/i18n/format'
 
 const th: React.CSSProperties = { textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }
 const td: React.CSSProperties = { padding: '.5rem .75rem', borderBottom: '1px solid var(--border-default)' }
@@ -170,8 +171,8 @@ export default function PrintTemplatesPage(): React.ReactElement {
                   <td style={{ ...td, fontFamily: 'var(--font-mono)' }}>{r.layout_hash ?? '—'}</td>
                   <td style={td}>{r.created_by ?? '—'}</td>
                   <td style={td}>{r.activated_by ?? '—'}</td>
-                  <td style={td}>{r.activated_at ?? '—'}</td>
-                  <td style={td}>{r.retired_at ?? '—'}</td>
+                  <td style={td}>{formatDateTime(r.activated_at) || '—'}</td>
+                  <td style={td}>{formatDateTime(r.retired_at) || '—'}</td>
                 </tr>
               ))}
             </tbody>

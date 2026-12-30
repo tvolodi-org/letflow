@@ -207,6 +207,7 @@ import { orgEmptyPickerScreens, orgMissingHintScreens } from './orgFixtures'
 import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
 import { publicPagesScreens } from './fixtures/publicPages'
 import { formRequiredScreens } from './fixtures/formRequired'
+import { framedDateScreens, shownDatesScreens } from './fixtures/shownDates'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -621,5 +622,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockInspectionScreens,
     ...refPickerScreens,
     ...homePageScreens,
+    ...shownDatesScreens,
+    ...framedDateScreens(),
   ].map(s => [s.name, s]),
 )

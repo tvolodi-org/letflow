@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 /** The end of the freeze, as the count screen shows a time (the tenant zone). */
-const UNTIL = 'Nov 10, 2026 09:00'
+const UNTIL = '2026-11-10 09:00'
 const COUNTING = { status: 'counting' } as const
 
 async function openForm() {
