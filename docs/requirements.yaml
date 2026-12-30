@@ -53682,8 +53682,8 @@ requirements:
   - id: REQ-780
     title: "Assets E3b: web codes screen prints labels: tick codes in the list and download their label PDF from POST /labels, in en, ru and kk"
     owner: FRONTEND-DEV
-    status: in_progress
-    # synced 2026-12-23: merged: 343f3e762 (the label print screen and the labels print hook); not built: criterion 3's CodesRead gate - web/src/modules/codes/codesPermissions.ts holds no CODES_READ, the screen sits behind CodesWrite and the print button is always visible - and criterion 6's screenshot matrix
+    status: done
+    # merged: 343f3e762 (the label print screen and the labels print hook); T-5413: criterion 3's CodesRead gate (screen, menu entry, button) and criterion 6's screenshot matrix
     stage: S7
     gh: 4016
     # Source: task T-1195 (assets phase E item E3b, project/phase-cdef-plan.md). REQ-779 (this task, pending) for the route, its body, its PDF answer and its refusal reasons. Code read on origin/main ef20a2c3c: web/src/modules/codes/CodesPage.tsx (the codes list with one selected row, can(CODES_WRITE)), web/src/modules/codes/codesRoutes.tsx (admin/codes under RequirePermission CODES_WRITE), web/src/modules/codes/codesPermissions.ts (CODES_WRITE only), web/src/modules/codes/codes.api.ts (BASE /api/v1/modules/codes), web/src/modules/codes/codesMessages.ts (en, ru, kk catalogs), web/src/modules/stock/register/saveBlob.ts (the download helper). Written by the business analyst (T-1195) 2026-11-07. Not yet validated.
