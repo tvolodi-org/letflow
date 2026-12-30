@@ -72,6 +72,7 @@ defmodule Letflow.Routers.Documents do
   alias Letflow.Documents.Hold
   alias Letflow.Documents.OfficialFormTemplates, as: OFT
   alias Letflow.Documents.PrintOverrides
+  alias Letflow.Documents.PrintLanguages
   alias Letflow.Documents.Retention
   alias Letflow.Documents.ScopeResolver
   alias Letflow.Documents.TemplateConstants
@@ -347,8 +348,17 @@ defmodule Letflow.Routers.Documents do
     filters = %{form: conn.query_params["form"], locale: conn.query_params["locale"]}
 
     case OFT.list(prefix(conn), filters) do
-      {:ok, rows} -> Response.ok(conn, %{"templates" => Enum.map(rows, &render_template_meta/1)})
-      other -> reply_template_error(conn, other)
+      {:ok, rows} ->
+        Response.ok(conn, %{
+          "templates" => Enum.map(rows, &render_template_meta/1),
+          # T-5464: which languages of every form come out of ONE file. The screen shows one
+          # line for such a form and does not know the names of the forms.
+          "print_languages" =>
+            PrintLanguages.capabilities(prefix(conn), PrintLanguages.forms(), ["ru", "kk"])
+        })
+
+      other ->
+        reply_template_error(conn, other)
     end
   end
 

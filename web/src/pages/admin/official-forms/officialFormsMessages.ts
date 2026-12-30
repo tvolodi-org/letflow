@@ -83,6 +83,8 @@ const UI: Record<string, Triple> = {
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
   'officialForms.locale.kk': ['Kazakh', 'Казахский', 'Қазақ тілі'],
+  // T-5464: the two languages of a paper that holds both of them (the labour contract).
+  'officialForms.locale.both': ['Kazakh and Russian', 'Казахский и русский', 'Қазақ және орыс'],
 
   'officialForms.action.downloadStarter': ['Download starter', 'Скачать заготовку', 'Бастапқы үлгіні жүктеу'],
   'officialForms.action.downloadTemplate': ['Download the template', 'Скачать шаблон', 'Үлгіні жүктеп алу'],

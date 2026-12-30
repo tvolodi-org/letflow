@@ -215,6 +215,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Api.Response
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.PrintHeaders
+  alias Letflow.Documents.PrintLanguages
   alias Letflow.Modules.Hr.CalendarPrint
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Modules.Hr.ContractForm
@@ -268,6 +269,16 @@ defmodule Letflow.Modules.Hr.Router do
       :error ->
         Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
     end
+  end
+
+  # T-5464: which languages of a form come out of ONE file. The labour contract is one Word
+  # file with a Kazakh and a Russian column (T-5358), so its print asks no language; a form
+  # that prints a file per language keeps the language asked. The server says it, so the
+  # screen carries no list of form names.
+  authz_get "/employees/print-languages", :HrAccess, scope: :tenant_wide do
+    Response.ok(conn, %{
+      "forms" => PrintLanguages.capabilities(prefix(conn), CardPrint.forms(), ["ru", "kk"])
+    })
   end
 
   authz_get "/employees/print-empty", :HrAccess, scope: :tenant_wide do

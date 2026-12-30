@@ -19,6 +19,7 @@ import { useIntl } from 'react-intl'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAccess } from '@/auth/access'
 import { useHrQueryKeys } from './hrQueryKeys'
+import { useHrPrintLanguages } from '@/hooks/useHrPrintLanguages'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -175,6 +176,8 @@ function ProbationBlock({ card }: { card: HrCard }) {
   const locale = useUiLocale()
   const queryClient = useQueryClient()
   const keys = useHrQueryKeys()
+  // T-5464: the card documents whose languages come out of ONE file (the labour contract).
+  const printLanguages = useHrPrintLanguages()
   const toast = useToast()
   const [error, setError] = useState<string | null>(null)
 
@@ -599,8 +602,12 @@ function HrEmployeeCardInner({
                 <PrintAction
                   label={t('hr.print.cardForms')}
                   testId="hr-employee-card-print"
-                  documents={cardPrintDocuments(t, 'filled', current.record_id, header =>
-                    signerPrintNotice(header, t, locale),
+                  documents={cardPrintDocuments(
+                    t,
+                    'filled',
+                    current.record_id,
+                    header => signerPrintNotice(header, t, locale),
+                    printLanguages,
                   )}
                   defaultLocale={locale}
                   errorId={printError ?? undefined}

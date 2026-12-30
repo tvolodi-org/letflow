@@ -186,6 +186,28 @@ export const printPreviewScreens: HarnessScreen[] = [
       ),
   },
   {
+    // T-5464: the paper of this document holds both languages (the labour contract: one Word file
+    // with a Kazakh and a Russian column), so the dialog asks no language and says so in one line.
+    name: 'print-action-one-paper',
+    routes: [],
+    render: () =>
+      screen(
+        <div className="lf-form__actions">
+          <PrintAction
+            label="Print"
+            testId="print-action"
+            documents={[
+              doc('hr_contract', 'Labour contract', { formats: ['docx'], sharedLocales: ['ru', 'kk'] }),
+            ]}
+            defaultLocale="ru"
+            initialOpen
+          />
+          <ChooseDocument testId="print-action" documentId="hr_contract" />
+          <FrameLoaded />
+        </div>,
+      ),
+  },
+  {
     // The preview is being read: the line that says so is on the screen (the read of this document never
     // ends, so the state stays).
     name: 'print-action-loading',

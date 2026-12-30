@@ -56,6 +56,10 @@ export interface UploadResult {
 interface Props {
   form: string
   rows: OfficialFormTemplateMeta[]
+  /** T-5464: the languages of this form that come out of ONE file (the labour contract: one
+   *  Word file with a Kazakh and a Russian column). The server says it. An empty list means
+   *  the form prints a file per language, so the screen speaks of every language apart. */
+  printLanguages?: string[]
   busy: boolean
   /** The list is still loading: no "standard" claim and no empty text yet. */
   loading: boolean
@@ -81,6 +85,9 @@ const TONE = { draft: ['info', 'ring'], active: ['success', 'dot'], retired: ['n
 
 export function OfficialFormDetail(props: Props) {
   const { form, rows, busy, loading, onClose, onStarter, onDownload, onPreview, onAction, onUpload, onCopyDefault, onCopyNewStandard } = props
+  /** T-5464: the paper of this form does not change with the language, so "Current" is ONE
+   *  line naming the two languages, not a line per language. */
+  const onePaper = (props.printLanguages ?? []).length > 1
   const intl = useIntl()
   const locale = intl.locale
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -351,18 +358,35 @@ export function OfficialFormDetail(props: Props) {
         )}
         <FormSection title={t('officialForms.section.current')}>
           <ul data-testid="official-forms-current" aria-busy={loading || undefined}>
-            {!loading && TEMPLATE_LOCALES.filter((l) => l !== 'default' || state.active.some((r) => r.locale === 'default')).map((l) => {
-              const a = state.active.find((r) => r.locale === l)
-              return (
-                <li key={l}>
-                  {a && ownTemplate
-                    ? t('officialForms.current.own', { lang: langName(l), n: a.version_no, date: date(a.activated_at) })
+            {!loading &&
+              (onePaper ? (
+                // The languages share one file: one line, and the copy of the company is the row of
+                // the locale `default` (the row that serves every language).
+                <li key="both">
+                  {ownTemplate && state.active.some((r) => r.locale === 'default')
+                    ? t('officialForms.current.own', {
+                        lang: langName('both'),
+                        n: state.active.find((r) => r.locale === 'default')?.version_no ?? 0,
+                        date: date(state.active.find((r) => r.locale === 'default')?.activated_at ?? null),
+                      })
                     : t(shipped ? 'officialForms.current.standardTemplate' : 'officialForms.current.standard', {
-                        lang: langName(l),
+                        lang: langName('both'),
                       })}
                 </li>
-              )
-            })}
+              ) : (
+                TEMPLATE_LOCALES.filter((l) => l !== 'default' || state.active.some((r) => r.locale === 'default')).map((l) => {
+                  const a = state.active.find((r) => r.locale === l)
+                  return (
+                    <li key={l}>
+                      {a && ownTemplate
+                        ? t('officialForms.current.own', { lang: langName(l), n: a.version_no, date: date(a.activated_at) })
+                        : t(shipped ? 'officialForms.current.standardTemplate' : 'officialForms.current.standard', {
+                            lang: langName(l),
+                          })}
+                    </li>
+                  )
+                })
+              ))}
           </ul>
         </FormSection>
 

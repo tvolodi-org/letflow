@@ -119,6 +119,10 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
   const flying = useRef(false)
 
   const rows = useMemo(() => list.data?.templates ?? [], [list.data])
+  // T-5464: the languages of every form that come out of ONE file (the labour contract: one
+  // Word file with a Kazakh and a Russian column). The server says it; the screen carries no
+  // list of form names.
+  const printLanguages = useMemo(() => list.data?.print_languages ?? {}, [list.data])
   const selected = OFFICIAL_TEMPLATE_FORMS.find((f) => f.id === sel.selectedId) ?? null
   const formLabel = (id: string) => `${t(`officialForms.form.${id}.code`)} ${t(`officialForms.form.${id}.name`)}`
   const dialogRow = dialog ? rows.find((r) => r.id === dialog.id) ?? null : null
@@ -280,6 +284,7 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
       key={selected.id}
       form={selected.id}
       rows={rows}
+      printLanguages={printLanguages[selected.id] ?? []}
       busy={busy}
       loading={list.isLoading}
       onClose={sel.close}

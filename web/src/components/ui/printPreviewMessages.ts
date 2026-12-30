@@ -12,6 +12,10 @@ const UI = {
   saveWord: ['Save Word (.docx)', 'Сохранить Word (.docx)', 'Word (.docx) сақтау'],
   print: ['Print', 'Печать', 'Басып шығару'],
   language: ['Language', 'Язык', 'Тіл'],
+  // T-5464: the paper of a document whose languages come out of ONE file (the labour contract:
+  // one Word file with a Kazakh and a Russian column). The line names the two languages of that
+  // paper; the wording of the kk is a machine draft (a native speaker checks it).
+  onePaper: ['In Kazakh and Russian', 'На казахском и русском', 'Қазақ және орыс тілінде'],
   wordOnly: [
     'This form prints as Word (.docx) only.',
     'Эта форма печатается только в Word (.docx).',

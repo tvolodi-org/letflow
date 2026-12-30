@@ -20,6 +20,7 @@
  *  route takes the kind (and the type of a dismissal) and answers the file.
  */
 import type { PrintDocument } from '@/components/ui/PrintPreviewDialog'
+import type { PrintCapabilities } from '@/hooks/useHrPrintLanguages'
 import { hrApi } from './hr.api'
 import { CARD_PRINT_FORMS, EMPTY_PRINT_FORMS, type PrintFormat, type PrintLang } from './hrPrint'
 
@@ -38,18 +39,24 @@ function langOf(locale: string): PrintLang {
 }
 
 /** The six card documents of a screen, in the shape the shared print action reads them. */
-export function cardPrintDocuments(t: (id: string) => string, mode: 'empty'): PrintDocument[]
+export function cardPrintDocuments(
+  t: (id: string) => string,
+  mode: 'empty',
+  capabilities?: PrintCapabilities,
+): PrintDocument[]
 export function cardPrintDocuments(
   t: (id: string) => string,
   mode: 'filled',
   cardId: string,
   signerNotice?: (header: string) => string | null,
+  capabilities?: PrintCapabilities,
 ): PrintDocument[]
 export function cardPrintDocuments(
   t: (id: string) => string,
   mode: CardPrintMode,
   cardId?: string,
   signerNotice?: (header: string) => string | null,
+  capabilities: PrintCapabilities = {},
 ): PrintDocument[] {
   const read =
     mode === 'empty'
@@ -67,6 +74,10 @@ export function cardPrintDocuments(
     name: t(form.messageId),
     formats: [...FORMATS],
     locales: [...LOCALES],
+    // T-5464: the languages that come out of ONE file (the labour contract is one Word file
+    // with a Kazakh and a Russian column). The server says which; the dialog asks no language
+    // when the paper does not change with it.
+    sharedLocales: capabilities[form.id],
     fetch: (format, locale) => read(form.id, format, langOf(locale)),
   }))
 }
