@@ -2,8 +2,8 @@
  *  (how far ahead the plan makes its orders), the cap of one class and the cap of the whole tenant in one run.
  *  They are settings of the module, not rules (D-269): the stored map of the generic route of the tenant
  *  modules, whose PUT replaces the WHOLE map. The screen reads the map, changes the three keys and sends every
- *  key back; the key `combine_mode` is written by the module itself and the route refuses it (422), so it is
- *  dropped before the write. An unset value reads as its default — the defaults and the ranges below are the
+ *  key back; the key `combine_mode` is written by the module itself and the route refuses a change of it (422),
+ *  so it is not sent: an omitted key keeps its stored value. An unset value reads as its default — the defaults and the ranges below are the
  *  server's own (`Letflow.Modules.Maintenance.Settings.plan_settings/1` and the `settings_schema` of the
  *  module manifest).
  *
@@ -116,7 +116,7 @@ export default function MaintenancePlanLimitsSection() {
     mutationFn: async () => {
       // The latest stored map, so a key changed meanwhile on another screen is not overwritten. The three
       // caps are the only keys this screen owns; every other key of the map goes back untouched. The key
-      // `combine_mode` is dropped: the module writes it itself and the route refuses it (422).
+      // `combine_mode` is not sent: the module writes it itself, and an omitted key keeps its stored value.
       const fresh = await getModuleSettings()
       const map: MaintenanceSettingsMap = { ...(fresh.settings ?? {}) }
       delete map['combine_mode']

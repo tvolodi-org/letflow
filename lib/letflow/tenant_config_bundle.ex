@@ -15,7 +15,7 @@ defmodule Letflow.TenantConfigBundle do
   All-or-nothing: the shape and key vocabulary are checked first (no DB access), then one
   transaction locks the tenant row, applies the tenant settings with the PATCH shallow-merge
   rule, and writes each changed module's settings through `Letflow.Modules.Installs.put_settings/3`
-  (the module's current manifest schema validates). Every violated item is reported; any
+  (the module's current manifest schema validates; a role-grant or module-owned key that differs from the stored value is refused). Every violated item is reported; any
   violation rolls the whole import back. Unknown tenant-settings keys (and `brand_colors`
   sub-keys) are refused, which is stricter than `PATCH /tenant/settings`, which drops them.
 
@@ -36,7 +36,8 @@ defmodule Letflow.TenantConfigBundle do
   A re-import of identical content changes nothing and writes no audit entry. A change writes
   exactly one entry carrying key names, module ids and the (id, locale) pairs of changed label
   overrides and templates, never values; the per-row audit entries of the single-row paths are
-  not written.
+  not written. In addition `Installs.put_settings/3` writes one `module.settings_changed` entry
+  (module id and changed key names, never values) for each module it writes (T-5449).
 
   `tenant_settings_changed` counts changed TOP-LEVEL keys (a `brand_colors` map that differs
   counts 1); `modules_changed` / `modules_unchanged` count module entries.
@@ -368,6 +369,19 @@ defmodule Letflow.TenantConfigBundle do
       {:error, :internal}
   end
 
+  # Every module row is locked before the first write appends to the audit chain: a settings PUT
+  # takes its row and then the chain lock, so the import must not take them the other way round.
+  defp lock_module_rows(prefix, ids) do
+    Repo.all(
+      from(m in TenantModule,
+        where: m.module_id in ^ids,
+        order_by: m.module_id,
+        lock: "FOR UPDATE"
+      ),
+      prefix: prefix
+    )
+  end
+
   defp apply_bundle(tenant_id, prefix, actor_id, ts, modules, parts, opts) do
     tenant =
       Repo.one(from(t in Tenant, where: t.id == ^tenant_id, lock: "FOR UPDATE")) ||
@@ -394,20 +408,22 @@ defmodule Letflow.TenantConfigBundle do
           end
       end
 
+    lock_module_rows(prefix, Enum.map(modules, &elem(&1, 0)))
+
     {changed_ids, unchanged, mod_errs} =
       Enum.reduce(modules, {[], 0, []}, fn {id, settings}, {ch, un, errs} ->
         case Repo.get_by(TenantModule, [module_id: id], prefix: prefix) do
           nil ->
             {ch, un, errs ++ ["module_settings[#{id}]: module_not_installed"]}
 
-          %TenantModule{settings: stored}
-          when stored == settings or (is_nil(stored) and settings == %{}) ->
-            {ch, un + 1, errs}
-
-          %TenantModule{} ->
-            case Installs.put_settings(id, settings, prefix: prefix) do
-              {:ok, _} -> {[id | ch], un, errs}
-              {:error, reason} -> {ch, un, errs ++ [module_error(id, reason)]}
+          %TenantModule{settings: stored} ->
+            if Installs.settings_unchanged?(id, stored, settings) do
+              {ch, un + 1, errs}
+            else
+              case Installs.put_settings(id, settings, prefix: prefix, actor_id: actor_id) do
+                {:ok, _} -> {[id | ch], un, errs}
+                {:error, reason} -> {ch, un, errs ++ [module_error(id, reason)]}
+              end
             end
         end
       end)
@@ -572,6 +588,9 @@ defmodule Letflow.TenantConfigBundle do
     detail = Enum.map_join(failures, "; ", fn f -> "#{f.field_path}: #{f.constraint}" end)
     "module_settings[#{id}]: #{detail}"
   end
+
+  defp module_error(id, {:protected_setting, key}),
+    do: "module_settings[#{id}]: #{key}: this setting cannot be changed by an import"
 
   defp module_error(id, _other), do: "module_settings[#{id}]: settings rejected"
 end

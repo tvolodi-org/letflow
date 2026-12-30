@@ -41,6 +41,7 @@ import { moduleRolloutsScreens } from './fixtures/moduleRollouts'
 import { usersImportScreens } from './fixtures/usersImport'
 import { userResetScreens } from './fixtures/userReset'
 import { userSignInScreens } from './fixtures/userSignIn'
+import { usersT5432Screens } from './fixtures/usersT5432'
 import { notificationBellScreens } from './fixtures/notificationBell'
 import { emptyErrorStates } from './fixtures/emptyErrorStates'
 import { reportsIndexScreens } from './fixtures/reportsIndex'
@@ -630,5 +631,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...own(homePageScreens),
     ...shownDatesScreens,
     ...framedDateScreens(),
+    ...usersT5432Screens,
   ].map(s => [s.name, s]),
 )
