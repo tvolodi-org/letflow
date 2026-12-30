@@ -69,7 +69,7 @@ export const stockDocumentsEditScreens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={READ_ONLY}>
-          <div className="lf-main"><main className="lf-content"><DocumentPage /></main></div>
+          <><DocumentPage /></>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

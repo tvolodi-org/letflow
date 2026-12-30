@@ -74,9 +74,9 @@ function withAuth(page: ReactElement): ReactElement {
           info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'StockCountOrder', 'StockCountRecord', 'StockPost', 'StockReverse'] },
         }}
       >
-        <div className="lf-main">
-          <main className="lf-content">{page}</main>
-        </div>
+        <>
+          {page}
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

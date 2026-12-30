@@ -83,9 +83,9 @@ function screen(name: string, patch: Record<string, unknown>, send: Send, drive:
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <main className="lf-content">
+          <>
             {drive === 'none' ? <UserDetailPage /> : <Driver send={send} confirm={drive === 'confirm'} />}
-          </main>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

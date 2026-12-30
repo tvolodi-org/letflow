@@ -155,11 +155,11 @@ const forbidden: HarnessScreen = {
   render: () => (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={DENIED}>
-        <main className="lf-content">
+        <>
           <RequirePermission permission="ProblemReportsManage" platformOnly>
             {page}
           </RequirePermission>
-        </main>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   ),
