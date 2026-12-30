@@ -41,6 +41,7 @@ import { hrApi, HR_ORDER_TONES, type HrSignOrder } from './hr.api'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { HrPrintMenu } from './HrPrintMenu'
 import { printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
+import { formatDate } from '@/i18n/format'
 
 /** The ready filter of the register: the orders that wait for a signature are the approved and the printed. */
 const WAITING = 'waiting'
@@ -157,6 +158,8 @@ const KIND_KEYS = [...new Set(Object.values(KIND_FIELDS).flat())].filter((key) =
  *  mark of the shared `RegistryFields`). */
 const EMPTY_VALUE = '—'
 
+const PRINT_DATE_VALUE = /^\d{2}\.\d{2}\.\d{4}$/
+
 const printLang = (): PrintLang => (getUiLocale() === 'kk' ? 'kk' : 'ru')
 
 function scalar(v: unknown): string | null {
@@ -269,7 +272,10 @@ function SignOrderPanel({ id }: { id: string }) {
     return (
       <Fragment key={key}>
         <dt>{t(`hr.sign.field.${key}`)}</dt>
-        <dd data-testid={`hr-sign-order-field-${key}`}>{value ?? EMPTY_VALUE}</dd>
+        {/* a date of the print data (DD.MM.YYYY) is shown as every date of the screen; a date in words stays */}
+        <dd data-testid={`hr-sign-order-field-${key}`}>
+          {value === null ? EMPTY_VALUE : PRINT_DATE_VALUE.test(value) ? formatDate(value, undefined, intl.locale) : value}
+        </dd>
       </Fragment>
     )
   }
@@ -353,7 +359,7 @@ function SignOrderPanel({ id }: { id: string }) {
                         hideStackLabel: true,
                         render: (row) => row.no,
                       },
-                      { key: 'date', label: t('hr.sign.field.date'), mono: true, render: (row) => row.date },
+                      { key: 'date', label: t('hr.sign.field.date'), mono: true, render: (row) => formatDate(row.date, undefined, intl.locale) || '—' },
                       { key: 'hours', label: t('hr.sign.field.hours'), mono: true, render: (row) => row.hours },
                     ]}
                   />
@@ -482,7 +488,7 @@ export function HrSignOrdersInner({ orderId }: { orderId?: string }) {
                   columns={[
                     { key: 'kind', label: t('hr.orders.column.kind'), render: (row) => t(`hr.orders.kind.${row.kind}`) },
                     { key: 'number', label: t('hr.orders.column.number'), mono: true, render: (row) => row.number ?? '' },
-                    { key: 'order_date', label: t('hr.orders.column.date'), mono: true, render: (row) => row.order_date },
+                    { key: 'order_date', label: t('hr.orders.column.date'), mono: true, render: (row) => formatDate(row.order_date, undefined, intl.locale) || '—' },
                     { key: 'employee', label: t('hr.orders.column.employees'), render: (row) => row.employee },
                     {
                       key: 'state',
