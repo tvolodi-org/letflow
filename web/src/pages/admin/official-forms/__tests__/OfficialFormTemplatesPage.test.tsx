@@ -393,7 +393,7 @@ describe('T-5464 a form whose languages share one file', () => {
     await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull())
     const lines = within(screen.getByTestId('official-forms-current')).getAllByRole('listitem')
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toHaveTextContent('Kazakh and Russian: standard template')
+    expect(lines[0]).toHaveTextContent('Kazakh and Russian: standard form')
   })
 
   it('a form that prints a file per language keeps one line per language', async () => {
@@ -405,8 +405,36 @@ describe('T-5464 a form whose languages share one file', () => {
     const current = screen.getByTestId('official-forms-current')
     const lines = within(current).getAllByRole('listitem')
     expect(lines).toHaveLength(2)
-    expect(current).toHaveTextContent('Russian: standard template')
-    expect(current).toHaveTextContent('Kazakh: standard template')
+    expect(current).toHaveTextContent('Russian: standard form')
+    expect(current).toHaveTextContent('Kazakh: standard form')
+  })
+})
+
+// The chief designer's list (30 Dec 2026): the steps of a SHIPPED Word form speak about the
+// template that was downloaded ("Скачайте шаблон" -- masculine), so the Russian pronoun is "его";
+// the steps of a form with a JSON layout speak about the copy that was downloaded ("Скачайте
+// копию" -- feminine), so those keep "её". The kk has no gender in the pronoun, so one wording
+// serves both flows there.
+describe('T-5464 the Russian steps of the two flows', () => {
+  it('a shipped form says "его" (the template), a form with a layout says "её" (the copy)', async () => {
+    render({ locale: 'ru', initialSelectedKey: 'hr_contract' })
+    await screen.findByTestId('official-forms-current')
+    await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull())
+    const shipped = screen.getByTestId('official-forms-howto')
+    expect(shipped).toHaveTextContent('Измените его в Word')
+    expect(shipped).toHaveTextContent('Загрузите его как новый черновик')
+    expect(shipped).not.toHaveTextContent('Измените её')
+    expect(shipped).not.toHaveTextContent('Загрузите её')
+
+    cleanup()
+    render({ locale: 'ru', initialSelectedKey: 'z1' })
+    await screen.findByTestId('official-forms-current')
+    await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull())
+    const copy = screen.getByTestId('official-forms-howto')
+    expect(copy).toHaveTextContent('Измените её в Word')
+    expect(copy).toHaveTextContent('Загрузите её как новый черновик')
+    expect(copy).not.toHaveTextContent('Измените его')
+    expect(copy).not.toHaveTextContent('Загрузите его')
   })
 })
 
@@ -840,7 +868,7 @@ describe('T-5358 the form shipped as a Word file', () => {
     expect(screen.queryByTestId('official-forms-copy-default')).toBeNull()
     // The standard of this form is a Word template, not a layout.
     const current = screen.getByTestId('official-forms-current')
-    await waitFor(() => expect(current).toHaveTextContent('Kazakh: standard template'))
+    await waitFor(() => expect(current).toHaveTextContent('Kazakh: standard form'))
     expect(current).not.toHaveTextContent('standard layout')
   })
 

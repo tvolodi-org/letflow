@@ -369,7 +369,7 @@ export function OfficialFormDetail(props: Props) {
                         n: state.active.find((r) => r.locale === 'default')?.version_no ?? 0,
                         date: date(state.active.find((r) => r.locale === 'default')?.activated_at ?? null),
                       })
-                    : t(shipped ? 'officialForms.current.standardTemplate' : 'officialForms.current.standard', {
+                    : t(shipped ? 'officialForms.current.standardForm' : 'officialForms.current.standard', {
                         lang: langName('both'),
                       })}
                 </li>
@@ -380,7 +380,7 @@ export function OfficialFormDetail(props: Props) {
                     <li key={l}>
                       {a && ownTemplate
                         ? t('officialForms.current.own', { lang: langName(l), n: a.version_no, date: date(a.activated_at) })
-                        : t(shipped ? 'officialForms.current.standardTemplate' : 'officialForms.current.standard', {
+                        : t(shipped ? 'officialForms.current.standardForm' : 'officialForms.current.standard', {
                             lang: langName(l),
                           })}
                     </li>
@@ -393,8 +393,13 @@ export function OfficialFormDetail(props: Props) {
         {ownTemplate && (
           <FormSection title={t('officialForms.howto.title')}>
             <ol className="lf-of-howto" data-testid="official-forms-howto">
-              {/* A shipped Word form has no copy step: the download is the template (T-5358). */}
-              {(shipped ? ['download', '3', '4', '5', '6'] : ['1', '2', '3', '4', '5', '6']).map((n) => (
+              {/* A shipped Word form has no copy step: the download is the template (T-5358). Its
+                  steps 3 and 4 speak about that template ("Скачайте шаблон"), so they carry their
+                  own wording (T-5464, the chief designer, 30 Dec 2026). */}
+              {(shipped
+                ? ['download', 'shipped.3', 'shipped.4', '5', '6']
+                : ['1', '2', '3', '4', '5', '6']
+              ).map((n) => (
                 <li key={n}>{t(`officialForms.howto.${n}`)}</li>
               ))}
             </ol>
