@@ -85,6 +85,16 @@ describe('T-5432 the Users list', () => {
   })
 })
 
+describe('T-5432 a user without a user name and e-mail', () => {
+  it.each(UI_LOCALES)('is named in words of the language (%s)', async (locale) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+    api.list.mockResolvedValue({ items: [{ id: 'u9', username: '', email: '', display_name: 'Ghost', status: 'active' }] })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderWithAccess(<QueryClientProvider client={qc}><MemoryRouter><UsersPage /></MemoryRouter></QueryClientProvider>, 'tenantAdmin')
+    expect((await screen.findAllByText(usersMessages[locale].noUsername)).length).toBeGreaterThan(0)
+  })
+})
+
 describe('T-5432 the New user form names the field that is wrong', () => {
   const open = (locale: (typeof UI_LOCALES)[number]) => {
     useUiLocaleStore.getState().setLocaleTransient(locale)

@@ -32,6 +32,7 @@ import {
   MAINTENANCE_READ,
 } from './maintenancePermissions'
 import { errorMessageId } from './maintenanceModel'
+import { formatDate } from '@/i18n/format'
 
 export default function MaintenancePlanPage() {
   return (
@@ -81,7 +82,7 @@ function MaintenancePlanScreen() {
         ...(reason.trim() === '' ? {} : { reason: reason.trim() }),
       }),
     onSuccess: (view) => {
-      toast.success(t(view.changed ? 'maintenance.plan.moved' : 'maintenance.plan.unchanged', { date: view.planned_date }))
+      toast.success(t(view.changed ? 'maintenance.plan.moved' : 'maintenance.plan.unchanged', { date: formatDate(view.planned_date, undefined, intl.locale) }))
       setMoving(null)
       void queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.plan(tenantId, cardId) })
     },
@@ -132,7 +133,7 @@ function MaintenancePlanScreen() {
             <tbody>
               {entries.map((e) => (
                 <tr key={`${e.date}|${e.work_key}`} data-testid="plan-row">
-                  <td className="mono">{e.date}</td>
+                  <td className="mono">{formatDate(e.date, undefined, intl.locale)}</td>
                   <td>
                     {workName(e.work_key)}
                     {canMove && (
@@ -141,7 +142,7 @@ function MaintenancePlanScreen() {
                           variant="ghost"
                           size="sm"
                           onClick={() => open(e)}
-                          aria-label={t('maintenance.plan.moveLabel', { work: workName(e.work_key), date: e.date })}
+                          aria-label={t('maintenance.plan.moveLabel', { work: workName(e.work_key), date: formatDate(e.date, undefined, intl.locale) })}
                           data-testid="plan-move"
                         >
                           {t('maintenance.plan.move')}
@@ -194,7 +195,7 @@ function MaintenancePlanScreen() {
         testId="plan-move-dialog"
       >
         {moving != null && (
-          <p>{t('maintenance.plan.moveBody', { work: workName(moving.work_key), date: moving.date })}</p>
+          <p>{t('maintenance.plan.moveBody', { work: workName(moving.work_key), date: formatDate(moving.date, undefined, intl.locale) })}</p>
         )}
         <DateField
           label={t('maintenance.plan.newDate')}

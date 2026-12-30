@@ -45,9 +45,9 @@ export const codesPagedScreens: HarnessScreen[] = [
     render: ({ lang }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <main className="lf-content">
+          <>
             <CodesPage locale={lang} />
-          </main>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

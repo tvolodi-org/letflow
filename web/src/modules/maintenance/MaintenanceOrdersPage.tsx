@@ -33,6 +33,7 @@ import MaintenanceOrderFormPage from './MaintenanceOrderFormPage'
 import { maintenanceApi, ORDER_STATUSES, ORDER_TYPES, type MaintenanceOrder } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
+import { formatDate } from '@/i18n/format'
 import {
   errorMessageId,
   formatWhen,
@@ -230,7 +231,7 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
       mono: true,
       render: (r) => (
         <span data-testid={`order-row-planned-${r.id}`}>
-          {r.planned_date != null && r.planned_date !== '' ? r.planned_date : t('maintenance.common.dash')}
+          {formatDate(r.planned_date, undefined, intl.locale) || t('maintenance.common.dash')}
         </span>
       ),
     },

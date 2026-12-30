@@ -306,8 +306,6 @@ samp {
   .lf-doc > .lf-doc__list:not(.is-collapsed) { min-height: max(100%, min(40rem, calc(100vh - 2 * var(--space-4)))); }
   .lf-doc:has(> .lf-doc__blank) > .lf-doc__list:not(.is-collapsed) { height: auto; max-height: calc(100vh - 2 * var(--space-4)); }
 }
-/* T-1490: a disabled text input (inventory number of a posted card) reads as read-only, like the disabled select. */
-.lf-form input:disabled { opacity: .55; cursor: not-allowed; }
 /* T-1561: notification bell (badge, popover list). Reuses the lang-menu popover and item. */
 .lf-bell { position: relative; }
 .lf-bell__trigger { position: relative; }
@@ -860,6 +858,11 @@ samp {
 /* T-5366: the employee picker - the field of the input takes the rest of the row, the search button stands beside its box. */
 .lf-picker-row { flex-wrap: nowrap; align-items: flex-end; }
 .lf-picker-row > .lf-field { flex: 1 1 auto; min-width: 0; }
+
+/* T-5393: the value of a locked control that must wrap (a chosen employee of an HR order). */
+.lf-control > output { flex: 1; min-width: 0; align-self: center; padding: var(--space-2) var(--space-3); font: var(--type-control); color: var(--ink); overflow-wrap: anywhere; }
+.lf-chosen-name { align-self: center; min-width: 0; padding-left: var(--space-3); overflow-wrap: anywhere; }
+
 /* T-5430: the home page. The page's own gap spaces the blocks, so the hint blocks add no margin of their own. */
 .lf-dashboard .lf-install-hint { margin: 0; }
 .lf-dashboard__panels { display: grid; gap: var(--space-4); min-width: 0; }
@@ -878,3 +881,16 @@ samp {
 .lf-users__live:empty { display: none; }
 .lf-users__desc { display: block; }
 .lf-users__search::-webkit-search-cancel-button { display: none; }
+
+/* T-5396: a locked field is opened to be read. The value stays in the normal ink and only the box goes quiet
+   (sunken paper, light line, no shadow). No opacity: it made a value look like a placeholder. It overrides the
+   fade of components.css (this file loads after it). The `:has` half covers a control that is disabled on the
+   input alone. Buttons, checkboxes and switches keep their own disabled look. */
+.lf-control[aria-disabled="true"],
+.lf-control:has(> input:disabled:not([type="checkbox"], [type="radio"]), > select:disabled, > textarea:disabled) { opacity: 1; background: var(--paper-sunken); border-color: var(--line); box-shadow: none; cursor: not-allowed; }
+.lf-field--error .lf-control[aria-disabled="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.lf-control input:disabled, .lf-control select:disabled, .lf-control textarea:disabled { opacity: 1; color: var(--ink); -webkit-text-fill-color: var(--ink); cursor: not-allowed; }
+/* A locked field without a value shows no placeholder and no example text. */
+.lf-control input:disabled::placeholder, .lf-control textarea:disabled::placeholder,
+.lf-control--readonly input::placeholder, .lf-control--readonly textarea::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -webkit-text-fill-color: transparent; }

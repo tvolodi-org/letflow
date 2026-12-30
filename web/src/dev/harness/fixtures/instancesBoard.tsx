@@ -56,9 +56,9 @@ function board(): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={ACCESS}>
-        <div className="lf-main">
-          <main className="lf-content"><InstanceBoardPage /></main>
-        </div>
+        <>
+          <InstanceBoardPage />
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

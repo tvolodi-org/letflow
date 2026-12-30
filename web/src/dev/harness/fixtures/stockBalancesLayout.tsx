@@ -33,12 +33,12 @@ function Seeded({ children }: { children: ReactElement }) {
 }
 
 export const stockBalancesLayoutScreens: HarnessScreen[] = [
-  { name: 'stock-balances-layout', routes: layoutRoutes, render: () => withAuth(<LayoutPrefsProvider><BalancesPage /></LayoutPrefsProvider>, true) },
-  { name: 'stock-balances-layout-open', routes: layoutRoutes, render: () => withAuth(<LayoutPrefsProvider><BalancesPage initialSelectedId="i1|l1|u1|e1|t1|m1" /></LayoutPrefsProvider>, true) },
-  { name: 'stock-balances-layout-history-empty', routes: historyEmptyRoutes, render: () => withAuth(<LayoutPrefsProvider><BalancesPage initialSelectedId="i1|l1|u1|e1|t1|m1" /></LayoutPrefsProvider>, true) },
+  { name: 'stock-balances-layout', routes: layoutRoutes, render: () => withAuth(<LayoutPrefsProvider><BalancesPage /></LayoutPrefsProvider>) },
+  { name: 'stock-balances-layout-open', routes: layoutRoutes, render: () => withAuth(<LayoutPrefsProvider><BalancesPage initialSelectedId="i1|l1|u1|e1|t1|m1" /></LayoutPrefsProvider>) },
+  { name: 'stock-balances-layout-history-empty', routes: historyEmptyRoutes, render: () => withAuth(<LayoutPrefsProvider><BalancesPage initialSelectedId="i1|l1|u1|e1|t1|m1" /></LayoutPrefsProvider>) },
   {
     name: 'stock-balances-layout-saved',
     routes: layoutRoutes,
-    render: () => withAuth(<LayoutPrefsProvider><Seeded><BalancesPage initialSelectedId="i1|l1|u1|e1|t1|m1" /></Seeded></LayoutPrefsProvider>, true),
+    render: () => withAuth(<LayoutPrefsProvider><Seeded><BalancesPage initialSelectedId="i1|l1|u1|e1|t1|m1" /></Seeded></LayoutPrefsProvider>),
   },
 ]

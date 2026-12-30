@@ -25,11 +25,10 @@ export const stockEmptyPickersScreens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={WITH_WRITERS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <DocumentNewPage />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -41,11 +40,10 @@ export const stockEmptyPickersScreens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={WITH_WRITERS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <DocumentNewPage />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

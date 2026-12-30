@@ -7,6 +7,9 @@
 #   web/scripts/screenshot.sh --all <screen> [state]
 #       widths 1440 and 390 x themes light and dark x languages en, ru, kk, into
 #       ${TEAM_TASKDIR:-.}/shots/<screen>-<lang if not en>-<theme>-<width>.png
+#   web/scripts/screenshot.sh --all-list <screen> [state]
+#       the same 12 files for a LIST screen: the dark Russian 1440 shot is replaced by a light English shot at
+#       2133x1200 (<screen>-light-2133.png), the window the product owner works in.
 #
 # Starts the Vite dev server on a free port, never uses the default Firefox profile (a fresh temporary one is
 # made and removed), 90 s limit per shot, installs nothing. The dev server and the profile are cleaned up on
@@ -19,14 +22,16 @@ SHOT_TIMEOUT=90
 START_TIMEOUT=60
 
 usage() {
-  sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
 [ $# -ge 1 ] || usage
 MODE=one
-if [ "$1" = "--all" ]; then
+LIST=0
+if [ "$1" = "--all" ] || [ "$1" = "--all-list" ]; then
   MODE=all
+  [ "$1" = "--all-list" ] && LIST=1
   shift
   [ $# -ge 1 ] || usage
   SCREEN="$1"
@@ -119,10 +124,14 @@ for width in 1440 390; do
   [ "$width" = 390 ] && height=844
   for theme in light dark; do
     for lang in en ru kk; do
+      [ "$LIST" = 1 ] && [ "$width$theme$lang" = 1440darkru ] && continue
       name="$SCREEN"
       [ "$lang" != en ] && name="$name-$lang"
       shoot "$theme" "$lang" "$ALL_STATE" "$width" "$height" "$SHOTS_DIR/$name-$theme-$width.png" || rc_all=1
     done
   done
 done
+if [ "$LIST" = 1 ]; then
+  shoot light en "$ALL_STATE" 2133 1200 "$SHOTS_DIR/$SCREEN-light-2133.png" || rc_all=1
+fi
 exit $rc_all

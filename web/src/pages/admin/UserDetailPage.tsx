@@ -15,7 +15,7 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { Field } from '@/components/ui/Field'
 import { FormSection } from '@/components/ui/FormSection'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { ChevronDown } from 'lucide-react'
+import { Select } from '@/components/ui/Select'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { useFeedbackMessages } from '@/components/ui/feedbackMessages'
 import { saveErrorText } from '@/utils/saveError'
@@ -149,16 +149,16 @@ export default function UserDetailPage() {
               }}
             >
               <div className="lf-form__row">
-                {/* The label names the control (htmlFor/id) and does not wrap it: a browser robot
-                    looks a field up by the text of its label, and a label that wraps the select
-                    reads the option texts with it ("StatusACTIVEINACTIVE"), so the lookup by the
-                    label never resolved (BP-TENANT-ADMIN-06, T-4935). */}
-                <Field label={um.status} width="s" trailing={<ChevronDown className="lf-icon lf-control__chev" aria-hidden="true" />}>
-                  <select value={status} onChange={(event) => setStatus(event.target.value as 'ACTIVE' | 'INACTIVE')} data-testid="admin-user-status">
-                    <option value="ACTIVE">{um.active}</option>
-                    <option value="INACTIVE">{um.inactive}</option>
-                  </select>
-                </Field>
+                {/* The label of the shared Select names the control (htmlFor/id) and does not wrap it, so a browser
+                    robot finds the field by the label text alone (BP-TENANT-ADMIN-06, T-4935). */}
+                <Select
+                  label={um.status}
+                  width="s"
+                  options={[{ value: 'ACTIVE', label: um.active }, { value: 'INACTIVE', label: um.inactive }]}
+                  value={status}
+                  onChange={(value) => setStatus(value as 'ACTIVE' | 'INACTIVE')}
+                  selectTestId="admin-user-status"
+                />
               </div>
               <div className="lf-form__row">
                 <Field label={um.displayName} width="l">

@@ -57,12 +57,12 @@ function serverFieldErrors(err: unknown, m: UsersMessages): FieldErrors {
   return out
 }
 
-function displayUsername(user: User): string {
+function displayUsername(user: User, fallback: string): string {
   if (typeof user.username === 'string' && user.username.length > 0) return user.username
   if (typeof user.email === 'string' && user.email.length > 0) {
     return user.email.split('@')[0]
   }
-  return 'unknown-user'
+  return fallback
 }
 
 export default function UsersPage() {
@@ -147,7 +147,7 @@ export default function UsersPage() {
   const um = usersMessages[uiLocale]
   const sm = signInMessages[uiLocale]
   const columns: DataTableColumn<User>[] = [
-    { id: 'username', header: um.username, accessor: displayUsername },
+    { id: 'username', header: um.username, accessor: (user: User) => displayUsername(user, um.noUsername) },
     { id: 'display_name', header: um.displayName, accessor: (u) => u.display_name },
     { id: 'email', header: um.email, accessor: (u) => u.email },
     {

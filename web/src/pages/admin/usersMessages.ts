@@ -14,6 +14,7 @@ export interface UsersMessages {
   searchPlaceholder: string
   /** The name of the cross that empties the search box (T-5432). */
   clearSearch: string
+  noUsername: string
   apply: string
   createUser: string
   cancel: string
@@ -62,6 +63,7 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     newUser: '+ New User',
     searchPlaceholder: 'Search users',
     clearSearch: 'Clear search',
+    noUsername: 'No user name',
     apply: 'Apply',
     createUser: 'Create user',
     cancel: 'Cancel',
@@ -103,6 +105,7 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     newUser: '+ Новый пользователь',
     searchPlaceholder: 'Поиск пользователей',
     clearSearch: 'Сбросить поиск',
+    noUsername: 'Нет имени пользователя',
     apply: 'Применить',
     createUser: 'Создать пользователя',
     cancel: 'Отмена',
@@ -144,6 +147,7 @@ export const usersMessages: Record<UiLocale, UsersMessages> = {
     newUser: '+ Жаңа пайдаланушы',
     searchPlaceholder: 'Пайдаланушыларды іздеу',
     clearSearch: 'Іздеуді тазалау',
+    noUsername: 'Пайдаланушы аты жоқ',
     apply: 'Қолдану',
     createUser: 'Пайдаланушы жасау',
     cancel: 'Болдырмау',

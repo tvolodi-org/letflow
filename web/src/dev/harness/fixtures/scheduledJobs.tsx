@@ -87,11 +87,10 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
     render: (): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <ScheduledJobsPage initialSelected={spec.selected} />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

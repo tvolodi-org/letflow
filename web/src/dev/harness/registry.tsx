@@ -208,6 +208,7 @@ import { orgEmptyPickerScreens, orgMissingHintScreens } from './orgFixtures'
 import { entityListAndSolutionPackScreens } from './fixtures/entityListAndSolutionPacks'
 import { publicPagesScreens } from './fixtures/publicPages'
 import { formRequiredScreens } from './fixtures/formRequired'
+import { framedDateScreens, shownDatesScreens } from './fixtures/shownDates'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -231,6 +232,7 @@ const verifyCertificate: HarnessScreen = {
             },
     },
   ],
+  frame: 'none',
   render: () => <VerifyCertificatePage />,
 }
 
@@ -345,9 +347,9 @@ function codesScreen(name: string, initial?: CodesInitial): HarnessScreen {
     render: ({ lang }) => (
       <AuthContext.Provider value={harnessAuth}>
         <AccessStateProvider state={withWrite}>
-          <main className="lf-content">
+          <>
             <CodesPage locale={lang} initial={initial} />
-          </main>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -373,9 +375,9 @@ function CatalogItemsLotsHarness({ lang, open }: { lang: HarnessLang; open?: 'cr
       <AccessStateProvider
         state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CatalogLotsWrite'] } }}
       >
-        <main className="lf-content">
+        <>
           <LotsPage locale={lang} />
-        </main>
+        </>
         <ToastContainer />
       </AccessStateProvider>
     </AuthContext.Provider>
@@ -399,10 +401,14 @@ const catalogItemsLotsCreate: HarnessScreen = {
   render: ({ lang }) => <CatalogItemsLotsHarness lang={lang} open="create" />,
 }
 
+/** T-5426: marks the screens that mount AppShell themselves, so HarnessPage draws no second frame around them. */
+const own = (screens: HarnessScreen[], mountsShell: (name: string) => boolean = () => true): HarnessScreen[] =>
+  screens.map((s) => (mountsShell(s.name) ? { ...s, frame: 'own' } : s))
+
 export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries(
   [
     verifyCertificate,
-    topbarLanguage,
+    { ...topbarLanguage, frame: 'none' as const },
     orgLegal,
     orgSites,
     orgUnits,
@@ -425,7 +431,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...recordCodesScreens,
     ...listDetailSaveScreens,
     ...truncatedListScreens,
-    ...moduleRolloutsScreens,
+    ...own(moduleRolloutsScreens, (n) => n === 'module-rollouts' || n === 'module-rollouts-halted'),
     ...usersImportScreens,
     ...userResetScreens,
     ...userSignInScreens,
@@ -436,7 +442,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...processDiagramScreens,
     ...processDesignerEditScreens,
     ...diagramEditorFixScreens,
-    ...processDiscoveryScreens,
+    ...own(processDiscoveryScreens),
     ...processDesignerVersionsScreens,
     ...definitionListScreens,
     ...instanceReplayScreens,
@@ -446,12 +452,12 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...codesLabelScreens,
     ...codesPagedScreens,
     ...docLayoutScreens,
-    ...documentPanelLayoutScreens,
-    ...layoutBaseScreens,
+    ...own(documentPanelLayoutScreens, (n) => /-(row|tabs|no-lines)$/.test(n)),
+    ...own(layoutBaseScreens),
     ...officialFormsScreens,
     ...stockSheetZ7Screens,
     ...printMenuT2020Screens,
-    ...docsShellT2020Screens,
+    ...own(docsShellT2020Screens),
     ...assetsScreens,
     ...assetsDocumentsScreens,
     ...assetsIssueRefusedScreens,
@@ -467,25 +473,26 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...assetsOpeningScreens,
     ...assetsPrintButtonsScreens,
     ...assetsCountsScreens,
-    ...stockR7Screens,
+    // T-5426: the banner-and-menu showcase draws its own top bar, so no frame around it.
+    ...stockR7Screens.map((s): HarnessScreen => (s.name === 'stock-r7-banner-menu' ? { ...s, frame: 'none' } : s)),
     ...envBannerScreens,
     ...installHintScreens,
-    ...reportProblemScreens,
+    ...own(reportProblemScreens, (n) => /^report-problem-(shell|open|ready|error|received)$/.test(n)),
     ...sessionNoticeScreens,
-    ...leftoversR15Screens,
-    ...leftoversR15ShellScreens,
+    ...own(leftoversR15Screens, (n) => n === 'r15-denied'),
+    ...own(leftoversR15ShellScreens, (n) => n === 'r15-storekeeper'),
     ...stockScreens,
     ...stockBalanceHistoryScreens,
     ...stockBalancesLayoutScreens,
-    ...stockBalancesShellScreens,
-    ...sideMenuDataScreens,
+    ...own(stockBalancesShellScreens),
+    ...own(sideMenuDataScreens, (n) => n.startsWith('side-menu')),
     ...stockJournalScreens,
-    ...stockJournalLayoutScreens,
+    ...own(stockJournalLayoutScreens),
     ...stockDocumentsScreens,
     ...stockDocumentsEditScreens,
     ...stockDocumentsKeyReuseScreens,
     ...linesEditorScreens,
-    ...stockDocumentsLayoutScreens,
+    ...own(stockDocumentsLayoutScreens, (n) => n === 'stock-docs-shell'),
     ...stockPrintButtonsScreens,
     ...stockTwoSidesScreens,
     ...stockOpeningScreens,
@@ -498,34 +505,34 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...auditLogScreens,
     ...roleLabelsScreens,
     ...roleGrantScreens,
-    ...hrNavScreens,
+    ...own(hrNavScreens),
     ...groupsT1610Screens,
-    ...taskInboxScreens,
+    ...own(taskInboxScreens, (n) => n === 'tasks-inbox' || n === 'tasks-inbox-post'),
     ...taskInboxAssetsScreens,
     ...taskInboxHandoverScreens,
     ...taskUpgradeScreens,
-    ...navRoleScreens,
+    ...own(navRoleScreens),
     ...a11yDialogScreens,
     ...instancesBoardScreens,
     masterDataImport,
     masterDataImportResult,
     ...importReportScreens,
     ...listDetailNarrowScreens,
-    ...listDetailSlice2Screens,
-    ...listDetailSlice3Screens(codesRoutes, lotsRoutes),
-    ...listDetailSlice4Screens(locationsDataRoutes, orgQueryRoutes),
+    ...own(listDetailSlice2Screens),
+    ...own(listDetailSlice3Screens(codesRoutes, lotsRoutes)),
+    ...own(listDetailSlice4Screens(locationsDataRoutes, orgQueryRoutes)),
     ...currenciesScreens,
     ...approvalRulesScreens,
     ...officialFormTemplatesScreens,
-    ...problemReportsScreens,
-    ...listDetailSlice5Screens(slice5TaskRoutes, slice5RolloutRoutes),
-    ...fourEyesTaskScreens,
-    ...taskCompletedFormScreens,
-    ...listDetailSlice6Screens,
-    ...listDetailSlice7Screens,
+    ...own(problemReportsScreens, (n) => n !== 'problem-reports-dialog-error' && n !== 'problem-reports-forbidden'),
+    ...own(listDetailSlice5Screens(slice5TaskRoutes, slice5RolloutRoutes)),
+    ...own(fourEyesTaskScreens),
+    ...own(taskCompletedFormScreens),
+    ...own(listDetailSlice6Screens),
+    ...own(listDetailSlice7Screens),
     ...pageHeaderNewMenuScreens,
-    ...myProblemReportsScreens,
-    ...printTemplatesScreens,
+    ...own(myProblemReportsScreens),
+    ...own(printTemplatesScreens),
     ...ledgerSettingsScreens,
     ...stockWorkbookScreens,
     ...assetCardPhotosScreens,
@@ -534,7 +541,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...workbookImportScreens,
     ...tokensT2187Screens,
     ...quickCountDocumentScreens,
-    ...companyNotFoundScreens,
+    ...companyNotFoundScreens.map((s): HarnessScreen => ({ ...s, frame: 'none' })),
     ...taskRefusalScreens,
     ...quickCountFormatScreens,
     ...companySettingsScreens,
@@ -543,15 +550,15 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...registerTenantDesignerScreens,
     ...canvasPropertyPanelScreens,
     ...registerTenantPageScreens,
-    ...signupScreens,
+    ...signupScreens.map((s): HarnessScreen => ({ ...s, frame: 'none' })),
     ...editTenantPageScreens,
     ...subProcessPickerScreens,
     ...definitionListFilterScreens,
     ...starterAssigneeScreens,
     ...startFormScreens,
     ...taskStarterCancelScreens,
-    ...registerTenantEntryScreens,
-    ...tenantSwitchScreens,
+    ...own(registerTenantEntryScreens),
+    ...own(tenantSwitchScreens),
     ...nodeDescriptionScreens,
     ...stockBusyScreens,
     ...stockVoicePanelScreens,
@@ -575,12 +582,12 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...lowStockScreens,
     ...hrEmployeeScreens,
     ...hrCardDocumentScreens,
-    ...timeCodesScreens,
+    ...own(timeCodesScreens, (n) => n === 'time-codes-shell'),
     ...hrOrdersScreens,
     ...hrHiringsScreens,
     ...hrRegistersScreens,
     ...tenantsPageScreens,
-    ...moduleInstallScreens,
+    ...own(moduleInstallScreens),
     ...tenantsFirstAdminScreens,
     ...hrSeriesScreens,
     ...moduleNotInstalledScreens([...orgListScreens, orgUnits, catalogItemsLotsCreate, ...assetsScreens, ...locationsScreens]),
@@ -589,7 +596,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...hrContractScreens,
     ...conclusionScreens,
     ...hrScreens,
-    ...dictionariesScreens,
+    ...own(dictionariesScreens, (n) => n === 'dictionaries-nav'),
     ...customRoleScreens,
     ...processBindingScreens,
     ...hrCalendarScreens,
@@ -597,19 +604,19 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...maintenanceSettingsScreens,
     ...maintenanceMetersScreens,
     ...printPreviewScreens,
-    ...pageTypeColumnScreens,
+    ...own(pageTypeColumnScreens),
     ...corePageTypeScreens,
     ...examPageTypeScreens,
     orgEmployeesSearch,
     orgEmployeesNoMatch,
     ...webhooksScreens,
-    ...shellFooterRoleScreens,
+    ...own(shellFooterRoleScreens),
     ...orgEmptyPickerScreens,
     ...orgMissingHintScreens,
     ...stockEmptyPickersScreens,
     ...assetsPrintFallbackNoticeScreens,
     ...firstStepsScreens,
-    ...entityListAndSolutionPackScreens,
+    ...own(entityListAndSolutionPackScreens),
     ...dateFieldScreens,
     ...publicPagesScreens,
     ...orgCreateScreens,
@@ -621,7 +628,9 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...printWordOnlyScreens,
     ...stockInspectionScreens,
     ...refPickerScreens,
-    ...homePageScreens,
+    ...own(homePageScreens),
+    ...shownDatesScreens,
+    ...framedDateScreens(),
     ...usersT5432Screens,
   ].map(s => [s.name, s]),
 )
