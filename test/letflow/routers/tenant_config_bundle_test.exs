@@ -1020,6 +1020,23 @@ defmodule Letflow.Routers.TenantConfigBundleTest do
       assert import_(t, bundle(%{}, [{"assets", %{}}])).status == 200
       assert module_settings(t, "assets") == before
 
+      # REQ-552 criterion 6: the omitted protected key is no difference on a re-import.
+      audited = fn ->
+        Repo.aggregate(
+          from(e in Entry,
+            where: e.action in ["module.settings_changed", "tenant_config_bundle.import"]
+          ),
+          :count,
+          prefix: t.schema_name
+        )
+      end
+
+      count = audited.()
+      again = import_(t, bundle(%{}, [{"assets", %{}}]))
+      assert again.status == 200
+      assert %{"modules_changed" => 0, "modules_unchanged" => 1} = Jason.decode!(again.resp_body)
+      assert audited.() == count
+
       changed = bundle(%{}, [{"assets", %{"count_signer_role" => "DISTINCTROLE"}}])
       assert import_(t, changed).status == 200
 

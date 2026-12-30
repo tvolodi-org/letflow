@@ -369,6 +369,19 @@ defmodule Letflow.TenantConfigBundle do
       {:error, :internal}
   end
 
+  # Every module row is locked before the first write appends to the audit chain: a settings PUT
+  # takes its row and then the chain lock, so the import must not take them the other way round.
+  defp lock_module_rows(prefix, ids) do
+    Repo.all(
+      from(m in TenantModule,
+        where: m.module_id in ^ids,
+        order_by: m.module_id,
+        lock: "FOR UPDATE"
+      ),
+      prefix: prefix
+    )
+  end
+
   defp apply_bundle(tenant_id, prefix, actor_id, ts, modules, parts, opts) do
     tenant =
       Repo.one(from(t in Tenant, where: t.id == ^tenant_id, lock: "FOR UPDATE")) ||
@@ -395,20 +408,22 @@ defmodule Letflow.TenantConfigBundle do
           end
       end
 
+    lock_module_rows(prefix, Enum.map(modules, &elem(&1, 0)))
+
     {changed_ids, unchanged, mod_errs} =
       Enum.reduce(modules, {[], 0, []}, fn {id, settings}, {ch, un, errs} ->
         case Repo.get_by(TenantModule, [module_id: id], prefix: prefix) do
           nil ->
             {ch, un, errs ++ ["module_settings[#{id}]: module_not_installed"]}
 
-          %TenantModule{settings: stored}
-          when stored == settings or (is_nil(stored) and settings == %{}) ->
-            {ch, un + 1, errs}
-
-          %TenantModule{} ->
-            case Installs.put_settings(id, settings, prefix: prefix, actor_id: actor_id) do
-              {:ok, _} -> {[id | ch], un, errs}
-              {:error, reason} -> {ch, un, errs ++ [module_error(id, reason)]}
+          %TenantModule{settings: stored} ->
+            if Installs.settings_unchanged?(id, stored, settings) do
+              {ch, un + 1, errs}
+            else
+              case Installs.put_settings(id, settings, prefix: prefix, actor_id: actor_id) do
+                {:ok, _} -> {[id | ch], un, errs}
+                {:error, reason} -> {ch, un, errs ++ [module_error(id, reason)]}
+              end
             end
         end
       end)

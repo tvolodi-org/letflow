@@ -912,6 +912,18 @@ defmodule Letflow.Modules.Installs do
     end
   end
 
+  @doc """
+  Whether `put_settings/3` of `document` would leave `stored` (the row's settings, or `nil`) as it
+  is: a protected key the document omits is carried over, so it is no difference (T-5449). A caller
+  that skips unchanged writes asks here (the bundle import, REQ-552 criterion 6).
+  """
+  @spec settings_unchanged?(String.t(), map() | nil, map()) :: boolean()
+  def settings_unchanged?(module_id, stored, document) do
+    stored = stored || %{}
+    carried = Map.take(stored, protected_setting_keys(module_id))
+    Map.merge(carried, document) == stored
+  end
+
   # The row is locked so the stored protected values carried over cannot be stale.
   defp write_settings(module_id, entry_module, settings, prefix, opts) do
     with {:ok, row} <- lock_settings_row(module_id, prefix),
