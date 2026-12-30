@@ -111,9 +111,9 @@
     },
     {
       "id": "U15", "actor": "tenant_admin",
-      "says": "THE STATE THAT WAS STORED, ONCE MORE: the list of the users of the company shows the ROW OF THE USER OF THE RUN again, and that row says ACTIVE now (the e-mail of the user and the status that stands next to it). The step reads no word of the whole page: another user of the company may be inactive without turning this step red.",
+      "says": "THE STATE THAT WAS STORED, ONCE MORE: the list of the users of the company shows the ROW OF THE USER OF THE RUN again, and that row says Active now (the e-mail of the user and the status that stands next to it). The step reads no word of the whole page: another user of the company may be inactive without turning this step red.",
       "wait_s": 60,
-      "ui": [{ "open": "/admin/users" }, { "expect_row": "uat-user-${run_id}@example.testACTIVE" }, { "screenshot": "user-active-in-the-list" }]
+      "ui": [{ "open": "/admin/users" }, { "expect_row": "uat-user-${run_id}@example.testActive" }, { "screenshot": "user-active-in-the-list" }]
     }
   ],
   "cleanup": [
