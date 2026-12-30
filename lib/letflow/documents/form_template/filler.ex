@@ -19,7 +19,9 @@ defmodule Letflow.Documents.FormTemplate.Filler do
   alias Letflow.Documents.FormTemplate.{Check, Keys, Package, Xml}
   @placeholder ~r/\{\{([a-z0-9_.]{1,64})\}\}/
   # The bound of one filled document, in placeholders replaced (repeat rows counted per line):
-  # a safety bound of the output, like the size limits of the upload.
+  # a safety bound of the output, like the size limits of the upload. The size of the output
+  # itself is bounded by `filled_bytes` and `filled_nodes` of `FormTemplate.limits/0`: a repeated
+  # row is copied whole, static cells and all, once per line.
   @max_replacements 50_000
 
   def fill(form, parts, keys, data, lang, opts) do
@@ -59,7 +61,9 @@ defmodule Letflow.Documents.FormTemplate.Filler do
 
     filled = Enum.filter(Map.keys(parts), &Check.filled_part?/1)
 
-    if Enum.sum(Enum.map(filled, &cost(parts[&1], line_names, rows))) > @max_replacements do
+    # The second bound runs only after the first, which bounds the work of measuring.
+    if Enum.sum(Enum.map(filled, &cost(parts[&1], line_names, rows))) > @max_replacements or
+         too_big?(Enum.map(filled, &parts[&1]), line_names, rows, all) do
       FormTemplate.error(:too_large)
     else
       judged = judged(form, keys, all)
@@ -329,6 +333,68 @@ defmodule Letflow.Documents.FormTemplate.Filler do
     do: Enum.sum(Enum.map(children, &cost(&1, line_names, rows)))
 
   defp cost(_text, _, _), do: 0
+
+  # Whether the filled parts would pass the output budget, measured before anything is copied:
+  # nodes, and the approximate XML bytes (names, attributes, static text and filled values).
+  defp too_big?(trees, line_names, rows, all) do
+    limits = FormTemplate.limits()
+
+    Enum.reduce_while(trees, {0, 0}, fn tree, acc ->
+      {nodes, bytes} = total = add(acc, size(tree, line_names, rows, all))
+
+      if nodes > limits.filled_nodes or bytes > limits.filled_bytes,
+        do: {:halt, :too_big},
+        else: {:cont, total}
+    end) == :too_big
+  end
+
+  defp size({"w:tr", _, children} = row, line_names, rows, all) do
+    case row_repeats(row, line_names) do
+      [] ->
+        add(element_size(row), sum_sizes(children, line_names, rows, all))
+
+      repeats ->
+        {nodes, bytes} = static_size(row)
+        names = row |> Xml.named("w:t") |> Enum.flat_map(&placeholders/1)
+        count = line_count(repeats, rows)
+
+        filled =
+          for key <- repeats, line <- Map.get(rows, key, []), name <- names, reduce: 0 do
+            acc -> acc + byte_size(Map.get(line, name) || "")
+          end
+
+        {nodes * count, bytes * count + filled + count * values_size(names, all)}
+    end
+  end
+
+  defp size({"w:t", _, _} = node, _, _, all),
+    do: add(static_size(node), {0, values_size(placeholders(node), all)})
+
+  defp size({_, _, children} = node, line_names, rows, all),
+    do: add(element_size(node), sum_sizes(children, line_names, rows, all))
+
+  defp size(text, _, _, _), do: static_size(text)
+
+  defp sum_sizes(children, line_names, rows, all),
+    do: Enum.reduce(children, {0, 0}, &add(size(&1, line_names, rows, all), &2))
+
+  defp static_size({_, _, children} = node),
+    do: Enum.reduce(children, element_size(node), &add(static_size(&1), &2))
+
+  defp static_size(text), do: {0, byte_size(text)}
+
+  defp element_size({name, attrs, _}) do
+    attributes = Enum.reduce(attrs, 0, fn {k, v}, n -> n + byte_size(k) + byte_size(v) + 4 end)
+    {1, 2 * byte_size(name) + 5 + attributes}
+  end
+
+  defp add({a, b}, {c, d}), do: {a + c, b + d}
+
+  defp placeholders(node),
+    do: @placeholder |> Regex.scan(Xml.text(node)) |> Enum.map(fn [_, name] -> name end)
+
+  defp values_size(names, values),
+    do: Enum.reduce(names, 0, &(&2 + byte_size(Map.get(values, &1) || "")))
 
   defp expand({n, a, children}, line_names, rows, all) do
     children =
