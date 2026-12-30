@@ -135,7 +135,7 @@
     {
       "id": "O3",
       "actor": "tenant_admin",
-      "says": "The unit of the candidate: the card of the candidate belongs to a unit, and the picker of the application names the unit with its NAME. The body carries the idempotency key the route pops off it and no active flag (the write sets the flag itself). The id of the unit is one of the values the file hands over to the files of the block that come after it.",
+      "says": "The unit of the candidate: the card of the candidate belongs to a unit, and the picker of the application names the unit with its code and its name. The body carries the idempotency key the route pops off it and no active flag (the write sets the flag itself). The id of the unit is one of the values the file hands over to the files of the block that come after it.",
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/org/units",
@@ -244,7 +244,7 @@
     {
       "id": "U5",
       "actor": "hr_officer",
-      "says": "Fill the application of the candidate and complete the step: the card of the candidate is created and the step is done. The names of the candidate and the personnel number carry the run id, so the card of this run cannot collide with the card of another file of the block. The unit is picked by the text the screen shows for it: the picker of the application names a unit by its NAME alone (the forms that write an employee name a unit by its name AND its code -- useHrOrgOptions.ts -- the form of the application does not), so the step types the name of the unit that O3 wrote and nothing else.",
+      "says": "Fill the application of the candidate and complete the step: the card of the candidate is created and the step is done. The names of the candidate and the personnel number carry the run id, so the card of this run cannot collide with the card of another file of the block. The unit is picked by the text the screen shows for it: the shared picker names a unit by its code and then its name (rule 17 of the design system), so the step names both of the unit that O3 wrote.",
       "ui": [
         {
           "fill": {
@@ -261,7 +261,7 @@
         },
         {
           "select": {
-            "Структурное подразделение": "UAT HR31 unit ${run_id}"
+            "Структурное подразделение": "UAT-HR31-UNIT-${run_id} – UAT HR31 unit ${run_id}"
           }
         },
         {
@@ -466,7 +466,7 @@
         },
         {
           "select": {
-            "Структурное подразделение": "UAT HR31 unit ${run_id}"
+            "Структурное подразделение": "UAT-HR31-UNIT-${run_id} – UAT HR31 unit ${run_id}"
           }
         },
         {

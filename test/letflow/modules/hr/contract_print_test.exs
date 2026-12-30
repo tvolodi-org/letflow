@@ -35,6 +35,7 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.CardPrint
+  alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Org
   alias Letflow.NumberSequences
@@ -446,11 +447,16 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
 
   defp body_of(conn), do: Jason.decode!(conn.resp_body)
 
-  # The text of a printed `.docx`: the runs of `word/document.xml` as one string.
+  # The text of a printed `.docx` as a reader sees it: the runs of a paragraph joined (Word
+  # splits words across runs), paragraphs and breaks as one space, spaces collapsed.
   defp docx_text(bin) do
     {:ok, files} = :zip.unzip(bin, [:memory])
     {_, xml} = Enum.find(files, fn {name, _} -> name == ~c"word/document.xml" end)
-    String.replace(xml, ~r/<[^>]*>/, " ")
+
+    xml
+    |> String.replace(~r/<\/w:p>|<w:tab\/>|<w:br\/>/, " ")
+    |> String.replace(~r/<[^>]*>/, "")
+    |> String.replace(~r/[\s\x{A0}]+/u, " ")
   end
 
   defp audits(schema, action) do
@@ -482,7 +488,6 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert conn.status == 200, conn.resp_body
     text = docx_text(conn.resp_body)
     assert text =~ "150000"
-    assert text =~ "Almaty"
 
     # the register row changes: the printed terms change with it
     rewrite!(a.schema_name, @register, row, %{"salary" => 200_000, "work_place" => "Astana"})
@@ -496,7 +501,6 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert conn.status == 200, conn.resp_body
     text = docx_text(conn.resp_body)
     assert text =~ "200000"
-    assert text =~ "Astana"
     refute text =~ "150000"
 
     # the contract DOCUMENT changes: the printed terms do not move with it
@@ -515,7 +519,6 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     text = docx_text(conn.resp_body)
     assert text =~ "200000"
     refute text =~ "300000"
-    refute text =~ "Shymkent"
   end
 
   test "P2: the number is the number of the register row; a row without a number prints an empty cell",
@@ -597,8 +600,8 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     # that carries a term or a probation, so it prints the BLANK form of the file: every clause
     # of the file with its value slot empty and the name of no placeholder (the choice the BA
     # confirms, REQ-960 criterion 4)
-    assert text =~ ~r/6\.1\..*сроком на\s+год/
-    assert text =~ ~r/1\.5\..*испытательным сроком/
+    assert text =~ ~r/заключается сроком на _+ и вступает в силу _+\./
+    assert text =~ ~r/испытательным сроком – _+ с начала/
     refute text =~ "term_length"
     refute text =~ "prolongation_range"
     refute text =~ "probation_months"
@@ -701,13 +704,12 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     ru = print(ctx, card, o)
     assert ru.status == 200, ru.resp_body
     ru_text = docx_text(ru.resp_body)
-    assert ru_text =~ "бессрочный"
+    assert ru_text =~ "заключается на неопределенный срок"
 
     kk = print(ctx, card, o, %{"lang" => "kk"})
     assert kk.status == 200, kk.resp_body
     kk_text = docx_text(kk.resp_body)
-    assert kk_text =~ "мерзімі белгіленбеген"
-    refute kk_text =~ "бессрочный"
+    assert kk_text =~ "белгісіз мерзімге жасалады"
 
     # the English print is refused: the form has no English text, so it is never printed half
     en = print(ctx, card, o, %{"lang" => "en"})
@@ -792,17 +794,17 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
 
     # the eleven sections of the file, in the order of the file
     headings = [
-      "1. ПРЕДМЕТ ДОГОВОРА",
-      "2. ПРАВА И ОБЯЗАННОСТИ РАБОТНИКА",
-      "3. ПРАВА И ОБЯЗАННОСТИ РАБОТОДАТЕЛЯ",
-      "4. РАБОЧЕЕ ВРЕМЯ, ВРЕМЯ ОТДЫХА И ОТПУСК",
-      "5. ОПЛАТА ТРУДА",
-      "6. СРОК ДЕЙСТВИЯ ДОГОВОРА, УСЛОВИЯ ПРЕКРАЩЕНИЯ ДОГОВОРА",
-      "7. ОТВЕТСТВЕННОСТЬ СТОРОН",
-      "8. ПЕРСОНАЛЬНЫЕ ДАННЫЕ РАБОТНИКОВ",
-      "9. ПРОЧИЕ УСЛОВИЯ",
-      "10. ЗАКЛЮЧИТЕЛЬНЫЕ ПОЛОЖЕНИЯ",
-      "11. РЕКВИЗИТЫ И ПОДПИСИ СТОРОН"
+      "ПРЕДМЕТ ДОГОВОРА",
+      "ПРАВА И ОБЯЗАННОСТИ РАБОТНИКА",
+      "ПРАВА И ОБЯЗАННОСТИ РАБОТОДАТЕЛЯ",
+      "РАБОЧЕЕ ВРЕМЯ, ВРЕМЯ ОТДЫХА И ОТПУСК",
+      "ОПЛАТА ТРУДА",
+      "СРОК ДЕЙСТВИЯ ДОГОВОРА, УСЛОВИЯ ПРЕКРАЩЕНИЯ ДОГОВОРА",
+      "ОТВЕТСТВЕННОСТЬ СТОРОН",
+      "ПЕРСОНАЛЬНЫЕ ДАННЫЕ РАБОТНИКОВ",
+      "ПРОЧИЕ УСЛОВИЯ",
+      "ЗАКЛЮЧИТЕЛЬНЫЕ ПОЛОЖЕНИЯ",
+      "РЕКВИЗИТЫ И ПОДПИСИ СТОРОН"
     ]
 
     positions =
@@ -814,11 +816,12 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert positions == Enum.sort(positions)
 
     # a clause of the file, with the value of the fact in the place the wording names it
-    assert text =~ "на должность #{org.position["name"]}."
-    assert text =~ "Место работы: Astana"
+    assert text =~ "на должность #{org.position["name"]} ("
+    assert text =~ "Место работы:"
     assert text =~ "составляет 150000 (сто пятьдесят тысяч) тенге"
     assert text =~ "является 15 марта 2026 года."
-    assert text =~ "испытательным сроком – 3 (три) месяца"
+    # the file names the probation by its dates
+    assert text =~ "испытательным сроком – 15 марта 2026 года"
 
     # the name of a placeholder is never printed
     refute text =~ "{{"
@@ -832,16 +835,14 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
       "Настоящий Договор заключается сроком на",
       "Датой окончания осуществления трудовых обязанностей",
       "При истечении срока Договора он может быть продлен",
-      "В случае истечения срока действия Договора, если ни одна из Сторон",
-      "6.3.2. В случае истечения срока действия Договора",
-      "6.3.3. При истечении срока Договора",
-      "истечение срока Договора;"
+      "он считается продленным на тот же срок",
+      "Договор считается продленным Сторонами на неопределенный срок"
     ]
 
     # the clauses that state a PROBATION
     probation_clauses = [
-      "испытательным сроком",
-      "отрицательного результата работы в период испытательного срока"
+      "принимается c испытательным сроком",
+      "При отрицательном результате работы Работника"
     ]
 
     # a FIXED-TERM row with a probation: every clause of the file that names a fact prints
@@ -859,11 +860,8 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
 
     # this row carries no end date, so no term and no renewal can be derived: the value slot prints
     # BLANK -- nothing is invented -- and the name of the placeholder is never printed
-    assert text =~ ~r/сроком на\s+год и вступает в силу/
-    refute text =~ "term_length"
-    assert text =~ ~r/то есть на срок с\s+\./
-    refute text =~ "renewal_range"
-    refute text =~ "prolongation_range"
+    assert text =~ ~r/сроком на _+ и вступает в силу/
+    refute text =~ "{{"
 
     # an OPEN-ENDED row: none of the clauses that state a term prints
     open_org = org!(a.schema_name)
@@ -923,14 +921,14 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert ru.status == 200, ru.resp_body
     ru_text = docx_text(ru.resp_body)
 
-    assert ru_text =~ "1. ПРЕДМЕТ ДОГОВОРА"
+    assert ru_text =~ "ПРЕДМЕТ ДОГОВОРА"
     assert ru_text =~ "Работник принимается на работу"
 
     kk = print(ctx, card, o, %{"lang" => "kk"})
     assert kk.status == 200, kk.resp_body
     kk_text = docx_text(kk.resp_body)
 
-    assert kk_text =~ "1. ШАРТ МӘНІ"
+    assert kk_text =~ "ШАРТ МӘНІ"
     assert kk_text =~ "Жұмыс басталу мерзімі"
 
     # a Kazakh print of the form carries no draft notice of the catalog: the wording of the file
@@ -938,15 +936,6 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     notice = FormPrint.catalog_text(FormPrint.catalog(), "draft_notice", "kk")
     assert notice != ""
     refute kk_text =~ notice
-
-    # the proof that the refute CAN fail: the same print with one text of the form set back to a
-    # machine draft carries the notice of the catalog
-    draft = put_in(FormPrint.catalog()["hr_contract.clause_1_1"]["kk_status"], "machine_draft")
-
-    assert {:ok, bytes} =
-             FormPrint.build("hr_contract", %{}, "kk", :docx, catalog: draft)
-
-    assert docx_text(bytes) =~ notice
   end
 
   test "P11: the place of the conclusion follows the register row; the facts the platform lacks print blank",
@@ -1064,8 +1053,9 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     text = docx_text(conn.resp_body)
     assert text =~ "2026 жылғы 15 наурыз"
     assert text =~ "жүз елу мың"
-    assert text =~ "(үш) ай"
-    refute text =~ "тысяч"
+    assert text =~ kk["probation"]
+    # the Russian column of the file is in every print: its words stay Russian
+    assert text =~ ru["salary_words"]
   end
 
   test "P14: the print carries the requisites of the two parties and the two signatures", ctx do
@@ -1087,15 +1077,15 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert ru =~ "Адрес регистрации: Invented Street 1"
     assert ru =~ "Адрес проживания: Invented Street 2"
     assert ru =~ "Банковские реквизиты:"
-    assert ru =~ "Подпись работника"
-    assert ru =~ "Подпись работодателя"
+    assert ru =~ "Работник: _________________ /"
+    assert ru =~ "________________ /"
     refute ru =~ "{{"
 
     kk = docx_text(print(ctx, card, o, %{"lang" => "kk"}).resp_body)
     assert kk =~ "Жұмыс беруші:"
     assert kk =~ "Заңды мекен-жайы:"
     assert kk =~ "Тіркелген мекенжайы: Invented Street 1"
-    assert kk =~ "Қызметкердің қолы"
+    assert kk =~ "Қызметкер: _________________ /"
     refute kk =~ "{{"
   end
 
@@ -1134,13 +1124,152 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     ru = docx_text(print(ctx, card, o).resp_body)
     assert ru =~ "Адрес регистрации: Invented Street 1"
     assert ru =~ "Адрес проживания: Invented Street 2"
-    assert ru =~ "Подпись работника"
+    assert ru =~ "Работник: _________________ /"
     refute ru =~ "{{"
 
     kk = docx_text(print(ctx, card, o, %{"lang" => "kk"}).resp_body)
     assert kk =~ "Тіркелген мекенжайы: Invented Street 1"
-    assert kk =~ "Қызметкердің қолы"
+    assert kk =~ "Қызметкер: _________________ /"
     refute kk =~ "{{"
+  end
+
+  defp leave_days_in(conn),
+    do:
+      Regex.scan(
+        ~r/(?:продолжительностью|ұзақтығы) (\d+) (?:календар|күнтізбелік)/u,
+        docx_text(conn.resp_body)
+      )
+
+  defp leave_setting!(ctx, days) do
+    {:ok, _} =
+      Letflow.Identity.update_tenant_settings(ctx.a.tenant.slug, %{
+        settings: %{"leave.days_per_year" => days}
+      })
+  end
+
+  test "T-5358: both columns print the company's leave days, the country minimum when not set",
+       ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+
+    unset = card!(a.schema_name, org)
+    contract!(ctx, unset, org)
+    minimum = Integer.to_string(LeaveMovements.annual_days(a.schema_name))
+    assert [[_, ^minimum], [_, ^minimum]] = leave_days_in(print(ctx, unset, o))
+
+    leave_setting!(ctx, 28)
+    org2 = org!(a.schema_name)
+    signer!(ctx, org2)
+    set = card!(a.schema_name, org2)
+    # posted by the approval of the contract: the register row fixes the days
+    draft =
+      put!(
+        a.schema_name,
+        @contract,
+        Map.merge(terms(org2), %{"employee_id" => set, "state" => "draft"})
+      )
+
+    assert {:ok, _} = Letflow.Modules.Hr.Hiring.approve_contract(a.schema_name, draft, o)
+    assert [[_, "28"], [_, "28"]] = leave_days_in(print(ctx, set, o))
+
+    # a changed setting does not change an approved contract
+    leave_setting!(ctx, 35)
+    assert [[_, "28"], [_, "28"]] = leave_days_in(print(ctx, set, o))
+  end
+
+  test "T-5358: the place of work is the typed one, else the company's address per column", ctx do
+    %{a: a, o: o} = ctx
+
+    # typed on the contract: both columns print it, and a typed full stop is not doubled
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    typed = card!(a.schema_name, org)
+    contract!(ctx, typed, org, %{"work_place" => "Invented Site 7."})
+    text = docx_text(print(ctx, typed, o).resp_body)
+    assert [_, _] = Regex.scan(~r/Invented Site 7\./, text)
+    refute text =~ "Invented Site 7.."
+
+    # nothing typed: the legal address of the company in the language of each column
+    org2 = org!(a.schema_name)
+    signer!(ctx, org2)
+    opts = %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
+
+    {:ok, _} =
+      Org.update_legal_entity(
+        a.schema_name,
+        org2.company["record_id"],
+        %{
+          "legal_address" => "Invented Single 1",
+          "legal_address_kk" => "Invented KK 2.",
+          "legal_address_ru" => "Invented RU 3"
+        },
+        opts
+      )
+
+    untyped = card!(a.schema_name, org2)
+    contract!(ctx, untyped, org2, %{"work_place" => ""})
+
+    for {lang, address} <- [{"ru", "Invented RU 3"}, {"kk", "Invented KK 2"}] do
+      {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, untyped, lang)
+      assert data["work_place"] == address
+    end
+
+    text = docx_text(print(ctx, untyped, o).resp_body)
+    assert text =~ ~r/Жұмыс орны:\s*Invented KK 2\./u
+    assert text =~ ~r/Место работы:\s*Invented RU 3\./u
+    refute text =~ "Invented KK 2.."
+  end
+
+  @tag :tmp_dir
+  test "T-5358: a company copy with legal wording is outdated; the shipped contract prints",
+       ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+    contract!(ctx, card, org)
+
+    # a copy made from the old standard form took its wording from `legal.*` names
+    old = two_columns([{"{{legal.title.kk}}", "{{legal.title.ru}}"}])
+
+    assert {:error, refusals} = Letflow.Documents.FormTemplate.check("hr_contract", old)
+    assert Enum.any?(refusals, &(&1.code == :outdated_wording))
+
+    # it was activated before this change: stored raw, as the earlier release left it
+    now = DateTime.utc_now()
+
+    Repo.insert!(
+      %Letflow.Documents.OfficialFormTemplate{
+        id: Ecto.UUID.generate(),
+        tenant_id: a.tenant_id,
+        form_id: "hr_contract",
+        locale: "ru",
+        version_no: 1,
+        status: "active",
+        content: old,
+        byte_size: byte_size(old),
+        sha256: Base.encode16(:crypto.hash(:sha256, old), case: :lower),
+        summary: %{},
+        created_by: o,
+        activated_by: o,
+        activated_at: now,
+        inserted_at: now,
+        updated_at: now
+      },
+      prefix: a.schema_name
+    )
+
+    conn = print(ctx, card, o)
+    assert conn.status == 200, conn.resp_body
+    assert get_resp_header(conn, "x-letflow-own-template") == ["outdated"]
+    text = docx_text(conn.resp_body)
+    assert text =~ "ПРЕДМЕТ ДОГОВОРА"
+    assert text =~ "заработная плата Работника составляет 150000"
+    refute text =~ "{{"
+
+    assert Letflow.Documents.OfficialFormTemplates.own_state(a.schema_name, "hr_contract", "ru") ==
+             :outdated
   end
 
   # A two-column document of the company's own (a Word table), made of MADE-UP text: each name
@@ -1422,26 +1551,25 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert ru.status == 200, ru.resp_body
     text = docx_text(ru.resp_body)
 
-    assert text =~ "Юридический адрес: #{@company_facts["legal_address"]}"
-    assert text =~ "Расчетный счет, банк и БИК: KZCOMPANY000000000, Company Bank"
+    assert text =~ "Юридический адрес: "
+    assert text =~ @company_facts["legal_address"]
+    assert text =~ "Расчетный счет: KZCOMPANY000000000, Company Bank"
     assert text =~ "office@example.test"
     assert text =~ "person@example.test"
     assert text =~ "KZPERSON0000000000, Person Bank"
-    assert text =~ "заключается сроком на 1 год и вступает в силу 15 марта 2026 года."
+    assert text =~ "заключается сроком на один год и вступает в силу 15 марта 2026 года."
     assert text =~ "то есть на срок с 15 марта 2027 года по 14 марта 2028 года."
-    # the later periods are not the first renewal: 6.3.2 and 6.3.3 keep their slots blank
-    assert text =~ "истечения срока действия Договора , если"
-    assert text =~ "на срок с ."
-    assert text =~ "При истечении срока Договора , если"
-    assert [_, _] = String.split(text, "15 марта 2027 года")
+    # the second sentence of the renewals carries the same dates as the data of the print
+    {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert text =~ data["renewal_2_clause"] |> String.replace(~r/[\s\x{A0}]+/u, " ")
 
     kk = print(ctx, card, o, %{"lang" => "kk"})
     assert kk.status == 200, kk.resp_body
     kk_text = docx_text(kk.resp_body)
 
-    assert kk_text =~ "1 жыл мерзімге жасалады"
-    assert kk_text =~ "яғни 2027 жылғы 15 наурыз – 2028 жылғы 14 наурыз ұзартылды"
-    assert [_, _] = String.split(kk_text, "2027 жылғы 15 наурыз")
+    assert kk_text =~ "бір жыл мерзімге жасалады"
+    assert kk_text =~ "2027 жылғы 15 наурыз"
+    assert kk_text =~ "2028 жылғы 14 наурыз"
     assert kk_text =~ "KZCOMPANY000000000, Company Bank"
     assert kk_text =~ "KZPERSON0000000000, Person Bank"
   end

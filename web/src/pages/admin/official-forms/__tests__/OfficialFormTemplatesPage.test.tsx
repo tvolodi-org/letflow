@@ -796,3 +796,25 @@ describe('Q3 the texts of the new standard (REQ-944)', () => {
     expect(screen.getByTestId('official-form-new-standard-note')).toHaveTextContent(m['officialForms.standard.printBetween'])
   })
 })
+
+describe('T-5358 the form shipped as a Word file', () => {
+  it('offers one download, the template, and no copy of a layout', async () => {
+    render({ initialSelectedKey: 'hr_contract' })
+    await screen.findByTestId('official-forms-current')
+    const m = officialFormsMessages.en
+    expect(screen.getByTestId('official-forms-starter')).toHaveTextContent(m['officialForms.action.downloadTemplate'])
+    expect(screen.queryByTestId('official-forms-copy-default')).toBeNull()
+    // The standard of this form is a Word template, not a layout.
+    const current = screen.getByTestId('official-forms-current')
+    await waitFor(() => expect(current).toHaveTextContent('Kazakh: standard template'))
+    expect(current).not.toHaveTextContent('standard layout')
+  })
+
+  it.each(['en', 'ru', 'kk'] as const)('says Word only and promises no PDF (%s)', async (locale) => {
+    render({ locale, initialSelectedKey: 'hr_contract' })
+    await screen.findByTestId('official-forms-current')
+    const m = officialFormsMessages[locale]
+    expect(screen.getByTestId('official-forms-notice')).toHaveTextContent(m['officialForms.notice.wordOnly'])
+    expect(screen.getByTestId('official-forms-notice')).not.toHaveTextContent('PDF')
+  })
+})
