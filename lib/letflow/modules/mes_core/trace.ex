@@ -15,13 +15,13 @@ defmodule Letflow.Modules.MesCore.Trace do
 
   An entry that has a later reversal, and a reversal entry itself, is left out of both answers. One level
   of production only: a consumed lot that a batch made carries that batch, the chain is not followed deeper.
-  Quantities: `forward/3` carries the signed leg quantity (a consume is negative); `backward/3` carries, per
-  consumed lot and unit, the summed magnitude (the sum of the absolute leg quantities), a deliberate reading
-  of "how much went into the batch".
+  Quantities: both answers carry the signed leg quantity of the entries that stand (a consume is negative):
+  `backward/3` answers one consumed line per leg of the batch, in the order of the ledger, oldest first, and
+  `forward/3` one movement per leg.
   The answers carry no cursor and no limit (the cap is an open item, plan section 13 item 5).
 
-  * `backward/3`: `%{"lot" => lot, "chain" => [%{"batch" => batch, "consumed" => [line]}]}`; a lot that was
-    not produced here has an empty chain.
+  * `backward/3`: `%{"lot" => lot, "chain" => [%{"batch" => batch, "consumed" => [line]}]}`; one entry per
+    consumed line of the batch; a lot that was not produced here has an empty chain.
   * `forward/3`: `%{"lot" => lot, "movements" => [movement]}`, oldest first; a lot with no movement has an
     empty list.
   """
@@ -129,24 +129,23 @@ defmodule Letflow.Modules.MesCore.Trace do
 
   defp fetch(_prefix, _id, _type), do: %{}
 
-  # The lines the batch consumed, summed per lot and unit; a consumed lot that a batch made carries it.
+  # The lines the batch consumed, one entry per leg that stands, in the order of the ledger; the
+  # quantity of the entry is the signed quantity of its leg. A consumed lot that a batch made carries it.
   defp consumed(prefix, a, cols, batch_id) do
     a
     |> legs(cols, batch: batch_id, cause: @consume)
-    |> Enum.group_by(&{&1.k5, &1.k1, &1.unit_ref})
-    |> Enum.map(fn {{lot_id, sku, unit}, legs} ->
-      record = fetch(prefix, lot_id, "catalog_lot")
+    |> Enum.map(fn leg ->
+      record = fetch(prefix, leg.k5, "catalog_lot")
 
       %{
-        "lot_id" => lot_id,
+        "lot_id" => leg.k5,
         "lot_code" => record["code"],
-        "item_id" => sku,
-        "quantity" => legs |> Enum.map(&Decimal.abs(&1.quantity)) |> Enum.reduce(&Decimal.add/2),
-        "uom_id" => unit,
-        "produced_by" => produced_by(prefix, a, cols, lot_id)
+        "item_id" => leg.k1,
+        "quantity" => leg.quantity,
+        "uom_id" => leg.unit_ref,
+        "produced_by" => produced_by(prefix, a, cols, leg.k5)
       }
     end)
-    |> Enum.sort_by(&{&1["lot_code"] || "", &1["lot_id"] || ""})
   end
 
   defp produced_by(_prefix, _a, _cols, nil), do: nil
