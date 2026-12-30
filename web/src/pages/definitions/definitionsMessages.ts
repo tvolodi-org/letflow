@@ -48,6 +48,7 @@ export interface DefinitionsMessages {
   copyAsDraft: string
   copyFailed: string
   rollback: string
+  rollbackOnlyActive: string
   versionHistory: string
   loadingVersions: string
   createTitle: string
@@ -110,6 +111,7 @@ export const definitionsMessages: Record<UiLocale, DefinitionsMessages> = {
     copyAsDraft: 'Copy as draft',
     copyFailed: 'Could not copy the process',
     rollback: 'Rollback…',
+    rollbackOnlyActive: 'Only an active version can be rolled back.',
     versionHistory: 'Version history: {name}',
     loadingVersions: 'Loading versions...',
     createTitle: 'Create process',
@@ -170,6 +172,7 @@ export const definitionsMessages: Record<UiLocale, DefinitionsMessages> = {
     copyAsDraft: 'Копировать как черновик',
     copyFailed: 'Не удалось скопировать процесс',
     rollback: 'Откатить…',
+    rollbackOnlyActive: 'Откатить можно только действующую версию.',
     versionHistory: 'История версий: {name}',
     loadingVersions: 'Загрузка версий...',
     createTitle: 'Создание процесса',
@@ -230,6 +233,7 @@ export const definitionsMessages: Record<UiLocale, DefinitionsMessages> = {
     copyAsDraft: 'Жоба ретінде көшіру',
     copyFailed: 'Процесті көшіру мүмкін болмады',
     rollback: 'Кері қайтару…',
+    rollbackOnlyActive: 'Тек белсенді нұсқаны кері қайтаруға болады.',
     versionHistory: 'Нұсқалар тарихы: {name}',
     loadingVersions: 'Нұсқалар жүктелуде...',
     createTitle: 'Процесс жасау',

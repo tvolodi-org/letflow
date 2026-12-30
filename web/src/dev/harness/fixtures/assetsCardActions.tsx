@@ -9,6 +9,7 @@ import DocumentNewPage from '@/modules/assets/documents/DocumentNewPage'
 import DocumentPage from '@/modules/assets/documents/DocumentPage'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { OpenMenu } from './rowMenu'
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
   record_id: id,
@@ -202,7 +203,7 @@ export const assetsCardActionsScreens: HarnessScreen[] = [
     render: () => withAuth(<ClickTestIds ids={['official-form-menu', 'form-da2-pdf']}><AssetCardsPage initialSelectedId="c-1" /></ClickTestIds>),
   },
   { name: 'asset-card-rows', routes: IN_REGISTER, render: () => withAuth(<AssetCardsPage />) },
-  { name: 'asset-card-row-menu', routes: IN_REGISTER, render: () => withAuth(<ClickTestId id="card-actions-c-1"><AssetCardsPage /></ClickTestId>) },
+  { name: 'asset-card-row-menu', routes: IN_REGISTER, render: () => withAuth(<OpenMenu id="card-actions-c-1"><AssetCardsPage /></OpenMenu>) },
   fromCard('asset-doc-from-card-commission', 'commission', 'c-3', NO_ROWS),
   fromCard('asset-doc-from-card-change', 'change', 'c-1', IN_REGISTER),
   fromCard('asset-doc-from-card-handover', 'handover', 'c-1', IN_REGISTER),
