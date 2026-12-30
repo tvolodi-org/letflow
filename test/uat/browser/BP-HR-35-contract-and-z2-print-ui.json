@@ -539,7 +539,7 @@
     {
       "id": "R2",
       "actor": "tenant_admin",
-      "says": "Fills the place, the responsible person and one line (the item and the quantity). The department is proposed by the form: the company of the run has one.",
+      "says": "Fills the place, the responsible person and one line (the item and the quantity). The lines card is in the line-by-line mode at this width: the line joins the document only on Save and close, and the count of the lines says that it did. The department is proposed by the form: the company of the run has one.",
       "ui": [
         {
           "select": {
@@ -563,6 +563,12 @@
           "fill": {
             "Quantity": "10"
           }
+        },
+        {
+          "click": "Save and close"
+        },
+        {
+          "expect_visible": "1 of 1000 lines"
         },
         {
           "screenshot": "receipt-filled"
@@ -632,7 +638,7 @@
     {
       "id": "I2",
       "actor": "tenant_admin",
-      "says": "Fills the place, the responsible person and one line (the item and the quantity). The department is proposed by the form: the company of the run has one.",
+      "says": "Fills the place, the responsible person and one line (the item and the quantity). The lines card is in the line-by-line mode at this width: the line joins the document only on Save and close, and the count of the lines says that it did. The department is proposed by the form: the company of the run has one.",
       "ui": [
         {
           "select": {
@@ -656,6 +662,12 @@
           "fill": {
             "Quantity": "3"
           }
+        },
+        {
+          "click": "Save and close"
+        },
+        {
+          "expect_visible": "1 of 1000 lines"
         },
         {
           "screenshot": "issue-filled"
