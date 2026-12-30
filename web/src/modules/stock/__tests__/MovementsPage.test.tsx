@@ -114,7 +114,7 @@ describe('M3 rows and legs (J1: list left, legs of the selected row in the pane)
     expect(screen.getByTestId('journal')).toHaveAttribute('data-layout', 'split')
     expect(screen.getByTestId('journal')).toHaveAttribute('data-variant', 'v1')
     expect(within(row).getAllByText('Transfer')).toHaveLength(2)
-    expect(row).toHaveTextContent('Nov 4, 2026 23:00')
+    expect(row).toHaveTextContent('2026-11-04 23:00')
     expect(row).toHaveTextContent('5 pcs')
     expect(row).not.toHaveTextContent('-5')
     expect(screen.getByTestId('journal-blank')).toBeInTheDocument()
@@ -230,7 +230,7 @@ describe('M6 REQ-718 the count_difference cause', () => {
 describe('R1 / M4 date format per language (T-1381, real row shape)', () => {
   afterEach(() => useUiLocaleStore.getState().reloadFromEnvironment())
   // event_time 2026-11-04T18:00:00Z is 23:00 on the same day in Asia/Almaty (UTC+5).
-  const EXPECTED = { en: 'Nov 4, 2026 23:00', ru: '04-11-2026 23:00', kk: '04-11-2026 23:00' } as const
+  const EXPECTED = { en: '2026-11-04 23:00', ru: '04-11-2026 23:00', kk: '04-11-2026 23:00' } as const
   for (const lang of ['en', 'ru', 'kk'] as const) {
     it(`${lang}: the time cell reads ${EXPECTED[lang]}`, async () => {
       useUiLocaleStore.getState().setLocaleTransient(lang)

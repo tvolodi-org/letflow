@@ -30,6 +30,9 @@ defmodule Letflow.Documents.FormTemplate.Xml do
       Regex.match?(~r/<\?xml[^?]*encoding\s*=\s*["'](?!utf-8["'])/i, bytes) ->
         F.error(:xml_unreadable)
 
+      too_many?(bytes) ->
+        F.error(:xml_unreadable)
+
       true ->
         case Saxy.SimpleForm.parse_string(bytes, expand_entity: :skip, cdata_as_characters: true) do
           {:ok, tree} -> if safe?(tree, 1, %{}), do: {:ok, tree}, else: F.error(:xml_unreadable)
@@ -42,22 +45,33 @@ defmodule Letflow.Documents.FormTemplate.Xml do
     _, _ -> F.error(:xml_unreadable)
   end
 
+  # Both bounds are counted on the raw bytes, before the parser builds a tree: a `<` opens a
+  # tag (no attribute value may hold one), and every namespace declaration spells `xmlns`.
+  defp too_many?(bytes) do
+    count_tags(bytes, 0) > F.limits().tags or
+      length(:binary.matches(bytes, "xmlns")) > F.limits().namespaces
+  end
+
+  defp count_tags(<<?<, rest::binary>>, n), do: count_tags(rest, n + 1)
+  defp count_tags(<<_, rest::binary>>, n), do: count_tags(rest, n)
+  defp count_tags(<<>>, n), do: n
+
   # A strict prefix policy prevents aliased/rebound Word namespaces bypassing
   # element and relationship-attribute checks. Other Word extension namespaces
   # are preserved. This deliberately refuses equivalent, noncanonical prefixes.
   defp safe?(text, _, _) when is_binary(text), do: true
   defp safe?(_, depth, _) when depth > 256, do: false
 
+  # Only the element's OWN declarations are checked: each inherited one was checked on the
+  # ancestor that made it, and checking them again per element costs declarations x elements.
   defp safe?({name, attrs, children}, depth, inherited) do
-    ns =
-      Enum.reduce(attrs, inherited, fn {k, v}, acc ->
-        if String.starts_with?(k, "xmlns:"),
-          do: Map.put(acc, String.replace_prefix(k, "xmlns:", ""), v),
-          else: acc
-      end)
+    own =
+      for {"xmlns:" <> prefix, uri} <- attrs, do: {prefix, uri}
+
+    ns = Enum.into(own, inherited)
 
     declarations =
-      Enum.all?(ns, fn {prefix, uri} ->
+      Enum.all?(own, fn {prefix, uri} ->
         uri not in @strict_namespaces and
           (not Map.has_key?(@namespaces, prefix) or @namespaces[prefix] == uri) and
           Enum.all?(@namespaces, fn {p, u} -> u != uri or p == prefix end)

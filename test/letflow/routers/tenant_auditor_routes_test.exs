@@ -19,7 +19,8 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       auditor gets the same 404 on `GET /:id` and `GET /:id/context` as for a nonexistent id and
       as a `TENANT_ADMIN` does (the ISS-1029 stored-tenant check applies to the auditor).
     * Item L1: `POST .../attachments/:id/link` is `:AttachmentLinksIssue`: 200 for the five roles
-      that reached it before REQ-448, 403 for the auditor, `AGENT_RUNNER` and `CANDIDATE`, and a
+      that reached it before REQ-448 (T-5446: a `TASK_WORKER` only when it takes part in the
+      instance, else 404), 403 for the auditor, `AGENT_RUNNER` and `CANDIDATE`, and a
       403 writes no signing secret. `GET .../link-content` still answers 200 for the auditor.
     * An auditor of an inactive tenant is halted by `TenantStatus`; field restrictions redact for
       the auditor exactly as for other roles (INV-2).
@@ -1136,13 +1137,14 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
   # --- item L1: the attachment link route ------------------------------------------------------
 
   describe "item L1: POST /instances/:id/attachments/:attachment_id/link role reach" do
-    defp issue_link(fixture, instance_id, attachment_id, roles) do
+    defp issue_link(fixture, instance_id, attachment_id, roles, opts \\ []) do
       call(
         Letflow.Routers.Instances,
         :post,
         "/#{instance_id}/attachments/#{attachment_id}/link",
         fixture,
-        roles
+        roles,
+        opts
       )
     end
 
@@ -1170,8 +1172,26 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       attachment_a = upload!(ctx.a, instance_a, "allowed-link bytes")
       assert secrets_for(ctx.a) == 0
 
+      # T-5446: a task worker with no part in the instance does not see it, and no key is written
+      worker_id = Ecto.UUID.generate()
+
+      refused =
+        issue_link(ctx.a, instance_a, attachment_a.id, ["TASK_WORKER"], user_id: worker_id)
+
+      assert refused.status == 404, refused.resp_body
+      assert secrets_for(ctx.a) == 0
+
+      # the same worker, once it holds a task of the instance
+      {1, _} =
+        Repo.update_all(
+          from(t in EngineTask, where: t.instance_id == ^instance_a),
+          [set: [assignee_type: "USER", assignee_ref: worker_id]],
+          prefix: ctx.a.schema_name
+        )
+
       for role <- ["PROCESS_DESIGNER", "PROCESS_OPERATOR", "TASK_WORKER", "TENANT_ADMIN"] do
-        conn = issue_link(ctx.a, instance_a, attachment_a.id, [role])
+        opts = if role == "TASK_WORKER", do: [user_id: worker_id], else: []
+        conn = issue_link(ctx.a, instance_a, attachment_a.id, [role], opts)
         assert conn.status == 200, "#{role}: #{conn.status} #{conn.resp_body}"
         assert is_binary(Jason.decode!(conn.resp_body)["token"]), role
       end
