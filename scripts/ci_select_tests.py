@@ -1315,9 +1315,11 @@ EXACT_SET_LEFT_OUT_FILE = "test/exact_set_left_out.txt"
 # What "of these kinds" means for the check: a file of one of these directories, or a file whose
 # name carries one of these words. A file outside both can still be listed by hand.
 EXACT_SET_KIND_RE = re.compile(
-    r"^test/letflow/(ledger|identity|plugs|security_probe)/.*_test\.exs$|"
+    r"^test/letflow/(ledger|identity|plugs|security_probe|api/scope|scope_enforcement|scope_node_paths|"
+    r"secrets|tenant_purge|tenant_provisioning|tenant_provisioner|currencies)/.*_test\.exs$|"
     r"(ledger|posting|(?<!con)currenc|money|decimal|authoriz|authz|permission|access|scope|isolation|"
-    r"tenant|tenancy|platform(?=_)|(?<![a-z])auth(?=_)|secret|module_guard|read_gate|field_grant|restrictions)"
+    r"tenant|tenancy|platform(?=_)|(?<![a-z])auth(?=_)|secret|module_guard|read_gate|field_grant|restrictions|"
+    r"token|credential|role|redact|leak|realm|grant|participation)"
     r"[^/]*_test\.exs$"
 )
 
@@ -1429,7 +1431,7 @@ def rebalance(lines, weights, root, args):
         if line.strip() and not line.startswith("#"):
             name, ms = line.split()
             measured[name] = float(ms)
-    cost = {t: measured.get(t) or weights.get(t) or UNMEASURED_MS
+    cost = {t: measured[t] if t in measured else weights.get(t) or UNMEASURED_MS
             for t in (line.split()[1] for line in lines)}
     bins = [[0.0, []] for _ in range(args.shards * args.per_shard)]
     for t in sorted(cost, key=lambda t: (-cost[t], t)):

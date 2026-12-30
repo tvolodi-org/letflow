@@ -4,9 +4,11 @@
 # One test file per line, `#` then the rule it protects. They are never deferred.
 #
 # A NEW TEST of these kinds goes here. The check: test/letflow/ci_select_tests_test.exs runs
-# exact_set_problems(), and fails on a file of test/letflow/{ledger,identity,plugs,security_probe}/
-# or one named *ledger|posting|currenc (not concurrency)|money|decimal|authoriz|authz|permission|access|scope|
-# isolation|tenant|tenancy|platform_|auth_|secret|module_guard|read_gate|field_grant|restrictions* that is
+# exact_set_problems(), and fails on a file of test/letflow/{ledger,identity,plugs,security_probe,
+# api/scope,scope_enforcement,scope_node_paths,secrets,tenant_purge,tenant_provisioning,
+# tenant_provisioner,currencies}/ or one named *ledger|posting|currenc (not concurrency)|money|decimal|authoriz|authz|permission|access|scope|
+# isolation|tenant|tenancy|platform_|auth_|secret|module_guard|read_gate|field_grant|restrictions|token|
+# credential|role|redact|leak|realm|grant|participation* that is
 # neither here nor in test/exact_set_left_out.txt. A test with another name is not found by the check:
 # add it by hand.
 # Taking a line out of this file is the owner's decision.
@@ -326,3 +328,67 @@ test/letflow/routers/tenant_settings_scope_test.exs  # tenant separation: no row
 test/letflow/scope_enforcement_on_test.exs  # tenant separation: no row crosses a tenant or a scope
 test/letflow/scope_enforcement_test.exs  # tenant separation: no row crosses a tenant or a scope
 test/letflow/scripts/entity_write_tenant_test.exs  # tenant separation: no row crosses a tenant or a scope
+# --- added: the guards of the directories and words of the second widening, whatever their time ---
+test/letflow/api/keycloak_realm_audience_mapper_test.exs  # access: tokens, roles and realms
+test/letflow/api/keycloak_realm_mobile_client_test.exs  # access: tokens, roles and realms
+test/letflow/api/roles_matrix_parity_test.exs  # access: tokens, roles and realms
+test/letflow/api/scope/deny_reason_agreement_test.exs  # access: scope enforcement
+test/letflow/api/scope/enforce_backstop_test.exs  # access: scope enforcement
+test/letflow/api/scope/enforce_test.exs  # access: scope enforcement
+test/letflow/api/scope/shadow_counters_migration_test.exs  # access: scope enforcement
+test/letflow/api/scope/shadow_evidence_test.exs  # access: scope enforcement
+test/letflow/currencies/catalog_test.exs  # money: amounts and currencies
+test/letflow/definitions/role_binding_test.exs  # access: tokens, roles and realms
+test/letflow/docs/roles_on_flip_docs_test.exs  # access: tokens, roles and realms
+test/letflow/engine/complete_task_redacted_sentinel_test.exs  # access: secrets and answers do not leak
+test/letflow/engine/token_test.exs  # access: tokens, roles and realms
+test/letflow/engine/variable_labels_redaction_test.exs  # access: secrets and answers do not leak
+test/letflow/iss0408_join_token_record_test.exs  # access: tokens, roles and realms
+test/letflow/login_discovery/notifier_no_leak_test.exs  # access: secrets and answers do not leak
+test/letflow/modules/catalog_items/mes_role_grants_test.exs  # access: tokens, roles and realms
+test/letflow/modules/exam/exam_snapshot_leak_test.exs  # access: secrets and answers do not leak
+test/letflow/modules/stock/mes_role_grants_test.exs  # access: tokens, roles and realms
+test/letflow/oidc/provider_registry_multi_realm_test.exs  # access: tokens, roles and realms
+test/letflow/oidc/realm_probe_test.exs  # access: tokens, roles and realms
+test/letflow/realm_users_runtime_config_test.exs  # access: tokens, roles and realms
+test/letflow/role_registry_test.exs  # access: tokens, roles and realms
+test/letflow/routers/claimed_task_and_attachment_participation_test.exs  # access: tokens, roles and realms
+test/letflow/routers/entities_answer_key_field_leak_test.exs  # access: secrets and answers do not leak
+test/letflow/routers/gh2552_token_issuer_test.exs  # access: tokens, roles and realms
+test/letflow/routers/gh2564_deactivation_revokes_tokens_test.exs  # access: tokens, roles and realms
+test/letflow/routers/gh2573_revoke_token_errors_test.exs  # access: tokens, roles and realms
+test/letflow/routers/history_redaction_test.exs  # access: secrets and answers do not leak
+test/letflow/routers/identity_pending_admin_grants_test.exs  # access: tokens, roles and realms
+test/letflow/routers/identity_role_rebind_test.exs  # access: tokens, roles and realms
+test/letflow/routers/identity_roles_guard_test.exs  # access: tokens, roles and realms
+test/letflow/routers/variable_redaction_routes_test.exs  # access: secrets and answers do not leak
+test/letflow/scope_enforcement/on_flip_guards_test.exs  # access: scope enforcement
+test/letflow/scope_enforcement/on_gate_test.exs  # access: scope enforcement
+test/letflow/scope_enforcement/refused_audit_test.exs  # access: scope enforcement
+test/letflow/scope_enforcement/shadow_window_test.exs  # access: scope enforcement
+test/letflow/scope_node_paths/consistency_check_test.exs  # access: scope enforcement
+test/letflow/scope_node_paths/migration_test.exs  # access: scope enforcement
+test/letflow/scope_node_paths/read_test.exs  # access: scope enforcement
+test/letflow/scope_node_paths/retire_guard_test.exs  # access: scope enforcement
+test/letflow/scope_node_paths/write_test.exs  # access: scope enforcement
+test/letflow/secrets/log_filter_test.exs  # access: secrets and answers do not leak
+test/letflow/secrets/redaction_test.exs  # access: secrets and answers do not leak
+test/letflow/signup/realm_users_test.exs  # access: tokens, roles and realms
+test/letflow/tenant_provisioner/default_modules_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioner/limit_messages_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioner/realm_request_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioner/request_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioner/sweep_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/backfill_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/column_promotion_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/constraint_fk_activation_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/entity_event_type_seeding_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/migration_replay_boot_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_provisioning/task_completed_backfill_test.exs  # tenant separation: provisioning and purge
+test/letflow/tenant_purge/aside_test.exs  # tenant separation: provisioning and purge
+test/letflow/webhooks_redaction_test.exs  # access: secrets and answers do not leak
+test/scripts/check_realm_roles_test.exs  # access: tokens, roles and realms
+test/scripts/seed_least_role_token_check_test.exs  # access: tokens, roles and realms
+test/scripts/uat_preflight_no_app_role_test.exs  # access: tokens, roles and realms
+test/support/bpm_default_realm_displacement_gate_test.exs  # access: tokens, roles and realms
+test/support/bpm_default_realm_displacement_test.exs  # access: tokens, roles and realms

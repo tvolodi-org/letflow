@@ -7,6 +7,8 @@
 # 272 s on each of the 32 partitions if placed by test/plan_weights.txt; the slowest partition is one file
 # of 374 s. By the manifest's placement one shard took 812 s. These files have not been measured inside
 # the set, so what they would add is not known. To move one in, move its line.
+# Some files over the cut-off are in the set anyway: the guards of access, secrets and tenant
+# separation that exact_set.txt lists under its last heading.
 # A new test does not belong here unless there is a reason against running it every time.
 
 test/letflow/api/authz_deny_log_test.exs  # over the 3 s cut-off (89 s recorded); may be selected when its source changes; can be deferred to nightly
@@ -224,3 +226,7 @@ test/scripts/qoimeks_qa2_fixture_ledger3_test.exs  # over the 3 s cut-off (no re
 test/support/tenant_fixture_dispatch_test.exs  # tests the test fixtures, not a guard of the product
 test/support/tenant_slug_test.exs  # tests the test fixtures, not a guard of the product
 test/support/tenant_template_test.exs  # tests the test fixtures, not a guard of the product
+test/letflow/definitions/role_binding_install_test.exs  # over the 3 s cut-off (7 s recorded); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/mes_core/mes_role_matrix_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/letflow/modules/mes_core/mes_role_seeds_test.exs  # over the 3 s cut-off (no recorded time, counted 15 s); may be selected when its source changes; can be deferred to nightly
+test/support/bpm_default_realm_displacement_connect_test.exs  # over the 3 s cut-off (24 s recorded); may be selected when its source changes; can be deferred to nightly

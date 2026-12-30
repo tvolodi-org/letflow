@@ -1031,6 +1031,10 @@ defmodule Letflow.CiSelectTestsTest do
           {"test/letflow/api/platform_x_guard_test.exs", ""},
           {"test/letflow/api_token_auth_x_test.exs", ""},
           {"test/letflow/x_secrets_test.exs", ""},
+          {"test/letflow/api/scope/x_test.exs", ""},
+          {"test/letflow/tenant_provisioner/x_test.exs", ""},
+          {"test/letflow/routers/x_redaction_test.exs", ""},
+          {"test/letflow/routers/x_participation_test.exs", ""},
           {@exact_set, "test/letflow/a_permission_test.exs\ntest/letflow/gone_test.exs  # x\n"}
         ])
 
@@ -1046,7 +1050,9 @@ defmodule Letflow.CiSelectTestsTest do
       assert out =~ "add it to #{@exact_set}"
       assert out =~ "test/letflow/ledger/new_test.exs protects"
 
-      for name <- ~w(api/x_tenant_guard api/platform_x_guard api_token_auth_x x_secrets) do
+      for name <-
+            ~w(api/x_tenant_guard api/platform_x_guard api_token_auth_x x_secrets api/scope/x
+                     tenant_provisioner/x routers/x_redaction routers/x_participation) do
         assert out =~ "test/letflow/#{name}_test.exs protects"
       end
 
@@ -1087,6 +1093,8 @@ defmodule Letflow.CiSelectTestsTest do
       for line in s.read(s.PLAN_WEIGHTS_FILE).splitlines():
           if line and not line.startswith('#'):
               measured[line.split()[0]] = float(line.split()[1])
+      def cost(t):
+          return measured[t] if t in measured else weights.get(t) or s.UNMEASURED_MS
       args = types.SimpleNamespace(shards=8, per_shard=4)
       plan, _ = s.add_whole_files([], exact, weights, args, 15000.0)
       placed = s.rebalance(plan, weights, '.', args)
@@ -1094,8 +1102,8 @@ defmodule Letflow.CiSelectTestsTest do
       load = collections.defaultdict(float)
       for line in placed:
           part, test = line.split()
-          load[part] += measured.get(test) or weights.get(test) or s.UNMEASURED_MS
-      biggest = max(measured.get(t) or weights.get(t) or s.UNMEASURED_MS for t in exact)
+          load[part] += cost(test)
+      biggest = max(cost(t) for t in exact)
       mean = sum(load.values()) / 32
       assert max(load.values()) <= max(biggest, mean * 1.1), (max(load.values()), biggest, mean)
       print('OK', end='')
@@ -1103,6 +1111,50 @@ defmodule Letflow.CiSelectTestsTest do
 
       assert {"OK", 0} =
                System.cmd("python3", ["-I", "-B", "-c", code], cd: @root, stderr_to_stdout: true)
+    end
+
+    # Four files on two partitions. Without the placement by measured times they alternate by
+    # name; with 0 ms read as "unmeasured" the last one joins the slow file.
+    @tag :tmp_dir
+    test "the script places its plan file by the measured times; 0 ms is a time",
+         %{tmp_dir: dir} do
+      [slow | zeros] = names = for n <- 1..4, do: "test/letflow/ledger/f#{n}_test.exs"
+      weights = "#{slow} 6000\n" <> Enum.map_join(zeros, &"#{&1} 0\n")
+
+      seed =
+        seed_tree(
+          dir,
+          "placed",
+          Enum.map(names, &{&1, ""}) ++
+            [
+              {@exact_set, Enum.map_join(names, &"#{&1}  # a\n")},
+              {"test/plan_weights.txt", weights}
+            ]
+        )
+
+      {out, 0} =
+        System.cmd(
+          "bash",
+          [
+            "-c",
+            "echo lib/letflow/x.ex | python3 -I -B scripts/ci_select_tests.py " <>
+              "--event pull_request --exact-set --shards 1 --per-shard 2 --plan-out plan.txt"
+          ],
+          cd: seed
+        )
+
+      assert out =~ "mode=selective"
+
+      lines = String.split(File.read!(Path.join(seed, "plan.txt")), "\n", trim: true)
+
+      plan =
+        Map.new(lines, fn line ->
+          line |> String.split(" ") |> Enum.reverse() |> List.to_tuple()
+        end)
+
+      assert Enum.sort(Map.keys(plan)) == names
+      assert [other] = zeros |> Enum.map(&plan[&1]) |> Enum.uniq()
+      assert other != plan[slow]
     end
 
     @tag :tmp_dir
