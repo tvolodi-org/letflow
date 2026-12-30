@@ -179,7 +179,9 @@ class _TenantHomeScreenState extends ConsumerState<TenantHomeScreen> {
                       return ListTile(
                         key: Key('tenant-home-entry-${entry.compositeKey}'),
                         title: Text(displayName),
-                        subtitle: Text('${entry.type} · v${entry.version}'),
+                        subtitle: Text(
+                          '${_typeLabel(entry.type)} · v${entry.version}',
+                        ),
                       );
                     },
                   ),
@@ -227,3 +229,8 @@ final definitionHomeControllerProvider =
         syncService: ref.watch(definitionSyncServiceProvider),
       );
     });
+
+/// The word for a definition type; the cache holds process definitions only.
+String _typeLabel(String type) => type == kProcessDefinitionCacheType
+    ? tr('definitions.type.process')
+    : tr('definitions.type.other');
