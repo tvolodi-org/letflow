@@ -127,8 +127,10 @@ defmodule Letflow.Webhooks do
 
   @signature_header "X-Letflow-Signature"
   @http_timeout_ms 10_000
-  # T-5450, NOT DONE: the size of an answer is not capped. `:httpc` has no option for it
-  # (`max_body_size` is ignored), so a real cap needs a streaming read.
+  # T-5450: the cap of a target's answer. `:httpc` has no option for it, so the request is
+  # streamed and cancelled above the cap. OTP streams 200 and 206 answers only: an answer with
+  # another status is buffered whole by `:httpc` (bounded by the timeout) before we see it.
+  @max_response_bytes 1024 * 1024
 
   # ===========================================================================
   # create/2 (design §3.1)
@@ -570,23 +572,75 @@ defmodule Letflow.Webhooks do
 
     # `autoredirect: false` is NOT the :httpc default: without it :httpc
     # follows up to five redirects, so a validated target could answer 302
-    # and the follow-up request would reach a host the validator never saw
-    # (INV-9: "redirects not followed or revalidated per hop").
-    case :httpc.request(
-           :post,
-           request,
-           [{:timeout, @http_timeout_ms}, {:autoredirect, false}] ++ tls_options,
-           []
-         ) do
-      {:ok, {{_http_version, status_code, _reason_phrase}, _resp_headers, _resp_body}}
+    # and make the server fetch an unvalidated internal URL (SSRF).
+    # A task of its own: the streamed answer arrives as messages, which must not reach (or
+    # stay in) the caller's mailbox. The deadline is enforced by `await_answer/2`.
+    fn ->
+      deadline = System.monotonic_time(:millisecond) + @http_timeout_ms
+
+      case :httpc.request(
+             :post,
+             request,
+             [{:timeout, @http_timeout_ms}, {:autoredirect, false}] ++ tls_options,
+             sync: false,
+             stream: :self,
+             body_format: :binary
+           ) do
+        {:ok, ref} -> await_answer(ref, %{deadline: deadline, size: 0, status: 200})
+        {:error, reason} -> {:FAILED, nil, "transport error: #{error_class(reason)}"}
+      end
+    end
+    |> Task.async()
+    |> Task.await(:infinity)
+  end
+
+  defp await_answer(ref, %{deadline: deadline} = state) do
+    receive do
+      {:http, {^ref, :stream_start, headers}} ->
+        if declared_length(headers) > @max_response_bytes,
+          do: give_up(ref, "response too large"),
+          else: await_answer(ref, %{state | status: streamed_status(headers)})
+
+      {:http, {^ref, :stream, chunk}} ->
+        size = state.size + byte_size(chunk)
+
+        if size > @max_response_bytes,
+          do: give_up(ref, "response too large"),
+          else: await_answer(ref, %{state | size: size})
+
+      {:http, {^ref, :stream_end, _headers}} ->
+        {:SUCCESS, state.status, nil}
+
+      {:http, {^ref, {{_version, status_code, _reason_phrase}, _headers, _body}}}
       when status_code >= 200 and status_code < 300 ->
         {:SUCCESS, status_code, nil}
 
-      {:ok, {{_http_version, status_code, _reason_phrase}, _resp_headers, _resp_body}} ->
+      {:http, {^ref, {{_version, status_code, _reason_phrase}, _headers, _body}}} ->
         {:FAILED, status_code, "HTTP #{status_code}"}
 
-      {:error, reason} ->
+      {:http, {^ref, {:error, reason}}} ->
         {:FAILED, nil, "transport error: #{error_class(reason)}"}
+    after
+      max(deadline - System.monotonic_time(:millisecond), 0) ->
+        give_up(ref, "timeout")
+    end
+  end
+
+  defp give_up(ref, class) do
+    :ok = :httpc.cancel_request(ref)
+    {:FAILED, nil, "transport error: #{class}"}
+  end
+
+  # A streamed answer is a 200 or a 206; a 206 always names its `content-range`.
+  defp streamed_status(headers),
+    do: if(Enum.any?(headers, &match?({~c"content-range", _}, &1)), do: 206, else: 200)
+
+  defp declared_length(headers) do
+    with {_name, value} <- List.keyfind(headers, ~c"content-length", 0),
+         {length, ""} <- value |> to_string() |> Integer.parse() do
+      length
+    else
+      _unknown -> 0
     end
   end
 
