@@ -151,7 +151,7 @@ The tenant administrator records the posts of each unit and the people who hold 
 
 ## BP-MASTER-04 -- Maintain the location tree
 
-The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action. The create form says under the code, before saving, that the code cannot be changed after saving. The fields the server insists on carry the mark of a required field (the `*` beside the label), the error under a field names that field and its reason, and a press on Save with an empty required field writes nothing: the focus moves to the first wrong field.
+The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address may be composed from the parents' segments), renames it, moves it under another place or to the top, and retires it. A place with live sub-places cannot be retired. The empty list of the screen of the places says that there is no place yet and offers the create action. The create form says under the code, before saving, that the code cannot be changed after saving. The fields the server insists on carry the mark of a required field (the `*` beside the label), the error under a field names that field and its reason, and a press on Save with an empty required field writes nothing: the focus moves to the first wrong field. The pickers of the places are one search-and-choose field each: the parent of a new place and the target of a move. They show the name and the code of the place they pick and never its id, the search of the picker is in the field itself, and a place of the tree shows its parents on a second line.
 
 **Actors and their permissions.**
 
@@ -186,7 +186,7 @@ The tenant administrator builds the tree of places goods and assets are kept at 
 
 ## BP-MASTER-05 -- Link org units to locations
 
-The tenant administrator says which places an org unit works at, so that a unit's people see only their places. A link is created, or reactivated if it was removed, and removed (made inactive; never deleted). The empty list of the screen of the links says that the departments and the places come first and offers the two links that create them (an org unit and a place), each only to a person who may create it.
+The tenant administrator says which places an org unit works at, so that a unit's people see only their places. A link is created, or reactivated if it was removed, and removed (made inactive; never deleted). The empty list of the screen of the links says that the departments and the places come first and offers the two links that create them (an org unit and a place), each only to a person who may create it. The end of a link is one search-and-choose field: it shows the name and the code of the place or the department it picks and never its id, and the search of the picker is in the field itself.
 
 **Actors and their permissions.**
 
