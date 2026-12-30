@@ -671,6 +671,7 @@ defmodule Letflow.Modules.Stock.OldAppWrites do
       task_id ->
         attrs = %{
           output_variables: %{"operator" => operator},
+          server_outputs: ["operator"],
           actor_id: actor_id,
           idempotency_key: Ecto.UUID.generate()
         }

@@ -874,6 +874,34 @@ samp {
 .lf-groups, .lf-groups__stack { display: grid; gap: var(--space-4); align-content: start; }
 .lf-groups__picker { display: grid; gap: var(--space-2); justify-items: start; max-height: 14rem; overflow: auto; }
 .lf-groups__member { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); }
+/* T-5427 (design rule 28, one filled button): while the detail pane of the list-and-card shell or the document
+   form holds a filled button (the Save of an open form, the step of a document), the create action of the page
+   header is drawn outlined; a filled button of the card header is outlined too while a form is open. A hidden tab
+   panel does not count. The screens change nothing for it. */
+body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), .lf-doc > :not(.lf-doc__list) .lf-btn--primary:not([hidden] *)) .lf-pagehead__actions .lf-btn--primary,
+.lf-reg__details:has(:is(form, .lf-form) .lf-btn--primary:not([hidden] *)) :is(.lf-detail-head, .lf-card__head) .lf-btn--primary { background: var(--paper-raised); color: var(--ink); border-color: var(--line-strong); }
+body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), .lf-doc > :not(.lf-doc__list) .lf-btn--primary:not([hidden] *)) .lf-pagehead__actions .lf-btn--primary:hover,
+.lf-reg__details:has(:is(form, .lf-form) .lf-btn--primary:not([hidden] *)) :is(.lf-detail-head, .lf-card__head) .lf-btn--primary:hover { background: var(--paper-raised); border-color: var(--ink); }
+/* T-5427: the labour contract form - two short fields in a row, one on a phone. */
+.lf-hr-contract .lf-form__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lf-hr-contract .lf-form__row > * { min-width: 0; }
+.lf-hr-contract .lf-form__row .lf-field, .lf-hr-contract .lf-form__row .lf-refpicker { width: 100%; }
+.lf-hr-contract .lf-form__row .lf-refpicker__anchor { flex: 1 1 auto; }
+@media (max-width: 640px) { .lf-hr-contract .lf-form__row { grid-template-columns: minmax(0, 1fr); } }
+
+/* REQ-966 (T-5398): the unit filter of the positions and the employees lists stands in the body of the list
+   card, where the search above it stands in the tools area. Without a side space of its own the label and the
+   frame of the filter touched the edge of the card (the one look of the chief designer, 30 Dec 2026): the
+   filter takes the side space of the search above it. */
+.lf-org__filter { padding-inline: var(--space-4); }
+
+/* REQ-966 (T-5398): the shared picker opens its list in a portal on the body of the page. A picker that stands
+   inside a dialog (the transfer dialog of the employees, the move dialog of the units) opened its list BEHIND
+   the scrim of the dialog: the scrim stands on the layer of the modal (--z-modal) and the list on the layer of
+   the popover (--z-popover, below the modal), so the row could not be chosen with the mouse or with the finger.
+   The list of the picker stands one step above the scrim of the dialog. The rule lives here, in the style of the
+   app and not in the shared component: components.css is the released copy of the design system. */
+.lf-refpicker__pop { z-index: calc(var(--z-modal) + 1); }
 
 /* T-5396: a locked field is opened to be read. The value stays in the normal ink and only the box goes quiet
    (sunken paper, light line, no shadow). No opacity: it made a value look like a placeholder. It overrides the

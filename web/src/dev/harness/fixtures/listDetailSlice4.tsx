@@ -4,7 +4,11 @@
 import { lazy, Suspense, useEffect, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import LocationTreePage from '@/modules/locations/LocationTreePage'
+import EmployeesPage from '@/modules/org/EmployeesPage'
 import LegalEntitiesPage from '@/modules/org/LegalEntitiesPage'
+import PositionsPage from '@/modules/org/PositionsPage'
+import SitesPage from '@/modules/org/SitesPage'
+import UnitsPage from '@/modules/org/UnitsPage'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import type { AccessState } from '@/auth/access/types'
 import { AuthContext } from '@/auth/AuthContext'
@@ -95,5 +99,19 @@ export function listDetailSlice4Screens(locationsRoutes: FixtureRoute[], orgRout
           </>,
         ),
     },
+    // REQ-966: the list screens that hold a picker, inside the real frame.
+    ...(
+      [
+        ['org-units-shell', '/admin/org/units', <UnitsPage key="u" />],
+        ['org-sites-shell', '/admin/org/sites', <SitesPage key="s" />],
+        ['org-positions-shell', '/admin/org/positions', <PositionsPage key="p" />],
+        ['org-employees-shell', '/admin/org/employees', <EmployeesPage key="e" />],
+      ] as const
+    ).map(([name, path, page]) => ({
+      name,
+      routes: [...makeRoutes(null), ...orgRoutes],
+      initialPath: path,
+      render: () => inShell(access(['OrgStructureWrite', 'OrgEmployeesWrite']), page),
+    })),
   ]
 }

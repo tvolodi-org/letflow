@@ -1609,7 +1609,10 @@ defmodule Letflow.Engine.SubProcess do
                error_idempotency_key
              )}
 
-          {:ok, merge_variables} ->
+          {:ok, child_merge} ->
+            merge_variables =
+              drop_protected_keys(child_merge, interface, graph, parent_token.node_id, prefix)
+
             build_completion_multi_from_merge(
               multi,
               child_instance_id,
@@ -1628,6 +1631,26 @@ defmodule Letflow.Engine.SubProcess do
         end
     end
   end
+
+  # T-5445 (audit T-5436 finding 11): with no `interface` every child variable merges into the
+  # parent, so a child's completer could name the recipient, the text or the write target of a
+  # LATER parent step. A key such a step (or a child it starts) reads from a protected source
+  # is not taken from the child; the parent keeps its own value. A declared `outputs` list is
+  # the designer's explicit choice and is not narrowed here.
+  defp drop_protected_keys(merge_variables, nil, %Graph{} = graph, node_id, prefix) do
+    # The steps AFTER this node: the node itself only when a loop leads back to it, so the
+    # reads of its own child do not filter that child's result.
+    reachable =
+      graph.edges
+      |> Enum.filter(&(&1.source == node_id))
+      |> Enum.reduce(MapSet.new(), &reachable_from(graph.edges, &1.target, &2))
+
+    later = %Graph{graph | nodes: Enum.filter(graph.nodes, &MapSet.member?(reachable, &1.id))}
+    Map.drop(merge_variables, MapSet.to_list(WriteTargets.write_read_keys(later, prefix)))
+  end
+
+  defp drop_protected_keys(merge_variables, _interface, _graph, _node_id, _prefix),
+    do: merge_variables
 
   # PROVENANCE (historical, not current decision authority):
   # OQ-2 (req062-sub-process-runtime.md §9, GH#329): verified against R-Co
