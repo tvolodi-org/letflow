@@ -68,9 +68,9 @@ function withQCAuth(element: React.ReactElement) {
   return (
     <AuthContext.Provider value={QC_SESSION}>
       <AccessStateProvider state={QC_ACCESS}>
-        <div className="lf-main">
-          <main className="lf-content">{element}</main>
-        </div>
+        <>
+          {element}
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

@@ -10,7 +10,7 @@ import type { BalanceRow, MovementLeg, MovementRow } from './stock.api'
 export const STOCK_TIME_ZONE = 'Asia/Almaty'
 
 /** The one date-time formatter of the stock screens: tenant zone, the UI language's single format
- *  (ru/kk/uz `DD-MM-YYYY HH:mm`, en `Nov 5, 2026 16:24`). Empty for null/undefined/''. */
+ *  (ru/kk/uz `DD-MM-YYYY HH:mm`, en `2026-11-05 16:24`). Empty for null/undefined/''. */
 export function formatStockDateTime(
   iso: string | null | undefined,
   o: { locale?: string; seconds?: boolean } = {},

@@ -10,11 +10,10 @@ import { AUTH } from './stockDocuments'
 function page(children: ReactElement) {
   return (
     <AuthContext.Provider value={AUTH}>
-      <div className="lf-main">
-        <main className="lf-content lf-content--fluid">
+      <>
+        
           <LayoutPrefsProvider>{children}</LayoutPrefsProvider>
-        </main>
-      </div>
+      </>
     </AuthContext.Provider>
   )
 }

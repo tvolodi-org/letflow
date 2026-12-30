@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/useToast'
 import type { ApiError } from '@/types/api'
 import { classifyError } from '@/utils/classifyError'
 import { procurementApi, procurementQueryKeys, type LineAction, type LineEventItem, type PurchaseRequestLine } from './procurement.api'
+import { formatDateTime } from '@/i18n/format'
 
 export const PROCUREMENT_LINE_RECORD = 'ProcurementLineRecord'
 
@@ -42,7 +43,7 @@ const eventValue = (kind: LineAction | 'procurement_document', e: LineEventItem,
   if (kind === 'procurement_document') return `${kindName(e.kind)} ${e.identifier ?? ''}`.trim()
   return e.reason ?? ''
 }
-const stamp = (iso: string) => (Number.isNaN(new Date(iso).getTime()) ? iso : iso.slice(0, 16).replace('T', ' '))
+const stamp = (iso: string) => formatDateTime(iso)
 // Every recorded event of the line, kind by kind in the order each kind was recorded (the cancel is the single event `cancelled` carries).
 const historyRows = (l: PurchaseRequestLine) => {
   const kinds = ['officer', 'supplier', 'procurement_document'] as const
