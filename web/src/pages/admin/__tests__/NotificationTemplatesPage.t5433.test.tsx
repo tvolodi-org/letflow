@@ -140,8 +140,9 @@ describe('T-5433 the notification templates page', () => {
     renderPage()
     const m = notificationTemplatesMessages.ru
     await screen.findByTestId('template-key-task_assigned')
-    // The button of the language that has text: English.
-    const english = screen.getByRole('button', { name: 'English' })
+    // The button of the language that has text: English - named as the screen names it
+    // (the catalogue of the screen writes the name of every language in its own language).
+    const english = screen.getByRole('button', { name: m.localeEn })
     expect(english).toBeInTheDocument()
     fireEvent.click(english)
     await waitFor(() => expect(localeSelect('ru').value).toBe('en'))

@@ -35,6 +35,11 @@ export type NotificationTemplatesStrings = {
   /**
    * The names of the languages the chooser offers (T-5433). Every word the screen shows is in this
    * catalogue, so the name of a language is here too and not only in the shared store of the shell.
+   *
+   * Each language writes the names in ITS OWN language, as the other language choosers of the
+   * product do: the exam builder (`web/src/modules/exam/examMessages.ts`), the widget of a
+   * localized text (`web/src/i18n/entitiesMessages.ts`) and the voice module
+   * (`web/src/modules/stock/voice/voiceStrings.ts`).
    */
   localeEn: string
   localeRu: string
@@ -116,8 +121,8 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     colTemplate: 'Template',
     colState: 'State',
     localeEn: 'English',
-    localeRu: 'Русский',
-    localeKk: 'Қазақша',
+    localeRu: 'Russian',
+    localeKk: 'Kazakh',
   },
   ru: {
     title: 'Шаблоны уведомлений',
@@ -148,9 +153,9 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     keepEditing: 'Продолжить редактирование',
     colTemplate: 'Шаблон',
     colState: 'Состояние',
-    localeEn: 'English',
+    localeEn: 'Английский',
     localeRu: 'Русский',
-    localeKk: 'Қазақша',
+    localeKk: 'Казахский',
   },
   kk: {
     title: 'Хабарландыру үлгілері',
@@ -181,8 +186,8 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     keepEditing: 'Әзгертуді жалғастыру',
     colTemplate: 'Үлгі',
     colState: 'Күйі',
-    localeEn: 'English',
-    localeRu: 'Русский',
+    localeEn: 'Ағылшынша',
+    localeRu: 'Орысша',
     localeKk: 'Қазақша',
   },
 }
