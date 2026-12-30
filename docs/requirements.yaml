@@ -52024,8 +52024,8 @@ requirements:
   - id: REQ-766
     title: "Assets B5 counts K9c: web screens for the count freeze: the freeze locations switch on the count order form, the freeze state on the count screen, the frozen mark on the location tree and detail, and the location_frozen refusal in the task inbox, in English, Russian and Kazakh (owner decision D-094)"
     owner: FRONTEND-DEV
-    status: pending
-    # synced 2026-12-29: merged: 1789ff218; not built: AC3 the Frozen mark on the location tree and detail (nothing about frozen in web/src/modules/locations, no LocationTree.frozen test; PR 5953 says it is not delivered).
+    status: done
+    # synced 2026-12-31: merged: 1789ff218, then AC3 by the task T-5500 (the Frozen mark on the location tree and in the detail: the pill on the row with the number of the count and the end time in its accessible name and its tooltip, the warning banner under the header of the detail with one sentence per count, the three languages; test web/src/modules/locations/__tests__/LocationTree.frozen.test.tsx). Every criterion of this entry is built.
     stage: S7
     gh: 3905
     # Source: owner decision D-094 (task T-1319 text items 5 and 7: frozen state visible on the location tree and detail and on the count sheet; en, ru and kk texts for every refusal and label), entries REQ-702 (count screens, message file, style), REQ-718 criterion 10 (posting panel), REQ-671 (location tree screen) and REQ-765 (this batch: fields and the route frozen-locations). Code read on origin/main 777dd2442: web/src/modules/stock/counts/ (CountOrderForm.tsx, CountDetail.tsx, CountSheet.tsx, countsMessages.ts), web/src/modules/locations/ (LocationTreePage.tsx, locationsMessages.ts with LOCATIONS_UI_LOCALES en, ru, kk), web/src/pages/tasks/TaskInboxPage.tsx (completion errors; the separation-of-duties message is the only code it maps today). Written by the business analyst (T-1319) 2026-11-05.

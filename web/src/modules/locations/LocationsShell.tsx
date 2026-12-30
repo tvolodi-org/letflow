@@ -19,6 +19,7 @@ import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
 import { fetchAllRecords, locationsApi, type FrozenLocation } from './locations.api'
 import { locationsQueryKeys } from './locationsQueryKeys'
 import { activeFreezes, errorMessageId, freezeEndMs, reasonOf, textOf } from './locationsModel'
+import { STOCK_READ } from './locationsPermissions'
 
 /** All rows of a type matching the filters. `scope` names the filter set in the cache key. */
 export function useLocationRows(
@@ -65,12 +66,12 @@ export function useFrozenLocations(): FrozenLocation[] {
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''
   const { can } = useAccess()
-  const { data: installed } = useInstalledModules({ enabled: can('StockRead') })
+  const { data: installed } = useInstalledModules({ enabled: can(STOCK_READ) })
   const stockInstalled = (installed ?? []).some((m) => m.module_id === 'stock')
   const query = useQuery({
     queryKey: locationsQueryKeys.frozen(tenantId),
     queryFn: fetchAllFrozenLocations,
-    enabled: can('StockRead') && stockInstalled,
+    enabled: can(STOCK_READ) && stockInstalled,
     retry: false,
   })
   const rows = query.data ?? NO_FROZEN
