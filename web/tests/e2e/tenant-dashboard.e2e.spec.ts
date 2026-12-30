@@ -179,7 +179,7 @@ test.describe('TD-UI-01 — Tenant-scoped landing page', () => {
     // Dashboard data tiles must be visible (tenant-scoped content rendered)
     await expect(page.getByTestId('tile-definitions')).toBeVisible()
     await expect(page.getByTestId('tile-instances')).toBeVisible()
-    await expect(page.getByTestId('tile-tasks')).toBeVisible()
+    await expect(page.getByTestId('my-tasks')).toBeVisible()
   })
 
   /**
@@ -274,7 +274,7 @@ test.describe('TD-UI-01 — Tenant-scoped landing page', () => {
       )
     }
     const swiftData = await swiftResp.json() as { display_name: string }
-    const tiles = page.locator('[data-testid^="tile-"]')
+    const tiles = page.locator('[data-testid^="tile-"], [data-testid="my-tasks"]')
     const tilesText = await tiles.allTextContents()
     const joined = tilesText.join(' ')
     // No tile should contain the other tenant’s display name.
@@ -283,7 +283,7 @@ test.describe('TD-UI-01 — Tenant-scoped landing page', () => {
     // Own tenant’s tiles must be present
     await expect(page.getByTestId('tile-definitions')).toBeVisible()
     await expect(page.getByTestId('tile-instances')).toBeVisible()
-    await expect(page.getByTestId('tile-tasks')).toBeVisible()
+    await expect(page.getByTestId('my-tasks')).toBeVisible()
   })
 })
 
