@@ -69,8 +69,8 @@ export default function GroupRoleBinding({ groupId, roles }: { groupId: string; 
   })
 
   return (
-    <div style={{ display: 'grid', gap: '.5rem', marginBottom: '1rem' }} data-testid="group-role-binding">
-      <h4 style={{ margin: 0 }}>{m.bindTitle}</h4>
+    <div className="lf-groups__stack" data-testid="group-role-binding">
+      <h4>{m.bindTitle}</h4>
       <QueryStateBoundary state={custom.isLoading || grants.isLoading ? 'loading' : 'success'}>
       <Select
         name="group-role-pick"
@@ -92,8 +92,9 @@ export default function GroupRoleBinding({ groupId, roles }: { groupId: string; 
         </Banner>
       )}
       <div>
+        {/* Outlined: the one filled button of the members dialog is "Add selected" (rule 28). */}
         <Button
-          variant="primary"
+          variant="secondary"
           size="md"
           loading={bind.isPending}
           disabled={picked === ''}

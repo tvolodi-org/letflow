@@ -116,11 +116,12 @@ defmodule Letflow.Api.RouteScopeModuleRowsTest do
             do: {r.method, "/modules/stock" <> r.path, String.to_existing_atom(r.permission)}
 
       assert Enum.sort(declared) == Enum.sort(@stock_rows)
-      # T-4685: the file also holds the module's own routes and permissions now; 69 routes, 11
-      # permissions (the lists the manifest carried before; see access_files_baseline_test.exs).
-      # T-4908: the five routes of the files of a conclusion make 74.
-      assert length(access.routes) == 74
-      assert length(access.permissions) == 11
+      # T-4685: the file also holds the module's own routes and permissions (see
+      # access_files_baseline_test.exs). T-5422: a rule, not a count.
+      Letflow.Test.ModuleRouteRule.assert_policies_match_router(Letflow.Modules.Stock)
+
+      used = for r <- access.routes, uniq: true, do: r.permission
+      assert used -- Enum.map(access.permissions, & &1.name) == []
     end
 
     test "exam's access.json says that all its routes are tenant wide" do

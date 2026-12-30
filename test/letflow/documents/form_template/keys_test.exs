@@ -5,7 +5,7 @@ defmodule Letflow.Documents.FormTemplate.KeysTest do
   alias FormTemplate.Keys
 
   test "K1 closed, unique, disjoint vocabularies for every shipped form" do
-    for form <- FormPrint.forms() do
+    for form <- FormPrint.forms() -- Letflow.Documents.ShippedTemplate.forms() do
       assert {:ok, k} = Keys.for_form(form)
       assert Enum.all?(k.legal ++ k.data, &Regex.match?(~r/^[a-z0-9_.]{1,64}$/, &1))
       assert Enum.uniq(k.legal) == k.legal
@@ -90,7 +90,7 @@ defmodule Letflow.Documents.FormTemplate.KeysTest do
   end
 
   test "K7 vocabulary has catalog sources, totals and per-block ownership" do
-    for form <- FormPrint.forms() do
+    for form <- FormPrint.forms() -- Letflow.Documents.ShippedTemplate.forms() do
       {:ok, k} = Keys.for_form(form)
       assert Enum.sort(Map.keys(k.sources)) == Enum.sort(k.legal)
 
@@ -120,7 +120,7 @@ defmodule Letflow.Documents.FormTemplate.KeysTest do
     for n <- 3..6, do: assert("legal.colno.6.#{n}" in k.legal)
     assert k.sources["legal.col.6.3"] == {:catalog, "da2.e_extra"}
 
-    for form <- FormPrint.forms() do
+    for form <- FormPrint.forms() -- Letflow.Documents.ShippedTemplate.forms() do
       {:ok, keys} = Keys.for_form(form)
 
       for table <- keys.tables, {c, i} <- Enum.with_index(table.columns), c["span"] != true do

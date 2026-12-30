@@ -26,6 +26,7 @@ defmodule Letflow.Modules.Hr.ContractForm do
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Modules.Hr.DocumentSigner
+  alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.Hr.Hiring
   alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Modules.Hr.Registers
@@ -141,6 +142,9 @@ defmodule Letflow.Modules.Hr.ContractForm do
 
     case row do
       nil ->
+        # The paid annual leave is fixed when the row is posted, as the signer is (T-5358).
+        new = Map.put(new, "annual_leave_days", LeaveMovements.annual_days(prefix))
+
         entry = %{
           entity_type: @register,
           field_values: new,

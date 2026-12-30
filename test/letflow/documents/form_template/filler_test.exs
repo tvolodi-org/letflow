@@ -47,7 +47,9 @@ defmodule Letflow.Documents.FormTemplate.FillerTest do
 
   @tag timeout: 60_000
   test "FL1 filled starters have the platform paragraph texts for every form and language" do
-    for form <- FormPrint.forms(), lang <- ~w(ru kk), data <- [sample(form), %{}] do
+    for form <- FormPrint.forms() -- Letflow.Documents.ShippedTemplate.forms(),
+        lang <- ~w(ru kk),
+        data <- [sample(form), %{}] do
       assert {:ok, starter} = FormTemplate.starter(form), form
       assert {:ok, filled} = FormTemplate.fill(form, starter, data, lang), form
       assert {:ok, platform} = FormPrint.build(form, data, lang, :docx)

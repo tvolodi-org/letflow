@@ -10,6 +10,7 @@ import { RequirePermission } from '@/auth/access'
 import HrHiringsPage from '@/modules/hr/HrHiringsPage'
 import type { UserSession } from '@/types/api'
 import { holdHarnessReady } from '../fixtureFetch'
+import { OpenPicker } from './openPicker'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
 /** An invented hiring whose first step is open, and one that is closed. */
@@ -389,6 +390,22 @@ function TypeInNamesThenClick({
   return children
 }
 
+/** A unit of a tree with a long name: the parents stand on the second line of the row. */
+const CHILD_UNIT = {
+  record_id: 'u-2',
+  field_values: { code: 'HR-REC', name: 'Recruitment and adaptation of new employees', parent: 'u-1', active: true },
+}
+const treeEntitiesRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
+  reply: (_state, _path, body) => ({
+    status: 200,
+    body: {
+      items: (body as { entity_type?: string } | undefined)?.entity_type === 'org_unit' ? [UNIT, CHILD_UNIT] : [POSITION],
+      next_cursor: null,
+    },
+  }),
+}
+
 export const hrHiringsScreens: HarnessScreen[] = [
   {
     name: 'hr-hirings',
@@ -542,5 +559,16 @@ export const hrHiringsScreens: HarnessScreen[] = [
     name: 'hr-hirings-denied',
     routes: [failingListRoute(403), hiringRoute, entitiesRoute, candidateRoute],
     render: () => page(<HrHiringsPage />),
+  },
+  {
+    // REQ-971: the open list of the unit picker of the application: a unit of a tree carries its parents.
+    name: 'hr-picker-hiring-unit',
+    routes: [listRoute(HIRINGS), hiringRoute, treeEntitiesRoute, candidateRoute],
+    render: () =>
+      page(
+        <OpenPicker name="hr-hiring-unit">
+          <HrHiringsPage hiringId="h-1" />
+        </OpenPicker>,
+      ),
   },
 ]

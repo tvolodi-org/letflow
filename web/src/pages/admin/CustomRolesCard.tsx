@@ -116,7 +116,7 @@ export default function CustomRolesCard() {
           <div className="lf-grant-card__body">
             {message && <Banner tone={message.tone}>{message.text}</Banner>}
             {form === null && (
-              <Button variant="primary" size="md" data-testid="custom-role-new" onClick={openCreate}>
+              <Button variant="secondary" size="md" data-testid="custom-role-new" onClick={openCreate}>
                 {m.create}
               </Button>
             )}

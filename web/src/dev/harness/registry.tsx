@@ -74,6 +74,7 @@ import { moduleNotInstalledScreens } from './fixtures/moduleNotInstalled'
 import { stockR7Screens } from './fixtures/stockR7'
 import { envBannerScreens } from './fixtures/envBanner'
 import { installHintScreens } from './fixtures/installHint'
+import { homePageScreens } from './fixtures/homePage'
 import { reportProblemScreens } from './fixtures/reportProblem'
 import { sessionNoticeScreens } from './fixtures/sessionNotice'
 import { leftoversR15Screens, leftoversR15ShellScreens } from './fixtures/leftoversR15'
@@ -619,5 +620,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...printWordOnlyScreens,
     ...stockInspectionScreens,
     ...refPickerScreens,
+    ...homePageScreens,
   ].map(s => [s.name, s]),
 )

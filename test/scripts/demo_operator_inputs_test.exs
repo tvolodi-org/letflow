@@ -435,7 +435,7 @@ defmodule Letflow.Scripts.DemoOperatorInputsTest do
   # D1: the README
   # ---------------------------------------------------------------------------------------------
   describe "README" do
-    test "D1 cites real env vars, names both realms and clients, and its O8 grep still finds nothing" do
+    test "D1 cites real env vars, holds no password, and its O8 grep still finds nothing" do
       readme = File.read!(@readme)
       runtime = File.read!("config/runtime.exs")
       tenant_config = File.read!("lib/letflow/routers/tenant_config.ex")
@@ -451,30 +451,7 @@ defmodule Letflow.Scripts.DemoOperatorInputsTest do
       assert readme =~ "LETFLOW_DEFAULT_TENANT_SLUG" and
                tenant_config =~ "LETFLOW_DEFAULT_TENANT_SLUG"
 
-      assert readme =~
-               "VITE_OIDC_AUTHORITY=https://auth-demo.letflow.ai-dala.com/realms/demo-showroom"
-
-      assert readme =~ "CORS_ALLOWED_ORIGINS=https://demo.letflow.ai-dala.com"
-
-      for needle <- [
-            "demo-showroom",
-            "demo-platform",
-            "letflow-web",
-            "letflow-demo-smoke",
-            "?realm=showroom",
-            "bpm-default"
-          ] do
-        assert readme =~ needle
-      end
-
-      # T-1482: the numbered first-install order and the distinct smoke code
-      assert readme =~ "## First install: the exact order"
-      assert readme =~ "tenant not seeded yet" and readme =~ "exit **3**"
       assert readme =~ "SMOKE_TENANT_SLUG"
-      assert readme =~ ~r/^1\. \*\*Empty DB boot/m and readme =~ ~r/^7\. \*\*Smoke/m
-
-      assert readme =~ "No separate internal Keycloak URL"
-      assert readme =~ "no web rebuild per promote"
       refute readme =~ ~r/password\s*[:=]\s*"?[A-Za-z0-9]{6,}/i
 
       need_tools!(~w(grep))

@@ -13,7 +13,7 @@ vi.mock('@playwright/test', async (importOriginal) => ({
 }))
 
 import { ActorRegistry } from '../e2e/uat-browser/actors'
-import { playScenario, type Session } from '../e2e/uat-browser/driver'
+import { labelRe, playScenario, type Session } from '../e2e/uat-browser/driver'
 import type { Scenario } from '../e2e/uat-browser/format'
 
 interface El {
@@ -59,6 +59,18 @@ async function play(ui: unknown[], dom: El[], clicked: string[] = []): Promise<v
   )
   await playScenario(s, actors, {}, { outDir: '/tmp/uat-browser-driver-verbs', base: 'https://qa.example', request: {} as never })
 }
+
+describe('the label of a field', () => {
+  it('matches a required field as the shared Field writes it: the star and the word of the speech reader', () => {
+    for (const text of ['Department', 'Department *', 'Department * required', 'Department *required']) {
+      expect(labelRe('Department').test(text), text).toBe(true)
+    }
+    expect(labelRe('Подразделение').test('Подразделение * обязательно')).toBe(true)
+    expect(labelRe('Бөлімше').test('Бөлімше * міндетті')).toBe(true)
+    expect(labelRe('Department').test('Department required')).toBe(false)
+    expect(labelRe('Подразделение').test('Структурное подразделение')).toBe(false)
+  })
+})
 
 describe('the lookups of the browser driver', () => {
   const option: El = { role: 'option', text: 'Напечатан', visible: false }
