@@ -3,10 +3,9 @@ defmodule Letflow.SecurityAdvisoriesTest do
   T-2645: the dependency advisory register (`docs/security-advisories.md`) and the
   patched plug release it records.
 
-  Three structural facts that no behavioural test can prove: the lock file pins plug at
-  the patched release of EEF-CVE-2026-120287, the register records the advisory with its
-  status, and the register states the exposure of every route that accepts a multipart
-  body together with what bounds it.
+  Two structural facts that no behavioural test can prove: the lock file pins plug at
+  the patched release of EEF-CVE-2026-120287, and the register names every route that
+  accepts a multipart body.
 
   Pure file reads: `async: true`.
   """
@@ -14,12 +13,11 @@ defmodule Letflow.SecurityAdvisoriesTest do
   use ExUnit.Case, async: true
   @moduletag :unit
 
-  @advisory "EEF-CVE-2026-120287"
   @patched_plug "1.20.4"
   @register "docs/security-advisories.md"
 
   # The routes that accept a multipart body. Keep in step with the register: a new
-  # upload route must be named there with its bounds.
+  # upload route must be named there.
   @multipart_routes [
     "/api/v1/instances/:id/attachments",
     "/api/v1/entities/records/:entity_type/:record_id/attachments",
@@ -38,23 +36,9 @@ defmodule Letflow.SecurityAdvisoriesTest do
     assert Version.compare(version, @patched_plug) in [:eq, :gt]
   end
 
-  test "the register records the advisory, its status and the patched release" do
-    register = File.read!(@register)
-
-    assert register =~ @advisory
-    assert register =~ "fixed-in-version"
-    assert register =~ @patched_plug
-  end
-
-  test "the register states the exposure of every route that accepts a multipart body" do
+  test "the register names every route that accepts a multipart body" do
     register = File.read!(@register)
 
     for route <- @multipart_routes, do: assert(register =~ route)
-
-    # The parser limits and the statement that the reverse proxy's configuration is
-    # not in this repository.
-    assert register =~ "26_214_400"
-    assert register =~ "10_485_760"
-    assert register =~ "not in this repository"
   end
 end

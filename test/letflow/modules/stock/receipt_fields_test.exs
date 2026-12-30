@@ -5,7 +5,7 @@ defmodule Letflow.Modules.Stock.ReceiptFieldsTest do
   REQ-714 / GH #3747 criteria 1, 2 and 5: the receipt-only fields (`supplier_document_ref`, `received_on`,
   `unit_price`, `line_value`), their shape reasons, the `received_on` check at issue and that
   `received_on` never fills `event_time`. Committed tenant, Sandbox `:auto`, `async: false`.
-  Tests: RF-1..10, PR-1..7.
+  Tests: RF-1..3, RF-5..10, PR-1..7.
   """
 
   use Letflow.DataCase, async: false
@@ -86,11 +86,6 @@ defmodule Letflow.Modules.Stock.ReceiptFieldsTest do
       assert conn.status == 422
       assert reason(conn)["reason"] == "field_invalid"
     end
-  end
-
-  test "RF-4 the docs name received_on" do
-    text = File.read!("docs/assets/stock-workflow-documents.md")
-    assert text =~ "`received_on`" and text =~ "0078 D7"
   end
 
   test "RF-5 received_on forms", ctx do

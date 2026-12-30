@@ -860,3 +860,7 @@ samp {
 /* T-5366: the employee picker - the field of the input takes the rest of the row, the search button stands beside its box. */
 .lf-picker-row { flex-wrap: nowrap; align-items: flex-end; }
 .lf-picker-row > .lf-field { flex: 1 1 auto; min-width: 0; }
+/* T-5431: the Groups screen - the page, the blocks of its members dialog, the tick list and a member row. */
+.lf-groups, .lf-groups__stack { display: grid; gap: var(--space-4); align-content: start; }
+.lf-groups__picker { display: grid; gap: var(--space-2); justify-items: start; max-height: 14rem; overflow: auto; }
+.lf-groups__member { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); }
