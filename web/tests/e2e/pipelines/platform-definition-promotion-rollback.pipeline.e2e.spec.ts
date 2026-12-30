@@ -199,7 +199,7 @@ test.describe('Pipeline: platform-definition-promotion-rollback (PW-01)', () => 
 
     // ── Step 3 (GUI) — EO-005 setup ──────────────────────────────────────────
     await pl.step('03: EO-005 setup — operator withdraws the release with a reason', async (s) => {
-      // Reach the rollback screen by clicking `btn-rollback-${id}` on the
+      // Reach the rollback screen by opening the row menu and clicking `btn-rollback-${id}` on the
       // definitions list, not by navigating straight to the URL — this is
       // what actually exercises AC1's "reachable from the process detail /
       // version-history view" claim end to end.
@@ -208,6 +208,8 @@ test.describe('Pipeline: platform-definition-promotion-rollback (PW-01)', () => 
       // Same ambiguity as step 01 — scope to the v2 row specifically.
       const row = page.getByTestId('datatable-row').filter({ has: page.getByTestId(`def-name-${s.definitionIdV2}`) })
       await row.waitFor({ timeout: 15_000 })
+      // T-5434: roll back stands in the row menu.
+      await page.getByTestId(`def-actions-${s.definitionIdV2}`).click()
       await page.getByTestId(`btn-rollback-${s.definitionIdV2}`).click()
       await page.waitForURL(`**/definitions/${s.definitionIdV2}/rollback`, { timeout: 10_000 })
 

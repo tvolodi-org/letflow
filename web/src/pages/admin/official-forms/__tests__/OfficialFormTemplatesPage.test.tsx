@@ -144,6 +144,13 @@ async function ready(form = 'z1') {
 const tableOf = (name: RegExp) => screen.getAllByRole('table').find((t) => name.test(t.textContent ?? ''))!
 const btn = (name: string | RegExp, within_?: HTMLElement) => (within_ ? within(within_) : screen).getByRole('button', { name })
 
+/** T-5434: download, retire and roll back stand in the row menu (rendered into the body). */
+const menuOf = (row: HTMLElement) => fireEvent.click(within(row).getByRole('button', { name: /^Actions: / }))
+const pick = (name: string | RegExp, row: HTMLElement) => {
+  menuOf(row)
+  fireEvent.click(screen.getByRole('menuitem', { name }))
+}
+
 describe('W1 list and state pills', () => {
   it('shows every shipped form in order, the notice, and a pill per state', async () => {
     rows = [V3, V4, KK_ACTIVE, NEVER]
@@ -281,8 +288,9 @@ describe('W5 preview', () => {
     expect(gets().some((c) => c.url.includes(`/${ID(3)}/preview`) && c.url.includes('lang=ru'))).toBe(true)
     const copy = rowsEl.find((r) => /Copy of v1/.test(r.textContent ?? ''))!
     expect(within(copy).getByRole('button', { name: 'Preview ru' })).toBeInTheDocument()
-    expect(within(copy).getByRole('button', { name: 'Preview kk' })).toBeInTheDocument()
-    fireEvent.click(within(copy).getByRole('button', { name: 'Preview kk' }))
+    // the other language of the language-free row stands in the menu
+    expect(within(copy).queryByRole('button', { name: 'Preview kk' })).toBeNull()
+    pick('Preview kk', copy)
     await waitFor(() => expect(gets().some((c) => c.url.includes(`/${ID(6)}/preview`) && c.url.includes('lang=kk'))).toBe(true))
   })
 })
@@ -323,18 +331,59 @@ describe('W7 rollback', () => {
     rows = [V4, V3, V2, V1, NEVER]
     await ready()
     const all = within(tableOf(/Actions/)).getAllByRole('row')
-    const has = (v: RegExp) => within(all.find((r) => v.test(r.textContent ?? ''))!).queryByRole('button', { name: 'Roll back to this version' })
-    expect(has(/v2/)).not.toBeNull()
-    expect(has(/v1/)).not.toBeNull()
-    expect(has(/v3/)).toBeNull()
-    expect(has(/v4/)).toBeNull()
+    const restore = (v: RegExp) => {
+      menuOf(all.find((r) => v.test(r.textContent ?? ''))!)
+      const item = screen.getByTestId('official-form-rollback')
+      const locked = item.getAttribute('aria-disabled') === 'true'
+      if (locked) expect(item).toHaveTextContent(officialFormsMessages.en['officialForms.lock.rollback'])
+      fireEvent.keyDown(item, { key: 'Escape' })
+      return !locked
+    }
+    expect(restore(/v2/)).toBe(true)
+    expect(restore(/v1/)).toBe(true)
+    expect(restore(/v3/)).toBe(false)
+    expect(restore(/v4/)).toBe(false)
+  })
+
+  // T-5434: the approved table of the form versions - "the other language of the preview, Download,
+  // Retire, Restore" - and the rule of the design system: the destructive acts stand last, after a
+  // line, in red.
+  it('the menu of a draft version holds the other language and Download first, the destructive acts after the line', async () => {
+    await ready()
+    const all = within(tableOf(/Actions/)).getAllByRole('row')
+    const draft = all.find((r) => /v6/.test(r.textContent ?? ''))!
+    menuOf(draft)
+    const menu = screen.getByRole('menu')
+    const entries = [...menu.children].map((c) =>
+      c.getAttribute('role') === 'separator' ? '-' : (c.querySelector('span')?.textContent ?? ''),
+    )
+    expect(entries).toEqual(['Preview kk', 'Download', '-', 'Discard', 'Restore'])
+    expect(screen.getByTestId('official-form-retire')).toHaveClass('lf-rowmenu__item--danger')
+    expect(screen.getByTestId('official-form-rollback')).toHaveClass('lf-rowmenu__item--danger')
+  })
+
+  it('the active version: the retire act and the restore stand last, after the line', async () => {
+    await ready()
+    const all = within(tableOf(/Actions/)).getAllByRole('row')
+    const active = all.find((r) => /v3/.test(r.textContent ?? ''))!
+    menuOf(active)
+    const menu = screen.getByRole('menu')
+    const entries = [...menu.children].map((c) =>
+      c.getAttribute('role') === 'separator' ? '-' : (c.querySelector('span')?.textContent ?? ''),
+    )
+    // The order of the approved table: the usual acts first, the two destructive acts after the
+    // line. "Switch back to standard" IS the retire act (the product asks before it with the
+    // danger variant of the dialog), so it stands in the danger group with the restore.
+    expect(entries).toEqual(['Download', '-', 'Switch back to standard', 'Restore'])
+    expect(screen.getByTestId('official-form-retire')).toHaveClass('lf-rowmenu__item--danger')
+    expect(screen.getByTestId('official-form-rollback')).toHaveClass('lf-rowmenu__item--danger')
   })
 
   it('posts the reason, toasts the new active version; a 409 shows the mapped text', async () => {
     postReply = () => json(201, tpl(9, { status: 'active' }))
     await ready()
     const v2 = within(tableOf(/Actions/)).getAllByRole('row').find((r) => /v2/.test(r.textContent ?? ''))!
-    fireEvent.click(btn('Roll back to this version', v2))
+    pick('Restore', v2)
     const dialog = await screen.findByTestId('official-forms-dialog')
     fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'new_version_wrong' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Roll back' }))
@@ -445,8 +494,12 @@ describe('W9 retire and discard', () => {
     const all = within(tableOf(/Actions/)).getAllByRole('row')
     const v4 = all.find((r) => /v4/.test(r.textContent ?? ''))!
     const v3 = all.find((r) => /v3/.test(r.textContent ?? ''))!
-    expect(within(v4).queryByRole('button', { name: 'Switch back to standard' })).toBeNull()
-    fireEvent.click(btn('Discard', v4))
+    // dangerous actions are not visible in the row
+    expect(within(v4).queryByRole('button', { name: 'Discard' })).toBeNull()
+    expect(within(v3).queryByRole('button', { name: 'Switch back to standard' })).toBeNull()
+    menuOf(v4)
+    expect(screen.queryByRole('menuitem', { name: 'Switch back to standard' })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Discard' }))
     let dialog = await screen.findByTestId('official-forms-dialog')
     fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'draft_not_needed' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Retire' }))
@@ -455,7 +508,7 @@ describe('W9 retire and discard', () => {
     expect(posts()[0].body).toEqual({ reason_code: 'draft_not_needed' })
     await waitFor(() => expect(screen.queryByTestId('official-forms-dialog')).toBeNull())
 
-    fireEvent.click(btn('Switch back to standard', v3))
+    pick('Switch back to standard', v3)
     dialog = await screen.findByTestId('official-forms-dialog')
     expect(screen.getByTestId('official-forms-effect')).toHaveTextContent('standard layout for Russian')
   })

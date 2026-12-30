@@ -2,7 +2,6 @@
  *  pre-fill notice, Back to card), merged into the one catalog `assetsMessages`. ru and kk need a native check. */
 export const cardActionsEn: Record<string, string> = {
   'assets.cardActions.menu': 'Actions',
-  'assets.cardActions.rowLabel': 'Actions: {number}',
   'assets.tabs.label': 'Card sections',
   'assets.tabs.main': 'Main',
   'assets.tabs.accounting': 'Accounting',
@@ -38,7 +37,6 @@ export const cardActionsEn: Record<string, string> = {
 
 export const cardActionsRu: Record<string, string> = {
   'assets.cardActions.menu': 'Действия',
-  'assets.cardActions.rowLabel': 'Действия: {number}',
   'assets.tabs.label': 'Разделы карточки',
   'assets.tabs.main': 'Основное',
   'assets.tabs.accounting': 'Учёт',
@@ -74,7 +72,6 @@ export const cardActionsRu: Record<string, string> = {
 
 export const cardActionsKk: Record<string, string> = {
   'assets.cardActions.menu': 'Әрекеттер',
-  'assets.cardActions.rowLabel': 'Әрекеттер: {number}',
   'assets.tabs.label': 'Карточка бөлімдері',
   'assets.tabs.main': 'Негізгі',
   'assets.tabs.accounting': 'Есеп',

@@ -11,6 +11,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { DropZone } from '@/components/ui/DropZone'
 import { FormSection } from '@/components/ui/FormSection'
+import { RowMenu, type RowMenuItem } from '@/components/ui/RowMenu'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { formatDate } from '@/i18n/format'
@@ -81,6 +82,7 @@ interface Props {
   submitUploadOnMount?: boolean
 }
 
+const PREVIEW_LABEL = { ru: 'officialForms.row.previewRu', kk: 'officialForms.row.previewKk' } as const
 const TONE = { draft: ['info', 'ring'], active: ['success', 'dot'], retired: ['neutral', 'dash'] } as const
 
 export function OfficialFormDetail(props: Props) {
@@ -161,6 +163,44 @@ export function OfficialFormDetail(props: Props) {
     if (!r.ok) setNewStandardError(r.errorKey)
   }
 
+  /** The preview shown in the row: the language of the row; for the language-free row, the screen's (ru for en). */
+  const previewLang = (r: OfficialFormTemplateMeta): 'ru' | 'kk' =>
+    r.locale === 'kk' || (r.locale === 'default' && locale === 'kk') ? 'kk' : 'ru'
+
+  const rowActions = (r: OfficialFormTemplateMeta): RowMenuItem[] => {
+    const items: RowMenuItem[] = []
+    if (r.locale === 'default') {
+      const other = previewLang(r) === 'ru' ? 'kk' : 'ru'
+      items.push({ id: 'preview', label: t(PREVIEW_LABEL[other]), testId: 'official-form-preview-other', busy, onSelect: () => onPreview(r, other) })
+    }
+    items.push(
+      { id: 'download', label: t('officialForms.row.download'), testId: 'official-form-download', busy, onSelect: () => onDownload(r) },
+      {
+        // T-5434: the menu of the version holds the other language of the preview, Download, Retire
+        // and Restore (the approved table), and the two destructive acts stand last, after the
+        // line, in red. "Discard", "Switch back to standard" and "Retire" are the SAME act: the
+        // product asks before it with the danger variant of the dialog (ReasonDialog.tsx:50) and
+        // writes it as the retire action (OfficialFormTemplatesPage.tsx:244), so all three names
+        // stand in the danger group, in the order of the table.
+        id: 'retire',
+        label: t(r.status === 'draft' ? 'officialForms.row.discard' : r.status === 'active' ? 'officialForms.row.switchBack' : 'officialForms.dialog.retire'),
+        testId: 'official-form-retire',
+        danger: true,
+        lockedReason: r.status === 'retired' ? t('officialForms.lock.retired') : undefined,
+        onSelect: () => onAction(r, 'retire'),
+      },
+      {
+        id: 'rollback',
+        label: t('officialForms.row.rollback'),
+        testId: 'official-form-rollback',
+        danger: true,
+        lockedReason: rollbackable(r) ? undefined : t('officialForms.lock.rollback'),
+        onSelect: () => onAction(r, 'rollback'),
+      },
+    )
+    return items
+  }
+
   const columns: DataTableColumn<OfficialFormTemplateMeta>[] = [
     {
       id: 'version',
@@ -228,47 +268,23 @@ export function OfficialFormDetail(props: Props) {
     {
       id: 'actions',
       header: t('officialForms.col.actions'),
-      render: (r) => (
-        <div className="lf-btn-row lf-of-actions">
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => onDownload(r)}>
-            {t('officialForms.row.download')}
-          </Button>
-          {r.locale === 'default' ? (
-            <>
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => onPreview(r, 'ru')}>
-                {t('officialForms.row.previewRu')}
-              </Button>
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => onPreview(r, 'kk')}>
-                {t('officialForms.row.previewKk')}
-              </Button>
-            </>
-          ) : (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => onPreview(r, r.locale as 'ru' | 'kk')}>
-              {t('officialForms.row.preview')}
+      // T-5434: the row shows Preview and Activate (a draft); the rest stands in the row menu.
+      render: (r) => {
+        const lang = previewLang(r)
+        return (
+          <div className="lf-btn-row lf-of-actions">
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => onPreview(r, lang)}>
+              {t(r.locale === 'default' ? PREVIEW_LABEL[lang] : 'officialForms.row.preview')}
             </Button>
-          )}
-          {r.status === 'draft' && (
-            <>
+            {r.status === 'draft' && (
               <Button variant="secondary" size="sm" onClick={() => onAction(r, 'activate')}>
                 {t('officialForms.row.activate')}
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => onAction(r, 'retire')}>
-                {t('officialForms.row.discard')}
-              </Button>
-            </>
-          )}
-          {r.status === 'active' && (
-            <Button variant="ghost" size="sm" onClick={() => onAction(r, 'retire')}>
-              {t('officialForms.row.switchBack')}
-            </Button>
-          )}
-          {rollbackable(r) && (
-            <Button variant="ghost" size="sm" onClick={() => onAction(r, 'rollback')}>
-              {t('officialForms.row.rollback')}
-            </Button>
-          )}
-        </div>
-      ),
+            )}
+            <RowMenu row={`v${r.version_no}, ${langName(r.locale)}`} testId={`official-form-actions-${r.id}`} items={rowActions(r)} />
+          </div>
+        )
+      },
     },
   ]
 

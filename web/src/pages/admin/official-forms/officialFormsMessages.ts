@@ -325,7 +325,9 @@ const UI: Record<string, Triple> = {
   'officialForms.row.activate': ['Activate', 'Включить', 'Қосу'],
   'officialForms.row.discard': ['Discard', 'Отклонить', 'Жою'],
   'officialForms.row.switchBack': ['Switch back to standard', 'Вернуть стандартную форму', 'Стандартты түрге қайтару'],
-  'officialForms.row.rollback': ['Roll back to this version', 'Откатиться к этой версии', 'Осы нұсқаға қайтару'],
+  'officialForms.row.rollback': ['Restore', 'Восстановить', 'Қалпына келтіру'],
+  'officialForms.lock.retired': ['This version is already retired.', 'Эта версия уже выведена.', 'Бұл нұсқа бұрын шығарылған.'],
+  'officialForms.lock.rollback': ['Only a version that was active and is now retired can be restored.', 'Восстановить можно только выведенную версию, которая раньше действовала.', 'Тек бұрын белсенді болып, кейін шығарылған нұсқаны қалпына келтіруге болады.'],
 
   'officialForms.reason.superseded': ['Replaced by a newer version', 'Заменена более новой версией', 'Жаңа нұсқамен ауыстырылған'],
   'officialForms.reason.first_template': ['First own template', 'Первый собственный шаблон', 'Алғашқы өз үлгісі'],
