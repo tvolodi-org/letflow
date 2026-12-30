@@ -217,9 +217,10 @@ defmodule Letflow.Engine.WriteTargets do
   `approval_route` step) and a name whose current value is the one this same step wrote
   itself the last time (a rework loop). Otherwise a name another node declares is refused, and:
 
-    * a NEW name the definition (or a SUB_PROCESS child of it) mentions is refused unless a
-      condition reads it DIRECTLY after this step (no other HUMAN_TASK in between): an earlier
-      completer cannot plant the value a later gateway or write reads;
+    * a NEW name the definition (or a SUB_PROCESS child of it) mentions is refused unless this
+      step's own `entity_writes` or `module_writes` read it, or a condition reads it DIRECTLY
+      after this step (no other HUMAN_TASK in between): an earlier completer cannot plant the
+      value a later gateway or write reads;
     * an EXISTING name nothing in the definition mentions (and no script, plugin or service
       can read) is a free value and may be changed, except that in a SUB_PROCESS child only
       a value an earlier completion of the child wrote is free (never an inherited one);
@@ -283,7 +284,8 @@ defmodule Letflow.Engine.WriteTargets do
         true
 
       not Map.has_key?(current, key) ->
-        mentioned?(facts.graphs, key) and not decides?(facts.graph, node_id, key)
+        mentioned?(facts.graphs, key) and not decides?(facts.graph, node_id, key) and
+          not own_write_input?(facts.graph, node_id, key)
 
       true ->
         writers = for {id, output} <- facts.completions, Map.has_key?(output, key), do: id
@@ -329,7 +331,19 @@ defmodule Letflow.Engine.WriteTargets do
       )
   end
 
-  # Attributes that are prose or declarations, never a read of a variable.
+  # True when the completing step's own writes read `key`: the value is that step's input.
+  defp own_write_input?(%Graph{nodes: nodes}, node_id, key) do
+    case Enum.find(nodes, &(&1.id == node_id)) do
+      %Node{attributes: attributes} when is_map(attributes) ->
+        mentions?(Map.take(attributes, ["entity_writes", "module_writes"]), word(key))
+
+      _other ->
+        false
+    end
+  end
+
+  # Attributes that are prose or declarations, never a read of a variable. Under one of these
+  # names a map is not prose (an entity write's field `label` reads a variable).
   @not_reads ~w(role label title description completer_inputs required_outputs)
 
   # An over-approximation on purpose: any condition or attribute string that carries `key` as
@@ -348,7 +362,7 @@ defmodule Letflow.Engine.WriteTargets do
 
   defp mentions?(map, pattern) when is_map(map) do
     Enum.any?(map, fn {name, value} ->
-      name not in @not_reads and
+      (is_map(value) or name not in @not_reads) and
         (mentions?(value, pattern) or (name == "interface" and mentions_key?(value, pattern)))
     end)
   end

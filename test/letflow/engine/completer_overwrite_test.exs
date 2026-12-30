@@ -12,8 +12,10 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
   import Ecto.Query
 
   alias Letflow.Definitions
+  alias Letflow.Definitions.Graph
   alias Letflow.Engine
   alias Letflow.Engine.Task, as: EngineTask
+  alias Letflow.Engine.WriteTargets
   alias Letflow.EventStore.Event
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.OutboundDestinations
@@ -184,6 +186,46 @@ defmodule Letflow.Engine.CompleterOverwriteTest do
 
     assert {:ok, _} = complete(schema, instance, %{})
     assert {:ok, _} = complete(schema, instance, %{"approved_amount" => 5})
+  end
+
+  # the two cases below judge `overwritten_keys/5` itself: activating a write step needs
+  # entity types and an authority, which `entity_writes_gates_test.exs` exercises end to end
+  defp writing_graph(node_id_of_writes) do
+    node = fn id ->
+      attributes =
+        if id == node_id_of_writes,
+          do: %{
+            "entity_writes" => [
+              %{"fields" => %{"label" => %{"var" => "approved_amount"}}}
+            ]
+          },
+          else: %{}
+
+      %Graph.Node{id: id, node_type: :HUMAN_TASK, attributes: attributes}
+    end
+
+    %Graph{nodes: [node.("a"), node.("b")], edges: []}
+  end
+
+  test "a new value the step's own write reads is its input" do
+    graph = writing_graph("b")
+    submitted = %{"approved_amount" => 5}
+
+    assert WriteTargets.overwritten_keys(graph, "b", %{}, submitted, []) == []
+    # an earlier step still cannot plant it
+    assert WriteTargets.overwritten_keys(graph, "a", %{}, submitted, []) == ["approved_amount"]
+  end
+
+  test "a write field named like a prose attribute still protects the value it reads" do
+    graph = writing_graph("b")
+
+    assert WriteTargets.overwritten_keys(
+             graph,
+             "b",
+             %{"approved_amount" => 1},
+             %{"approved_amount" => 999_999},
+             []
+           ) == ["approved_amount"]
   end
 
   test "a free value nothing reads does not lock out a later step" do

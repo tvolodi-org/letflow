@@ -132,12 +132,19 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
     do: {:noreply, finished(state, ref)}
 
   # A tenant already running or queued is not added again.
-  defp enqueue(state, schemas) do
+  defp enqueue(%{task_supervisor: _} = state, schemas) do
     busy = Map.values(state.running)
     waiting = Enum.filter(state.queue, &(&1 in schemas))
     new = Enum.reject(schemas, &(&1 in busy or &1 in waiting))
 
     start_queued(%{state | queue: waiting ++ new})
+  end
+
+  # A state with no task supervisor is not the running process (`init/1` adds it): it is
+  # `handle_info/2` called as a plain function on `initial_state/0`, which polls in the caller.
+  defp enqueue(state, schemas) do
+    _ = poll_schemas(schemas)
+    state
   end
 
   defp finished(state, ref),
