@@ -48,13 +48,19 @@ the import fail.
 - Stricter than `PATCH /tenant/settings`: an unknown tenant-settings key or `brand_colors` sub-key is a 422.
 - Tenant settings are shallow-merged onto the stored settings, then validated like a PATCH.
 - All-or-nothing: every violation is listed in the 422 detail and nothing is written.
+- An import cannot change a role-grant key (`storekeeper_grants` of `assets`; `role_grants` or the
+  `grants_key` of a module with an `access.json`) or a key a module writes itself (`combine_mode` of `maintenance`). The export
+  still carries them; a value that differs from the target's stored value is a 422 and rolls back the whole
+  import. Remedy: remove those keys from the document (the target keeps its values) and set them through their
+  own routes (`PUT /api/v1/tenant/role-grants`, the module's own setter).
 - Unknown `bundle_schema_version`: 422 `unknown_bundle_schema_version`.
 - Idempotent: re-importing identical content reports `tenant_settings_changed: 0` and writes no audit entry.
 - Label overrides and notification templates are checked with the same functions as `PUT` of a single row
   (`Labels.check_override/5`, `NotificationTemplates.check_entry/4`); label locales are checked against the tenant
   locales as set by the same document. A violation is named by id and locale (never the text) in the 422 and rolls
   back everything, settings and modules included.
-- A change writes exactly one audit entry (`tenant_config_bundle.import`) with key names, module ids and the
-  (id, locale) pairs of changed overrides and templates, never values; the per-row entries of the single-row
-  routes are not written. Rows with identical content count as `..._unchanged` and are not rewritten.
+- A change writes one `tenant_config_bundle.import` audit entry with key names, module ids and the
+  (id, locale) pairs of changed overrides and templates, and one `module.settings_changed` entry (module id and
+  changed key names) for each module it writes; no entry holds a value. The per-row entries of the single-row
+  label and template routes are not written. Rows with identical content count as `..._unchanged` and are not rewritten.
 - A caller without the permissions gets the same 403 body as any other forbidden route.

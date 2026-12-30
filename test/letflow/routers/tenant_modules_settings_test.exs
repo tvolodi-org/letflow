@@ -407,5 +407,22 @@ defmodule Letflow.Routers.TenantModulesSettingsTest do
       assert put_settings(tenant_id, ["TENANT_ADMIN"], "hr", body).status == 422
       assert stored(prefix, "hr") == grants
     end
+
+    test "the audit entry names the changed keys and holds no setting value" do
+      {tenant_id, prefix} = install!("assets", "t5449-v")
+      seed_settings!(prefix, "assets", %{"count_signer_role" => "DISTINCTOLD"})
+
+      body = %{"count_signer_role" => "DISTINCTNEW"}
+      assert put_settings(tenant_id, ["TENANT_ADMIN"], "assets", body).status == 200
+
+      assert [entry] = settings_audits(prefix)
+
+      assert entry.after_state == %{
+               "module_id" => "assets",
+               "changed_keys" => ["count_signer_role"]
+             }
+
+      refute Jason.encode!([entry.before_state, entry.after_state]) =~ "DISTINCT"
+    end
   end
 end

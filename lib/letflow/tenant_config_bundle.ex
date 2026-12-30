@@ -36,7 +36,8 @@ defmodule Letflow.TenantConfigBundle do
   A re-import of identical content changes nothing and writes no audit entry. A change writes
   exactly one entry carrying key names, module ids and the (id, locale) pairs of changed label
   overrides and templates, never values; the per-row audit entries of the single-row paths are
-  not written.
+  not written. In addition `Installs.put_settings/3` writes one `module.settings_changed` entry
+  (module id and changed key names, never values) for each module it writes (T-5449).
 
   `tenant_settings_changed` counts changed TOP-LEVEL keys (a `brand_colors` map that differs
   counts 1); `modules_changed` / `modules_unchanged` count module entries.

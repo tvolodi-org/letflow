@@ -11,8 +11,10 @@ defmodule Letflow.Routers.TenantConfigBundleTest do
   import Plug.Test
   import Plug.Conn
   import ExUnit.CaptureLog
+  import Ecto.Query, only: [from: 2]
 
   alias Letflow.Audit
+  alias Letflow.Audit.Entry
   alias Letflow.Identity
   alias Letflow.Identity.Tenant
   alias Letflow.Modules.Installs
@@ -1017,6 +1019,19 @@ defmodule Letflow.Routers.TenantConfigBundleTest do
 
       assert import_(t, bundle(%{}, [{"assets", %{}}])).status == 200
       assert module_settings(t, "assets") == before
+
+      changed = bundle(%{}, [{"assets", %{"count_signer_role" => "DISTINCTROLE"}}])
+      assert import_(t, changed).status == 200
+
+      entries =
+        Repo.all(from(e in Entry, where: e.action == "module.settings_changed"),
+          prefix: t.schema_name
+        )
+
+      assert Enum.any?(entries, &("count_signer_role" in &1.after_state["changed_keys"]))
+
+      encoded = Jason.encode!(Enum.map(entries, &[&1.before_state, &1.after_state]))
+      refute encoded =~ "DISTINCTROLE"
     end
   end
 end

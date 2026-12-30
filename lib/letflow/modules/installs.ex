@@ -887,7 +887,8 @@ defmodule Letflow.Modules.Installs do
        `Letflow.EventStore.Registry.JsonSchema.validate/2`; any violations
        return `{:error, {:settings_validation_failed, violations}}`.
   5. The row's `settings` field is updated and one `module.settings_changed` audit entry is
-     appended in the same transaction (`opts[:actor_id]`, `opts[:trace_id]`).
+     appended in the same transaction (`opts[:actor_id]`, `opts[:trace_id]`). The entry names the
+     module and the changed keys, never a value.
 
   Schema source: `opts[:prefix]` only (INV-1) — never a body field.
   """
@@ -929,6 +930,13 @@ defmodule Letflow.Modules.Installs do
     end
   end
 
+  defp changed_keys(before, next) do
+    (Map.keys(before) ++ Map.keys(next))
+    |> Enum.uniq()
+    |> Enum.filter(&(Map.fetch(before, &1) != Map.fetch(next, &1)))
+    |> Enum.sort()
+  end
+
   defp protected_setting_keys(module_id) do
     grant_keys =
       for {^module_id, key, _kind, _permissions} <- Letflow.Api.TenantGrants.stores(), do: key
@@ -954,15 +962,16 @@ defmodule Letflow.Modules.Installs do
     end
   end
 
-  # A failed append rolls the settings write back.
+  # Key names only: a value can be a secret reference, and an AuditRead holder (TENANT_AUDITOR)
+  # need not hold ModulesManage. A failed append rolls the settings write back.
   defp audit_settings(row, before, next, prefix, opts) do
     entry = %{
       actor_id: Keyword.get(opts, :actor_id),
       action: "module.settings_changed",
       resource_type: "tenant_module",
       resource_id: row.id,
-      before_state: %{"module_id" => row.module_id, "settings" => before},
-      after_state: %{"module_id" => row.module_id, "settings" => next},
+      before_state: %{"module_id" => row.module_id},
+      after_state: %{"module_id" => row.module_id, "changed_keys" => changed_keys(before, next)},
       trace_id: Keyword.get(opts, :trace_id)
     }
 
