@@ -571,6 +571,39 @@ describe('the verb expect_value_shape (T-4485): a value of the right shape, and 
   })
 })
 
+describe('the walk of the labour contract saves a PDF as well (T-5507)', () => {
+  // The Word-to-PDF converter is on in QA since 31 Dec 2026 (T-5473), so a Word template has a
+  // PDF: the walk saves the empty contract with the PDF button of the dialog of the print action
+  // and reads the same file from the route. The Word steps stay.
+  const raw = JSON.parse(readFileSync(join(DIR, 'BP-HR-35-contract-and-z2-print-ui.json'), 'utf8')) as Scenario
+
+  /** The test ids the steps click: the buttons of the print action are named by their test id. */
+  const clickIds = (): string[] =>
+    raw.steps.flatMap((step) =>
+      (step.ui ?? []).flatMap((el) => {
+        const click = el.click as { id?: string } | undefined
+        return typeof click === 'object' && click !== null && typeof click.id === 'string' ? [click.id] : []
+      }),
+    )
+
+  it('saves the PDF of the empty contract with the button of the dialog', () => {
+    expect(clickIds()).toContain('hr-employees-print-empty-save-pdf')
+  })
+
+  it('reads the same file from the route', () => {
+    const step = raw.steps.find((s) => s.do?.path.includes('format=pdf'))
+    expect(step?.do?.path).toBe('/api/v1/modules/hr/employees/print-empty?form=hr_contract&format=pdf&lang=ru')
+    expect(step?.expect?.status).toBe(200)
+  })
+
+  it('keeps the Word steps of the same file', () => {
+    expect(clickIds()).toContain('hr-employees-print-empty-save-word')
+    const word = raw.steps.find((s) => s.do?.path.includes('format=docx'))
+    expect(word?.do?.path).toBe('/api/v1/modules/hr/employees/print-empty?form=hr_contract&format=docx&lang=ru')
+    expect(word?.expect?.status).toBe(200)
+  })
+})
+
 describe('the cases of the driver spec (T-4485): the spec file is never empty', () => {
   // A playwright spec that collects NO test is an error ("No tests found", exit 1), and the driver
   // is named by the specs that play a scenario file: the change lane plays them for every change
