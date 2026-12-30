@@ -53,6 +53,8 @@ const DOCS: Record<string, Record<string, unknown>> = {
   'doc-issued': { id: 'doc-issued', kind: 'handover', state: 'issued', number: 'AHO-2026-000007', issued_at: '2026-11-03T09:30:00Z', org_unit_id: 'u1', from_location_id: 'l1', from_material_responsible_id: 'e1', from_actual_user_id: null, to_org_unit_id: 'u2', to_location_id: null, to_material_responsible_id: 'e2', to_actual_user_id: 'e2', event_time: '2026-11-03T09:15:00Z', note: null, lines },
   'doc-reversed': { id: 'doc-reversed', kind: 'writeoff', state: 'reversed', number: 'AWO-2026-000003', ...POSTING, reversed_at: '2026-11-04T08:00:00Z', reversed_by: '5c1f0d2e-7a3b-4c4d-8e9f-0a1b2c3d4e5f', org_unit_id: 'u1', location_id: 'l1', material_responsible_id: 'e1', actual_user_id: null, reason_code: 'broken', reason_text: 'Dropped from the loading ramp', event_time: '2026-11-02T08:00:00Z', note: null, lines: [lines[0]] },
   'doc-mismatch': { id: 'doc-mismatch', kind: 'change', state: 'posted', number: 'ACH-2026-000011', posting_check: 'mismatch', ...POSTING, org_unit_id: 'u1', location_id: 'l1', from_material_responsible_id: 'e1', from_actual_user_id: null, to_material_responsible_id: 'e2', to_actual_user_id: 'e2', event_time: '2026-11-01T08:00:00Z', note: null, lines },
+  // T-5499 / REQ-756: an issued document whose posting was never started (the server carries `posting_missing`).
+  'doc-posting-missing': { id: 'doc-posting-missing', kind: 'commission', state: 'issued', number: 'ACM-2026-000043', issued_at: '2026-11-03T09:30:00Z', posting_missing: true, ...base },
 }
 const ROWS = [
   { id: 'doc-posted', kind: 'commission', state: 'posted', number: 'ACM-2026-000042', org_unit_id: 'u1', event_time: '2026-11-03T09:15:00Z' },
@@ -152,6 +154,37 @@ function OpenReverse({ children }: { children: ReactElement }): ReactElement {
   return children
 }
 
+/** Harness only: the Cancel document button label in every shipped language (the shots run in en, ru and kk). */
+const CANCEL_LABELS = ['Cancel document', 'Отменить документ', 'Құжаттан бас тарту']
+
+/** Harness only: opens the cancel dialog of the loaded document and confirms it with an empty reason (the error state). */
+function OpenCancelDialog({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    let opened = false
+    const id = window.setInterval(() => {
+      if (!opened) {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) => CANCEL_LABELS.includes(b.textContent?.trim() ?? ''))
+        if (btn) {
+          btn.click()
+          opened = true
+          return
+        }
+      }
+      // the dialog carries the same label on its confirm button: click it inside the dialog
+      const dlg = document.querySelector('[role="dialog"]')
+      const confirm = dlg
+        ? Array.from(dlg.querySelectorAll('button')).find((b) => CANCEL_LABELS.includes(b.textContent?.trim() ?? ''))
+        : null
+      if (confirm) {
+        confirm.click()
+        window.clearInterval(id)
+      }
+    }, 30)
+    return () => window.clearInterval(id)
+  }, [])
+  return children
+}
+
 /** Harness only: clicks the first button whose label is one of these (a shot cannot click): Edit, Save in every shipped language. */
 export function ClickButton({ labels, children }: { labels: string[]; children: ReactElement }): ReactElement {
   useEffect(() => {
@@ -220,6 +253,9 @@ export const assetsDocumentsScreens: HarnessScreen[] = [
   creating('asset-document-new-writeoff', 'writeoff'),
   creating('asset-document-new-errors', 'change', (e) => <ClickButton labels={SAVE_LABELS}>{e}</ClickButton>),
   view('asset-document-issued', 'doc-issued'),
+  // T-5499 / REQ-756: the posting of the document was never started (the warning and the two actions).
+  view('asset-document-posting-missing', 'doc-posting-missing'),
+  view('asset-document-cancel-dialog', 'doc-posting-missing', (e) => <OpenCancelDialog>{e}</OpenCancelDialog>),
   view('asset-document-posted', 'doc-posted'),
   view('asset-document-posted-150', 'doc-posted-150'),
   view('asset-document-reverse', 'doc-posted', (e) => <OpenReverse>{e}</OpenReverse>),

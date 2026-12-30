@@ -44,7 +44,7 @@ defmodule Letflow.Modules.Assets.Router do
   | `POST /documents/:id/cancel` (REQ-752 c4) | `AssetsReverse` | `PostRoutes.cancel/5` | 200 document (reversed, or issued with no posting; 409 `document_posted`, `posting_pending`; writes no ledger row) |
   | `POST /documents/:id/withdraw` (T-3663, body `{"reason"}`) | `AssetsWithdraw` | `Withdraw.run/5` | 200 document (the author of the pending posting request takes it back; 403 `not_request_author`, 409 `document_posted`, `document_not_issued`, `request_not_pending`) |
   | `GET /documents` | `AssetsRead` | `Documents.list/2` | 200 `rows, next_cursor` |
-  | `GET /documents/:id` | `AssetsRead` | `Documents.fetch/3` | 200 document |
+  | `GET /documents/:id` | `AssetsRead` | `Documents.fetch/3`, `PostRoutes.posting_missing/2` | 200 document (with `posting_missing`: the retry route would accept this issued document, its posting was never started) |
   | `POST /counts`, `PUT /counts/:id` (whole-document replace of a draft), `POST /counts/:id/issue`, `POST /counts/:id/cancel` (empty bodies; REQ-816) | `AssetsCountOrder` | 201 / 200 `Counts` order view |
   | `GET /counts` (`status`, `org_unit_id`, `limit`, `cursor`), `GET /counts/:id` (REQ-816) | `AssetsRead` | 200 `rows, next_cursor` / order view |
   | `GET /documents/:id/print[?lang=ru\|kk\|en]` (T-1915; the acts of T-4734) | `AssetsRead` | `DocumentPrintSource.read/4`, `FormAct.data/4`, `FormPrint.build_marked/5 (`tenant:`)`; with `form=da1\|da3\|da4&format=pdf\|docx&lang=ru\|kk` (T-1921, T-1922) `FormDa1.data/3`, `FormDa3.data/3`, `FormDa4.data/3`, `FormPrint.build_marked/5 (`tenant:`)` | 200 `application/pdf` (or `.docx` for the form) of the issued version; 404 as `GET /documents/:id`; `format=docx` without `form` answers the Word file of the act; 422 `pdf_own_template`, `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`, `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
@@ -508,7 +508,20 @@ defmodule Letflow.Modules.Assets.Router do
     with_doc_access(conn, :read, fn conn, access ->
       authorized = read_authorized(conn)
       opts = [stock_authorized: read_authorized_stock(conn)]
-      doc_render(conn, Documents.fetch(access.prefix, conn.params["id"], authorized, opts), 200)
+
+      case Documents.fetch(access.prefix, conn.params["id"], authorized, opts) do
+        {:ok, view} ->
+          # REQ-756 criterion 4: the screen offers Retry posting and Cancel only where the retry
+          # route would accept the document (the posting of an issued document was never started).
+          Response.send_json(
+            conn,
+            200,
+            Map.put(view, :posting_missing, PostRoutes.posting_missing(access.prefix, view))
+          )
+
+        {:error, reason} ->
+          doc_refuse(conn, reason)
+      end
     end)
   end
 
