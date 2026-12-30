@@ -939,6 +939,10 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
 @media (max-width: 640px) {
   .lf-pagehead--row { flex-wrap: nowrap; align-items: center; gap: var(--space-3); }
   .lf-pagehead--row .lf-pagehead__text { flex: 1 1 auto; min-width: 0; }
+  /* The title of a one-row header has the width the main button leaves: it stands in a smaller
+     size and breaks a word only when the word does not fit on a line of its own (a title that
+     breaks inside a word is cut text). */
+  .lf-pagehead--row .lf-pagehead__title { font-size: 20px; line-height: 24px; overflow-wrap: break-word; }
   .lf-pagehead--row .lf-pagehead__actions { width: auto; flex: 0 0 auto; flex-wrap: nowrap; }
   .lf-pagehead--row .lf-pagehead__actions .lf-btn { width: auto; flex: 0 0 auto; }
 

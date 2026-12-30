@@ -9,7 +9,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { useAccess } from '@/auth/access/useAccess'
-import { Button } from '@/components/ui/Button'
+import { FilterBar } from '@/components/ui/FilterBar'
 import { Select } from '@/components/ui/Select'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusPill } from '@/components/ui/StatusPill'
@@ -61,7 +61,14 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
   return (
     <section className="lf-card lf-doc__list" aria-label={t('assets.doc.title')} data-testid="document-list">
       {anyPickerTruncated(orgUnits) && <TruncatedNotice messageId="assets.pickers.truncated" count={MAX_ROWS} />}
-      <div className="lf-doc__tools">
+      {/* T-5428: the filters of the list stand in the shared bar (platform rule 20 and rule 29c):
+          on a phone every control but the search stands behind one button "Filters (2)". */}
+      <FilterBar
+        testId="asset-documents-filters"
+        activeCount={Object.values(filters).filter((value) => value !== '').length}
+        onClear={() => setFilters(EMPTY)}
+        labels={{ clear: t('assets.common.clear') }}
+      >
         <Select
           label={t('assets.doc.col.kind')}
           value={filters.kind}
@@ -83,15 +90,12 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
           options={orgUnits}
           placeholder={t('assets.reg.all')}
         />
+      </FilterBar>
+      <div className="lf-doc__tools">
         <div className="lf-btn-row lf-btn-row--between">
           <span className="caption lf-faint">
             <span className="mono">{rows.length}</span>
           </span>
-          {Object.keys(params).length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => setFilters(EMPTY)}>
-              {t('assets.common.clear')}
-            </Button>
-          )}
         </div>
       </div>
       {query.isError ? (
