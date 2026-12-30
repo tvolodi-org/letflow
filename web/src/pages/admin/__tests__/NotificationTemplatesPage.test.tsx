@@ -38,6 +38,7 @@ vi.mock('@/auth/AuthContext', async (importOriginal) => {
 
 import NotificationTemplatesPage from '@/pages/admin/NotificationTemplatesPage'
 import { renderWithAccess } from '@/auth/access/testing'
+import { notificationTemplatesMessages } from '../notificationTemplatesMessages'
 
 const BASE = '/api/v1/notification-templates'
 const CATALOGUE = {
@@ -165,7 +166,9 @@ describe('BP-TENANT-ADMIN-26 notification templates page', () => {
   it('shows no remove button for a language without an override', async () => {
     renderPage()
     await screen.findByTestId('template-remove')
-    fireEvent.change(screen.getByTestId('template-locale'), { target: { value: 'ru' } })
+    // T-5433: the chooser of the language is the shared choice field; its label is the word of the screen.
+    const localeField = screen.getByLabelText(notificationTemplatesMessages.en.locale) as HTMLSelectElement
+    fireEvent.change(localeField, { target: { value: 'ru' } })
     await waitFor(() => expect(screen.queryByTestId('template-remove')).toBeNull())
     expect((screen.getByTestId('template-subject') as HTMLInputElement).value).toBe('')
   })
