@@ -29,7 +29,7 @@ const PARENT_FIELD: Partial<Record<ReferenceType, string>> = { org_unit: 'parent
 
 /** The parents of each record, built once from the rows the loader has read: a parent that is not among them
  *  (retired, cut by the cap, left out by the filter) ends the line. */
-function parentsOf(type: ReferenceType, rows: EntityRecord[]): (id: string) => string | undefined {
+export function parentsOf(type: ReferenceType, rows: EntityRecord[]): (id: string) => string | undefined {
   const key = PARENT_FIELD[type]
   const byId = new Map(rows.map((r) => [r.record_id, r]))
   const up = (r: EntityRecord) => (key ? byId.get(String(r.field_values?.[key] ?? '')) : undefined)

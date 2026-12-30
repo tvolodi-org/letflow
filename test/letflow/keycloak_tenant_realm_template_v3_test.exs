@@ -78,10 +78,16 @@ defmodule Letflow.KeycloakTenantRealmTemplateV3Test do
              ]
   end
 
-  test "V3-readme names the mobile client rules" do
+  test "V3-readme names every placeholder that v3 adds" do
     readme = File.read!(@readme)
 
-    for s <- ~w(letflow-mobile __PWA_URI__ __PWA_ORIGIN__ ensure_mobile_client),
-        do: assert(readme =~ s)
+    [v3, v2] =
+      for path <- [@template, @v2] do
+        Regex.scan(~r/__[A-Z][A-Z_]*[A-Z]__/, File.read!(path)) |> Enum.map(&hd/1)
+      end
+
+    added = Enum.uniq(v3) -- v2
+    assert added != []
+    for p <- added, do: assert(readme =~ p, "README misses #{p}")
   end
 end

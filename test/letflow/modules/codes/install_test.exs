@@ -150,7 +150,7 @@ defmodule Letflow.Modules.Codes.InstallTest do
       m = Letflow.Modules.Codes.manifest()
       assert Letflow.Modules.Catalog.permissions_of(m) == [:CodesWrite, :CodesRead]
       assert m.role_grants == %{STOREKEEPER: [:CodesRead]}
-      assert length(Letflow.Modules.Catalog.route_policies_of(m)) == 7
+      Letflow.Test.ModuleRouteRule.assert_policies_match_router(Letflow.Modules.Codes)
     end
   end
 end
