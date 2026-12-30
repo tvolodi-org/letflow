@@ -312,6 +312,8 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
 function mkShellScreen(name: string, spec: Spec): HarnessScreen {
   return {
     name,
+    // T-5426: mounts AppShell itself, so HarnessPage draws no second frame around it.
+    frame: 'own',
     routes: [
       ...makeRoutes(null),
       { match: (path) => path === '/api/v1/me/modules', reply: () => ({ status: 200, body: { installed_modules: [] } }) },

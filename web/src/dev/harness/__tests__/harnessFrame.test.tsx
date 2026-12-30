@@ -47,6 +47,14 @@ describe('the frame around a harness screen', () => {
     expect(document.querySelectorAll('main')).toHaveLength(1)
   }, TEST_TIMEOUT)
 
+  it('the official forms shell screen has one side menu', async () => {
+    // fixtures/officialFormTemplates.tsx mounts AppShell for this screen only
+    renderHarness('official-forms-hr-contract-shell')
+    await waitFor(() => expect(sideMenus()).toBeGreaterThan(0), WAIT)
+    expect(sideMenus()).toBe(1)
+    expect(document.querySelectorAll('main')).toHaveLength(1)
+  }, TEST_TIMEOUT)
+
   it('the browser specs can ask for the plain page column', async () => {
     window.localStorage.setItem('lf.harness.bare', '1')
     try {
