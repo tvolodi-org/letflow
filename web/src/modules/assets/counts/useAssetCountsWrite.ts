@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { assetsQueryKeys } from '../assetsQueryKeys'
 
-export type CountsWriteResult<R> = { ok: true; data: R } | { ok: false }
+export type CountsWriteResult<R> = { ok: true; data: R } | { ok: false; error: unknown }
 
 export function useAssetCountsWrite<TArg, R>(call: (arg: TArg) => Promise<R>) {
   const queryClient = useQueryClient()
@@ -16,7 +16,8 @@ export function useAssetCountsWrite<TArg, R>(call: (arg: TArg) => Promise<R>) {
   const [error, setError] = useState<unknown>(null)
 
   async function submit(arg: TArg): Promise<CountsWriteResult<R>> {
-    if (pendingRef.current) return { ok: false }
+    // A second write while the first is in flight is not sent: no error, no answer.
+    if (pendingRef.current) return { ok: false, error: null }
     pendingRef.current = true
     setPending(true)
     setError(null)
@@ -27,7 +28,7 @@ export function useAssetCountsWrite<TArg, R>(call: (arg: TArg) => Promise<R>) {
     } catch (err) {
       setError(err)
       void queryClient.invalidateQueries({ queryKey: assetsQueryKeys.counts(tenantId) })
-      return { ok: false }
+      return { ok: false, error: err }
     } finally {
       pendingRef.current = false
       setPending(false)
