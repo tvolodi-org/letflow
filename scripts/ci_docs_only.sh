@@ -49,7 +49,7 @@ docs_tests() {
 
 # T-1617: three merge groups failed with exit 124 because the whole docs set (~65 files) was run for
 # every docs-only change. Run only the files that read what changed, plus this fixed cheap smoke set.
-DOCS_SMOKE="test/letflow/docs/roles_scoped_approvers_test.exs test/letflow/definitions/form_schema_expressions_test.exs"
+DOCS_SMOKE="test/letflow/docs/name_citations_test.exs test/letflow/definitions/form_schema_expressions_test.exs"
 
 docs_select() {
   local all changed needles path dir hits

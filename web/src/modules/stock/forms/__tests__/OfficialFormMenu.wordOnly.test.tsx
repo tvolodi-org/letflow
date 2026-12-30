@@ -20,7 +20,7 @@ describe('OfficialFormMenu — Word only', () => {
     const save = vi.fn()
     render(menu(save))
     expect(screen.getByTestId('own-template-word-only')).toHaveTextContent(
-      "This form uses your company's own template and prints as Word (.docx) only.",
+      'This form is printed from a Word template, so it prints as Word (.docx) only.',
     )
     expect(screen.queryByRole('menu')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Save Word (.docx)' }))

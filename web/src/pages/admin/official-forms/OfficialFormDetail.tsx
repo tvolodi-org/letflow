@@ -26,6 +26,7 @@ import {
   rowsOf,
   standardState,
   usesCompanyTemplate,
+  isShippedTemplateForm,
 } from './officialFormsModel'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 
@@ -264,6 +265,8 @@ export function OfficialFormDetail(props: Props) {
     },
   ]
 
+  const shipped = isShippedTemplateForm(form)
+
   return (
     <>
       <DetailHeader
@@ -285,11 +288,13 @@ export function OfficialFormDetail(props: Props) {
             {ownTemplate && (
               <>
                 <Button variant="secondary" size="sm" disabled={busy} onClick={onStarter} data-testid="official-forms-starter">
-                  {t('officialForms.action.downloadStarter')}
+                  {t(shipped ? 'officialForms.action.downloadTemplate' : 'officialForms.action.downloadStarter')}
                 </Button>
-                <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setCopyError(null); setCopyOpen(true) }} data-testid="official-forms-copy-default">
-                  {t('officialForms.action.copyDefault')}
-                </Button>
+                {!shipped && (
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setCopyError(null); setCopyOpen(true) }} data-testid="official-forms-copy-default">
+                    {t('officialForms.action.copyDefault')}
+                  </Button>
+                )}
                 {/* The one click that takes the new standard (REQ-944 part 5): the button shows only
                     when the standard of the CURRENT COPY moved (or is not known). */}
                 {standardMoved && (
@@ -352,7 +357,9 @@ export function OfficialFormDetail(props: Props) {
                 <li key={l}>
                   {a && ownTemplate
                     ? t('officialForms.current.own', { lang: langName(l), n: a.version_no, date: date(a.activated_at) })
-                    : t('officialForms.current.standard', { lang: langName(l) })}
+                    : t(shipped ? 'officialForms.current.standardTemplate' : 'officialForms.current.standard', {
+                        lang: langName(l),
+                      })}
                 </li>
               )
             })}
@@ -362,7 +369,8 @@ export function OfficialFormDetail(props: Props) {
         {ownTemplate && (
           <FormSection title={t('officialForms.howto.title')}>
             <ol className="lf-of-howto" data-testid="official-forms-howto">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
+              {/* A shipped Word form has no copy step: the download is the template (T-5358). */}
+              {(shipped ? ['download', '3', '4', '5', '6'] : ['1', '2', '3', '4', '5', '6']).map((n) => (
                 <li key={n}>{t(`officialForms.howto.${n}`)}</li>
               ))}
             </ol>

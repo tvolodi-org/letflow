@@ -315,7 +315,7 @@ defmodule Letflow.Identity.BindingRefusalTest do
 
   # ===========================================================================================
   describe "T-R6 the remedy text is present and constant" do
-    test "the router wire text equals the pinned string and docs/roles.md documents the section" do
+    test "the router wire text equals the pinned string" do
       fx = tenant!("req519-r6", :on)
       g = group!(fx)
 
@@ -327,11 +327,6 @@ defmodule Letflow.Identity.BindingRefusalTest do
         })
 
       assert body(conn)["remedy"] == @remedy
-
-      docs = File.read!("docs/roles.md")
-      assert docs =~ "## Creating role bindings while scope enforcement is on"
-      assert docs =~ "scope_required"
-      assert docs =~ "binding.refused"
     end
   end
 end

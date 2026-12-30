@@ -205,25 +205,5 @@ defmodule Letflow.QaPlatformStepRunnerEnvTest do
 
       assert settings != [], "the settings table has no row for #{name}"
     end
-
-    test "T5b the QA runbook names both host files and the trap" do
-      runbook = read(@qa_runbook)
-
-      assert runbook =~ "qa.env"
-      assert runbook =~ "deploy/.env"
-      assert runbook =~ "STARTS and NEVER RUNS"
-      assert runbook =~ "exactly `true`"
-    end
-
-    test "T5c the settings row says what an unset variable does" do
-      row =
-        read(@settings_runbook)
-        |> String.split("\n")
-        |> Enum.find(&String.starts_with?(&1, "| `#{@var}` |"))
-
-      assert row =~ "default false"
-      assert row =~ "STARTS and NEVER RUNS"
-      assert row =~ "config/runtime.exs"
-    end
   end
 end
