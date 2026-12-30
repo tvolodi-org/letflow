@@ -43,7 +43,7 @@ describe('O1 list', () => {
     fakeCounts(clientMock)
     renderCounts(LIST)
     const row = (await screen.findByText('CNT-0001')).closest('tr')!
-    for (const text of ['Nov 10, 2026 09:00', 'Draft']) {
+    for (const text of ['2026-11-10 09:00', 'Draft']) {
       await waitFor(() => expect(within(row).getByText(text)).toBeInTheDocument())
     }
     // the department and the kind share the muted second line of the Number cell (R7, wide list); the chair is in the detail

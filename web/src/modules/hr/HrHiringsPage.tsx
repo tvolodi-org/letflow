@@ -28,6 +28,7 @@ import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { hrApi, type HrHiring } from './hr.api'
 import HrHiringPage from './HrHiringPage'
 import { HrIntlProvider } from './hrMessages'
+import { formatDate } from '@/i18n/format'
 
 /** The states of a hiring (the server's own words) and the tone of their pill. */
 const TONES: Record<string, StatusTone> = {
@@ -194,7 +195,7 @@ function HrHiringsInner({ hiringId }: { hiringId?: string }) {
                         direction === 'none'
                           ? undefined
                           : `${t('hr.hirings.column.started')}: ${t(direction === 'asc' ? 'hr.hirings.sort.asc' : 'hr.hirings.sort.desc')}`,
-                      render: (row) => row.started_at.slice(0, 10),
+                      render: (row) => formatDate(row.started_at, undefined, intl.locale) || '—',
                     },
                     {
                       key: 'state',
