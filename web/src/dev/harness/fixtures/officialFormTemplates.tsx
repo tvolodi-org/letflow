@@ -210,6 +210,8 @@ interface Spec {
   post?: { status: number; body: unknown }
   props?: OfficialFormTemplatesPageProps
   denied?: boolean
+  /** T-5472: the list says that Word forms also print as PDF. */
+  wordPdf?: boolean
 }
 
 function routesOf(spec: Spec): FixtureRoute[] {
@@ -233,7 +235,7 @@ function routesOf(spec: Spec): FixtureRoute[] {
       reply: () =>
         spec.get && spec.get !== 'pending'
           ? { status: spec.get.status, body: spec.get.body ?? { status: spec.get.status, message: 'error' } }
-          : { status: 200, body: { templates: [...added, ...(spec.rows ?? ROWS)] } },
+          : { status: 200, body: { templates: [...added, ...(spec.rows ?? ROWS)], ...(spec.wordPdf ? { word_pdf: true } : {}) } },
     },
     {
       match: (path, method) => path.startsWith(`${base}/fields/`) && method === 'GET',
@@ -386,6 +388,8 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // list too, so the detail header is the place where a shot shows its code and its name.
   mkScreen('official-forms-hr-contract', { props: { initialSelectedKey: 'hr_contract' } }),
   mkShellScreen('official-forms-hr-contract-shell', { props: { initialSelectedKey: 'hr_contract' } }),
+  // T-5472: the converter on: no "Word only" sentence.
+  mkShellScreen('official-forms-word-pdf-shell', { wordPdf: true, props: { initialSelectedKey: 'hr_contract' } }),
   // T-4438: the personal sheet of the list, selected (the same reason).
   mkScreen('official-forms-hr-pers-sheet', { props: { initialSelectedKey: 'hr_pers_sheet' } }),
   // T-4591: the three time orders of the list (work on a day off, overtime and a business trip).

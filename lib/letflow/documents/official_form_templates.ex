@@ -340,8 +340,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
           :standard
           | {:ok, binary()}
           | {:fallback, [atom()]}
-          | {:error,
-             :form_template_unavailable | :lang_not_supported | FormPrint.pdf_failure()}
+          | {:error, :form_template_unavailable | :lang_not_supported | FormPrint.pdf_failure()}
   def print_docx(prefix, form, data, lang, opts \\ []) do
     case active_for_print(prefix, form, lang) do
       :none ->
@@ -403,8 +402,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   """
   @spec print_shipped(String.t() | nil, String.t(), map(), String.t(), keyword()) ::
           {:ok, binary()}
-          | {:error,
-             :form_template_unavailable | :lang_not_supported | FormPrint.pdf_failure()}
+          | {:error, :form_template_unavailable | :lang_not_supported | FormPrint.pdf_failure()}
   def print_shipped(prefix, form, data, lang, opts \\ []) do
     {data, opts, constants} =
       if prefix,

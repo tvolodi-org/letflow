@@ -519,6 +519,7 @@ defmodule Letflow.Modules.Hr.PrintFallbackTest do
       assert pdf.status == 200, "#{path}: #{pdf.resp_body}"
     end
   end
+
   # -- T-5472: the PDF of a form printed from a Word template, through the converter ---------
 
   defp contract_pdf(a, user, query \\ %{}),
