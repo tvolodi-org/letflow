@@ -34,7 +34,7 @@
       "actor": "admin",
       "says": "The administrator writes the own subject and the own text of the company and saves them: the screen shows the note that it saved.",
       "ui": [
-        { "select": { "Language": "en" } },
+        { "select": { "Language": "English" } },
         { "fill": { "Subject": "UAT ${run_id} subject" } },
         { "fill": { "Text": "UAT ${run_id}: the text of the run" } },
         { "click": "Save" },
