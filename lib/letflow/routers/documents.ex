@@ -365,7 +365,11 @@ defmodule Letflow.Routers.Documents do
         do: Map.put(body, "word_pdf", true),
         else: body
 
-    Map.put(body, "print_languages", PrintLanguages.capabilities(prefix, PrintLanguages.forms(), ["ru", "kk"]))
+    Map.put(
+      body,
+      "print_languages",
+      PrintLanguages.capabilities(prefix, PrintLanguages.forms(), ["ru", "kk"])
+    )
   end
 
   defp handle_template_get(conn, id) do
