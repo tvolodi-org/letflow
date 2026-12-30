@@ -11,6 +11,7 @@
 # credential|role|redact|leak|realm|grant|participation* that is
 # neither here nor in test/exact_set_left_out.txt. A test with another name is not found by the check:
 # add it by hand.
+# The check also refuses to leave a file out for its time ("cut-off") when it needs no database.
 # Taking a line out of this file is the owner's decision.
 
 # --- money ---
@@ -392,3 +393,22 @@ test/scripts/seed_least_role_token_check_test.exs  # access: tokens, roles and r
 test/scripts/uat_preflight_no_app_role_test.exs  # access: tokens, roles and realms
 test/support/bpm_default_realm_displacement_gate_test.exs  # access: tokens, roles and realms
 test/support/bpm_default_realm_displacement_test.exs  # access: tokens, roles and realms
+
+# --- added: every file of these kinds that needs no database, whatever its time ---
+test/letflow/definitions/platform_call_write_paths_scan_test.exs  # access: source scan of every writer of a definition row that can hold a platform call
+test/letflow/definitions/required_permission_validation_test.exs  # access: a definition's required permission is validated
+test/letflow/entities/records_scope_all_scan_test.exs  # access: source scan of the callers that read records with scope all
+test/letflow/identity/binding_writers_membership_rows_test.exs  # access: source scan of the writers of memberships and role bindings
+test/letflow/identity/tenant_outbound_cap_env_test.exs  # tenant separation: the per-tenant outbound cap setting
+test/letflow/login_directory/no_secret_in_repo_test.exs  # access: no secret is committed
+test/letflow/modules/access_files_baseline_test.exs  # access: the module access files match their baseline
+test/letflow/platform_functions/impl/tenant_derive_hostname_test.exs  # tenant separation: the tenant's derived host name
+test/letflow/platform_functions/impl/tenant_provision_realm_and_invite_test.exs  # tenant separation: realm and invite of a new tenant
+test/letflow/production_tenant_onboarding_runbook_test.exs  # tenant separation: the production tenant onboarding runbook
+test/letflow/qa_platform_step_runner_env_test.exs  # access: the platform step runner's QA environment gate
+test/letflow/scope_enforcement_flip_authority_test.exs  # access: only the named authority switches scope enforcement on
+test/mix/tasks/letflow.check_role_scope_grants_writers_test.exs  # access: source check of the writers of role scope grants
+test/scripts/bp_platform_01_onboarding_status_test.exs  # tenant separation: the tenant onboarding scenario script
+test/scripts/bp_platform_01_step_log_test.exs  # tenant separation: the step log of the tenant onboarding script
+test/scripts/qoimeks_qa2_fixture_ledger3_test.exs  # ledger: the QA tenant's ledger fixture script
+test/support/tenant_slug_test.exs  # tenant separation: test tenant slugs do not collide

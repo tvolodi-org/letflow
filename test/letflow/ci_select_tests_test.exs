@@ -1061,6 +1061,33 @@ defmodule Letflow.CiSelectTestsTest do
     end
 
     @tag :tmp_dir
+    test "the cut-off is refused for a left-out file that needs no database", %{tmp_dir: dir} do
+      pure = "test/letflow/identity/pure_test.exs"
+      db = "test/letflow/identity/db_test.exs"
+
+      seed =
+        seed_tree(dir, "cut_off", [
+          {pure, "defmodule PureTest do\n  use ExUnit.Case\nend\n"},
+          {db, "defmodule DbTest do\n  use Letflow.DataCase\nend\n"},
+          {@exact_set, ""},
+          {"test/exact_set_left_out.txt",
+           "#{pure}  # over the 3 s cut-off\n#{db}  # over the 3 s cut-off\n"}
+        ])
+
+      code = """
+      import sys
+      sys.path.insert(0, 'scripts')
+      import ci_select_tests as s
+      tests = [p for p in s.tracked('.') if p.endswith('_test.exs')]
+      print('\\n'.join(s.exact_set_problems(tests, '.')))
+      """
+
+      {out, 0} = System.cmd("python3", ["-I", "-B", "-c", code], cd: seed)
+      assert out =~ "#{pure} needs no database"
+      refute out =~ "#{db} needs no database"
+    end
+
+    @tag :tmp_dir
     test "a missing list fails the selection", %{tmp_dir: dir} do
       seed = seed_tree(dir, "no_list", [{"test/letflow/ledger/new_test.exs", ""}])
 

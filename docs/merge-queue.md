@@ -175,7 +175,8 @@ ledger, access and tenant separation. Every bounded run that changes a backend-r
 (`BACKEND_PATHS_RE`) outside `web/` and `docs/` runs all of them on top of the selection (`scripts/ci_select_tests.py --exact-set`), and
 the plan's reason names the file. The check knows these kinds only by the directories and name words
 of `EXACT_SET_KIND_RE`: a file it finds that is not in the set is listed, with a reason, in
-`test/exact_set_left_out.txt` (the whole of them does not fit the 10-minute limit), and a new one that is
+`test/exact_set_left_out.txt` (the whole of them does not fit the 10-minute limit; only a file that needs a
+database or a live service is left out for its time), and a new one that is
 in neither file fails `test/letflow/ci_select_tests_test.exs`. A test of these kinds with another
 directory and name is added by hand. A listed file that no longer exists fails the selection:
 delete or rename its line in the same change. A plan that holds the set is placed on the partitions

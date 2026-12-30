@@ -785,3 +785,17 @@ test/support/req290_capability_check_test.exs 1
 test/support/status_history_test.exs 19
 test/support/tenant_schema_reaper_test.exs 188
 test/support/tenant_template_retry_test.exs 2653
+# Added 30 Dec 2026, measured on the team host (not on a hosted runner):
+test/letflow/definitions/platform_call_write_paths_scan_test.exs 832
+test/letflow/definitions/required_permission_validation_test.exs 0
+test/letflow/identity/tenant_outbound_cap_env_test.exs 0
+test/letflow/login_directory/no_secret_in_repo_test.exs 5860
+test/letflow/modules/access_files_baseline_test.exs 0
+test/letflow/platform_functions/impl/tenant_derive_hostname_test.exs 1
+test/letflow/platform_functions/impl/tenant_provision_realm_and_invite_test.exs 3286
+test/letflow/production_tenant_onboarding_runbook_test.exs 16
+test/letflow/qa_platform_step_runner_env_test.exs 308
+test/scripts/bp_platform_01_onboarding_status_test.exs 2
+test/scripts/bp_platform_01_step_log_test.exs 12
+test/scripts/qoimeks_qa2_fixture_ledger3_test.exs 415
+test/support/tenant_slug_test.exs 7054

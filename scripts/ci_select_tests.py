@@ -1315,12 +1315,22 @@ EXACT_SET_LEFT_OUT_FILE = "test/exact_set_left_out.txt"
 # What "of these kinds" means for the check: a file of one of these directories, or a file whose
 # name carries one of these words. A file outside both can still be listed by hand.
 EXACT_SET_KIND_RE = re.compile(
-    r"^test/letflow/(ledger|identity|plugs|security_probe|api/scope|scope_enforcement|scope_node_paths|"
+    r"^test/letflow/(ledger|identity|plugs|security_probe|api/scope|" + SCOPE_FAMILY + r"|scope_node_paths|"
     r"secrets|tenant_purge|tenant_provisioning|tenant_provisioner|currencies)/.*_test\.exs$|"
     r"(ledger|posting|(?<!con)currenc|money|decimal|authoriz|authz|permission|access|scope|isolation|"
     r"tenant|tenancy|platform(?=_)|(?<![a-z])auth(?=_)|secret|module_guard|read_gate|field_grant|restrictions|"
     r"token|credential|role|redact|leak|realm|grant|participation)"
     r"[^/]*_test\.exs$"
+)
+
+
+# A test file that needs a database: it uses the DataCase template, checks out or switches the
+# SQL sandbox itself, or opens its own Postgres connection. Anything else runs without one.
+DATABASE_TEST_RE = re.compile(
+    r"^\s*use\s+[\w.]*DataCase\b|"
+    r"^\s*(?::ok\s*=\s*)?(?:Ecto\.Adapters\.SQL\.)?Sandbox\.(?:checkout|mode)\(|"
+    r"\bPostgrex\.start_link\(",
+    re.M,
 )
 
 
@@ -1373,6 +1383,13 @@ def exact_set_problems(all_tests, root):
             if name in seen:
                 problems.append("%s is listed twice (%s)" % (name, path))
             seen.add(name)
+    problems.extend(
+        "%s needs no database, so the cut-off is no reason to leave it out: move it to %s"
+        % (name, EXACT_SET_FILE)
+        for name, reason in left_out
+        if name in tests and "cut-off" in reason
+        and not DATABASE_TEST_RE.search(read(os.path.join(root, name)) or "")
+    )
     problems.extend(
         "%s protects money, the ledger, access or tenant separation by its name: add it to %s "
         "(or, with the reason, to %s)" % (t, EXACT_SET_FILE, EXACT_SET_LEFT_OUT_FILE)
