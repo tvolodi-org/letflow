@@ -127,6 +127,22 @@ defmodule Letflow.Approval.Stage do
   def address(attrs, _prefix), do: attrs
 
   @doc """
+  The role or person the route addresses `task` to now (the current stage), whoever has claimed it;
+  `:none` for a node that is no route stage here.
+  """
+  @spec current_assignment(Graph.t(), Task.t(), String.t()) ::
+          %{assignee_type: String.t(), assignee_ref: String.t()} | :none
+  def current_assignment(%Graph{} = graph, %Task{} = task, prefix) do
+    with true <- stage_node?(graph, task.node_id),
+         {:route, _module, stages} <-
+           route_for(attr(graph, task.node_id), task.instance_id, prefix) do
+      assignment(Enum.at(stages, current_stage(stages, rows(task, prefix))))
+    else
+      _no_route -> :none
+    end
+  end
+
+  @doc """
   The decision phase. Returns `:passthrough` (not a stage here: complete as drawn), `:complete` (the
   last stage is complete with this decision: run the completion), `{:ok, result}` (open or rejected, the
   decision is stored) or `{:error, reason}`.
