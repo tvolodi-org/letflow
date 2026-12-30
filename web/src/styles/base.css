@@ -937,13 +937,17 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
    visible and puts every other control behind one button "Filters (2)"; the sheet is the shared dialog
    in full width. components.css is the released copy of the design system, so the rules live here. */
 @media (max-width: 640px) {
-  .lf-pagehead--row { flex-wrap: nowrap; align-items: center; gap: var(--space-3); }
-  .lf-pagehead--row .lf-pagehead__text { flex: 1 1 auto; min-width: 0; }
-  /* The title of a one-row header has the width the main button leaves: it stands in a smaller
-     size and breaks a word only when the word does not fit on a line of its own (a title that
-     breaks inside a word is cut text). */
+  /* The title of a phone header never breaks inside a word (the chief designer, 31 Dec: «Докум-енты
+     по актива-м»). The title keeps the width its longest word needs (`min-width: min-content`,
+     `overflow-wrap: break-word` and not `anywhere`), and the row may wrap: when the word and the
+     actions do not fit on one line, the title takes the whole row and the actions stand in the row
+     below. The row may wrap also keeps the header's own min-content width the width of its widest
+     part, so the page is not wider than the phone (the right margin was gone). */
+  .lf-pagehead--row { flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .lf-pagehead--row .lf-pagehead__text { flex: 1 1 0; min-width: min-content; }
   .lf-pagehead--row .lf-pagehead__title { font-size: 20px; line-height: 24px; overflow-wrap: break-word; }
-  .lf-pagehead--row .lf-pagehead__actions { width: auto; flex: 0 0 auto; flex-wrap: nowrap; }
+  /* The actions stand at the end of the row: beside the title and under it alike. */
+  .lf-pagehead--row .lf-pagehead__actions { width: auto; flex: 0 0 auto; flex-wrap: nowrap; margin-left: auto; }
   .lf-pagehead--row .lf-pagehead__actions .lf-btn { width: auto; flex: 0 0 auto; }
 
   .lf-toolbar--phone { flex-wrap: nowrap; align-items: flex-end; gap: var(--space-2); }
@@ -956,3 +960,30 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
   .lf-scrim:has(> .lf-dialog[data-testid="filter-bar-sheet"]) { padding: 0; }
   .lf-dialog[data-testid="filter-bar-sheet"] { width: 100%; border-radius: 0; }
 }
+
+/* T-5428 (the chief designer, 31 Dec): the filter bar of a LIST PANEL is not a card of its own — the
+   panel's frame is the only frame — and every control of the bar has the full width of the panel
+   (the search field ran out of the panel before). */
+@media (min-width: 641px) {
+  .lf-doc__list .lf-toolbar { background: none; border: 0; border-radius: 0; }
+  .lf-doc__list .lf-toolbar__search { flex: 0 0 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar__search .lf-field { width: 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar > .lf-field { width: 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar > .lf-refpicker { width: 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar__end { margin-left: 0; }
+}
+
+/* T-5428 (the chief designer, 31 Dec): the search of the conclusions screen fills the place the bar
+   gives it, so no empty hole stands between the search field and the first filter. */
+.lf-concl__filters .lf-toolbar__search .lf-field { width: 100%; }
+
+/* T-5428 (the chief designer, 31 Dec): on the card of a table on a phone every label stands in the
+   label column and every value in the value column, both at the start. A right-aligned cell (the
+   number of items) put its label in the middle of the card. */
+.lf-table--stack td.is-end, .lf-table--stack td.is-num { text-align: left; }
+.lf-table--stack td::before { text-align: left; }
+
+/* T-5428 (the chief designer, 31 Dec): the blocks of the conclusions screen stand with a normal space
+   between them: the header, the filters, the count and the list touched. */
+.lf-concl__filters { margin-block: var(--space-3); }
+.lf-concl__count { margin-bottom: var(--space-3); }

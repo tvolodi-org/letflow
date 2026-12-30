@@ -41,6 +41,8 @@ export interface FilterBarProps {
   labels?: { clear?: string; remove?: string; filters?: string; show?: string }
   /** The test id of the bar (the default is `filter-bar`); a screen may name its own bar. */
   testId?: string
+  /** A class of the bar itself (a screen that stands the bar in a place of its own names it). */
+  className?: string
 }
 
 const DEFAULT_LABELS = { clear: 'Clear filters', remove: 'Remove filter' }
@@ -80,7 +82,7 @@ export function FilterBar(props: FilterBarProps): React.ReactElement {
 
   return (
     <>
-      <div className={`lf-toolbar${phone ? ' lf-toolbar--phone' : ''}`} data-testid={props.testId ?? 'filter-bar'}>
+      <div className={`lf-toolbar${phone ? ' lf-toolbar--phone' : ''}${props.className ? ` ${props.className}` : ''}`} data-testid={props.testId ?? 'filter-bar'}>
         {search !== undefined && search !== null && (
           <div className="lf-toolbar__search" data-testid="filter-bar-search">
             {search}

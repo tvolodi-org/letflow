@@ -270,6 +270,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
           the rest of the filters stands behind one button "Filters (2)". */}
       <FilterBar
         testId="conclusions-filters"
+        className="lf-concl__filters"
         search={
           <Field label={t('search')} hint={t('searchHint')} width="m">
             <input type="search" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
@@ -309,7 +310,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
           options={['asc', 'desc'].map((value) => ({ value, label: t(`dir.${value}`) }))}
         />
       </FilterBar>
-      {list.data && <p className="caption" data-testid="conclusions-count">{t('count', { count: total })}</p>}
+      {list.data && <p className="caption lf-concl__count" data-testid="conclusions-count">{t('count', { count: total })}</p>}
       {list.isError && <RegisterError error={list.error} onRetry={() => void list.refetch()} />}
       <div hidden={list.isError}>
         <ListDetail

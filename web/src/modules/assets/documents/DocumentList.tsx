@@ -91,10 +91,11 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
           placeholder={t('assets.reg.all')}
         />
       </FilterBar>
+      {/* The count of the rows carries its word ("Found: 4"), not a bare number (T-5428). */}
       <div className="lf-doc__tools">
         <div className="lf-btn-row lf-btn-row--between">
-          <span className="caption lf-faint">
-            <span className="mono">{rows.length}</span>
+          <span className="caption lf-faint" data-testid="document-list-count">
+            {intl.formatMessage({ id: 'assets.doc.list.found' }, { count: rows.length })}
           </span>
         </div>
       </div>
