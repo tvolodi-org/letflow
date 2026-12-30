@@ -10,6 +10,7 @@ import { DetailHeader } from '@/components/ui/DetailHeader'
 import { StatusPill } from '@/components/ui/StatusPill'
 import type { MaintenanceOrder } from './maintenance.api'
 import { formatWhen, orderStatusMessageId, orderStatusTone, orderTypeMessageId, orderTypeTone, urgencyTone } from './maintenanceModel'
+import { formatDate } from '@/i18n/format'
 
 export interface MaintenanceOrderDetailProps {
   order: MaintenanceOrder
@@ -98,7 +99,7 @@ export function MaintenanceOrderDetail(props: MaintenanceOrderDetailProps) {
           <div className="lf-form__row">
             <dt className="lf-label">{t('maintenance.orders.planned')}</dt>
             <dd className="lf-control--mono" data-testid="order-planned">
-              {o.planned_date != null && o.planned_date !== '' ? o.planned_date : dash}
+              {formatDate(o.planned_date, undefined, intl.locale) || dash}
             </dd>
           </div>
           <div className="lf-form__row">

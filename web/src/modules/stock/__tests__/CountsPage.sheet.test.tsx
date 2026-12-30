@@ -116,7 +116,7 @@ describe('S6 entry log', () => {
     // A-4: the server label, never the user id
     expect(await within(log).findByText('E-9 - Dana S.')).toBeInTheDocument()
     expect(within(log).queryByText('user-1')).not.toBeInTheDocument()
-    expect(within(log).getByText('Nov 10, 2026 09:30')).toBeInTheDocument()
+    expect(within(log).getByText('2026-11-10 09:30')).toBeInTheDocument()
     await userEvent.click(within(log).getByTestId('load-more'))
     expect(await within(log).findByText('Another user')).toBeInTheDocument()
     expect(log).not.toHaveTextContent(OTHER)

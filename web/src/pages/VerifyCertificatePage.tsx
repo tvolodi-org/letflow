@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { client } from '@/api/client'
 import { useGlossary } from '@/i18n/glossary'
 import { usePublicPageText } from './publicPagesMessages'
+import { formatDate } from '@/i18n/format'
 
 /** VerifyCertificatePage — public, unauthenticated certificate check at /verify/:handle.
  *  Reads GET /api/public/certificate/:handle (REQ-357, decision 0028) via client.getPublic:
@@ -94,7 +95,7 @@ export default function VerifyCertificatePage() {
         <dt>{g['common.score']}</dt>
         <dd data-testid="verify-score">{cert.score_pct}%</dd>
         <dt>{t('verify.issuedOn')}</dt>
-        <dd data-testid="verify-issued-on">{cert.issued_on}</dd>
+        <dd data-testid="verify-issued-on">{formatDate(cert.issued_on) || '—'}</dd>
       </dl>
     </div>
   )

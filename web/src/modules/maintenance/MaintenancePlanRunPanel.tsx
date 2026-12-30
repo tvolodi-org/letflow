@@ -24,6 +24,7 @@ import { maintenanceApi, type PlanRunSummary } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_PLAN_MANAGE } from './maintenancePermissions'
 import { REASONS, errorMessageId } from './maintenanceModel'
+import { formatDate } from '@/i18n/format'
 
 /** The message id of the reason of one entry that could not be made. The server sends a word of its own
  *  vocabulary; a reason the catalogue knows has its own words, an unknown one gets the generic text (the raw
@@ -141,7 +142,7 @@ export default function MaintenancePlanRunPanel() {
                     {t('maintenance.plans.failedRow', {
                       card: f.asset_card_id,
                       work: f.work_key,
-                      date: f.date,
+                      date: formatDate(f.date),
                       reason: t(failureReasonId(f.reason)),
                     })}
                   </li>
