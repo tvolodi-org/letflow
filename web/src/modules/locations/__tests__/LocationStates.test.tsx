@@ -6,6 +6,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { clearAllToasts } from '@/hooks/useToast'
 import { fakeServer, problem, rec, renderLocations, withoutAtom } from './locationsTestKit'
+import { choose } from './locationsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -212,7 +213,7 @@ describe('S10 links page states', () => {
     fireEvent.click(await screen.findByText('Unit one'))
     expect(screen.queryByText('Choose a department to see its locations.')).not.toBeInTheDocument()
     expect(await screen.findByText('No links yet.')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Location to link'), { target: { value: 'l-1' } })
+    await choose('add', 'l-1')
     fireEvent.click(screen.getByTestId('link-add'))
     expect(await screen.findByText('Link added')).toBeInTheDocument()
   })

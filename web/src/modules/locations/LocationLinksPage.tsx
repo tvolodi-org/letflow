@@ -14,14 +14,13 @@ import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
 import { ListDetail } from '@/components/ui/listDetail'
-import { Select } from '@/components/ui/Select'
 import { Tabs } from '@/components/ui/Tabs'
 import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { ACTIVE_TRUE, DELETED_FALSE, locationsApi, type LinkBody } from './locations.api'
 import { LocationsIntlProvider } from './LocationsIntlProvider'
-import { LocationsErrorAlert, LocationsShell, labelOf, useLocationRows } from './LocationsShell'
-import { LINK, LOCATION_NODE, ORG_UNIT, isActive, textOf, treeOptions } from './locationsModel'
+import { LocationsErrorAlert, LocationsPickerField, LocationsShell, labelOf, useLocationRows } from './LocationsShell'
+import { LINK, LOCATION_NODE, ORG_UNIT, isActive, placeOptions, textOf, unitOptions } from './locationsModel'
 import { LOCATIONS_WRITE, ORG_STRUCTURE_WRITE } from './locationsPermissions'
 import { useLocationsWrite } from './useLocationsWrite'
 
@@ -86,10 +85,12 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
   const otherRows: EntityRecord[] = mode === 'unit' ? locationRows : unitRows
   const endRows: EntityRecord[] = mode === 'unit' ? unitRows : locationRows
   const linkedIds = new Set(linkRows.map((l) => textOf(l, otherKey)))
+  // The other end of the link: the places of the tree in the mode by department, the departments of
+  // their tree in the mode by location. The ends that are linked already are left out.
   const pickable =
     mode === 'unit'
-      ? treeOptions(locationRows, 'parent_id').filter((o) => !linkedIds.has(o.value))
-      : treeOptions(unitRows, 'parent').filter((o) => !linkedIds.has(o.value))
+      ? placeOptions(locationRows).filter((o) => !linkedIds.has(o.value))
+      : unitOptions(unitRows).filter((o) => !linkedIds.has(o.value))
 
   function bodyFor(otherId: string): LinkBody {
     return mode === 'unit' ? { org_unit_id: chosen, location_id: otherId } : { org_unit_id: otherId, location_id: chosen }
@@ -149,13 +150,14 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
           </FormSection>
           <FormSection>
             <FormRow>
-              <Select
+              <LocationsPickerField
                 name="add"
                 label={t(mode === 'unit' ? 'locations.links.addLocation' : 'locations.links.addUnit')}
                 width="l"
                 value={addId}
                 options={pickable}
-                placeholder={t('locations.common.choose')}
+                display={mode === 'unit' ? 'name' : 'codeName'}
+                emptyState={{ text: t('locations.links.nothingToPick') }}
                 onChange={setAddId}
               />
             </FormRow>
