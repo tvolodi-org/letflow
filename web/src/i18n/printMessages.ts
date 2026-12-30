@@ -13,6 +13,22 @@ const UI = {
     'Бұл нысан Word үлгісі бойынша тек Word (.docx) түрінде басылады.',
   ],
   'print.template.saveWord': ['Save Word (.docx)', 'Сохранить Word (.docx)', 'Word (.docx) сақтау'],
+  // T-5472: the converter gave no PDF (design "PDF of a form printed from a Word template").
+  'print.pdf.busy': [
+    'Other documents of your company are being prepared. Try again in a minute or save the Word file.',
+    'Сейчас готовятся другие документы вашей компании. Повторите через минуту или сохраните файл Word.',
+    'Қазір компанияңыздың басқа құжаттары дайындалып жатыр. Бір минуттан кейін қайталаңыз немесе Word файлын сақтаңыз.',
+  ],
+  'print.pdf.unavailable': [
+    'The PDF could not be made now. Try again or save the Word file.',
+    'Сейчас не удалось сделать PDF. Повторите попытку или сохраните файл Word.',
+    'Қазір PDF жасау мүмкін болмады. Қайталап көріңіз немесе Word файлын сақтаңыз.',
+  ],
+  'print.pdf.notPossible': [
+    'This document cannot be saved as PDF. Save the Word file.',
+    'Этот документ нельзя сохранить в PDF. Сохраните файл Word.',
+    'Бұл құжатты PDF түрінде сақтау мүмкін емес. Word файлын сақтаңыз.',
+  ],
   'print.template.fallback.standard': [
     'Your own template is out of date; the standard layout was printed.',
     'Ваш шаблон устарел; напечатан стандартный макет.',

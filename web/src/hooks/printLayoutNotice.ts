@@ -31,3 +31,22 @@ export function isPdfOwnTemplate(err: unknown): boolean {
   const details = (err as { details?: { detail?: unknown; reason?: unknown } } | null | undefined)?.details
   return details?.detail === PDF_OWN_TEMPLATE || details?.reason === PDF_OWN_TEMPLATE
 }
+
+/** The codes of a PDF the converter did not make (T-5472), each with its sentence and whether asking
+ *  again can help. A route answers the code as the problem detail or as its `reason`. */
+const PDF_FAILURES = {
+  pdf_busy: { messageId: 'print.pdf.busy', retry: true },
+  pdf_unavailable: { messageId: 'print.pdf.unavailable', retry: true },
+  pdf_not_possible: { messageId: 'print.pdf.notPossible', retry: false },
+} as const
+
+export type PdfFailure = (typeof PDF_FAILURES)[keyof typeof PDF_FAILURES]
+
+/** The failure a refused PDF names, or null for any other refusal. */
+export function pdfFailure(err: unknown): PdfFailure | null {
+  const details = (err as { details?: { detail?: unknown; reason?: unknown } } | null | undefined)?.details
+  for (const code of [details?.detail, details?.reason]) {
+    if (typeof code === 'string' && Object.hasOwn(PDF_FAILURES, code)) return PDF_FAILURES[code as keyof typeof PDF_FAILURES]
+  }
+  return null
+}

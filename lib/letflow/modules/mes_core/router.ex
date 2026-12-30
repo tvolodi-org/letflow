@@ -410,6 +410,9 @@ defmodule Letflow.Modules.MesCore.Router do
         {:error, :pdf_own_template} ->
           RouterKit.unprocessable(conn, "pdf_own_template", %{})
 
+        {:error, reason} when reason in [:pdf_busy, :pdf_unavailable, :pdf_not_possible] ->
+          RouterKit.unprocessable(conn, Atom.to_string(reason), %{})
+
         {:error, _} ->
           Response.internal_error(conn)
       end

@@ -329,15 +329,19 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
         </div>
       ) : (
         <div className="lf-tabpanel" role="tabpanel" id="official-forms-panel-forms" aria-labelledby="official-forms-tab-forms">
-        <Banner tone="info">
-          <span data-testid="official-forms-notice">
-            {selected && !usesCompanyTemplate(selected.id)
-              ? t('officialForms.notice.platformRenderedShort')
-              : selected && isShippedTemplateForm(selected.id)
-                ? t('officialForms.notice.wordOnly')
-                : t('officialForms.notice.printsPending')}
-          </span>
-        </Banner>
+        {/* T-5472: "Word only" is said only while it is true. With the Word-to-PDF converter on
+         *  (`word_pdf` of the list) the two sentences about it are not shown; the platform-rendered one is. */}
+        {(list.data?.word_pdf !== true || (selected !== null && !usesCompanyTemplate(selected.id))) && (
+          <Banner tone="info">
+            <span data-testid="official-forms-notice">
+              {selected && !usesCompanyTemplate(selected.id)
+                ? t('officialForms.notice.platformRenderedShort')
+                : selected && isShippedTemplateForm(selected.id)
+                  ? t('officialForms.notice.wordOnly')
+                  : t('officialForms.notice.printsPending')}
+            </span>
+          </Banner>
+        )}
         <QueryStateBoundary
           state={list.isError ? classifyError(list.error) : 'success'}
           onRetry={() => void list.refetch()}

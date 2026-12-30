@@ -1,8 +1,9 @@
 defmodule Letflow.Documents.PdfConverter do
   @moduledoc """
   Client of the separate Word-to-PDF converter service (decision 0096, step 2 of the document
-  templates design). OFF by default: nothing in the application calls it yet and no screen
-  changes.
+  templates design). OFF by default. Its one caller is the print engine
+  (`Letflow.Documents.FormPrint`, T-5472): with it on, a form printed from a Word template also
+  prints as PDF; with it off, every print answers as if this module did not exist.
 
   **Only engine-written files leave the application.** The one public conversion,
   `convert_filled/5`, takes a TEMPLATE and the data and runs `FormTemplate.fill/5` itself: the

@@ -84,6 +84,8 @@ defmodule Letflow.Documents.OfficialFormTemplates do
           | {:error, {:refused, [refusal()]}}
           | {:error, {:conflict, :not_a_draft | :not_retirable | :not_rollbackable}}
 
+  @pdf_failures [:pdf_busy, :pdf_unavailable, :pdf_not_possible, :pdf_converter_fault]
+
   @doc """
   Copies the shipped default of a form into the company's own draft template (BP-PLATFORM-38,
   T-4218): the starter built from the shipped layout goes through `upload/4`, so the copy enters
@@ -326,7 +328,9 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   writes one per template per UTC day (see the moduledoc). `opts`: `:actor_id` (the user id of the
   caller, the actor of that row), `:localize` (`lang -> data`, for `name.kk` / `name.ru`),
   `:scanner`, `:catalog` (test seams), `:now` (test seam: the
-  clock that decides the UTC day).
+  clock that decides the UTC day), `:fill_with` (T-5472: the step that fills the template, in the
+  shape of `FormTemplate.fill/5`, which is the default; the print engine passes the one that also
+  converts to PDF, so the PDF is made from the same file).
 
   A language the form has no catalog text for is refused with `{:error, :lang_not_supported}`
   (the company template of a form serves every language of that form, but it is never filled
@@ -336,7 +340,8 @@ defmodule Letflow.Documents.OfficialFormTemplates do
           :standard
           | {:ok, binary()}
           | {:fallback, [atom()]}
-          | {:error, :form_template_unavailable | :lang_not_supported}
+          | {:error,
+             :form_template_unavailable | :lang_not_supported | FormPrint.pdf_failure()}
   def print_docx(prefix, form, data, lang, opts \\ []) do
     case active_for_print(prefix, form, lang) do
       :none ->
@@ -347,7 +352,9 @@ defmodule Letflow.Documents.OfficialFormTemplates do
         data = CompanyFacts.add(prefix, data, lang)
         opts = localize_with_company(prefix, opts)
 
-        case FormTemplate.fill(
+        fill = Keyword.get(opts, :fill_with, &FormTemplate.fill/5)
+
+        case fill.(
                form,
                row.content,
                data,
@@ -360,6 +367,9 @@ defmodule Letflow.Documents.OfficialFormTemplates do
 
           {:error, :lang_not_supported} ->
             {:error, :lang_not_supported}
+
+          {:error, reason} = error when reason in @pdf_failures ->
+            error
 
           {:error, [_ | _] = refusals} ->
             codes = refusals |> Enum.map(& &1.code) |> Enum.uniq()
@@ -392,7 +402,9 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   (no tenant) fills without facts and constants.
   """
   @spec print_shipped(String.t() | nil, String.t(), map(), String.t(), keyword()) ::
-          {:ok, binary()} | {:error, :form_template_unavailable | :lang_not_supported}
+          {:ok, binary()}
+          | {:error,
+             :form_template_unavailable | :lang_not_supported | FormPrint.pdf_failure()}
   def print_shipped(prefix, form, data, lang, opts \\ []) do
     {data, opts, constants} =
       if prefix,
@@ -407,11 +419,16 @@ defmodule Letflow.Documents.OfficialFormTemplates do
       Keyword.take(opts, [:catalog, :localize]) ++
         [scanner: ShippedTemplate, constants: constants]
 
-    case FormTemplate.fill(form, bytes, data, lang, fill_opts) do
+    fill = Keyword.get(opts, :fill_with, &FormTemplate.fill/5)
+
+    case fill.(form, bytes, data, lang, fill_opts) do
       {:ok, bin} ->
         {:ok, bin}
 
       {:error, :lang_not_supported} = error ->
+        error
+
+      {:error, reason} = error when reason in @pdf_failures ->
         error
 
       {:error, _} ->
