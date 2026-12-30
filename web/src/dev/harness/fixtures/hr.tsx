@@ -213,11 +213,10 @@ function SignerPage({ step }: { step: SignerStep }): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={SIGNER_ACCESS}>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <SignerRecord step={step} />
-          </main>
-        </div>
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )

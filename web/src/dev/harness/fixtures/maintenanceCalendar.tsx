@@ -76,11 +76,10 @@ const READER = { status: 'ready' as const, info: { roles: [], platform_tenant: f
 const page = (): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={READER}>
-      <div className="lf-main">
-        <main className="lf-content lf-content--fluid">
+      <>
+        
           <MaintenanceCalendarPage />
-        </main>
-      </div>
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )

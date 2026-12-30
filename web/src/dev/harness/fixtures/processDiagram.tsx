@@ -73,13 +73,12 @@ const done = (...ids: string[]) => [...started(), ...ids.map((id) => ev(id === '
 function frame(title: string, body: ReactElement, extra?: ReactElement): ReactElement {
   return (
     <ProcessDiagramIntlProvider>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <PageHeader eyebrow="Definitions" title={title} lede="Read-only diagram drawn from the definition." />
           {extra}
           {body}
-        </main>
-      </div>
+      </>
     </ProcessDiagramIntlProvider>
   )
 }

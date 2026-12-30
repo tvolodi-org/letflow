@@ -119,9 +119,9 @@ const ACCESS = {
 const withAuth = (page: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content lf-content--fluid">{page}</main>
-      </div>
+      <>
+        {page}
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )

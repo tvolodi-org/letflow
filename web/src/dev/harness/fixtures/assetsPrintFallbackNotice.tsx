@@ -126,9 +126,9 @@ function PrintTheForm({ children }: { children: ReactElement }): ReactElement {
 const withAuth = (page: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">{page}</main>
-      </div>
+      <>
+        {page}
+      </>
       <ToastContainer />
     </AccessStateProvider>
   </AuthContext.Provider>

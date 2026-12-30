@@ -15,6 +15,7 @@ export const publicPagesScreens: HarnessScreen[] = [
   {
     // The server answers not found: the page shows its single "not valid" result (the invalid state).
     name: 'verify-certificate-invalid',
+    frame: 'none',
     initialPath: '/verify/demo-handle',
     routePattern: '/verify/:handle',
     routes: [
@@ -28,6 +29,7 @@ export const publicPagesScreens: HarnessScreen[] = [
   { name: 'not-found-page', routes: [], render: () => <NotFoundPage /> },
   {
     name: 'oidc-callback-page',
+    frame: 'none',
     routes: [{ match: path => path.startsWith('/api/tenant-config'), pending: true, reply: () => ({ status: 200, body: {} }) }],
     render: () => (
       <AuthContext.Provider value={AUTH}>

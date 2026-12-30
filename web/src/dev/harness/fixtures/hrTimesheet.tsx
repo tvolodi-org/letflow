@@ -171,13 +171,12 @@ const ACCESS = {
 const page = (): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <RequirePermission permission="HrAccess">
             <TimesheetPage />
           </RequirePermission>
-        </main>
-      </div>
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )
@@ -229,13 +228,12 @@ function Drive({ click, wait }: { click: string; wait: string }): ReactElement {
 const drivenPage = (click: string, wait = ''): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <RequirePermission permission="HrAccess">
             <Drive click={click} wait={wait} />
           </RequirePermission>
-        </main>
-      </div>
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )

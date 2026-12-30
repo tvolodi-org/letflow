@@ -46,7 +46,7 @@ export const leftoversR15Screens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={auth}>
         <AccessStateProvider state={access([P.UsersGroupsRolesManage])}>
-          <main className="lf-content"><UsersPage /></main>
+          <><UsersPage /></>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -60,7 +60,7 @@ export const leftoversR15Screens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={auth}>
         <AccessStateProvider state={access([])}>
-          <main className="lf-content"><TenantDashboardPage /></main>
+          <><TenantDashboardPage /></>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -78,7 +78,7 @@ export const leftoversR15Screens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={auth}>
         <AccessStateProvider state={access([P.DefinitionsRead])}>
-          <main className="lf-content"><TenantDashboardPage /></main>
+          <><TenantDashboardPage /></>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -139,13 +139,13 @@ export const leftoversR15ShellScreens: HarnessScreen[] = [
     render: () => (
       <AuthContext.Provider value={auth}>
         <AccessStateProvider state={access(['StockRead'])}>
-          <main className="lf-content">
+          <>
             <CatalogItemsIntlProvider>
               <ItemDetails
                 item={{ id: 'SKU-1', code: 'SKU-1', name: 'Cement M500', uomId: '', kind: 'material', tracking: 'none', active: true, externalRef: '', defaultLocationId: '' }}
               />
             </CatalogItemsIntlProvider>
-          </main>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

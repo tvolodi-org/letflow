@@ -74,12 +74,11 @@ function HarnessHeader({ title }: { title: string }): ReactElement {
 function Frame({ title, children }: { title: string; children: ReactElement }): ReactElement {
   return (
     <ProcessDiagramIntlProvider>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <HarnessHeader title={title} />
           {children}
-        </main>
-      </div>
+      </>
     </ProcessDiagramIntlProvider>
   )
 }
