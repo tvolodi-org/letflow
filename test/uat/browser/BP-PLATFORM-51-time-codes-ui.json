@@ -127,7 +127,7 @@
         { "fill": { "Password": "${storekeeper_password}" } },
         { "record_text": "the sign-in page of the identity provider" },
         { "click": "Sign In" },
-        { "expect_visible": "Here is a summary of your current activity." },
+        { "expect_visible": "All my tasks" },
         { "open": "/admin/time-codes" },
         { "expect_text": "You do not have access to this area. Contact your tenant administrator." },
         { "expect_not_text": "Worked day" }
