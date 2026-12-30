@@ -7,6 +7,8 @@ import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { HARNESS_SCREENS } from './registry'
 import { installFixtureFetch, pendingFixtureRequests } from './fixtureFetch'
 import { signalWhenSettled } from './readySignal'
+import { BARE_FRAME_KEY, BareColumn, HarnessFrame } from './HarnessFrame'
+import { FRAME_ROUTES } from './frameRoutes'
 import {
   HARNESS_LANGS,
   HARNESS_STATES,
@@ -34,6 +36,7 @@ export function HarnessPage() {
   }))
   const { theme, lang, state } = first
   const screen = HARNESS_SCREENS[name]
+  const [bare] = useState(() => window.localStorage.getItem(BARE_FRAME_KEY) === '1')
   const [ready, setReady] = useState(false)
   // Own query client: no retries, seeded nothing, data comes from the fixture fetch.
   const queryClient = useMemo(
@@ -56,13 +59,13 @@ export function HarnessPage() {
 
   useLayoutEffect(() => {
     if (!screen) return
-    const restore = installFixtureFetch(screen.routes, state)
+    const restore = installFixtureFetch(screen.routes, state, screen.frame === 'none' || bare ? undefined : FRAME_ROUTES)
     setReady(true)
     return () => {
       setReady(false)
       restore()
     }
-  }, [screen, state])
+  }, [screen, state, bare])
 
   useEffect(() => (ready ? signalWhenSettled(pendingFixtureRequests) : undefined), [ready, theme, lang, state])
 
@@ -79,13 +82,20 @@ export function HarnessPage() {
     )
   }
   if (!ready) return null
+  const pattern = (screen.routePattern ?? '*').replace(/^\//, '')
   return (
     <QueryClientProvider client={queryClient}>
       <div data-harness={HARNESS_ROUTE_MARKER} hidden />
       {/* The app's router is already mounted (no second Router allowed): the screen's own location is given to
           <Routes> directly. The parent route is /__harness/:screen/*, so both are relative to that base. */}
       <Routes location={`/__harness/${screen.name}${screen.initialPath ?? '/'}`}>
-        <Route path={(screen.routePattern ?? '*').replace(/^\//, '')} element={screen.render({ lang, state })} />
+        {screen.frame == null ? (
+          <Route element={bare ? <BareColumn /> : <HarnessFrame />}>
+            <Route path={pattern} element={screen.render({ lang, state })} />
+          </Route>
+        ) : (
+          <Route path={pattern} element={screen.render({ lang, state })} />
+        )}
       </Routes>
     </QueryClientProvider>
   )

@@ -1,5 +1,6 @@
 /** Harness fixtures of the asset card screen (T-1333 / C13). Invented data only. The query route answers by entity
  *  type and honours the `active` and equality filters the screen sends; `empty` answers no rows. */
+import { inShell } from './listDetailSlice5'
 import type { ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -110,6 +111,16 @@ const lockRoute = (reply: () => { status: number; body: unknown }, pending = fal
   reply,
 })
 const lockedRoutes = [lockRoute(() => ({ status: 200, body: { posted: true } })), ...rowsRoutes]
+// T-5396: a posted card whose locked inventory number is empty (a locked field without a value). Invented data.
+const emptyNumberRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
+  reply: (state, _path, body) => {
+    const result = answer(state, body)
+    const items = result.body.items.map((r) => (r.record_id === 'c-1' ? { ...r, field_values: { ...r.field_values, inventory_number: '' } } : r))
+    return { ...result, body: { ...result.body, items } }
+  },
+}
+const lockedEmptyRoutes = [emptyNumberRoute, ...lockedRoutes]
 const unlockedRoutes = [lockRoute(() => ({ status: 200, body: { posted: false } })), ...rowsRoutes]
 const lockPendingRoutes = [lockRoute(() => ({ status: 200, body: {} }), true), ...rowsRoutes]
 export const READER: AccessState = {
@@ -130,9 +141,9 @@ function withAuth(page: ReactElement, access: AccessState = WRITER_ONLY): ReactE
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={access}>
-        <div className="lf-main">
-          <main className="lf-content">{page}</main>
-        </div>
+        <>
+          {page}
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )
@@ -159,5 +170,7 @@ export const assetsScreens: HarnessScreen[] = [
   { name: 'asset-cards-holder-error', routes: errorRoutes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />, READER) },
   { name: 'asset-cards-lock-open', routes: unlockedRoutes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />, READER) },
   { name: 'asset-cards-lock-posted', routes: lockedRoutes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />, READER) },
+  { name: 'asset-cards-lock-posted-empty', routes: lockedEmptyRoutes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />, READER) },
+  { name: 'asset-cards-lock-posted-empty-shell', routes: lockedEmptyRoutes, render: inShell(READER, <AssetCardsPage initialSelectedId="c-1" />) },
   { name: 'asset-cards-lock-loading', routes: lockPendingRoutes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />, READER) },
 ]

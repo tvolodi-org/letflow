@@ -39,11 +39,10 @@ export const definitionListScreens: HarnessScreen[] = [
     render: (): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <DefinitionListPage />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
@@ -65,11 +64,10 @@ export const definitionListScreens: HarnessScreen[] = [
     render: (): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: true, permissions: ['DefinitionsRollback', 'DefinitionsRead', 'MyAccessRead'] } }}>
-          <div className="lf-main">
-            <main className="lf-content">
+          <>
+            
               <DefinitionRollbackPage />
-            </main>
-          </div>
+          </>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),

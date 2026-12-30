@@ -77,9 +77,9 @@ function withAuth(page: ReactElement): ReactElement {
   // the same frame the app shell gives a page: .lf-content is the padded, gapped column
   return (
     <AuthContext.Provider value={AUTH}>
-      <div className="lf-main">
-        <main className="lf-content">{page}</main>
-      </div>
+      <>
+        {page}
+      </>
     </AuthContext.Provider>
   )
 }

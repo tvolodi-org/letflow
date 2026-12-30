@@ -96,9 +96,9 @@ function inShell(page: React.ReactElement): React.ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={accessState('tenantAdmin')}>
-        <div className="lf-main">
-          <main className="lf-content">{page}</main>
-        </div>
+        <>
+          {page}
+        </>
       </AccessStateProvider>
     </AuthContext.Provider>
   )
