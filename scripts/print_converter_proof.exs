@@ -28,8 +28,11 @@ contract_data = fn lang ->
 
   Map.merge(ids, %{
     "number" => "T-001",
-    "contract_date" => PrintValues.date_words("2026-01-15", lang),
-    "place" => t.("г. Примерск", "Үлгіқала қ."),
+    # The header of the contract (T-5476): the place and the date stand in their own cells of a
+    # second row, so the proof needs the longest usual place name and a September date, in both
+    # languages. The place is one value: the header prints it in both language columns.
+    "contract_date" => PrintValues.date_words("2026-09-15", lang),
+    "place" => "г. Усть-Каменогорск",
     "org_name" => t.("ТОО «Пример-Образец»", "«Үлгі-Өнім» ЖШС"),
     "employee" => t.("Образцов Тест Примерович", "Үлгібаев Өтеген Әсетұлы"),
     "position" => t.("кладовщик", "қоймашы"),
