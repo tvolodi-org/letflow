@@ -6,6 +6,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { fakeServer, queryBodies, rec, renderOrg, renderOrgPage, withoutAtom, writeCalls } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
 import SitesPage from '../SitesPage'
+import { choose, optionTexts } from './orgPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -69,7 +70,7 @@ describe('REQ-959 empty picker of the company', () => {
     fakeServer(clientMock, { org_site: [], org_legal_entity: [] })
     renderOrg('/admin/org/sites')
     fireEvent.click(await screen.findByTestId('org-empty-create'))
-    const empty = await screen.findByTestId('select-empty-state')
+    const empty = await screen.findByTestId(/^org-field-.*-empty$/)
     expect(empty).toHaveTextContent('There is no legal company to choose.')
     expect(empty).toHaveTextContent('A site belongs to a legal company.')
     const link = within(empty).getByRole('link', { name: 'Create a legal company' })
@@ -86,7 +87,7 @@ describe('REQ-959 empty picker of the company', () => {
     expect(screen.getByTestId('org-save')).toBeDisabled()
     expect(screen.getByText(orgMessages.en['org.sites.refMissing'])).toBeInTheDocument()
     // a company to pick: the empty picker is not drawn
-    expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
+    expect(screen.queryAllByTestId(/^org-field-.*-empty$/)).toHaveLength(0)
   })
 
   it('the link is drawn only for a person who may create a legal company', async () => {
@@ -96,7 +97,7 @@ describe('REQ-959 empty picker of the company', () => {
     // screen itself and opens the read-only detail of the site
     renderOrgPage(<SitesPage />, withoutAtom)
     fireEvent.click(await screen.findByText('Main site'))
-    const empty = await screen.findByTestId('select-empty-state')
+    const empty = await screen.findByTestId(/^org-field-.*-empty$/)
     // the text does not change with the role
     expect(empty).toHaveTextContent('There is no legal company to choose.')
     expect(empty).toHaveTextContent('A site belongs to a legal company.')
@@ -110,7 +111,7 @@ describe('REQ-959 empty picker of the company', () => {
     fireEvent.click(await screen.findByTestId('org-create'))
     const picker = await screen.findByLabelText(/^Legal company/)
     // a list that loads is not an empty list: no empty state and no link
-    expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
+    expect(screen.queryAllByTestId(/^org-field-.*-empty$/)).toHaveLength(0)
     // the field says that the list is not ready
     expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loading'])
     expect(screen.getByTestId('org-save')).toBeDisabled()
@@ -122,7 +123,7 @@ describe('REQ-959 empty picker of the company', () => {
     fireEvent.click(await screen.findByTestId('org-create'))
     const picker = await screen.findByLabelText(/^Legal company/)
     // a list that failed is not an empty list: no empty state and no link
-    expect(screen.queryByTestId('select-empty-state')).not.toBeInTheDocument()
+    expect(screen.queryAllByTestId(/^org-field-.*-empty$/)).toHaveLength(0)
     expect(hintOf(picker)).toHaveTextContent(orgMessages.en['org.common.loadError'])
     expect(screen.getByTestId('org-save')).toBeDisabled()
   })
@@ -135,12 +136,11 @@ describe('W2 writes', () => {
     await screen.findByText('Main site')
 
     fireEvent.click(screen.getByTestId('org-create'))
-    const picker = screen.getByLabelText(/^Legal company/) as HTMLSelectElement
-    expect([...picker.options].map((o) => o.textContent)).toEqual(['Choose...', 'Alpha LLP'])
+    expect(await optionTexts('legal_entity_id')).toEqual(['Alpha LLP–LE1'])
     expect(screen.getByLabelText(/^Code/)).toHaveAccessibleDescription(/Cannot be changed after saving/)
     fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'S9' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'North' } })
-    fireEvent.change(picker, { target: { value: 'le-1' } })
+    await choose('legal_entity_id', 'le-1')
     fireEvent.click(screen.getByTestId('org-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     let call = writeCalls(clientMock)[0]
