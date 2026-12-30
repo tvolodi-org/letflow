@@ -326,7 +326,8 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
     assert replay.status == 201
     assert json(replay) == version
 
-    assert json(call(:get, "#{@base}/recipes/#{recipe["record_id"]}", a.admin))["versions"] |> length() ==
+    assert json(call(:get, "#{@base}/recipes/#{recipe["record_id"]}", a.admin))["versions"]
+           |> length() ==
              1
 
     # a line: the replay answers the stored line (line_no 1)
