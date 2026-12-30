@@ -1,6 +1,7 @@
-// T-5335 (REQ-745): the 390 px pictures of the count screen with the names
-// of the masters on its lines, of the surplus sheet with its pickers and of
-// the unit picker with the active catalog_uom list. en/ru/kk, light/dark.
+// T-5335 (REQ-745): the pictures of the count screen with the names of the
+// masters on its lines, of the surplus sheet with its pickers and of the
+// unit picker with the active catalog_uom list, at 390 and 1440 px,
+// en/ru/kk, light/dark.
 // Writes the PNGs to $TEAM_TASKDIR/shots: the evidence of the state table.
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -174,7 +175,14 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         await t.pumpAndSettle();
-        await _shot(t, 'count-detail-screen-$lang-$theme-390.png');
+
+        // The count screen at both widths of the matrix of a changed screen
+        // (390 and 1440), named by the shared convention of the app.
+        for (final width in const [390, 1440]) {
+          t.view.physicalSize = Size(width.toDouble(), 1500);
+          await t.pumpAndSettle();
+          await _shot(t, shotFileName('count-detail-screen', lang, theme, width));
+        }
       });
 
       testWidgets('surplus sheet with the pickers $lang $theme', (t) async {
@@ -232,11 +240,29 @@ void main() {
         await t.ensureVisible(find.byKey(const Key('stock-surplus-open')));
         await t.tap(find.byKey(const Key('stock-surplus-open')));
         await t.pumpAndSettle();
-        await _shot(t, 'surplus-line-sheet-dialog-$lang-$theme-390.png');
+        // Both widths of the matrix of a changed screen, named by the shared
+        // convention of the app.
+        for (final width in const [390, 1440]) {
+          t.view.physicalSize = Size(width.toDouble(), 900);
+          await t.pumpAndSettle();
+          await _shot(
+            t,
+            shotFileName('surplus-line-sheet-dialog', lang, theme, width),
+          );
+        }
         // The unit picker: the active catalog_uom list.
+        t.view.physicalSize = const Size(390, 900);
+        await t.pumpAndSettle();
         await t.tap(find.byKey(const Key('stock-surplus-unit-choose')));
         await t.pumpAndSettle();
-        await _shot(t, 'surplus-unit-picker-dialog-$lang-$theme-390.png');
+        for (final width in const [390, 1440]) {
+          t.view.physicalSize = Size(width.toDouble(), 900);
+          await t.pumpAndSettle();
+          await _shot(
+            t,
+            shotFileName('surplus-unit-picker-dialog', lang, theme, width),
+          );
+        }
       });
     }
   }

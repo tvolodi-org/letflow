@@ -70,6 +70,15 @@ Widget shotApp(Brightness brightness, {Widget? home, GoRouter? router}) {
   );
 }
 
+/// The name of a capture: the design system's convention
+/// `<page>[-ru|-kk]-<theme>-<width>.png` — the English captures carry no
+/// language part. One place, so every picture test of the app names its
+/// pictures the same way and the state table of a GUI change can be read by
+/// its name alone (the matrix of a screen: 390 and 1440, light and dark,
+/// en/ru, and kk for a screen with long labels).
+String shotFileName(String page, String lang, String theme, int width) =>
+    '$page${lang == 'en' ? '' : '-$lang'}-$theme-$width.png';
+
 /// The folder the pictures are written to: `$TEAM_TASKDIR/shots`, the
 /// system temp folder when the task folder is not set.
 Directory shotDirectory() =>

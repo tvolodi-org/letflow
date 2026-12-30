@@ -1,6 +1,7 @@
-// T-5334: 390 px pictures of the tenant home with the stock entry (the
+// T-5334: pictures of the tenant home with the stock entry (the
 // installed list holds stock AND codes) and without it (the list holds only
-// stock). Writes PNGs to $TEAM_TASKDIR/shots (system temp when unset).
+// stock), at 390 and 1440 px, en/ru/kk, light/dark.
+// Writes PNGs to $TEAM_TASKDIR/shots (system temp when unset).
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -36,7 +37,11 @@ Future<void> _shot(WidgetTester t, String name) async {
   });
 }
 
-Future<void> _pumpHome(WidgetTester t, List<InstalledModule> mods) async {
+Future<void> _pumpHome(
+  WidgetTester t,
+  List<InstalledModule> mods,
+  Brightness brightness,
+) async {
   final repo = InMemoryDefinitionCacheRepository();
   final controller = DefinitionHomeController(
     repository: repo,
@@ -64,7 +69,7 @@ Future<void> _pumpHome(WidgetTester t, List<InstalledModule> mods) async {
         key: _key,
         child: MaterialApp.router(
           debugShowCheckedModeBanner: false,
-          theme: letflowTheme(Brightness.light),
+          theme: letflowTheme(brightness),
           routerConfig: router,
         ),
       ),
@@ -79,23 +84,38 @@ void main() {
     await loadLetflowFonts();
   });
 
-  for (final lang in ['ru', 'kk']) {
-    testWidgets('tenant home shots $lang', (t) async {
-      setUserUiLocale(lang);
-      addTearDown(() => setUserUiLocale(null));
-      t.view.physicalSize = const Size(390, 900);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
+  for (final lang in ['en', 'ru', 'kk']) {
+    for (final brightness in Brightness.values) {
+      final theme = brightness.name;
+      testWidgets('tenant home shots $lang $theme', (t) async {
+        setUserUiLocale(lang);
+        addTearDown(() => setUserUiLocale(null));
+        t.view.physicalSize = const Size(390, 900);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
 
-      // Both modules: the stock entry is shown.
-      await _pumpHome(t, const [_stock, _codes]);
-      expect(find.byKey(const Key('tenant-home-stock-entry')), findsOneWidget);
-      await _shot(t, 'tenant-home-stock-entry-$lang-light-390');
+        // Both widths of the matrix of a changed screen (390 and 1440),
+        // named by the shared convention of the app.
+        Future<void> shot(String page) async {
+          for (final width in const [390, 1440]) {
+            t.view.physicalSize = Size(width.toDouble(), 900);
+            await t.pumpAndSettle();
+            await _shot(t, shotFileName(page, lang, theme, width));
+          }
+          t.view.physicalSize = const Size(390, 900);
+          await t.pumpAndSettle();
+        }
 
-      // Only stock: the entry is hidden (the stock feature needs codes too).
-      await _pumpHome(t, const [_stock]);
-      expect(find.byKey(const Key('tenant-home-stock-entry')), findsNothing);
-      await _shot(t, 'tenant-home-no-stock-entry-$lang-light-390');
-    });
+        // Both modules: the stock entry is shown.
+        await _pumpHome(t, const [_stock, _codes], brightness);
+        expect(find.byKey(const Key('tenant-home-stock-entry')), findsOneWidget);
+        await shot('tenant-home-stock-entry');
+
+        // Only stock: the entry is hidden (the stock feature needs codes too).
+        await _pumpHome(t, const [_stock], brightness);
+        expect(find.byKey(const Key('tenant-home-stock-entry')), findsNothing);
+        await shot('tenant-home-no-stock-entry');
+      });
+    }
   }
 }

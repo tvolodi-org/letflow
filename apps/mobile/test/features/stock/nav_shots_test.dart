@@ -1,5 +1,6 @@
-// T-4054: 390 px pictures of the Stock home tiles, the list with a kind
-// filter and the form opened from each. Writes PNGs to $TEAM_TASKDIR/shots (system temp when unset).
+// T-4054: pictures of the Stock home tiles, the list with a kind filter and
+// the form opened from each, at 390 and 1440 px, en/ru/kk, light/dark.
+// Writes PNGs to $TEAM_TASKDIR/shots (system temp when unset).
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -82,12 +83,27 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      await _shot(t, 'home-$lang-$theme-390');
+
+      // Every screen of the navigation is shot at both widths of the matrix
+      // of a changed screen (390 and 1440) and named by the shared
+      // convention of the app (`<page>[-ru|-kk]-<theme>-<width>.png`).
+      Future<void> shot(String page) async {
+        for (final width in const [390, 1440]) {
+          t.view.physicalSize = Size(width.toDouble(), 900);
+          await t.pumpAndSettle();
+          await _shot(t, shotFileName(page, lang, theme, width));
+        }
+        // Back to the phone width: the next screen is reached by a tap.
+        t.view.physicalSize = const Size(390, 900);
+        await t.pumpAndSettle();
+      }
+
+      await shot('home');
 
       await t.tap(find.byKey(const Key('stock-home-new-receipt')));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('stock-doc-form-screen')), findsOneWidget);
-      await _shot(t, 'form-from-home-$lang-$theme-390');
+      await shot('form-from-home');
       router.pop();
       await t.pumpAndSettle();
 
@@ -95,11 +111,11 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('stock-doc-filter-receipt')));
       await t.pumpAndSettle();
-      await _shot(t, 'list-filter-$lang-$theme-390');
+      await shot('list-filter');
       await t.tap(find.byKey(const Key('stock-doc-new')));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('stock-doc-form-screen')), findsOneWidget);
-      await _shot(t, 'form-from-list-$lang-$theme-390');
+      await shot('form-from-list');
     });
   }
 }
