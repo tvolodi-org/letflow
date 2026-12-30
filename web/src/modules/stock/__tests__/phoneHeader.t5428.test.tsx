@@ -4,7 +4,7 @@
  *  person (AppShell.userMenu.test). The filters of the conclusions stand in the shared FilterBar. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { fakeMasters, renderStock, stockDoc, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
@@ -73,6 +73,34 @@ describe('T-5428 the stock documents on a phone', () => {
 
     await screen.findByTestId('document-workspace')
     expect(screen.getByTestId('page-header')).toBeInTheDocument()
+  })
+
+  it('the count of the list carries its word, not a bare number', async () => {
+    phoneWindow(true)
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (/^\/api\/v1\/modules\/stock\/documents(\?|$)/.test(path)) {
+        return {
+          rows: [{ id: 'd1', kind: 'receipt', state: 'posted', number: 'RC-1', org_unit_id: 'u1', event_time: '2026-11-03T09:15:00Z' }],
+          next_cursor: null,
+        }
+      }
+      return { rows: [], next_cursor: null }
+    })
+    renderStock(LIST, withPost)
+
+    await screen.findByTestId('document-list-count')
+    await waitFor(() => expect(screen.getByTestId('document-list-count')).toHaveTextContent('Found: 1'))
+  })
+
+  it('the open form on a phone has one way back: the arrow above the name', async () => {
+    phoneWindow(true)
+    renderStock(`${LIST}/new?kind=receipt`, withPost)
+
+    await screen.findByTestId('document-workspace')
+    // The arrow above the name stays: it is the way back to the list.
+    expect(screen.getByRole('button', { name: 'Back to the list' })).toBeInTheDocument()
+    // The second back button of the form is not shown on a phone (the chief designer, 31 Dec).
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
   })
 })
 

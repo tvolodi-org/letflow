@@ -321,4 +321,16 @@ describe('T-5428 the filters of the asset document list on a phone', () => {
     expect(screen.getByLabelText('Kind')).toBeInTheDocument()
     expect(screen.getByLabelText('State')).toBeInTheDocument()
   })
+
+  it('the count of the list carries its word, not a bare number (T-5428)', async () => {
+    clientMock.get.mockResolvedValue({
+      rows: [
+        { id: 'd1', kind: 'commission', state: 'draft', number: null, org_unit_id: 'u1', event_time: '2026-11-04T05:00:00Z' },
+      ],
+      next_cursor: null,
+    })
+    renderAssets(LIST)
+    await screen.findAllByTestId('document-row')
+    expect(screen.getByTestId('document-list-count')).toHaveTextContent('Found: 1')
+  })
 })
