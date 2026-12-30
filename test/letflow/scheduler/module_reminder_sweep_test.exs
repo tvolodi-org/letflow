@@ -70,7 +70,7 @@ defmodule Letflow.Scheduler.ModuleReminderSweepTest do
 
   defp lead!(schema, days) do
     {:ok, _} =
-      Installs.put_settings("assets", %{"expiry_reminder_lead_days" => days}, prefix: schema)
+      Installs.put_settings("assets", %{"expiry_reminder_days" => days}, prefix: schema)
   end
 
   defp opts, do: %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
