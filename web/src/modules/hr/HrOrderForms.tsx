@@ -37,9 +37,9 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { DateField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
-import { Select } from '@/components/ui/Select'
 import { useUiMessages } from '@/components/ui/uiMessages'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import { HrOrgPicker } from './HrOrgPicker'
 import { useHrQueryKeys } from './hrQueryKeys'
 
 /** The kinds this file holds the form of (the server's registry: `Letflow.Modules.Hr.OrderKinds`). */
@@ -411,13 +411,16 @@ export function HrTransferForm({ body, onChange, showMissingDate, disabled }: Hr
 
   // A retired unit or position is not offered: the server refuses it (`unit_inactive`,
   // `position_inactive`).
-  const activeUnits = org.units.filter(u => u.active)
+  // The unit and the position a saved order already names stay visible, retired or not.
+  const activeUnits = org.units.filter(u => u.active || u.id === body.new_unit_id)
   // The positions of the chosen unit only: a position of another unit is refused by the server
   // (`position_not_in_unit`). A list of positions that does not name its unit is shown whole (the
   // read of the screen may not carry the field); the refusal then has its own sentence.
   const positionsWithUnit = org.positions.filter(p => p.unitId !== undefined)
   const positionOptions = (positionsWithUnit.length > 0 ? positionsWithUnit : org.positions).filter(
-    p => p.active && (body.new_unit_id === '' || p.unitId === undefined || p.unitId === body.new_unit_id),
+    p =>
+      p.id === body.new_position_id ||
+      (p.active && (body.new_unit_id === '' || p.unitId === undefined || p.unitId === body.new_unit_id)),
   )
 
   return (
@@ -434,16 +437,16 @@ export function HrTransferForm({ body, onChange, showMissingDate, disabled }: Hr
           {t('hr.transfer.unitsUnavailable')}
         </Banner>
       ) : (
-        <Select
+        <HrOrgPicker
+          kind="unit"
           name="hr-transfer-unit"
           label={t('hr.transfer.field.newUnit')}
           value={body.new_unit_id}
-          options={activeUnits.map(u => ({ value: u.id, label: u.label }))}
-          placeholder={t('hr.transfer.chooseUnit')}
+          options={activeUnits}
+          ready={!org.loading}
           // The position of the old unit cannot stay in a new unit: the server refuses it
           // (`position_not_in_unit`), so the picker starts empty with the new unit.
           onChange={v => onChange({ ...body, new_unit_id: v, new_position_id: '' })}
-          width="m"
           disabled={disabled}
         />
       )}
@@ -464,15 +467,16 @@ export function HrTransferForm({ body, onChange, showMissingDate, disabled }: Hr
           {t('hr.transfer.positionsUnavailable')}
         </Banner>
       ) : (
-        <Select
+        <HrOrgPicker
+          kind="position"
           name="hr-transfer-position"
           label={t('hr.transfer.field.newPosition')}
           value={body.new_position_id}
-          options={positionOptions.map(p => ({ value: p.id, label: p.label }))}
+          options={positionOptions}
+          ready={!org.loading}
           // The position may be empty: the employee takes no position (design 3.1, D2).
-          placeholder={t('hr.transfer.noPosition')}
+          emptyChoice={t('hr.transfer.noPosition')}
           onChange={v => onChange({ ...body, new_position_id: v })}
-          width="m"
           disabled={disabled}
         />
       )}

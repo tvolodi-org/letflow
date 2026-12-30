@@ -10,8 +10,12 @@ defmodule Letflow.Documents.FormTemplate.StarterTest do
     tree
   end
 
+  # The forms whose starter is rendered from a JSON layout; a shipped Word file is its own
+  # starter (T-5358, form_print_hr_contract_test.exs).
+  defp layout_forms, do: FormPrint.forms() -- Letflow.Documents.ShippedTemplate.forms()
+
   test "ST1 every starter is a canonical valid upload" do
-    for form <- FormPrint.forms() do
+    for form <- layout_forms() do
       assert {:ok, bytes} = FormTemplate.starter(form), form
       assert {:ok, checked} = FormTemplate.check(form, bytes), form
       assert checked.bytes == bytes
@@ -23,7 +27,7 @@ defmodule Letflow.Documents.FormTemplate.StarterTest do
   end
 
   test "ST2 page structure and weighted grids match the platform layout" do
-    for form <- FormPrint.forms() do
+    for form <- layout_forms() do
       {:ok, starter} = FormTemplate.starter(form)
       {:ok, platform} = FormPrint.build(form, %{}, "ru", :docx)
       a = tree(starter)
@@ -47,7 +51,7 @@ defmodule Letflow.Documents.FormTemplate.StarterTest do
   end
 
   test "ST3 starters contain legal placeholders rather than catalog wording" do
-    for form <- FormPrint.forms() do
+    for form <- layout_forms() do
       {:ok, starter} = FormTemplate.starter(form)
       xml = D.unpack(starter)["word/document.xml"]
       assert xml =~ "{{legal.title}}"
@@ -74,7 +78,7 @@ defmodule Letflow.Documents.FormTemplate.StarterTest do
 
   test "ST3b the wording check still covers catalog text and skips only bare placeholders" do
     counts =
-      for form <- FormPrint.forms() do
+      for form <- layout_forms() do
         {:ok, k} = Keys.for_form(form)
         all = for {_, {:catalog, key}} <- k.sources, _lang <- ~w(ru kk), do: key
         {length(all), length(wording_pairs(k))}

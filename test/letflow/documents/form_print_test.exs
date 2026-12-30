@@ -13,7 +13,7 @@ defmodule Letflow.Documents.FormPrintTest do
   test "FP-unchanged official numbers and shared template totals" do
     alias Letflow.Documents.FormTemplate.Xml
 
-    for form <- FormPrint.forms() do
+    for form <- FormPrint.forms() -- Letflow.Documents.ShippedTemplate.forms() do
       {:ok, layout} = FormPrint.layout(form)
       model = FormPrint.resolve(layout, data(), "ru", FormPrint.catalog())
       values = FormPrint.template_data(layout, data(), "ru", FormPrint.catalog())
@@ -105,7 +105,7 @@ defmodule Letflow.Documents.FormPrintTest do
     end
 
     test "T-5364: a layout names no template name; the list belongs to the data code" do
-      {:ok, layout} = FormPrint.layout("hr_contract")
+      {:ok, layout} = FormPrint.layout("hr_app_hire")
       refute Map.has_key?(layout, "extra_names")
 
       assert {:error, {:unknown_key, _}} =

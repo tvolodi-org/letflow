@@ -1034,6 +1034,10 @@
           {
             "name": "signer_snapshot",
             "type": "json"
+          },
+          {
+            "name": "annual_leave_days",
+            "type": "integer"
           }
         ],
         "foreign_keys": [
@@ -1047,7 +1051,7 @@
       },
       "display_name": "HR Contract Register",
       "entity_definition_id": "c4529878-d08d-1ffe-e85b-40e1e97d8284",
-      "logical_shape_version": "5427ca6f9b707e37bab9ea38315ab0ead6b78fb6db8813e22f0a340477a1e32b",
+      "logical_shape_version": "8c29e95aeadc48e1e43f9840a6759165e595458721018af5b5f65a01857b697c",
       "name": "hr_contract_register"
     },
     {
@@ -1380,5 +1384,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.18.0"
+  "version": "0.19.0"
 }
