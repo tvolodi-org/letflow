@@ -22,14 +22,14 @@ const auth = {
   switchingToTenantSlug: null,
 } as unknown as AuthContextValue
 
-const task = (n: number, node_name: string, node_id: string, extra: Record<string, unknown> = {}) => ({
+const task = (n: number, node_name: string, node_id: string) => ({
   id: `task-${n}`, instance_id: `inst-${n}`, token_id: `tok-${n}`, node_id, node_name, status: 'PENDING',
-  created_at: '2026-12-28T09:00:00Z', process_code: 'Purchase request approval', ...extra,
+  created_at: '2026-12-28T09:00:00Z', process_code: 'Purchase request approval',
 })
 
 const TASKS = [
-  task(1, 'Post the receipt', 'post', { escalation_time: '2026-03-05T06:00:00Z' }),
-  task(2, 'Approve the issue', 'approve', { escalation_time: '2099-04-12T06:00:00Z' }),
+  task(1, 'Post the receipt', 'post'),
+  task(2, 'Approve the issue', 'approve'),
   task(3, 'Check the supplier papers', 'check'),
   task(4, 'Reverse the transfer', 'reverse'),
   task(5, 'Post the write-off', 'post'),

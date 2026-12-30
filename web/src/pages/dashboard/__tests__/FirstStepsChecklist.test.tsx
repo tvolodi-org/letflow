@@ -75,6 +75,7 @@ async function finished(state: AccessState) {
   await waitFor(() => expect(screen.queryByTestId('first-steps-checklist')).toBeNull())
   expect(screen.queryByTestId('first-steps-hidden')).toBeNull()
   expect(screen.queryByTestId('first-steps-goal-link')).toBeNull()
+  expect(screen.queryByTestId('first-steps-collapsed')).toBeNull()
 }
 
 describe('first steps checklist', () => {

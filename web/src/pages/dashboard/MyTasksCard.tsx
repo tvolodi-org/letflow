@@ -1,16 +1,13 @@
 /** T-5430: "My tasks" on the home page — the first five of my OPEN tasks (`useTaskInbox` with `filter=me` and
- *  `status=PENDING`). The inbox has no sort by due date, so the order is the server's. A row opens the task on /tasks. */
+ *  `status=PENDING`). A task has no due date in the product; the order is the server's. A row opens the task on /tasks. */
 import { Link } from 'react-router-dom'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
-import { StatusPill } from '@/components/ui/StatusPill'
 import { useTaskInbox } from '@/hooks/useTasks'
 import { useTaskSubjects } from '@/hooks/useTaskSubjects'
-import { formatDateInZone } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { REFERENCE_MESSAGES } from '@/lib/references/referenceMessages'
 import { actionKind } from '@/pages/tasks/taskInboxModel'
 import { TASK_MESSAGES } from '@/pages/tasks/taskMessages'
-import { TASKS_TIME_ZONE } from '@/pages/tasks/taskTimeZone'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { dashboardMessages } from './dashboardMessages'
 
@@ -25,7 +22,6 @@ export function MyTasksCard(): JSX.Element {
   const tasks = (data?.items ?? []).slice(0, SHOWN)
   const subjectOf = useTaskSubjects(tasks.map((task) => task.instance_id))
   const state = (isLoading ? 'loading' : isError ? classifyError(error) : 'success') as RendererState
-  const now = Date.now()
 
   return (
     <section className="lf-card" data-testid="my-tasks" aria-labelledby="my-tasks-title">
@@ -43,19 +39,11 @@ export function MyTasksCard(): JSX.Element {
                 const subject = subjectOf(task.instance_id)
                 // A process without a document has no document subject: name it by its process (SR-11).
                 const about = subject === unknownSubject ? (task.process_code ?? task.definition_name ?? subject) : subject
-                const due = task.escalation_time
-                const overdue = !!due && new Date(due).getTime() < now
                 return (
                   <li key={task.id} data-testid="my-tasks-row">
                     <Link to={`/tasks?task=${encodeURIComponent(task.id)}`} className="lf-mytasks__link">
                       <strong>{kind === 'other' ? task.node_name : m.actions[kind]}</strong>
                       <span className="lf-muted">{about}</span>
-                      {due && (
-                        <span className="lf-muted">
-                          {t.due}: {formatDateInZone(due, { timeZone: TASKS_TIME_ZONE, locale })}
-                        </span>
-                      )}
-                      {overdue && <StatusPill tone="danger" glyph="triangle">{t.overdue}</StatusPill>}
                     </Link>
                   </li>
                 )

@@ -85,23 +85,6 @@ describe('T-5430 my tasks', () => {
     expect(screen.getByTestId('my-tasks-all')).toHaveAttribute('href', '/tasks')
   })
 
-  it('M2 a due date, and overdue in words only when the task is past it', async () => {
-    m.inbox.mockResolvedValue({
-      items: [
-        task(1, { escalation_time: '2020-03-05T06:00:00Z' }),
-        task(2, { escalation_time: '2999-03-05T06:00:00Z' }),
-        task(3),
-      ],
-    })
-    renderDash(WORKER)
-    const rows = await screen.findAllByTestId('my-tasks-row')
-    expect(rows[0]).toHaveTextContent('Due: Mar 5, 2020')
-    expect(rows[0]).toHaveTextContent('Overdue')
-    expect(rows[1]).toHaveTextContent('Due:')
-    expect(rows[1]).not.toHaveTextContent('Overdue')
-    expect(rows[2]).not.toHaveTextContent('Due:')
-  })
-
   it.each(['en', 'ru', 'kk'] as const)('M3 %s: no task is one line, not a large empty block', async (loc) => {
     useUiLocaleStore.getState().setLocaleTransient(loc)
     renderDash(WORKER)

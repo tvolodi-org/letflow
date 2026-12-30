@@ -6,8 +6,6 @@ export interface DashboardMessages {
   myTasks: string
   noTasks: string
   allTasks: string
-  due: string
-  overdue: string
   recentDefinitions: string
   activeInstances: string
   openInstances: string
@@ -20,8 +18,6 @@ export const dashboardMessages: Record<UiLocale, DashboardMessages> = {
     myTasks: 'My tasks',
     noTasks: 'No tasks for you now.',
     allTasks: 'All my tasks',
-    due: 'Due',
-    overdue: 'Overdue',
     recentDefinitions: 'Recent Definitions',
     activeInstances: 'Active Instances',
     openInstances: 'Open the list',
@@ -32,8 +28,6 @@ export const dashboardMessages: Record<UiLocale, DashboardMessages> = {
     myTasks: 'Мои задачи',
     noTasks: 'Сейчас для вас нет задач.',
     allTasks: 'Все мои задачи',
-    due: 'Срок',
-    overdue: 'Просрочено',
     recentDefinitions: 'Последние определения',
     activeInstances: 'Активные экземпляры',
     openInstances: 'Открыть список',
@@ -44,8 +38,6 @@ export const dashboardMessages: Record<UiLocale, DashboardMessages> = {
     myTasks: 'Менің тапсырмаларым',
     noTasks: 'Қазір сізге тапсырма жоқ.',
     allTasks: 'Менің барлық тапсырмаларым',
-    due: 'Мерзімі',
-    overdue: 'Мерзімі өтті',
     recentDefinitions: 'Соңғы анықтамалар',
     activeInstances: 'Белсенді даналар',
     openInstances: 'Тізімді ашу',
