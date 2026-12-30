@@ -168,6 +168,7 @@ function HrEmployeeCreateInner({
             <HrEmployeeForm
               values={values}
               onChange={change}
+              orgLoading={org.loading}
               units={org.units}
               positions={org.positions}
               unitsUnavailable={org.unitsUnavailable}
