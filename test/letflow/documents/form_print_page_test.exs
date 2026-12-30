@@ -6,7 +6,7 @@ defmodule Letflow.Documents.FormPrintPageTest do
 
   use ExUnit.Case, async: true
 
-  alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.{FormPrint, ShippedTemplate}
 
   defp docx_part(bin, name) do
     {:ok, files} = :zip.unzip(bin, [:memory])
@@ -37,8 +37,12 @@ defmodule Letflow.Documents.FormPrintPageTest do
   # docx and the pdf).
   @landscape_forms ~w(hr_timesheet hr_working_calendar)
 
+  # A shipped Word template (T-5358) has no layout: its page is the file's own, pinned by
+  # `FormFingerprintTest`.
+  defp layout_forms, do: FormPrint.forms() -- ShippedTemplate.forms()
+
   test "P1 every shipped layout declares its page; docx page size and margins equal it" do
-    for form <- FormPrint.forms(), lang <- ["ru", "kk"] do
+    for form <- layout_forms(), lang <- ["ru", "kk"] do
       {:ok, layout} = FormPrint.layout(form)
       landscape? = form in @landscape_forms
 
@@ -121,13 +125,13 @@ defmodule Letflow.Documents.FormPrintPageTest do
   end
 
   test "P5 no generated form prints nine decimals, in docx text or in the totals" do
-    for form <- FormPrint.forms(), lang <- ["ru", "kk"] do
+    for form <- layout_forms(), lang <- ["ru", "kk"] do
       {:ok, docx} = FormPrint.build(form, data(), lang, :docx)
       refute docx_part(docx, "word/document.xml") =~ ~r/\d\.\d{9}/, form
     end
 
     # the PDF content streams are compressed or hex, so the model itself is checked as well
-    for form <- FormPrint.forms() do
+    for form <- layout_forms() do
       {:ok, layout} = FormPrint.layout(form)
       model = FormPrint.resolve(layout, data(), "ru", FormPrint.catalog())
       {_blocks, doc, tables} = FormPrint.Pdf.compile(model)

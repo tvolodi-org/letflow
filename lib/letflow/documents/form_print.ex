@@ -80,6 +80,7 @@ defmodule Letflow.Documents.FormPrint do
 
   alias Letflow.Documents.FormPrint.{Docx, Pdf}
   alias Letflow.Documents.OfficialFormTemplates
+  alias Letflow.Documents.ShippedTemplate
 
   @max_text 500
   # The product's three languages. A FORM supports the ones its own catalog texts exist in
@@ -132,9 +133,9 @@ defmodule Letflow.Documents.FormPrint do
 
   @doc "The shipped form ids."
   @spec forms() :: [String.t()]
-  def forms, do: @forms |> Map.keys() |> Enum.sort()
+  def forms, do: Enum.sort(Map.keys(@forms) ++ ShippedTemplate.forms())
 
-  @doc "The decoded layout of a shipped form, or `:error`."
+  @doc "The decoded layout of a shipped form, or `:error` (a shipped Word template has none)."
   @spec layout(String.t()) :: {:ok, map()} | :error
   def layout(form) when is_binary(form), do: Map.fetch(@forms, form)
   def layout(_), do: :error
@@ -866,7 +867,11 @@ defmodule Letflow.Documents.FormPrint do
 
   defp fill(text, data), do: fill_placeholders(text, data)
 
-  defp value(data, key), do: data[key] |> clean() |> number()
+  defp value(data, key), do: field_value(data, key)
+
+  @doc "The printed text of one field of the data: cleaned, a quantity without trailing zeros."
+  @spec field_value(map(), String.t()) :: String.t()
+  def field_value(data, key), do: data[key] |> clean() |> number()
 
   @doc """
   The one cleaning of a data value: text only, XML-illegal characters dropped, line breaks and
@@ -937,6 +942,50 @@ defmodule Letflow.Documents.FormPrint do
   @spec build_marked(String.t(), map(), String.t(), format(), keyword()) ::
           {:ok, binary(), marks()} | {:error, build_error()}
   def build_marked(form, data, lang, format, opts \\ []) when format in [:pdf, :docx] do
+    if ShippedTemplate.form?(form) and not Keyword.has_key?(opts, :layout),
+      do: build_shipped(form, data, lang, format, opts),
+      else: build_layout(form, data, lang, format, opts)
+  end
+
+  # A shipped Word template (T-5358): Word only, so a PDF is refused with the same code as for a
+  # company's own template; the standard print fills the shipped file.
+  defp build_shipped(form, data, lang, format, opts) do
+    cond do
+      lang not in ShippedTemplate.languages() ->
+        {:error, :lang_not_supported}
+
+      format == :pdf ->
+        {:error, :pdf_own_template}
+
+      true ->
+        case Keyword.fetch(opts, :tenant) do
+          {:ok, prefix} ->
+            case OfficialFormTemplates.print_docx(prefix, form, data, lang, opts) do
+              :standard ->
+                shipped_docx(prefix, form, data, lang, opts, "standard", :none)
+
+              {:ok, bytes} ->
+                marked(bytes, "own", :usable)
+
+              {:fallback, _} ->
+                shipped_docx(prefix, form, data, lang, opts, "standard-fallback", :outdated)
+
+              {:error, _} = error ->
+                error
+            end
+
+          :error ->
+            shipped_docx(nil, form, data, lang, opts, "standard", :none)
+        end
+    end
+  end
+
+  defp shipped_docx(prefix, form, data, lang, opts, mark, own) do
+    with {:ok, bytes} <- OfficialFormTemplates.print_shipped(prefix, form, data, lang, opts),
+         do: marked(bytes, mark, own)
+  end
+
+  defp build_layout(form, data, lang, format, opts) do
     catalog = Keyword.get(opts, :catalog, @catalog)
 
     with {:lang, true} <- {:lang, lang in @langs},
