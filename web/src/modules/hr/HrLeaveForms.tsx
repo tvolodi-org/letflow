@@ -74,7 +74,7 @@ export function LeaveFields({
         onChange={(date_to) => onChange({ ...values, date_to })}
       />
       {values.leave_type === 'annual_leave' && (
-        <Field label={t('hr.leave.field.payMonth')} width="m">
+        <Field label={t('hr.leave.field.payMonth')} width="m" disabled={disabled}>
           <input
             id="hr-leave-pay-month"
             value={values.pay_month}
