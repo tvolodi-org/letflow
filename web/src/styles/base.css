@@ -936,11 +936,15 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
 .lf-tokens, .lf-tokens__stack, .lf-templates, .lf-templates__stack { display: grid; gap: var(--space-4); align-content: start; }
 .lf-tokens__revoked { text-decoration: line-through; opacity: 0.75; }
 .lf-tokens__value { display: block; word-break: break-all; }
-.lf-templates__keys { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); justify-items: start; }
-.lf-templates__editor { display: grid; gap: var(--space-3); flex: 1 1 20rem; min-width: 0; }
+.lf-templates__list { flex: 0 1 22rem; min-width: 0; }
+.lf-templates__editor { flex: 1 1 24rem; min-width: 0; }
 .lf-templates__layout { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: flex-start; }
 .lf-templates__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .lf-templates__langs { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 .lf-templates__scope { margin: 0; }
 .lf-templates__placeholder { margin-right: var(--space-2); }
 .lf-templates__preview-title { margin: 0; }
+
+/* T-5433: the ticked roles of the issue form of a token, and the line of the revoke question. */
+.lf-tokens__checks { display: grid; gap: var(--space-2); }
+.lf-tokens__target { margin: 0; font-weight: 600; }

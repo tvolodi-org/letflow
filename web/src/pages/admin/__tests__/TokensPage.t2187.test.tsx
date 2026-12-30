@@ -50,11 +50,17 @@ const TOKEN = {
   revoked_at: null,
 }
 const USER = { id: 'u-1', username: 'u-1', display_name: 'Owner', email: 'o@example.com', status: 'active', auth_source: 'internal' }
+/** The roles of the company: the form of a token ticks them from this list (T-5433). */
+const ROLE = { id: 'r-1', name: 'SOME_ROLE', is_system: true, permissions: [] }
 
 function stubNetwork(items: unknown[]) {
   const fetchMock = vi.fn(async (url: string) => {
     const path = String(url).split('?')[0]
-    const body = path.endsWith('/identity/tokens') ? { items } : { items: [USER], next_cursor: null, count: 1 }
+    const body = path.endsWith('/identity/tokens')
+      ? { items }
+      : path.endsWith('/identity/roles')
+        ? { items: [ROLE] }
+        : { items: [USER], next_cursor: null, count: 1 }
     return { ok: true, status: 200, statusText: 'OK', json: async () => body, text: async () => JSON.stringify(body), headers: { get: () => null } }
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -88,7 +94,7 @@ describe('T-2187 TokensPage language', () => {
 
   it('K2 ru and kk texts differ from the English ones for the visible strings', () => {
     for (const l of ['ru', 'kk'] as const) {
-      for (const k of ['title', 'issueAction', 'colName', 'colStatus', 'colActions', 'empty', 'revoke'] as const) {
+      for (const k of ['title', 'issueAction', 'colUser', 'colStatus', 'colActions', 'empty', 'revoke'] as const) {
         expect(tokensMessages[l][k]).not.toBe(tokensMessages.en[k])
       }
     }
@@ -103,7 +109,7 @@ describe('T-2187 TokensPage language', () => {
       await waitFor(() => expect(screen.getAllByTestId('datatable-row')).toHaveLength(1))
       expect(screen.getByRole('heading', { name: m.title })).toBeInTheDocument()
       expect(screen.getByText(m.issueAction)).toBeInTheDocument()
-      expect(screen.getByTestId('datatable-header-name')).toHaveTextContent(m.colName)
+      expect(screen.getByTestId('datatable-header-name')).toHaveTextContent(m.colUser)
       expect(screen.getByTestId('datatable-header-issuer')).toHaveTextContent(m.colIssuedBy)
       expect(screen.getByTestId('token-status')).toHaveTextContent(m.statusActive)
       expect(screen.getByRole('button', { name: m.revoke })).toBeInTheDocument()
@@ -121,7 +127,8 @@ describe('T-2187 TokensPage language', () => {
       expect(screen.getByText(m.targetUser)).toBeInTheDocument()
       expect(screen.getByText(m.selectUser)).toBeInTheDocument()
       expect(screen.getByText(m.generatedOnce)).toBeInTheDocument()
-      expect(screen.getByPlaceholderText(m.rolesPlaceholder)).toBeInTheDocument()
+      // The roles are ticked from the list of the roles, not typed with commas (T-5433).
+      expect(screen.getByTestId(`token-role-${ROLE.name}`)).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: m.issueSubmit }))
       expect(await screen.findByText(m.selectUserError)).toBeInTheDocument()
     })
@@ -173,7 +180,7 @@ describe('AC1 the expiry in the shared date-time field (GUI audit F23, rule 10)'
     fireEvent.click(screen.getByRole('button', { name: m.issueAction }))
     const userSelect = document.querySelector('select') as HTMLSelectElement
     fireEvent.change(userSelect, { target: { value: 'u-1' } })
-    fireEvent.change(screen.getByPlaceholderText(m.rolesPlaceholder), { target: { value: 'SOME_ROLE' } })
+    fireEvent.click(screen.getByTestId(`token-role-${ROLE.name}`))
     return fetchMock
   }
 

@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { P, useAccess, roleLabel } from '@/auth/access'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { tokensApi, usersApi } from '@/api/identity'
+import { rolesApi, tokensApi, usersApi } from '@/api/identity'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
-import type { ApiToken, ApiTokenStatus, IssuedToken, User } from '@/types/api'
+import type { ApiToken, ApiTokenStatus, IssuedToken, Role, User } from '@/types/api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { DateTimeField } from '@/components/ui/DateField'
 import { Dialog } from '@/components/ui/Dialog'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
@@ -38,6 +39,9 @@ type TokenRow = ApiToken & {
   user_id?: string
   roles?: string[]
 }
+
+/** The dash of a value that is not there (the product's own dash). */
+const DASH = '—'
 
 interface StatusPresentation {
   label: keyof TokensMessages
@@ -74,7 +78,7 @@ function tokenId(token: TokenRow): string {
  *  them, else the raw id; a dash for legacy tokens with no issuer. */
 function tokenIssuerLabel(token: TokenRow, usersById: Map<string, User>): string {
   const issuerId = token.issuer_user_id
-  if (!issuerId) return '—'
+  if (!issuerId) return DASH
   return usersById.get(issuerId)?.display_name ?? issuerId
 }
 
@@ -105,7 +109,9 @@ export default function TokensPage() {
   const toast = useToast()
   const feedback = useFeedbackMessages()
   const [creating, setCreating] = useState(false)
-  const [form, setForm] = useState({ user_id: '', roles: '', expires_at: '' })
+  const [form, setForm] = useState({ user_id: '', roles: [] as string[], expires_at: '' })
+  /** The check of the form: each error stands at its own field (T-5433). */
+  const [fieldErrors, setFieldErrors] = useState<{ user?: string; roles?: string }>({})
   /** What the expiry field reports: a date without a time is not a moment (GUI audit F23). */
   const [expiryProblem, setExpiryProblem] = useState<string | null>(null)
   const [issuedToken, setIssuedToken] = useState<IssuedToken | null>(null)
@@ -121,6 +127,14 @@ export default function TokensPage() {
     queryKey: tenantKeys.admin.users({ page_size: 200 }),
     queryFn: () => usersApi.list({ page_size: 200 }),
   })
+
+  /** The roles of the company: the same list the form of a new user offers (T-5433). The token carries the
+   *  NAMES of the roles, so the body of the request does not change. */
+  const { data: rolesData } = useQuery({
+    queryKey: tenantKeys.admin.roles(),
+    queryFn: () => rolesApi.list(),
+  })
+  const roleOptions = useMemo(() => (rolesData?.items ?? []) as Role[], [rolesData?.items])
 
   const tokenItems = useMemo(() => (tokenList?.items ?? []) as TokenRow[], [tokenList?.items])
   const usersById = useMemo(() => new Map((users?.items ?? []).map((user) => [user.id ?? user.user_id ?? '', user])), [users?.items])
@@ -140,12 +154,11 @@ export default function TokensPage() {
 
   const createToken = useMutation({
     mutationFn: () => {
-      const roles = form.roles.split(',').map((role) => role.trim()).filter(Boolean)
       if (!form.user_id) throw new Error(tm.selectUserError)
-      if (roles.length === 0) throw new Error(tm.rolesRequiredError)
+      if (form.roles.length === 0) throw new Error(tm.rolesRequiredError)
       return tokensApi.create({
         user_id: form.user_id,
-        roles,
+        roles: form.roles,
         expires_at: form.expires_at || undefined,
       })
     },
@@ -154,7 +167,8 @@ export default function TokensPage() {
       setIssuedToken(res)
       setCreating(false)
       setCreateError('')
-      setForm({ user_id: '', roles: '', expires_at: '' })
+      setFieldErrors({})
+      setForm({ user_id: '', roles: [], expires_at: '' })
     },
     // The wording of the server never reaches the screen: a refusal is named by its class
     // (saveErrorText, the shared rule of T-1553). The check of the form above keeps its own words.
@@ -166,21 +180,28 @@ export default function TokensPage() {
       ),
   })
 
-  /** The check of the form before the server is asked: its own words reach the screen. */
-  function checkIssue(): string | null {
-    if (!form.user_id) return tm.selectUserError
-    if (form.roles.split(',').map((role) => role.trim()).filter(Boolean).length === 0) return tm.rolesRequiredError
-    return null
+  /** The check of the form before the server is asked: every error stands at its own field (T-5433). */
+  function checkIssue(): boolean {
+    const errors: { user?: string; roles?: string } = {}
+    if (!form.user_id) errors.user = tm.selectUserError
+    if (form.roles.length === 0) errors.roles = tm.rolesRequiredError
+    setFieldErrors(errors)
+    return errors.user === undefined && errors.roles === undefined
   }
 
   function submitIssue(): void {
-    const problem = checkIssue()
-    if (problem != null) {
-      setCreateError(problem)
-      return
-    }
+    if (!checkIssue()) return
     setCreateError('')
     createToken.mutate()
+  }
+
+  /** Ticking a role of the list: the roles of the token are the ticked ones. */
+  function toggleRole(name: string, on: boolean): void {
+    setForm((p) => ({
+      ...p,
+      roles: on ? [...p.roles, name] : p.roles.filter((role) => role !== name),
+    }))
+    setFieldErrors((p) => ({ ...p, roles: undefined }))
   }
 
   const revokeToken = useMutation({
@@ -193,7 +214,7 @@ export default function TokensPage() {
   const revokedClass = (token: TokenRow): string => (token.revoked_at ? 'lf-tokens__revoked' : '')
 
   const columns: DataTableColumn<TokenRow>[] = [
-    { id: 'name', header: tm.colName, accessor: (token) => <span className={revokedClass(token)}>{tokenUserLabel(token, usersById, tm)}</span> },
+    { id: 'name', header: tm.colUser, accessor: (token) => <span className={revokedClass(token)}>{tokenUserLabel(token, usersById, tm)}</span> },
     {
       id: 'roles',
       header: tm.colRoles,
@@ -217,7 +238,10 @@ export default function TokensPage() {
     {
       id: 'revoked',
       header: tm.colRevoked,
-      accessor: (token) => <span className={`lf-muted ${revokedClass(token)}`}>{formatDate(token.revoked_at, tm)}</span>,
+      // A token that was not revoked has no date of revocation: a dash, not "Never" (T-5433).
+      accessor: (token) => (
+        <span className={`lf-muted ${revokedClass(token)}`}>{token.revoked_at ? formatDate(token.revoked_at, tm) : DASH}</span>
+      ),
     },
     {
       id: 'status',
@@ -234,6 +258,8 @@ export default function TokensPage() {
     {
       id: 'actions',
       header: tm.colActions,
+      // The actions cell of the design system: on a phone the card carries no "Actions" line (T-5433).
+      actions: true,
       accessor: (token) => {
         const revoked = Boolean(token.revoked_at)
         return canManage && !revoked ? (
@@ -279,15 +305,34 @@ export default function TokensPage() {
               width="l"
               options={userOptions}
               value={form.user_id}
-              onChange={(value) => setForm((p) => ({ ...p, user_id: value }))}
+              onChange={(value) => {
+                setForm((p) => ({ ...p, user_id: value }))
+                setFieldErrors((p) => ({ ...p, user: undefined }))
+              }}
               placeholder={tm.selectUser}
+              error={fieldErrors.user}
             />
-            <Field data-testid="token-roles-field" label={tm.roleSet} width="l">
-              <input
-                value={form.roles}
-                onChange={(e) => setForm((p) => ({ ...p, roles: e.target.value }))}
-                placeholder={tm.rolesPlaceholder}
-              />
+            {/* The roles are ticked from the list of the roles, as in the form of a new user (T-5433).
+                The body of the request carries the names of the ticked roles, as before. */}
+            <Field
+              data-testid="token-roles-field"
+              label={tm.roleSet}
+              width="l"
+              group
+              error={fieldErrors.roles}
+            >
+              <div className="lf-tokens__checks">
+                {roleOptions.map((role) => (
+                  <Checkbox
+                    key={role.id}
+                    name="roles"
+                    checked={form.roles.includes(role.name)}
+                    onChange={(on) => toggleRole(role.name, on)}
+                    label={roleLabel(role.name, uiLocale)}
+                    data-testid={`token-role-${role.name}`}
+                  />
+                ))}
+              </div>
             </Field>
             {/* The expiry is typed in the shared date-time field: the browser's own input shows mm/dd/yyyy on a ru
                 screen (GUI audit F23). The field takes and gives `YYYY-MM-DDTHH:mm`, so the body stays as it was. */}
@@ -358,6 +403,12 @@ export default function TokensPage() {
         onCancel={() => setPendingRevoke(null)}
       >
         <p>{tm.revokeText}</p>
+        {/* The question names the token: whose it is and which roles it has (T-5433). */}
+        <p data-testid="token-revoke-target" className="lf-tokens__target">
+          {tm.revokeTarget
+            .replace('{user}', pendingRevoke ? tokenUserLabel(pendingRevoke, usersById, tm) : '')
+            .replace('{roles}', pendingRevoke ? tokenRoleLabel(pendingRevoke, uiLocale) : '')}
+        </p>
       </Dialog>
     </div>
   )

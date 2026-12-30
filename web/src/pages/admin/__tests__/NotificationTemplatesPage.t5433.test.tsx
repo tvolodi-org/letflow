@@ -40,13 +40,15 @@ vi.mock('@/auth/AuthContext', async (importOriginal) => {
 import NotificationTemplatesPage from '@/pages/admin/NotificationTemplatesPage'
 import { renderWithAccess } from '@/auth/access/testing'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
-import { notificationTemplatesMessages } from '../notificationTemplatesMessages'
+import { notificationTemplateNames, notificationTemplatesMessages } from '../notificationTemplatesMessages'
 
 const BASE = '/api/v1/notification-templates'
 const CATALOGUE = {
   items: [
     { template_key: 'task_assigned', placeholders: ['task_name', 'tenant_name'] },
     { template_key: 'exam_result', placeholders: ['exam_title'] },
+    // A key of a later version of the registry: the message file does not name it.
+    { template_key: 'later_key', placeholders: [] },
   ],
 }
 /** The company has its own text in English only. */
@@ -181,5 +183,32 @@ describe('T-5433 the notification templates page', () => {
     await screen.findByTestId('template-note')
     const put = calls.find((c) => c.method === 'PUT')
     expect(put?.body).toMatchObject({ locale: 'ru', subject: 'Мой текст' })
+  })
+  it('the list shows names, not codes (T-5433)', async () => {
+    renderPage()
+    const row = await screen.findByTestId('template-key-task_assigned')
+    expect(row).toHaveTextContent(notificationTemplateNames.en.task_assigned)
+    expect(row).not.toHaveTextContent('task_assigned')
+    // A key the message file does not name shows its code.
+    expect(await screen.findByTestId('template-key-later_key')).toHaveTextContent('later_key')
+  })
+
+  it('the chooser is a list with the chosen row marked, and Save is the only filled button (T-5433)', async () => {
+    renderPage()
+    const m = notificationTemplatesMessages.en
+    const chosen = await screen.findByTestId('template-key-task_assigned')
+    const other = screen.getByTestId('template-key-exam_result')
+    // The chosen row looks as in the other list-and-detail screens: the shared selected row.
+    expect(chosen).toHaveClass('is-selected')
+    expect(other).not.toHaveClass('is-selected')
+    // The editor stands on the card surface.
+    expect(screen.getByTestId('template-editor')).toHaveClass('lf-card')
+    // Save is the only filled button of the page.
+    const filled = Array.from(document.querySelectorAll('.lf-btn--primary')).map((b) => b.textContent)
+    expect(filled).toEqual([m.save])
+  })
+
+  it('the Russian wording of the missing text starts with the words of the design (T-5433)', () => {
+    expect(notificationTemplatesMessages.ru.noText).toMatch(/^На этом языке нет текста компании/)
   })
 })

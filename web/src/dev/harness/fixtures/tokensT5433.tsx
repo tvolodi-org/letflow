@@ -50,6 +50,11 @@ const routes: FixtureRoute[] = [
     match: (p, m) => p === '/api/v1/identity/users' && m === 'GET',
     reply: () => ({ status: 200, body: { items: [USER], next_cursor: null, count: 1 } }),
   },
+  {
+    // The roles of the company: the form of a token ticks them from this list (T-5433).
+    match: (p, m) => p === '/api/v1/identity/roles' && m === 'GET',
+    reply: () => ({ status: 200, body: { items: ROLES.map((name, i) => ({ id: `r-${i}`, name, is_system: true, permissions: [] })) } }),
+  },
 ]
 
 /** Runs the steps in order, each once its target exists, and holds the harness until `until` shows. */
@@ -91,7 +96,8 @@ const setValue = (find: () => HTMLInputElement | HTMLSelectElement | null, value
 }
 
 const userSelect = () => document.querySelector<HTMLSelectElement>('[data-testid="token-user-field"] select')
-const rolesInput = () => document.querySelector<HTMLInputElement>('[data-testid="token-roles-field"] input')
+/** The box of a role of the list (T-5433): the roles are ticked, not typed. */
+const roleBox = (name: string) => document.querySelector<HTMLInputElement>(`[data-testid="token-role-${name}"]`)
 const issueButton = () => Array.from(document.querySelectorAll<HTMLElement>('.lf-pagehead__actions .lf-btn--primary'))[0] ?? null
 const submitButton = () => document.querySelector<HTMLElement>('[data-testid="token-issue-form"] .lf-btn--primary')
 const revokeButton = () => document.querySelector<HTMLElement>('button.lf-btn--danger')
@@ -100,7 +106,7 @@ const OPEN_ISSUE = [click(issueButton)]
 const ISSUE = [
   ...OPEN_ISSUE,
   setValue(userSelect, 'u-1'),
-  setValue(rolesInput, TENANT_ADMIN_ROLE),
+  click(() => roleBox(TENANT_ADMIN_ROLE)),
   click(submitButton),
 ]
 const REVOKE = [click(revokeButton)]

@@ -29,6 +29,53 @@ export type NotificationTemplatesStrings = {
   unsavedText: string
   changeLanguage: string
   keepEditing: string
+  /** The header of the list of templates and of its column of the state. */
+  colTemplate: string
+  colState: string
+}
+
+/**
+ * The name of every template key of the registry (T-5433): the list shows names, not codes. The name is the
+ * subject of the platform text of the key without its placeholders. A key that is not in this table (a key of
+ * a later version of the registry) shows its code.
+ */
+export const notificationTemplateNames: Record<UiLocale, Record<string, string>> = {
+  en: {
+    asset_expiry_reminder: 'Asset expiry reminder',
+    exam_assigned: 'Exam assigned',
+    exam_reminder: 'Exam reminder',
+    exam_result: 'Exam result',
+    password_reset_hint: 'Set a new password',
+    problem_report_handled: 'Problem report handled',
+    problem_report_status: 'Problem report status',
+    stock_conclusion_expiry: 'Conclusion expiry',
+    task_assigned: 'Task assigned',
+    tenant_registered: 'Tenant registered',
+  },
+  ru: {
+    asset_expiry_reminder: 'Напоминание об окончании срока актива',
+    exam_assigned: 'Экзамен назначен',
+    exam_reminder: 'Напоминание об экзамене',
+    exam_result: 'Результат экзамена',
+    password_reset_hint: 'Установите новый пароль',
+    problem_report_handled: 'Обращение обработано',
+    problem_report_status: 'Статус обращения',
+    stock_conclusion_expiry: 'Окончание срока заключения',
+    task_assigned: 'Назначена задача',
+    tenant_registered: 'Компания зарегистрирована',
+  },
+  kk: {
+    asset_expiry_reminder: 'Активтің мерзімі аяқталуы туралы ескерту',
+    exam_assigned: 'Емтихан тағайындалды',
+    exam_reminder: 'Емтихан ескертуі',
+    exam_result: 'Емтихан нәтижесі',
+    password_reset_hint: 'Жаңа пароль орнатыңыз',
+    problem_report_handled: 'Өтініш өңделді',
+    problem_report_status: 'Өтіністің мәртебесі',
+    stock_conclusion_expiry: 'Қорытындының мерзімі аяқталады',
+    task_assigned: 'Тапсырма тағайындалды',
+    tenant_registered: 'Компания тіркелді',
+  },
 }
 
 export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplatesStrings> = {
@@ -59,6 +106,8 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     unsavedText: 'Changing the language loses the text you have not saved.',
     changeLanguage: 'Change the language',
     keepEditing: 'Keep editing',
+    colTemplate: 'Template',
+    colState: 'State',
   },
   ru: {
     title: 'Шаблоны уведомлений',
@@ -81,12 +130,14 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     removed: 'Удалено. Снова используется текст платформы.',
     empty: 'Шаблоны не зарегистрированы.',
     saveFailed: 'Текст отклонён. Проверьте тему, текст и поля подстановки.',
-    noText: 'В этом языке нет текста компании для этого шаблона. Отправляется текст платформы.',
+    noText: 'На этом языке нет текста компании для этого шаблона. Отправляется текст платформы.',
     languagesWithText: 'Свой текст компании есть на языках:',
     unsavedTitle: 'Текст не сохранён',
     unsavedText: 'Смена языка потеряет несохранённый текст.',
     changeLanguage: 'Сменить язык',
     keepEditing: 'Продолжить редактирование',
+    colTemplate: 'Шаблон',
+    colState: 'Состояние',
   },
   kk: {
     title: 'Хабарландыру үлгілері',
@@ -115,5 +166,7 @@ export const notificationTemplatesMessages: Record<UiLocale, NotificationTemplat
     unsavedText: 'Тілді ауыстырсаңыз, сақталмаған мәтін жоғалады.',
     changeLanguage: 'Тілді ауыстыру',
     keepEditing: 'Әзгертуді жалғастыру',
+    colTemplate: 'Үлгі',
+    colState: 'Күйі',
   },
 }

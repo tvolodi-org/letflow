@@ -12,6 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { DataTable } from '@/components/ui/DataTable'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -22,9 +23,15 @@ import { notificationTemplatesApi } from '@/api/notificationTemplates'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { UI_LOCALE_LABELS, useUiLocale } from '@/i18n/uiLocaleStore'
 import type { NotificationTemplatePreview } from '@/types/api'
-import { notificationTemplatesMessages } from './notificationTemplatesMessages'
+import { notificationTemplateNames, notificationTemplatesMessages } from './notificationTemplatesMessages'
 
 const TEMPLATE_LOCALES = ['en', 'ru', 'kk'] as const
+
+/** The name of a template: the list shows names, not codes (T-5433). A key that the message file does not
+ *  name (a key of a later version of the registry) shows its code. */
+function templateName(key: string, locale: string): string {
+  return notificationTemplateNames[locale as 'en' | 'ru' | 'kk']?.[key] ?? key
+}
 
 export default function NotificationTemplatesPage(): React.ReactElement {
   const qc = useQueryClient()
@@ -144,105 +151,115 @@ export default function NotificationTemplatesPage(): React.ReactElement {
             <p data-testid="notification-templates-empty">{msg.empty}</p>
           ) : (
             <div className="lf-templates__layout">
-              <ul aria-label={msg.keys} data-testid="template-keys" className="lf-templates__keys">
-                {items.map((i) => (
-                  <li key={i.template_key}>
-                    <Button
-                      variant={i.template_key === key ? 'primary' : 'ghost'}
-                      size="sm"
-                      data-testid={`template-key-${i.template_key}`}
-                      onClick={() => {
-                        setSelectedKey(i.template_key)
-                        setNote(null)
-                        setFailed(false)
-                      }}
-                    >
-                      <span className="mono">{i.template_key}</span>
-                      {' · '}
-                      {customised(i.template_key) ? msg.customised : msg.platformDefault}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+              {/* The chooser is a list, not green buttons: the chosen template is the selected row, as in
+                  the other list-and-detail screens (T-5433). */}
+              <div className="lf-templates__list" aria-label={msg.keys} data-testid="template-keys">
+                <DataTable
+                  columns={[
+                    { id: 'template', header: msg.colTemplate, accessor: (i) => templateName(i.template_key, uiLocale) },
+                    {
+                      id: 'state',
+                      header: msg.colState,
+                      accessor: (i) => (
+                        <span className="lf-muted">{customised(i.template_key) ? msg.customised : msg.platformDefault}</span>
+                      ),
+                    },
+                  ]}
+                  data={items}
+                  getRowId={(i) => i.template_key}
+                  selectedId={key}
+                  onRowClick={(i) => {
+                    setSelectedKey(i.template_key)
+                    setNote(null)
+                    setFailed(false)
+                  }}
+                  rowProps={(i) => ({ 'data-testid': `template-key-${i.template_key}` })}
+                  density="compact"
+                  emptyMessage={msg.empty}
+                />
+              </div>
 
               {entry && (
-                <div data-testid="template-editor" className="lf-templates__editor">
-                  <Select
-                    label={msg.locale}
-                    width="s"
-                    options={TEMPLATE_LOCALES.map((l) => ({ value: l, label: UI_LOCALE_LABELS[l] }))}
-                    value={locale}
-                    onChange={askLocale}
-                  />
-                  {stored == null && (
-                    <div data-testid="template-no-text" className="lf-templates__stack">
-                      <Banner tone="info">{msg.noText}</Banner>
-                      {languagesWithText.length > 0 && (
-                        <div className="lf-templates__langs">
-                          <span className="lf-muted">{msg.languagesWithText}</span>
-                          {languagesWithText.map((l) => (
-                            <Button key={l} variant="secondary" size="sm" onClick={() => askLocale(l)}>
-                              {UI_LOCALE_LABELS[l as keyof typeof UI_LOCALE_LABELS] ?? l}
-                            </Button>
+                <section className="lf-card lf-templates__editor" data-testid="template-editor">
+                  <div className="lf-card__body lf-templates__stack">
+                    <Select
+                      label={msg.locale}
+                      width="s"
+                      options={TEMPLATE_LOCALES.map((l) => ({ value: l, label: UI_LOCALE_LABELS[l] }))}
+                      value={locale}
+                      onChange={askLocale}
+                    />
+                    {stored == null && (
+                      <div data-testid="template-no-text" className="lf-templates__stack">
+                        <Banner tone="info">{msg.noText}</Banner>
+                        {languagesWithText.length > 0 && (
+                          <div className="lf-templates__langs">
+                            <span className="lf-muted">{msg.languagesWithText}</span>
+                            {languagesWithText.map((l) => (
+                              <Button key={l} variant="secondary" size="sm" onClick={() => askLocale(l)}>
+                                {UI_LOCALE_LABELS[l as keyof typeof UI_LOCALE_LABELS] ?? l}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <Field label={msg.subject} width="l">
+                      <input data-testid="template-subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
+                    </Field>
+                    <Field label={msg.body} width="l">
+                      <textarea data-testid="template-body" rows={6} value={body} onChange={(e) => setBody(e.target.value)} />
+                    </Field>
+                    <div data-testid="template-placeholders">
+                      {msg.placeholders}:{' '}
+                      {entry.placeholders.length === 0
+                        ? msg.noPlaceholders
+                        : entry.placeholders.map((p) => (
+                            <code key={p} className="mono lf-templates__placeholder">{`{${p}}`}</code>
                           ))}
-                        </div>
+                    </div>
+                    {entry.placeholders.map((p) => (
+                      <Field key={p} label={`${msg.previewValue} ${p}`} width="m">
+                        <input
+                          data-testid={`preview-value-${p}`}
+                          value={values[p] ?? ''}
+                          onChange={(e) => setValues({ ...values, [p]: e.target.value })}
+                        />
+                      </Field>
+                    ))}
+                    <div className="lf-templates__actions">
+                      {/* The only filled button of the page (T-5433). */}
+                      <Button variant="primary" size="sm" data-testid="template-save" loading={save.isPending} onClick={() => save.mutate()}>
+                        {msg.save}
+                      </Button>
+                      <Button variant="secondary" size="sm" data-testid="template-preview" loading={previewMutation.isPending} onClick={() => previewMutation.mutate()}>
+                        {msg.preview}
+                      </Button>
+                      {stored && (
+                        <Button variant="danger" size="sm" data-testid="template-remove" loading={remove.isPending} onClick={() => remove.mutate()}>
+                          {msg.remove}
+                        </Button>
                       )}
                     </div>
-                  )}
-                  <Field label={msg.subject} width="l">
-                    <input data-testid="template-subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
-                  </Field>
-                  <Field label={msg.body} width="l">
-                    <textarea data-testid="template-body" rows={6} value={body} onChange={(e) => setBody(e.target.value)} />
-                  </Field>
-                  <div data-testid="template-placeholders">
-                    {msg.placeholders}:{' '}
-                    {entry.placeholders.length === 0
-                      ? msg.noPlaceholders
-                      : entry.placeholders.map((p) => (
-                          <code key={p} className="mono lf-templates__placeholder">{`{${p}}`}</code>
-                        ))}
-                  </div>
-                  {entry.placeholders.map((p) => (
-                    <Field key={p} label={`${msg.previewValue} ${p}`} width="m">
-                      <input
-                        data-testid={`preview-value-${p}`}
-                        value={values[p] ?? ''}
-                        onChange={(e) => setValues({ ...values, [p]: e.target.value })}
-                      />
-                    </Field>
-                  ))}
-                  <div className="lf-templates__actions">
-                    <Button variant="primary" size="sm" data-testid="template-save" loading={save.isPending} onClick={() => save.mutate()}>
-                      {msg.save}
-                    </Button>
-                    <Button variant="secondary" size="sm" data-testid="template-preview" loading={previewMutation.isPending} onClick={() => previewMutation.mutate()}>
-                      {msg.preview}
-                    </Button>
-                    {stored && (
-                      <Button variant="danger" size="sm" data-testid="template-remove" loading={remove.isPending} onClick={() => remove.mutate()}>
-                        {msg.remove}
-                      </Button>
+                    {note && (
+                      <div role="status" data-testid="template-note">
+                        <Banner tone="success">{note}</Banner>
+                      </div>
+                    )}
+                    {failed && (
+                      <div role="alert" data-testid="template-error">
+                        <Banner tone="danger">{msg.saveFailed}</Banner>
+                      </div>
+                    )}
+                    {preview && (
+                      <div data-testid="template-preview-result">
+                        <h2 className="lf-templates__preview-title">{msg.previewTitle}</h2>
+                        <p data-testid="template-preview-subject">{preview.subject}</p>
+                        <p data-testid="template-preview-body">{preview.body}</p>
+                      </div>
                     )}
                   </div>
-                  {note && (
-                    <div role="status" data-testid="template-note">
-                      <Banner tone="success">{note}</Banner>
-                    </div>
-                  )}
-                  {failed && (
-                    <div role="alert" data-testid="template-error">
-                      <Banner tone="danger">{msg.saveFailed}</Banner>
-                    </div>
-                  )}
-                  {preview && (
-                    <div data-testid="template-preview-result">
-                      <h2 className="lf-templates__preview-title">{msg.previewTitle}</h2>
-                      <p data-testid="template-preview-subject">{preview.subject}</p>
-                      <p data-testid="template-preview-body">{preview.body}</p>
-                    </div>
-                  )}
-                </div>
+                </section>
               )}
             </div>
           )}
