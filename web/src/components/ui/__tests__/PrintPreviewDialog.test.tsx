@@ -567,7 +567,7 @@ describe('PrintAction — a form with an own template prints as Word only', () =
     await openMenu(user)
     await user.click(screen.getByTestId('print-action-contract'))
     expect((await screen.findByTestId('print-action-word-only')).textContent).toBe(
-      "This form uses your company's own template and prints as Word (.docx) only.",
+      'This form is printed from a Word template, so it prints as Word (.docx) only.',
     )
     expect(document.querySelector('iframe')).toBeNull()
     expect(screen.queryByTestId('print-action-save-pdf')).toBeNull()
@@ -611,13 +611,13 @@ describe('PrintAction — a form with an own template prints as Word only', () =
 
   it('L5 the line in en, ru and kk', () => {
     expect(printMessages.en['print.template.wordOnly']).toBe(
-      "This form uses your company's own template and prints as Word (.docx) only.",
+      'This form is printed from a Word template, so it prints as Word (.docx) only.',
     )
     expect(printMessages.ru['print.template.wordOnly']).toBe(
-      'Эта форма печатается по шаблону вашей организации, только в Word (.docx).',
+      'Эта форма печатается по шаблону Word, только в Word (.docx).',
     )
     expect(printMessages.kk['print.template.wordOnly']).toBe(
-      'Бұл нысан ұйымыңыздың үлгісі бойынша тек Word (.docx) түрінде басылады.',
+      'Бұл нысан Word үлгісі бойынша тек Word (.docx) түрінде басылады.',
     )
   })
 })
