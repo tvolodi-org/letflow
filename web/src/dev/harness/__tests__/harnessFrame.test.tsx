@@ -50,7 +50,8 @@ describe('the frame around a harness screen', () => {
   it('the official forms shell screen has one side menu', async () => {
     // fixtures/officialFormTemplates.tsx mounts AppShell for this screen only
     renderHarness('official-forms-hr-contract-shell')
-    await waitFor(() => expect(sideMenus()).toBeGreaterThan(0), WAIT)
+    // the screen's own content first: its lazy shell is drawn only then
+    expect((await screen.findAllByText('Labour contract', {}, WAIT)).length).toBeGreaterThan(0)
     expect(sideMenus()).toBe(1)
     expect(document.querySelectorAll('main')).toHaveLength(1)
   }, TEST_TIMEOUT)
