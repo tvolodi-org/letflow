@@ -972,6 +972,265 @@ defmodule Letflow.CiSelectTestsTest do
     end
   end
 
+  describe "the exact set of money, ledger, access and tenant tests (T-5423)" do
+    @exact_set "test/exact_set.txt"
+
+    defp listed(file) do
+      for line <- String.split(File.read!(Path.join(@root, file)), "\n", trim: true),
+          name = line |> String.split("#") |> hd() |> String.trim(),
+          name != "",
+          do: name
+    end
+
+    test "every test of these kinds is in the set or left out with a reason" do
+      code = """
+      import subprocess, sys
+      sys.path.insert(0, 'scripts')
+      import ci_select_tests as s
+      tests = [p for p in s.tracked('.') if p.startswith('test/') and p.endswith('_test.exs')]
+      print('\\n'.join(s.exact_set_problems(tests, '.')), end='')
+      """
+
+      assert {"", 0} =
+               System.cmd("python3", ["-I", "-B", "-c", code], cd: @root, stderr_to_stdout: true)
+    end
+
+    test "a pull request and a merge group run every listed file, whatever the selection says" do
+      exact = listed(@exact_set)
+      assert "test/letflow/ledger/post_balance_test.exs" in exact
+      assert "test/letflow/plugs/auth_pipeline_test.exs" in exact
+      assert "test/letflow/api/platform_escalation_guard_test.exs" in exact
+      assert "test/letflow/routers/tenant_scope_enforcement_on_test.exs" in exact
+
+      for event <- ["pull_request", "merge_group"] do
+        {kv, plan} = select([@leaf], ["--event", event, "--exact-set"])
+        files = Enum.map(plan, &plan_path/1)
+
+        assert exact -- files == []
+        assert files == Enum.uniq(files)
+        assert kv["exact_set_file"] == @exact_set
+        assert kv["exact_set_count"] == Integer.to_string(length(exact))
+        assert kv["reason"] =~ "exact set #{@exact_set}: #{length(exact)} files"
+      end
+    end
+
+    test "a web-only or docs-only change does not run it" do
+      for path <- ["web/src/a.ts", "docs/requirements.yaml"] do
+        {kv, _} = select([path], ["--event", "pull_request", "--exact-set"])
+        assert kv["exact_set_count"] == "0"
+      end
+    end
+
+    @tag :tmp_dir
+    test "the check names a new test that is not listed, and a bad line", %{tmp_dir: dir} do
+      seed =
+        seed_tree(dir, "exact", [
+          {"test/letflow/ledger/new_test.exs", ""},
+          {"test/letflow/a_permission_test.exs", ""},
+          {"test/letflow/api/x_tenant_guard_test.exs", ""},
+          {"test/letflow/api/platform_x_guard_test.exs", ""},
+          {"test/letflow/api_token_auth_x_test.exs", ""},
+          {"test/letflow/x_secrets_test.exs", ""},
+          {"test/letflow/api/scope/x_test.exs", ""},
+          {"test/letflow/tenant_provisioner/x_test.exs", ""},
+          {"test/letflow/routers/x_redaction_test.exs", ""},
+          {"test/letflow/routers/x_participation_test.exs", ""},
+          {"test/letflow/routers/x_restricted_test.exs", ""},
+          {"test/letflow/scripts/sod_test.exs", ""},
+          {"test/letflow/routers/x_visibility_test.exs", ""},
+          {"test/letflow/engine/separation_of_duties_test.exs", ""},
+          {"test/letflow/routers/x_distinct_from_test.exs", ""},
+          {"test/letflow/routers/x_self_add_test.exs", ""},
+          {"test/letflow/routers/identity_x_test.exs", ""},
+          {"test/letflow/login_directory/x_test.exs", ""},
+          {"test/letflow/x_cross_tenant_test.exs", ""},
+          {"test/letflow/x_approval_test.exs", ""},
+          {"test/letflow/approval/x_test.exs", ""},
+          {"test/letflow/x_outbound_test.exs", ""},
+          {@exact_set, "test/letflow/a_permission_test.exs\ntest/letflow/gone_test.exs  # x\n"}
+        ])
+
+      code = """
+      import sys
+      sys.path.insert(0, 'scripts')
+      import ci_select_tests as s
+      tests = [p for p in s.tracked('.') if p.endswith('_test.exs')]
+      print('\\n'.join(s.exact_set_problems(tests, '.')))
+      """
+
+      {out, 0} = System.cmd("python3", ["-I", "-B", "-c", code], cd: seed)
+      assert out =~ "add it to #{@exact_set}"
+      assert out =~ "test/letflow/ledger/new_test.exs protects"
+
+      for name <-
+            ~w(api/x_tenant_guard api/platform_x_guard api_token_auth_x x_secrets api/scope/x
+                     tenant_provisioner/x routers/x_redaction routers/x_participation
+                     routers/x_restricted scripts/sod routers/x_visibility
+                     engine/separation_of_duties routers/x_distinct_from routers/x_self_add
+                     routers/identity_x login_directory/x x_cross_tenant x_approval approval/x
+                     x_outbound) do
+        assert out =~ "test/letflow/#{name}_test.exs protects"
+      end
+
+      assert out =~ "does not exist: test/letflow/gone_test.exs"
+      assert out =~ "gives no # reason for test/letflow/a_permission_test.exs"
+    end
+
+    @tag :tmp_dir
+    test "the cut-off is refused for a left-out file that needs no database", %{tmp_dir: dir} do
+      pure = "test/letflow/identity/pure_test.exs"
+      db = "test/letflow/identity/db_test.exs"
+
+      seed =
+        seed_tree(dir, "cut_off", [
+          {pure, "defmodule PureTest do\n  use ExUnit.Case\nend\n"},
+          {db, "defmodule DbTest do\n  use Letflow.DataCase\nend\n"},
+          {@exact_set, ""},
+          {"test/exact_set_left_out.txt",
+           "#{pure}  # over the 3 s cut-off\n#{db}  # over the 3 s cut-off\n"}
+        ])
+
+      code = """
+      import sys
+      sys.path.insert(0, 'scripts')
+      import ci_select_tests as s
+      tests = [p for p in s.tracked('.') if p.endswith('_test.exs')]
+      print('\\n'.join(s.exact_set_problems(tests, '.')))
+      """
+
+      {out, 0} = System.cmd("python3", ["-I", "-B", "-c", code], cd: seed)
+      assert out =~ "#{pure} needs no database"
+      refute out =~ "#{db} needs no database"
+    end
+
+    @tag :tmp_dir
+    test "a missing list fails the selection", %{tmp_dir: dir} do
+      seed = seed_tree(dir, "no_list", [{"test/letflow/ledger/new_test.exs", ""}])
+
+      {out, code} =
+        System.cmd(
+          "bash",
+          [
+            "-c",
+            "echo lib/letflow/x.ex | python3 -I -B scripts/ci_select_tests.py " <>
+              "--event pull_request --exact-set"
+          ],
+          cd: seed
+        )
+
+      assert code == 1
+      assert out =~ "mode=error"
+      assert out =~ "exact set #{@exact_set} is missing or empty"
+    end
+
+    @tag timeout: 30_000
+    test "a plan with the set is placed by the measured times, so the slow files do not pile up" do
+      code = """
+      import collections, sys, types
+      sys.path.insert(0, 'scripts')
+      import ci_select_tests as s
+      tests = [p for p in s.tracked('.') if p.startswith('test/') and p.endswith('_test.exs')]
+      exact = s.exact_set_tests(tests, '.')
+      weights, _ = s.read_manifest('test/shard_manifest.txt')
+      measured = {}
+      for line in s.read(s.PLAN_WEIGHTS_FILE).splitlines():
+          if line and not line.startswith('#'):
+              measured[line.split()[0]] = float(line.split()[1])
+      def cost(t):
+          return measured[t] if t in measured else weights.get(t) or s.UNMEASURED_MS
+      args = types.SimpleNamespace(shards=8, per_shard=4)
+      plan, _ = s.add_whole_files([], exact, weights, args, 15000.0)
+      placed = s.rebalance(plan, weights, '.', args)
+      assert sorted(l.split()[1] for l in placed) == sorted(exact)
+      load = collections.defaultdict(float)
+      for line in placed:
+          part, test = line.split()
+          load[part] += cost(test)
+      biggest = max(cost(t) for t in exact)
+      mean = sum(load.values()) / 32
+      assert max(load.values()) <= max(biggest, mean * 1.1), (max(load.values()), biggest, mean)
+      print('OK', end='')
+      """
+
+      assert {"OK", 0} =
+               System.cmd("python3", ["-I", "-B", "-c", code], cd: @root, stderr_to_stdout: true)
+    end
+
+    # Four files on two partitions. Without the placement by measured times they alternate by
+    # name; with 0 ms read as "unmeasured" the last one joins the slow file.
+    @tag :tmp_dir
+    test "the script places its plan file by the measured times; 0 ms is a time",
+         %{tmp_dir: dir} do
+      [slow | zeros] = names = for n <- 1..4, do: "test/letflow/ledger/f#{n}_test.exs"
+      weights = "#{slow} 6000\n" <> Enum.map_join(zeros, &"#{&1} 0\n")
+
+      seed =
+        seed_tree(
+          dir,
+          "placed",
+          Enum.map(names, &{&1, ""}) ++
+            [
+              {@exact_set, Enum.map_join(names, &"#{&1}  # a\n")},
+              {"test/plan_weights.txt", weights}
+            ]
+        )
+
+      {out, 0} =
+        System.cmd(
+          "bash",
+          [
+            "-c",
+            "echo lib/letflow/x.ex | python3 -I -B scripts/ci_select_tests.py " <>
+              "--event pull_request --exact-set --shards 1 --per-shard 2 --plan-out plan.txt"
+          ],
+          cd: seed
+        )
+
+      assert out =~ "mode=selective"
+
+      lines = String.split(File.read!(Path.join(seed, "plan.txt")), "\n", trim: true)
+
+      plan =
+        Map.new(lines, fn line ->
+          line |> String.split(" ") |> Enum.reverse() |> List.to_tuple()
+        end)
+
+      assert Enum.sort(Map.keys(plan)) == names
+      assert [other] = zeros |> Enum.map(&plan[&1]) |> Enum.uniq()
+      assert other != plan[slow]
+    end
+
+    @tag :tmp_dir
+    test "a listed file that does not exist fails the selection", %{tmp_dir: dir} do
+      seed =
+        seed_tree(dir, "gone_listed", [
+          {"test/letflow/ledger/new_test.exs", ""},
+          {@exact_set, "test/letflow/ledger/new_test.exs  # a\ntest/letflow/gone_test.exs  # b\n"}
+        ])
+
+      {out, code} =
+        System.cmd(
+          "bash",
+          [
+            "-c",
+            "echo lib/letflow/x.ex | python3 -I -B scripts/ci_select_tests.py " <>
+              "--event pull_request --exact-set"
+          ],
+          cd: seed
+        )
+
+      assert code == 1
+      assert out =~ "mode=error"
+      assert out =~ "do not exist (edit the list): test/letflow/gone_test.exs"
+    end
+
+    test "ci.yml passes it on every bounded run and prints the file" do
+      yml = File.read!(@ci_yml)
+      assert yml =~ ~r/^\s+args\+=\(--exact-set\)$/m
+      assert yml =~ "grep -E '^unit_tier_|^exact_set_'"
+    end
+  end
+
   test "test_parallel.sh knows the plan hook and parses" do
     path = Path.join(@root, "scripts/test_parallel.sh")
     assert {_, 0} = System.cmd("bash", ["-n", path], env: Letflow.Test.TestParallelEnv.cmd_env())
