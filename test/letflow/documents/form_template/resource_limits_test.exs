@@ -53,10 +53,13 @@ defmodule Letflow.Documents.FormTemplate.ResourceLimitsTest do
   end
 
   test "13: more elements than the limit are refused" do
-    # Attributes vary the text enough to stay under the compression ratio limit.
-    body = Enum.map_join(1..400_001, &~s(<w:p w:i="#{rem(&1 * 7919, 9973)}"/>))
+    # Attributes vary the text enough to stay under the compression ratio limit, and little
+    # enough to stay well under the compressed limit with any deflate implementation.
+    body = Enum.map_join(1..400_001, &~s(<w:p w:i="#{:erlang.phash2(&1, 100)}"/>))
+    bytes = upload(document(body))
+    assert byte_size(bytes) < div(FormTemplate.limits().compressed * 3, 4)
     assert {:error, [%{code: :xml_unreadable}]} = Xml.parse(document(body))
-    assert {:error, [%{code: :xml_unreadable}]} = FormTemplate.check("z2", upload(document(body)))
+    assert {:error, [%{code: :xml_unreadable}]} = FormTemplate.check("z2", bytes)
   end
 
   @tag timeout: 20_000
