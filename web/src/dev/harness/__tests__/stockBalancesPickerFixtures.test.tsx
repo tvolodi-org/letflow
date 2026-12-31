@@ -39,4 +39,15 @@ describe('the harness screens of the balances filters', () => {
     expect(list.textContent).toContain('Safety helmet')
     expect((list.textContent ?? '').indexOf('ITM-0001')).toBeLessThan((list.textContent ?? '').indexOf('Safety helmet'))
   })
+
+  it('registers the screen of the phone sheet (the browser test drives it with the mouse)', () => {
+    expect(Object.keys(HARNESS_SCREENS)).toEqual(expect.arrayContaining(['stock-balances-picker-phone']))
+  })
+
+  it('the screen of the phone sheet opens nothing by itself (the test presses the controls)', async () => {
+    renderHarness('stock-balances-picker-phone')
+    // The screen is there; the sheet of the filters is NOT open: the test opens it with the mouse.
+    await screen.findByTestId('balance-filter-item-input')
+    expect(screen.queryByTestId('filter-bar-sheet')).toBeNull()
+  })
 })

@@ -72,12 +72,25 @@ function withAuth(page: ReactElement): ReactElement {
 }
 
 /** REQ-968: opens the list of a filter the way a person does, by its focus (the screenshot tool cannot
- *  click). The list of the item filter shows the code of the record first and its name after it. */
+ *  click). The list of the item filter shows the code of the record first and its name after it.
+ *
+ *  On a phone the filters of the screen stand behind the button "Filters" (T-5428): the sheet opens
+ *  first, and the picker of the filter then stands INSIDE the sheet (a dialog). The picture of the
+ *  phone therefore shows the list of the picker inside the sheet, the way the person meets it. */
 function OpenPicker({ name }: { name: string }) {
   useEffect(() => {
     let frame = 0
     let tries = 0
+    let sheetAsked = false
     const tick = () => {
+      // The button of the filters exists only on a phone; on a desktop the filters stand in the bar.
+      const filtersButton = document.querySelector<HTMLElement>('[data-testid="filter-bar-filters"]')
+      if (filtersButton && !sheetAsked) {
+        sheetAsked = true
+        filtersButton.click()
+        frame = requestAnimationFrame(tick)
+        return
+      }
       const input = document.querySelector<HTMLInputElement>(`[data-testid="balance-filter-${name}-input"]`)
       if (input && !input.disabled) {
         input.focus()
@@ -97,5 +110,14 @@ export const stockBalancesPickerScreens: HarnessScreen[] = [
     name: 'stock-balances-picker',
     routes,
     render: () => withAuth(<><BalancesPage /><OpenPicker name="item" /></>),
+  },
+  {
+    // The same screen without the automatic opening: the browser test opens the sheet of the filters
+    // and the list of the picker with the mouse itself (the rule of the design page for a picker in
+    // a dialog: the list lies above the dialog and its shade, and a record is chosen there with the
+    // mouse).
+    name: 'stock-balances-picker-phone',
+    routes,
+    render: () => withAuth(<BalancesPage />),
   },
 ]
