@@ -682,4 +682,21 @@ defmodule Letflow.Routers.WebhooksTest do
       assert moduledoc =~ "web/src/types/api.ts"
     end
   end
+
+  describe "T-5451 a refused create is a 422, not a 500" do
+    test "a refused URL and a NUL byte answer 422 and create nothing" do
+      tenant = provisioned_tenant("t5451-webhooks")
+
+      for body <- [
+            %{"target_url" => "http://127.0.0.1/hook"},
+            %{"target_url" => "https://example.com/hook", "description" => "a" <> <<0>>}
+          ] do
+        {conn, _json} = create_subscription(tenant, ["TENANT_ADMIN"], body)
+        assert conn.status == 422, "#{conn.status} #{conn.resp_body}"
+      end
+
+      {:ok, subscriptions} = Letflow.Webhooks.list(prefix: tenant.schema_name)
+      assert subscriptions == []
+    end
+  end
 end

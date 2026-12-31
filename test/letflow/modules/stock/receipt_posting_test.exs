@@ -20,6 +20,8 @@ defmodule Letflow.Modules.Stock.ReceiptPostingTest do
   @balance ~w(last_posting_seq location lot org_unit quantity responsible sku unit_ref)
   @price "123.456000000"
   @value "987.654000000"
+  alias Letflow.Engine.Task
+  alias Letflow.EventStore.InstanceProjection
 
   setup do
     P.setup!()
@@ -137,4 +139,42 @@ defmodule Letflow.Modules.Stock.ReceiptPostingTest do
     P.post_and_complete!(ctx, doc["id"])
     assert_key_sets(ctx, doc["id"])
   end
+
+  test "T-5451-30: a completed task of another definition does not name who posted", ctx do
+    doc = P.issue!(ctx)
+    task = P.pending_task(ctx, doc["id"], "post")
+    posted = P.post_and_complete!(ctx, doc["id"])
+    attacker = Ecto.UUID.generate()
+
+    # A lookalike: the same node id and document_id, a later completion, a definition of its own.
+    projection = Repo.get!(InstanceProjection, task.instance_id, prefix: ctx.schema)
+    completed = Repo.get!(Task, task.id, prefix: ctx.schema)
+    other_instance = Ecto.UUID.generate()
+
+    Repo.insert!(
+      copy(projection, instance_id: other_instance, definition_id: Ecto.UUID.generate()),
+      prefix: ctx.schema
+    )
+
+    Repo.insert!(
+      copy(completed,
+        id: Ecto.UUID.generate(),
+        instance_id: other_instance,
+        completed_by: attacker,
+        completed_at: DateTime.add(completed.completed_at, 60, :second)
+      ),
+      prefix: ctx.schema
+    )
+
+    after_spoof = P.get!(ctx, doc["id"])
+    assert after_spoof["posted_by"] == posted["posted_by"]
+    refute after_spoof["posted_by"] == attacker
+  end
+
+  defp copy(%module{} = row, changes),
+    do:
+      struct(
+        module,
+        row |> Map.from_struct() |> Map.drop([:__meta__]) |> Map.merge(Map.new(changes))
+      )
 end

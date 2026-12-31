@@ -189,4 +189,13 @@ defmodule Letflow.TimeCodesTest do
     assert Kinds.defaults("XX") == Kinds.defaults("KZ")
     assert Kinds.valid?("downtime") and not Kinds.valid?("nap") and not Kinds.valid?(nil)
   end
+
+  test "T-5451 a NUL byte in a legend is refused, not a 500" do
+    t = S.tenant!()
+
+    assert {:error, {:time_code_invalid, "legend"}} =
+             TimeCodes.put_row(t.schema_name, "downtime", %{"legend" => "a" <> <<0>>}, actor())
+
+    assert Repo.all(Row, prefix: t.schema_name) == []
+  end
 end

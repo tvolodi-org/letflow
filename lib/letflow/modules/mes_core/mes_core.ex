@@ -75,6 +75,10 @@ defmodule Letflow.Modules.MesCore do
   `Letflow.Modules.MesCore.Certificate.read/2`, with the permission `MesCertificateRead`, granted to MES_QA_RELEASER
   and MES_SHIFT_LEAD (signed `grants_widening`, D-290). No write, no migration.
 
+  M9 part 4 (REQ-935, version 0.20.0): the pack description of `mes_signature` names the four closed values
+  (prepared, verified, approved, released) instead of free text. A description is not part of the logical shape
+  of an entity definition, so an installed tenant keeps the definition it stores and the upgrade stays class A.
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -106,7 +110,8 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.19.0",
+    version: "0.20.0",
+    # 0.20.0 (REQ-935 part 4, MES M9d) names the four closed values in the pack description of mes_signature (class A: no type change).
     # 0.19.0 (REQ-937 part 2, MES M11) adds MesCertificateRead, the certificate route and its two role grants (class A: no type change).
     # 0.18.0 (REQ-936 part 5, MES M10) grants the eleven permissions to the four MES roles (D-290; class A: no type change).
     # 0.17.0 (REQ-935 part 3, MES M9c) adds the sign and close routes of a deviation, both MesDeviationManage (class A: no type change).
