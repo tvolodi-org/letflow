@@ -1,15 +1,16 @@
-// T-5334: 390 px pictures of the tenant home with the stock entry (the
+// T-5334: pictures of the tenant home with the stock entry (the
 // installed list holds stock AND codes) and without it (the list holds only
-// stock). Writes PNGs to $TEAM_TASKDIR/shots (system temp when unset).
+// stock), at 390 and 1440 px, en/ru/kk, light/dark.
+// Writes PNGs to $TEAM_TASKDIR/shots (system temp when unset).
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:letflow/design_system/design_system.dart';
 import 'package:letflow/bootstrap/navigation_bootstrap.dart';
 import 'package:letflow/definitions/definitions.dart';
 import 'package:letflow/definitions/tenant_home_screen.dart';
@@ -17,6 +18,7 @@ import 'package:letflow/i18n/ui_locale.dart';
 
 import '../support/fake_http_gateway.dart';
 import '../support/load_test_catalogue.dart';
+import '../support/theme_shots.dart';
 
 const _stock = InstalledModule(moduleId: 'stock', version: '1.0.0');
 const _codes = InstalledModule(moduleId: 'codes', version: '1.0.0');
@@ -24,18 +26,20 @@ const _codes = InstalledModule(moduleId: 'codes', version: '1.0.0');
 final _key = GlobalKey();
 
 Future<void> _shot(WidgetTester t, String name) async {
-  final dir = Directory(
-    '${Platform.environment['TEAM_TASKDIR'] ?? Directory.systemTemp.path}/shots',
-  )..createSync(recursive: true);
+  final dir = shotDirectory();
   await t.runAsync(() async {
     final b = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final img = await b.toImage(pixelRatio: 1);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
-    File('${dir.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+    File('${dir.path}/$name').writeAsBytesSync(data!.buffer.asUint8List());
   });
 }
 
-Future<void> _pumpHome(WidgetTester t, List<InstalledModule> mods) async {
+Future<void> _pumpHome(
+  WidgetTester t,
+  List<InstalledModule> mods,
+  Brightness brightness,
+) async {
   final repo = InMemoryDefinitionCacheRepository();
   final controller = DefinitionHomeController(
     repository: repo,
@@ -61,7 +65,11 @@ Future<void> _pumpHome(WidgetTester t, List<InstalledModule> mods) async {
       ],
       child: RepaintBoundary(
         key: _key,
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: letflowTheme(brightness),
+          routerConfig: router,
+        ),
       ),
     ),
   );
@@ -71,41 +79,41 @@ Future<void> _pumpHome(WidgetTester t, List<InstalledModule> mods) async {
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(
-        File(
-          '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-        ).readAsBytes().then((b) => ByteData.sublistView(b)),
-      );
-    await icons.load();
-    for (final w in ['Regular', 'Medium', 'Bold']) {
-      final l = FontLoader('Roboto')
-        ..addFont(
-          File(
-            'assets/fonts/Roboto-$w.ttf',
-          ).readAsBytes().then((b) => ByteData.sublistView(b)),
-        );
-      await l.load();
-    }
+    await loadLetflowFonts();
   });
 
-  for (final lang in ['ru', 'kk']) {
-    testWidgets('tenant home shots $lang', (t) async {
-      setUserUiLocale(lang);
-      addTearDown(() => setUserUiLocale(null));
-      t.view.physicalSize = const Size(390, 900);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
+  for (final lang in ['en', 'ru', 'kk']) {
+    for (final brightness in Brightness.values) {
+      final theme = brightness.name;
+      testWidgets('tenant home shots $lang $theme', (t) async {
+        setUserUiLocale(lang);
+        addTearDown(() => setUserUiLocale(null));
+        t.view.physicalSize = const Size(390, 900);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
 
-      // Both modules: the stock entry is shown.
-      await _pumpHome(t, const [_stock, _codes]);
-      expect(find.byKey(const Key('tenant-home-stock-entry')), findsOneWidget);
-      await _shot(t, 'tenant-home-stock-entry-$lang-light-390');
+        // Both widths of the matrix of a changed screen (390 and 1440),
+        // named by the shared convention of the app.
+        Future<void> shot(String page) async {
+          for (final width in const [390, 1440]) {
+            t.view.physicalSize = Size(width.toDouble(), 900);
+            await t.pumpAndSettle();
+            await _shot(t, shotFileName(page, lang, theme, width));
+          }
+          t.view.physicalSize = const Size(390, 900);
+          await t.pumpAndSettle();
+        }
 
-      // Only stock: the entry is hidden (the stock feature needs codes too).
-      await _pumpHome(t, const [_stock]);
-      expect(find.byKey(const Key('tenant-home-stock-entry')), findsNothing);
-      await _shot(t, 'tenant-home-no-stock-entry-$lang-light-390');
-    });
+        // Both modules: the stock entry is shown.
+        await _pumpHome(t, const [_stock, _codes], brightness);
+        expect(find.byKey(const Key('tenant-home-stock-entry')), findsOneWidget);
+        await shot('tenant-home-stock-entry');
+
+        // Only stock: the entry is hidden (the stock feature needs codes too).
+        await _pumpHome(t, const [_stock], brightness);
+        expect(find.byKey(const Key('tenant-home-stock-entry')), findsNothing);
+        await shot('tenant-home-no-stock-entry');
+      });
+    }
   }
 }

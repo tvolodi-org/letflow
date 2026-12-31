@@ -147,7 +147,7 @@ void main() {
   test(
     'guard: process.dart issues no POST call at all (so no cancel/rebind/'
     'reconstruct/advance-timer action can exist, design §1/§4.1/INV-3) and'
-    ' calls exactly the two GET routes this design names',
+    ' calls only the GET routes the renderer names',
     () {
       final source = File('lib/renderers/process/process.dart').readAsStringSync();
 
@@ -166,8 +166,10 @@ void main() {
         reason: 'process.dart must never issue a POST request',
       );
 
-      // The only two routes this design names (design §1/§4.1/INV-3) --
-      // every `.get(` call target is one of these two path prefixes.
+      // The routes the renderer names (design §1/§4.1/INV-3): the instance,
+      // its timeline and -- T-5456, the name of the process and the labels
+      // of its nodes -- the definition of the instance. All three are
+      // reads; a fourth route fails here.
       final getCallTargets = RegExp(r"\.get\(\s*'([^']*)'")
           .allMatches(source)
           .map((m) => m.group(1)!)
@@ -176,7 +178,8 @@ void main() {
       for (final target in getCallTargets) {
         expect(
           target == r'$_detailPathPrefix$instanceId' ||
-              target == r'$_detailPathPrefix$instanceId/timeline',
+              target == r'$_detailPathPrefix$instanceId/timeline' ||
+              target == r'/api/v1/definitions/${Uri.encodeComponent(definitionId)}',
           isTrue,
           reason: 'unexpected GET target: $target',
         );
