@@ -106,8 +106,8 @@ function MaintenancePlanScreen() {
       onRetry={() => void plan.refetch()}
     >
       {plan.data?.class == null ? (
-        <div data-testid="plan-empty">
-          <p>{t('maintenance.plan.empty')}</p>
+        <div className="lf-plan__body" data-testid="plan-empty">
+          <p className="lf-plan__empty">{t('maintenance.plan.empty')}</p>
           {/* BP-MAINTENANCE-24: a holder of the plan permission links the class from here; a reader keeps
               the way to the asset cards. */}
           {canManage ? (
@@ -119,7 +119,7 @@ function MaintenancePlanScreen() {
           )}
         </div>
       ) : (
-        <div data-testid="plan-body">
+        <div className="lf-plan__body" data-testid="plan-body">
           <MaintenanceCardClassSection cardId={cardId} />
           <div className="lf-table-wrap lf-plan__due">
           <table className="lf-table" data-testid="plan-table">

@@ -224,28 +224,31 @@ export default function MaintenanceCardClassSection({ cardId }: { cardId: string
   // A reader: the class of the card and the exceptions of it, as text.
   if (!canManage) {
     return (
-      <FormSection title={t('maintenance.plan.classSection')}>
-        <QueryStateBoundary state={state} onRetry={retry}>
-          <dl className="lf-dl" data-testid="card-class-read">
-            <dt>{t('maintenance.plan.class')}</dt>
-            <dd className="mono" data-testid="card-class-code">
-              {linked.data == null ? t('maintenance.plan.empty') : `${linked.data.code ?? ''} ${linked.data.name ?? ''}`}
-            </dd>
-            {linkedWorks?.map((wt) => (
-              <Fragment key={wt.key}>
-                <dt>{wt.name}</dt>
-                <dd data-testid={`card-class-work-${wt.key}`}>{readerText(wt)}</dd>
-              </Fragment>
-            ))}
-          </dl>
-        </QueryStateBoundary>
-      </FormSection>
+      <div className="lf-cardclass">
+        <FormSection title={t('maintenance.plan.classSection')}>
+          <QueryStateBoundary state={state} onRetry={retry}>
+            <dl className="lf-dl" data-testid="card-class-read">
+              <dt>{t('maintenance.plan.class')}</dt>
+              <dd className="mono" data-testid="card-class-code">
+                {linked.data == null ? t('maintenance.plan.empty') : `${linked.data.code ?? ''} ${linked.data.name ?? ''}`}
+              </dd>
+              {linkedWorks?.map((wt) => (
+                <Fragment key={wt.key}>
+                  <dt>{wt.name}</dt>
+                  <dd data-testid={`card-class-work-${wt.key}`}>{readerText(wt)}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          </QueryStateBoundary>
+        </FormSection>
+      </div>
     )
   }
 
   return (
-    <FormSection title={t('maintenance.plan.classSection')}>
-      <QueryStateBoundary state={state} onRetry={retry}>
+    <div className="lf-cardclass">
+      <FormSection title={t('maintenance.plan.classSection')}>
+        <QueryStateBoundary state={state} onRetry={retry}>
         <FormRow>
           <Select
             name="card-class"
@@ -272,7 +275,7 @@ export default function MaintenanceCardClassSection({ cardId }: { cardId: string
           const d = draft[wt.key] ?? { choice: 'class' as const, period_value: wt.period_value, period_unit: wt.period_unit }
           return (
             <FormRow key={wt.key}>
-              <div>
+              <div className="lf-cardclass__work">
                 <p className="mono">{wt.key}</p>
                 <p>{wt.name}</p>
               </div>
@@ -291,7 +294,9 @@ export default function MaintenanceCardClassSection({ cardId }: { cardId: string
                 data-testid={`card-class-work-${wt.key}`}
               />
               {d.choice === 'own' && (
-                <>
+                // The period and its unit are ONE group: the row may put the group under the choice, but it
+                // never separates the period from the unit that names it.
+                <div className="lf-cardclass__period" data-testid={`card-class-period-${wt.key}`}>
                   <Field label={t('maintenance.plan.classPeriod')} width="s">
                     <input
                       className="lf-control"
@@ -314,7 +319,7 @@ export default function MaintenanceCardClassSection({ cardId }: { cardId: string
                     onChange={(v) => setUnit(wt, v as 'day' | 'month')}
                     data-testid={`card-class-unit-${wt.key}`}
                   />
-                </>
+                </div>
               )}
             </FormRow>
           )
@@ -365,7 +370,8 @@ export default function MaintenanceCardClassSection({ cardId }: { cardId: string
         >
           <p>{t('maintenance.plan.classUnlinkBody')}</p>
         </Dialog>
-      </QueryStateBoundary>
-    </FormSection>
+        </QueryStateBoundary>
+      </FormSection>
+    </div>
   )
 }

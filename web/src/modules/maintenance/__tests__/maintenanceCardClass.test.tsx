@@ -261,4 +261,30 @@ describe('maintenance card class section', () => {
     await waitFor(() => expect(linkBodies()).toHaveLength(1))
     expect(linkBodies()[0]).toEqual({ class_id: 'k-1', exceptions: {} })
   })
+
+  // BP-MAINTENANCE-24: the chief designer, 31 Dec 2026 (the layout of the section at 390 px and at 1440 px).
+  it('holds the period and its unit in one group, so the row never separates them', async () => {
+    serve(PLAN_WITH_EXCEPTIONS, {
+      link: { ...LINKED, exceptions: { oil: { excluded: true }, check: { period_value: 18, period_unit: 'month' } } },
+    })
+    renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
+    await screen.findByTestId('card-class-work-oil')
+    const group = await screen.findByTestId('card-class-period-check')
+    // The period and the unit that names it are children of the same group: the row may put the group under
+    // the choice, but it never sends the unit to the next line away from the period.
+    expect(within(group).getByTestId('card-class-value-check')).toBeInTheDocument()
+    expect(within(group).getByTestId('card-class-unit-check')).toBeInTheDocument()
+    // The group stands in the section of the class, the one that keeps its fields inside the screen.
+    expect(group.closest('.lf-cardclass')).not.toBeNull()
+    expect(group.closest('.lf-form__row')).not.toBeNull()
+  })
+
+  it('puts the section of the class inside the body of the plan, so the page never grows', async () => {
+    serve(UNLINKED, { link: NOT_LINKED })
+    renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
+    await screen.findByTestId('card-class-select')
+    const empty = screen.getByTestId('plan-empty')
+    expect(empty.className).toContain('lf-plan__body')
+    expect(within(empty).getByText('This equipment has no plan. Link it to a class first.')).toBeInTheDocument()
+  })
 })
