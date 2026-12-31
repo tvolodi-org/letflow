@@ -581,7 +581,12 @@ defmodule Letflow.Modules.Hr.DismissalTest do
     end
 
     defp cancelling!(ctx, id) do
-      attrs = %{"reason" => "Invented reason", "basis" => "Invented basis"}
+      attrs = %{
+        "order_date" => "2026-06-15",
+        "reason" => "Invented reason",
+        "basis" => "Invented basis"
+      }
+
       ok!(hr_call(ctx.a, :post, "/orders/#{id}/cancel", ctx.o, attrs), 201)["record_id"]
     end
 
@@ -812,7 +817,13 @@ defmodule Letflow.Modules.Hr.DismissalTest do
       assert org_active?(ctx, emp)
 
       ok!(approve(ctx, draft), 200)
-      attrs = %{"reason" => "Invented reason", "basis" => "Invented basis"}
+
+      attrs = %{
+        "order_date" => "2026-06-15",
+        "reason" => "Invented reason",
+        "basis" => "Invented basis"
+      }
+
       cancel_path = "/orders/#{draft}/cancel"
       assert hr_call(ctx.b, :post, cancel_path, ctx.ob, attrs).status == 404
       assert hr_call(ctx.a, :post, cancel_path, ctx.other, attrs).status == 403

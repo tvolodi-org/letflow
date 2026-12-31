@@ -277,6 +277,7 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
 
       cancel =
         hr_call(ctx, :post, "/orders/#{id}/cancel", %{
+          "order_date" => "2026-06-15",
           "reason" => "Invented",
           "basis" => "Invented"
         })
@@ -306,7 +307,11 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
 
   defp cancel_draft!(ctx, id) do
     cancel =
-      hr_call(ctx, :post, "/orders/#{id}/cancel", %{"reason" => "Invented", "basis" => "Invented"})
+      hr_call(ctx, :post, "/orders/#{id}/cancel", %{
+        "order_date" => "2026-06-15",
+        "reason" => "Invented",
+        "basis" => "Invented"
+      })
 
     assert cancel.status == 201
     Jason.decode!(cancel.resp_body)["record_id"]

@@ -316,7 +316,14 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     assert ids.(hr_call(a, :get, "/hirings?mine=true", other)) == [theirs]
     assert Enum.sort(ids.(hr_call(a, :get, "/hirings", o))) == Enum.sort([mine, theirs])
 
-    ok!(hr_call(a, :post, "/hirings/#{mine}/cancel", o, %{"reason" => "not needed"}), 200)
+    ok!(
+      hr_call(a, :post, "/hirings/#{mine}/cancel", o, %{
+        "order_date" => "2026-06-15",
+        "reason" => "not needed"
+      }),
+      200
+    )
+
     assert ids.(hr_call(a, :get, "/hirings?mine=true", o)) == []
   end
 
@@ -408,6 +415,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     cancel =
       ok!(
         hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "order_date" => "2026-06-15",
           "reason" => "Mistake",
           "basis" => "Note"
         }),
@@ -672,6 +680,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     cancelling =
       ok!(
         hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "order_date" => "2026-06-15",
           "reason" => "Mistake",
           "basis" => "Note"
         }),
@@ -703,6 +712,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     cancelling =
       ok!(
         hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "order_date" => "2026-06-15",
           "reason" => "Mistake",
           "basis" => "Note"
         }),

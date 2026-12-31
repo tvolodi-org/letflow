@@ -393,6 +393,7 @@ defmodule Letflow.Modules.Hr.TransferTest do
 
     conn =
       hr_call(a, :post, "/orders/#{id}/cancel", o, %{
+        "order_date" => "2026-06-15",
         "reason" => "Entered in error",
         "basis" => "Memo 5"
       })

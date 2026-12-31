@@ -657,7 +657,14 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   # --- T-4427 (B4): cancel by a cancelling order ---------------------------------------------------
 
   defp cancel(t, user, id, body \\ %{"reason" => "Entered in error", "basis" => "Memo 5"}),
-    do: hr_call(t, :post, "/orders/#{id}/cancel", user, body)
+    do:
+      hr_call(
+        t,
+        :post,
+        "/orders/#{id}/cancel",
+        user,
+        Map.put_new(body, "order_date", "2026-06-15")
+      )
 
   defp approved!(t, o, ids) do
     id = create!(t, o, ids)["record_id"]
@@ -749,6 +756,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     id = approved!(a, o, [c1])
 
     assert hr_call_as(a, :post, "/orders/#{id}/cancel", other, @other_roles, %{
+             "order_date" => "2026-06-15",
              "reason" => "Entered in error",
              "basis" => "Memo 5"
            }).status == 403

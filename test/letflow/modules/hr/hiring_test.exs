@@ -498,7 +498,11 @@ defmodule Letflow.Modules.Hr.HiringTest do
     assert hr_call(a, :post, "/orders/#{id}/approve", o).status == 200
 
     conn =
-      hr_call(a, :post, "/orders/#{id}/cancel", o, %{"reason" => "Mistake", "basis" => "Note"})
+      hr_call(a, :post, "/orders/#{id}/cancel", o, %{
+        "order_date" => "2026-06-15",
+        "reason" => "Mistake",
+        "basis" => "Note"
+      })
 
     assert conn.status == 201, conn.resp_body
     cid = body_of(conn)["record_id"]
@@ -535,7 +539,13 @@ defmodule Letflow.Modules.Hr.HiringTest do
     {:ok, _} = Records.update_record(attrs, a.schema_name, ManagedTypes.owner_for!(Hr))
 
     cid =
-      body_of(hr_call(a, :post, "/orders/#{id}/cancel", o, %{"reason" => "x", "basis" => "y"}))[
+      body_of(
+        hr_call(a, :post, "/orders/#{id}/cancel", o, %{
+          "order_date" => "2026-06-15",
+          "reason" => "x",
+          "basis" => "y"
+        })
+      )[
         "record_id"
       ]
 
