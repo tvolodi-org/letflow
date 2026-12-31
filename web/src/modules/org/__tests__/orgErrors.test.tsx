@@ -45,12 +45,26 @@ describe('E1 reasons', () => {
     it(`shows the message of ${reason} and keeps the form open`, async () => {
       const status = reason === 'idempotency_key_reuse' ? 409 : 422
       await saveLegalWith(problem(status, { reason, field: 'bin', fields: ['code', 'bin'] }))
-      const expected = orgMessages.en[`org.error.${reason}`].replace('{fields}', 'code, bin')
+      // T-5435: a refusal of one field does not repeat its reason at the top. The banner says where to look
+      // and the reason stands under the field that carries it.
+      const fieldRefusal = reason === 'field_invalid' || reason === 'field_not_allowed'
       const alert = await screen.findByRole('alert')
-      expect(alert).toHaveTextContent(expected)
+      if (fieldRefusal) {
+        expect(alert).toHaveTextContent(orgMessages.en['org.error.checkMarkedFields'])
+        expect(alert).not.toHaveTextContent(orgMessages.en[`org.error.${reason}`])
+      } else {
+        const expected = orgMessages.en[`org.error.${reason}`].replace('{fields}', 'code, bin')
+        expect(alert).toHaveTextContent(expected)
+      }
       expect(screen.getByTestId('org-save')).toBeInTheDocument()
-      const marked = reason === 'field_invalid' || reason === 'field_not_allowed'
+      const marked = fieldRefusal
       expect(screen.getByLabelText(/^BIN/).hasAttribute('aria-invalid')).toBe(marked)
+      if (fieldRefusal) {
+        // the field names itself and the reason: "BIN: this value is not accepted."
+        expect(screen.getByLabelText(/^BIN/)).toHaveAccessibleDescription(
+          `BIN: ${orgMessages.en['org.error.field_invalid']}`,
+        )
+      }
     })
   }
 
@@ -106,8 +120,11 @@ describe('REQ-961 required fields', () => {
     await saveLegalWith(problem(422, { reason: 'field_invalid', field: 'bin', fields: ['code', 'bin'] }))
     await screen.findByRole('alert')
     // the error under the field names the field and the reason of that field
-    expect(screen.getByLabelText(/^BIN/)).toHaveAccessibleDescription(/^BIN: /)
-    // the banner of the write keeps the generic word: it speaks about the write, not about one field
-    expect(screen.getByRole('alert')).toHaveTextContent(orgMessages.en['org.error.field_invalid'])
+    expect(screen.getByLabelText(/^BIN/)).toHaveAccessibleDescription(
+      `BIN: ${orgMessages.en['org.error.field_invalid']}`,
+    )
+    // the banner of the write does not repeat the reason of one field: it says where to look (T-5435)
+    expect(screen.getByRole('alert')).toHaveTextContent(orgMessages.en['org.error.checkMarkedFields'])
+    expect(screen.getByRole('alert')).not.toHaveTextContent(orgMessages.en['org.error.field_invalid'])
   })
 })
