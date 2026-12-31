@@ -83,6 +83,8 @@ const UI: Record<string, Triple> = {
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
   'officialForms.locale.kk': ['Kazakh', 'Казахский', 'Қазақ тілі'],
+  // T-5464: the two languages of a paper that holds both of them (the labour contract).
+  'officialForms.locale.both': ['Kazakh and Russian', 'Казахский и русский', 'Қазақ және орыс'],
 
   'officialForms.action.downloadStarter': ['Download starter', 'Скачать заготовку', 'Бастапқы үлгіні жүктеп алу'],
   'officialForms.action.downloadTemplate': ['Download the template', 'Скачать шаблон', 'Үлгіні жүктеп алу'],
@@ -91,7 +93,10 @@ const UI: Record<string, Triple> = {
   'officialForms.section.upload': ['Upload a template', 'Загрузка шаблона', 'Үлгіні жүктеп салу'],
   'officialForms.section.versions': ['Versions', 'Версии', 'Нұсқалар'],
   'officialForms.current.standard': ['{lang}: standard layout', '{lang}: стандартная форма', '{lang}: стандартты түр'],
-  'officialForms.current.standardTemplate': ['{lang}: standard template', '{lang}: стандартный шаблон', '{lang}: стандартты үлгі'],
+  // The shipped Word form IS the standard form of that form (the design of T-5464: "Now" has one
+  // line, "Kazakh and Russian: standard form"), so this line says the same word as the rest of the
+  // page and not "template" (the chief designer, 30 Dec 2026).
+  'officialForms.current.standardForm': ['{lang}: standard form', '{lang}: стандартная форма', '{lang}: стандартты нысан'],
   'officialForms.current.own': ['{lang}: own template v{n}, active since {date}', '{lang}: свой шаблон v{n}, действует с {date}', '{lang}: өз үлгісі v{n}, {date} күннен бастап белсенді'],
   'officialForms.action.copyDefault': ['Copy the standard form', 'Скопировать стандартную форму', 'Стандартты нысанды көшіру'],
   'officialForms.copy.title': ['Copy the standard form', 'Скопировать стандартную форму', 'Стандартты нысанды көшіру'],
@@ -118,6 +123,17 @@ const UI: Record<string, Triple> = {
     'Чтобы вернуться к стандартной форме, используйте «Вернуть стандартную».',
     'Стандартты нысанға оралу үшін «Стандартқа қайтару» батырмасын пайдаланыңыз.',
   ],
+  // T-5464 (the chief designer, 30 Dec 2026): the steps of a SHIPPED Word form speak about the
+  // template that was downloaded ("Скачайте шаблон" -- masculine), so the Russian pronoun is "его".
+  // The steps of a form with a JSON layout speak about the copy that was downloaded ("Скачайте
+  // копию" -- feminine), so those keep "её". The kk has no gender in the pronoun, so its wording
+  // is the same in both flows.
+  'officialForms.howto.shipped.3': [
+    'Edit it in Word; insert names only from "Fields you can insert". An unknown name prints blank.',
+    'Измените его в Word; вставляйте имена только из списка «Поля для вставки». Неизвестное имя печатается пустым.',
+    'Word-та өзгертіңіз; атауларды тек «Енгізуге болатын өрістер» тізімінен қойыңыз. Белгісіз атау бос болып басылады.',
+  ],
+  'officialForms.howto.shipped.4': ['Upload it as a new draft.', 'Загрузите его как новый черновик.', 'Оны жаңа жоба ретінде жүктеңіз.'],
   'officialForms.fields.title': ['Fields you can insert', 'Поля для вставки', 'Енгізуге болатын өрістер'],
   'officialForms.fields.search': ['Search', 'Поиск', 'Іздеу'],
   'officialForms.fields.none': ['No field matches', 'Нет подходящих полей', 'Сәйкес өріс жоқ'],
