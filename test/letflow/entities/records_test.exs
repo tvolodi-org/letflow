@@ -2095,7 +2095,8 @@ defmodule Letflow.Entities.RecordsTest do
                Records.command_event_type(:create),
                Records.command_event_type(:update),
                Records.command_event_type(:delete)
-             ]) |> length() == 3
+             ])
+             |> length() == 3
     end
   end
 
