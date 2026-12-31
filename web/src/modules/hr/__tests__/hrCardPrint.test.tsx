@@ -23,6 +23,7 @@ import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { hrRouteObjects } from '../hrRoutes'
+import { hrQueryKeys } from '../hrQueryKeys'
 
 expect.extend(jestDomMatchers)
 
@@ -46,6 +47,8 @@ vi.mock('@/api/entities', () => ({ entitiesApi: { queryRecords: entitiesMock.que
 const EMPLOYEES_PATH = '/api/v1/modules/hr/employees'
 const ORDERS_PATH = '/api/v1/modules/hr/orders'
 const ORDER_KINDS_PATH = '/api/v1/modules/hr/order-kinds'
+/** T-5464: the answer of the server that says which languages of a form come out of ONE file. */
+const PRINT_LANGUAGES_PATH = `${EMPLOYEES_PATH}/print-languages`
 
 /** The ten names of the empty forms of the register, in the order of the menu
  *  (`hrPrint.ts::EMPTY_PRINT_FORMS`: one entry per template, so a dismissal order has one per type).
@@ -88,9 +91,16 @@ const CARD = {
   status: 'working',
 }
 
-function fakeServer() {
+/** The fake server: the card of the company, the list of the cards and the print languages.
+ *
+ *  `forms` is the answer of T-5464: the languages of a form that come out of ONE file (the labour
+ *  contract is one Word file with a Kazakh and a Russian column, so the paper is the same whatever
+ *  the language). Empty by default: every form prints a file per language and the dialog asks the
+ *  language, as it did before. */
+function fakeServer(forms: Record<string, string[]> = {}) {
   clientMock.get.mockImplementation(async (path: string) => {
     const p = String(path)
+    if (p === PRINT_LANGUAGES_PATH) return { forms }
     if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) return CARD
     if (p.startsWith(EMPLOYEES_PATH)) return { items: [CARD], next_cursor: null }
     return {}
@@ -128,8 +138,7 @@ function fakeRegister() {
   })
 }
 
-function renderPage(at: string) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderPage(at: string, qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={qc}>
       <AccessStateProvider
@@ -145,6 +154,19 @@ function renderPage(at: string) {
 
 function Routes() {
   return useRoutes(hrRouteObjects)
+}
+
+/** The name of the employee is on the screen TWICE by design: in the row of the list and in the
+ *  heading of the card that is open (the card is the pane of the list of the cards). A wait on the
+ *  TEXT finds both of them and refuses to choose -- and which of the two arrives first depends on
+ *  the timing of the queries -- so the wait names the element it means. */
+async function waitForEmployeeRow(): Promise<void> {
+  await screen.findByRole('cell', { name: 'Invented Employee Testovich' })
+}
+
+/** The card that is open: its heading carries the name of the employee. */
+async function waitForEmployeeCard(): Promise<void> {
+  await screen.findByRole('heading', { name: 'Invented Employee Testovich' })
 }
 
 beforeEach(() => {
@@ -165,13 +187,13 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('B10 the print of the documents of the card', () => {
-  it.each([
-    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty'],
-    ['the card of the employee', '/admin/hr/employees/card-1', 'hr-employee-card-print'],
-  ])('AC1: the menu of %s lists the six names, no format and no language', async (_what, at, testId) => {
+  it.each<[string, string, string, () => Promise<void>]>([
+    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty', waitForEmployeeRow],
+    ['the card of the employee', '/admin/hr/employees/card-1', 'hr-employee-card-print', waitForEmployeeCard],
+  ])('AC1: the menu of %s lists the six names, no format and no language', async (_what, at, testId, wait) => {
     fakeServer()
     renderPage(at)
-    await screen.findByText('Invented Employee Testovich')
+    await wait()
 
     fireEvent.click(screen.getByTestId(testId))
     const items = screen.getAllByRole('menuitem')
@@ -193,7 +215,7 @@ describe('B10 the print of the documents of the card', () => {
       headers: new Headers({ 'x-letflow-hr-signer-warning': 'period;expired=2026-02-01' }),
     }))
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
@@ -209,7 +231,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
@@ -225,23 +247,59 @@ describe('B10 the print of the documents of the card', () => {
     expect(await screen.findByTestId('hr-employee-card-print-preview')).toBeInTheDocument()
   })
 
-  it.each([
-    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty', `${EMPLOYEES_PATH}/print-empty`],
+  // T-5464 (the follow-up of T-5358): the language is asked only when it changes the paper. The
+  // labour contract is ONE Word file with a Kazakh and a Russian column: whatever language the
+  // caller asks for, the same paper comes out, so the dialog asks no language and says in one
+  // line that the paper holds both. The server says which forms share one file; the screen carries
+  // no list of form names.
+  it('T-5464: the labour contract of ONE file for both languages asks no language', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    fakeServer({ hr_contract: ['kk', 'ru'] })
+    clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
+      printAnswer(params.form, params.format),
+    )
+    renderPage('/admin/hr/employees/card-1', qc)
+    await waitForEmployeeCard()
+
+    // the answer of the server is read before the menu is used
+    await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(PRINT_LANGUAGES_PATH))
+    await waitFor(() =>
+      expect(qc.getQueryData(hrQueryKeys.printLanguages('tid-hr'))).toEqual({ forms: { hr_contract: ['kk', 'ru'] } }),
+    )
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-print'))
+    fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
+
+    const dialog = await screen.findByTestId('hr-employee-card-print-dialog')
+    // no language field: the paper does not change with the language
+    expect(within(dialog).queryByLabelText('Language')).toBeNull()
+    expect(screen.getByTestId('hr-employee-card-print-one-paper')).toHaveTextContent('In Kazakh and Russian')
+  })
+
+  it.each<[string, string, string, string, () => Promise<void>]>([
+    [
+      'the list of the cards',
+      '/admin/hr/employees',
+      'hr-employees-print-empty',
+      `${EMPLOYEES_PATH}/print-empty`,
+      waitForEmployeeRow,
+    ],
     [
       'the card of the employee',
       '/admin/hr/employees/card-1',
       'hr-employee-card-print',
       `${EMPLOYEES_PATH}/card-1/print`,
+      waitForEmployeeCard,
     ],
   ])(
     'AC3: the Kazakh of the dialog is the language of the preview and of the Word file (%s)',
-    async (_what, at, testId, path) => {
+    async (_what, at, testId, path, wait) => {
       fakeServer()
       clientMock.getBlob.mockImplementation(async (_path: string, params: { form: string; format: string }) =>
         printAnswer(params.form, params.format),
       )
       renderPage(at)
-      await screen.findByText('Invented Employee Testovich')
+      await wait()
 
       fireEvent.click(screen.getByTestId(testId))
       fireEvent.click(screen.getByTestId(`${testId}-hr_contract`))
@@ -266,17 +324,24 @@ describe('B10 the print of the documents of the card', () => {
     },
   )
 
-  it.each([
-    ['the list of the cards', '/admin/hr/employees', 'hr-employees-print-empty', `${EMPLOYEES_PATH}/print-empty`],
+  it.each<[string, string, string, string, () => Promise<void>]>([
+    [
+      'the list of the cards',
+      '/admin/hr/employees',
+      'hr-employees-print-empty',
+      `${EMPLOYEES_PATH}/print-empty`,
+      waitForEmployeeRow,
+    ],
     [
       'the card of the employee',
       '/admin/hr/employees/card-1',
       'hr-employee-card-print',
       `${EMPLOYEES_PATH}/card-1/print`,
+      waitForEmployeeCard,
     ],
   ])(
     'AC3: the interface in Kazakh opens the preview in Kazakh (%s)',
-    async (_what, at, testId, path) => {
+    async (_what, at, testId, path, wait) => {
       // The interface in the language the document has: the preview opens in it, with no choice made.
       useUiLocaleStore.getState().setLocaleTransient('kk')
       fakeServer()
@@ -284,7 +349,7 @@ describe('B10 the print of the documents of the card', () => {
         printAnswer(params.form, params.format),
       )
       renderPage(at)
-      await screen.findByText('Invented Employee Testovich')
+      await wait()
 
       fireEvent.click(screen.getByTestId(testId))
       fireEvent.click(screen.getByTestId(`${testId}-hr_contract`))
@@ -301,7 +366,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
@@ -323,7 +388,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeRow()
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
     fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_app_hire'))
@@ -343,7 +408,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeRow()
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
     fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_app_hire'))
@@ -365,7 +430,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract'))
@@ -387,7 +452,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
     fireEvent.click(screen.getByTestId(`hr-employee-card-print-${form}`))
@@ -403,7 +468,7 @@ describe('B10 the print of the documents of the card', () => {
       printAnswer(params.form, params.format),
     )
     renderPage('/admin/hr/employees')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeRow()
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
     fireEvent.click(screen.getByTestId(`hr-employees-print-empty-${form}`))
@@ -420,7 +485,7 @@ describe('B10 the print of the documents of the card', () => {
     fakeServer()
     clientMock.getBlob.mockRejectedValue(REFUSED)
     renderPage('/admin/hr/employees/card-1')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeCard()
     expect(screen.queryByText(REFUSED_TEXT)).toBeNull()
 
     fireEvent.click(screen.getByTestId('hr-employee-card-print'))
@@ -434,7 +499,7 @@ describe('B10 the print of the documents of the card', () => {
     fakeServer()
     clientMock.getBlob.mockRejectedValue(REFUSED)
     renderPage('/admin/hr/employees')
-    await screen.findByText('Invented Employee Testovich')
+    await waitForEmployeeRow()
     expect(screen.queryByText(REFUSED_TEXT)).toBeNull()
 
     fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
