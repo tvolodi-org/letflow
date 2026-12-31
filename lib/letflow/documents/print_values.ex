@@ -4,11 +4,23 @@ defmodule Letflow.Documents.PrintValues do
   forms print them (the stock acts and count papers, the two production papers of `mes_core`). Moved
   from `Letflow.Modules.Stock.CountPaperwork`, which delegates here; the behaviour is unchanged.
 
-  Pure: the UTC offset of a zone needs the database, so the caller passes `names.offsets` (seconds
-  per instant, under a key of the caller's choice).
+  Pure: the UTC offset of a zone needs the database (`Letflow.Documents.PrintZone`), so the caller
+  passes `names.offsets` (seconds per instant, under a key of the caller's choice).
   """
 
   @type lang :: :ru | :kk | :en
+
+  # Kazakh is a machine draft.
+  @unknown_unit %{ru: "неизвестная единица", kk: "белгісіз өлшем бірлігі", en: "unknown unit"}
+  @record_id ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i
+
+  @doc "The words printed for a unit whose record cannot be read (`nil` or an unknown language is `:en`)."
+  @spec unknown_unit(term()) :: String.t()
+  def unknown_unit(lang), do: Map.get(@unknown_unit, unit_lang(lang), @unknown_unit.en)
+
+  @doc "True when `ref` has the shape of a record id: such a value is never shown."
+  @spec record_id?(term()) :: boolean()
+  def record_id?(ref), do: is_binary(ref) and Regex.match?(@record_id, ref)
 
   @doc "The text of a value: a binary as it is, `nil` as an empty text, anything else as its string."
   @spec text(term()) :: String.t()
@@ -104,6 +116,11 @@ defmodule Letflow.Documents.PrintValues do
 
     sign <> grouped <> if(frac == "", do: "", else: point <> frac)
   end
+
+  defp unit_lang(lang) when lang in [:ru, :kk, :en], do: lang
+  defp unit_lang("ru"), do: :ru
+  defp unit_lang("kk"), do: :kk
+  defp unit_lang(_), do: :en
 
   defp offset_of(names, key), do: names |> Map.get(:offsets, %{}) |> Map.get(key, 0)
 

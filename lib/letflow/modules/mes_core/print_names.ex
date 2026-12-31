@@ -12,11 +12,11 @@ defmodule Letflow.Modules.MesCore.PrintNames do
       `nil` when there is none or there are several (a production order has no department to choose by).
   """
 
+  alias Letflow.Documents.PrintZone
   alias Letflow.Identity
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Org
   alias Letflow.Modules.ReadApi
-  alias Letflow.Modules.Stock.CountPaperworkSource
 
   @company "org_legal_entity"
 
@@ -64,13 +64,13 @@ defmodule Letflow.Modules.MesCore.PrintNames do
   end
 
   defp read(prefix, tenant_id, wanted) do
-    zone = CountPaperworkSource.zone(tenant_id)
+    zone = PrintZone.zone(tenant_id)
 
     %{
       items: resolve(wanted.items, &master(prefix, &1)),
       uoms: resolve(wanted.uoms, &master(prefix, &1)),
       people: resolve(wanted.people, &person(prefix, &1)),
-      offsets: resolve(wanted.instants, &CountPaperworkSource.offset(zone, &1))
+      offsets: resolve(wanted.instants, &PrintZone.offset(zone, &1))
     }
   end
 

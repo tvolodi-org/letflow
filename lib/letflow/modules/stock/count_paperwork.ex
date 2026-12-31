@@ -35,10 +35,6 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
 
   @type lang :: :ru | :kk | :en | nil
 
-  # Kazakh is a machine draft.
-  @unknown_unit %{ru: "неизвестная единица", kk: "белгісіз өлшем бірлігі", en: "unknown unit"}
-  @record_id ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i
-
   # xlsx-only keys (the others are read from `CountPrint.labels/0`, see `@shared`).
   @own %{
     "document" => %{en: "Document", ru: "Документ", kk: "Құжат"},
@@ -210,16 +206,11 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
 
   def unit_text(_), do: ""
 
-  @doc "The words printed for a unit whose record cannot be read (`nil`, the old layout, is `:en`)."
-  def unknown_unit(lang), do: Map.get(@unknown_unit, unit_lang(lang), @unknown_unit.en)
+  @doc false
+  defdelegate unknown_unit(lang), to: PrintValues
 
-  defp unit_lang(lang) when lang in [:ru, :kk, :en], do: lang
-  defp unit_lang("ru"), do: :ru
-  defp unit_lang("kk"), do: :kk
-  defp unit_lang(_), do: :en
-
-  @doc "True when `ref` has the shape of a record id: such a value is never shown."
-  def record_id?(ref), do: is_binary(ref) and Regex.match?(@record_id, ref)
+  @doc false
+  defdelegate record_id?(ref), to: PrintValues
 
   @doc false
   def unit_cell(unit, ref, lang) do

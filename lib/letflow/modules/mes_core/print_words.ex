@@ -10,7 +10,6 @@ defmodule Letflow.Modules.MesCore.PrintWords do
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.PrintValues
   alias Letflow.Modules.MesCore.Deviations
-  alias Letflow.Modules.Stock.CountPaperwork
 
   @type lang :: :ru | :kk | :en
 
@@ -36,14 +35,14 @@ defmodule Letflow.Modules.MesCore.PrintWords do
     record = lookup(names, :uoms, id) || %{}
 
     PrintValues.text(record[:code] || record[:name])
-    |> or_unknown(id, CountPaperwork.unknown_unit(lang))
+    |> or_unknown(id, PrintValues.unknown_unit(lang))
   end
 
   @doc "The unit a result line holds: a text, or the unknown unit when it has the shape of an id."
   @spec measured_unit(term(), lang()) :: String.t()
   def measured_unit(value, lang) do
-    if CountPaperwork.record_id?(value),
-      do: CountPaperwork.unknown_unit(lang),
+    if PrintValues.record_id?(value),
+      do: PrintValues.unknown_unit(lang),
       else: PrintValues.text(value)
   end
 
