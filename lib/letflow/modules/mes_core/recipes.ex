@@ -17,16 +17,45 @@ defmodule Letflow.Modules.MesCore.Recipes do
   Every call is one transaction under a tenant advisory lock for recipes and writes through
   `Letflow.Entities.Records` with the module authority, then one audit entry. `prefix` comes from the
   authenticated tenant on the server side. `opts` (a map): `:actor_id` (uuid) and `:idempotency_key`
-  (text); a missing one raises `ArgumentError`. A retry with the same key while the first call is stored
-  answers `:idempotency_key_reuse` from Records (the plain refusal, no second row).
+  (text); a missing one raises `ArgumentError`.
+
+  ## The replay of a claimed key (REQ-926 AC7)
+
+  A retry of a write that is already stored answers the STORED RESULT of the first call: the same
+  record, the same status, no second row and no second audit entry. A different request under the
+  same key stays refused with `:idempotency_key_reuse` (nothing is written), and so does the replay
+  of a key of another actor, of another route or of another company (the key lives in the tenant
+  schema, so another company's key is not claimed at all).
+
+  The writers own that rule, because Records cannot answer it here: Records detects a replay by
+  failing its own multi, and that failure rolls back the transaction the writer is in, so the
+  stored result cannot be read after it; and the writers mint values of their own (the version
+  number, the line number, the approval time), so Records' own request compare cannot tell a retry
+  from a different request. Under the lock, a claimed key therefore skips
+  the domain checks and the write: the writer reads the event the key claimed
+  (`Letflow.Engine.IdempotentReplay.lookup/3`, the same read the other modules of the platform
+  use), compares the request with the document that event wrote, and answers the stored record (or
+  refuses the key). The values the server mints are not part of the request and are not compared;
+  the client-supplied ones are compared as the writer stores them (a trimmed text, a canonical uuid,
+  a normalised decimal).
+
+  The compare follows the platform's own binding of a key to a request (GH #2543 §2): the kind of
+  the write (its event type, read from `Letflow.Entities.Records.command_event_type/1`, the module
+  that owns the mapping -- a create of a version and an approval of a version are different
+  writes), the actor, the entity type, the target record and the client-supplied values.
+
+  The record that answers is read again, so a record that changed since (a version a later approval
+  superseded) reads its current state.
   """
 
   import Ecto.Query, only: [from: 2]
 
   alias Letflow.Audit
+  alias Letflow.Engine.IdempotentReplay
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
+  alias Letflow.EventStore.Event
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
@@ -38,7 +67,18 @@ defmodule Letflow.Modules.MesCore.Recipes do
 
   @spec create_recipe(String.t(), map(), map()) :: {:ok, map()} | {:error, term()}
   def create_recipe(prefix, attrs, opts) when is_binary(prefix) and is_map(attrs) do
-    run(prefix, opts, "create_recipe/3", fn actor, idem ->
+    request = %{
+      type: @recipe,
+      kind: :create,
+      id: nil,
+      fields: %{
+        "code" => text_of(attrs["code"]),
+        "name" => text_of(attrs["name"]),
+        "product_item_id" => uuid_of(attrs["product_item_id"])
+      }
+    }
+
+    run_recipe(prefix, opts, "create_recipe/3", request, fn actor, idem ->
       with {:ok, code} <- text(attrs["code"], :code_invalid),
            {:ok, name} <- text(attrs["name"], :name_invalid),
            {:ok, product} <- active_item(prefix, attrs["product_item_id"], :product_not_found),
@@ -52,7 +92,14 @@ defmodule Letflow.Modules.MesCore.Recipes do
 
   @spec create_version(String.t(), term(), map()) :: {:ok, map()} | {:error, term()}
   def create_version(prefix, recipe_id, opts) when is_binary(prefix) do
-    run(prefix, opts, "create_version/3", fn actor, idem ->
+    request = %{
+      type: @version,
+      kind: :create,
+      id: nil,
+      fields: %{"recipe_id" => uuid_of(recipe_id)}
+    }
+
+    run_recipe(prefix, opts, "create_version/3", request, fn actor, idem ->
       with {:ok, rid} <- fetch(prefix, recipe_id, @recipe, :recipe_not_found) do
         next = max_of(prefix, @version, "recipe_id", rid, "version_no") + 1
         fv = %{"recipe_id" => rid, "version_no" => next, "status" => "draft"}
@@ -63,7 +110,20 @@ defmodule Letflow.Modules.MesCore.Recipes do
 
   @spec add_line(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
   def add_line(prefix, version_id, attrs, opts) when is_binary(prefix) and is_map(attrs) do
-    run(prefix, opts, "add_line/4", fn actor, idem ->
+    request = %{
+      type: @line,
+      kind: :create,
+      id: nil,
+      fields: %{
+        "version_id" => uuid_of(version_id),
+        "item_id" => uuid_of(attrs["item_id"]),
+        "uom_id" => uuid_of(attrs["uom_id"]),
+        "quantity" => decimal_of(attrs["quantity"], :gt),
+        "tolerance_pct" => decimal_of(attrs["tolerance_pct"] || "0", :range)
+      }
+    }
+
+    run_recipe(prefix, opts, "add_line/4", request, fn actor, idem ->
       with {:ok, vid} <- fetch(prefix, version_id, @version, :version_not_found),
            :ok <- draft?(prefix, vid),
            {:ok, item} <- active_item(prefix, attrs["item_id"], :item_not_found),
@@ -87,7 +147,10 @@ defmodule Letflow.Modules.MesCore.Recipes do
 
   @spec approve_version(String.t(), term(), map()) :: {:ok, map()} | {:error, term()}
   def approve_version(prefix, version_id, opts) when is_binary(prefix) do
-    run(prefix, opts, "approve_version/3", fn actor, idem ->
+    # the approve writes the version itself, so the request is the version of the path
+    request = %{type: @version, kind: :update, id: uuid_of(version_id), fields: %{}}
+
+    run_recipe(prefix, opts, "approve_version/3", request, fn actor, idem ->
       with {:ok, vid} <- fetch(prefix, version_id, @version, :version_not_found),
            :ok <- draft?(prefix, vid),
            :ok <- has_line?(prefix, vid),
@@ -109,22 +172,116 @@ defmodule Letflow.Modules.MesCore.Recipes do
 
   @doc false
   def run(prefix, opts, fname, fun) do
+    {actor, idem} = opts!(opts, fname)
+
+    in_transaction(prefix, fn -> fun.(actor, idem) end)
+  end
+
+  # The recipe writers (REQ-926 AC7): a claimed key answers the stored result of the first call
+  # instead of writing again. A key that is not claimed takes the ordinary path (the domain checks
+  # and the write).
+  @doc false
+  def run_recipe(prefix, opts, fname, request, fun) do
+    {actor, idem} = opts!(opts, fname)
+
+    in_transaction(prefix, fn ->
+      # The claim is read under the lock the write takes, so a request that waits for the first
+      # one sees the claimed key and answers its stored result instead of writing again.
+      case IdempotentReplay.lookup(idem, prefix) do
+        :none -> fun.(actor, idem)
+        {:ok, event} -> replay(prefix, event, actor, request)
+        {:error, _reason} -> {:error, :idempotency_key_reuse}
+      end
+    end)
+  end
+
+  defp opts!(opts, fname) do
     actor = opt!(opts, :actor_id, fname)
     idem = opt!(opts, :idempotency_key, fname)
 
     unless match?({:ok, _}, Ecto.UUID.cast(actor)) and is_binary(idem),
       do: raise(ArgumentError, "#{fname} opts :actor_id must be a uuid and :idempotency_key text")
 
+    {actor, idem}
+  end
+
+  defp in_transaction(prefix, fun) do
     Repo.transaction(fn ->
       Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
         prefix <> ":mes_recipes"
       ])
 
-      case fun.(actor, idem) do
+      case fun.() do
         {:ok, result} -> result
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  # -- the replay of a claimed key (REQ-926 AC7) --------------------------------------------------
+
+  # The answer of a claimed key: the stored record of the first call, or the plain refusal of a key
+  # that is not this request's. Nothing is written and no audit entry is made.
+  defp replay(prefix, event, actor, request) do
+    with :ok <- same_actor?(event, actor),
+         :ok <- same_write?(event, request),
+         {:ok, record} <- ReadApi.lookup(prefix, record_id(event), [request.type]) do
+      {:ok, record}
+    else
+      _other -> {:error, :idempotency_key_reuse}
+    end
+  end
+
+  # The key belongs to the actor who claimed it: another principal's replay is a refusal, never the
+  # stored record.
+  defp same_actor?(%Event{actor_id: id}, actor) do
+    if match?({:ok, ^actor}, Ecto.UUID.cast(id)),
+      do: :ok,
+      else: {:error, :idempotency_key_reuse}
+  end
+
+  # The first call wrote the same thing: the same write (a create or an update -- the event type
+  # the command of that kind appends, read from the module that owns the mapping), of the same
+  # entity type, of the same target record (an update binds its record) and with the same
+  # client-supplied values. The values the server mints (the version number, the line number, the
+  # approval time) are not part of the request and are not compared.
+  defp same_write?(%Event{event_type: type, payload: payload}, request) do
+    fields = Map.get(payload, "field_values")
+
+    if type == Records.command_event_type(request.kind) and
+         Map.get(payload, "entity_type") == request.type and
+         (is_nil(request.id) or Map.get(payload, "record_id") == request.id) and is_map(fields) and
+         Enum.all?(request.fields, fn {key, value} -> Map.get(fields, key) == value end) do
+      :ok
+    else
+      {:error, :idempotency_key_reuse}
+    end
+  end
+
+  defp record_id(%Event{payload: payload}), do: Map.get(payload, "record_id")
+
+  # The client-supplied value as the writer stores it, for the compare above. A value the writer
+  # refuses is left as it came: the write chain refuses it in its own order, and the compare finds
+  # no stored value equal to it.
+  defp text_of(value) do
+    case text(value, :text_invalid) do
+      {:ok, trimmed} -> trimmed
+      _other -> value
+    end
+  end
+
+  defp uuid_of(value) do
+    case Ecto.UUID.cast(value) do
+      {:ok, uuid} -> uuid
+      _other -> value
+    end
+  end
+
+  defp decimal_of(value, mode) do
+    case decimal(value, :decimal_invalid, mode) do
+      {:ok, decimal} -> decimal
+      _other -> value
+    end
   end
 
   defp opt!(opts, key, fname) when is_map(opts) do

@@ -404,7 +404,7 @@ A stock posting is checked by ONE guard inside the posting transaction. The guar
 
 ## BP-MES-11 -- Recipe: create a recipe, make a version, add ingredient lines, approve the version (the approval freezes it), change by a new version (MES M2)
 
-A recipe belongs to one product (an active catalog item). Its versions are numbered from 1 and start as draft. A draft version takes ingredient lines (item, the item's base unit, a quantity above 0, a tolerance 0..100 percent; the tolerance is stored only, not enforced). Approving a draft version with at least one line freezes it: status approved, approver and time stored, and the earlier approved version of the recipe becomes superseded in the same transaction. A version that is approved or superseded refuses any new line and a second approve with 409 version_frozen; a change is a new version. Every write needs an Idempotency-Key header and writes one audit entry. Status: IMPLEMENTED (REQ-926, mes_core 0.6.0): routes in Letflow.Modules.MesCore.Router, permissions MesRecipeRead and MesRecipeManage (plant roles: BP-MES-21).
+A recipe belongs to one product (an active catalog item). Its versions are numbered from 1 and start as draft. A draft version takes ingredient lines (item, the item's base unit, a quantity above 0, a tolerance 0..100 percent; the tolerance is stored only, not enforced). Approving a draft version with at least one line freezes it: status approved, approver and time stored, and the earlier approved version of the recipe becomes superseded in the same transaction. A version that is approved or superseded refuses any new line and a second approve with 409 version_frozen; a change is a new version. Every write needs an Idempotency-Key header and writes one audit entry. A retry of a write that is already stored answers the stored result of the first call (the same record, no second row, no second audit entry); a different request under the same key is refused with 409 idempotency_key_reuse and writes nothing (the rule lives in the recipe writers, Letflow.Modules.MesCore.Recipes). Status: IMPLEMENTED (REQ-926, mes_core 0.6.0): routes in Letflow.Modules.MesCore.Router, permissions MesRecipeRead and MesRecipeManage (plant roles: BP-MES-21).
 
 **Actors and their permissions.**
 
@@ -433,6 +433,7 @@ A recipe belongs to one product (an active catalog item). Its versions are numbe
 - a line on an approved or superseded version is 409 version_frozen
 - approve with no line is 409 no_lines and the version stays draft
 - missing Idempotency-Key is 400
+- a different request under an already claimed key is 409 idempotency_key_reuse, and so is the replay of another actor's key
 - a role without MesRecipeManage or MesRecipeRead (STOREKEEPER, TENANT_AUDITOR, TASK_WORKER) is 403
 
 **Tests.**

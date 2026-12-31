@@ -2075,6 +2075,29 @@ defmodule Letflow.Entities.RecordsTest do
       assert {:error, {:entity_append_only, "customer"}} = Records.update_record(attrs, schema)
       assert gh2543_event_count(schema) == events_before
     end
+
+    test "command_event_type/1 names the event type the command of that kind appends" do
+      %{schema_name: schema} = provisioned_tenant()
+      create_active_definition!(schema)
+      {:ok, %{record: created}} = Records.create_record(create_attrs(), schema)
+
+      attrs = gh2543_update_attrs(created.record_id, Ecto.UUID.generate(), Ecto.UUID.generate())
+      assert {:ok, %{is_duplicate: false}} = Records.update_record(attrs, schema)
+
+      appended = Repo.all(from(e in Event, select: e.event_type), prefix: schema) |> Enum.uniq()
+
+      assert Records.command_event_type(:create) in appended
+      assert Records.command_event_type(:update) in appended
+      assert length(appended) == 2
+
+      # the three kinds are three different event types
+      assert Enum.uniq([
+               Records.command_event_type(:create),
+               Records.command_event_type(:update),
+               Records.command_event_type(:delete)
+             ])
+             |> length() == 3
+    end
   end
 
   # ---------------------------------------------------------------------------------

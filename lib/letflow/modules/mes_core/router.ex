@@ -106,8 +106,12 @@ defmodule Letflow.Modules.MesCore.Router do
 
   The tenant is `conn.assigns.scoped_opts` and the actor `conn.assigns.auth_context.user_id` (INV-1,
   INV-10): no route takes either from the path or the body. Every write needs an `Idempotency-Key`
-  header (400 `idempotency_key_required` when missing or longer than 200 bytes). The writers refuse a
-  replayed key with a plain refusal and write nothing: it answers 409 `idempotency_key_reuse` (the raise route; on
+  header (400 `idempotency_key_required` when missing or longer than 200 bytes). The recipe routes
+  answer a replayed key with the STORED RESULT of the first call (the same record, the same status,
+  no second row and no second audit entry); a different request under the same key is refused with
+  409 `idempotency_key_reuse` and writes nothing (the rule lives in the recipe writers, which own
+  it; see `Letflow.Modules.MesCore.Recipes`). The other writes refuse a replayed key with a plain
+  refusal and write nothing: it answers 409 `idempotency_key_reuse` (the raise route; on
   the sign route the same signer's replay answers `already_signed` and on the close route a replay answers
   `deviation_closed`, because those rules run before the key is looked at). A body key
   outside the route's allow-list (`status`, `approved_by`, `approved_at`, `version_no`, ...) is 422
