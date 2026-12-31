@@ -7,8 +7,9 @@
 /// `POST /:id/cancel`, `POST /:id/rebind-pins`, `POST /:id/reconstruct`, and
 /// `POST /:id/advance-timer`; none of the four is called, referenced, or
 /// exposed by any type or method below (design §1/§4.1, INV-3). This file
-/// calls exactly two routes: `GET /instances/:id` and
-/// `GET /instances/:id/timeline`.
+/// calls three routes, all of them reads: `GET /instances/:id`,
+/// `GET /instances/:id/timeline` and -- since T-5456, for the name of the
+/// process and the labels of its nodes -- `GET /definitions/:id`.
 library;
 
 import 'dart:async' show unawaited;
@@ -19,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_client.dart' show HttpGateway;
 import '../../api/api_error.dart' show ApiError;
 import '../../bootstrap/navigation_bootstrap.dart' show apiClientProvider;
+import '../../design_system/status_mark.dart';
 import '../../i18n/i18n.dart';
 import '../renderer_state.dart';
 import '../renderer_state_view.dart';
@@ -90,6 +92,74 @@ class InstanceDetail {
       errorDetail: json['error_detail'],
     );
   }
+}
+
+// ── §4.2's definition of the instance (T-5456) ──────────────────────
+
+/// The definition of the instance: its name for the title bar and the
+/// labels of its nodes for the current step.
+///
+/// The instance answer carries the definition id only, so the definition
+/// itself is read from the server's own definition route (the same route
+/// the web reads for the name of a process) — no server change.
+@immutable
+class InstanceDefinition {
+  const InstanceDefinition({required this.name, required this.nodeLabels});
+
+  /// The name of the process; empty when the server sends none.
+  final String name;
+
+  /// The label of every node of the graph, by node id. A node without a
+  /// label is not in the map.
+  final Map<String, String> nodeLabels;
+
+  factory InstanceDefinition.fromJson(Map<String, dynamic> json) {
+    final rawName = json['name'];
+    final graph = json['graph'];
+    final nodes = graph is Map ? graph['nodes'] : null;
+    final labels = <String, String>{};
+    if (nodes is List) {
+      for (final raw in nodes) {
+        if (raw is! Map) continue;
+        final id = raw['id'];
+        final label = raw['label'];
+        if (id is String && label is String && label.isNotEmpty) {
+          labels[id] = label;
+        }
+      }
+    }
+    return InstanceDefinition(
+      name: rawName is String ? rawName : '',
+      nodeLabels: labels,
+    );
+  }
+}
+
+/// The event types of an instance's timeline that have a word in the
+/// catalogue (T-5456). Every other type shows the general word "Event",
+/// never its code.
+const Set<String> kProcessEventTypes = {
+  'INSTANCE_STARTED',
+  'NODE_ENTERED',
+  'TASK_COMPLETED',
+  'SERVICE_TASK_COMPLETED',
+  'SCRIPT_TASK_COMPLETED',
+  'INSTANCE_CANCELLED',
+  'INSTANCE_PINS_REBOUND',
+  'SUB_PROCESS_COMPLETED',
+  'EXECUTION_ERROR',
+  'ATTACHMENT_ATTACHED',
+  'ATTACHMENT_REMOVED',
+  'TIMER_FIRED',
+};
+
+/// The word of [eventType]: the catalogue's own word, or the general word
+/// for a type this build does not know. Never the raw code.
+String processEventWord(String eventType) {
+  if (!kProcessEventTypes.contains(eventType)) {
+    return tr('process.event.unknown');
+  }
+  return tr('process.event.${eventType.toLowerCase()}');
 }
 
 // ── §4.3 `TimelineEntry` / `InstanceTimelinePage` ────────────────────
@@ -164,6 +234,11 @@ class InstanceDetailController extends ChangeNotifier {
       const RendererLoading<InstanceTimelinePage>();
   RendererState<InstanceTimelinePage> get timelineState => _timelineState;
 
+  /// The definition of the instance (its name and its node labels), read
+  /// once the instance answer named it. Null while it is not read yet.
+  InstanceDefinition? _definition;
+  InstanceDefinition? get definition => _definition;
+
   bool _detailRequestInFlight = false;
   bool _timelineRequestInFlight = false;
 
@@ -215,9 +290,30 @@ class InstanceDetailController extends ChangeNotifier {
       }
 
       _setDetailState(RendererContent<InstanceDetail>(data: InstanceDetail.fromJson(body)));
+      unawaited(_loadDefinition(body['definition_id'] as String? ?? ''));
     } finally {
       _detailRequestInFlight = false;
     }
+  }
+
+  /// Reads the definition of the instance: its name for the title bar and
+  /// the labels of its nodes for the current step (T-5456). A definition
+  /// that cannot be read leaves the screen with the fallback words — it is
+  /// never a failure of the screen itself.
+  Future<void> _loadDefinition(String definitionId) async {
+    if (definitionId.isEmpty) return;
+    try {
+      final response = await client.get(
+        '/api/v1/definitions/${Uri.encodeComponent(definitionId)}',
+      );
+      final body = response.data as Map<String, dynamic>;
+      _definition = InstanceDefinition.fromJson(body);
+    } on Object {
+      // The definition is an enrichment of the screen, not its data: a
+      // definition that cannot be read leaves the fallback words.
+      return;
+    }
+    notifyListeners();
   }
 
   Future<void> _loadTimelinePage({
@@ -353,11 +449,25 @@ class _ProcessInstanceScreenState extends ConsumerState<ProcessInstanceScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(instanceDetailControllerProvider(widget.instanceId));
-    return RendererStateView<InstanceDetail>(
-      state: controller.detailState,
-      contentBuilder: (context, detail) =>
-          _ProcessInstanceBody(controller: controller, detail: detail),
-      onRetryBackpressure: controller.retryDetailBackpressure,
+    final definition = controller.definition;
+    final title = definition != null && definition.name.isNotEmpty
+        ? definition.name
+        : tr('process.instance.title.fallback');
+    return Scaffold(
+      key: const Key('process-instance-screen'),
+      appBar: AppBar(
+        title: Text(title, key: const Key('process-instance-title')),
+        leading: BackButton(
+          key: const Key('process-instance-back'),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+      ),
+      body: RendererStateView<InstanceDetail>(
+        state: controller.detailState,
+        contentBuilder: (context, detail) =>
+            _ProcessInstanceBody(controller: controller, detail: detail),
+        onRetryBackpressure: controller.retryDetailBackpressure,
+      ),
     );
   }
 }
@@ -370,46 +480,85 @@ class _ProcessInstanceBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          tr('process.instance.status.${detail.status.name}'),
-          key: instanceStatusKey,
-        ),
-        // Bounded height: the timeline list inside expands to fill it.
-        Expanded(
-          child: AnimatedBuilder(
-            animation: controller,
-            builder: (context, _) {
-              return RendererStateView<InstanceTimelinePage>(
-                state: controller.timelineState,
-                contentBuilder: (context, timeline) {
-                  final currentStepNodeId =
-                      detail.status == InstanceStatus.active
-                      ? deriveCurrentStepNodeId(timeline)
-                      : null;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (detail.status == InstanceStatus.active)
-                        Text(
-                          currentStepNodeId ?? '',
-                          key: instanceCurrentStepKey,
-                        ),
-                      Expanded(
-                        child: _TimelineList(
-                          controller: controller,
-                          timeline: timeline,
-                        ),
-                      ),
-                    ],
-                  );
-                },
-                onRetryBackpressure: controller.retryTimelineBackpressure,
-              );
-            },
+    return Padding(
+      key: const Key('process-instance-body'),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 12),
+            child: StatusMark(
+              text: tr('process.instance.status.${detail.status.name}'),
+              textKey: instanceStatusKey,
+            ),
           ),
+          // Bounded height: the timeline list inside expands to fill it.
+          Expanded(
+            child: AnimatedBuilder(
+              animation: controller,
+              builder: (context, _) {
+                return RendererStateView<InstanceTimelinePage>(
+                  state: controller.timelineState,
+                  contentBuilder: (context, timeline) => _TimelineContent(
+                    controller: controller,
+                    detail: detail,
+                    timeline: timeline,
+                  ),
+                  onRetryBackpressure: controller.retryTimelineBackpressure,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The current step and the timeline below it. The step is shown by its
+/// NAME -- the label of the node in the definition of the process (T-5456),
+/// never the inner id of the node.
+class _TimelineContent extends StatelessWidget {
+  const _TimelineContent({
+    required this.controller,
+    required this.detail,
+    required this.timeline,
+  });
+
+  final InstanceDetailController controller;
+  final InstanceDetail detail;
+  final InstanceTimelinePage timeline;
+
+  /// The name of the current step, or null when the instance is not
+  /// running or no step is known yet.
+  String? currentStepName() {
+    if (detail.status != InstanceStatus.active) return null;
+    final nodeId = deriveCurrentStepNodeId(timeline);
+    if (nodeId == null) return null;
+    final label = controller.definition?.nodeLabels[nodeId];
+    if (label != null && label.isNotEmpty) return label;
+    return tr('process.instance.step.unknown');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final stepName = currentStepName();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (stepName != null) ...[
+          Text(
+            tr('process.instance.step.label'),
+            style: theme.textTheme.labelMedium,
+          ),
+          const SizedBox(height: 2),
+          Text(stepName, key: instanceCurrentStepKey, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 12),
+        ],
+        Expanded(
+          child: _TimelineList(controller: controller, timeline: timeline),
         ),
       ],
     );
@@ -458,10 +607,11 @@ class _TimelineListState extends State<_TimelineList> {
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
+        final actor = entry.actorDisplayName;
         return ListTile(
           key: timelineEntryKey(entry.eventId),
-          title: Text(entry.eventType),
-          subtitle: Text(entry.description ?? ''),
+          title: Text(processEventWord(entry.eventType)),
+          subtitle: actor == null || actor.isEmpty ? null : Text(actor),
         );
       },
     );
