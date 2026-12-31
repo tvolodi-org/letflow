@@ -49,7 +49,7 @@ defmodule Letflow.Documents.FormPrintWideTest do
                    hr_working_calendar
                    stock_act_hand_over stock_act_return stock_act_transfer
                    asset_act_change asset_act_commission asset_act_handover asset_act_writeoff
-                   mes_batch_report)
+                   mes_batch_report mes_certificate)
 
     test "every shipped layout validates, every kk entry is official or our own draft" do
       cat = FormPrint.catalog()
@@ -87,6 +87,7 @@ defmodule Letflow.Documents.FormPrintWideTest do
                "inv18",
                "inv8",
                "mes_batch_report",
+               "mes_certificate",
                "stock_act_hand_over",
                "stock_act_return",
                "stock_act_transfer",
