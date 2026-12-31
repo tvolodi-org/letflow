@@ -148,6 +148,12 @@ describe('ISS-0728 — candidate Exams nav entry (module-driven after REQ-412)',
     await renderAppShellAs('platformAdmin')
     await waitFor(() => expect(screen.getByText('Question Bank')).toBeInTheDocument())
     expect(screen.getByText('Exams')).toBeInTheDocument()
+    // T-5435: the entry of the running processes is named by the word of the glossary, so the menu and
+    // the page of the processes say one word. The candidate above must NOT see it, this one must: the
+    // word of the entry is what the read of the menu is about.
+    const running = screen.getAllByRole('link', { name: 'Running processes' })
+    expect(running.length).toBeGreaterThan(0)
+    expect(running[0]!).toHaveAttribute('href', '/instances')
   })
 
   it('designer does NOT see "Exams"', async () => {
