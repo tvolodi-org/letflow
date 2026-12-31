@@ -5,6 +5,7 @@ import type { ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import type { AccessState } from '@/auth/access/types'
+import { OpenPicker } from './assetsPickerOpen'
 import AssetCardsPage from '@/modules/assets/AssetCardsPage'
 import { AssetCardFacts } from '@/modules/assets/AssetCardFacts'
 import { AssetsIntlProvider } from '@/modules/assets/AssetsIntlProvider'
@@ -46,7 +47,7 @@ const CARDS: EntityRecord[] = [
 ]
 const UNITS: EntityRecord[] = [
   rec('u-ho', 'org_unit', { code: 'GATEA-OU-HO', name: 'Head office' }),
-  rec('u-wh', 'org_unit', { code: 'GATEA-OU-WH', name: 'Warehouse team' }),
+  rec('u-wh', 'org_unit', { code: 'GATEA-OU-WH', name: 'Warehouse team', parent: 'u-ho' }),
   rec('u-it', 'org_unit', { code: 'GATEA-OU-IT', name: 'IT department' }),
   rec('u-ast', 'org_unit', { code: 'GATEA-OU-AST', name: 'Astana depot' }),
 ]
@@ -151,6 +152,7 @@ function withAuth(page: ReactElement, access: AccessState = WRITER_ONLY): ReactE
 
 export const assetsScreens: HarnessScreen[] = [
   { name: 'asset-cards', routes, render: () => withAuth(<AssetCardsPage />) },
+  { name: 'asset-cards-filter-open', routes, render: () => withAuth(<OpenPicker testId="asset-filter-org-unit"><AssetCardsPage /></OpenPicker>) },
   { name: 'asset-cards-more', routes: moreRoutes, render: () => withAuth(<AssetCardsPage />) },
   { name: 'asset-cards-detail', routes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />) },
   { name: 'asset-cards-dep-single', routes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-9" />) },

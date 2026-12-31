@@ -19,6 +19,7 @@ import { Field } from '@/components/ui/Field'
 import { ModuleNotInstalledBanner } from '@/components/ui/ModuleNotInstalledBanner'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { DetailTabs, ListDetail, useListSelection } from '@/components/ui/listDetail'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { useKeptRecord } from '@/hooks/useKeptRecord'
@@ -43,7 +44,9 @@ import { AssetCardForm, type Cmd } from './AssetCardForm'
 import { AssetsIntlProvider } from './AssetsIntlProvider'
 import { AssetsShell, useAssetRows, useCardById, useCardsFacts, useErrorText, useOrgUnitNames, useOrgUnitRows } from './AssetsShell'
 import { AssetsHelpLink } from '@/modules/assets/help/AssetsHelpLink'
-import { ASSET_KINDS, isActive, reasonOf, textOf, unitName } from './assetsModel'
+import { ASSET_KINDS, ORG_UNIT, isActive, reasonOf, textOf } from './assetsModel'
+import { parentsOf } from '@/lib/entities/pickerOptions'
+import { partsOfRecord } from '@/lib/references/referenceLabel'
 import { MAX_LINES } from './documents/documentForm'
 import { useAssetsWrite, type AssetsWriteResult } from './useAssetsWrite'
 
@@ -91,6 +94,14 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
   }))
 
   const units = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data])
+  // REQ-970: the department filter of the shared picker: the name and the code apart, the parents as the second line
+  const unitChoices = useMemo(() => {
+    const parents = parentsOf(ORG_UNIT, units)
+    return units.map((u) => {
+      const { name, code } = partsOfRecord(ORG_UNIT, u)
+      return { value: u.record_id, name, code: code || undefined, parents: parents(u.record_id) }
+    })
+  }, [units])
   const cards = assetRows.rows
   // the org unit names of the rows: one queryRecords of org_unit per page of cards (REQ-755 criterion 2)
   const unitNameOf = useOrgUnitNames(assetRows.pages)
@@ -379,13 +390,14 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
         placeholder={t('assets.filter.allKinds')}
         onChange={setKind}
       />
-      <Select
+      <RefPicker
         label={t('assets.filter.orgUnit')}
         name="filter_org_unit"
+        data-testid="asset-filter-org-unit"
         value={orgUnitId}
-        options={units.map((u) => ({ value: u.record_id, label: unitName(u) }))}
-        placeholder={t('assets.filter.allUnits')}
-        onChange={setOrgUnitId}
+        onChange={(v) => setOrgUnitId(v ?? '')}
+        options={[{ value: '', name: t('assets.filter.allUnits') }, ...unitChoices]}
+        display="codeName"
       />
       <div className="lf-btn-row lf-btn-row--between">
         <Checkbox label={t('assets.common.showRetired')} checked={showRetired} onChange={setShowRetired} />
