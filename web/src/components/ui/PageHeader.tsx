@@ -86,9 +86,12 @@ export function PageHeader({ title, eyebrow, lede, actions, primary, more, pageT
       )}
     </>
   ) : (
+    // R1 of docs/design-system/page-header-actions.md: the further actions come first (the help link
+    // and the ghost actions), the primary action last (right-most). The container is a plain flex row,
+    // so the order of the DOM is the order on the screen.
     <>
-      {primary}
       {more}
+      {primary}
     </>
   )
 

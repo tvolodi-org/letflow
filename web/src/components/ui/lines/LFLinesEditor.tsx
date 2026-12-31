@@ -54,7 +54,11 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   // cards there, so there is one way to show them.
   const phone = usePhoneLayout()
   const [narrow, setNarrow] = useState(false)
-  const effMode: LeMode = narrow ? 'form' : mode
+  // T-5428: on a phone the lines are cards, so the editor draws the saved lines whatever the caller
+  // asked for: the grid table is not reachable on a phone (the mode toggle is not shown there), and in
+  // the band between the width of the panel and the width of the phone the old grid would still draw
+  // its cut item names.
+  const effMode: LeMode = phone || narrow ? 'form' : mode
   useColResize(tableRef, {
     id: props.resize?.id ?? 'lines',
     screen: props.resize?.screen ?? '',
@@ -666,6 +670,10 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
                         data-card={c.grow ? 'main' : c.num ? 'num' : undefined}
                         data-empty={c.empty?.(lines[i]!) ? 'true' : undefined}
                       >
+                        {/* T-5428: the table is a presentation table (its head is hidden on a phone and
+                            the cells stand as cards), so every cell says which column it is - the card
+                            of a phone has no head of its own. */}
+                        <span className="sr-only">{c.label}: </span>
                         <span className="lf-le__cut">{c.view(lines[i]!)}</span>
                       </td>
                     ))}

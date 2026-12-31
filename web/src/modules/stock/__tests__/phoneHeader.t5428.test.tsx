@@ -59,6 +59,17 @@ describe('T-5428 the stock documents on a phone', () => {
     expect(screen.queryByTestId('reset-layout')).toBeNull()
   })
 
+  it('the list on a desktop has no "Reset layout" either: the action is in the menu of the person', async () => {
+    phoneWindow(false)
+    renderStock(LIST, withPost)
+
+    await screen.findByTestId('document-workspace')
+    expect(screen.getByTestId('page-header')).toBeInTheDocument()
+    // T-5428 (the rule of the design, 31 Dec): "Reset layout" leaves the page - the desktop too; the
+    // menu of the person has the action.
+    expect(screen.queryByTestId('reset-layout')).toBeNull()
+  })
+
   it('an open document hides the page header', async () => {
     phoneWindow(true)
     renderStock(`${LIST}/${DOC_ID}`, withPost)

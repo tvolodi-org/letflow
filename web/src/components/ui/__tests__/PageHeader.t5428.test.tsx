@@ -87,4 +87,14 @@ describe('T-5428 PageHeader on a desktop', () => {
     expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument()
     expect(screen.queryByTestId('page-header-more')).toBeNull()
   })
+
+  it('the primary action stands last (R1 of docs/design-system/page-header-actions.md)', () => {
+    phoneWindow(false)
+    render(<PageHeader title="Documents" primary={<button type="button">New</button>} more={<button type="button">Help</button>} />)
+
+    // The further actions (the help link) come first, the primary action is right-most. The container
+    // is a plain flex row, so the order of the DOM is the order on the screen.
+    const actions = screen.getByTestId('page-header-actions')
+    expect(Array.from(actions.children).map((el) => el.textContent)).toEqual(['Help', 'New'])
+  })
 })

@@ -234,6 +234,35 @@ describe('T-5428 the lines of a document are cards on a phone', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Editing line 2' }))
     expect(screen.getByText('Editing line 2')).toBeInTheDocument()
   })
+
+  it('every cell of the card says which column it is (the card of a phone has no head of its own)', () => {
+    onPhone()
+    render(<Host initial={mk(1)} start="form" />)
+    const cells = Array.from(screen.getAllByTestId('line-saved-row')[0]!.querySelectorAll('td'))
+    // The table is a presentation table, so the cell itself carries the name of its column.
+    expect(cells[1]).toHaveTextContent('Item:')
+    expect(cells[2]).toHaveTextContent('Quantity:')
+    expect(cells[3]).toHaveTextContent('Lot:')
+  })
+
+  it('the cards stand even when the panel is wide: on a phone the grid table is not drawn', () => {
+    // The window is a phone, but the panel of the lines is wider than the grid needs (the panel of a
+    // document beside a list on a narrow screen). The mode toggle is not offered on a phone, so the
+    // grid would have no way back: the cards are the only way to see the lines.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('640px'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 900, height: 600, top: 0, left: 0, right: 900, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
+    render(<Host initial={mk(2)} start="grid" />)
+    expect(screen.queryByTestId('mode-grid')).toBeNull()
+    expect(screen.queryByTestId('lines-scroll')).toBeNull()
+    expect(screen.getAllByTestId('line-saved-row')).toHaveLength(2)
+  })
 })
 
 describe('U8 line by line', () => {

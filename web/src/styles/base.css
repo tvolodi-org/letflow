@@ -957,7 +957,7 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
      part, so the page is not wider than the phone (the right margin was gone). */
   .lf-pagehead--row { flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   .lf-pagehead--row .lf-pagehead__text { flex: 1 1 0; min-width: min-content; }
-  .lf-pagehead--row .lf-pagehead__title { font-size: 20px; line-height: 24px; overflow-wrap: break-word; }
+  .lf-pagehead--row .lf-pagehead__title { font: var(--type-heading-2); overflow-wrap: break-word; }
   /* The actions stand at the end of the row: beside the title and under it alike. */
   .lf-pagehead--row .lf-pagehead__actions { width: auto; flex: 0 0 auto; flex-wrap: nowrap; margin-left: auto; }
   .lf-pagehead--row .lf-pagehead__actions .lf-btn { width: auto; flex: 0 0 auto; }
@@ -992,7 +992,7 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
   /* The cells of the card: the number stands in the margin, the item beside it, the quantity below the item,
      the rest of the line in small under that. The order of the columns is the order of the card (the editor
      sorts them there). */
-  .lf-le__table--saved td { grid-column: 2; display: block; height: auto; padding: 2px 0; border: 0; background: none; white-space: normal; overflow: visible; text-overflow: clip; text-align: left; color: var(--ink-muted); font: var(--type-label); }
+  .lf-le__table--saved td { grid-column: 2; display: block; height: auto; padding: var(--space-1) 0; border: 0; background: none; white-space: normal; overflow: visible; text-overflow: clip; text-align: left; color: var(--ink-muted); font: var(--type-label); }
   .lf-le__table--saved td.is-num { text-align: left; }
   .lf-le__table--saved td.is-idx { grid-column: 1; color: var(--ink-faint); font: var(--type-mono-s); }
   .lf-le__table--saved td[data-card="main"], .lf-le__table--saved td[data-card="num"] { color: var(--ink); font: var(--type-body-s); }

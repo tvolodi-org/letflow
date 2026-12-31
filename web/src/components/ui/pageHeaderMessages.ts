@@ -10,5 +10,5 @@ export interface PageHeaderMessages {
 export const pageHeaderMessages: Record<UiLocale, PageHeaderMessages> = {
   en: { more: 'More actions' },
   ru: { more: 'Ещё действия' },
-  kk: { more: 'Толығы әрекеттер' },
+  kk: { more: 'Басқа әрекеттер' },
 }
