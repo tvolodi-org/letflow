@@ -44,6 +44,21 @@ function dedupe(errs: LeError[]): LeError[] {
   })
 }
 
+/** Scrolls the element into the middle of the view of EVERY scrollable ancestor - the box of the lines and the
+ *  page itself. `scrollIntoView` alone stops at the box that scrolls: the page of a long document would stand
+ *  at its top with the refused field far below it. */
+function scrollIntoViewDeep(el: HTMLElement): void {
+  el.scrollIntoView?.({ block: 'center' })
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const overflow = window.getComputedStyle(node).overflowY
+    if (overflow !== 'auto' && overflow !== 'scroll' && overflow !== 'overlay') continue
+    if (node.scrollHeight <= node.clientHeight) continue
+    const r = el.getBoundingClientRect()
+    const box = node.getBoundingClientRect()
+    node.scrollTop += r.top - box.top - (box.height - r.height) / 2
+  }
+}
+
 export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   const { lines, onChange, columns, blank, duplicate, isBlank, max, mode, onModeChange, readOnly = false, state = 'ready', screenId } = props
   const t = useLinesT()
@@ -177,7 +192,7 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
       // REQ-775 AC4: the page scrolls to the refused line too, not only the box of the lines.
       if (pageJump.current === p.id) {
         pageJump.current = null
-        row?.scrollIntoView?.({ block: 'center' })
+        if (row) scrollIntoViewDeep(row)
       }
       pending.current = null
     }
@@ -524,7 +539,7 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
       return
     }
     ctl.focus()
-    field?.scrollIntoView?.({ block: 'center' })
+    if (field) scrollIntoViewDeep(field)
     formPending.current = null
   })
 
