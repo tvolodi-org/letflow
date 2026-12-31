@@ -68,6 +68,8 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
   @mark_type "assets_posting_mark"
   @reasons ~w(wrong_document wrong_quantity wrong_master_data other)
   @reason_text_max 500
+  # The byte bound of the reason text: 500 characters at most four bytes each.
+  @reason_text_max_bytes 2_000
   @max_number 10_000_000
   @unit "pcs"
 
@@ -553,7 +555,9 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
   # -- the reverse route's work -------------------------------------------------------------------
 
   @doc """
-  Reverse route. `body` is the decoded JSON map. Reasons: `:reason_invalid`, `:not_found`,
+  Reverse route. `body` is the decoded JSON map. Reasons: `:reason_invalid` (a reason code outside
+  the closed list), `{:unprocessable, :reason_required}` (`other` without a reason text) and
+  `{:unprocessable, :reason_too_long}` (a reason text over 500 characters), `:not_found`,
   `:document_not_posted`, `:document_reversed`, `:reversal_pending`, `:posting_inconsistent`,
   `:definition_not_active`, `:internal`. A change of kind also needs `who.stock_authorized`, the
   caller's stock ledger read authorization, to find the stock half of the pair.
@@ -580,6 +584,7 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
       fetch.(prefix, id)
     else
       {:error, reason} when is_atom(reason) -> {:error, reason}
+      {:error, {:unprocessable, reason}} -> {:error, {:unprocessable, reason}}
       _other -> {:error, :internal}
     end
   end
@@ -605,21 +610,39 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
 
   @doc false
   def reversal_reason(%{"reason_code" => code} = body) when code in @reasons do
-    text = Map.get(body, "reason_text")
+    case Map.get(body, "reason_text") do
+      nil ->
+        reason(code, nil)
 
-    with true <- text == nil or is_binary(text),
-         text = normalize(text),
-         true <- text == nil or String.length(text) <= @reason_text_max,
-         true <- code != "other" or (is_binary(text) and String.trim(text) != "") do
-      {:ok, code, text}
-    else
-      _bad -> {:error, :reason_invalid}
+      text when is_binary(text) ->
+        # The byte bound comes before the per-character work (INV-8): a text over the byte bound
+        # is over the character bound too, so it is refused the same way.
+        if byte_size(text) > @reason_text_max_bytes do
+          {:error, {:unprocessable, :reason_too_long}}
+        else
+          text = normalize(text)
+
+          if String.length(text) > @reason_text_max,
+            do: {:error, {:unprocessable, :reason_too_long}},
+            else: reason(code, text)
+        end
+
+      _other ->
+        {:error, :reason_invalid}
     end
   end
 
   def reversal_reason(_body), do: {:error, :reason_invalid}
 
-  defp normalize(nil), do: nil
+  # `other` needs a text; the other codes carry none (REQ-752 criterion 4).
+  defp reason("other", text) when is_binary(text) do
+    if String.trim(text) == "",
+      do: {:error, {:unprocessable, :reason_required}},
+      else: {:ok, "other", text}
+  end
+
+  defp reason("other", _text), do: {:error, {:unprocessable, :reason_required}}
+  defp reason(code, text), do: {:ok, code, text}
 
   defp normalize(text) do
     case :unicode.characters_to_nfc_binary(text) do
