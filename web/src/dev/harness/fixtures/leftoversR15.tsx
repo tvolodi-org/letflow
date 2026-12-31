@@ -65,6 +65,25 @@ export const leftoversR15Screens: HarnessScreen[] = [
       </AuthContext.Provider>
     ),
   },
+  {
+    // T-5435: the dashboard of a person who may open the running processes: the card of the running
+    // processes is on the screen (and it names a running process, not an instance), so the picture
+    // shows the word of the card. The screen `r15-dashboard` above holds no permission at all, so it
+    // shows the title of the page and nothing else.
+    name: 'r15-dashboard-processes',
+    routes: [
+      { match: p => p.startsWith('/api/v1/definitions'), reply: () => ({ status: 200, body: { items: ASSET_DEFS, next_cursor: null, count: ASSET_DEFS.length } }) },
+      { match: p => p.startsWith('/api/v1/instances'), reply: () => ({ status: 200, body: { items: [], next_cursor: null, count: 0 } }) },
+      { match: p => p.startsWith('/api/v1/tasks'), reply: () => ({ status: 200, body: { items: [], next_cursor: null, count: 3 } }) },
+    ],
+    render: () => (
+      <AuthContext.Provider value={auth}>
+        <AccessStateProvider state={access([P.InstancesRead])}>
+          <><TenantDashboardPage /></>
+        </AccessStateProvider>
+      </AuthContext.Provider>
+    ),
+  },
   ...[
     { name: 'r15-dashboard-defs', items: ASSET_DEFS },
     { name: 'r15-dashboard-empty', items: [] },
