@@ -13,13 +13,14 @@ import { Field } from '@/components/ui/Field'
 import { FormSection } from '@/components/ui/FormSection'
 import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { useToast } from '@/hooks/useToast'
 import { documentStateTone } from '@/lib/documentStateTone'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { StockIntlProvider } from '../StockIntlProvider'
-import { usePickerOptions } from '../register/stockPickers'
+import { usePickerOptions, refOptions } from '../register/stockPickers'
 import { buildCatalog } from '../documents/linesCatalog'
 import { stockApi } from '../register/stock.api'
 import { stockQueryKeys } from '../register/stockQueryKeys'
@@ -304,33 +305,41 @@ function QuickCountInner({ initialForm, initialResult, initialSubmitError, initi
                 <span className="lf-hint" id="qc-item-hint">{t('stock.qc.item_hint')}</span>
               )}
             </div>
-            <Select
+            {/* REQ-968: the place, the department and the responsible are the shared search-and-choose picker
+                (the search is in the field itself). The department is shown CODE - Name (rule 17), the other two
+                with the name first. Only the responsible keeps an empty choice: it may be unassigned. The reason
+                code holds a fixed word and the lot has no name, so both keep the plain list. */}
+            <RefPicker
               name="location_id"
+              data-testid="qc-field-location"
               width="m"
+              required
               label={t('stock.qc.location')}
               value={form.locationId}
-              onChange={set('locationId')}
-              options={locations}
-              placeholder={t('stock.qc.select')}
+              onChange={(v) => set('locationId')(v ?? '')}
+              options={refOptions(locations)}
               error={fieldErrors.locationId}
             />
-            <Select
+            <RefPicker
               name="org_unit_id"
+              data-testid="qc-field-org-unit"
               width="m"
+              required
               label={t('stock.qc.orgUnit')}
               value={form.orgUnitId}
-              onChange={set('orgUnitId')}
-              options={orgUnits}
-              placeholder={t('stock.qc.select')}
+              onChange={(v) => set('orgUnitId')(v ?? '')}
+              options={refOptions(orgUnits)}
+              display="codeName"
               error={fieldErrors.orgUnitId}
             />
-            <Select
+            <RefPicker
               name="responsible_id"
+              data-testid="qc-field-responsible"
               width="m"
               label={t('stock.qc.responsible')}
               value={form.responsibleId}
-              onChange={set('responsibleId')}
-              options={[{ value: "", label: t('stock.qc.unassigned') }, ...employees]}
+              onChange={(v) => set('responsibleId')(v ?? '')}
+              options={[{ value: '', name: t('stock.qc.unassigned') }, ...refOptions(employees)]}
             />
             {form.itemId && isLotTracked && (
               <Select
