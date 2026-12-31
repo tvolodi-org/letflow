@@ -1,0 +1,106 @@
+{
+  "id": "BP-STOCK-48",
+  "bp_entry": "BP-STOCK-48",
+  "title": "Add a line to the open document form by voice: the add-line phrase in Russian, Kazakh and English",
+  "description": "The storekeeper says (or types) the add-line phrase on the open document form and ONE more line is on the form. The route POST /api/v1/modules/stock/voice/draft-text answers with lines_version 1 and EXACTLY ONE entry of the list lines (the status, the quantity, the unit of the item, the unit that was said and the candidates); the phrase is answered by the matcher alone, without a call to the model. The walk reads the CODE of the item of the inputs of the chain at the start of the run (never a hard-coded id) and posts the phrase in the three languages of the closed list of the lead-in: Russian (добавь позицию ... штук), Kazakh (жол қос ... дана, the machine draft of D-234 that no speaker has checked) and English (add line ... pcs, posted WITHOUT a lang key, as the case V-LINE-3 does). The three answers are the same: the status ok, the quantity 15 and the candidate that is the item of the chain. The last step names an item that does not exist: the status is not_found and nothing is added. The status choose is NOT walked: it needs a phrase that matches SEVERAL items of the tenant and the items of the tenant are not named in this repository (the case L-15 of test/letflow/modules/stock/voice_lines_test.exs and the web case 'ambiguity shows candidates, choosing one appends the line' cover it). The cap of ten lines is NOT walked: it is a property of the form, not of the route (the case 'the 10-line cap refuses with the reason and changes nothing' of web/src/modules/stock/__tests__/DocumentForm.voiceLines.test.tsx covers it). The route writes nothing (the case V-NIL-1 of test/letflow/modules/stock/voice_router_test.exs: no record, no event and no audit entry), so the walk needs NO cleanup and leaves no document and no balance behind.",
+  "tenant": "${tenant}",
+  "inputs": ["item"],
+  "dry_run": {
+    "tenant": "sss-rehearsal2",
+    "actors": {"admin": "sss-rehearsal2-admin", "storekeeper": "sss-rehearsal2-storekeeper"},
+    "inputs": {
+      "item": "208ee14a-b5c7-4ec2-b905-b0391001fd98"
+    }
+  },
+  "steps": [
+    {
+      "id": "s0",
+      "says": "The code of the item of the inputs of the chain is read at the start of the run: the phrase below carries the code the tenant knows, never a hard-coded id.",
+      "positional_ok": "the query of this step filters the item list of the tenant to the one record of the inputs of the chain; the first item is that record",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {"entity_type": "catalog_item", "filters": [{"field": "record_id", "op": "eq", "value": "${item}"}]}
+      },
+      "expect": {"status": 200},
+      "save": {"item_code": "$.items[0].field_values.code"}
+    },
+    {
+      "id": "s1",
+      "says": "The Russian phrase of the closed list: the answer is one line with the status ok, the quantity 15 and the item of the chain.",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/voice/draft-text",
+        "body": {"text": "добавь позицию ${item_code} 15 штук", "lang": "ru"}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "lines_version": 1,
+          "$.lines[0].status": "ok",
+          "$.lines[0].quantity": "15",
+          "$.lines[0].candidates[0].id": "${item}"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "says": "The same phrase in Kazakh (the machine draft of D-234): the answer is the same one line.",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/voice/draft-text",
+        "body": {"text": "жол қос ${item_code} 15 дана", "lang": "kk"}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "lines_version": 1,
+          "$.lines[0].status": "ok",
+          "$.lines[0].quantity": "15",
+          "$.lines[0].candidates[0].id": "${item}"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "says": "The same phrase in English, posted without a lang key (as the case V-LINE-3 does): the answer is the same one line.",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/voice/draft-text",
+        "body": {"text": "add line ${item_code} 15 pcs"}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "lines_version": 1,
+          "$.lines[0].status": "ok",
+          "$.lines[0].quantity": "15",
+          "$.lines[0].candidates[0].id": "${item}"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "says": "A phrase that names an item that does not exist: no line is added, the answer says not_found and names the reason.",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/voice/draft-text",
+        "body": {"text": "добавь позицию слон 15 штук", "lang": "ru"}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "lines_version": 1,
+          "$.lines[0].status": "not_found",
+          "$.lines[0].candidates": {"exists": false},
+          "$.dropped[0].reason": "unknown_item"
+        }
+      }
+    }
+  ]
+}
