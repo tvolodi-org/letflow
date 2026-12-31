@@ -121,9 +121,11 @@ const RESULT_LINES = [
     difference: 'location_mismatch', proposed_decision: 'handover', decision: 'handover', counted_quantity: '1',
     name: 'Laptop', to: { org_unit_id: 'u1', location_id: 'l2', material_responsible_id: 'e3', actual_user_id: null },
   }),
+  // A surplus has no book side: the line shows the counted value only.
   resultLine(3, {
     difference: 'surplus_no_card', proposed_decision: 'no_register_change', decision: 'no_register_change',
     asset_id: null, inventory_number: null, name: null, description: 'Hand cart without a card', counted_quantity: '1',
+    book_quantity: null, from: null,
   }),
 ]
 /** The result read of the fixture: the signer role and the lines of the variant. */
