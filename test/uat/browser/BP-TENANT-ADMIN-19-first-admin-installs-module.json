@@ -189,9 +189,12 @@
     {
       "id": "U12",
       "actor": "tenant_admin",
-      "says": "The menu of the company carries the items of the installed module, and the first-login hint is gone (the company has a product module now). The menu of the colleague himself is not read here: the 'Create sign-in' switch of the product is ON on QA since the owner's decision of 30 Dec 2026, so a sign-in for the colleague is possible there; the run does not use it and reads the menu of the administrator, who holds the module's access as the organisation administrator.",
+      "says": "The menu of the company carries the items of the installed module, and the first-login hint is gone (the company has a product module now). The menu of the colleague himself is not read here: the 'Create sign-in' switch of the product is ON on QA since the owner's decision of 30 Dec 2026, so a sign-in for the colleague is possible there; the run does not use it and reads the menu of the administrator, who holds the module's access as the organisation administrator. On the home screen the groups of the module's menu are closed, so the administrator opens them first.",
       "ui": [
         { "open": "/" },
+        { "click": { "id": "nav-branch-assets.assets" } },
+        { "click": { "id": "nav-branch-assets.operations" } },
+        { "click": { "id": "nav-branch-assets.analytics" } },
         { "expect_visible": "Asset documents" },
         { "expect_visible": "Asset balances" },
         { "expect_not_text": "Your menu is almost empty. Three steps to see your modules:" },
