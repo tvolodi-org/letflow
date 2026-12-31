@@ -361,6 +361,12 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
 
   const tools = (
     <FilterBar
+      className="lf-toolbar--search-inline"
+      search={
+        <Field label={t('assets.filter.search')}>
+          <input name="filter_search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </Field>
+      }
       onClear={clearFilters}
       activeCount={[kind, orgUnitId, search.trim()].filter((v) => v !== '').length}
       labels={{ clear: t('assets.common.clear'), remove: t('assets.common.remove') }}
@@ -381,9 +387,6 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
         placeholder={t('assets.filter.allUnits')}
         onChange={setOrgUnitId}
       />
-      <Field label={t('assets.filter.search')}>
-        <input name="filter_search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
-      </Field>
       <div className="lf-btn-row lf-btn-row--between">
         <Checkbox label={t('assets.common.showRetired')} checked={showRetired} onChange={setShowRetired} />
         <span className="caption lf-faint">
