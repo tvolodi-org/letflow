@@ -35,6 +35,7 @@
     {"method": "POST", "path": "/meters", "permission": "MaintenancePlanManage"},
     {"method": "GET", "path": "/cards/:card_id/meters", "permission": "MaintenanceRead"},
     {"method": "POST", "path": "/meters/:id/readings", "permission": "MaintenanceMeterReadingEnter"},
-    {"method": "GET", "path": "/meters/:id/readings", "permission": "MaintenanceRead"}
+    {"method": "GET", "path": "/meters/:id/readings", "permission": "MaintenanceRead"},
+    {"method": "GET", "path": "/cards/:card_id/class", "permission": "MaintenanceRead"}
   ]
 }
