@@ -424,7 +424,7 @@ defmodule Letflow.Modules.Maintenance.RequestsRouterTest do
            |> Enum.map(&elem(&1, 2))
            |> Enum.frequencies() == %{
              MaintenanceRequestCreate: 2,
-             MaintenanceRead: 14,
+             MaintenanceRead: 15,
              MaintenanceOrderManage: 3,
              MaintenancePlanManage: 8,
              MaintenanceMeterReadingEnter: 1

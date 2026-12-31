@@ -1742,6 +1742,19 @@ defmodule Letflow.Entities.Records do
   def legacy_lookup_event_types,
     do: [@command_event_types.create, @command_event_types.update]
 
+  @doc """
+  The event type the record command of `kind` appends (`:create`, `:update`, `:delete`).
+
+  The command path owns the mapping -- the request fingerprint of GH #2543 §2 is built
+  with it, and it is the first thing that fingerprint compares -- so a caller that
+  compares a stored event with its own request (a module writer that answers a replayed
+  idempotency key with the stored result) reads the type here instead of naming it:
+  the record write path stays the one place that knows the event types.
+  """
+  @spec command_event_type(:create | :update | :delete) :: String.t()
+  def command_event_type(kind) when kind in [:create, :update, :delete],
+    do: Map.fetch!(@command_event_types, kind)
+
   # Read at create_record/2's entry, before any lookup, so a bad internal
   # value raises on every path (same posture as expected_seq/1).
   @spec idempotency_match(map()) :: idempotency_match()

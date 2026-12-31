@@ -25,6 +25,7 @@ defmodule Letflow.Modules.Maintenance.Router do
   | `GET /plans/due` (`from`, `until`, optional `class_id`; at most 62 days) (M-10, REQ-925) | `MaintenanceRead` | `Plans.due_items/3` | 200 `today, truncated, rows`; 422 `invalid_range` |
   | `POST /plans/run` (no body; the caller also needs `MaintenanceOrderManage`, else 403) (M-7 B) | `MaintenancePlanManage` | `Plans.run/2` | 200 run result |
   | `PUT /cards/:card_id/class` (body `class_id` or null, `exceptions`) | `MaintenancePlanManage` | `Classes.link_card/4` | 200 link view |
+  | `GET /cards/:card_id/class` (the stored link of the card: its class, its exceptions, the date of the link) | `MaintenanceRead` | `Classes.card_class/2` | 200 link view; 404 for a card of another tenant |
   | `POST /cards/:card_id/plan/move` (body `work_key`, `due_date`, `new_date`, optional `scope` `this_date`/`series` and `reason`; the caller also needs `MaintenanceOrderManage`) (M-9, REQ-924) | `MaintenancePlanManage` | `Plans.move_due/4` | 200 move view; 409 `plan_not_active`, `order_not_redatable`; 422 `new_date_in_past`, `new_date_before_last`, `new_date_after_next`, `due_date_not_next`, `work_key_unknown` |
   | `GET /cards/:card_id/plan` (`from`, `until`) | `MaintenanceRead` | `Classes.card_plan/3` | 200 plan |
   | `GET /settings` | `MaintenanceRead` | `Settings.combine_mode/1` | 200 `combine_mode` |
@@ -264,6 +265,14 @@ defmodule Letflow.Modules.Maintenance.Router do
           200
         )
       end)
+    end)
+  end
+
+  # M-6: the stored link of a card with its per-card exceptions. Read only, the permission of the
+  # sibling read routes; a card of another tenant answers the 404 of an unknown id.
+  authz_get "/cards/:card_id/class", :MaintenanceRead do
+    guarded(conn, :read, fn conn, access ->
+      render(conn, Classes.card_class(access.prefix, conn.params["card_id"]), 200)
     end)
   end
 
