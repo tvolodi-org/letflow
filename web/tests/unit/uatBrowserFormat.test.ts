@@ -290,6 +290,38 @@ describe('actors: a tenant admin made in the same run (worked case)', () => {
     expect(await a.session.bearer()).toBe('Bearer real')
     expect(gotoCalls).toBe(1)
   })
+  // T-5515: the token of a company's actor never comes from the platform's address. A `do` step right after the
+  // "Sign In" click finds no token yet; opening the platform base then signed the SAME page in as the platform
+  // administrator (SSO), and the next API step ran on the platform tenant (PUT /tenant/role-grants, 404).
+  const companyPage = (pageUrl: string, requestArrives: boolean) => {
+    const visited: string[] = []
+    let onRequest: (r: unknown) => void = () => undefined
+    const own = { headers: () => ({ authorization: 'Bearer company' }), url: () => 'https://co.qa.example/api/v1/me' }
+    const page = {
+      url: () => pageUrl,
+      on: (_e: string, f: (r: unknown) => void) => void (onRequest = f),
+      // The login in flight: the app's first call arrives while the driver waits (or never, when there is no login).
+      waitForRequest: async () => {
+        if (!requestArrives && visited.length === 0) throw new Error('timeout')
+        onRequest(own)
+        return own
+      },
+      goto: async (u: string) => void visited.push(u),
+    }
+    const browser = { newContext: async () => ({ addInitScript: async () => undefined, newPage: async () => page }) }
+    const open = realOpener({} as never, browser as never, 'https://qa.example', 'en', { width: 1, height: 1 })
+    return { visited, session: open('tenant_admin', { login: 'blank', base: 'https://co.qa.example' } as never, {}) }
+  }
+  it('T-5515: an API step during a login in flight waits for the token of the company and navigates nowhere', async () => {
+    const t = companyPage('https://auth.example/realms/co/login', true)
+    expect(await (await t.session).session.bearer()).toBe('Bearer company')
+    expect(t.visited).toEqual([])
+  })
+  it.each(['about:blank', 'https://co.qa.example/'])("T-5515: a company's page with no token (%s) opens the company's own address, never the platform's", async (url) => {
+    const t = companyPage(url, false)
+    expect(await (await t.session).session.bearer()).toBe('Bearer company')
+    expect(t.visited).toEqual(['https://co.qa.example'])
+  })
   it('T-4371: the platform session opens the app on a blank tab, so a first menu step finds its entry', async () => {
     const visited: string[] = []
     const mk = (url: string) => ({
