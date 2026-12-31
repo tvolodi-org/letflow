@@ -30,10 +30,10 @@ defmodule Letflow.Modules.MesCore.Recipes do
   The writers own that rule, because Records cannot own it here: Records detects a replay by
   failing its own multi, which a surrounding transaction cannot survive, and the writers mint values
   of their own (the version number, the line number, the approval time), so Records' own request
-  compare cannot tell a retry from a different request. A claimed key therefore skips the lock and
-  the domain checks: the writer reads the event the key claimed, compares the request with the
-  document that event wrote, and answers the stored record (or refuses the key). The values the
-  server mints are not part of the request and are not compared; the client-supplied ones are
+  compare cannot tell a retry from a different request. Under the lock, a claimed key therefore skips
+  the domain checks and the write: the writer reads the event the key claimed, compares the request
+  with the document that event wrote, and answers the stored record (or refuses the key). The values
+  the server mints are not part of the request and are not compared; the client-supplied ones are
   compared as the writer stores them (a trimmed text, a canonical uuid, a normalised decimal).
 
   The record that answers is read again, so a record that changed since (a version a later approval
@@ -170,21 +170,25 @@ defmodule Letflow.Modules.MesCore.Recipes do
   def run(prefix, opts, fname, fun) do
     {actor, idem} = opts!(opts, fname)
 
-    in_transaction(prefix, actor, idem, fun)
+    in_transaction(prefix, fn -> fun.(actor, idem) end)
   end
 
   # The recipe writers (REQ-926 AC7): a claimed key answers the stored result of the first call
-  # instead of writing again. A key that is not claimed takes the ordinary path (the transaction,
-  # the lock and the domain checks).
+  # instead of writing again. A key that is not claimed takes the ordinary path (the domain checks
+  # and the write).
   @doc false
   def run_recipe(prefix, opts, fname, request, fun) do
     {actor, idem} = opts!(opts, fname)
 
-    if replay?(prefix, idem) do
-      replay(prefix, idem, actor, request)
-    else
-      in_transaction(prefix, actor, idem, fun)
-    end
+    in_transaction(prefix, fn ->
+      # The claim is read under the lock the write takes, so a request that waits for the first
+      # one sees the claimed key and answers its stored result instead of writing again.
+      if replay?(prefix, idem) do
+        replay(prefix, idem, actor, request)
+      else
+        fun.(actor, idem)
+      end
+    end)
   end
 
   defp opts!(opts, fname) do
@@ -197,13 +201,13 @@ defmodule Letflow.Modules.MesCore.Recipes do
     {actor, idem}
   end
 
-  defp in_transaction(prefix, actor, idem, fun) do
+  defp in_transaction(prefix, fun) do
     Repo.transaction(fn ->
       Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
         prefix <> ":mes_recipes"
       ])
 
-      case fun.(actor, idem) do
+      case fun.() do
         {:ok, result} -> result
         {:error, reason} -> Repo.rollback(reason)
       end
