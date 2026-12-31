@@ -64,8 +64,15 @@ function fakeServer(
   })
 }
 
-function problem(status: number, detail: string) {
-  return { status, message: 'x', code: String(status), details: { type: 'about:blank', title: 'x', status, detail } }
+/** The refusal in the shape the server sends it (`Letflow.Modules.RouterKit.unprocessable/3`): the code is the
+ *  `reason` member of the problem, the `detail` is the same text for every refusal. */
+function problem(status: number, reason: string) {
+  return {
+    status,
+    message: 'x',
+    code: String(status),
+    details: { type: 'about:blank', title: 'x', status, detail: 'request refused', reason },
+  }
 }
 
 function renderPanel(recordId = COMPANY) {
