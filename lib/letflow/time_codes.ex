@@ -168,9 +168,17 @@ defmodule Letflow.TimeCodes do
 
   defp cast(:legend, v, acc) when is_binary(v) do
     # Byte bound first (SF-01): the char count is only taken on a value that cannot be huge.
-    if byte_size(v) > @legend_max * 4 or String.length(v) > @legend_max,
-      do: {:halt, {:error, {:time_legend_too_long, "legend"}}},
-      else: {:cont, {:ok, %{acc | legend: if(String.trim(v) == "", do: nil, else: v)}}}
+    cond do
+      byte_size(v) > @legend_max * 4 or String.length(v) > @legend_max ->
+        {:halt, {:error, {:time_legend_too_long, "legend"}}}
+
+      # A NUL byte cannot be stored (INV-8, T-5451).
+      String.contains?(v, <<0>>) ->
+        {:halt, {:error, {:time_code_invalid, "legend"}}}
+
+      true ->
+        {:cont, {:ok, %{acc | legend: if(String.trim(v) == "", do: nil, else: v)}}}
+    end
   end
 
   defp cast(:legend, nil, acc), do: {:cont, {:ok, %{acc | legend: nil}}}
