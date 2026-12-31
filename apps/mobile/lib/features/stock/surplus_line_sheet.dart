@@ -224,6 +224,11 @@ class _SurplusLineSheetState extends State<SurplusLineSheet> {
       ),
       actions: [
         TextButton(
+          key: const Key('stock-surplus-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('stock.doc.cancel')),
+        ),
+        TextButton(
           key: const Key('stock-surplus-save'),
           onPressed: _valid
               ? () => Navigator.of(context).pop(

@@ -340,11 +340,21 @@ defmodule Letflow.Modules.Stock.Conclusions do
 
   # --- storage ----------------------------------------------------------------------------------
 
+  @doc false
+  # The lock that serialises every change of the tenant's conclusions, held to the end of the
+  # caller's transaction. The file writes take it too (T-5451).
+  @spec lock!(String.t()) :: :ok
+  def lock!(prefix) do
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      prefix <> ":" <> @type_name
+    ])
+
+    :ok
+  end
+
   defp tx(prefix, fun) do
     Repo.transaction(fn ->
-      Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-        prefix <> ":" <> @type_name
-      ])
+      lock!(prefix)
 
       case fun.() do
         {:ok, value} -> value

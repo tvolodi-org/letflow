@@ -71,19 +71,15 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(find.byKey(const Key('stock-status-bar')), findsOneWidget);
-      expect(find.byKey(const Key('stock-tools-bar')), findsOneWidget);
-      expect(find.byKey(const Key('language-switcher')), findsOneWidget);
+      // T-5508: one title bar; the switch and the language on the home only.
+      final home = path == '/stock' ? findsOneWidget : findsNothing;
+      expect(find.byKey(const Key('stock-back')), findsOneWidget);
       expect(find.byKey(const Key('stock-voice-help-button')), findsOneWidget);
-      expect(find.byKey(const Key('stock-voice-training')), findsOneWidget);
-      expect(
-        t
-            .widget<SwitchListTile>(
-              find.byKey(const Key('stock-voice-training')),
-            )
-            .value,
-        isTrue,
-      );
+      expect(find.byKey(const Key('stock-practice-notice')), findsOneWidget);
+      expect(find.byKey(const Key('stock-practice-off')), findsOneWidget);
+      expect(find.byKey(const Key('stock-tools-bar')), home);
+      expect(find.byKey(const Key('language-switcher')), home);
+      expect(find.byKey(const Key('stock-voice-training')), home);
       if (path == '/stock/documents') {
         await t.tap(find.byKey(const Key('stock-doc-new')));
         await t.pumpAndSettle();
@@ -92,17 +88,22 @@ void main() {
             of: find.byType(BottomSheet),
             matching: find.byKey(const Key('stock-tools-bar')),
           ),
-          findsOneWidget,
+          findsNothing,
         );
+        await t.tapAt(const Offset(10, 10));
+        await t.pumpAndSettle();
       }
+      await t.tap(find.byKey(const Key('stock-practice-off')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('stock-practice-notice')), findsNothing);
       if (!path.contains('/new/')) return;
       final form = find.byKey(const Key('stock-doc-form-screen'));
       final state = t.element(form);
       final note = find.byKey(const Key('stock-doc-field-note'));
       await t.ensureVisible(note);
       await t.enterText(note, 'keep my draft');
-      await t.ensureVisible(find.byKey(const Key('language-kk')));
-      await t.tap(find.byKey(const Key('language-kk')));
+      // The switcher stands on the home; the same call it makes.
+      setUserUiLocale('kk');
       await t.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, path);
       expect(t.element(form), same(state));
@@ -111,14 +112,11 @@ void main() {
         find.text(tr('stock.doc.kind.receipt', uiLocale: 'kk')),
         findsOneWidget,
       );
-      expect(
-        await readUiLocalePref(
-          TenantTokenStore.withBackends(tokens: MemoryKv(), pointer: prefs),
-        ),
-        'kk',
-      );
       expect(find.byKey(const Key('stock-voice-lang')), findsNothing);
-      expect(find.byKey(const Key('stock-voice-kk-draft')), findsWidgets);
+      await t.ensureVisible(find.byKey(const Key('stock-voice-options')));
+      await t.tap(find.byKey(const Key('stock-voice-options')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('stock-voice-kk-draft')), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

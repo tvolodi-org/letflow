@@ -16,6 +16,7 @@ import 'count_list_controller.dart';
 import 'count_models.dart';
 import 'count_names.dart';
 import 'documents/document_pickers.dart';
+import 'stock_bars.dart';
 import 'stock_providers.dart';
 
 const String kStockCountsPath = '/stock/counts';
@@ -56,9 +57,9 @@ class _CountListScreenState extends ConsumerState<CountListScreen> {
   @override
   Widget build(BuildContext context) {
     final c = _controller;
-    return Scaffold(
-      key: const Key('stock-counts-screen'),
-      appBar: AppBar(title: Text(tr('stock.counts.title'))),
+    return StockScaffold(
+      screenKey: const Key('stock-counts-screen'),
+      title: tr('stock.counts.title'),
       body: Column(
         children: [
           Row(
@@ -127,7 +128,8 @@ class _CountListScreenState extends ConsumerState<CountListScreen> {
     return _controller.names.nameOf(department, kCountDepartmentType);
   }
 
-  Widget _rows(BuildContext context, CountPage<CountOrder> page) {    if (page.rows.isEmpty) {
+  Widget _rows(BuildContext context, CountPage<CountOrder> page) {
+    if (page.rows.isEmpty) {
       return Center(
         key: const Key('stock-counts-empty'),
         child: Text(tr('stock.counts.empty')),

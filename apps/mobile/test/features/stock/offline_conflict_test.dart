@@ -194,7 +194,7 @@ void main() {
     await refused(detail: {'reason': 'location_frozen'});
     await pump(t, size: const Size(320, 640));
     expect(t.takeException(), isNull);
-    expect(find.byKey(const Key('stock-tools-bar')), findsOneWidget);
+    expect(find.byKey(const Key('stock-back')), findsOneWidget);
     final discard = find.byKey(
       const Key('stock-doc-offline-rejected-e0-discard'),
     );
