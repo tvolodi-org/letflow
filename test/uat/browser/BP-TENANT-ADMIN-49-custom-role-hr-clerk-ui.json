@@ -519,11 +519,13 @@
     {
       "id": "U20",
       "actor": "yardman",
-      "says": "The yardman holds the role through the group: the HR menu is there (both entries) and the register of the HR orders opens.",
+      "says": "The yardman holds the role through the group: the HR menu is there (both entries) and the register of the HR orders opens. On the home screen the groups of the module's menu are closed, so the yardman opens them first.",
       "ui": [
         {
           "open": "/"
         },
+        { "click": { "id": "nav-branch-hr.hr" } },
+        { "click": { "id": "nav-branch-hr.staff_records" } },
         {
           "expect_visible": "Employees (HR)"
         },
