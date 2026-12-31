@@ -22,7 +22,7 @@ import 'package:letflow/i18n/i18n.dart';
 import '../../support/fake_post_capable_http_gateway.dart';
 import '../../support/fake_write_gateway.dart';
 import '../../support/load_test_catalogue.dart';
-import '../../support/theme_shots.dart' show loadLetflowFonts;
+import '../../support/theme_shots.dart' show loadLetflowFonts, shotFileName;
 
 const _cardPath = '/api/v1/modules/maintenance/cards/card-1/meters';
 const _readingsPath = '/api/v1/modules/maintenance/meters/meter-1/readings';
@@ -165,6 +165,23 @@ Future<void> _pumpOrders(
   await t.pumpAndSettle();
 }
 
+/// The picture of [page] at the phone width and at the wide width of the
+/// evidence matrix, under the matrix's own file names.
+Future<void> _both(
+  WidgetTester t,
+  String page,
+  String lang,
+  String theme,
+) async {
+  for (final width in const [1440, 390]) {
+    t.view.physicalSize = Size(width.toDouble(), 800);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull, reason: '$page $width');
+    final name = shotFileName(page, lang, theme, width);
+    await _shot(t, name.substring(0, name.length - '.png'.length));
+  }
+}
+
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
@@ -189,7 +206,7 @@ void main() {
         );
         expect(find.text('100 h'), findsOneWidget);
         expect(t.takeException(), isNull);
-        await _shot(t, 'maintenance-meters-$lang-$theme-390');
+        await _both(t, 'maintenance-meters', lang, theme);
 
         // The reading sheet of the meter.
         await t.tap(find.byKey(const Key('maintenance-meter-enter-meter-1')));
@@ -199,7 +216,7 @@ void main() {
           findsOneWidget,
         );
         expect(t.takeException(), isNull);
-        await _shot(t, 'maintenance-meter-reading-edit-$lang-$theme-390');
+        await _both(t, 'maintenance-meter-reading-edit', lang, theme);
 
         // The refusal of the server: the sheet keeps what was typed and
         // says why the reading was refused.
@@ -253,7 +270,7 @@ void main() {
           findsOneWidget,
         );
         expect(t.takeException(), isNull);
-        await _shot(t, 'maintenance-orders-$lang-$theme-390');
+        await _both(t, 'maintenance-orders', lang, theme);
       });
     }
   }

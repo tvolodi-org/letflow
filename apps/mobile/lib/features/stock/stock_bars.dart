@@ -16,6 +16,7 @@ final stockTrainingProvider = StateProvider<bool>((ref) => false);
 /// title, help) and, while practice is on, the notice under it.
 class StockScaffold extends StatelessWidget {
   const StockScaffold({
+    super.key,
     this.screenKey,
     required this.title,
     required this.body,
