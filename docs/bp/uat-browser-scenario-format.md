@@ -377,6 +377,30 @@ verb `upload` attaches a file to them.
   the direction in its name (`Created: ascending`), so a scenario clicks that name to turn the order and to prove that
   the screen is in that direction.
 
+### 5f. The `Idempotency-Key` header of a write step (T-5542)
+
+Some write routes read their idempotency key from the HEADER and refuse the write without it. The recipe routes of the
+MES module do: `lib/letflow/modules/mes_core/router.ex::idempotency_key/1` answers 400 `idempotency_key_required` when
+the header is missing, empty or longer than 200 bytes. A step of such a route names the key ON THE STEP, and the driver
+sends it as the header:
+
+```json
+{ "do": { "api": "POST", "path": "/api/v1/modules/mes_core/recipes", "body": { "product_item_id": "${product_id}", "code": "UAT-M11-R-${run_id}", "name": "UAT rye loaf recipe ${run_id}" }, "idempotency_key": "uat-mes11-${run_id}-recipe" } }
+```
+
+- The key of a step is a TEXT, not empty and at most 200 bytes; the validator refuses it otherwise
+  (web/tests/e2e/uat-browser/format.ts), before the run starts.
+- The key of a step is NOT a body key: the allow-list of the route names only its own fields, so a body that carries
+  the key beside them is refused with 422 `field_not_allowed`. A route that POPS the key off the body (the module
+  routers that use `lib/letflow/modules/router_kit.ex::pop_key/1`) takes it from the BODY instead: there the key stays
+  in the body, the way the walks of section 9.3 write it. The rule is the route's own: read the route before the walk
+  names the key.
+- The same key under the same request is the RETRY of a write (the answer is the stored result of the first call, no
+  second row and no second audit entry), and under a different request it is refused with 409 `idempotency_key_reuse`.
+  A walk that wants both names the same key twice on purpose.
+- The reader is the driver (web/tests/e2e/uat-browser/driver.ts::apiStep); the tests are
+  web/tests/unit/uatBrowserIdempotencyKey.test.ts.
+
 ## 6. Files and how the leg gets them
 
 - Folder: test/uat/browser/ (new; test/uat/processes/ is untouched). TWO kinds of file live there:
