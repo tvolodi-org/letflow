@@ -123,6 +123,22 @@ function findWordInText(files: string[], word: string): Finding[] {
   return found
 }
 
+/** The word in the texts of a catalogue (not in its keys): the key of an entry is code (an id of a
+ *  message, a name of a property), not a word a person reads. */
+function findWordInEntryTexts(files: string[], word: string): Finding[] {
+  const found: Finding[] = []
+  for (const file of files) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    lines.forEach((text, i) => {
+      const { texts } = entryOf(text)
+      if (texts.some((t) => t.toLowerCase().includes(word.toLowerCase()))) {
+        found.push({ word, file: path.relative(REPO_ROOT, file), line: i + 1, text: text.trim() })
+      }
+    })
+  }
+  return found
+}
+
 /** A line of a catalogue: the key of the entry (when the line has one) and the texts of its value.
  *  The keys are code (an id of a message, a route), not the words a person reads, so a ban on a word
  *  looks at the texts only. */
@@ -312,6 +328,17 @@ describe('T-5435: one name for a place and an error that says what is allowed', 
   })
 })
 
+/** The screens the review of 31 Dec named outside the list of the design: the label of the task
+ *  detail, the cancel dialog of a start, the start page, the publish toast of a version and the help
+ *  of the replay. A running process is a process there too (T-5435). */
+const PROCESS_WORD_SCREENS = [
+  path.join('lib', 'references', 'referenceMessages.ts'),
+  path.join('pages', 'tasks', 'taskMessages.ts'),
+  path.join('pages', 'start', 'startEntryMessages.ts'),
+  path.join('pages', 'definitions', 'definitionsMessages.ts'),
+  path.join('pages', 'help', 'coreHelpMessages.ts'),
+]
+
 /** The screens of the owner's list of 31 Dec, 2026 (the five points of "The look at the first screens").
  *  The word "instance" is gone from them: a running process is a process (T-5435). */
 const PROCESS_SCREENS = [
@@ -332,6 +359,16 @@ describe('T-5435: the word of a running process (31 Dec 2026)', () => {
     expect(
       findings.map((f) => `${f.word} in ${f.file}:${f.line} — ${f.text}`),
       'the word "instance" is gone from the list and the page of the running processes, the dashboard, the process diagram and the services page',
+    ).toEqual([])
+  })
+
+  it('the screens outside the list of the design name a process too', () => {
+    const files = PROCESS_WORD_SCREENS.map((rel) => path.join(SRC, rel))
+    const words = ['instance', 'экземпляр', 'экземпляры', 'даналар', 'данасын', 'данада', 'дана ']
+    const findings = words.flatMap((word) => findWordInEntryTexts(files, word))
+    expect(
+      findings.map((f) => `${f.word} in ${f.file}:${f.line} — ${f.text}`),
+      'the label of the task detail, the cancel dialog, the start page, the publish toast and the help of the replay name a process',
     ).toEqual([])
   })
 

@@ -4,7 +4,7 @@
 import { keepPreviousData, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { Link } from 'react-router-dom'
-import type { RefObject } from 'react'
+import { useLayoutEffect, useState, type RefObject } from 'react'
 import { usersApi } from '@/api/identity'
 import { useAuth } from '@/auth/AuthContext'
 import { Banner } from '@/components/ui/Banner'
@@ -50,6 +50,24 @@ export function orgErrorMessageId(error: unknown, opts: { userLinked?: boolean }
   return errorMessageId(error, opts)
 }
 
+/** The id of the message of a refused write, for the screens that read it.
+ *
+ *  The banner of a refused field says where to look ("Check the marked fields.") only when an input of the
+ *  form is really marked: the server can refuse a key that no input of the form carries (for example a field
+ *  of another module), and then nothing is marked and the banner would point at nothing (T-5435). The marked
+ *  input is the one the screen renders with `aria-invalid`, so the state is read after the render. */
+export function useOrgErrorText(error: unknown, opts: { userLinked?: boolean } = {}): string {
+  const info = reasonOf(error)
+  const fieldRefusal = info.reason === 'field_invalid' || info.reason === 'field_not_allowed'
+  const [marked, setMarked] = useState(true)
+  useLayoutEffect(() => {
+    if (!fieldRefusal) return
+    setMarked(document.querySelector('[aria-invalid="true"]') !== null)
+  }, [error, fieldRefusal])
+  if (fieldRefusal && !marked) return 'org.error.unknown'
+  return orgErrorMessageId(error, opts)
+}
+
 /** The message of a failed write, as a danger banner. Names the fields of record_payload_invalid (no values).
  *
  *  A refusal of one field does not repeat its reason at the top (T-5435): the reason stands under the field
@@ -64,6 +82,7 @@ export function OrgErrorAlert({
   create?: boolean
 }) {
   const intl = useIntl()
+  const messageId = useOrgErrorText(error, { userLinked })
   if (!error) return null
   const info = reasonOf(error)
   // The server answers 404 both for a module that is not installed and for a record that is gone. A create has no
@@ -71,7 +90,7 @@ export function OrgErrorAlert({
   if (info.status === 404 && create === true && !userLinked) return <ModuleNotInstalledBanner module="org" />
   return (
     <Banner tone="danger">
-      {intl.formatMessage({ id: orgErrorMessageId(error, { userLinked }) }, { fields: (info.fields ?? []).join(', ') })}
+      {intl.formatMessage({ id: messageId }, { fields: (info.fields ?? []).join(', ') })}
     </Banner>
   )
 }

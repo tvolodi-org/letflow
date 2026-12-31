@@ -73,6 +73,15 @@ describe('E1 reasons', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.error.unknown'])
   })
 
+  it('a refusal of a key the form does not carry does not point at the marked fields', async () => {
+    // T-5435: the banner of the marked fields is shown only when an input of the form is really
+    // marked; a refused key that no input carries marks nothing.
+    await saveLegalWith(problem(422, { reason: 'field_not_allowed', field: 'external_ref_system' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).not.toHaveTextContent(orgMessages.en['org.error.checkMarkedFields'])
+    expect(alert).toHaveTextContent(orgMessages.en['org.error.unknown'])
+  })
+
   it('a refused field of the move dialog says where to look, not the bare reason', async () => {
     // T-5435: the reason of a refused field stands under the field that carries it; the dialog at the
     // top says where to look, like the alert of the form does.

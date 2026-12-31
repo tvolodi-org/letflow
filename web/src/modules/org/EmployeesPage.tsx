@@ -24,7 +24,7 @@ import {
   OrgUnitFilter,
   fieldMarked,
   labelOf,
-  orgErrorMessageId,
+  useOrgErrorText,
   pickerEmptyState,
   pickerMissingHint,
   useOrgRequired,
@@ -89,6 +89,7 @@ function EmployeesInner() {
   const units = useOrgRows(UNIT, true)
   const positions = useOrgRows(POSITION, true)
   const write = useOrgWrite<Cmd>(run)
+  const transferErrorText = useOrgErrorText(write.error)
   const [panel, setPanel] = useState<Panel>(null)
   const [userLinked, setUserLinked] = useState(false)
   const [transferring, setTransferring] = useState<EntityRecord | null>(null)
@@ -301,7 +302,7 @@ function EmployeesInner() {
         isLoading={write.isPending}
         error={
           transferring !== null && write.error
-            ? t(orgErrorMessageId(write.error), { fields: (reasonOf(write.error).fields ?? []).join(', ') })
+            ? t(transferErrorText, { fields: (reasonOf(write.error).fields ?? []).join(', ') })
             : null
         }
         testId="org-transfer"
