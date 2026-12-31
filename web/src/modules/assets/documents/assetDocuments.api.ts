@@ -1,6 +1,6 @@
 /** assetDocuments.api — T-1334 / C14. Calls of the asset document routes (C10, C11): list, get, create, replace
- *  (T-1469: the draft forms), discard, issue and reverse. No call sends a tenant identifier; the
- *  document routes take no idempotency key. */
+ *  (T-1469: the draft forms), discard, issue, reverse, post (the retry of a lost posting start) and cancel.
+ *  No call sends a tenant identifier; the document routes take no idempotency key. */
 import { client } from '@/api/client'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 
@@ -77,6 +77,8 @@ export interface AssetDocument {
   reversed_by_label?: string | null
   entry_id?: string | null
   posting_check?: string | null
+  /** REQ-756 criterion 4: the retry route would accept this issued document (its posting was never started). */
+  posting_missing?: boolean
 }
 
 /** The answer of `POST /documents/:id/check` (opening drafts): header reasons and, per line, its reasons. `fields` names
@@ -100,6 +102,11 @@ export const assetDocumentsApi = {
   check: (id: string) => client.post<OpeningCheckResult>(`${BASE}/${encodeURIComponent(id)}/check`),
   reverse: (id: string, body: { reason_code: string; reason_text?: string }) =>
     client.post<AssetDocument>(`${BASE}/${encodeURIComponent(id)}/reverse`, body),
+  /** REQ-756 criterion 4: retry of a lost posting start (no ledger row is written). */
+  post: (id: string) => client.post<AssetDocument>(`${BASE}/${encodeURIComponent(id)}/post`),
+  /** REQ-756 criterion 4: cancel of a reversed or never-posted document (no ledger row is written). */
+  cancel: (id: string, body: { reason: string }) =>
+    client.post<AssetDocument>(`${BASE}/${encodeURIComponent(id)}/cancel`, body),
   /** T-1915: the printed act (PDF) of an issued document; no tenant identifier is sent. */
   /** The plain act, a PDF; `format: 'docx'` is its Word file (the company's own template refuses the PDF). */
   print: (id: string, lang: UiLocale, format?: 'docx') => client.getBlob(`${BASE}/${encodeURIComponent(id)}/print`, { lang, format }),

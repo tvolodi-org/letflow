@@ -53,7 +53,8 @@ defmodule Letflow.Modules.Assets.KindChangeTest do
       assert line["catalog_item_id"] == m.item and line["target_kind"] == "low_value"
       assert line["catalog_lot_id"] == nil and line["actual_user_id"] == nil
 
-      assert D.get!(ctx, doc["id"]) == doc
+      # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+      assert D.get!(ctx, doc["id"]) == Map.put(doc, "posting_missing", false)
 
       row = Repo.get!(Letflow.Documents.Document, doc["id"], prefix: ctx.schema)
       assert row.type_key == "assets_kind_change" and row.issuing_org_unit_id == m.unit
@@ -308,7 +309,8 @@ defmodule Letflow.Modules.Assets.KindChangeTest do
       D.request(m, p, ctx.tok_b, b) |> D.status!(404)
     end
 
-    assert D.get!(ctx, id) == doc
+    # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+    assert D.get!(ctx, id) == Map.put(doc, "posting_missing", false)
     assert K.written(ctx.b.schema_name) == before
 
     tb = ctx |> Map.put(:tok_a, ctx.tok_b) |> Map.put(:schema, ctx.b.schema_name)
