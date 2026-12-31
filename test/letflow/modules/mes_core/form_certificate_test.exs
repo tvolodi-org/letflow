@@ -192,6 +192,25 @@ defmodule Letflow.Modules.MesCore.FormCertificateTest do
     assert keys.(certificate([sample(1)], :default, 2)) == two
   end
 
+  test "P1 the product table numbers its batches only with more than one batch" do
+    for {lang, label} <- [ru: "Номер партии", kk: "Партия нөмірі", en: "Batch No."] do
+      product = fn cert ->
+        [{:table, product} | _] = Enum.filter(resolve(cert, lang), &match?({:table, _}, &1))
+        product
+      end
+
+      two = product.(certificate([sample(1)], :default, 2))
+      assert [%{key: "batch_no", label: ^label}, %{key: "item"} | _] = two.columns
+      assert Enum.map(two.rows, & &1["batch_no"]) == ["1", "2"]
+
+      # one batch stays without the number, also when two samples put it in the results
+      for cert <- [certificate(), certificate([sample(1), sample(2)])] do
+        assert Enum.map(product.(cert).columns, & &1.key) ==
+                 ~w(item lot_code quantity_unit produced_at)
+      end
+    end
+  end
+
   test "P1 a table without rows is not printed, nor is its heading" do
     model = resolve(certificate([], nil, 0), :ru)
     refute Enum.any?(model, &match?({:table, _}, &1))

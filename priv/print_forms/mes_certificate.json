@@ -9,6 +9,7 @@
     {"type": "text", "label": "mes_certificate_paper.lot"},
     {"type": "text", "label": "mes_certificate.section.batches", "hide_if": "hide_batches"},
     {"type": "table", "rows": "batches", "hide_if": "hide_batches", "columns": [
+      {"key": "batch_no", "label": "mes_certificate.batch_no", "width": 1, "hide_if": "one_batch"},
       {"key": "item", "label": "mes_certificate.item_id", "width": 3},
       {"key": "lot_code", "label": "mes_certificate.lot_code", "width": 2},
       {"key": "quantity_unit", "label": "mes_certificate.quantity", "width": 1.5},
@@ -34,7 +35,6 @@
       {"key": "item_id", "label": "mes_certificate.item_id"},
       {"key": "quality_status", "label": "mes_certificate.quality_status"}]},
     {"type": "table", "rows": "batches", "columns": [
-      {"key": "batch_no", "label": "mes_certificate.batch_no", "width": 1},
       {"key": "work_order_number", "label": "mes_certificate.work_order_number", "width": 2},
       {"key": "quantity", "label": "mes_certificate.quantity", "width": 1},
       {"key": "unit", "label": "mes_certificate.unit", "width": 1}]},

@@ -68,6 +68,7 @@ defmodule Letflow.Modules.MesCore.FormCertificate do
       "signature_stamp" => "",
       "hide_batches" => batches == [],
       "hide_results" => results == [],
+      "one_batch" => length(batches) == 1,
       "one_sample" => length(batches) == 1 and length(samples) == 1,
       "undecided" => not decided?
     }
