@@ -90,7 +90,8 @@ defmodule Letflow.Modules.Assets.DocumentsRouterTest do
       assert replaced["note"] == "changed" and replaced["actual_user_id"] == nil
       assert [%{"asset_id" => low, "quantity" => "7.000000000"}] = replaced["lines"]
       assert low == m.low
-      assert D.get!(ctx, doc["id"]) == replaced
+      # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+      assert D.get!(ctx, doc["id"]) == Map.put(replaced, "posting_missing", false)
     end
 
     test "another org unit in a replace is 422 field_invalid", ctx do
@@ -363,7 +364,8 @@ defmodule Letflow.Modules.Assets.DocumentsRouterTest do
         D.request(m, p, ctx.tok_b, b) |> D.status!(404)
       end
 
-      assert D.get!(ctx, id) == doc
+      # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+      assert D.get!(ctx, id) == Map.put(doc, "posting_missing", false)
       assert D.written(ctx.b.schema_name) == before
 
       list = D.request(:get, "/documents?org_unit_id=#{ctx.ma.unit}", ctx.tok_b)

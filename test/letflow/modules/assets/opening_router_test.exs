@@ -52,7 +52,8 @@ defmodule Letflow.Modules.Assets.OpeningRouterTest do
                  "quantity" => "1.000000000"
                }
 
-      assert D.get!(ctx, doc["id"]) == doc
+      # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+      assert D.get!(ctx, doc["id"]) == Map.put(doc, "posting_missing", false)
       row = Repo.get!(Letflow.Documents.Document, doc["id"], prefix: ctx.schema)
       assert row.type_key == "assets_opening" and row.issuing_org_unit_id == m.unit
     end
@@ -102,7 +103,8 @@ defmodule Letflow.Modules.Assets.OpeningRouterTest do
                replaced["lines"]
 
       assert low == m.low
-      assert D.get!(ctx, doc["id"]) == replaced
+      # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+      assert D.get!(ctx, doc["id"]) == Map.put(replaced, "posting_missing", false)
     end
 
     test "another org unit in a replace is 422 field_invalid", ctx do
@@ -157,7 +159,8 @@ defmodule Letflow.Modules.Assets.OpeningRouterTest do
       doc = save!(ctx, pair)
       assert doc["external_ref_system"] == "erp" and doc["external_ref_id"] == "H-3"
       assert [%{"external_ref_system" => "erp", "external_ref_id" => "L-1"}] = doc["lines"]
-      assert D.get!(ctx, doc["id"]) == doc
+      # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+      assert D.get!(ctx, doc["id"]) == Map.put(doc, "posting_missing", false)
     end
   end
 
@@ -175,7 +178,8 @@ defmodule Letflow.Modules.Assets.OpeningRouterTest do
                json
 
       assert D.written(ctx.schema) == before
-      assert D.get!(ctx, doc["id"]) == doc
+      # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+      assert D.get!(ctx, doc["id"]) == Map.put(doc, "posting_missing", false)
     end
 
     test "C3 a document that is not a draft, another kind, an unknown id", ctx do
