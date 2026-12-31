@@ -2,6 +2,7 @@
  *  line): sibling style tasks all edit the registry. One screen name per state, so shots do not overwrite each other. */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
+import { holdHarnessReady } from '../fixtureFetch'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import AssetCountsPage from '@/modules/assets/counts/AssetCountsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
@@ -334,11 +335,43 @@ function FormSequence({ steps, children }: { steps: FormStep[]; children: ReactE
   return children
 }
 
-const screen = (name: string, variant: Variant, opts: { id?: string; wrap?: (e: ReactElement) => ReactElement; access?: typeof FULL } = {}): HarnessScreen => ({
+/** The ready signal of the harness waits for the element the shot is of: a shot of the loading state is not a
+ *  shot of the screen. */
+function HoldReady({ until }: { until: string }) {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let tries = 0
+    const timer = window.setInterval(() => {
+      tries += 1
+      if (document.querySelector(until) || tries > 200) {
+        window.clearInterval(timer)
+        window.setTimeout(release, 300)
+      }
+    }, 20)
+    return () => {
+      window.clearInterval(timer)
+      release()
+    }
+  }, [until])
+  return null
+}
+
+const screen = (
+  name: string,
+  variant: Variant,
+  opts: { id?: string; wrap?: (e: ReactElement) => ReactElement; access?: typeof FULL; wait?: string } = {},
+): HarnessScreen => ({
   name,
   routes: routesOf(variant),
   ...(opts.id ? { initialPath: `/${opts.id}`, routePattern: '/:id' } : {}),
-  render: () => withAuth((opts.wrap ?? ((e) => e))(<AssetCountsPage />), opts.access),
+  render: () =>
+    withAuth(
+      <>
+        {opts.wait && <HoldReady until={opts.wait} />}
+        {(opts.wrap ?? ((e) => e))(<AssetCountsPage />)}
+      </>,
+      opts.access,
+    ),
 })
 
 const click = (...selectors: string[]) => (e: ReactElement) => <ClickSequence selectors={selectors}>{e}</ClickSequence>
@@ -346,7 +379,9 @@ const click = (...selectors: string[]) => (e: ReactElement) => <ClickSequence se
 const scan = (...texts: string[]) => (e: ReactElement) => <ScanSequence texts={texts}>{e}</ScanSequence>
 const fill = (...steps: FormStep[]) => (e: ReactElement) => <FormSequence steps={steps}>{e}</FormSequence>
 const sheet = (name: string, variant: Variant, opts: Parameters<typeof screen>[2] = {}) => screen(`assets-sheet-${name}`, variant, { id: 'c-counting', ...opts })
-const result = (name: string, variant: Variant, opts: Parameters<typeof screen>[2] = {}) => screen(`assets-result-${name}`, variant, { id: 'c-sheet-signed', ...opts })
+/** The result screens wait for the panel of the result: the shot is of the loaded state. */
+const result = (name: string, variant: Variant, opts: Parameters<typeof screen>[2] = {}) =>
+  screen(`assets-result-${name}`, variant, { id: 'c-sheet-signed', wait: '[data-testid="count-result"]', ...opts })
 const DIALOG_OK = '[role="dialog"] .lf-btn--primary'
 
 /** K7b: the states of the count sheet. The harness frame (T-5426) is the real AppShell of the product with
@@ -408,13 +443,18 @@ const resultScreens: HarnessScreen[] = [
   result('person', 'result-person'),
   result('signed', 'result-signed', { id: 'c-signed' }),
   // The question before signing.
-  result('question', 'result', { wrap: click('[data-testid="result-sign-button"]') }),
+  result('question', 'result', {
+    wait: '[role="dialog"]',
+    wrap: click('[data-testid="result-sign-button"]'),
+  }),
   // The signing the server refuses: the line is marked and every decision is kept.
   result('refused', 'result-refused', {
+    wait: '[data-testid="result-sign-error"]',
     wrap: click('[data-testid="result-sign-button"]', '[role="dialog"] .lf-btn--primary'),
   }),
   // The decision that is changed and not saved: the signing stops and the line is marked.
   result('unsaved', 'result', {
+    wait: '[data-testid="result-line-unsaved-1"]',
     wrap: fill(
       { select: ['[data-testid="result-choice-select-1"]', 'no_register_change'] },
       { click: '[data-testid="result-sign-button"]' },
