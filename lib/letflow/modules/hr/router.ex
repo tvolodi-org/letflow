@@ -39,6 +39,14 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /employees/:id/print` (query `form`, `format` `pdf`/`docx`, `lang` `ru`/`kk`) | 200 the printed form; 404 for any id that is not a card of this tenant; 422 `invalid_form`, `invalid_format`, `invalid_lang` |
   | `GET /employees/print-empty` (query `form`, `format`, `lang`) | 200 the empty form of the card document; 422 `invalid_form`, `invalid_format`, `invalid_lang` |
 
+  T-5464 (the follow-up of T-5358) adds the read of the languages that come out of ONE file
+  (the labour contract is one Word file with a Kazakh and a Russian column), so the print asks
+  no language for it:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /employees/print-languages` | 200 `{"forms": {form: [language]}}`: the languages of every card document that share one file, an empty list for a form that prints a file per language |
+
   T-4425 (H2 B2) adds the draft order routes, all `:HrAccess` (the Chief HR Officer list):
 
   | Route | Ok |

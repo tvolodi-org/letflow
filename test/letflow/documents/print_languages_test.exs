@@ -7,6 +7,10 @@ defmodule Letflow.Documents.PrintLanguagesTest do
   The four cases of the design ("Follow-up of T-5358"): the standard contract, the company's own
   file for both languages, the company's own file for one language only (the language is asked)
   and a form with a separate print per language (the language is asked).
+
+  A fifth case, the reviewer's: the company's own copy of both languages of a form with a LAYOUT
+  (not a shipped Word file) is the language-free starter, and the print fills it in the asked
+  language, so the paper changes with the language and the language stays asked.
   """
   use ExUnit.Case, async: true
 
@@ -47,8 +51,15 @@ defmodule Letflow.Documents.PrintLanguagesTest do
   test "a form of the standard layouts prints a file per language" do
     assert PrintLanguages.shared("z2", @locales, %{}) == []
 
-    assert PrintLanguages.shared("z2", @locales, rows_of([{"z2", "default", "own-1"}])) ==
-             @locales
+    assert PrintLanguages.shared("z2", @locales, rows_of([{"z2", "default", "own-1"}])) == []
+  end
+
+  test "the company's own copy of a layout form for both languages keeps the language asked" do
+    # The copy of both languages of a layout form is the language-free starter: the print
+    # fills it in the asked language, so the paper changes with the language.
+    rows = rows_of([{"hr_app_hire", "default", "own-1"}])
+
+    assert PrintLanguages.shared("hr_app_hire", @locales, rows) == []
   end
 
   test "the answer of a list of forms names every form" do

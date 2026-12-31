@@ -12,6 +12,12 @@ defmodule Letflow.Documents.PrintLanguages do
   of the official forms, and a company's own copies per language (`ru` and `kk` apart).
   The language stays asked there.
 
+  The company's own copy of both languages (`default`) of a LAYOUT form is not one paper:
+  that copy is the language-free starter, and the print fills it in the asked language
+  (the platform's own words come from the catalog in that language,
+  `Letflow.Documents.FormTemplate.fill/5`). The paper changes with the language there
+  too, so the language stays asked.
+
   The answer is the list of the languages that share one file: all the languages of the
   form when the paper is the same whatever the language, an empty list when it is not.
   The server says it, so a screen never carries a list of form names.
@@ -63,9 +69,23 @@ defmodule Letflow.Documents.PrintLanguages do
   defp file_key(form, locale, rows) do
     of_form = Map.get(rows, form, %{})
 
-    case Map.get(of_form, locale) || Map.get(of_form, "default") do
-      nil -> platform_key(form, locale)
+    case Map.get(of_form, locale) do
+      nil -> default_key(form, locale, Map.get(of_form, "default"))
       id -> {:own, id}
+    end
+  end
+
+  # The company's own copy of both languages (`default`). For a SHIPPED form the file holds
+  # the Kazakh and the Russian column already, so it is one paper for every language. For
+  # a LAYOUT form the file is the language-free starter and the print fills it in the
+  # asked language, so the paper changes with the language: the language stays asked.
+  defp default_key(form, locale, nil), do: platform_key(form, locale)
+
+  defp default_key(form, locale, id) do
+    if ShippedTemplate.form?(form) do
+      {:own, id}
+    else
+      {:own_filled, id, locale}
     end
   end
 
