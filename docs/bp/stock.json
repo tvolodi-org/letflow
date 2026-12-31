@@ -3915,7 +3915,7 @@
     "id": "BP-STOCK-48",
     "area": "stock",
     "title": "Add a line by voice ('добавь позицию ...')",
-    "description": "Partial: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part); what is missing is a runner scenario, not the code. `Letflow.Modules.Stock.VoiceLines` (lib/letflow/modules/stock/voice_lines.ex) reads the lead-in of the phrase, finds the item by `VoiceMatch` (the code with dashes and digits first, then the name) and the quantity by `VoiceMatch.number/1`; `Letflow.Modules.Stock.VoiceService` (lib/letflow/modules/stock/voice_service.ex) routes the phrase to it BEFORE the model, so the answer costs no model call. The lead-in is a closed list in three languages: Russian (добавь(те) / добавить [еще] позицию; еще позицию; следующая позицию), Kazakh (machine draft, unchecked by a speaker, D-234: жол қос; жолды қос; тағы бір жол) and English (add line; add a line; add item; next line). The unit word may be said in the same language: дана and piece/pieces/pcs mean шт, kilogram/kilograms/kg mean кг, liter/litre/liters mean л, meter/meters mean м; a quantity in a Kazakh or an English phrase is digits only (`VoiceMatch.number/1` reads digits and the Russian number words). The answer carries `lines_version: 1` and ONE `lines` entry (status ok, choose, no_quantity or not_found); the client appends the line (apps/mobile/lib/features/stock/voice/voice_controller.dart, apps/mobile/lib/features/stock/documents/document_form_controller.dart, web/src/modules/stock/voice/applyVoiceDraft.ts; the cap of 10 lines). The registry of implemented commands lists it, so the help sheet names it (apps/mobile/lib/features/stock/voice/voice_commands.dart, apps/mobile/lib/features/stock/voice/voice_help.dart).",
+    "description": "Built: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part), the runner scenario of the row walks it (test/uat/processes/BP-STOCK-48-add-line-by-voice.json) and the register entry is REQ-952. `Letflow.Modules.Stock.VoiceLines` (lib/letflow/modules/stock/voice_lines.ex) reads the lead-in of the phrase, finds the item by `VoiceMatch` (the code with dashes and digits first, then the name) and the quantity by `VoiceMatch.number/1`; `Letflow.Modules.Stock.VoiceService` (lib/letflow/modules/stock/voice_service.ex) routes the phrase to it BEFORE the model, so the answer costs no model call. The lead-in is a closed list in three languages: Russian (добавь(те) / добавить [еще] позицию; еще позицию; следующая позицию), Kazakh (machine draft, unchecked by a speaker, D-234: жол қос; жолды қос; тағы бір жол) and English (add line; add a line; add item; next line). The unit word may be said in the language of the phrase: Russian -- штук, штуки, штука, шт mean шт, килограмм, килограмма, килограммов, кг mean кг, литр, литра, литров, л mean л, метр, метра, метров, м mean м; Kazakh (machine draft, D-234) -- дана means шт; English -- piece, pieces, pcs mean шт, kilogram, kilograms, kg mean кг, liter, litre, liters mean л, meter, meters mean м. The quantity is read from the number words of the matcher (`VoiceMatch.number/1`): the Russian words (ноль and нуль, один and одна, два and две, три, четыре, пять, шесть, семь, восемь, девять, десять ... девяносто, сто ... девятьсот) and the TEN Kazakh words from zero to nine (нөл, бір, екі, үш, төрт, бес, алты, жеті, сегіз, тоғыз); there is NO English number word, so a quantity in an English phrase is digits only, and a quantity above nine in a Kazakh phrase is digits only as well. The answer carries `lines_version: 1` and ONE `lines` entry (status ok, choose, no_quantity or not_found); the client appends the line (apps/mobile/lib/features/stock/voice/voice_controller.dart, apps/mobile/lib/features/stock/documents/document_form_controller.dart, web/src/modules/stock/voice/applyVoiceDraft.ts; the cap of 10 lines). The registry of implemented commands lists it, so the help sheet names it (apps/mobile/lib/features/stock/voice/voice_commands.dart, apps/mobile/lib/features/stock/voice/voice_help.dart).",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -3936,7 +3936,7 @@
       "several items match: the answer lists the candidates and picks none (status choose)",
       "no quantity said: the item is found, the quantity is not (status no_quantity)"
     ],
-    "status": "partial",
+    "status": "implemented",
     "tasks": [
       {
         "actor": "STOREKEEPER",
@@ -3958,7 +3958,8 @@
         "result": "one line is added to the form from the answer of the matcher; no model call"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-48-add-line-by-voice.json",
+    "requirement": "REQ-952 (the register entry of this row: the closed list of the spoken words, the answer of the route and the cap of ten lines); built: T-3629 the phone, T-3630 the web, the commit 18750bf66 (the Kazakh and the English lead-ins)"
   },
   {
     "id": "BP-STOCK-49",
