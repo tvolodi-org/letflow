@@ -115,7 +115,7 @@ void main() {
         if (c.query?['status'] == 'ordered') return _page([]);
         return _page([_order('counting')], 'n1');
       });
-      final c = CountListController(StockCountApi(g));
+      final c = CountListController(StockCountApi(g), CountNames(PickerLoader(g)));
       await c.load();
       expect(g.calls.single.path, '/api/v1/modules/stock/counts');
       expect(g.calls.single.query?['status'], 'counting');
@@ -139,7 +139,7 @@ void main() {
         if (failWith != null) throw failWith as ApiError;
         return _page([_order('counting')]);
       });
-      final c = CountListController(StockCountApi(g));
+      final c = CountListController(StockCountApi(g), CountNames(PickerLoader(g)));
       await c.load();
       expect(c.state, isA<RendererPermissionDenied<CountPage<CountOrder>>>());
       failWith = const ModuleNotAvailableError(moduleId: 'stock');
