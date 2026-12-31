@@ -109,7 +109,7 @@ export const entitiesMessages: Record<EntitiesUiLocale, Record<string, string>> 
     'entities.crud.form.cancel': 'Cancel',
     'entities.crud.form.submitError': 'Could not save this record.',
     'entities.crud.form.restrictedFieldError':
-      'You do not have permission to write a protected field. Ask a tenant administrator.',
+      'You do not have permission to write a protected field. Ask a company administrator.',
     'entities.crud.form.conflictError':
       'This record was changed by someone else while you were editing. Reload and try again.',
     'entities.crud.delete.confirmTitle': 'Delete this record?',

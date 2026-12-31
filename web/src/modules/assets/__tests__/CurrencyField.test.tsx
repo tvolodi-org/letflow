@@ -60,7 +60,7 @@ describe('C1 the dropdown', () => {
     await openCard([card()], () => ({}))
     await waitFor(() => expect(select().options).toHaveLength(2))
     expect(optionTexts()).toEqual([
-      ['', 'Tenant currency'],
+      ['', 'Company currency'],
       ['KZT', 'KZT — Tenge'],
     ])
     fireEvent.change(select(), { target: { value: 'KZT' } })

@@ -49,7 +49,7 @@ The ru and kk words below are a machine draft. Routes without a word keep the en
 | group `work` | Work | Работа | Жұмыс |
 | group `tenantAdmin` | Company administration | Администрирование | Әкімшілік |
 | group `platform` | Platform | Платформа | Платформа |
-| `/instances` | Instances | Экземпляры | Орындалып жатқан процестер |
+| `/instances` | Running processes | Запущенные процессы | іске қосылған процестер |
 | `/tasks` | My Tasks | Мои задачи | Менің тапсырмаларым |
 | `/definitions` | Definitions | Определения | Анықтамалар |
 | `/promotions` | Promotion Reviews | Проверка переноса | Көшірмені тексеру |

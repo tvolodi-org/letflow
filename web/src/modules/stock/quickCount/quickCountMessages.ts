@@ -45,7 +45,7 @@ export const qcEn: Record<string, string> = {
   'stock.qc.error.tracking_policy_not_supported': 'This item tracking policy is not supported for quick count.',
   'stock.qc.error.field_required': 'Required',
   'stock.qc.error.approve_failed': 'The count could not be approved. Try again.',
-  'stock.qc.error.definition_not_active': 'Quick count is not available for this tenant yet. Ask a tenant administrator to check the Stock module setup, then try again.',
+  'stock.qc.error.definition_not_active': 'Quick count is not available for this company yet. Ask a company administrator to check the Stock module setup, then try again.',
   'stock.qc.error.generic': 'The count could not be submitted. Try again.',
   'stock.qc.result.item': 'Item',
   'stock.qc.result.location': 'Storage place',

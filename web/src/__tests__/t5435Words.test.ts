@@ -17,8 +17,10 @@ import { GLOSSARY } from '@/i18n/glossary'
 const REPO_ROOT = path.resolve(__dirname, '../../..')
 const SRC = path.join(REPO_ROOT, 'web', 'src')
 
-/** The word the owner took off the company screens: "tenant" in Russian and in Kazakh (T-5435). */
-const BANNED_WORDS = ['тенант', 'тұрант']
+/** The words the owner took off the company screens: the Russian and the Kazakh of the word "tenant"
+ *  (T-5435). The audit named «тенант»; the product also wrote «арендатор» (the same word in the
+ *  technical sense), so both spellings are refused. */
+const BANNED_WORDS = ['тенант', 'тұрант', 'арендатор']
 
 /** The screens of the platform operator: there the word "tenant" is the right word. */
 const PLATFORM_OPERATOR = path.join('pages', 'admin', 'tenants')
@@ -134,6 +136,28 @@ describe('T-5435: the word "tenant" is gone from the company screens', () => {
     const files = walk(SRC).filter((f) => f.includes(PLATFORM_OPERATOR))
     expect(files.length).toBeGreaterThan(0)
     expect(findWord(files, 'тенант').length).toBeGreaterThan(0)
+  })
+
+  it('the English of the screens this change touched says the company', () => {
+    // The English word of the same catalogue: the ru and the kk of these texts say "company", so
+    // the English of the same text may not say "tenant" any more (one catalogue, one word).
+    const assets = catalogue(path.join('modules', 'assets', 'assetsMessages.ts'))
+    expect(assets).toContain("'assets.field.currencyHint': 'Empty = company currency.',")
+    expect(assets).toContain("'assets.field.currencyTenant': 'Company currency',")
+    expect(assets).toContain("'assets.error.currency_mismatch': 'The currency must be the company currency.',")
+    const maintenance = catalogue(path.join('modules', 'maintenance', 'maintenanceMessages.ts'))
+    expect(maintenance).toContain("'maintenance.meters.zoneUnknown': 'The time zone of the company is not known yet: try again in a moment.',")
+    expect(maintenance).toContain("'maintenance.plans.limits.capPerRun': 'Orders per company and run',")
+    const documents = catalogue(path.join('modules', 'assets', 'documents', 'documentsMessages.ts'))
+    expect(documents).toContain("'assets.doc.error.definition_not_active': 'The document type is not active for this company.',")
+    const entities = catalogue(path.join('i18n', 'entitiesMessages.ts'))
+    expect(entities).toContain("'You do not have permission to write a protected field. Ask a company administrator.',")
+    const quick = catalogue(path.join('modules', 'stock', 'quickCount', 'quickCountMessages.ts'))
+    expect(quick).toContain("'stock.qc.error.definition_not_active': 'Quick count is not available for this company yet. Ask a company administrator to check the Stock module setup, then try again.',")
+    const diagram = catalogue(path.join('i18n', 'processDiagramMessages.ts'))
+    expect(diagram).toContain("'The platform function catalogue is not available in this company.',")
+    expect(diagram).toContain("'No platform function is available in this company.',")
+    expect(diagram).toContain("'The template catalogue is not available in this company.',")
   })
 })
 

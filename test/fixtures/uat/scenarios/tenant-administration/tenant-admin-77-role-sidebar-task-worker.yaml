@@ -13,7 +13,7 @@
 ---
 id: tenant-administration-77-role-sidebar-task-worker
 scope: tenant-administration
-title: A task worker's side menu holds only Instances, My Tasks and Definitions, and every administration address typed by hand is refused
+title: A task worker's side menu holds only Running processes, My Tasks and Definitions, and every administration address typed by hand is refused
 version: "1.0"
 tags: [tenant-admin, sidebar, role-visibility, refusal, gui]
 
@@ -97,7 +97,7 @@ expected_outcomes:
     description: The menu holds exactly one group with exactly three entries.
     verification:
       method: gui_screen
-      detail: The menu screen shows the group Work with Instances, My Tasks and Definitions and no other group and no other entry.
+      detail: The menu screen shows the group Work with Running processes, My Tasks and Definitions and no other group and no other entry.
       evidence: menu_screen.
     on_fail:
       severity: BLOCKER

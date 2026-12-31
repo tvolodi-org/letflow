@@ -217,7 +217,7 @@ for now they are part of the definition's data and are described in `docs/defini
 ## 10. Where to see a run: instances, the step log, retry
 <!-- labels: pd.replay.modeReplay, pd.replay.listLabel, pd.state.error -->
 
-* **Instances** in the side menu lists the runs. Open one to see its diagram: the steps are coloured by state
+* **Running processes** in the side menu lists the runs. Open one to see its diagram: the steps are coloured by state
   (**Done**, **Active**, **Error**, **Skipped**, **Not reached**).
 * **Replay** walks through the steps that were recorded, one by one (**First step**, **Previous step**,
   **Next step**, **Last step**). The list **Recorded steps** shows who, when and the result of each step.

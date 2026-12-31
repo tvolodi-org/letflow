@@ -66,7 +66,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        The menu screen shows the group Work with Instances, My Tasks and Definitions, and the group Company administration with all eight core entries Webhooks, Users,
+        The menu screen shows the group Work with Running processes, My Tasks and Definitions, and the group Company administration with all eight core entries Webhooks, Users,
         Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs (with Import data only when the platform company has an importable
         list type, and Module lifecycle absent while its feature switch is off). Promotion Reviews and DLQ are not here any more: they are tools of the platform and sit in
         the group Platform since 12 Dec 2026 (T-4513). Any other entry is a module entry of a module installed in the platform company, from this closed
