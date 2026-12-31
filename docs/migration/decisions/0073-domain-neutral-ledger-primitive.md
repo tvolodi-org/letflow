@@ -482,3 +482,90 @@ D5 "non-negative balance" is now the registration's negative balance mode: a reg
 ## Amended by REQ-932 (25 Dec 2026, lot trace read)
 
 Rule 8 (b) allows one more authorised read to module code: `Letflow.Ledger.TraceRead.legs/3` (the standing legs for the MES lot trace). It lives in `lib/letflow/ledger/` because only that tree may name a ledger table (T-SEC-3), takes only a `Letflow.Ledger.Authorized` value with purpose `:read` (a plain map raises FunctionClauseError), and writes nothing. Any other `TraceRead` function is still refused `:b`.
+
+## Amended by REQ-831 (slice L6 part 2)
+
+Part 1 of slice L6 (REQ-830) put the scope check into the core run-time authority check of a
+posting. This part opens the stock document routes to the same storekeeper: the units a posting
+is checked over are the units the documents of that storekeeper may name. It writes no code, no
+migration, no test and no seed, and it edits nothing above this heading.
+
+**The guard.** `lib/letflow/api/module_guard.ex::check_scoped/2` is `check/2` except that a scoped
+grant is accepted: it answers `{:ok, %{prefix: prefix, actor_id: actor, scope: :all}}` or
+`{:ok, %{prefix: prefix, actor_id: actor, scope: {:nodes, ids}}}`. Every refusal of `check/2` stays
+`:error`: a token principal, a role that does not hold the permission, `{:ok, :none}` and a
+`ScopeSetError` (fail closed, INV-8). `lib/letflow/modules/stock/access.ex::check/2` uses it for
+`:post` and `:reverse` (and for `:withdraw`, T-3459); `:read` keeps `check/2`, so a scoped caller
+still gets the 404 of a tenant without the module on the read routes.
+
+**The routes that accept a scoped caller.** The eight document write routes of the stock module
+(mounted at `/api/v1/modules/stock`):
+
+| Route | The action |
+|---|---|
+| `POST /documents` | save |
+| `PUT /documents/:id` | replace |
+| `DELETE /documents/:id` | discard |
+| `POST /documents/:id/issue` | issue |
+| `POST /documents/:id/check` | check |
+| `POST /documents/:id/post` | post |
+| `POST /documents/:id/reverse` | reverse |
+| `POST /documents/:id/cancel` | cancel |
+
+Each declares the route class `scope: {:resolver, {Letflow.Modules.Stock.Access, :document_scope}}`:
+the pure function `lib/letflow/modules/stock/access.ex::document_scope/1` answers `{:node,
+org_unit_id}` for a document map whose `org_unit_id` is a non-empty string and `:unresolvable`
+otherwise. The eight routes leave the tenant-wide default of
+`test/fixtures/route_scope/tenant_wide_default_routes/stock.txt`, which keeps the three document
+read routes. The routes built on the same guard after this part (the withdraw of T-3459 and the
+three voice posting routes of T-3580 and T-4084) answer as these eight do.
+
+**The unit rule.** `lib/letflow/modules/stock/access.ex::units_allowed?/4` decides it: every org
+unit of the document must be in the caller's set. The units are the header keys the kind has --
+`org_unit_id`, and for the two-sided kinds `to_org_unit_id` and `from_org_unit_id`. On the save the
+parsed body is checked; on the discard, issue, check, post, reverse and cancel the stored document;
+on the replace the stored document AND the new body, so a scoped caller cannot move a document out
+of its own units (decision 0051 M9: the old and the new value). A unit outside the set answers the
+not-found answer of an unknown document, before any master check and before any write (INV-5): the
+same status and the same body as an unknown id, and nothing is written. The opening kind is
+refused for a scoped caller in every mode.
+
+**The scope node of the posting instance.**
+`lib/letflow/modules/stock/documents/posting.ex::start_post/5` and
+`lib/letflow/modules/stock/documents/posting.ex::start_reversal/5` start their instance with the
+document's header `org_unit_id` as the instance's scope node
+(`lib/letflow/engine.ex::create/2` takes it as an instance attribute; a node that is not a live
+scope node is refused `invalid_scope_node`). The post task of that instance carries the same node
+(copied from the instance, `docs/roles.md`, "Known limitation: scoped approvers"), so a scoped
+caller sees the task and can complete it under enforcement. Instances started before this part keep
+no scope node and stay visible to tenant-wide users only.
+
+**The answer does not depend on the enforcement mode.** The set is read in every mode (off, shadow
+and on), as `Letflow.Api.ModuleGuard` and the ledger core do, so the eight routes answer the same
+in all three. Under `on` the resolver class means the scoped caller is not refused by the 403 of
+`lib/letflow/api/scope/enforce.ex::check/3` before the handler runs, and every handler calls
+`lib/letflow/api/scope_gate.ex::scope_set/2` with its own policy key before its first read, so its
+2xx carries the marker the before-send backstop requires.
+
+**What stays as it was.** The document reads (`GET /documents`, `GET /documents/:id`,
+`GET /documents/:id/print`): a scoped document list is later work under D-067. The counts routes
+and the quick count, the inspection, the workbook, the approval probe and the other stock routes.
+The voice draft routes (`POST /voice/draft`, `POST /voice/transcribe`,
+`POST /voice/draft-text`), which read the whole tenant's catalog. The asset module routes. A
+scoped caller gets the same answer on each of them as before: the 404 of the module under the mode
+`off` and the 403 of the scope enforcement under the mode `on`
+(`lib/letflow/modules/stock/router.ex::with_access/3` refuses a scoped answer with that 404, so a
+route with no unit check never serves a scoped principal). The ledger reads (balances, movements,
+reconcile) keep the rule of the B6 amendment above (S3): a scoped reader sees the rows of its own
+units only.
+
+**Not decided here.** Who the posting task is routed to: the post and reversal HUMAN_TASKs of the
+stock processes are routed to the role TENANT_ADMIN, and
+`lib/letflow/tasks.ex::authorize_completion/3` refuses a caller outside that routing role, so
+through `POST /tasks/:id/complete` only a TENANT_ADMIN group member completes them today, scoped
+or not. That is a separate change. The scoped document list, the opening kind and the asset
+module routes stay as stated above.
+
+**Slice L6 is done.** With part 1 (REQ-830) and this part, the row L6 of the slice table above is
+met: a storekeeper whose grant names units may prepare, issue and post the documents of those
+units, and the core check of part 1 refuses a posting that touches a unit outside the set.
