@@ -38,6 +38,7 @@ defmodule Letflow.Modules.Hr.OrderApprovalTest do
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Org
   alias Letflow.Modules.ProcessActivator
+  alias Letflow.NumberSequences
   alias Letflow.SodSupport, as: S
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning.ColumnPromotion
@@ -216,11 +217,18 @@ defmodule Letflow.Modules.Hr.OrderApprovalTest do
 
   defp body_of(conn), do: Jason.decode!(conn.resp_body)
 
+  # A bonus order is numbered in the year series K, which takes only an order date in the year the
+  # series stamps now (tenant zone). The year comes from the series itself, never from a literal.
+  defp order_date(schema) do
+    {:ok, series} = NumberSequences.fetch_binding("hr_order_reg_k", schema)
+    "#{NumberSequences.current_period(series)}-03-10"
+  end
+
   defp draft!(t, o, card) do
     conn =
       hr_call(t, :post, "/orders", o, %{
         "kind" => "bonus",
-        "order_date" => "2026-03-10",
+        "order_date" => order_date(t.schema_name),
         "basis" => "Quarter results",
         "employees" => [card],
         "body" => %{
