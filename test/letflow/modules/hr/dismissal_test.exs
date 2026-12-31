@@ -13,6 +13,8 @@ defmodule Letflow.Modules.Hr.DismissalTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -201,7 +203,7 @@ defmodule Letflow.Modules.Hr.DismissalTest do
     r.record_id
   end
 
-  defp day(offset), do: Date.utc_today() |> Date.add(offset) |> Date.to_iso8601()
+  defp day(offset), do: Letflow.HrYearClock.today() |> Date.add(offset) |> Date.to_iso8601()
 
   defp rows(t, type) do
     from(r in Letflow.Entities.Record.Latest, where: r.entity_type == ^type and not r.deleted)

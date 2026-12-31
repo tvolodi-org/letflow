@@ -8,6 +8,8 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -215,7 +217,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     ok!(
       hr_call(t, :post, "/orders", o, %{
         "kind" => "hiring",
-        "order_date" => Date.to_iso8601(Date.utc_today()),
+        "order_date" => Date.to_iso8601(Letflow.HrYearClock.today()),
         "basis" => "Labour contract",
         "employees" => [cand],
         "body" => %{"contract_id" => contract}

@@ -22,6 +22,8 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -134,7 +136,7 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
     # today in the K and P series (they restart every year)
     %{
       "kind" => kind,
-      "order_date" => Date.to_iso8601(Date.utc_today()),
+      "order_date" => Date.to_iso8601(Letflow.HrYearClock.today()),
       "basis" => "Invented basis",
       "employees" => ids,
       "body" => body

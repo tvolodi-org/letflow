@@ -13,6 +13,8 @@ defmodule Letflow.Modules.Hr.TransferTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -215,7 +217,7 @@ defmodule Letflow.Modules.Hr.TransferTest do
 
   defp body_of(conn), do: Jason.decode!(conn.resp_body)
 
-  defp today, do: Date.utc_today() |> Date.to_iso8601()
+  defp today, do: Letflow.HrYearClock.today() |> Date.to_iso8601()
 
   # The order of a transfer: the employee, the new unit, the new position and the date of the move.
   # `body` adds to (or replaces a key of) the body of the kind.

@@ -16,6 +16,8 @@ defmodule Letflow.Modules.Hr.OrderHistoryTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -195,7 +197,7 @@ defmodule Letflow.Modules.Hr.OrderHistoryTest do
     Map.merge(
       %{
         "kind" => "bonus",
-        "order_date" => Date.utc_today() |> Date.to_iso8601(),
+        "order_date" => Letflow.HrYearClock.today() |> Date.to_iso8601(),
         "basis" => "Quarter results",
         "employees" => ids,
         "body" => %{"reason" => "Quarter results", "lines" => lines}

@@ -14,6 +14,8 @@ defmodule Letflow.Modules.Hr.PrintFallbackTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Letflow.DocumentSqlFixture, only: [exec!: 2, table: 2]
   import Plug.Conn
