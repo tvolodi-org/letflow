@@ -335,6 +335,11 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
 
   void _followGui() => _c.chooseLang(defaultVoiceLang());
 
+  /// Nothing to report: the line is one word, the sentence is in the options.
+  bool get _atRest => _c.messageKey == _readyKey;
+
+  static const _readyKey = 'stock.voice.status.ready';
+
   /// A word and an icon, read aloud on change; a renderer state replaces text.
   Widget _statusLine() {
     final failure = _c.failure;
@@ -373,7 +378,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                     )
                   : Text(
                       key: const Key('stock-voice-message'),
-                      tr(_c.messageKey)
+                      tr(_atRest ? 'stock.voice.title' : _c.messageKey)
                           .replaceAll('{fields}', _c.filledFields ?? '')
                           .replaceAll('{said}', _kindName(_c.saidKind ?? ''))
                           .replaceAll('{form}', _kindName(widget.kind)),
@@ -437,6 +442,11 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
           tr('stock.voice.kkDraft'),
           style: body?.copyWith(fontStyle: FontStyle.italic),
         ),
+      Text(
+        key: const Key('stock-voice-ready-hint'),
+        tr(_readyKey),
+        style: body,
+      ),
       Text(
         key: const Key('stock-voice-fills'),
         tr('stock.voice.fills'),
@@ -510,6 +520,8 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
           );
     return Card(
       key: const Key('stock-voice-panel'),
+      // The screen around it sets the gaps.
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(

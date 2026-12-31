@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../i18n/i18n.dart';
+import '../../i18n/screen_text.dart';
 import 'meters_controller.dart';
 import 'meters_models.dart';
 import 'meters_refusal.dart';
@@ -352,8 +353,5 @@ class _MeterReadingSheetState extends State<MeterReadingSheet> {
   }
 
   /// The reading time as the technician reads it, in the device's own zone.
-  String _readAtText() => localizedDateFormat(
-    'yyyy-MM-dd HH:mm',
-    widget.formattingLocale,
-  ).format(_readAt);
+  String _readAtText() => screenDateText(_readAt, withTime: true);
 }

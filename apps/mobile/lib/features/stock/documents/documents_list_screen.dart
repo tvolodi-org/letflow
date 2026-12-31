@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../api/api_error.dart';
 import '../../../i18n/i18n.dart';
+import '../../../i18n/screen_text.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
 import '../stock_bars.dart';
@@ -22,6 +23,12 @@ import '../../../offline/install_state.dart';
 import '../../../offline/offline_queue.dart';
 import 'documents_providers.dart';
 import 'offline_providers.dart';
+
+/// The event time of a row in the device's zone; unreadable text stays.
+String _eventTimeText(String raw) {
+  final at = DateTime.tryParse(raw);
+  return at == null ? raw : screenDateText(at.toLocal(), withTime: true);
+}
 
 class DocumentsListScreen extends ConsumerStatefulWidget {
   const DocumentsListScreen({super.key});
@@ -346,7 +353,9 @@ class _DocumentsListState extends ConsumerState<DocumentsListScreen> {
                     ListTile(
                       key: Key('stock-doc-row-${r.id}'),
                       title: Text(_title(r)),
-                      subtitle: r.eventTime == null ? null : Text(r.eventTime!),
+                      subtitle: r.eventTime == null
+                          ? null
+                          : Text(_eventTimeText(r.eventTime!)),
                       onTap: () async {
                         await context.push('$kStockDocumentsPath/${r.id}');
                         if (mounted) unawaited(_load());

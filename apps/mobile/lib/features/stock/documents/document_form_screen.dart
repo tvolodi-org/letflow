@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import '../../../api/api_client.dart' show WriteCapableHttpGateway;
 import '../../../api/api_error.dart';
 import '../../../i18n/i18n.dart';
+import '../../../i18n/screen_text.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
 import '../../codes/codes_resolve.dart';
@@ -39,6 +40,11 @@ import 'picker_sheet.dart';
 import 'scan_fill_sheet.dart';
 
 const String kStockDocumentsPath = '/stock/documents';
+
+/// Between a field (with its hint) and what follows it; a heading gets
+/// [_headingGap] more, 20 px in all.
+const double _fieldGap = 12;
+const double _headingGap = 8;
 
 String kindTitleKey(DocKind kind) => 'stock.doc.kind.${kind.wire}';
 
@@ -278,9 +284,11 @@ class _FormBody extends ConsumerWidget {
                 unawaited(_postByVoice(context, ref, c, audio, lang)),
           ),
           if (c.voiceChoices != null) _voiceChoices(c),
+          const SizedBox(height: _fieldGap),
         ],
         if (spec.isTwoSide) ...[
           for (final side in [Side.from, Side.to]) ...[
+            const SizedBox(height: _headingGap),
             Text(
               tr('stock.doc.side.${side.name}'),
               style: Theme.of(context).textTheme.titleMedium,
@@ -299,7 +307,7 @@ class _FormBody extends ConsumerWidget {
             ),
         ] else
           for (final f in spec.fields) _field(context, ref, f, enabled),
-        const Divider(),
+        const Divider(height: _headingGap),
         Text(
           tr('stock.doc.lines'),
           style: Theme.of(context).textTheme.titleMedium,
@@ -536,7 +544,7 @@ class _FormBody extends ConsumerWidget {
         final value = c.draft.value(f.key);
         final canEdit = enabled && !c.isLocked(f.key);
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.only(bottom: _fieldGap),
           child: Row(
             children: [
               Expanded(
@@ -594,7 +602,7 @@ class _FormBody extends ConsumerWidget {
       case FieldInput.reason:
         final value = c.draft.value(f.key);
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.only(bottom: _fieldGap),
           child: InkWell(
             key: Key('stock-doc-field-${f.key}'),
             onTap: enabled
@@ -618,7 +626,7 @@ class _FormBody extends ConsumerWidget {
         );
       case FieldInput.text || FieldInput.date:
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.only(bottom: _fieldGap),
           child: f.key == 'note'
               ? NoteVoiceField(
                   fieldKey: Key('stock-doc-field-${f.key}'),
@@ -629,13 +637,20 @@ class _FormBody extends ConsumerWidget {
                 )
               : TextFormField(
                   key: Key('stock-doc-field-${f.key}'),
-                  initialValue: c.draft.value(f.key),
+                  initialValue: f.input == FieldInput.date
+                      ? screenDateInput(c.draft.value(f.key))
+                      : c.draft.value(f.key),
                   enabled: enabled,
                   decoration: InputDecoration(
                     labelText: labelText,
-                    hintText: f.input == FieldInput.date ? 'YYYY-MM-DD' : null,
+                    hintText: f.input == FieldInput.date
+                        ? screenDateMask()
+                        : null,
                   ),
-                  onChanged: (v) => c.setField(f.key, v),
+                  onChanged: (v) => c.setField(
+                    f.key,
+                    f.input == FieldInput.date ? storedDate(v) : v,
+                  ),
                 ),
         );
     }
@@ -740,6 +755,7 @@ class _LineEditor extends ConsumerWidget {
                 ],
               ],
             ),
+            const SizedBox(height: _fieldGap),
             InkWell(
               key: Key('stock-doc-line-$index-uom'),
               onTap: enabled
@@ -761,6 +777,7 @@ class _LineEditor extends ConsumerWidget {
                 ),
               ),
             ),
+            if (line.item.isNotEmpty) const SizedBox(height: _fieldGap),
             if (line.item.isNotEmpty)
               InkWell(
                 key: Key('stock-doc-line-$index-lot'),
@@ -787,6 +804,7 @@ class _LineEditor extends ConsumerWidget {
                   ),
                 ),
               ),
+            const SizedBox(height: _fieldGap),
             TextFormField(
               key: Key('stock-doc-line-$index-quantity'),
               initialValue: line.quantity,
@@ -824,6 +842,7 @@ class _LineEditor extends ConsumerWidget {
                 ),
               ),
             if (spec.hasPrice) ...[
+              const SizedBox(height: _fieldGap),
               TextFormField(
                 key: Key('stock-doc-line-$index-unit_price'),
                 initialValue: line.unitPrice,
@@ -839,6 +858,7 @@ class _LineEditor extends ConsumerWidget {
                   c.draft.lines[index].copyWith(unitPrice: v),
                 ),
               ),
+              const SizedBox(height: _fieldGap),
               TextFormField(
                 key: Key('stock-doc-line-$index-line_value'),
                 initialValue: line.lineValue,

@@ -529,6 +529,9 @@
   "stock.count.unknown.department": "Белгісіз бөлімше",
   "stock.practice.notice": "Жаттығу: ештеңе сақталмайды",
   "stock.practice.off": "Өшіру",
+  "stock.voice.title": "Дауыспен",
+  "stock.count.line.numbers": "Есеп бойынша {book}, саналғаны {counted}",
+  "stock.count.line.counted": "Саналғаны {counted}",
   "stock.voice.options": "Дауыс баптаулары",
   "task.title.fallback": "Тапсырма"
 }

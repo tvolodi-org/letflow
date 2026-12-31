@@ -11,6 +11,7 @@ import 'package:letflow/features/stock/voice/post_voice_page.dart';
 import 'package:letflow/features/stock/voice/voice_api.dart';
 import 'package:letflow/features/stock/voice/voice_panel.dart';
 import 'package:letflow/i18n/i18n.dart';
+import 'package:letflow/i18n/screen_text.dart';
 import 'package:letflow/renderers/task/task.dart';
 
 import '../../support/load_test_catalogue.dart';
@@ -213,5 +214,145 @@ void main() {
     await t.tap(find.byKey(const Key('stock-back')));
     await t.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/stock');
+  });
+
+  testWidgets('12 px after a field and its hint, 20 px above a heading', (
+    t,
+  ) async {
+    await pumpStock(
+      t,
+      '/stock/documents/new/transfer',
+      size: const Size(390, 2400),
+    );
+    Finder field(String key) => find.byKey(Key('stock-doc-field-$key'));
+    final spec = documentKindSpecs[DocKind.transfer]!;
+    Finder boxOf(Finder f) =>
+        find.descendant(of: f, matching: find.byType(InputDecorator));
+    double gap(Finder above, Finder below) =>
+        t.getTopLeft(below).dy - t.getBottomLeft(above).dy;
+    final from = spec.sideFields(Side.from);
+    for (var i = 1; i < from.length; i++) {
+      expect(gap(boxOf(field(from[i - 1].key)), field(from[i].key)), 12);
+    }
+    final from0 = find.text(tr('stock.doc.side.from'));
+    expect(gap(find.byType(VoicePanel), from0), 20);
+    expect(
+      gap(boxOf(field(from.last.key)), find.text(tr('stock.doc.side.to'))),
+      20,
+    );
+    final lines = find.text(tr('stock.doc.lines'));
+    final lastSide = spec.sideFields(Side.single).isEmpty
+        ? spec.sideFields(Side.to).last
+        : spec.sideFields(Side.single).last;
+    expect(
+      gap(boxOf(field(lastSide.key)).first, lines),
+      greaterThanOrEqualTo(20),
+    );
+    expect(
+      gap(
+        boxOf(find.byKey(const Key('stock-doc-line-0-item'))),
+        find.byKey(const Key('stock-doc-line-0-uom')),
+      ),
+      12,
+    );
+  });
+
+  testWidgets('the count sheet keeps 12 px between Send and the voice block', (
+    t,
+  ) async {
+    await pumpStock(t, '/stock/counts/c1', size: const Size(390, 2400));
+    final above = find.byKey(const Key('stock-scan-again'));
+    final send = above.evaluate().isEmpty
+        ? find.byKey(const Key('stock-send'))
+        : above;
+    expect(
+      t.getTopLeft(find.byType(VoicePanel)).dy - t.getBottomLeft(send).dy,
+      12,
+    );
+  });
+
+  for (final (lang, word, numbers) in [
+    ('ru', 'Голосом', 'По учёту 5, посчитано 2,5'),
+    ('kk', 'Дауыспен', 'Есеп бойынша 5, саналғаны 2,5'),
+    ('en', 'By voice', 'Book 5, counted 2.5'),
+  ]) {
+    testWidgets('voice block at rest and the count line, $lang', (t) async {
+      await pumpStock(
+        t,
+        '/stock/counts/c1',
+        lang: lang,
+        size: const Size(390, 2400),
+      );
+      expect(
+        t.widget<Text>(find.byKey(const Key('stock-voice-message'))).data,
+        word,
+      );
+      expect(find.byKey(const Key('stock-voice-ready-hint')), findsNothing);
+      final row = find.byKey(const Key('stock-voice-row'));
+      expect(t.getSize(row).height, lessThanOrEqualTo(64));
+      expect(find.textContaining(numbers), findsOneWidget);
+      await t.tap(find.byKey(const Key('stock-voice-options')));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<Text>(find.byKey(const Key('stock-voice-ready-hint'))).data,
+        tr('stock.voice.status.ready'),
+      );
+    });
+  }
+
+  testWidgets('the counted quantity dialog has Cancel left of Save', (t) async {
+    await pumpStock(t, '/stock/counts/c1', size: const Size(390, 2400));
+    await t.tap(find.byKey(const Key('stock-line-1')));
+    await t.pumpAndSettle();
+    final cancel = find.byKey(const Key('stock-qty-cancel'));
+    expect(
+      t.getTopLeft(cancel).dx,
+      lessThan(t.getTopLeft(find.byKey(const Key('stock-qty-save'))).dx),
+    );
+    await t.tap(cancel);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('stock-qty-field')), findsNothing);
+  });
+
+  for (final (lang, typed, mask) in [
+    ('ru', '31-12-2026', 'DD-MM-YYYY'),
+    ('kk', '31-12-2026', 'DD-MM-YYYY'),
+    ('en', '2026-12-31', 'YYYY-MM-DD'),
+  ]) {
+    testWidgets('dates on the screen follow the language, $lang', (t) async {
+      setUserUiLocale(lang);
+      final at = DateTime(2026, 12, 31, 7, 57);
+      expect(screenDateText(at), typed);
+      expect(screenDateText(at, withTime: true), '$typed 07:57');
+      expect(screenDateMask(), mask);
+      // The server still gets the ISO day.
+      expect(storedDate(typed), '2026-12-31');
+      expect(screenDateInput('2026-12-31'), typed);
+      await pumpStock(
+        t,
+        '/stock/documents/new/receipt',
+        lang: lang,
+        size: const Size(390, 2400),
+      );
+      final field = find.byKey(const Key('stock-doc-field-received_on'));
+      final shown = t
+          .widget<EditableText>(
+            find.descendant(of: field, matching: find.byType(EditableText)),
+          )
+          .controller
+          .text;
+      expect(screenDateText(DateTime.parse(storedDate(shown))), shown);
+    });
+  }
+
+  test('a quantity loses its zeros and takes the sign of the language', () {
+    setUserUiLocale('ru');
+    expect(screenQuantityText('5.000'), '5');
+    expect(screenQuantityText('100'), '100');
+    expect(screenQuantityText('2.500'), '2,5');
+    expect(
+      screenQuantityText('12345678901234567890.000100'),
+      '12345678901234567890,0001',
+    );
   });
 }

@@ -522,6 +522,9 @@
   "stock.count.unknown.department": "Unknown department",
   "stock.practice.notice": "Practice: nothing is saved",
   "stock.practice.off": "Turn off",
+  "stock.voice.title": "By voice",
+  "stock.count.line.numbers": "Book {book}, counted {counted}",
+  "stock.count.line.counted": "Counted {counted}",
   "stock.voice.options": "Voice options",
   "task.title.fallback": "Task"
 }

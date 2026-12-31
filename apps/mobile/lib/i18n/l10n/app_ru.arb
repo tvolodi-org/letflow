@@ -522,6 +522,9 @@
   "stock.count.unknown.department": "Неизвестное подразделение",
   "stock.practice.notice": "Тренировка: ничего не сохраняется",
   "stock.practice.off": "Выключить",
+  "stock.voice.title": "Голосом",
+  "stock.count.line.numbers": "По учёту {book}, посчитано {counted}",
+  "stock.count.line.counted": "Посчитано {counted}",
   "stock.voice.options": "Настройки голоса",
   "task.title.fallback": "Задача"
 }

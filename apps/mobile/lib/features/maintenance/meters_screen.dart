@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../bootstrap/navigation_bootstrap.dart'
     show formattingLocaleProvider;
 import '../../i18n/i18n.dart';
+import '../../i18n/screen_text.dart';
 import '../../renderers/renderer_state.dart';
 import '../../renderers/renderer_state_view.dart';
 import '../../shared/sheet_back_guard.dart';
@@ -36,10 +37,7 @@ String meterTitle(MeterRow meter) {
 String meterReadAtText(String readAt, String formattingLocale) {
   final at = DateTime.tryParse(readAt);
   if (at == null) return readAt;
-  return localizedDateFormat(
-    'yyyy-MM-dd HH:mm',
-    formattingLocale,
-  ).format(at.toLocal());
+  return screenDateText(at.toLocal(), withTime: true);
 }
 
 /// The meters of one asset card.

@@ -99,6 +99,12 @@ void main() {
         await _shot(t, name('doc-form-practice'));
         await open('/stock/counts/c1');
         await _shot(t, name('count-sheet'));
+        await t.ensureVisible(find.byKey(const Key('stock-line-1')));
+        await t.tap(find.byKey(const Key('stock-line-1')));
+        await t.pumpAndSettle();
+        await _shot(t, name('count-qty-dialog'));
+        await t.tap(find.byKey(const Key('stock-qty-cancel')));
+        await t.pumpAndSettle();
         await openSurplus(t);
         await _shot(t, name('surplus-dialog'));
         await pumpTask(t, lang: lang, brightness: brightness, frame: _frame);

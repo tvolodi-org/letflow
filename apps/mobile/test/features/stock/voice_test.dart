@@ -863,7 +863,7 @@ void main() {
       voice = mic;
       final g = HeldGateway();
       await _panel(tester, MemoryKv(), g);
-      _status('ready', 'Ready. Press Speak');
+      _status('ready', 'By voice');
       await tester.tap(find.byKey(const Key('stock-voice-button')));
       await tester.pump();
       _status('starting', 'Waiting for the microphone');

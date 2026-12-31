@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_client.dart' show PutCapableHttpGateway;
 import '../../design_system/design_system.dart';
 import '../../i18n/i18n.dart';
+import '../../i18n/screen_text.dart';
 import '../../renderers/renderer_state.dart';
 import '../../renderers/renderer_state_view.dart';
 import '../codes/codes.dart';
@@ -254,6 +255,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
     final choices = c.voiceChoices;
     final notice = c.voiceNoticeKey;
     return [
+      const SizedBox(height: 12),
       VoicePanel(
         gateway: _gateway,
         kind: 'count',
@@ -261,6 +263,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
         filledMic: proposal == null && choices == null,
         onDraft: (d) => unawaited(c.applyVoiceDraft(d)),
       ),
+      const SizedBox(height: 12),
       if (notice != null)
         Text(key: const Key('stock-voice-notice'), tr(notice)),
       if (choices != null)
@@ -338,7 +341,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
         subtitle: Text(
           '${_c.names.nameOf(l.locationId, kCountLocationType)} · '
           '${_c.names.nameOf(l.unitRef, kCountUnitType)} · '
-          '${l.bookQuantity ?? '-'} / ${l.countedQuantity ?? '-'}',
+          '${_lineNumbers(l)}',
         ),
         onTap: () => unawaited(_askQuantity(context, l)),
       ),
@@ -349,6 +352,20 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
         child: Text(tr('stock.counts.more')),
       ),
   ];
+
+  /// What the numbers of a line are. A count that hides the book quantity
+  /// (the server sends none) goes on hiding it.
+  String _lineNumbers(CountLine l) {
+    final book = l.bookQuantity;
+    final counted = l.countedQuantity == null
+        ? '-'
+        : screenQuantityText(l.countedQuantity!);
+    return book == null
+        ? tr('stock.count.line.counted').replaceAll('{counted}', counted)
+        : tr('stock.count.line.numbers')
+              .replaceAll('{book}', screenQuantityText(book))
+              .replaceAll('{counted}', counted);
+  }
 
   List<Widget> _entries() => [
     for (final e in _c.entries)
@@ -390,6 +407,11 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
               ),
             ),
             actions: [
+              TextButton(
+                key: const Key('stock-qty-cancel'),
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(tr('stock.doc.cancel')),
+              ),
               TextButton(
                 key: const Key('stock-qty-save'),
                 onPressed: valid
