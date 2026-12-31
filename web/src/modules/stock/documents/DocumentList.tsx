@@ -147,11 +147,11 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
         />
       </FilterBar>
       {/* The count of the rows stands under the bar, in the pane's own block, so it sits on the same
-          left edge as the rows of the list (the bar is a card of its own). */}
+          left edge as the rows of the list. It carries its word ("Found: 4"), not a bare number. */}
       <div className="lf-doc__tools">
         <div className="lf-btn-row lf-btn-row--between">
-          <span className="caption lf-faint">
-            <span className="mono">{rows.length}</span>
+          <span className="caption lf-faint" data-testid="document-list-count">
+            {intl.formatMessage({ id: 'stock.doc.list.found' }, { count: rows.length })}
           </span>
         </div>
       </div>

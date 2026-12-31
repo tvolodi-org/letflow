@@ -5,10 +5,13 @@
 /// any specific renderer.
 library;
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../i18n/i18n.dart';
+import '../shared/error_view.dart';
 import 'renderer_state.dart';
 
 // ── §2.2 Widget keys — exported so a widget test can assert on them without
@@ -68,29 +71,27 @@ class _RendererStateViewState<T> extends State<RendererStateView<T>> {
         key: rendererContentKey,
         child: widget.contentBuilder(context, data),
       ),
-      RendererFetchFailure<T>() => Center(
+      RendererFetchFailure<T>() => ErrorView(
         key: rendererFetchFailureKey,
-        child: Text(tr('renderer.state.fetchFailure')),
+        title: tr('renderer.state.fetchFailure'),
+        onRetry: () => unawaited(widget.onRetryBackpressure()),
       ),
-      RendererPermissionDenied<T>() => Center(
+      RendererPermissionDenied<T>() => ErrorView(
         key: rendererPermissionDeniedKey,
-        child: Text(tr('renderer.state.permissionDenied')),
+        title: tr('renderer.state.permissionDenied'),
       ),
-      RendererStaleVersion<T>(:final reason) => Center(
+      RendererStaleVersion<T>(:final reason) => ErrorView(
         key: rendererStaleVersionKey,
-        child: Text(
-          '${tr('renderer.state.staleVersion')}'
-          '${kDebugMode ? ' (${reason.runtimeType})' : ''}',
-        ),
+        title:
+            '${tr('renderer.state.staleVersion')}'
+            '${kDebugMode ? ' (${reason.runtimeType})' : ''}',
       ),
-      RendererValidationError<T>(:final fieldErrors) => Center(
+      RendererValidationError<T>(:final fieldErrors) => ErrorView(
         key: rendererValidationErrorKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final fieldError in fieldErrors) Text(fieldError.message),
-          ],
-        ),
+        title: tr('renderer.state.validationError'),
+        message: fieldErrors.isEmpty
+            ? null
+            : fieldErrors.map((e) => e.message).join('\n'),
       ),
       RendererBackpressure<T>(:final retryAfterSeconds) => Center(
         key: rendererBackpressureKey,
