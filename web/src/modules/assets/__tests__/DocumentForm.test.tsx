@@ -8,6 +8,7 @@ import { accessibleFormProblems } from '@/test-utils/a11yForm'
 import {
   DOCS, LIST, MASTERS, assetDoc, fakeDocument, fakeMasters, refusal, renderAssets, rec, withAll, withPost, withRead,
 } from './registerTestKit'
+import { choose, openPicker, pickerInput } from './assetsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -39,8 +40,7 @@ const form = () => within(screen.getByTestId('document-form'))
 const formReady = async () => within(await screen.findByTestId('document-form'))
 const pick = (label: string | RegExp, value: string) => fireEvent.change(form().getByLabelText(label), { target: { value } })
 async function fillCommon() {
-  await (await formReady()).findAllByRole('option', { name: 'WH - Warehouse' })
-  await (await formReady()).findAllByRole('option', { name: 'Aigul B.' })
+  await formReady()
   fireEvent.change(form().getByLabelText('Time, date'), { target: { value: '2026-11-04' } })
   fireEvent.change(form().getByLabelText('Time, time'), { target: { value: '10:00' } })
 }
@@ -56,16 +56,19 @@ async function addLine(asset: string, qty?: string) {
   if (qty) fireEvent.change(within(row).getByLabelText('Quantity'), { target: { value: qty } })
   return row
 }
+/** REQ-970: a field of a side is the shared picker; a record is chosen from its list. */
+const side = (of: 'from' | 'to', field: string, value: string) => choose(`asset-doc-${of}-${field}`, value)
+const shown = (of: 'from' | 'to', field: string) => pickerInput(`asset-doc-${of}-${field}`).value
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
 describe('F4/F5 create per kind', () => {
   it('commission: exact body, then the saved document opens', async () => {
     renderAssets(NEW, withPost)
     await fillCommon()
-    pick(/^Department/, 'u1')
-    pick(/^Location/, 'l1')
-    pick(/^Material responsible/, 'e1')
-    pick(/^Actual user/, 'e2')
+    await side('from', 'orgUnitId', 'u1')
+    await side('from', 'locationId', 'l1')
+    await side('from', 'responsibleId', 'e1')
+    await side('from', 'userId', 'e2')
     pick(/^Note/, 'first')
     await addLine('FA-0001', '2')
     save()
@@ -79,17 +82,15 @@ describe('F4/F5 create per kind', () => {
   it('change: From and To groups, sides_equal refused before the request, exact body', async () => {
     renderAssets(`${NEW}?kind=change`, withPost)
     await fillCommon()
-    pick(/^Department/, 'u1')
-    const from = within(screen.getByTestId('side-from'))
-    const to = within(screen.getByTestId('side-to'))
-    fireEvent.change(from.getByLabelText(/^Material responsible/), { target: { value: 'e1' } })
-    fireEvent.change(to.getByLabelText(/^Material responsible/), { target: { value: 'e1' } })
+    await side('from', 'orgUnitId', 'u1')
+    await side('from', 'responsibleId', 'e1')
+    await side('to', 'responsibleId', 'e1')
     await addLine('FA-0002')
     save()
     expect(created()).toHaveLength(0)
     expect(screen.getByText('The two sides are the same.')).toBeInTheDocument()
-    fireEvent.change(to.getByLabelText(/^Material responsible/), { target: { value: 'e2' } })
-    fireEvent.change(to.getByLabelText(/^Actual user/), { target: { value: 'e1' } })
+    await side('to', 'responsibleId', 'e2')
+    await side('to', 'userId', 'e1')
     save()
     await waitFor(() => expect(created()).toHaveLength(1))
     expect(created()[0][1]).toEqual({
@@ -100,17 +101,15 @@ describe('F4/F5 create per kind', () => {
   it('handover: the To side starts as From and the body has both sides', async () => {
     renderAssets(`${NEW}?kind=handover`, withPost)
     await fillCommon()
-    const from = within(screen.getByTestId('side-from'))
-    const to = within(screen.getByTestId('side-to'))
-    fireEvent.change(from.getByLabelText(/^Department/), { target: { value: 'u1' } })
-    expect(to.getByLabelText(/^Department/)).toHaveValue('u1')
-    fireEvent.change(from.getByLabelText(/^Material responsible/), { target: { value: 'e1' } })
-    fireEvent.change(to.getByLabelText(/^Material responsible/), { target: { value: 'e2' } })
+    await side('from', 'orgUnitId', 'u1')
+    expect(shown('to', 'orgUnitId')).toBe('WH – Warehouse')
+    await side('from', 'responsibleId', 'e1')
+    await side('to', 'responsibleId', 'e2')
     await addLine('FA-0001')
     save()
     expect(created()).toHaveLength(0)
     expect(screen.getByText('The two sides are the same.')).toBeInTheDocument()
-    fireEvent.change(to.getByLabelText(/^Department/), { target: { value: 'u2' } })
+    await side('to', 'orgUnitId', 'u2')
     save()
     await waitFor(() => expect(created()).toHaveLength(1))
     expect(created()[0][1]).toEqual({
@@ -121,8 +120,8 @@ describe('F4/F5 create per kind', () => {
   it('writeoff: the reason is required and "other" needs a text; exact body', async () => {
     renderAssets(`${NEW}?kind=writeoff`, withPost)
     await fillCommon()
-    pick(/^Department/, 'u1')
-    pick(/^Material responsible/, 'e1')
+    await side('from', 'orgUnitId', 'u1')
+    await side('from', 'responsibleId', 'e1')
     await addLine('FA-0001')
     save()
     expect(created()).toHaveLength(0)
@@ -154,8 +153,8 @@ describe('F6 edit', () => {
     serve(FULL)
     renderAssets(`${LIST}/d1`, withAll)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    await (await formReady()).findByRole('option', { name: 'WH - Warehouse' })
-    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('u1'))
+    await formReady()
+    await waitFor(() => expect(shown('from', 'orgUnitId')).toBe('WH – Warehouse'))
     expect(form().getByLabelText(/^Department/)).toBeDisabled()
     expect(form().getByLabelText(/^Note/)).toHaveValue('n')
     save()
@@ -193,8 +192,8 @@ describe('F7 refusals on save', () => {
   it('a line refusal shows on that line; a state refusal shows in the banner; no second submit while pending', async () => {
     renderAssets(NEW, withPost)
     await fillCommon()
-    pick(/^Department/, 'u1')
-    pick(/^Material responsible/, 'e1')
+    await side('from', 'orgUnitId', 'u1')
+    await side('from', 'responsibleId', 'e1')
     await addLine('FA-0001')
     const masters = clientMock.post.getMockImplementation()!
     let release: (v: unknown) => void = () => undefined
@@ -211,14 +210,17 @@ describe('F7 refusals on save', () => {
     serve(assetDoc())
     renderAssets(`${LIST}/d1`, withAll)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    await (await formReady()).findByRole('option', { name: 'WH - Warehouse' })
+    await formReady()
+    await waitFor(() => expect(shown('from', 'orgUnitId')).toBe('WH – Warehouse'))
     clientMock.put.mockRejectedValue(refusal(409, 'document_not_draft'))
     save()
     expect(await screen.findByText('Only a draft can be issued or discarded.')).toBeInTheDocument()
   })
   it('a form error moves to the first tab with a problem count', async () => {
     renderAssets(NEW, withPost)
-    await (await formReady()).findByRole('option', { name: 'WH - Warehouse' })
+    await formReady()
+    await openPicker('asset-doc-from-orgUnitId')
+    fireEvent.blur(pickerInput('asset-doc-from-orgUnitId'))
     save()
     expect(created()).toHaveLength(0)
     expect(screen.getAllByText('A required value is missing.').length).toBeGreaterThan(0)
@@ -232,8 +234,8 @@ describe('F8 lines editor', () => {
   it('adds, duplicates and deletes rows; refuses a duplicate asset and a zero quantity at save', async () => {
     renderAssets(NEW, withPost)
     await fillCommon()
-    pick(/^Department/, 'u1')
-    pick(/^Material responsible/, 'e1')
+    await side('from', 'orgUnitId', 'u1')
+    await side('from', 'responsibleId', 'e1')
     await addLine('FA-0001', '0')
     save()
     expect(created()).toHaveLength(0)
@@ -243,8 +245,8 @@ describe('F8 lines editor', () => {
     fakeMasters(clientMock, { ...MASTERS, assets_card: [rec('a3', 'assets_card', { inventory_number: 'FA-0003', name: 'Crane', kind: 'fixed' })] })
     renderAssets(NEW, withPost)
     await fillCommon()
-    pick(/^Department/, 'u1')
-    pick(/^Material responsible/, 'e1')
+    await side('from', 'orgUnitId', 'u1')
+    await side('from', 'responsibleId', 'e1')
     await addLine('FA-0003', '2')
     save()
     expect(created()).toHaveLength(0)

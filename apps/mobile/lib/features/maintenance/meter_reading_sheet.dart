@@ -128,27 +128,15 @@ class _MeterReadingSheetState extends State<MeterReadingSheet> {
       !_saving;
 
   /// Why the entry cannot be sent yet, in the words of the catalogue: an
-  /// empty value or a note the server would refuse. A correction without a
-  /// note has its own line, under the flag.
+  /// empty value. A note that is too long is said by the note field, and a
+  /// correction without a note has its own line, under the flag.
   String? get _blockedReason {
     if (_saving) return null;
     if (_value.text.trim().isEmpty) {
       return tr('maintenance.meters.valueRequired');
     }
-    if (_noteTooLong) return _noteTooLongText();
     return null;
   }
-
-  /// The counter of the note: the bytes it takes of the cap the server
-  /// sets, so the technician sees the measure the server uses.
-  String _noteCounterText() => tr('maintenance.meters.noteCounter')
-      .replaceAll('{used}', '$_noteBytes')
-      .replaceAll('{max}', '$kMeterNoteMaxBytes');
-
-  /// Why the note is refused: it is longer than the server accepts.
-  String _noteTooLongText() => tr(
-    'maintenance.meters.noteTooLong',
-  ).replaceAll('{max}', '$kMeterNoteMaxBytes');
 
   /// The unit and the last value of the meter, as the hint of the field.
   String get _hint {
@@ -279,18 +267,12 @@ class _MeterReadingSheetState extends State<MeterReadingSheet> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: tr('maintenance.meters.note'),
-              ),
-            ),
-            // The counter of the note: the bytes it takes of the cap the
-            // server sets (the server counts bytes, not characters).
-            Text(
-              key: const Key('maintenance-meter-note-counter'),
-              _noteCounterText(),
-              textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: _noteTooLong
-                    ? Theme.of(context).colorScheme.error
+                // No count is shown: a person cannot count bytes. The field
+                // says when the note is too long, and Save waits.
+                errorText: _noteTooLong
+                    ? tr('maintenance.meters.noteTooLong')
                     : null,
+                errorMaxLines: 3,
               ),
             ),
             CheckboxListTile(
