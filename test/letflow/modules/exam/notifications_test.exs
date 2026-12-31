@@ -556,7 +556,7 @@ defmodule Letflow.Modules.Exam.NotificationsTest do
       edge = assign_user!(fx, deadline: hours.(24))
       assert :ok = ExamNotifications.send_reminders(schema, now)
       assert_receive {:deliver_message, _}, 2000
-      assert [_, second] = Enum.sort_by(await_rows(schema, 2), & &1.inserted_at)
+      assert [_, second] = Enum.sort_by(await_rows(schema, 2), & &1.inserted_at, DateTime)
       assert second.trigger_ref in [edge.record_id, hit.record_id]
     end
 
