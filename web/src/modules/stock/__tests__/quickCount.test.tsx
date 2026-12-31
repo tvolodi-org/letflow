@@ -61,6 +61,12 @@ const QC_MASTERS: typeof MASTERS = {
     rec('i1', { code: 'BLT-M8', name: 'Bolt M8', base_uom_id: 'm1', tracking_policy: 'none', barcode: '4600001' }),
     rec('i2', { code: 'NUT-M8', name: 'Nut M8', base_uom_id: 'm1', tracking_policy: 'lot' }),
   ],
+  location_node: [
+    rec('l1', { code: 'WH-A', name: 'Main warehouse' }),
+    rec('l2', { code: 'SH-1', name: 'Стеллаж ёлка', parent_id: 'l1' }),
+  ],
+  org_unit: [rec('u1', { code: 'OU-1', name: 'Main store' }), rec('u2', { code: 'OU-2', name: 'Workshop' })],
+  org_employee: [rec('e1', { code: 'EMP-7', full_name: 'Aigul B.' })],
 }
 
 function refusal(status: number, reason?: string, extra: Record<string, unknown> = {}) {
@@ -145,17 +151,31 @@ async function pickItem(text = 'BLT-M8', title = 'Bolt M8') {
   fireEvent.keyDown(itemInput(), { key: 'Enter' })
 }
 
-async function pickSelect(name: string, value: string) {
-  await waitFor(() => expect(sel(name).querySelectorAll('option').length).toBeGreaterThan(1))
-  fireEvent.change(sel(name), { target: { value } })
+// REQ-968: the place, the department and the responsible are the shared search-and-choose picker.
+type PickerName = 'location' | 'org-unit' | 'responsible'
+const pickerInput = (name: PickerName) => screen.getByTestId(`qc-field-${name}-input`) as HTMLInputElement
+const pickerRows = (name: PickerName) => Array.from(document.querySelectorAll(`[data-testid^="qc-field-${name}-option-"]`))
+const rowTexts = (name: PickerName) => pickerRows(name).map((r) => r.querySelector('.lf-ref')?.textContent ?? '')
+
+/** Opens the list of a picker once its options have arrived. */
+async function openPicker(name: PickerName): Promise<HTMLInputElement> {
+  const input = await screen.findByTestId<HTMLInputElement>(`qc-field-${name}-input`)
+  fireEvent.focus(input)
+  await waitFor(() => expect(pickerRows(name).filter((r) => !r.getAttribute('data-testid')!.endsWith('-option-')).length).toBeGreaterThan(0))
+  return input
+}
+
+async function pick(name: PickerName, value: string) {
+  await openPicker(name)
+  fireEvent.click(screen.getByTestId(`qc-field-${name}-option-${value}`))
 }
 
 /** Select all three required fields: the item by its code, place and department from their lists. */
 async function selectFields() {
   await pickItem()
   await waitFor(() => expect(itemInput()).toHaveValue('BLT-M8 – Bolt M8'))
-  await pickSelect('location_id', 'l1')
-  await pickSelect('org_unit_id', 'u1')
+  await pick('location', 'l1')
+  await pick('org-unit', 'u1')
 }
 
 beforeEach(() => {
@@ -178,7 +198,7 @@ it('counts the selected responsible employee exact key', async () => {
   setupCombinedPostMock()
   renderQC()
   await selectFields()
-  await pickSelect('responsible_id', 'e1')
+  await pick('responsible', 'e1')
   expect(await screen.findByTestId('book-quantity')).toHaveTextContent('96.5')
   fireEvent.change(screen.getByTestId('counted-quantity-input'), { target: { value: '97.5' } })
   expect(screen.getByTestId('difference-display').textContent).toBe('1')
@@ -302,8 +322,8 @@ describe('C2b item search and scanner', () => {
     renderQC()
     await pickItem('BLT-M8')
     expect(itemInput()).toHaveValue('BLT-M8 – Bolt M8')
-    await pickSelect('location_id', 'l1')
-    await pickSelect('org_unit_id', 'u1')
+    await pick('location', 'l1')
+    await pick('org-unit', 'u1')
     await waitFor(() => expect(screen.getByTestId('book-quantity')).toHaveTextContent('10'))
     const balanceCall = clientMock.get.mock.calls.find(([p]: string[]) => p === '/api/v1/modules/stock/balances')
     expect(balanceCall![1]).toEqual({ sku: 'i1', location: 'l1', org_unit: 'u1' })
@@ -611,9 +631,9 @@ describe('C5 four eyes', () => {
     // Form is shown again
     await waitFor(() => expect(screen.getByTestId('quick-count-form')).toBeInTheDocument())
 
-    // Location and department selects still have values
-    expect(sel('location_id')).toHaveValue('l1')
-    expect(sel('org_unit_id')).toHaveValue('u1')
+    // The place and the department keep their values
+    expect(pickerInput('location')).toHaveValue('Main warehouse – WH-A')
+    expect(pickerInput('org-unit')).toHaveValue('OU-1 – Main store')
     // Item is reset
     expect(itemInput()).toHaveValue('')
   })
@@ -710,6 +730,95 @@ describe('C5b no approve task', () => {
   })
 })
 
+// --- REQ-968 slice 3: the shared picker of the place, the department and the responsible ---
+describe('REQ-968 pickers of the quick count', () => {
+  it('are comboboxes with the search in the field; the fixed words and the lot keep the native list', async () => {
+    renderQC()
+    await pickItem('nut', 'Nut M8')
+    for (const name of ['location', 'org-unit', 'responsible'] as const) {
+      expect(pickerInput(name)).toHaveAttribute('role', 'combobox')
+    }
+    for (const name of ['location_id', 'org_unit_id', 'responsible_id']) expect(sel(name)).toBeNull()
+    await waitFor(() => expect(sel('catalog_lot_id')).not.toBeNull())
+    expect(sel('reason_code')).not.toBeNull()
+  })
+
+  it('shows the place and the responsible name first and the department code first, with the parents of a place', async () => {
+    renderQC()
+    let input = await openPicker('location')
+    expect(rowTexts('location')).toEqual(['Main warehouse–WH-A', 'Стеллаж ёлка–SH-1'])
+    expect(screen.getByTestId('qc-field-location-option-l2').querySelector('.lf-refpicker__parents')?.textContent).toBe('Main warehouse')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    input = await openPicker('org-unit')
+    expect(rowTexts('org-unit')).toEqual(['OU-1–Main store', 'OU-2–Workshop'])
+    fireEvent.keyDown(input, { key: 'Escape' })
+    await openPicker('responsible')
+    expect(rowTexts('responsible')).toEqual(['Unassigned stock', 'Aigul B.–EMP-7'])
+  })
+
+  it('narrows the list by the code and by the name, the case, the spaces and ё ignored, without asking the server', async () => {
+    renderQC()
+    const input = await openPicker('location')
+    const asked = clientMock.post.mock.calls.length
+    fireEvent.change(input, { target: { value: ' sh-1 ' } })
+    expect(rowTexts('location')).toEqual(['Стеллаж ёлка–SH-1'])
+    fireEvent.change(input, { target: { value: 'ЕЛКА' } })
+    expect(rowTexts('location')).toEqual(['Стеллаж ёлка–SH-1'])
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(input).toHaveValue('Стеллаж ёлка – SH-1')
+    expect(clientMock.post.mock.calls.length).toBe(asked)
+    const unit = await openPicker('org-unit')
+    fireEvent.change(unit, { target: { value: 'works' } })
+    expect(rowTexts('org-unit')).toEqual(['OU-2–Workshop'])
+    const person = await openPicker('responsible')
+    fireEvent.change(person, { target: { value: 'emp-7' } })
+    expect(rowTexts('responsible')).toContain('Aigul B.–EMP-7')
+  })
+
+  it('offers the empty choice on the responsible only; choosing it leaves the count unassigned', async () => {
+    setupCombinedPostMock()
+    renderQC()
+    await selectFields()
+    for (const name of ['location', 'org-unit'] as const) {
+      const input = await openPicker(name)
+      expect(screen.queryByTestId(`qc-field-${name}-option-`)).toBeNull()
+      fireEvent.keyDown(input, { key: 'Escape' })
+      // A required field has no clear cross: another value replaces the old one.
+      expect(screen.queryByTestId(`qc-field-${name}-clear`)).toBeNull()
+      expect(input).toHaveAttribute('aria-required', 'true')
+    }
+    expect(pickerInput('responsible')).toHaveValue('Unassigned stock')
+    await pick('responsible', 'e1')
+    expect(pickerInput('responsible')).toHaveValue('Aigul B. – EMP-7')
+    fireEvent.click(screen.getByTestId('qc-field-responsible-clear'))
+    expect(pickerInput('responsible')).toHaveValue('Unassigned stock')
+    fireEvent.change(screen.getByTestId('counted-quantity-input'), { target: { value: '5' } })
+    fireEvent.click(screen.getByTestId('submit-quick-count'))
+    await waitFor(() => expect(screen.getByTestId('quick-count-result')).toBeInTheDocument())
+    const body = clientMock.post.mock.calls.find(([p]: string[]) => p === '/api/v1/modules/stock/quick-counts')![1]
+    expect(body).not.toHaveProperty('responsible_id')
+  })
+
+  it('marks an empty place and department after a submit, each on its own field', async () => {
+    renderQC()
+    await screen.findByTestId('quick-count-form')
+    fireEvent.click(screen.getByTestId('submit-quick-count'))
+    for (const name of ['location', 'org-unit'] as const) {
+      expect(pickerInput(name)).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByTestId(`qc-field-${name}`).textContent).toContain(qcEn['stock.qc.error.field_required'])
+    }
+  })
+
+  it('says that a list of places holds nothing to choose', async () => {
+    const mocked = clientMock.post.getMockImplementation()!
+    clientMock.post.mockImplementation(async (path: string, body?: Record<string, unknown>) =>
+      body?.['entity_type'] === 'location_node' ? { items: [], next_cursor: null } : mocked(path, body))
+    renderQC()
+    fireEvent.focus(await screen.findByTestId('qc-field-location-input'))
+    expect(await screen.findByTestId('qc-field-location-empty')).toBeInTheDocument()
+  })
+})
+
 // --- C7: Field widths (design system README, Forms: size fields by content, never stretch) ---
 describe('C7 field widths', () => {
   const box = (el: Element | null) => el?.closest('.lf-field') as HTMLElement
@@ -718,8 +827,11 @@ describe('C7 field widths', () => {
     await pickItem('nut', 'Nut M8')
     await waitFor(() => expect(sel('catalog_lot_id')).not.toBeNull())
     expect(screen.getByTestId('item-field')).toHaveClass('lf-field--l')
-    for (const name of ['location_id', 'org_unit_id', 'catalog_lot_id', 'reason_code']) {
+    for (const name of ['catalog_lot_id', 'reason_code']) {
       expect(box(sel(name))).toHaveClass('lf-field--m')
+    }
+    for (const name of ['location', 'org-unit', 'responsible'] as const) {
+      expect(box(pickerInput(name))).toHaveClass('lf-field--m')
     }
     const counted = screen.getByTestId('counted-quantity-input')
     expect(box(counted)).toHaveClass('lf-field--s')

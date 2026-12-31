@@ -1,4 +1,5 @@
 /** REQ-855 harness screens: quick count screen states for screenshots. */
+import { useEffect } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { QuickCountPageHarness } from '@/modules/stock/quickCount/QuickCountPage'
@@ -20,8 +21,11 @@ const MASTERS: Record<string, EntityRecord[]> = {
     rec('i1', 'catalog_item', { code: 'GLV-L', name: 'Safety gloves (L)', base_uom_id: 'm1', tracking_policy: 'none' }),
     rec('i2', 'catalog_item', { code: 'BOX-A4', name: 'Cardboard box A4', base_uom_id: 'm1', tracking_policy: 'lot' }),
   ],
-  location_node: [rec('l1', 'location_node', { name: 'Warehouse A' })],
-  org_unit: [rec('u1', 'org_unit', { name: 'Procurement' })],
+  location_node: [
+    rec('l1', 'location_node', { code: 'WH-A', name: 'Warehouse A' }),
+    rec('l2', 'location_node', { code: 'DOCK-1', name: 'Receiving dock', parent_id: 'l1' }),
+  ],
+  org_unit: [rec('u1', 'org_unit', { code: 'PRC', name: 'Procurement' })],
   catalog_lot: [
     rec('lot1', 'catalog_lot', { code: 'LOT-2026-001', item_id: 'i2' }),
     rec('lot2', 'catalog_lot', { code: 'LOT-2026-002', item_id: 'i2' }),
@@ -172,7 +176,47 @@ function tasksListErrorRoute(): FixtureRoute {
   }
 }
 
+/** REQ-968: opens the list of a picker the way a person does, by its focus (the screenshot tool cannot click). */
+function OpenPicker({ name }: { name: string }) {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    const tick = () => {
+      const input = document.querySelector<HTMLInputElement>(`[data-testid="qc-field-${name}-input"]`)
+      // The options of the picker have arrived when the chosen name stands in the field.
+      if (input && input.value !== '') {
+        input.focus()
+        input.click()
+        return
+      }
+      if (tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [name])
+  return null
+}
+
 export const quickCountScreens: HarnessScreen[] = [
+  // REQ-968: the list of the place picker open (the parents of a place stand on a second line).
+  {
+    name: 'stock-quick-count-picker-place',
+    routes: [entitiesRoute(), balanceRoute('10')],
+    initialPath: '/admin/stock/quick-count',
+    routePattern: '/admin/stock/quick-count',
+    render: () => withQCAuth(<><QuickCountPageHarness initialForm={FILLED_FORM} /><OpenPicker name="location" /></>),
+  },
+  // REQ-968: the required place and department are empty after a submit.
+  {
+    name: 'stock-quick-count-picker-required',
+    routes: [entitiesRoute()],
+    initialPath: '/admin/stock/quick-count',
+    routePattern: '/admin/stock/quick-count',
+    render: () => withQCAuth(<QuickCountPageHarness
+      initialForm={{ ...FILLED_FORM, locationId: '', orgUnitId: '' }}
+      initialFieldErrors={{ locationId: 'stock.qc.error.field_required', orgUnitId: 'stock.qc.error.field_required' }}
+    />),
+  },
   {
     name: 'stock-quick-count-responsible',
     routes: [entitiesRoute(), balanceRoute('96.500000000', 'i1', null, 'e1')],

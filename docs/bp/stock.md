@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 60 process(es): 56 implemented, 3 partial, 1 planned. Executed by: 60 direct, 0 definition.
+The area `stock` has 60 process(es): 57 implemented, 2 partial, 1 planned. Executed by: 60 direct, 0 definition.
 
 ## The processes of the area
 
@@ -58,7 +58,7 @@ The area `stock` has 60 process(es): 56 implemented, 3 partial, 1 planned. Execu
 | BP-STOCK-45 | The generic record routes refuse a stock-owned type (security) | On a company with the stock module installed, a write of a stock-owned record type (stock_receipt, stock_issue) through the generic recor... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-47 | Voice fill of a stock document form (mobile voice panel) | Built (merged): in the open new-document form of kind receipt, issue or transfer the storekeeper says one phrase; the panel shows 'I hear... | STOREKEEPER | implemented | direct | no | no | see report |
-| BP-STOCK-48 | Add a line by voice ('добавь позицию ...') | Partial: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part); what is missing is a runner scenario, not the code. | STOREKEEPER | partial | direct | no | no | see report |
+| BP-STOCK-48 | Add a line by voice ('добавь позицию ...') | Built: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part), the runner scenario of the row walks it (test/uat/proc... | STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-STOCK-49 | Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice | Partly built, the rest is queued: the registry of implemented commands holds 'fill', 'line', 'save' and 'post' (apps/mobile/lib/features/... | STOREKEEPER | planned | direct | no | no | see report |
 | BP-STOCK-50 | Voice help page and training mode | Built (#5333): a help button on the stock home screen opens a sheet with the steps, the registered commands and per-kind example phrases... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-51 | Voice pause setting and input mode | Built (#5316, #5322, #5334): the phrase ends after a pause of 0.5 to 4 s in 0.5 s steps, default 1.5 s, remembered; a value off the grid... | STOREKEEPER | implemented | direct | no | no | see report |
@@ -332,7 +332,7 @@ Initial stock enters the ledger with an opening document (positive lines, or all
 
 ## BP-STOCK-08 -- Quick count of one item at one place
 
-The counter types the counted quantity (zero allowed) of one item at one place; the system stores book quantity and difference, issues the document and starts the quick-count process: submit by the counter, approve by another person (four-eyes ON) or by the system itself when the tenant's count rule is OFF. The balance becomes the counted quantity; a count equal to the book posts nothing and reads confirmed.
+The counter types the counted quantity (zero allowed) of one item at one place; the system stores book quantity and difference, issues the document and starts the quick-count process: submit by the counter, approve by another person (four-eyes ON) or by the system itself when the tenant's count rule is OFF. The balance becomes the counted quantity; a count equal to the book posts nothing and reads confirmed. The place, the department and the responsible of the screen are one search-and-choose field each: they show the name and the code of the record and never its id, the search of the picker is in the field itself, the responsible may be left unassigned, and the lot and the reason keep the plain list.
 
 **Actors and their permissions.**
 
@@ -1775,7 +1775,7 @@ Built (merged): in the open new-document form of kind receipt, issue or transfer
 
 ## BP-STOCK-48 -- Add a line by voice ('добавь позицию ...')
 
-Partial: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part); what is missing is a runner scenario, not the code. `Letflow.Modules.Stock.VoiceLines` (lib/letflow/modules/stock/voice_lines.ex) reads the lead-in of the phrase, finds the item by `VoiceMatch` (the code with dashes and digits first, then the name) and the quantity by `VoiceMatch.number/1`; `Letflow.Modules.Stock.VoiceService` (lib/letflow/modules/stock/voice_service.ex) routes the phrase to it BEFORE the model, so the answer costs no model call. The lead-in is a closed list in three languages: Russian (добавь(те) / добавить [еще] позицию; еще позицию; следующая позицию), Kazakh (machine draft, unchecked by a speaker, D-234: жол қос; жолды қос; тағы бір жол) and English (add line; add a line; add item; next line). The unit word may be said in the same language: дана and piece/pieces/pcs mean шт, kilogram/kilograms/kg mean кг, liter/litre/liters mean л, meter/meters mean м; a quantity in a Kazakh or an English phrase is digits only (`VoiceMatch.number/1` reads digits and the Russian number words). The answer carries `lines_version: 1` and ONE `lines` entry (status ok, choose, no_quantity or not_found); the client appends the line (apps/mobile/lib/features/stock/voice/voice_controller.dart, apps/mobile/lib/features/stock/documents/document_form_controller.dart, web/src/modules/stock/voice/applyVoiceDraft.ts; the cap of 10 lines). The registry of implemented commands lists it, so the help sheet names it (apps/mobile/lib/features/stock/voice/voice_commands.dart, apps/mobile/lib/features/stock/voice/voice_help.dart).
+Built: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part), the runner scenario of the row walks it (test/uat/processes/BP-STOCK-48-add-line-by-voice.json) and the register entry is REQ-952. `Letflow.Modules.Stock.VoiceLines` (lib/letflow/modules/stock/voice_lines.ex) reads the lead-in of the phrase, finds the item by `VoiceMatch` (the code with dashes and digits first, then the name) and the quantity by `VoiceMatch.number/1`; `Letflow.Modules.Stock.VoiceService` (lib/letflow/modules/stock/voice_service.ex) routes the phrase to it BEFORE the model, so the answer costs no model call. The lead-in is a closed list in three languages: Russian (добавь(те) / добавить [еще] позицию; еще позицию; следующая позицию), Kazakh (machine draft, unchecked by a speaker, D-234: жол қос; жолды қос; тағы бір жол) and English (add line; add a line; add item; next line). The unit word may be said in the language of the phrase: Russian -- штук, штуки, штука, шт mean шт, килограмм, килограмма, килограммов, кг mean кг, литр, литра, литров, л mean л, метр, метра, метров, м mean м; Kazakh (machine draft, D-234) -- дана means шт; English -- piece, pieces, pcs mean шт, kilogram, kilograms, kg mean кг, liter, litre, liters mean л, meter, meters mean м. The quantity is read from the number words of the matcher (`VoiceMatch.number/1`): the Russian words (ноль and нуль, один and одна, два and две, три, четыре, пять, шесть, семь, восемь, девять, десять ... девяносто, сто ... девятьсот) and the TEN Kazakh words from zero to nine (нөл, бір, екі, үш, төрт, бес, алты, жеті, сегіз, тоғыз); there is NO English number word, so a quantity in an English phrase is digits only, and a quantity above nine in a Kazakh phrase is digits only as well. The answer carries `lines_version: 1` and ONE `lines` entry (status ok, choose, no_quantity or not_found); the client appends the line (apps/mobile/lib/features/stock/voice/voice_controller.dart, apps/mobile/lib/features/stock/documents/document_form_controller.dart, web/src/modules/stock/voice/applyVoiceDraft.ts; the cap of 10 lines). The registry of implemented commands lists it, so the help sheet names it (apps/mobile/lib/features/stock/voice/voice_commands.dart, apps/mobile/lib/features/stock/voice/voice_help.dart).
 
 **Actors and their permissions.**
 
@@ -1794,12 +1794,12 @@ Partial: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web pa
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-STOCK-48-add-line-by-voice.json` (runner id `BP-STOCK-48`)
 
 **Status.**
 
-- implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- implementation: `implemented` (requirement: REQ-952 (the register entry of this row: the closed list of the spoken words, the answer of the route and the cap of ten lines); built: T-3629 the phone, T-3630 the web, the commit 18750bf66 (the Kazakh and the English lead-ins))
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-49 -- Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice
@@ -2179,5 +2179,5 @@ This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
 
 ## Gaps of the area
 
-- 11 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
-- 4 process(es) are not implemented: BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-60
+- 10 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
+- 3 process(es) are not implemented: BP-STOCK-49, BP-STOCK-54, BP-STOCK-60
