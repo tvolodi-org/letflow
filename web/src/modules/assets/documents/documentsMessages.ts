@@ -540,7 +540,7 @@ export const documentsKk: Record<string, string> = {
   'assets.doc.error.document_reversed': 'Құжат бұрын сторнеленген.',
   'assets.doc.error.reversal_pending': 'Бұл құжаттың сторносы өткізуді күтіп тұр.',
   'assets.doc.error.posting_inconsistent': 'Құжат пен есеп сәйкес келмейді. Әкімшіге хабарлаңыз.',
-  'assets.doc.error.definition_not_active': 'Құжат түрі бұл тенант үшін белсенді емес.',
+  'assets.doc.error.definition_not_active': 'Құжат түрі осы компания үшін белсенді емес.',
   'assets.doc.error.busy': 'Жүйе бос емес. Біраздан кейін қайталаңыз.',
   'assets.doc.error.reason_invalid': 'Себеп жарамсыз.',
   'assets.doc.error.invalid_filter': 'Сүзгі мәні жарамсыз.',

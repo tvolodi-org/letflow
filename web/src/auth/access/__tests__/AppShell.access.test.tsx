@@ -39,7 +39,7 @@ afterEach(cleanup)
 // T-4513: Promotion Reviews and DLQ are tools of the platform (owner, 12 Dec 2026), so they sit in the
 // Platform group and a company tenant does not see them.
 const PLATFORM_ENTRIES = ['Tenants', 'Register Tenant', 'Services', 'Health', 'Platform Migrations', 'Event Retention', 'Promotion Reviews', 'DLQ']
-const ADMIN_ENTRIES = ['Users', 'Groups', 'Tokens', 'Webhooks', 'Audit', 'Metrics', 'Business processes', 'Instances', 'My Tasks']
+const ADMIN_ENTRIES = ['Users', 'Groups', 'Tokens', 'Webhooks', 'Audit', 'Metrics', 'Business processes', 'Running processes', 'My Tasks']
 
 function renderShell(state: AccessState) {
   return render(
@@ -181,7 +181,7 @@ describe('AppShell nav groups from /me/access (GH 2238 slice 2b)', () => {
 
   it('platform-tenant platform admin: all three groups with their entries', () => {
     renderShell(accessState('platformAdmin'))
-    expect(linksIn(WORK)).toEqual(['Instances', 'My Tasks', 'Business processes', 'Reports'])
+    expect(linksIn(WORK)).toEqual(['Running processes', 'My Tasks', 'Business processes', 'Reports'])
     expect(linksIn(TENANT_ADMIN)).toEqual(expect.arrayContaining(['Users', 'Tokens', 'Audit']))
     // T-4513: Promotion Reviews and DLQ are in the Platform group for the platform operator.
     expect(linksIn(PLATFORM)).toEqual(expect.arrayContaining([...PLATFORM_ENTRIES, 'Promotion Reviews', 'DLQ']))
@@ -189,7 +189,7 @@ describe('AppShell nav groups from /me/access (GH 2238 slice 2b)', () => {
 
   it('auditor: read pages only (no write-surface entries, no Platform group)', () => {
     renderShell(accessState('auditor'))
-    expect(linksIn(WORK)).toEqual(['Instances', 'My Tasks', 'Business processes', 'Reports'])
+    expect(linksIn(WORK)).toEqual(['Running processes', 'My Tasks', 'Business processes', 'Reports'])
     expect(linksIn(TENANT_ADMIN)).toEqual(['Audit', 'Process metrics', 'Metrics'])
   })
 

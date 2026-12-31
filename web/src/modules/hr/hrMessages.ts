@@ -67,16 +67,16 @@ const en: Record<string, string> = {
   'hr.signers.retry': 'Try again',
   'hr.signers.refusal.overlap':
     'The periods of the main signer may not overlap. Choose a date after the period that is open.',
-  'hr.signers.refusal.company': 'That company is not a company of this tenant, or it is retired.',
+  'hr.signers.refusal.company': 'That company does not belong to your company, or it is retired.',
   'hr.signers.refusal.fields': 'One of the fields is not valid. Check the name, the title and the date.',
-  'hr.signers.refusal.forbidden': 'You may not keep the company signer of this tenant.',
+  'hr.signers.refusal.forbidden': 'You may not keep the company signer of this company.',
   'hr.signers.refusal.failed': 'The signer could not be saved. Nothing was changed.',
   'hr.signers.edit.title': 'Change signer',
   'hr.signers.edit.save': 'Save the change',
   'hr.signers.edit.cancel': 'Cancel',
   'hr.signers.refusal.in_use':
     'That period is used by an order of this company. Nothing was changed.',
-  'hr.signers.refusal.notfound': 'That period is not a period of this tenant.',
+  'hr.signers.refusal.notfound': 'That period is not a period of this company.',
 
   // -- the employee cards (build row W2, BP-HR-03) --
   'hr.employees.eyebrow': 'HR',
@@ -463,7 +463,7 @@ const en: Record<string, string> = {
   'hr.orders.series.k': 'К',
   'hr.orders.series.p': 'П',
   'hr.orders.state.draft': 'Draft',
-  'hr.orders.state.executed': 'Executed',
+  'hr.orders.state.executed': 'Awaiting approval',
   'hr.orders.state.approved': 'Approved',
   'hr.orders.state.printed': 'Printed',
   'hr.orders.state.closed': 'Closed',
@@ -994,16 +994,16 @@ const ru: Record<string, string> = {
   'hr.signers.retry': 'Повторить',
   'hr.signers.refusal.overlap':
     'Периоды основного подписанта не могут пересекаться. Выберите дату позже открытого периода.',
-  'hr.signers.refusal.company': 'Эта компания не является компанией этого тенанта или она закрыта.',
+  'hr.signers.refusal.company': 'Эта компания не входит в состав вашей компании или она закрыта.',
   'hr.signers.refusal.fields': 'Одно из полей заполнено неверно. Проверьте имя, должность и дату.',
-  'hr.signers.refusal.forbidden': 'Вы не можете вести подписанта компании в этом тенанте.',
+  'hr.signers.refusal.forbidden': 'Вы не можете вести подписанта компании в вашей компании.',
   'hr.signers.refusal.failed': 'Не удалось сохранить подписанта. Ничего не изменено.',
   'hr.signers.edit.title': 'Изменить подписанта',
   'hr.signers.edit.save': 'Сохранить изменение',
   'hr.signers.edit.cancel': 'Отмена',
   'hr.signers.refusal.in_use':
     'Этот период используется в приказе этой компании. Ничего не изменено.',
-  'hr.signers.refusal.notfound': 'Этот период не является периодом подписанта этого тенанта.',
+  'hr.signers.refusal.notfound': 'Этот период не является периодом подписанта вашей компании.',
 
   // -- карточки сотрудников (строка сборки W2, BP-HR-03) --
   'hr.employees.eyebrow': 'HR',
@@ -1910,16 +1910,16 @@ const kk: Record<string, string> = {
   'hr.signers.retry': 'Қайталау',
   'hr.signers.refusal.overlap':
     'Негізгі қол қоюшының кезеңдері қиылыспауы тиіс. Ашық кезеңнен кейінгі күнді таңдаңыз.',
-  'hr.signers.refusal.company': 'Бұл компания осы тенанттың компаниясы емес немесе ол жабылған.',
+  'hr.signers.refusal.company': 'Бұл компания сіздің компанияңызға тиесілі емес немесе ол жабылған.',
   'hr.signers.refusal.fields': 'Бір өріс дұрыс толтырылмаған. Атын, лауазымын және күнін тексеріңіз.',
-  'hr.signers.refusal.forbidden': 'Сіз осы тенантта компанияның қол қоюшысын жүргізе алмайсыз.',
+  'hr.signers.refusal.forbidden': 'Сіз осы компанияда компанияның қол қоюшысын жүргізе алмайсыз.',
   'hr.signers.refusal.failed': 'Қол қоюшыны сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
   'hr.signers.edit.title': 'Қол қоюшыны өзгерту',
   'hr.signers.edit.save': 'Өзгерісті сақтау',
   'hr.signers.edit.cancel': 'Бас тарту',
   'hr.signers.refusal.in_use':
     'Бұл кезең компанияның бұйрығында қолданылған. Ештеңе өзгерген жоқ.',
-  'hr.signers.refusal.notfound': 'Бұл кезең осы тенанттың қол қоюшы кезеңі емес.',
+  'hr.signers.refusal.notfound': 'Бұл кезең сіздің компанияңыздың қол қоюшы кезеңі емес.',
 
   // -- қызметкерлердің карточкалары (жинау жолы W2, BP-HR-03) --
   'hr.employees.eyebrow': 'HR',

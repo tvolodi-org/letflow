@@ -26,7 +26,6 @@ export interface TaskMessages {
   colStatus: string
   colIssuer: string
   colAssignee: string
-  colInstance: string
   /** SR-13 (T-4481): the status filter and its values. */
   statusFilter: string
   statusAll: string
@@ -129,7 +128,6 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     emptyText: 'Nothing is waiting for you in this view.', pickTask: 'Select a task to see its document.',
     colTask: 'Task', colDocument: 'Document', issuedBy: 'Issued by',
     colCreated: 'Created', colStatus: 'Status', colIssuer: 'Issuer', colAssignee: 'Assignee',
-    colInstance: 'Instance ID',
     statusFilter: 'Status', statusAll: 'All statuses', statusPending: 'Pending',
     statusCompleted: 'Completed', statusCancelled: 'Cancelled',
     sortAsc: 'ascending', sortDesc: 'descending',
@@ -207,7 +205,6 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     emptyText: 'В этом списке для вас ничего нет.', pickTask: 'Выберите задачу, чтобы увидеть документ.',
     colTask: 'Задача', colDocument: 'Документ', issuedBy: 'Оформил',
     colCreated: 'Создана', colStatus: 'Статус', colIssuer: 'Оформил', colAssignee: 'Исполнитель',
-    colInstance: 'ID экземпляра',
     statusFilter: 'Статус', statusAll: 'Все статусы', statusPending: 'В ожидании',
     statusCompleted: 'Выполнена', statusCancelled: 'Отменена',
     sortAsc: 'по возрастанию', sortDesc: 'по убыванию',
@@ -285,7 +282,6 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     emptyText: 'Бұл тізімде сізді ешнәрсе күтіп тұрған жоқ.', pickTask: 'Құжатты көру үшін тапсырманы таңдаңыз.',
     colTask: 'Тапсырма', colDocument: 'Құжат', issuedBy: 'Рәсімдеген',
     colCreated: 'Құрылған', colStatus: 'Күй', colIssuer: 'Рәсімдеген', colAssignee: 'Орындаушы',
-    colInstance: 'Дана ID',
     statusFilter: 'Күй', statusAll: 'Барлық күйлер', statusPending: 'Күтіп тұр',
     statusCompleted: 'Орындалды', statusCancelled: 'Бас тартылды',
     sortAsc: 'өсу бойынша', sortDesc: 'азаю бойынша',

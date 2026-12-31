@@ -12,8 +12,9 @@ export type FilterType = 'me' | 'group' | 'all'
 export type TaskClass = 'mine' | 'available' | 'other'
 export type ActionKind = 'post' | 'approve' | 'reverse' | 'other'
 
-/** The columns of the task list the tasks API can order by (T-4480). */
-export type SortKey = 'created_at' | 'status' | 'issuer' | 'assignee' | 'process_code' | 'instance_id'
+/** The columns of the task list the tasks API can order by (T-4480). The instance id is not one of them
+ *  any more: the list shows no id (T-5435), so there is no column to order by. */
+export type SortKey = 'created_at' | 'status' | 'issuer' | 'assignee' | 'process_code'
 export type SortDir = 'asc' | 'desc'
 
 export const SORT_KEYS: readonly SortKey[] = [
@@ -22,7 +23,6 @@ export const SORT_KEYS: readonly SortKey[] = [
   'issuer',
   'assignee',
   'process_code',
-  'instance_id',
 ]
 
 /** The task statuses the API accepts as a filter (T-4480). */

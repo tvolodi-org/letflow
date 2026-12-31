@@ -14,7 +14,7 @@ import type { REFERENCE_MESSAGES } from '@/lib/references/referenceMessages'
 import type { ReferenceType } from '@/lib/references/referenceLabel'
 import { formatDateInZone, formatDateTimeInZone, formatTimeInZone } from '@/i18n/format'
 import { TASKS_TIME_ZONE } from './taskTimeZone'
-import { actionKind, ageText, fill, shortInstanceId, type SortKey, type SortState } from './taskInboxModel'
+import { actionKind, ageText, fill, type SortKey, type SortState } from './taskInboxModel'
 import { fromSide, hasTwoSides, toSide } from './taskParties'
 import type { TaskContext } from './useTaskDocument'
 import type { TaskMessages } from './taskMessages'
@@ -155,7 +155,7 @@ export function TaskList(p: TaskListProps) {
         const issuer =
           task.issuer_name ||
           (ctx?.issuerId ? (ctx.issuerLabel ?? (ctx.issuerId === p.userId ? p.refMsg.you : p.refMsg.anotherUser)) : '')
-        return issuer !== '' ? <div className="lf-muted" data-testid="task-issuer">{m.issuedBy}: {issuer}</div> : null
+        return issuer !== '' ? <div className="lf-muted" data-testid="task-issuer">{issuer}</div> : null
       },
     },
     {
@@ -167,7 +167,7 @@ export function TaskList(p: TaskListProps) {
       render: (task) =>
         task.assignee_ref ? (
           <div className="lf-muted">
-            {p.refMsg.assignedTo}: <span data-testid="task-assignee">{p.assigneeText(task)}</span>
+            <span data-testid="task-assignee">{p.assigneeText(task)}</span>
           </div>
         ) : null,
     },
@@ -182,18 +182,6 @@ export function TaskList(p: TaskListProps) {
       render: (task) => (
         <div className="mono lf-tasklist__code" data-testid="task-process-code">
           {task.process_code ?? task.definition_name ?? ''}
-        </div>
-      ),
-    },
-    {
-      id: 'instance_id',
-      header: m.colInstance,
-      stackLabel: m.colInstance,
-      sortable: true,
-      sortAriaLabel: sortName(m.colInstance),
-      render: (task) => (
-        <div className="mono" data-testid="task-bp-instance" data-instance-id={task.instance_id}>
-          {shortInstanceId(task.instance_id)}
         </div>
       ),
     },

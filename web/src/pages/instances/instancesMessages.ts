@@ -1,6 +1,7 @@
 /** Empty-list texts of the Instances board, per UI language (T-1553). The kk texts are machine drafts
  *  until the owner's native check (docs/assets/i18n-gaps.md). */
 import type { UiLocale } from '@/i18n/uiLocaleStore'
+import { GLOSSARY } from '@/i18n/glossary'
 
 export interface InstancesMessages {
   empty: string
@@ -40,7 +41,7 @@ export const instancesMessages: Record<UiLocale, InstancesMessages> = {
   en: {
     empty: 'No process instances yet.',
     emptyHint: 'Start one from a process definition.',
-    title: 'Instances',
+    title: GLOSSARY['nav.runningProcesses'].en,
     startInstance: 'Start Instance',
     lastRefreshed: 'Last refreshed: {time}',
     notRefreshed: 'Not yet refreshed',
@@ -73,7 +74,7 @@ export const instancesMessages: Record<UiLocale, InstancesMessages> = {
   ru: {
     empty: 'Экземпляров процессов пока нет.',
     emptyHint: 'Запустите его из определения процесса.',
-    title: 'Экземпляры',
+    title: GLOSSARY['nav.runningProcesses'].ru,
     startInstance: 'Запустить экземпляр',
     lastRefreshed: 'Обновлено: {time}',
     notRefreshed: 'Ещё не обновлялось',
@@ -106,7 +107,7 @@ export const instancesMessages: Record<UiLocale, InstancesMessages> = {
   kk: {
     empty: 'Процесс даналары әзірге жоқ.',
     emptyHint: 'Оны процесс анықтамасынан іске қосыңыз.',
-    title: 'Даналар',
+    title: GLOSSARY['nav.runningProcesses'].kk,
     startInstance: 'Данасын іске қосу',
     lastRefreshed: 'Соңғы жаңарту: {time}',
     notRefreshed: 'Әлі жаңартылған жоқ',
