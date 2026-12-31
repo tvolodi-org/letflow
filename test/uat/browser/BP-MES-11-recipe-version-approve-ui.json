@@ -1,0 +1,846 @@
+{
+  "id": "BP-MES-11-recipe-version-approve-ui",
+  "bp_entry": "BP-MES-11",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "The WALK of the row BP-MES-11 (docs/bp/mes.json): the administrator makes a recipe of a product, makes a version of it, adds the ingredient lines, approves the version (the approval freezes it) and changes the recipe by a new version. The run registers its own throw-away TEST-type company through the platform's own form, signs its first administrator in through the identity provider (the invitation mail of the QA Mailpit carries the one-time password) and purges the company at the end. All names are invented and carry the id of the run. LIMIT (named): the MES module has NO SCREEN of its own (web/src/modules/mes_core/index.ts declares routeObjects: []; the screens of the MES plan are separate tasks), so the recipe steps of the row are played as API calls with the session of the administrator, against the routes of lib/letflow/modules/mes_core/router.ex. Every recipe write carries its Idempotency-Key header (the field idempotency_key of a do step): the recipe routes read the key from the HEADER and refuse the write with 400 idempotency_key_required without it (a body that carries the key beside the fields is refused with 422 field_not_allowed, because the allow-list of the route names only its own fields). The MES module is installed through the install route of the product, because the Module lifecycle screen offers no row for it (web/src/pages/admin/moduleLifecycle/moduleInstallInfo.ts::INSTALLABLE_MODULES holds the base modules and the other product modules, but no mes_core). NOT COVERED: the refusal of a role without MesRecipeRead or MesRecipeManage (it needs a second person of the company), the approver and the time of the version (values of the run), and the audit entries (no step reads them).",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "new_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        {
+          "open": "menu:Register tenant"
+        },
+        {
+          "expect_visible": "Slug"
+        },
+        {
+          "expect_visible": "Administrator e-mail"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type company that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox. Tenant type and Invitation language are plain text boxes today, so they are typed (the format page, section 2).",
+      "ui": [
+        {
+          "fill": {
+            "Slug": "${slug}"
+          }
+        },
+        {
+          "fill": {
+            "Name": "UAT recipes ${slug}"
+          }
+        },
+        {
+          "fill": {
+            "Hostname": "${slug}.${hostname_suffix}"
+          }
+        },
+        {
+          "fill": {
+            "Administrator e-mail": "${slug}@gmail.com"
+          }
+        },
+        {
+          "fill": {
+            "Tenant type": "test"
+          }
+        },
+        {
+          "fill": {
+            "Invitation language": "en"
+          }
+        },
+        {
+          "screenshot": "form-filled"
+        }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        {
+          "click": "Complete"
+        },
+        {
+          "expect_text": "Task completed"
+        },
+        {
+          "expect_not_text": "The action failed"
+        }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the company record carries the realm the process made (its last provisioning step binds it).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "realm": "$.idp_realm_id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the company's first administrator arrives in the QA Mailpit; the one-time password is read from its body.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": {
+          "first_password": "^Temporary password: (.+)$"
+        }
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the company's own address and signs in at the identity provider with the one-time password.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "fill": {
+            "Username or email": "${slug}@gmail.com"
+          }
+        },
+        {
+          "fill": {
+            "Password": "${first_password}"
+          }
+        },
+        {
+          "record_text": "the sign-in page of the identity provider"
+        },
+        {
+          "click": "Sign In"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password and submits it.",
+      "ui": [
+        {
+          "expect_visible": "Update password"
+        },
+        {
+          "fill": {
+            "New Password": "${new_password}"
+          }
+        },
+        {
+          "fill": {
+            "Confirm password": "${new_password}"
+          }
+        },
+        {
+          "record_text": "the password-change page of the identity provider"
+        },
+        {
+          "click": "Submit"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The home screen of the new company: the first-login hint tells the administrator that the menu is almost empty and how the modules come into it. The MES module is not one of the FOUR default modules of a new company (organisation, locations, catalogue items, stock), so the walk installs it.",
+      "ui": [
+        {
+          "expect_visible": "Your menu is almost empty. Three steps to see your modules:"
+        },
+        {
+          "click": "System"
+        },
+        {
+          "expect_visible": "Module lifecycle"
+        },
+        {
+          "record_text": "the home screen of the new company with the first-login hint"
+        }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The administrator installs the MES module through the install route of the product. The Module lifecycle screen offers NO row for it: the install list of the screen (web/src/pages/admin/moduleLifecycle/moduleInstallInfo.ts::INSTALLABLE_MODULES) holds the base modules and the other product modules, but no mes_core, so there is no button of the screen to press. Every module the MES module needs (organisation, locations, catalogue items, stock) is a default module of a new company, so the install succeeds.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "mes_core",
+          "rationale": "UAT ${run_id}: the walk of the row BP-MES-11 (recipe, version, lines, approve)"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.module_id": "mes_core"
+        }
+      },
+      "wait_s": 60
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "The routes of the MES module answer for the company now: the module is installed for it, so the dispatcher lets the call through (before the install the same path answers the uniform 404 of a module the company has not installed). The list is empty, the run has no recipe yet.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/mes_core/recipes"
+      },
+      "expect": {
+        "status": 200
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 120
+      }
+    },
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the unit of measure of the run through the import of the core: the unit of measure and the item are types the catalog_items module owns, and a module-managed type is refused by the generic route (403 entity_type_managed), so the admin way to write them is the import route with upsert_by external_ref. The row carries the external reference pair (the system and the id of the row), and the answer names the record the row wrote.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_uom/import",
+        "body": {
+          "record_export_schema_version": "entities/record-export/v1",
+          "entity_type": "catalog_uom",
+          "upsert_by": "external_ref",
+          "records": [
+            {
+              "external_ref": {
+                "system": "uat-mes11",
+                "id": "uom-${run_id}"
+              },
+              "field_values": {
+                "code": "UAT-M11-KG-${run_id}",
+                "name": "UAT kilo ${run_id}",
+                "active": true
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?status=ok].outcome": "created"
+        }
+      },
+      "save": {
+        "uom_id": "$.results[?status=ok].record_id"
+      }
+    },
+    {
+      "id": "S2",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the product of the recipe: an active item of the catalogue with the unit of the run as its base unit. The base_uom_id of the row is the EXTERNAL id of the unit (uom-<run id>) under the same system, not the record id of the unit: the import of the module resolves that cell to the record id of the unit it names.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item/import",
+        "body": {
+          "record_export_schema_version": "entities/record-export/v1",
+          "entity_type": "catalog_item",
+          "upsert_by": "external_ref",
+          "records": [
+            {
+              "external_ref": {
+                "system": "uat-mes11",
+                "id": "fg-${run_id}"
+              },
+              "field_values": {
+                "code": "UAT-M11-BREAD-${run_id}",
+                "name": "UAT rye loaf ${run_id}",
+                "base_uom_id": "uom-${run_id}",
+                "kind": "material",
+                "tracking_policy": "none",
+                "active": true
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?status=ok].outcome": "created"
+        }
+      },
+      "save": {
+        "product_id": "$.results[?status=ok].record_id"
+      }
+    },
+    {
+      "id": "S3",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the first ingredient of the recipe: an active item of the catalogue with the unit of the run as its base unit.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item/import",
+        "body": {
+          "record_export_schema_version": "entities/record-export/v1",
+          "entity_type": "catalog_item",
+          "upsert_by": "external_ref",
+          "records": [
+            {
+              "external_ref": {
+                "system": "uat-mes11",
+                "id": "flour-${run_id}"
+              },
+              "field_values": {
+                "code": "UAT-M11-FLOUR-${run_id}",
+                "name": "UAT rye flour ${run_id}",
+                "base_uom_id": "uom-${run_id}",
+                "kind": "material",
+                "tracking_policy": "none",
+                "active": true
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?status=ok].outcome": "created"
+        }
+      },
+      "save": {
+        "flour_id": "$.results[?status=ok].record_id"
+      }
+    },
+    {
+      "id": "S4",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the second ingredient of the recipe.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item/import",
+        "body": {
+          "record_export_schema_version": "entities/record-export/v1",
+          "entity_type": "catalog_item",
+          "upsert_by": "external_ref",
+          "records": [
+            {
+              "external_ref": {
+                "system": "uat-mes11",
+                "id": "salt-${run_id}"
+              },
+              "field_values": {
+                "code": "UAT-M11-SALT-${run_id}",
+                "name": "UAT table salt ${run_id}",
+                "base_uom_id": "uom-${run_id}",
+                "kind": "material",
+                "tracking_policy": "none",
+                "active": true
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?status=ok].outcome": "created"
+        }
+      },
+      "save": {
+        "salt_id": "$.results[?status=ok].record_id"
+      }
+    },
+    {
+      "id": "R1",
+      "actor": "tenant_admin",
+      "says": "A recipe write without the Idempotency-Key header is refused and writes nothing: the recipe routes read the key from the header.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes",
+        "body": {
+          "product_item_id": "${product_id}",
+          "code": "UAT-M11-R-${run_id}",
+          "name": "UAT rye loaf recipe ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "json": {
+          "$.reason": "idempotency_key_required"
+        }
+      }
+    },
+    {
+      "id": "R2",
+      "actor": "tenant_admin",
+      "says": "A body key outside the route's list (a status) is refused: the status of a version changes through the approve route only.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes",
+        "body": {
+          "product_item_id": "${product_id}",
+          "code": "UAT-M11-R-${run_id}",
+          "name": "UAT rye loaf recipe ${run_id}",
+          "status": "approved"
+        },
+        "idempotency_key": "uat-mes11-${run_id}-recipe-extra"
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.reason": "field_not_allowed",
+          "$.field": "status"
+        }
+      }
+    },
+    {
+      "id": "R3",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the recipe of the product: the recipe is active and carries the code of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes",
+        "body": {
+          "product_item_id": "${product_id}",
+          "code": "UAT-M11-R-${run_id}",
+          "name": "UAT rye loaf recipe ${run_id}"
+        },
+        "idempotency_key": "uat-mes11-${run_id}-recipe"
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.entity_type": "mes_recipe",
+          "$.active": true
+        }
+      },
+      "save": {
+        "recipe_id": "$.record_id"
+      }
+    },
+    {
+      "id": "R4",
+      "actor": "tenant_admin",
+      "says": "The same request under the same key answers the stored recipe of the first call: the retry writes no second row and no second audit entry.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes",
+        "body": {
+          "product_item_id": "${product_id}",
+          "code": "UAT-M11-R-${run_id}",
+          "name": "UAT rye loaf recipe ${run_id}"
+        },
+        "idempotency_key": "uat-mes11-${run_id}-recipe"
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.entity_type": "mes_recipe"
+        }
+      },
+      "save": {
+        "replayed_recipe_id": "$.record_id"
+      }
+    },
+    {
+      "id": "R5",
+      "actor": "tenant_admin",
+      "says": "A different request under the claimed key is refused and writes nothing.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes",
+        "body": {
+          "product_item_id": "${product_id}",
+          "code": "UAT-M11-R-${run_id}",
+          "name": "UAT another name ${run_id}"
+        },
+        "idempotency_key": "uat-mes11-${run_id}-recipe"
+      },
+      "expect": {
+        "status": 409,
+        "json": {
+          "$.reason": "idempotency_key_reuse"
+        }
+      }
+    },
+    {
+      "id": "R6",
+      "actor": "tenant_admin",
+      "says": "One product has one recipe: a second recipe of the same product is refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes",
+        "body": {
+          "product_item_id": "${product_id}",
+          "code": "UAT-M11-R2-${run_id}",
+          "name": "UAT second loaf recipe ${run_id}"
+        },
+        "idempotency_key": "uat-mes11-${run_id}-recipe-second"
+      },
+      "expect": {
+        "status": 409,
+        "json": {
+          "$.reason": "recipe_exists"
+        }
+      }
+    },
+    {
+      "id": "V1",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the first version of the recipe: number 1, a draft.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions",
+        "body": {},
+        "idempotency_key": "uat-mes11-${run_id}-v1"
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.version_no": 1,
+          "$.status": "draft"
+        }
+      },
+      "save": {
+        "v1_id": "$.record_id"
+      }
+    },
+    {
+      "id": "V2",
+      "actor": "tenant_admin",
+      "says": "A draft with no line cannot be approved: the version stays draft.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${v1_id}/approve",
+        "body": {},
+        "idempotency_key": "uat-mes11-${run_id}-v1-approve-empty"
+      },
+      "expect": {
+        "status": 409,
+        "json": {
+          "$.reason": "no_lines"
+        }
+      }
+    },
+    {
+      "id": "L1",
+      "actor": "tenant_admin",
+      "says": "A quantity of zero is refused and the line is not stored.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${v1_id}/lines",
+        "body": {
+          "item_id": "${flour_id}",
+          "uom_id": "${uom_id}",
+          "quantity": "0",
+          "tolerance_pct": "2"
+        },
+        "idempotency_key": "uat-mes11-${run_id}-l-zero"
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.reason": "quantity_invalid",
+          "$.field": "quantity"
+        }
+      }
+    },
+    {
+      "id": "L2",
+      "actor": "tenant_admin",
+      "says": "The administrator adds the first ingredient line to the draft: the item, the unit of the item (the unit is the base unit of the item) and a quantity above zero.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${v1_id}/lines",
+        "body": {
+          "item_id": "${flour_id}",
+          "uom_id": "${uom_id}",
+          "quantity": "12.5",
+          "tolerance_pct": "2"
+        },
+        "idempotency_key": "uat-mes11-${run_id}-l1"
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.line_no": 1,
+          "$.quantity": "12.5",
+          "$.tolerance_pct": "2"
+        }
+      }
+    },
+    {
+      "id": "L3",
+      "actor": "tenant_admin",
+      "says": "The administrator adds the second ingredient line.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${v1_id}/lines",
+        "body": {
+          "item_id": "${salt_id}",
+          "uom_id": "${uom_id}",
+          "quantity": "0.25",
+          "tolerance_pct": "5"
+        },
+        "idempotency_key": "uat-mes11-${run_id}-l2"
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.line_no": 2,
+          "$.quantity": "0.25"
+        }
+      }
+    },
+    {
+      "id": "A1",
+      "actor": "tenant_admin",
+      "says": "The administrator approves the version: it is frozen (the approval stores the approver and the time).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${v1_id}/approve",
+        "body": {},
+        "idempotency_key": "uat-mes11-${run_id}-v1-approve"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "approved",
+          "$.version_no": 1
+        }
+      }
+    },
+    {
+      "id": "A2",
+      "actor": "tenant_admin",
+      "says": "An approved version refuses a new line: an approved record is immutable.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${v1_id}/lines",
+        "body": {
+          "item_id": "${flour_id}",
+          "uom_id": "${uom_id}",
+          "quantity": "1",
+          "tolerance_pct": "2"
+        },
+        "idempotency_key": "uat-mes11-${run_id}-l-frozen"
+      },
+      "expect": {
+        "status": 409,
+        "json": {
+          "$.reason": "version_frozen"
+        }
+      }
+    },
+    {
+      "id": "A3",
+      "actor": "tenant_admin",
+      "says": "An approved version refuses a second approve.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${v1_id}/approve",
+        "body": {},
+        "idempotency_key": "uat-mes11-${run_id}-v1-approve-again"
+      },
+      "expect": {
+        "status": 409,
+        "json": {
+          "$.reason": "version_frozen"
+        }
+      }
+    },
+    {
+      "id": "N1",
+      "actor": "tenant_admin",
+      "says": "A change is a new version: number 2, a draft.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions",
+        "body": {},
+        "idempotency_key": "uat-mes11-${run_id}-v2"
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.version_no": 2,
+          "$.status": "draft"
+        }
+      },
+      "save": {
+        "v2_id": "$.record_id"
+      }
+    },
+    {
+      "id": "N2",
+      "actor": "tenant_admin",
+      "says": "The administrator adds the line of the new version, with more flour.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${v2_id}/lines",
+        "body": {
+          "item_id": "${flour_id}",
+          "uom_id": "${uom_id}",
+          "quantity": "13",
+          "tolerance_pct": "2"
+        },
+        "idempotency_key": "uat-mes11-${run_id}-v2-l1"
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.line_no": 1,
+          "$.quantity": "13"
+        }
+      }
+    },
+    {
+      "id": "N3",
+      "actor": "tenant_admin",
+      "says": "The administrator approves the new version: the earlier approved version becomes superseded in the same transaction.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${v2_id}/approve",
+        "body": {},
+        "idempotency_key": "uat-mes11-${run_id}-v2-approve"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "approved",
+          "$.version_no": 2
+        }
+      }
+    },
+    {
+      "id": "G1",
+      "actor": "tenant_admin",
+      "says": "The recipe is read with its versions: the first is superseded by the approval of the second.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.versions[?version_no=1].status": "superseded",
+          "$.versions[?version_no=2].status": "approved"
+        }
+      }
+    },
+    {
+      "id": "G2",
+      "actor": "tenant_admin",
+      "says": "The first version is read with its two lines, as they were approved.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${v1_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "superseded",
+          "$.lines[?line_no=1].quantity": "12.5",
+          "$.lines[?line_no=2].quantity": "0.25"
+        }
+      }
+    },
+    {
+      "id": "G3",
+      "actor": "tenant_admin",
+      "says": "The list of the active recipes of the company holds the recipe of the run: the save reads it by its id.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/mes_core/recipes"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "listed_recipe_id": "$.items[?record_id=${recipe_id}].record_id"
+      }
+    },
+    {
+      "id": "G4",
+      "actor": "tenant_admin",
+      "says": "An unknown recipe id is the uniform 404.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/mes_core/recipes/00000000-0000-4000-8000-000000000000"
+      },
+      "expect": {
+        "status": 404
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away company: the recipes of the run go with it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type company must be purgeable; any answer but 200 fails the scenario.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/purge",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
