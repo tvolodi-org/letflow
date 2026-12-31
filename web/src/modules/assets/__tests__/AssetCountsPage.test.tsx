@@ -7,6 +7,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { COUNTS, FULL, LIST, READ_ONLY, fakeCounts, order, refusal, renderAssets, writes } from './assetCountsTestKit'
+import { choose } from './assetsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -46,15 +47,14 @@ describe('T1 list', () => {
 async function fillCreateForm() {
   await userEvent.click(await screen.findByTestId('count-new'))
   const form = await screen.findByTestId('count-order-form')
-  await waitFor(() => expect(within(form).getByRole('option', { name: /Warehouse/ })).toBeInTheDocument())
-  await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
+  await choose('asset-count-field-org-unit', 'u1')
   await userEvent.click(within(form).getByTestId('kind-low_value'))
   await userEvent.click(within(form).getByTestId('kind-fixed'))
   fireEvent.change(within(form).getByLabelText('Planned start, date'), { target: { value: '2026-11-10' } })
   fireEvent.change(within(form).getByLabelText('Planned start, time'), { target: { value: '09:00' } })
   fireEvent.change(within(form).getByLabelText('Planned end, date'), { target: { value: '2026-11-11' } })
   fireEvent.change(within(form).getByLabelText('Planned end, time'), { target: { value: '09:00' } })
-  await userEvent.selectOptions(within(form).getByLabelText('Commission chair'), 'e1')
+  await choose('asset-count-field-chair', 'e1')
   return form
 }
 
@@ -97,7 +97,7 @@ describe('T3 edit', () => {
     renderAssets(`${LIST}/c1`, FULL)
     await userEvent.click(await screen.findByTestId('count-edit'))
     const form = await screen.findByTestId('count-order-form')
-    await waitFor(() => expect(within(form).getByLabelText('Department')).toHaveValue('u1'))
+    await waitFor(() => expect(within(form).getByLabelText(/Department/)).toHaveValue('WH – Warehouse'))
     await userEvent.clear(within(form).getByLabelText(/Note/))
     await userEvent.type(within(form).getByLabelText(/Note/), 'Moved')
     await userEvent.click(within(form).getByTestId('count-save'))
