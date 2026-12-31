@@ -259,14 +259,20 @@ defmodule Letflow.Modules.Hr.CardPrint do
     end
   end
 
-  # The facts of the company carry their own per-language values ("localized"); a form that adds
-  # a value of its own in a language (the city of the contract, T-5528) adds it beside them, never
-  # over them.
+  # The facts of the company carry their own per-language values ("localized", a language =>
+  # name => value); a form that adds a value of its own in a language (the city of the contract,
+  # T-5528) adds it beside them, never over them.
   defp merged(data, facts) do
-    Map.merge(data, facts)
-    |> Map.update("localized", %{}, fn localized ->
-      Map.merge(localized, Map.get(data, "localized", %{}))
-    end)
+    localized =
+      Map.merge(
+        Map.get(facts, "localized", %{}),
+        Map.get(data, "localized", %{}),
+        fn _code, mine, theirs -> Map.merge(mine, theirs) end
+      )
+
+    data
+    |> Map.merge(facts)
+    |> Map.put("localized", localized)
   end
 
   # The older name of the legal address follows the language of `.kk` / `.ru` like the offered one.
@@ -616,13 +622,14 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   # The city of the contract in the language of each column (T-5528): the place typed on this
   # contract, else the city of the company in that language, else nothing. The plain name (`place`)
-  # keeps its own meaning: the place typed on the contract.
+  # keeps its own meaning: the place typed on the contract. The values sit under the name of
+  # their language like every other per-language value ("localized").
   defp places(terms, company) do
     typed = text(terms["conclusion_place"])
 
     Map.new(["kk", "ru"], fn code ->
       city = text(company["contract_place_" <> code])
-      {code, if(typed == "", do: city, else: typed)}
+      {code, %{"place" => if(typed == "", do: city, else: typed)}}
     end)
   end
 

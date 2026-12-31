@@ -329,6 +329,46 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     assert result.summary.warnings == []
   end
 
+  # T-5528: the five misspelled Kazakh words of the file are corrected, and the two places the
+  # design names as "a person must decide" keep their wording.
+  test "S15 the five misspelled Kazakh words are corrected" do
+    text = text_of(part(bytes(), "word/document.xml"))
+
+    # the corrected words stand in the file
+    for word <- [
+          "Еңбекақы айына екі рет төленеді",
+          "еңбек қауіпсіздігі мен еңбек қорғау бойынша ішкі бақылау жүргізу",
+          "Жұмыскердің дербес деректерін жинау",
+          "мезеттен бастап 5 (бес) жұмыс күні ішінде"
+        ] do
+      assert text =~ word, "the corrected word is not in the file: #{word}"
+    end
+
+    # and the misspellings are gone
+    for word <- [
+          "Ебекақы",
+          "еқі рет",
+          "ебек қауіпсіздігі",
+          "Жұмыскедің",
+          "мезттен"
+        ] do
+      refute text =~ word, "the misspelling is still in the file: #{word}"
+    end
+
+    # the two places a person must decide keep their wording (the design of 31 Dec 2026):
+    # the first paragraph of the file, and clause 10.4, which names an English text the file
+    # does not have.
+    assert text =~ "Қазақстан Республикасында арқылы әрекет ететін"
+
+    xml = part(bytes(), "word/document.xml")
+
+    assert {"10.4", kk} = Enum.find(numbered(xml, "4"), &(elem(&1, 0) == "10.4"))
+    assert kk =~ "ағылшын"
+
+    assert {"10.4", ru} = Enum.find(numbered(xml, "5"), &(elem(&1, 0) == "10.4"))
+    assert ru =~ "английским"
+  end
+
   defp tables(xml), do: ~r/<w:tbl>.*?<\/w:tbl>/s |> Regex.scan(xml) |> Enum.map(&hd/1)
   defp rows(table), do: ~r/<w:tr[ >].*?<\/w:tr>/s |> Regex.scan(table) |> Enum.map(&hd/1)
   defp cells(row), do: ~r/<w:tc>.*?<\/w:tc>/s |> Regex.scan(row) |> Enum.map(&hd/1)

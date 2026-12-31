@@ -2104,7 +2104,13 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
 
     conn = print(ctx, card, o, %{"lang" => "ru"})
     assert conn.status == 200, conn.resp_body
-    assert [["", "Ойдан алынған қала"], ["Выдуманный город", ""]] = table_cells(conn.resp_body)
+
+    # the plain name prints the place typed on the contract, which this row names none of: the
+    # write-in line of an unset field; the per-language names print the city of the company
+    assert [[blank, "Ойдан алынған қала"], ["Выдуманный город", blank]] =
+             table_cells(conn.resp_body)
+
+    assert blank == "____________"
   end
 
   # T-5528: `{{place}}` still fills the order of the hiring: the name keeps its own meaning.
