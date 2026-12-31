@@ -332,7 +332,7 @@ Initial stock enters the ledger with an opening document (positive lines, or all
 
 ## BP-STOCK-08 -- Quick count of one item at one place
 
-The counter types the counted quantity (zero allowed) of one item at one place; the system stores book quantity and difference, issues the document and starts the quick-count process: submit by the counter, approve by another person (four-eyes ON) or by the system itself when the tenant's count rule is OFF. The balance becomes the counted quantity; a count equal to the book posts nothing and reads confirmed.
+The counter types the counted quantity (zero allowed) of one item at one place; the system stores book quantity and difference, issues the document and starts the quick-count process: submit by the counter, approve by another person (four-eyes ON) or by the system itself when the tenant's count rule is OFF. The balance becomes the counted quantity; a count equal to the book posts nothing and reads confirmed. The place, the department and the responsible of the screen are one search-and-choose field each: they show the name and the code of the record and never its id, the search of the picker is in the field itself, the responsible may be left unassigned, and the lot and the reason keep the plain list.
 
 **Actors and their permissions.**
 
