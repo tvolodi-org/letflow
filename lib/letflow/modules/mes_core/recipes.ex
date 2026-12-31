@@ -31,23 +31,30 @@ defmodule Letflow.Modules.MesCore.Recipes do
   failing its own multi, which a surrounding transaction cannot survive, and the writers mint values
   of their own (the version number, the line number, the approval time), so Records' own request
   compare cannot tell a retry from a different request. Under the lock, a claimed key therefore skips
-  the domain checks and the write: the writer reads the event the key claimed, compares the request
-  with the document that event wrote, and answers the stored record (or refuses the key). The values
-  the server mints are not part of the request and are not compared; the client-supplied ones are
-  compared as the writer stores them (a trimmed text, a canonical uuid, a normalised decimal).
+  the domain checks and the write: the writer reads the event the key claimed
+  (`Letflow.Engine.IdempotentReplay.lookup/3`, the same read the other modules of the platform
+  use), compares the request with the document that event wrote, and answers the stored record (or
+  refuses the key). The values the server mints are not part of the request and are not compared;
+  the client-supplied ones are compared as the writer stores them (a trimmed text, a canonical uuid,
+  a normalised decimal).
+
+  The compare follows the platform's own binding of a key to a request (GH #2543 §2): the kind of
+  the write (its event type, read from `Letflow.Entities.Records.command_event_type/1`, the module
+  that owns the mapping -- a create of a version and an approval of a version are different
+  writes), the actor, the entity type, the target record and the client-supplied values.
 
   The record that answers is read again, so a record that changed since (a version a later approval
   superseded) reads its current state.
   """
 
-  import Ecto.Query, only: [from: 2, join: 5, select: 3, where: 3]
+  import Ecto.Query, only: [from: 2]
 
   alias Letflow.Audit
+  alias Letflow.Engine.IdempotentReplay
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
   alias Letflow.EventStore.Event
-  alias Letflow.EventStore.IdempotencyRecord
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
@@ -57,15 +64,11 @@ defmodule Letflow.Modules.MesCore.Recipes do
   @line "mes_recipe_line"
   @max_text 200
 
-  # The event types of the record writes (Records appends one of them per write).
-  @created "ENTITY_RECORD_CREATED"
-  @updated "ENTITY_RECORD_UPDATED"
-
   @spec create_recipe(String.t(), map(), map()) :: {:ok, map()} | {:error, term()}
   def create_recipe(prefix, attrs, opts) when is_binary(prefix) and is_map(attrs) do
     request = %{
       type: @recipe,
-      event: @created,
+      kind: :create,
       id: nil,
       fields: %{
         "code" => text_of(attrs["code"]),
@@ -90,7 +93,7 @@ defmodule Letflow.Modules.MesCore.Recipes do
   def create_version(prefix, recipe_id, opts) when is_binary(prefix) do
     request = %{
       type: @version,
-      event: @created,
+      kind: :create,
       id: nil,
       fields: %{"recipe_id" => uuid_of(recipe_id)}
     }
@@ -108,7 +111,7 @@ defmodule Letflow.Modules.MesCore.Recipes do
   def add_line(prefix, version_id, attrs, opts) when is_binary(prefix) and is_map(attrs) do
     request = %{
       type: @line,
-      event: @created,
+      kind: :create,
       id: nil,
       fields: %{
         "version_id" => uuid_of(version_id),
@@ -144,7 +147,7 @@ defmodule Letflow.Modules.MesCore.Recipes do
   @spec approve_version(String.t(), term(), map()) :: {:ok, map()} | {:error, term()}
   def approve_version(prefix, version_id, opts) when is_binary(prefix) do
     # the approve writes the version itself, so the request is the version of the path
-    request = %{type: @version, event: @updated, id: uuid_of(version_id), fields: %{}}
+    request = %{type: @version, kind: :update, id: uuid_of(version_id), fields: %{}}
 
     run_recipe(prefix, opts, "approve_version/3", request, fn actor, idem ->
       with {:ok, vid} <- fetch(prefix, version_id, @version, :version_not_found),
@@ -183,10 +186,10 @@ defmodule Letflow.Modules.MesCore.Recipes do
     in_transaction(prefix, fn ->
       # The claim is read under the lock the write takes, so a request that waits for the first
       # one sees the claimed key and answers its stored result instead of writing again.
-      if replay?(prefix, idem) do
-        replay(prefix, idem, actor, request)
-      else
-        fun.(actor, idem)
+      case IdempotentReplay.lookup(idem, prefix) do
+        :none -> fun.(actor, idem)
+        {:ok, event} -> replay(prefix, event, actor, request)
+        {:error, _reason} -> {:error, :idempotency_key_reuse}
       end
     end)
   end
@@ -216,28 +219,10 @@ defmodule Letflow.Modules.MesCore.Recipes do
 
   # -- the replay of a claimed key (REQ-926 AC7) --------------------------------------------------
 
-  # The key is claimed when the event store holds a row for it (the same check the other modules
-  # of the platform use).
-  defp replay?(prefix, idem) do
-    Repo.exists?(from(i in IdempotencyRecord, where: i.idempotency_key == ^idem), prefix: prefix)
-  end
-
-  # The event the key claimed: the write of the first call, with the document it wrote.
-  defp claimed(prefix, idem) do
-    IdempotencyRecord
-    |> join(:inner, [i], e in Event,
-      on: e.event_id == i.event_id and e.created_at == i.event_created_at
-    )
-    |> where([i, _e], i.idempotency_key == ^idem)
-    |> select([_i, e], struct(e, [:event_id, :event_type, :actor_id, :payload]))
-    |> Repo.one(prefix: prefix)
-  end
-
   # The answer of a claimed key: the stored record of the first call, or the plain refusal of a key
   # that is not this request's. Nothing is written and no audit entry is made.
-  defp replay(prefix, idem, actor, request) do
-    with %Event{} = event <- claimed(prefix, idem),
-         :ok <- same_actor?(event, actor),
+  defp replay(prefix, event, actor, request) do
+    with :ok <- same_actor?(event, actor),
          :ok <- same_write?(event, request),
          {:ok, record} <- ReadApi.lookup(prefix, record_id(event), [request.type]) do
       {:ok, record}
@@ -254,14 +239,16 @@ defmodule Letflow.Modules.MesCore.Recipes do
       else: {:error, :idempotency_key_reuse}
   end
 
-  # The first call wrote the same thing: the same write (a create or an update), of the same entity
-  # type, of the same target record (an update binds its record) and with the same client-supplied
-  # values. The values the server mints (the version number, the line number, the approval time) are
-  # not part of the request and are not compared.
+  # The first call wrote the same thing: the same write (a create or an update -- the event type
+  # the command of that kind appends, read from the module that owns the mapping), of the same
+  # entity type, of the same target record (an update binds its record) and with the same
+  # client-supplied values. The values the server mints (the version number, the line number, the
+  # approval time) are not part of the request and are not compared.
   defp same_write?(%Event{event_type: type, payload: payload}, request) do
     fields = Map.get(payload, "field_values")
 
-    if type == request.event and Map.get(payload, "entity_type") == request.type and
+    if type == Records.command_event_type(request.kind) and
+         Map.get(payload, "entity_type") == request.type and
          (is_nil(request.id) or Map.get(payload, "record_id") == request.id) and is_map(fields) and
          Enum.all?(request.fields, fn {key, value} -> Map.get(fields, key) == value end) do
       :ok

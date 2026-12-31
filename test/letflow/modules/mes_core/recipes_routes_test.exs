@@ -395,6 +395,36 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
     assert length(json(call(:get, path, a.admin))["items"]) == 1
   end
 
+  test "AC7: the same key under another write of the same type stays refused", c do
+    a = c.a
+    body = %{"product_item_id" => a.bread, "code" => "R-1", "name" => "Bread"}
+    path = @base <> "/recipes"
+    assert call(:post, path, a.admin, body, "k-1").status == 201
+    recipe = json(call(:post, path, a.admin, body, "k-1"))
+
+    # the key claims the CREATE of the version
+    vpath = "#{@base}/recipes/#{recipe["record_id"]}/versions"
+    created = call(:post, vpath, a.admin, %{}, "k-2")
+    assert created.status == 201
+    version = json(created)
+
+    # the approve of that version is another write under the same key: it stays refused, and the
+    # version is not approved (a replay that answered would have approved nothing)
+    conn = call(:post, approve_path(recipe, version), a.admin, %{}, "k-2")
+    assert conn.status == 409 and json(conn)["reason"] == "idempotency_key_reuse"
+
+    read =
+      json(
+        call(
+          :get,
+          "#{@base}/recipes/#{recipe["record_id"]}/versions/#{version["record_id"]}",
+          a.admin
+        )
+      )
+
+    assert read["status"] == "draft"
+  end
+
   test "AC7: every write writes one audit entry", c do
     a = c.a
     n = fn -> Letflow.Repo.aggregate(Letflow.Audit.Entry, :count, prefix: a.schema) end
