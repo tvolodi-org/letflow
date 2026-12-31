@@ -851,7 +851,8 @@ defmodule Letflow.Routers.Instances do
 
     with {:ok, instance_id} <- cast_instance_id(raw_id),
          {:ok, idempotency_key} <-
-           Idempotency.from_header(conn, :inst_cancel, actor_id, instance_id) do
+           Idempotency.from_header(conn, :inst_cancel, actor_id, instance_id),
+         :ok <- Letflow.Tasks.generic_cancel_access(instance_id, opts) do
       cancel_attrs = %{actor_id: actor_id, idempotency_key: idempotency_key}
       render_cancel(conn, Engine.cancel_instance(instance_id, cancel_attrs, opts))
     else
@@ -863,6 +864,9 @@ defmodule Letflow.Routers.Instances do
 
       {:error, :idempotency_key_invalid} ->
         idempotency_key_invalid(conn)
+
+      {:error, :module_managed} ->
+        Response.conflict(conn, "instance is managed by its module and cannot be cancelled here")
     end
   end
 
