@@ -2,6 +2,7 @@
  *  by entity type and honours the `active` and equality filters the screens send; `empty` answers no rows. */
 import { useEffect, type ReactElement } from 'react'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { accessState } from '@/auth/access/fixtures'
 import type { AccessState } from '@/auth/access/types'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import LocationLinksPage from '@/modules/locations/LocationLinksPage'
@@ -66,6 +67,38 @@ const routes: FixtureRoute[] = [
   { match: (path, method) => path === '/api/v1/entities/query' && method === 'POST', reply: (state, _path, body) => answer(state, body) },
   // a write answers an empty object so a click in the harness does not fail
   { match: (path, method) => path.startsWith('/api/v1/modules/locations/') && method !== 'GET', reply: () => ({ status: 200, body: {} }) },
+]
+
+/** REQ-766: the end of the freeze of the harness place, two hours from now (the mark is shown while the
+ *  freeze is in force, so the end must lie ahead). */
+const FREEZE_UNTIL = new Date(Date.now() + 2 * 3_600_000).toISOString()
+
+/** REQ-766: the routes of the screens that show the Frozen mark: the modules of the tenant (the stock module
+ *  is installed) and the frozen list of the stock module (one place is held by a count). */
+const frozenRoutes: FixtureRoute[] = [
+  ...routes,
+  {
+    match: (path, method) => path === '/api/v1/me/modules' && method === 'GET',
+    reply: () => ({ status: 200, body: { installed_modules: [{ module_id: 'stock', version: '1.0.0' }] } }),
+  },
+  {
+    match: (path, method) => path === '/api/v1/modules/stock/frozen-locations' && method === 'GET',
+    reply: () => ({
+      status: 200,
+      body: {
+        rows: [
+          {
+            location_id: 'n-a',
+            org_unit_id: 'u-wh',
+            count_order_id: 'count-1',
+            count_number: 'CNT-0001',
+            freeze_until: FREEZE_UNTIL,
+          },
+        ],
+        next_cursor: null,
+      },
+    }),
+  },
 ]
 
 const AUTH = {
@@ -194,6 +227,18 @@ export const locationsScreens: HarnessScreen[] = [
     name: 'location-links-picker',
     routes,
     render: () => withAuth(<><LocationLinksPage initialUnitId="u-wh" /><OpenPicker name="add" /></>),
+  },
+  // REQ-766: the tree with a place a count holds (the Frozen mark on its row) and the detail of that place
+  // (the banner under the header). The storekeeper holds StockRead, so the frozen list is read.
+  {
+    name: 'locations-frozen',
+    routes: frozenRoutes,
+    render: () => <AccessStateProvider state={accessState('storekeeper')}>{withAuth(<LocationTreePage />)}</AccessStateProvider>,
+  },
+  {
+    name: 'locations-frozen-detail',
+    routes: frozenRoutes,
+    render: () => <AccessStateProvider state={accessState('storekeeper')}>{withAuth(<LocationTreePage initialSelectedId="n-a" />)}</AccessStateProvider>,
   },
 ]
 
