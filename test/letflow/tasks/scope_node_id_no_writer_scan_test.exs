@@ -143,6 +143,9 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
       "defp job_map/1",
       "defp job_map/1 (string)",
       "module",
+      # T-5451: the PATCH route reads the job's own node to authorize the editor (a reader).
+      "module",
+      "module (string)",
       "module (string)"
     ],
     "lib/letflow/scheduler/scheduled_job_sweep.ex" => [

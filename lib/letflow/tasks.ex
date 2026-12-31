@@ -1454,5 +1454,26 @@ defmodule Letflow.Tasks do
     end
   end
 
+  @doc """
+  T-5451: may the GENERIC instance cancel route cancel this instance? An instance with a
+  `module_task` step is moved by its module only (T-4436), so cancelling it from outside would
+  leave the module's document behind: `{:error, :module_managed}`. An unknown or malformed id
+  passes: the cancel's own lookup answers it. Module code cancels through `Letflow.Engine`.
+  """
+  @spec generic_cancel_access(String.t(), keyword()) :: :ok | {:error, :module_managed}
+  def generic_cancel_access(instance_id, opts) do
+    prefix = Keyword.fetch!(opts, :prefix)
+
+    with {:ok, instance_id} <- Ecto.UUID.cast(instance_id),
+         %InstanceDefinitionSnapshot{} = snapshot <-
+           Repo.get(InstanceDefinitionSnapshot, instance_id, prefix: prefix),
+         {:ok, %Graph{} = graph} <- Graph.from_map(snapshot.graph),
+         true <- Letflow.Engine.WriteTargets.module_task?(graph) do
+      {:error, :module_managed}
+    else
+      _other -> :ok
+    end
+  end
+
   defp nodes_of(%Graph{nodes: nodes}, node_id), do: Enum.filter(nodes, &(&1.id == node_id))
 end
