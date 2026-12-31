@@ -1317,13 +1317,14 @@
       "a caller without HrAccess is refused at the request edge; an id that is not a card of this tenant is the same 404 as an unknown one (INV-5, INV-10); nothing changes"
     ],
     "scenario": null,
-    "uat": "browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card with the accrual lines of the months of service and the recalculated balance, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts); the full walk is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).",
+    "uat": "browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card with the accrual lines of the months of service and the recalculated balance, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts); the walk compares an accrual line and the sum of the lines with the screen (T-5503: the line of the first month of service with its date and its days as the row of the table, the earned days, which are the sum of the accrual lines, and the sum of the recorded movements, before and after the correction of the run; the number of the lines is read from the answer (the earned days tell whether the card has a full month of service), not from the calendar of the runner); the full walk is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).",
     "requirement": "REQ-954 (gh 6029, the display of the accrual lines and of the recalculated balance in the register of the card): docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276",
     "status": "partial",
     "executed_by": "direct",
     "gap": "the walk is pending: the browser scenario is written and checked against the code, but it has not been played on QA yet (the operator adds it to the nightly set and the first nightly verdict goes to the PM, D-275). The row stays partial until that verdict is green (owner D-194/D-208, 20 Dec 2026).",
     "tests": [
-      "test/uat/browser/BP-HR-52-leave-ui.json (written; not played on QA yet)"
+      "test/uat/browser/BP-HR-52-leave-ui.json (written; not played on QA yet)",
+      "web/tests/unit/uatBrowserHr52LeaveAccrual.test.ts (the walk compares the accrual lines and their sum with the screen; T-5503)"
     ],
     "code_refs": [
       "lib/letflow/modules/hr/leave_movements.ex",

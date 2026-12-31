@@ -50,6 +50,7 @@ defmodule Letflow.Modules.Stock.ConclusionAttachments do
   alias Letflow.Attachments.Document
   alias Letflow.Modules.ReadApi
   alias Letflow.Modules.Stock.ActorLabel
+  alias Letflow.Modules.Stock.Conclusions
 
   @owner_kind "stock_conclusion"
   @purpose "scan"
@@ -78,7 +79,12 @@ defmodule Letflow.Modules.Stock.ConclusionAttachments do
          {:ok, bytes} <- read_upload(upload) do
       attrs = %{purpose: @purpose, original: bytes, file_name: upload.filename}
 
-      case Attachments.add(access.prefix, owner(conclusion), attrs, ctx(conn, access)) do
+      case Attachments.add(
+             access.prefix,
+             owner(conclusion),
+             attrs,
+             ctx(conn, access, &addable/1)
+           ) do
         {:ok, link, :created} ->
           Response.created(conn, file_view(link, access.prefix, summaries(access, conclusion)))
 
@@ -106,7 +112,7 @@ defmodule Letflow.Modules.Stock.ConclusionAttachments do
       attrs = %{purpose: @purpose, original: bytes, file_name: upload.filename}
       owner = owner(conclusion)
 
-      case Attachments.add(access.prefix, owner, attrs, ctx(conn, access)) do
+      case Attachments.add(access.prefix, owner, attrs, ctx(conn, access, &mutable/1)) do
         # The same bytes: the file that is already there is kept and nothing is written.
         {:ok, new, :replayed} when new.id == old.id ->
           Response.ok(conn, file_view(old, access.prefix, summaries(access, conclusion)))
@@ -134,7 +140,7 @@ defmodule Letflow.Modules.Stock.ConclusionAttachments do
         {:error, :owner_cap_reached} ->
           case remove(conn, access, conclusion, old) do
             {:ok, _link} ->
-              case Attachments.add(access.prefix, owner, attrs, ctx(conn, access)) do
+              case Attachments.add(access.prefix, owner, attrs, ctx(conn, access, &addable/1)) do
                 {:ok, new, _tag} ->
                   Response.ok(conn, file_view(new, access.prefix, summaries(access, conclusion)))
 
@@ -166,7 +172,7 @@ defmodule Letflow.Modules.Stock.ConclusionAttachments do
              access.prefix,
              owner(conclusion),
              old.id,
-             ctx(conn, access),
+             ctx(conn, access, &mutable/1),
              true
            ) do
         {:ok, _link} -> Response.no_content(conn)
@@ -221,7 +227,13 @@ defmodule Letflow.Modules.Stock.ConclusionAttachments do
 
   # Removes the old file of a replace.
   defp remove(conn, access, conclusion, old) do
-    Attachments.delete(access.prefix, owner(conclusion), old.id, ctx(conn, access), true)
+    Attachments.delete(
+      access.prefix,
+      owner(conclusion),
+      old.id,
+      ctx(conn, access, &mutable/1),
+      true
+    )
   end
 
   # --- the upload --------------------------------------------------------------------------------
@@ -255,8 +267,18 @@ defmodule Letflow.Modules.Stock.ConclusionAttachments do
   defp within_cap(size) when size <= @max_bytes, do: :ok
   defp within_cap(_size), do: {:error, :document_too_large}
 
-  defp ctx(conn, access),
-    do: %{actor_id: access.actor_id, trace_id: conn.assigns[:trace_id]}
+  # T-5451: the state of the conclusion was first read without a lock. The guard takes the lock of
+  # the conclusions inside the file's own transaction and reads the state again, so a registration
+  # or a cancellation cannot land between the check and the write.
+  defp ctx(conn, access, rule) do
+    guard = fn ->
+      :ok = Conclusions.lock!(access.prefix)
+
+      with {:ok, current} <- conclusion(access, conn), do: rule.(current)
+    end
+
+    %{actor_id: access.actor_id, trace_id: conn.assigns[:trace_id], guard: guard}
+  end
 
   # --- the views ---------------------------------------------------------------------------------
 
@@ -336,6 +358,7 @@ defmodule Letflow.Modules.Stock.ConclusionAttachments do
   # --- refusals ----------------------------------------------------------------------------------
 
   defp refuse(conn, :not_found), do: Response.not_found(conn)
+  defp refuse(conn, {:conflict, reason}), do: problem(conn, 409, reason)
   defp refuse(conn, :photo_locked), do: problem(conn, 409, "photo_locked")
   defp refuse(conn, :storage_quota_exceeded), do: problem(conn, 409, "storage_quota_exceeded")
   defp refuse(conn, :upload_rate_exceeded), do: problem(conn, 429, "upload_rate_exceeded")

@@ -820,4 +820,68 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
       assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "contract"
     end
   end
+
+  test "T-5451-29: a PROCESS_OPERATOR cannot cancel a hiring through the instance route", ctx do
+    %{a: a, o: o, other: other} = ctx
+    id = start!(a, o)
+
+    conn =
+      conn(:post, "/#{id}/cancel")
+      |> Map.put(:body_params, %{})
+      |> assign(:auth_context, %{
+        user_id: other,
+        tenant_id: a.tenant_id,
+        roles: ["PROCESS_OPERATOR"]
+      })
+      |> assign(:scoped_opts, prefix: a.schema_name)
+      |> assign(:trace_id, "t5451-cancel")
+      |> Letflow.Routers.Instances.call(Letflow.Routers.Instances.init([]))
+
+    assert conn.status == 409, "#{conn.status} #{conn.resp_body}"
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["state"] == "open"
+  end
+
+  test "T-5451-31: the typed reasons are not stored readable outside the HR views", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+
+    body = %{"employee_id" => cand, "reason" => "Secret referral note"}
+    view = ok!(skip(a, o, id, "application", body), 200)
+    assert [%{"reason" => "Secret referral note"} | _] = view["steps"]
+
+    view = ok!(cancel(a, o, id, %{"reason" => "Secret medical ground"}), 200)
+    assert view["cancellation"]["reason"] == "Secret medical ground"
+
+    projection = Repo.get!(InstanceProjection, id, prefix: a.schema_name)
+    refute Jason.encode!(projection.variables) =~ "Secret referral"
+
+    for table <- ~w(audit_entries events tasks instance_projections) do
+      %{rows: [[hits]]} =
+        Repo.query!(
+          ~s|SELECT count(*) FROM "#{a.schema_name}"."#{table}" t WHERE t::text LIKE '%Secret %'|,
+          []
+        )
+
+      assert hits == 0, "plain reason in #{table}"
+    end
+  end
+
+  test "T-5451-26: a NUL byte in a card or order text is a 422, not a 500", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    nul = "a" <> <<0>>
+
+    refused!(hr_call(a, :patch, "/employees/#{cand}", o, %{"surname" => nul}), "field_invalid")
+
+    order = %{
+      "kind" => "hiring",
+      "order_date" => "2026-03-01",
+      "basis" => nul,
+      "employees" => [cand],
+      "body" => %{}
+    }
+
+    refused!(hr_call(a, :post, "/orders", o, order), "field_invalid")
+  end
 end
