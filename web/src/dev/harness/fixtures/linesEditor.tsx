@@ -211,18 +211,17 @@ const editSaveThen = (after: () => boolean) => {
   return () => {
     if (stage === 0) {
       const edit = button(EDIT_LABELS)
-      if (edit) {
-        edit.click()
-        stage = 1
-      }
-      return false
+      if (!edit) return false
+      edit.click()
+      stage = 1
+      // The edit is drawn in the same tick: the save is clicked right away, so the state of the shot (the
+      // refused line in view) stands long before the picture is taken.
     }
     if (stage === 1) {
       const save = button(SAVE_LABELS)
-      if (save) {
-        save.click()
-        stage = 2
-      }
+      if (!save) return false
+      save.click()
+      stage = 2
       return false
     }
     // The page scrolls to the refused field by itself (the editor does it): the harness scrolls nothing.
