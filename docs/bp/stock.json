@@ -788,7 +788,7 @@
     "id": "BP-STOCK-08",
     "area": "stock",
     "title": "Quick count of one item at one place",
-    "description": "The counter types the counted quantity (zero allowed) of one item at one place; the system stores book quantity and difference, issues the document and starts the quick-count process: submit by the counter, approve by another person (four-eyes ON) or by the system itself when the tenant's count rule is OFF. The balance becomes the counted quantity; a count equal to the book posts nothing and reads confirmed.",
+    "description": "The counter types the counted quantity (zero allowed) of one item at one place; the system stores book quantity and difference, issues the document and starts the quick-count process: submit by the counter, approve by another person (four-eyes ON) or by the system itself when the tenant's count rule is OFF. The balance becomes the counted quantity; a count equal to the book posts nothing and reads confirmed. The place, the department and the responsible of the screen are one search-and-choose field each: they show the name and the code of the record and never its id, the search of the picker is in the field itself, the responsible may be left unassigned, and the lot and the reason keep the plain list.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -979,7 +979,8 @@
       {
         "actor": "STOREKEEPER",
         "forms": [
-          "admin/stock/counts/:id -> CountsPage"
+          "admin/stock/counts/:id -> CountsPage",
+          "mobile: stock count -> count_detail_screen.dart (the typed quantity of a line)"
         ],
         "functions": [],
         "route": [
@@ -993,9 +994,12 @@
           "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/documents/:id/withdraw",
           "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/documents",
           "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/voice/draft",
-          "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/voice/transcribe"
+          "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/voice/transcribe",
+          "apps/mobile/lib/features/stock/count_detail_controller.dart",
+          "apps/mobile/lib/features/stock/count_detail_screen.dart",
+          "apps/mobile/lib/i18n/screen_text.dart"
         ],
-        "result": "counted quantity per line, surplus lines added, append-only entry log"
+        "result": "counted quantity per line, surplus lines added, append-only entry log; on the phone a quantity typed with a decimal comma is sent as the server's decimal text (12,5 is sent as 12.5), and the quantity dialog opens with the counted quantity as people write it (2,5 in ru and kk, 2.5 in en, no trailing zeros)"
       },
       {
         "actor": "STOREKEEPER",
