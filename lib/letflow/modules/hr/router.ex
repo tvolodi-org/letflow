@@ -1098,6 +1098,16 @@ defmodule Letflow.Modules.Hr.Router do
 
   authz_unmatched(:ordinary)
 
+  # T-5451 (INV-8): PostgreSQL stores no NUL byte, so a body that carries one anywhere (a card's or
+  # an order's text) is refused with 422 `field_invalid` instead of failing the write with a 500.
+  # `dispatch` runs after the authorization plug: a caller without the permission still gets 403.
+  def dispatch(conn, opts) do
+    case Letflow.Api.Validation.nul_field(conn.body_params) do
+      nil -> super(conn, opts)
+      field -> RouterKit.unprocessable(conn, "field_invalid", %{"field" => field})
+    end
+  end
+
   defp finish_step(conn, fun) do
     %{"id" => id, "step" => step} = conn.params
 

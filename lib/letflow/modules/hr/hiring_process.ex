@@ -31,7 +31,8 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   `:hiring_not_open`.
 
   The state of a step is read from the instance: the engine's current node, plus the variables a
-  completion writes (`<step>_state`, `<step>_reason`). The definition is activated at the first
+  completion writes (`<step>_state`, `<step>_reason`; T-5451: a typed reason is stored sealed by `Hr.ReasonSeal`, in the variable and
+  in the audit entry, and only the views of this module open it). The definition is activated at the first
   start by the system activator, only while every row of the name is the unmodified HR draft.
   The tenant is the `prefix` only (INV-1).
   """
@@ -53,6 +54,7 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   alias Letflow.Instances
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Cards
+  alias Letflow.Modules.Hr.ReasonSeal
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.Modules.ProcessActivator
   alias Letflow.Modules.ReadApi
@@ -361,7 +363,10 @@ defmodule Letflow.Modules.Hr.HiringProcess do
       resource_type: "instance",
       resource_id: id,
       before_state: nil,
-      after_state: %{"reason" => reason, "deleted_drafts" => deleted}
+      after_state: %{
+        "reason" => ReasonSeal.seal(reason, prefix, id, "cancel"),
+        "deleted_drafts" => deleted
+      }
     }
 
     case Audit.insert_entry(Repo, attrs, prefix) do
@@ -381,7 +386,7 @@ defmodule Letflow.Modules.Hr.HiringProcess do
       output =
         extra
         |> Map.put(step <> "_state", state)
-        |> Map.merge(if(reason, do: %{(step <> "_reason") => reason}, else: %{}))
+        |> Map.merge(sealed_reason(prefix, projection.instance_id, step, reason))
 
       attrs = %{
         output_variables: output,
@@ -399,6 +404,11 @@ defmodule Letflow.Modules.Hr.HiringProcess do
       {:error, _} = err -> err
     end
   end
+
+  defp sealed_reason(_prefix, _instance_id, _step, nil), do: %{}
+
+  defp sealed_reason(prefix, instance_id, step, reason),
+    do: %{(step <> "_reason") => ReasonSeal.seal(reason, prefix, instance_id, step)}
 
   defp check_skippable("hiring_order", "not_needed"), do: {:error, :step_required}
   defp check_skippable(_step, _state), do: :ok
@@ -544,8 +554,8 @@ defmodule Letflow.Modules.Hr.HiringProcess do
     contracts = contract_ids(prefix, projections)
 
     Enum.map(projections, fn p ->
-      view(p)
-      |> Map.put("cancellation", cancellation(p, Map.get(entries, p.instance_id), labels))
+      view(prefix, p)
+      |> Map.put("cancellation", cancellation(prefix, p, Map.get(entries, p.instance_id), labels))
       |> Map.put("contract_id", Map.get(contracts, Map.get(p.variables, "employee_id")))
     end)
   end
@@ -572,22 +582,22 @@ defmodule Letflow.Modules.Hr.HiringProcess do
     end
   end
 
-  defp cancellation(%{status: :cancelled, cancelled_at: at}, entry, labels) do
+  defp cancellation(prefix, %{status: :cancelled, cancelled_at: at} = p, entry, labels) do
     {actor, after_state} = entry || {nil, %{}}
 
     %{
       "by" => actor,
       "by_name" => labels[actor],
       "at" => at && DateTime.to_iso8601(at),
-      "reason" => after_state["reason"]
+      "reason" => ReasonSeal.open(after_state["reason"], prefix, p.instance_id, "cancel")
     }
   end
 
-  defp cancellation(_projection, _entry, _labels), do: nil
+  defp cancellation(_prefix, _projection, _entry, _labels), do: nil
 
   # Steps before the current node are over (a variable says how; without one, done), the current
   # one is `open`, later ones are `pending`. A variable of a later step is never read.
-  defp view(%InstanceProjection{} = p) do
+  defp view(prefix, %InstanceProjection{} = p) do
     current = List.first(p.current_nodes)
     at = Enum.find_index(@steps, &(&1 == current)) || length(@steps)
 
@@ -598,7 +608,13 @@ defmodule Letflow.Modules.Hr.HiringProcess do
             %{
               "step" => step,
               "state" => Map.get(p.variables, step <> "_state", "done"),
-              "reason" => Map.get(p.variables, step <> "_reason")
+              "reason" =>
+                ReasonSeal.open(
+                  Map.get(p.variables, step <> "_reason"),
+                  prefix,
+                  p.instance_id,
+                  step
+                )
             }
 
           i == at and p.status == :active ->

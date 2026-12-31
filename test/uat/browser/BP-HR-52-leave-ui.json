@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H5, row H5-6 (design docs/bp/hr/h5-vacation.md sections 1 and 3): the Chief HR Officer opens the leave tab of the card of a working employee, sees the balance register with the accrual lines of the months of service and the recalculated balance, is refused a correction without a reason (R7), records a correction of +1.5 days with a reason, and writes a leave application that the server counts before it is approved. The employee is an invented card of the company (D-261) with no approved leave in the span: the file writes the card itself, because the company of the block is shared and the card of another file of the block is not the card of this file. The card of the run starts as a CANDIDATE and is hired by the run itself (the five steps of the hiring and the approval of the hiring order, the recipe of BP-HR-34-registers-ui.json): the assignment row that opens there is what the accrual of the leave starts at, so the card has accrual lines to show, and the leave steps of the walk need a working card. The two days of the leave are the days the file invents: the Russian screen writes a date as the day first (ДД-ММ-ГГГГ), so the file writes them itself and names no date of its own -- the year of the run is `previous_month_year` (the year of the month before the day of the run), the day and the month of the file are fixed, and the span is five working days of February, a month without a day of the country's calendar (the count of the leave asks the country for the year, and the pack of the country holds the year 2026 only). The cleanup takes the correction back with an opposite correction. An approved application takes no days from the balance (only an approved order does). The full walk through the order and the holidays setting is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). The first nightly verdict of this file goes to the PM. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the administrator (a fresh company has no organisation at all, and the write of the organisation is an ordinary permission a tenant may not grant), and the card is written by the HR officer, who holds the HR permission. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
+  "description": "HR slice H5, row H5-6 (design docs/bp/hr/h5-vacation.md sections 1 and 3): the Chief HR Officer opens the leave tab of the card of a working employee, sees the balance register with the accrual lines of the months of service and the recalculated balance, is refused a correction without a reason (R7), records a correction of +1.5 days with a reason, and writes a leave application that the server counts before it is approved. The employee is an invented card of the company (D-261) with no approved leave in the span: the file writes the card itself, because the company of the block is shared and the card of another file of the block is not the card of this file. The card of the run starts as a CANDIDATE and is hired by the run itself (the five steps of the hiring and the approval of the hiring order, the recipe of BP-HR-34-registers-ui.json): the assignment row that opens there is what the accrual of the leave starts at, so the card has accrual lines to show, and the leave steps of the walk need a working card. The two days of the leave are the days the file invents: the Russian screen writes a date as the day first (ДД-ММ-ГГГГ), so the file writes them itself and names no date of its own -- the year of the run is `previous_month_year` (the year of the month before the day of the run), the day and the month of the file are fixed, and the span is five working days of February, a month without a day of the country's calendar (the count of the leave asks the country for the year, and the pack of the country holds the year 2026 only). The cleanup takes the correction back with an opposite correction. The NUMBER of the accrual lines of the card depends on the day of the run: the server counts the months of the service with its own calendar (the number of the full months between the start of the assignment and the day of the server), and the run of the night happens on the first day of a month as well as on any other day (on the first day the server is still in the month before). The walk therefore reads the number of the lines from the ANSWER and never from the calendar of the runner: the earned days of the answer are '0.00' exactly when the card has no full month of service yet (the answer carries no line at all), and the step that compares a line is skipped in that case. The walk compares the FIRST line of the answer (the month the answer itself names: the first of February of the year the assignment opened) and the SUM of the lines (the earned days): a step that named a second month of the service would depend on the number of the months of the service, and the driver of the run can skip a step on one value only, so the walk names the one month it can name without the calendar of the runner. An approved application takes no days from the balance (only an approved order does). The full walk through the order and the holidays setting is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). The first nightly verdict of this file goes to the PM. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the administrator (a fresh company has no organisation at all, and the write of the organisation is an ordinary permission a tenant may not grant), and the card is written by the HR officer, who holds the HR permission. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -182,15 +182,28 @@
     {
       "id": "U1",
       "actor": "hr_officer",
-      "says": "Read the balance register of the card with the accrual lines of the months of its service: the answer carries the earned days, the recalculated balance and one line per full month of employment.",
+      "says": "Read the balance register of the card with the accrual lines of the months of its service: the answer carries the earned days (the server computes them as the SUM of the accrual lines), the recalculated balance, the sum of the recorded movements and one line per full month of employment. The number of the lines is NOT counted here: it depends on the day of the run (the server counts the months of the service with its own calendar, and the run may happen on the first day of a month, when the server is still in the month before). The walk reads it from the ANSWER instead: the earned days are '0.00' exactly when the card has no full month of service yet (the answer then carries no line at all), and the step that reads a line is skipped in that case.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance?accrual=months" },
       "expect": { "status": 200 },
-      "save": { "earned_days": "$.earned", "recalculated_balance": "$.recalculated_balance" }
+      "save": {
+        "earned_days": "$.earned",
+        "recalculated_balance": "$.recalculated_balance",
+        "movements_sum": "$.balance"
+      }
+    },
+    {
+      "id": "U1b",
+      "actor": "hr_officer",
+      "says": "The FIRST line of the answer, named by its date: the assignment of the card opens with the start date of the contract (the first of January of the year of the month before the day of the run), and the line of a month is dated the first of the month AFTER it, so the first line is the first of February of that year. The step is skipped when the card has no full month of service yet (the earned days of the answer are then '0.00'), because the answer carries no line to read.",
+      "skip_if": { "var": "earned_days", "equals": "0.00" },
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance?accrual=months" },
+      "expect": { "status": 200 },
+      "save": { "accrual_line_days": "$.accrual[?date=${previous_month_year}-02-01].days" }
     },
     {
       "id": "U2",
       "actor": "hr_officer",
-      "says": "Open the card of the employee and its leave tab: the balance with the button that starts a leave, the recalculated balance, the earned days, the day the balance is valid for and the accrual lines of the months of service. The numbers of the screen are the numbers of the read above.",
+      "says": "Open the card of the employee and its leave tab: the balance with the button that starts a leave, the recalculated balance, the earned days (the sum of the accrual lines), the day the balance is valid for and the accrual lines of the months of service. The numbers of the screen are the numbers of the read above: the sum of the recorded movements (the screen writes it in the sentence that names it, so the number cannot be a date of the screen), the sum of the accrual lines (the earned days) and the recalculated balance. The last two are read from the FIELDS that hold them (by their test ids), and not as a text of the page: the earned days of a card with one month of service are the days of its only accrual line, so a text of the page would answer for the field even when the field is wrong.",
       "ui": [
         { "open": "/admin/hr/employees/${employee_card_id}" },
         { "click": "Отпуск" },
@@ -200,11 +213,22 @@
         { "expect_visible": "Дни, заработанные за стаж" },
         { "expect_visible": "Действительно на" },
         { "expect_visible": "Начисление по месяцам" },
-        { "expect_visible": "${recalculated_balance}" },
-        { "expect_visible": "${earned_days}" },
+        { "expect_visible": "Записанные движения: ${movements_sum} дн." },
+        { "expect_value_shape": { "id": "hr-leave-recalculated", "pattern": "^${recalculated_balance}$" } },
+        { "expect_value_shape": { "id": "hr-leave-earned", "pattern": "^${earned_days}$" } },
         { "screenshot": "leave-balance" }
       ],
       "wait_s": 60
+    },
+    {
+      "id": "U2a",
+      "actor": "hr_officer",
+      "says": "The table of the accrual lines holds the line of the first month of service: its date (the Russian screen writes a date with the day first) and its days. The row is compared as a WHOLE (the date and the days together), because the cells of a row carry no separator between them: a row that shows another number does not answer this step. The step is skipped when the card has no full month of service yet (the earned days of the answer are then '0.00'), because the table of the screen holds no line then.",
+      "skip_if": { "var": "earned_days", "equals": "0.00" },
+      "ui": [
+        { "expect_row": "01-02-${previous_month_year}${accrual_line_days}" }
+      ],
+      "wait_s": 30
     },
     {
       "id": "U3",
@@ -232,10 +256,24 @@
     {
       "id": "U4b",
       "actor": "hr_officer",
-      "says": "Read the register again: only a run that recorded its correction takes it back in the cleanup.",
-      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance" },
+      "says": "Read the register again: only a run that recorded its correction takes it back in the cleanup. The answer carries the sum of the recorded movements (the correction of the run) and the recalculated balance, which is the earned days of the service plus that sum.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance?accrual=months" },
       "expect": { "status": 200 },
-      "save": { "correction_recorded": "$.balance" }
+      "save": {
+        "correction_recorded": "$.balance",
+        "recalculated_after_correction": "$.recalculated_balance"
+      }
+    },
+    {
+      "id": "U4c",
+      "actor": "hr_officer",
+      "says": "The SUM of the lines of the register is on the screen again: the tab reads the balance again after the correction, and the sum of the recorded movements is the number of the read above. The three numbers of the screen are DIFFERENT now (the correction added its days to the movements, the earned days of the service did not move), so every one of them names its own line: the sum of the movements, the sum of the accrual lines (the earned days) and the recalculated balance. The last two are read from the FIELDS that hold them (by their test ids), so no other number of the screen can answer for them.",
+      "ui": [
+        { "expect_visible": "Записанные движения: ${correction_recorded} дн." },
+        { "expect_value_shape": { "id": "hr-leave-earned", "pattern": "^${earned_days}$" } },
+        { "expect_value_shape": { "id": "hr-leave-recalculated", "pattern": "^${recalculated_after_correction}$" } }
+      ],
+      "wait_s": 30
     },
     {
       "id": "U5",

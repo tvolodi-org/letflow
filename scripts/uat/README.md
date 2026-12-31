@@ -68,6 +68,7 @@ after itself (it reverses what it posted), so the test tenant is left as it was 
 | `steps` | the story, in order |
 | `outputs` | the names this process hands to the next process of a chain |
 | `cleanup` | the steps that undo the effect. They run at the end, also after a failure |
+| `nightly` | `"regular"`: the scenario wants a run in the nightly tier of the team (the night plays it every night and records its verdict). A scenario that creates no tenant runs in the per-task smoke only, and the smoke plays it only when a merge touches a pilot path: the declaration is what gives it a regular run. The night reads it from this file (T-5533) |
 
 ### One step
 
@@ -731,7 +732,10 @@ With `team.py uat run` the target is the fragment's name (`rc-sec-stock`). A fra
 
 `{ "id", "bp_entry", "title", "description", "tenant": "${tenant}", "inputs": [names], "defaults": {name: value},
 "dry_run": {tenant, actors, inputs, base_url?, old_base_url?}, "steps": [step], "outputs": {name: expression},
-"cleanup": [step], "platform_residue": {definitions?: [names], instances?: [names]} }`. A step: `id`, `actor` (not for
+"cleanup": [step], "platform_residue": {definitions?: [names], instances?: [names]}, "nightly"?: "regular" }`.
+`"nightly": "regular"` is the declaration of a scenario that wants a regular run in the nightly tier of the team
+(the night plays it every night and records its verdict; the smoke plays a scenario that creates no tenant only when a
+merge touches a pilot path). The night reads the declaration from this file (T-5533). A step: `id`, `actor` (not for
 `http_as`), `do`, one of `expect` / `expect_refused`, optional
 `expect_repeat`, `save`, `requires`, `http_as`, `timeout_s` (the read timeout of the calls the step makes against the
 application, 1 to 120 s, 30 s by default). `do` is exactly one of: `{api, path, body?, headers?}`,
