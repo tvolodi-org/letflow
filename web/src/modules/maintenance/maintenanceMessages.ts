@@ -543,7 +543,7 @@ const ru: Record<string, string> = {
   'maintenance.error.read_at_before_last': 'Показание не может быть раньше последнего показания этого счётчика.',
   'maintenance.error.read_at_in_future': 'Показание не может быть позже текущего момента.',
   'maintenance.error.note_required': 'Исправление требует заметки: напишите, что именно исправляется.',
-  'maintenance.error.note_too_long': 'Примечание слишком длинное. Сократите его.',
+  'maintenance.error.note_too_long': 'Заметка слишком длинная. Сократите её.',
   'maintenance.plan.open': 'Открыть план этого оборудования',
   'maintenance.plan.class': 'Класс оборудования',
   'maintenance.plan.date': 'Срок',
