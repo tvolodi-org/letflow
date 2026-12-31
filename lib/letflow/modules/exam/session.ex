@@ -250,12 +250,38 @@ defmodule Letflow.Modules.Exam.Session do
          {:ok, allowlist} <- Allowlist.load(request.entity_type, prefix),
          user_id = Keyword.fetch!(opts, :user_id),
          paginate_opts = Map.put(paginate_opts, :user_id, user_id),
-         {:ok, page} <- Cursor.paginate(request, compiled, allowlist, paginate_opts, prefix),
+         {:ok, page} <-
+           assigned_page(request, compiled, allowlist, paginate_opts, user_id, prefix),
          {:ok, restrictions} <-
            FieldPolicy.restriction_set(%{user_id: user_id, prefix: prefix}, "exam") do
       page = FieldGrants.redact_page(page, restrictions)
       {:ok, %{items: page.items, next_cursor: page.next_cursor}}
     end
+  end
+
+  # T-5451: only the exams the candidate is assigned to (`check_assigned/3`, the rule of the start)
+  # are listed, so the titles of the other active exams do not leak. A page may hold fewer than
+  # `page_size` items; a page that would hold none while more exist is skipped.
+  defp assigned_page(request, compiled, allowlist, paginate_opts, user_id, prefix) do
+    with {:ok, page} <- Cursor.paginate(request, compiled, allowlist, paginate_opts, prefix),
+         {:ok, items} <- assigned_only(page.items, user_id, prefix) do
+      if items == [] and page.next_cursor != nil do
+        next = %{paginate_opts | cursor: page.next_cursor}
+        assigned_page(request, compiled, allowlist, next, user_id, prefix)
+      else
+        {:ok, %{page | items: items}}
+      end
+    end
+  end
+
+  defp assigned_only(items, user_id, prefix) do
+    Enum.reduce_while(Enum.reverse(items), {:ok, []}, fn item, {:ok, kept} ->
+      case check_assigned(user_id, item.record_id, prefix) do
+        :ok -> {:cont, {:ok, [item | kept]}}
+        {:error, :not_assigned} -> {:cont, {:ok, kept}}
+        {:error, _reason} = error -> {:halt, error}
+      end
+    end)
   end
 
   # -----------------------------------------------------------------------
@@ -1785,7 +1811,7 @@ defmodule Letflow.Modules.Exam.Session do
   Finalisation reads only the session's own verified snapshot (`Snapshot.fetch_verified/1`,
   `Snapshot.threshold/1`): the live `exam` row is never consulted.
 
-  Errors: `:not_found` (malformed id, absent, another tenant's, not short text, not pending, pending
+  Errors: `:own_answer` (T-5451: the session is the grader's own), `:not_found` (malformed id, absent, another tenant's, not short text, not pending, pending
   in a session not `grading_pending`: one outcome, INV-5), `:already_graded` (also after the session
   is finalised), `:score_out_of_range` (above the
   row's `max_score`), `{:grading_error, _}` (corrupt snapshot at the last mark; the mark is rolled
@@ -1806,7 +1832,7 @@ defmodule Letflow.Modules.Exam.Session do
              max_score: float(),
              session_status: String.t()
            }}
-          | {:error, :not_found | :already_graded | :score_out_of_range | term()}
+          | {:error, :not_found | :already_graded | :score_out_of_range | :own_answer | term()}
   def grade_answer(prefix, raw_session_id, raw_question_id, score, grader_id)
       when is_binary(prefix) and is_number(score) do
     with {:ok, session_id} <- Ecto.UUID.cast(raw_session_id |> to_string_id()),
@@ -1832,6 +1858,7 @@ defmodule Letflow.Modules.Exam.Session do
          :ok <- require_short_text(question_id, prefix),
          :ok <- require_pending_mark(row),
          :ok <- require_grading_pending(session),
+         :ok <- require_other_grader(session, grader_id),
          :ok <- require_score_in_range(score, row),
          :ok <- write_mark(row, score, grader_id, declared_score_fields(prefix), prefix),
          {:ok, session_status} <- finalise_if_complete(session, session_id, grader_id, prefix) do
@@ -1852,6 +1879,11 @@ defmodule Letflow.Modules.Exam.Session do
 
   defp score_filters(session_id, question_id),
     do: [eq("session_id", session_id), eq("question_id", question_id)]
+
+  # T-5451: nobody marks their own exam, whatever roles they hold.
+  defp require_other_grader(session, grader_id) do
+    if fv(session, "user_id") == grader_id, do: {:error, :own_answer}, else: :ok
+  end
 
   # Only the path that writes a pending mark needs a `grading_pending` session; an already graded
   # answer is a 409 whatever the session status (it is `submitted` after the last mark).

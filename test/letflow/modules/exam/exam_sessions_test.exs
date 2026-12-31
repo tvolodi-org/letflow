@@ -1593,6 +1593,25 @@ defmodule Letflow.Modules.Exam.RouterTest do
       assert Enum.any?(items, fn item -> item["record_id"] == exam.record_id end)
     end
 
+    test "T-5451: a CANDIDATE does not see an exam they are not assigned to" do
+      tenant = tenant("t5451-http-unassigned")
+      ctx = candidate_ctx(tenant)
+      %{exam: exam} = build_minimal_exam!(tenant.schema_name, %{"status" => "active"})
+
+      hidden =
+        ExamFixtures.create_record!(tenant.schema_name, "exam", %{
+          exam.field_values
+          | "title" => %{"en" => "Hidden exam"}
+        })
+
+      conn = request("GET", "/api/v1/modules/exam/exam-sessions/available", ctx)
+
+      assert conn.status == 200
+      assert Enum.map(json(conn)["items"], & &1["record_id"]) == [exam.record_id]
+      refute conn.resp_body =~ hidden.record_id
+      refute conn.resp_body =~ "Hidden exam"
+    end
+
     test "an archived exam is excluded from the response" do
       tenant = tenant("iss0718-excludes-archived")
       ctx = candidate_ctx(tenant)
