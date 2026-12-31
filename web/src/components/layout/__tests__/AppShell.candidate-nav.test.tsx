@@ -131,7 +131,7 @@ describe('ISS-0728 — candidate Exams nav entry (module-driven after REQ-412)',
     // REQ-945: a closed branch draws no link, so every branch is open before the reads below: an entry of a group
     // that this role must not see would otherwise hide in a closed branch and the reads would pass either way.
     openBranches()
-    expect(screen.queryByText('Instances')).not.toBeInTheDocument()
+    expect(screen.queryByText('Running processes')).not.toBeInTheDocument()
     expect(screen.queryByText('My Tasks')).not.toBeInTheDocument()
     expect(screen.queryByText('Business processes')).not.toBeInTheDocument()
     expect(screen.queryByText('DLQ')).not.toBeInTheDocument()

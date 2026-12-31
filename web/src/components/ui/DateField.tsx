@@ -66,7 +66,7 @@ function useTzHintOnce(ref: React.RefObject<HTMLElement | null>): boolean {
     const scope = el.closest('form, [data-lf-form], [role="tabpanel"]') ?? document.body
     const hints = Array.from(scope.querySelectorAll<HTMLElement>('[data-lf-tz-hint]'))
     if (hints.findIndex((h) => h === el) > 0) setFirst(false)
-  })
+  }, [ref])
   return first
 }
 

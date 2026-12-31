@@ -83,8 +83,8 @@ describe('S1 states', () => {
     fireEvent.click(screen.getByTestId('org-save'))
     const name = await screen.findByLabelText(/^Name/)
     await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'true'))
-    expect(name.closest('.lf-field')).toHaveTextContent('A value is not valid.')
-    expect(screen.getByRole('alert')).toHaveTextContent('A value is not valid.')
+    expect(name.closest('.lf-field')).toHaveTextContent('This value is not accepted.')
+    expect(screen.getByRole('alert')).toHaveTextContent('This value is not accepted.')
   })
 
   it('shows a success toast after a save', async () => {

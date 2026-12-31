@@ -107,7 +107,7 @@ describe('AppShell nav from /me/access', () => {
     renderShell(accessState('storekeeper'))
     const labels = navLabels()
     expect(labels).toContain('My Tasks')
-    for (const l of ['Users', 'Groups', 'Tokens', 'Webhooks', 'Promotion Reviews', 'Audit', 'Business processes', 'Instances', ...PLATFORM_ENTRIES]) {
+    for (const l of ['Users', 'Groups', 'Tokens', 'Webhooks', 'Promotion Reviews', 'Audit', 'Business processes', 'Running processes', ...PLATFORM_ENTRIES]) {
       expect(labels).not.toContain(l)
     }
   })

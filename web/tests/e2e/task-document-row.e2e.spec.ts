@@ -16,7 +16,7 @@ for (const width of [1440, 390]) {
     await expect(row).toContainText('WH-1 - Warehouse team')
     await expect(row.getByTestId('task-lines-summary')).toContainText('FA-0101 - Delivery van Gazelle Next × 1')
     await expect(row.getByTestId('task-assignee')).toHaveText('gate-b6-admin2')
-    await expect(row.getByTestId('task-issuer')).toHaveText('Issued by: gate-b6-admin')
+    await expect(row.getByTestId('task-issuer')).toHaveText('gate-b6-admin')
     await expect(row.getByTestId('task-doc-date')).toHaveText('Created: Nov 15, 2026 13:00')
     await expect(row).not.toContainText('Another user')
     // SR-13 (T-4481): the list is a column view now (created at, status, issuer, assignee, process, instance).

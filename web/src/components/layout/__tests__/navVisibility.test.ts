@@ -91,7 +91,7 @@ describe('role-based sidebar (golden-backed)', () => {
     // 'Tenant administration' (which reads as the administration of every tenant).
     expect(v.groupLabels).toEqual(['Work', 'Company administration'])
     expect(v.labels).toEqual([
-      'Instances', 'My Tasks', 'Business processes', 'Reports', 'Exams', 'Question Bank', 'Grading', 'Exam builder',
+      'Running processes', 'My Tasks', 'Business processes', 'Reports', 'Exams', 'Question Bank', 'Grading', 'Exam builder',
       'Legal companies', 'Sites', 'Departments', 'Positions', 'Employees', 'Locations', 'Location links',
       'Codes', 'Items', 'Lots', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Low stock', 'Conclusions', 'Quick count',
       'Asset cards', 'Asset documents', 'Asset balances', 'Asset movements', 'Asset counts', 'Asset settings',
@@ -144,7 +144,7 @@ describe('role-based sidebar (golden-backed)', () => {
     const v = view(setFor('taskWorker'))
     expect(v.groups).toEqual(['work'])
     expect(v.groupLabels).toEqual(['Work'])
-    expect(v.labels).toEqual(['Instances', 'My Tasks', 'Business processes', 'Reports', 'My maintenance orders'])
+    expect(v.labels).toEqual(['Running processes', 'My Tasks', 'Business processes', 'Reports', 'My maintenance orders'])
   })
 
   it('N4 scoped users (custom permission sets): exactly the entries their atoms allow', () => {

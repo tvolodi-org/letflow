@@ -158,7 +158,7 @@ test.describe('SH-02 — Session expiry handling', () => {
 
 test.describe('SH-03 — Role-aware navigation', () => {
   const ALL_NAV_LABELS = [
-    'Instances', 'My Tasks', 'Business processes', 'DLQ', 'Webhooks',
+    'Running processes', 'My Tasks', 'Business processes', 'DLQ', 'Webhooks',
     'Users', 'Groups', 'Tokens', 'Audit', 'Health', 'Metrics',
   ]
 
@@ -207,7 +207,7 @@ test.describe('SH-03 — Role-aware navigation', () => {
     await loginAsRole(page, request, USER_PROCESS_DESIGNER.username, USER_PROCESS_DESIGNER.password)
 
     // Visible items
-    await expect(page.getByRole('link', { name: 'Instances' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Running processes' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Business processes' })).toBeVisible()
 
     // REQ-945: a closed branch draws no link, so the branches are open before the reads below: an entry of a group

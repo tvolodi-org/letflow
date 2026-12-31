@@ -22,7 +22,6 @@ test('the list shows the created at, the status, the issuer, the assignee, the p
   await expect(row.getByTestId('task-issuer')).toContainText('Anna Issuer')
   await expect(row.getByTestId('task-assignee')).toBeVisible()
   await expect(row.getByTestId('task-process-code')).toHaveText('Stock document flow')
-  await expect(row.getByTestId('task-bp-instance')).toHaveText('aaaaaaaa')
 })
 
 test('a click on a column header sorts it and shows the direction', async ({ page }) => {

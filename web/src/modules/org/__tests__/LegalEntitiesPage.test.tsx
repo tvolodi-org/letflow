@@ -143,9 +143,9 @@ describe('REQ-961 required fields', () => {
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New LLP' } })
     fireEvent.change(screen.getByLabelText(/^BIN/), { target: { value: '111111111111' } })
     fireEvent.click(screen.getByTestId('org-save'))
-    expect(await screen.findByText('Name: A value is not valid.')).toBeInTheDocument()
+    expect(await screen.findByText('Name: This value is not accepted.')).toBeInTheDocument()
     // the banner of the write keeps the generic word: it speaks about the write, not about one field
-    expect(screen.getByRole('alert')).toHaveTextContent('A value is not valid.')
+    expect(screen.getByRole('alert')).toHaveTextContent('This value is not accepted.')
   })
 })
 

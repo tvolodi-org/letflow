@@ -75,6 +75,21 @@ function Host(p: Partial<LFLinesEditorProps<Ln>> & { initial?: Ln[]; start?: LeM
     </div>
   )
 }
+describe('T-5435: the count of the lines', () => {
+  it('names all the lines: the saved ones and the new one', () => {
+    render(<Host initial={[blank()]} />)
+    const count = document.querySelector('.lf-le__count')
+    expect(count?.textContent).toMatch(/1/)
+    expect(count?.textContent).not.toMatch(/\b0\b/)
+  })
+
+  it('names the saved lines and the new one together', () => {
+    render(<Host initial={[...mk(2), blank()]} />)
+    const count = document.querySelector('.lf-le__count')
+    expect(count?.textContent).toMatch(/3/)
+  })
+})
+
 const rows = () => screen.queryAllByTestId('line-editor-row')
 const rowOf = (i: number) => rows()[i]!
 

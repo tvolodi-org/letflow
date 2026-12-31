@@ -221,7 +221,7 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
   test('IN-UI-01/02: board shows required columns and URL-persisted filters', async ({ page }) => {
     await loginWithToken(page, token)
 
-    await page.getByRole('link', { name: 'Instances' }).click()
+    await page.getByRole('link', { name: 'Running processes' }).click()
     await page.waitForURL(/\/instances/)
 
     await expect(page.getByTestId('instance-board-table')).toBeVisible()
@@ -384,7 +384,7 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
   test('IN-UI-08: board/detail refresh indicator and manual refresh are visible and functional', async ({ page }) => {
     await loginWithToken(page, token)
 
-    await page.getByRole('link', { name: 'Instances' }).click()
+    await page.getByRole('link', { name: 'Running processes' }).click()
     await page.waitForURL(/\/instances/)
 
     const boardLabel = page.locator('span:has-text("Last refreshed:")').first()

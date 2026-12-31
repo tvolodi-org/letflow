@@ -471,7 +471,7 @@ const kk: Record<string, string> = {
   'org.error.notFound': 'Мұндай жазба енді жоқ. Тізім жаңартылды.',
   'org.error.generic': 'Сұраныс орындалмады. Қайталап көріңіз.',
   'org.error.unknown': 'Сервер сұранысты қабылдамады.',
-  'org.error.field_invalid': 'Мән жарамсыз.',
+  'org.error.field_invalid': 'Бұл мән қабылданбайды.',
   'org.error.field_not_allowed': 'Бұл өріске мұнда рұқсат жоқ.',
   'org.error.bin_taken': 'Бұл БСН басқа заңды тұлғада қолданылған.',
   'org.error.legal_entity_in_use': 'Заңды тұлғада жұмыс істейтін алаңдар немесе бөлімшелер қалды.',

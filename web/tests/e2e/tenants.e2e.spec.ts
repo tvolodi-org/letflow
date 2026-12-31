@@ -461,7 +461,7 @@ test.describe('TM tenants UI (TM-01, TM-02, TM-03, TM-04, TM-05)', () => {
     expect(linkCount, "Screen does not show 'Tenants' nav link for PROCESS_OPERATOR").toBe(0)
 
     // The 'Instances' link IS visible (confirming the sidebar rendered)
-    const instancesLink = page.getByRole('link', { name: 'Instances', exact: true })
+    const instancesLink = page.getByRole('link', { name: 'Running processes', exact: true })
     await expect(instancesLink).toBeVisible()
   })
 })

@@ -1,0 +1,161 @@
+/** t5435Words.test.ts — T-5435 (the GUI audit of 29 Dec 2026): the words the owner decided hold, and the
+ *  word "tenant" is gone from the company screens.
+ *
+ *  The test reads the catalogues only: the message catalogues of the tree, the glossary and the two
+ *  catalogues the decided words live in. It names the word, the file and the line, so a catalogue that
+ *  carries the old word is found without a browser and without a screen.
+ *
+ *  The screens of the platform operator keep the word "tenant": there it is the right word
+ *  (`pages/admin/tenants` — the owner of the platform registers the tenants there).
+ */
+import { describe, it, expect } from 'vitest'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import path from 'node:path'
+
+import { GLOSSARY } from '@/i18n/glossary'
+
+const REPO_ROOT = path.resolve(__dirname, '../../..')
+const SRC = path.join(REPO_ROOT, 'web', 'src')
+
+/** The word the owner took off the company screens: "tenant" in Russian and in Kazakh (T-5435). */
+const BANNED_WORDS = ['тенант', 'тұрант']
+
+/** The screens of the platform operator: there the word "tenant" is the right word. */
+const PLATFORM_OPERATOR = path.join('pages', 'admin', 'tenants')
+
+/** The catalogues that do not end in `Messages.ts` but hold the texts of a screen. */
+const EXTRA_CATALOGUES = [path.join('components', 'ui', 'DateField.tsx')]
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const full = path.join(dir, entry)
+    if (statSync(full).isDirectory()) walk(full, out)
+    else if (entry.endsWith('Messages.ts')) out.push(full)
+  }
+  return out
+}
+
+/** Every catalogue of the tree, the platform operator screens apart. */
+function companyCatalogues(): string[] {
+  const files = walk(SRC).concat(EXTRA_CATALOGUES.map((p) => path.join(SRC, p)))
+  return files.filter((f) => !f.includes(PLATFORM_OPERATOR))
+}
+
+/** One finding: the word, the file and the line it stands on. */
+interface Finding {
+  word: string
+  file: string
+  line: number
+  text: string
+}
+
+function findWord(files: string[], word: string): Finding[] {
+  const found: Finding[] = []
+  for (const file of files) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    lines.forEach((text, i) => {
+      if (text.toLowerCase().includes(word.toLowerCase())) {
+        found.push({ word, file: path.relative(REPO_ROOT, file), line: i + 1, text: text.trim() })
+      }
+    })
+  }
+  return found
+}
+
+/** The same, for a text that must not be there any more (the old word of a screen). */
+function findText(files: string[], needle: string): Finding[] {
+  const found: Finding[] = []
+  for (const file of files) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    lines.forEach((text, i) => {
+      if (text.includes(needle)) {
+        found.push({ word: needle, file: path.relative(REPO_ROOT, file), line: i + 1, text: text.trim() })
+      }
+    })
+  }
+  return found
+}
+
+const catalogue = (rel: string): string => readFileSync(path.join(SRC, rel), 'utf8')
+
+describe('T-5435: the decided words hold', () => {
+  it('the glossary holds the words the owner decided (29 Dec 2026)', () => {
+    expect(GLOSSARY['common.company']).toEqual({ en: 'company', ru: 'компания', kk: 'компания' })
+    expect(GLOSSARY['nav.runningProcesses']).toEqual({
+      en: 'Running processes',
+      ru: 'Запущенные процессы',
+      kk: 'іске қосылған процестер',
+    })
+    expect(GLOSSARY['common.storagePlace']).toEqual({
+      en: 'storage place',
+      ru: 'место хранения',
+      kk: 'сақтау орны',
+    })
+    expect(GLOSSARY['action.download']).toEqual({ en: 'Download', ru: 'Скачать', kk: 'Жүктеп алу' })
+    expect(GLOSSARY['action.upload']).toEqual({ en: 'Upload', ru: 'Загрузить', kk: 'Жүктеп салу' })
+  })
+
+  it('the menu of the processes and the page of the processes take the word of the glossary', () => {
+    const nav = catalogue(path.join('components', 'layout', 'navMessages.ts'))
+    expect(nav).toContain("GLOSSARY['nav.runningProcesses']")
+    const board = catalogue(path.join('pages', 'instances', 'instancesMessages.ts'))
+    expect(board).toContain("GLOSSARY['nav.runningProcesses']")
+  })
+
+  it('the state of an HR order names the approval it waits for', () => {
+    const hr = catalogue(path.join('modules', 'hr', 'hrMessages.ts'))
+    expect(hr).toContain("'hr.orders.state.executed': 'Awaiting approval',")
+    expect(hr).toContain("'hr.orders.state.executed': 'На утверждении',")
+    expect(hr).toContain("'hr.orders.state.executed': 'Бекітуді күтуде',")
+    // The old word reads as "carried out": it may not come back.
+    expect(findText([path.join(SRC, 'modules', 'hr', 'hrMessages.ts')], "state.executed': 'Исполнен'")).toEqual([])
+  })
+
+  it('the Kazakh of the official forms tells the download from the upload', () => {
+    const forms = catalogue(path.join('pages', 'admin', 'official-forms', 'officialFormsMessages.ts'))
+    expect(forms).toContain("'officialForms.row.download': ['Download', 'Скачать', 'Жүктеп алу']")
+    expect(forms).toContain("'officialForms.action.upload': ['Upload template', 'Загрузить шаблон', 'Үлгіні жүктеп салу']")
+    // The old word of the download in Kazakh is the word of the upload: it may not come back.
+    expect(findText([path.join(SRC, 'pages', 'admin', 'official-forms', 'officialFormsMessages.ts')], "'Жүктеу'")).toEqual([])
+  })
+})
+
+describe('T-5435: the word "tenant" is gone from the company screens', () => {
+  it('no catalogue of a company screen carries the word', () => {
+    const files = companyCatalogues()
+    const findings = BANNED_WORDS.flatMap((word) => findWord(files, word))
+    expect(
+      findings.map((f) => `${f.word} in ${f.file}:${f.line} — ${f.text}`),
+      'the word "tenant" stands on a company screen; the screens of the platform operator keep it',
+    ).toEqual([])
+  })
+
+  it('the screens of the platform operator keep the word', () => {
+    const files = walk(SRC).filter((f) => f.includes(PLATFORM_OPERATOR))
+    expect(files.length).toBeGreaterThan(0)
+    expect(findWord(files, 'тенант').length).toBeGreaterThan(0)
+  })
+})
+
+describe('T-5435: one name for a place and an error that says what is allowed', () => {
+  it('no catalogue calls a storage place a "location" in Russian', () => {
+    const files = companyCatalogues()
+    expect(findText(files, 'Местонахождение')).toEqual([])
+  })
+
+  it('the count of the quick count calls the place a storage place', () => {
+    const quick = catalogue(path.join('modules', 'stock', 'quickCount', 'quickCountMessages.ts'))
+    expect(quick).toContain("'stock.qc.location': 'Место хранения',")
+    expect(quick).toContain("'stock.qc.location': 'Storage place',")
+    expect(quick).toContain("'stock.qc.location': 'Сақтау орны',")
+  })
+
+  it('the error of a field of the org screens says that the value is not accepted', () => {
+    const org = catalogue(path.join('modules', 'org', 'orgMessages.ts'))
+    expect(org).toContain("'org.error.field_invalid': 'This value is not accepted.',")
+    expect(org).toContain("'org.error.field_invalid': 'Это значение не принимается.',")
+    expect(org).toContain("'org.error.field_invalid': 'Бұл мән қабылданбайды.',")
+    // The old wording said nothing about what is allowed: it may not come back.
+    expect(findText([path.join(SRC, 'modules', 'org', 'orgMessages.ts')], 'Недопустимое значение.')).toEqual([])
+  })
+})

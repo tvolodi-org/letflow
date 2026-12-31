@@ -40,7 +40,7 @@ describe('the sort state of the task list (T-4481)', () => {
   })
 
   it('the columns the server can order by are the ones the task list shows', () => {
-    expect([...SORT_KEYS]).toEqual(['created_at', 'status', 'issuer', 'assignee', 'process_code', 'instance_id'])
+    expect([...SORT_KEYS]).toEqual(['created_at', 'status', 'issuer', 'assignee', 'process_code'])
   })
 })
 
