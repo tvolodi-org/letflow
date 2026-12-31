@@ -1771,7 +1771,7 @@
           "lib/letflow/modules/stock/voice_post_guard.ex::Letflow.Modules.Stock.VoicePostGuard.check",
           "lib/letflow/modules/stock/voice_post_guard.ex::Letflow.Modules.Stock.VoicePostGuard.four_eyes_on?"
         ],
-        "result": "a draft (kind, items, location, quantity, transcript); read only. The typed post-direct route issues and posts a draft document, or refuses with the reason"
+        "result": "a draft (kind, items, location, quantity, transcript); read only. A quantity that is not a number is dropped with the reason invalid_quantity, and the model prompt names the language of the request when the request carries one. The typed post-direct route issues and posts a draft document, or refuses with the reason"
       },
       {
         "actor": "SHARED_ACCESS",

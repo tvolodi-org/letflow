@@ -52810,6 +52810,7 @@ requirements:
     owner: ELIXIR-DEV
     status: in_progress
     # synced 2026-12-29: merged: d11a12fa3; not built: AC5 no invalid_quantity reason (non-number is bad_answer; zero is dropped outside count); AC7 prompt takes no language hint. File and function names differ (voice_draft.ex, voice_prompt.ex).
+    # synced 2026-12-31 (T-5502): the two parts the note of 2026-12-29 named are built: a quantity that is not a number is read by VoiceDraft.parse_answer/1 and dropped by the check with the reason invalid_quantity (the quantity is null, the draft keeps its kind); the prompt builder takes the language hint (VoicePrompt.build/3: the hint, the items, the locations; the text names Russian or Kazakh, with no hint it names none; the voice route passes the lang of the request). Tests: VD-R9 and VD-A3b (test/letflow/modules/stock/voice_draft_test.exs), VP-8 (test/letflow/modules/stock/voice_prompt_test.exs), V-CHN-3 (test/letflow/modules/stock/voice_router_test.exs), R-10 (test/letflow/modules/stock/voice_regression_test.exs). Not built: the entry's own file and function names (voice/check.ex, voice/prompt.ex, Check.parse_answer/1, Check.draft/4, Letflow.Modules.Stock.Voice.Prompt.build/3). The zero rule of criterion 5 is unchanged: a zero quantity on a kind other than count is dropped with bad_quantity, as D2a built it (docs/assets/voice-port-design.md section 5) - the Qoimeks source this entry cites (server/internal/store/store.go) refuses a zero quantity outside the count kind and the UAT scenarios qoimeks-voice-5 and qoimeks-voice-6 state the same rule, so the entry's literal "0 gives the text 0" is read as the count case.
     stage: S7
     gh: 3881
     # Source: docs/assets/voice-port-design.md (T-1285, the design REQ-731 asked for; REQ-731's text names the file docs/assets/voice-input.md, the delivered file is docs/assets/voice-port-design.md) sections 1 (items 3 to 5), 3 (what the model sees), 4 (draft shape), 5 (the server check) and 7 (test material); owner decisions D-061 (the Qoimeks Go code is not reused), D-063, D-085, D-086 in ai-dala-portfolio/DECISIONS.md; entry REQ-731 on origin/main. Code read on origin/main 8e8658e3a: lib/letflow/modules/catalog_items/catalog_items.ex and lib/letflow/modules/locations/locations.ex (lookup/2, active?/2, no list function), priv/modules/catalog_items/entity_definitions/catalog_item.json (fields code, name, base_uom_id, active), priv/modules/locations/entity_definitions/location_node.json (fields code, name, active), test/letflow/documents/print_layout_test.exs (test SC1, the source scan of a pure module: no Repo, DateTime, System or :httpc).
@@ -58378,6 +58379,7 @@ requirements:
     owner: ELIXIR-DEV
     status: done
     # synced 2026-12-23: a30d35b6f, 72bb2a4cb, 69227f749
+    # synced 2026-12-31: built: the read route of the stored per-card exceptions (GET /api/v1/modules/maintenance/cards/:card_id/class, task T-5504): it answers what is stored (the class, the exceptions of the card, the date of the link), 404 for a card of another tenant and 403 for a role without MaintenanceRead (test/letflow/modules/maintenance/classes_router_test.exs CR-1..CR-3); the eight routes and the criteria of this entry stay as they are. Not built: the class section of the plan page still derives the exceptions from the plan instead of reading that route.
     stage: S7
     gh: 5921
     # Source: task T-4226 design (state/tasks/T-4226/design.md), read on origin/main 305828443. The web half (classes screen, card section, order columns, combine-mode choice) is part 2 and is queued as its own task.
@@ -59584,8 +59586,8 @@ requirements:
   - id: REQ-926
     title: "MES M2: routes and the permission for recipes, recipe versions and ingredient lines, and the approval freeze, on top of the recipe writers already on main (mes_core 0.2.0; BP-MES-11, extends BP-MES-04)"
     owner: ELIXIR-DEV
-    status: pending
-    # synced 2026-12-29: merged: 207bf6ccc; not built: AC7 a replayed Idempotency-Key does not answer the stored result; it answers 409 (the writer's plain refusal; PR 5946 and the test say so). Everything else is built; needs either the replay answer or an amended entry.
+    status: done
+    # synced 2026-12-31: done: AC7 is built by this change: a replayed Idempotency-Key on a recipe route answers the stored result of the first call (the same record, no second row, no second audit entry); a different request under the same key stays refused with 409 idempotency_key_reuse. Everything else was already built (sync of 29 Dec 2026).
     stage: S7
     gh: 5908
     # Source: task T-4939 (PM 22 Dec 2026, owner GO for MES phase 1); docs/design/mes/13-phase1-plan.md sections 3 (row M2), 4.2, 9, 12 and 13 item 1, read on origin/main; docs/design/mes/10-batch-slice-P2.md section 7; decision docs/migration/decisions/0087-mes-posting-without-third-copy.md D7; code read on origin/main: lib/letflow/modules/mes_core/recipes.ex, lib/letflow/modules/mes_core/mes_core.ex (version 0.5.0, permissions: [], route_policies: []), test/letflow/modules/mes_core/recipes_test.exs R-01..R-10.
