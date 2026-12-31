@@ -3,6 +3,9 @@ defmodule Letflow.Modules.Assets.Documents.PostRoutes do
   REQ-752 criterion 4 and the REQ-756 gap (BP-ASSETS-09): the work of `POST documents/:id/post` and
   `POST documents/:id/cancel`.
 
+  `posting_missing/2` is the fact the read route carries for the screen: it tells the user that the
+  posting of an issued document was never started, so the two actions above are worth offering.
+
   Neither route writes a ledger row. The entry is written only when the TENANT_ADMIN completes the
   commission task, and `Posting.reverse/6` stays the only core reversal.
 
@@ -29,6 +32,29 @@ defmodule Letflow.Modules.Assets.Documents.PostRoutes do
 
   @default_reason "cancelled by the administrator"
   @reason_max_bytes 2_000
+
+  @doc """
+  Whether the retry route would accept the document: its posting start was lost.
+
+  The checks are the ones of `retry_post/4` (`retryable_state/1`, `postable/2`, `nothing_started/2` and
+  `not_acquisition/1`), so the field and the route cannot disagree. The definition of the kind is not
+  read here: a tenant that switched its definition off is refused at the route with
+  `definition_not_active`.
+  """
+  @spec posting_missing(String.t(), map()) :: boolean()
+  def posting_missing(prefix, view) do
+    match?(:ok, retryable_state(view)) and
+      match?(:ok, postable(prefix, view)) and
+      match?(:ok, nothing_started(prefix, view.id)) and
+      issued_without_acquisition?(prefix, view)
+  end
+
+  defp issued_without_acquisition?(prefix, view) do
+    case Posting.issued(prefix, view.id) do
+      nil -> false
+      issued -> match?(:ok, not_acquisition(issued))
+    end
+  end
 
   @doc "Retry route. `fetch` is `fn prefix, id -> {:ok, view} | {:error, term} end`."
   @spec retry_post(String.t(), term(), map(), (String.t(), term() -> term())) ::

@@ -4,7 +4,7 @@ defmodule Letflow.Modules.Assets.PostRoutesTest do
   @moduledoc """
   REQ-752 criterion 4 and the REQ-756 gap (BP-ASSETS-09): `POST documents/:id/post` (`AssetsPost`, the
   retry of a lost posting start) and `POST documents/:id/cancel` (`AssetsReverse`), both served by
-  `Letflow.Modules.Assets.Documents.PostRoutes`. Neither writes a ledger row. Ids PR-1..PR-8.
+  `Letflow.Modules.Assets.Documents.PostRoutes`. Neither writes a ledger row. Ids PR-1..PR-9.
   """
 
   use Letflow.DataCase, async: false
@@ -174,5 +174,34 @@ defmodule Letflow.Modules.Assets.PostRoutesTest do
 
     assert PostRoutes.cancel("x", "id", %{}, "actor", fn _, _ -> {:error, :not_found} end) ==
              {:error, :not_found}
+  end
+
+  # PR-9: the fact the screen reads (REQ-756 criterion 4): the retry route would accept the document.
+  test "PR-9 the read carries posting_missing: true only where the retry route would accept the document",
+       ctx do
+    lost = lost_start!(ctx)
+    assert D.get!(ctx, lost)["posting_missing"] == true
+
+    # a posting waits: the retry route refuses it
+    pending = issue_card!(ctx, ctx.ma.fixed)
+    assert D.get!(ctx, pending)["posting_missing"] == false
+
+    # a draft: the retry route refuses it
+    draft = D.save!(ctx)["id"]
+    assert D.get!(ctx, draft)["posting_missing"] == false
+
+    # a posted document: the retry route refuses it
+    posted = D.run_task!(ctx, pending)
+    assert D.get!(ctx, posted["id"])["posting_missing"] == false
+
+    # a reversed document: the retry route refuses it
+    reversed = issue_card!(ctx, ctx.ma.low)
+    D.run_task!(ctx, reversed)
+    D.mark_reversed!(ctx, reversed, "assets_commission", ctx.ma.unit)
+    assert D.get!(ctx, reversed)["posting_missing"] == false
+
+    # a cancelled document: the retry route refuses it
+    cancel(ctx.tok_a, lost) |> D.status!(200)
+    assert D.get!(ctx, lost)["posting_missing"] == false
   end
 end
