@@ -13,11 +13,17 @@ const can = (...atoms: string[]) => (a: string) => atoms.includes(a)
 
 describe('M1 actionsFor', () => {
   it('draft: edit, discard and issue need AssetsPost; posted: reverse needs AssetsReverse; no other state has an action', () => {
-    expect(actionsFor('draft', can('AssetsPost'))).toEqual({ edit: true, discard: true, issue: true, reverse: false })
-    expect(actionsFor('draft', can('AssetsRead', 'AssetsReverse'))).toEqual({ edit: false, discard: false, issue: false, reverse: false })
-    expect(actionsFor('posted', can('AssetsReverse'))).toEqual({ edit: false, discard: false, issue: false, reverse: true })
-    expect(actionsFor('posted', can('AssetsPost'))).toEqual({ edit: false, discard: false, issue: false, reverse: false })
-    for (const s of ['issued', 'reversed', 'cancelled']) expect(actionsFor(s, can('AssetsPost', 'AssetsReverse'))).toEqual({ edit: false, discard: false, issue: false, reverse: false })
+    expect(actionsFor('draft', can('AssetsPost'))).toEqual({ edit: true, discard: true, issue: true, reverse: false, retry: false, cancel: false })
+    expect(actionsFor('draft', can('AssetsRead', 'AssetsReverse'))).toEqual({ edit: false, discard: false, issue: false, reverse: false, retry: false, cancel: false })
+    expect(actionsFor('posted', can('AssetsReverse'))).toEqual({ edit: false, discard: false, issue: false, reverse: true, retry: false, cancel: false })
+    expect(actionsFor('posted', can('AssetsPost'))).toEqual({ edit: false, discard: false, issue: false, reverse: false, retry: false, cancel: false })
+    for (const s of ['issued', 'cancelled']) expect(actionsFor(s, can('AssetsPost', 'AssetsReverse'))).toEqual({ edit: false, discard: false, issue: false, reverse: false, retry: false, cancel: false })
+    // a reversed document is cancelled without the server's fact (REQ-756 criterion 4)
+    expect(actionsFor('reversed', can('AssetsReverse'))).toEqual({ edit: false, discard: false, issue: false, reverse: false, retry: false, cancel: true })
+    // an issued document whose posting was never started: Retry posting and Cancel document
+    expect(actionsFor('issued', can('AssetsPost', 'AssetsReverse'), undefined, true)).toEqual({ edit: false, discard: false, issue: false, reverse: false, retry: true, cancel: true })
+    expect(actionsFor('issued', can('AssetsPost'), undefined, true)).toEqual({ edit: false, discard: false, issue: false, reverse: false, retry: true, cancel: false })
+    expect(actionsFor('issued', can('AssetsReverse'), undefined, true)).toEqual({ edit: false, discard: false, issue: false, reverse: false, retry: false, cancel: true })
   })
 })
 
@@ -85,7 +91,7 @@ describe('K1/K9b change of kind', () => {
     const can = (...a: string[]) => (atom: string) => a.includes(atom)
     expect(actionsFor('posted', can('AssetsReverse'), 'kind_change').reverse).toBe(false)
     for (const k of ['commission', 'change', 'handover', 'writeoff']) expect(actionsFor('posted', can('AssetsReverse'), k).reverse).toBe(true)
-    expect(actionsFor('draft', can('AssetsPost'), 'kind_change')).toEqual({ edit: true, discard: true, issue: true, reverse: false })
+    expect(actionsFor('draft', can('AssetsPost'), 'kind_change')).toEqual({ edit: true, discard: true, issue: true, reverse: false, retry: false, cancel: false })
   })
   it('a not_linked refusal carries its side', () => {
     expect(documentErrorInfo({ status: 422, details: { reason: 'not_linked', side: 'asset', line_no: 2 } })).toMatchObject({ side: 'asset', lineNo: 2 })
@@ -121,7 +127,7 @@ describe('O-K2 opening sides and reverse', () => {
     const doc = { id: 'd', kind: 'opening', state: 'posted', number: 'AOP-1', event_time: null, org_unit_id: 'u', lines: [] } as AssetDocument
     expect(sidesOf(doc).from).toEqual({ orgUnitId: 'u', locationId: null, responsibleId: null, userId: null })
     expect(actionsFor('posted', can('AssetsReverse'), 'opening').reverse).toBe(true)
-    expect(actionsFor('draft', can('AssetsPost'), 'opening')).toEqual({ edit: true, discard: true, issue: true, reverse: false })
+    expect(actionsFor('draft', can('AssetsPost'), 'opening')).toEqual({ edit: true, discard: true, issue: true, reverse: false, retry: false, cancel: false })
   })
 })
 
