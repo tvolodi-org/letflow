@@ -724,7 +724,6 @@ defmodule Letflow.Modules.Maintenance.Plans do
 
   defp move_new(prefix, ctx, move, actor, opts) do
     class = ctx.class
-    lfv = ctx.link.field_values
     settings = Settings.plan_settings(prefix)
 
     ctx_run = %{
@@ -749,21 +748,59 @@ defmodule Letflow.Modules.Maintenance.Plans do
         make_opts =
           opts |> Map.take([:actor_id, :activator, :actor_roles]) |> Map.put(:actor_id, actor)
 
-        case make(prefix, cand, ctx.card, make_opts) do
-          {tag, _} when tag in [:made, :existing, :duplicate] ->
-            finish_new(prefix, ctx, move, cand, actor, lfv)
-
-          {:inactive, _} ->
-            {:error, :asset_card_inactive}
-
-          {:failed, _, reason} ->
-            {:error, if(is_atom(reason), do: reason, else: :move_failed)}
-        end
+        new_order(prefix, ctx, move, cand, actor, make_opts)
     end
   end
 
-  defp finish_new(prefix, ctx, move, cand, actor, _lfv) do
-    keys = [cand.entry["work_key"] | cand.entry["includes"]]
+  # A new order, the anchors and the audit row are one transaction: a move whose audit row cannot
+  # be written leaves no order. An order already made under this key (a run that stopped between the
+  # order and its bookkeeping rows) is replayed by `Orders.create/3`, which cannot run inside a
+  # transaction; it changes no date, so only the redate that follows it must be atomic.
+  defp new_order(prefix, ctx, move, cand, actor, opts) do
+    key =
+      order_key(cand.card_id, cand.class.record_id, cand.entry["work_key"], cand.entry["date"])
+
+    if replay?(prefix, key) do
+      with :ok <- made(make(prefix, cand, ctx.card, opts)),
+           {order_id, _keys} when is_binary(order_id) <- due_order(prefix, ctx, move, cand) do
+        keys = [cand.entry["work_key"] | cand.entry["includes"]]
+        rows = due_rows(prefix, ctx.card["record_id"], ctx.class.record_id)
+        move_existing(prefix, %{ctx | rows: rows}, %{move | work_key: hd(keys)}, order_id, actor)
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :move_failed}
+      end
+    else
+      Repo.transaction(fn ->
+        with :ok <- made(make(prefix, cand, ctx.card, opts)),
+             {order_id, keys} = due_order(prefix, ctx, move, cand),
+             :ok <- store_anchors(prefix, ctx, move, keys, actor),
+             :ok <-
+               audit_move(
+                 prefix,
+                 actor,
+                 ctx,
+                 move,
+                 keys,
+                 order_id,
+                 Date.to_iso8601(move.due),
+                 true
+               ) do
+          move_view(ctx, move, order_id, keys, true)
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+    end
+  end
+
+  defp made({tag, _}) when tag in [:made, :existing, :duplicate], do: :ok
+  defp made({:inactive, _}), do: {:error, :asset_card_inactive}
+
+  defp made({:failed, _, reason}),
+    do: {:error, if(is_atom(reason), do: reason, else: :move_failed)}
+
+  defp due_order(prefix, ctx, move, cand) do
     due_iso = Date.to_iso8601(move.due)
 
     order_id =
@@ -773,16 +810,7 @@ defmodule Letflow.Modules.Maintenance.Plans do
         if r["work_key"] == cand.entry["work_key"] and r["due_date"] == due_iso, do: r["order_id"]
       end)
 
-    # The series anchors and the audit row together. The order itself was made above, outside
-    # any transaction (the replay path of `Orders.create/3` cannot run inside one).
-    Repo.transaction(fn ->
-      with :ok <- store_anchors(prefix, ctx, move, keys, actor),
-           :ok <- audit_move(prefix, actor, ctx, move, keys, order_id, due_iso, true) do
-        move_view(ctx, move, order_id, keys, true)
-      else
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
+    {order_id, [cand.entry["work_key"] | cand.entry["includes"]]}
   end
 
   defp store_anchors(_prefix, _ctx, %{scope: "this_date"}, _keys, _actor), do: :ok

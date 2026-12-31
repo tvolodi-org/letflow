@@ -189,7 +189,33 @@ defmodule Letflow.Modules.Maintenance.PlanMoveTest do
 
   defp d(date), do: Date.to_iso8601(date)
 
+  defp refuse_move_audit!(schema) do
+    Repo.query!(~s|CREATE FUNCTION "#{schema}".t5450_refuse() RETURNS trigger LANGUAGE plpgsql
+      AS 'BEGIN RAISE EXCEPTION ''t5450''; END'|)
+
+    Repo.query!(~s|CREATE TRIGGER t5450_refuse BEFORE INSERT ON "#{schema}".audit_entries
+      FOR EACH ROW WHEN (NEW.action = 'maintenance_plan.due_moved')
+      EXECUTE FUNCTION "#{schema}".t5450_refuse()|)
+  end
+
   describe "T-5450: a move never happens without its audit row" do
+    test "no order yet: when the audit row cannot be written no order is made", ctx do
+      {card, _c, anchor} = setup_card(ctx)
+      due = Date.shift(anchor, month: 1)
+      refuse_move_audit!(ctx.a.schema_name)
+
+      conn =
+        move(ctx, card, %{
+          "work_key" => "w",
+          "due_date" => d(due),
+          "new_date" => d(Date.shift(due, day: 3))
+        })
+
+      assert conn.status >= 400, conn.resp_body
+      assert orders(ctx, card) == []
+      assert due_rows(ctx, card) == []
+    end
+
     test "a reason with a NUL byte is refused before anything moves", ctx do
       {card, _c, anchor} = setup_card(ctx)
       due = Date.shift(anchor, month: 1)
@@ -212,14 +238,7 @@ defmodule Letflow.Modules.Maintenance.PlanMoveTest do
       {card, _c, anchor} = setup_card(ctx)
       due = Date.shift(anchor, month: 1)
       {:ok, _} = run!(ctx, due)
-      schema = ctx.a.schema_name
-
-      Repo.query!(~s|CREATE FUNCTION "#{schema}".t5450_refuse() RETURNS trigger LANGUAGE plpgsql
-        AS 'BEGIN RAISE EXCEPTION ''t5450''; END'|)
-
-      Repo.query!(~s|CREATE TRIGGER t5450_refuse BEFORE INSERT ON "#{schema}".audit_entries
-        FOR EACH ROW WHEN (NEW.action = 'maintenance_plan.due_moved')
-        EXECUTE FUNCTION "#{schema}".t5450_refuse()|)
+      refuse_move_audit!(ctx.a.schema_name)
 
       conn =
         move(ctx, card, %{

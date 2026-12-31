@@ -127,10 +127,15 @@ defmodule Letflow.Webhooks do
 
   @signature_header "X-Letflow-Signature"
   @http_timeout_ms 10_000
-  # T-5450: the cap of a target's answer. `:httpc` has no option for it, so the request is
-  # streamed and cancelled above the cap. OTP streams 200 and 206 answers only: an answer with
-  # another status is buffered whole by `:httpc` (bounded by the timeout) before we see it.
+  # T-5450: the cap of a target's answer, whatever its status. `:httpc` has no option for it.
+  # It streams 200 and 206 answers, which are counted chunk by chunk. An answer with another
+  # status is held by the connection process until it is complete, so that process is watched:
+  # above `@max_held_bytes` (the cap, plus room for the headers and buffers) the request is
+  # cancelled. A complete body above the cap is refused too.
   @max_response_bytes 1024 * 1024
+  @max_held_bytes 3 * @max_response_bytes
+  @watch_interval_ms 5
+  @connect_margin_ms 500
 
   # ===========================================================================
   # create/2 (design §3.1)
@@ -532,15 +537,19 @@ defmodule Letflow.Webhooks do
     # :webhook_ssrf_validation_enabled defaults to true; set to false in delivery
     # tests only so the local :gen_tcp test server's http://127.0.0.1:PORT URL passes.
     if Application.get_env(:letflow, :webhook_ssrf_validation_enabled, true) do
-      dispatch_http(target_url, json_body, signature, &UrlValidator.default_resolver/1)
+      # The resolver is replaceable so that a test can answer a name itself (DNS rebinding);
+      # whatever it answers is still judged by the validator.
+      resolver =
+        Application.get_env(:letflow, :webhook_dns_resolver, &UrlValidator.default_resolver/1)
+
+      dispatch_http(target_url, json_body, signature, resolver)
     else
-      do_dispatch_http({target_url, nil}, json_body, signature)
+      do_dispatch_http({target_url, [nil]}, json_body, signature)
     end
   end
 
-  # Test-injectable variant for DNS-rebinding tests (AC4 per design §6.2). The name is resolved
-  # ONCE: the validator judges that answer and the request connects to an address of it, so a
-  # second, different answer of the DNS (rebinding) is never used.
+  # The name is resolved ONCE: the validator judges that answer and the request connects to an
+  # address of it, so a second, different answer of the DNS (rebinding) is never used.
   defp dispatch_http(target_url, json_body, signature, dns_resolver) do
     host = URI.parse(target_url).host || ""
     answer = dns_resolver.(String.to_charlist(host))
@@ -550,48 +559,79 @@ defmodule Letflow.Webhooks do
         {:FAILED, nil, "target_url not allowed (SSRF protection)"}
 
       :ok ->
-        do_dispatch_http({target_url, first_address(answer)}, json_body, signature)
+        do_dispatch_http({target_url, checked_addresses(answer)}, json_body, signature)
     end
   end
 
-  defp first_address({:ok, [{_family, address, _opts} | _]}), do: address
-  defp first_address(_no_answer), do: nil
+  # Every checked address, in the order of the answer. `[nil]` (an IP-literal URL asks for no
+  # lookup) means: connect as the URL says.
+  defp checked_addresses({:ok, [_ | _] = answer}),
+    do: Enum.map(answer, fn {_family, address, _opts} -> address end)
+
+  defp checked_addresses(_no_answer), do: [nil]
 
   # A delivery record holds the status code only: the response body and the text of a transport
   # error can carry the target's data or internal addresses.
-  defp do_dispatch_http({target_url, address}, json_body, signature) do
-    {url, host_headers, tls_options} = PinnedTarget.build(target_url, address)
-
-    headers =
-      [
-        {~c"content-type", ~c"application/json"},
-        {String.to_charlist(@signature_header), String.to_charlist(signature)}
-      ] ++ host_headers
-
-    request = {url, headers, ~c"application/json", json_body}
-
+  defp do_dispatch_http({target_url, addresses}, json_body, signature) do
     # `autoredirect: false` is NOT the :httpc default: without it :httpc
     # follows up to five redirects, so a validated target could answer 302
     # and make the server fetch an unvalidated internal URL (SSRF).
+    send_to = fn address, connect_timeout ->
+      {url, host_headers, tls_options} = PinnedTarget.build(target_url, address)
+
+      headers =
+        [
+          {~c"content-type", ~c"application/json"},
+          {String.to_charlist(@signature_header), String.to_charlist(signature)}
+        ] ++ host_headers
+
+      :httpc.request(
+        :post,
+        {url, headers, ~c"application/json", json_body},
+        [
+          {:timeout, @http_timeout_ms},
+          {:connect_timeout, connect_timeout},
+          {:autoredirect, false}
+        ] ++ tls_options,
+        sync: false,
+        stream: :self,
+        body_format: :binary
+      )
+    end
+
     # A task of its own: the streamed answer arrives as messages, which must not reach (or
-    # stay in) the caller's mailbox. The deadline is enforced by `await_answer/2`.
+    # stay in) the caller's mailbox. The deadline is enforced by `await_answer/3`.
     fn ->
       deadline = System.monotonic_time(:millisecond) + @http_timeout_ms
-
-      case :httpc.request(
-             :post,
-             request,
-             [{:timeout, @http_timeout_ms}, {:autoredirect, false}] ++ tls_options,
-             sync: false,
-             stream: :self,
-             body_format: :binary
-           ) do
-        {:ok, ref} -> await_answer(ref, %{deadline: deadline, size: 0, status: 200})
-        {:error, reason} -> {:FAILED, nil, "transport error: #{error_class(reason)}"}
-      end
+      # The request body is held by the connection process too: it is not part of the answer.
+      held_limit = @max_held_bytes + 2 * byte_size(json_body)
+      first_reachable(addresses, send_to, %{deadline: deadline, held_limit: held_limit})
     end
     |> Task.async()
     |> Task.await(:infinity)
+  end
+
+  # Tries the checked addresses in turn. Only a failed CONNECT moves on to the next one: then
+  # nothing was sent. Each address gets its share of the time that is left for connecting.
+  defp first_reachable([address | rest], send_to, limits) do
+    remaining = max(limits.deadline - System.monotonic_time(:millisecond), 1)
+    # The margin lets a connect that times out be reported as one, before the deadline.
+    connect_timeout = max(div(remaining - @connect_margin_ms, length(rest) + 1), 1)
+
+    case attempt_address(address, connect_timeout, send_to, limits) do
+      {:FAILED, nil, "transport error: connection failed"} when rest != [] ->
+        first_reachable(rest, send_to, limits)
+
+      outcome ->
+        outcome
+    end
+  end
+
+  defp attempt_address(address, connect_timeout, send_to, limits) do
+    case send_to.(address, connect_timeout) do
+      {:ok, ref} -> await_answer(ref, Map.merge(limits, %{size: 0, status: 200}))
+      {:error, reason} -> {:FAILED, nil, "transport error: #{error_class(reason)}"}
+    end
   end
 
   defp await_answer(ref, %{deadline: deadline} = state) do
@@ -611,18 +651,55 @@ defmodule Letflow.Webhooks do
       {:http, {^ref, :stream_end, _headers}} ->
         {:SUCCESS, state.status, nil}
 
-      {:http, {^ref, {{_version, status_code, _reason_phrase}, _headers, _body}}}
-      when status_code >= 200 and status_code < 300 ->
-        {:SUCCESS, status_code, nil}
-
-      {:http, {^ref, {{_version, status_code, _reason_phrase}, _headers, _body}}} ->
-        {:FAILED, status_code, "HTTP #{status_code}"}
+      {:http, {^ref, {{_version, status_code, _reason_phrase}, _headers, body}}} ->
+        whole_answer(status_code, body)
 
       {:http, {^ref, {:error, reason}}} ->
         {:FAILED, nil, "transport error: #{error_class(reason)}"}
     after
-      max(deadline - System.monotonic_time(:millisecond), 0) ->
-        give_up(ref, "timeout")
+      max(min(@watch_interval_ms, deadline - System.monotonic_time(:millisecond)), 0) ->
+        cond do
+          System.monotonic_time(:millisecond) >= deadline ->
+            give_up(ref, "timeout")
+
+          held_bytes(ref) > state.held_limit ->
+            give_up(ref, "response too large")
+
+          true ->
+            await_answer(ref, state)
+        end
+    end
+  end
+
+  defp whole_answer(_status_code, body) when byte_size(body) > @max_response_bytes,
+    do: {:FAILED, nil, "transport error: response too large"}
+
+  defp whole_answer(status_code, _body) when status_code >= 200 and status_code < 300,
+    do: {:SUCCESS, status_code, nil}
+
+  defp whole_answer(status_code, _body), do: {:FAILED, status_code, "HTTP #{status_code}"}
+
+  # What the connection process of this request holds: its heap and the binaries it refers to.
+  # `:httpc.info/0` names the process of every open request.
+  defp held_bytes(ref) do
+    handlers = Keyword.get(:httpc.info(), :handlers, [])
+
+    for {pid, refs} <- handlers, ref in refs, reduce: 0 do
+      total -> total + process_bytes(pid)
+    end
+  end
+
+  defp process_bytes(pid) do
+    :erlang.garbage_collect(pid)
+
+    case Process.info(pid, [:memory, :binary]) do
+      [memory: memory, binary: binaries] ->
+        binaries
+        |> Enum.uniq_by(&elem(&1, 0))
+        |> Enum.reduce(memory, fn {_id, size, _refs}, total -> total + size end)
+
+      nil ->
+        0
     end
   end
 
