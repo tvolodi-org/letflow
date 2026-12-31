@@ -427,9 +427,7 @@ void main() {
   // T-5501: the dialog opens with the counted quantity as people write it
   // (2,5 in ru and kk, 2.5 in en, no trailing zeros), and saving it unchanged
   // sends the server's decimal text.
-  FakePutCapableHttpGateway countedGateway() => FakePutCapableHttpGateway((
-    c,
-  ) {
+  FakePutCapableHttpGateway countedGateway() => FakePutCapableHttpGateway((c) {
     if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
     if (c.path.endsWith('/lines')) {
       return {
