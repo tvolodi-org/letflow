@@ -1,5 +1,12 @@
 defmodule Letflow.Voice.VoiceRuntimeConfigTest do
-  @moduledoc "REQ-740 AC2: config/runtime.exs voice block, evaluated with RuntimeConfigEval."
+  @moduledoc """
+  REQ-740 AC2: config/runtime.exs voice block, evaluated with RuntimeConfigEval.
+
+  REQ-863 AC5: the block carries the speech-to-text provider kind it was given,
+  `elevenlabs` included (the runtime layer does not filter the kind; the known kinds
+  are decided by `Letflow.Voice.Settings`), and it still reads exactly the nine
+  `LETFLOW_VOICE_*` variables: the second provider kind needs no new variable.
+  """
   use ExUnit.Case, async: false
   @moduletag :unit
   @moduletag :slow
@@ -19,6 +26,14 @@ defmodule Letflow.Voice.VoiceRuntimeConfigTest do
     "LETFLOW_VOICE_LLM_API_KEY" => @key_marker <> "-llm",
     "LETFLOW_VOICE_LLM_JSON_MODE" => "schema"
   }
+
+  # The nine variables config/runtime.exs reads for the voice block (REQ-740). The list is
+  # the one of the helper's runtime_vars/0, which mirrors config/runtime.exs.
+  @voice_vars ~w(
+    LETFLOW_VOICE_STT_PROVIDER LETFLOW_VOICE_STT_MODEL LETFLOW_VOICE_STT_BASE_URL
+    LETFLOW_VOICE_STT_API_KEY LETFLOW_VOICE_LLM_PROVIDER LETFLOW_VOICE_LLM_MODEL
+    LETFLOW_VOICE_LLM_BASE_URL LETFLOW_VOICE_LLM_API_KEY LETFLOW_VOICE_LLM_JSON_MODE
+  )
 
   setup do
     R.isolate_env()
@@ -70,5 +85,40 @@ defmodule Letflow.Voice.VoiceRuntimeConfigTest do
   test "R5 key marker is not in stderr" do
     {_v, _c, stderr} = voice(R.valid_base() |> Map.merge(@vars))
     refute stderr =~ @key_marker
+  end
+
+  test "R6 elevenlabs provider lands under stt_provider" do
+    {v, _config, _stderr} =
+      voice(R.valid_base() |> Map.merge(%{"LETFLOW_VOICE_STT_PROVIDER" => "elevenlabs"}))
+
+    # the runtime layer carries the kind it was given; the known kinds are decided by
+    # Letflow.Voice.Settings, not by config/runtime.exs
+    assert v[:stt_provider] == "elevenlabs"
+    # and the kind is carried without a key and without the other eight variables
+    assert v[:stt_api_key] == nil
+    assert v[:stt_model] == nil
+    assert v[:stt_base_url] == nil
+    # and the second provider kind adds no key of its own: the block still holds ten
+    assert length(Keyword.keys(v)) == 10
+  end
+
+  test "R7 runtime.exs reads exactly the nine LETFLOW_VOICE_* variables" do
+    src = File.read!("config/runtime.exs")
+
+    names =
+      ~r/LETFLOW_VOICE_[A-Z0-9_]+/
+      |> Regex.scan(src)
+      |> Enum.map(fn [name] -> name end)
+      |> Enum.uniq()
+
+    assert Enum.sort(names) == Enum.sort(@voice_vars)
+
+    # and the helper that snapshots the environment lists the same nine: a variable
+    # that runtime.exs reads and the helper does not would be inherited by a case
+    helper_names =
+      R.runtime_vars()
+      |> Enum.filter(&String.starts_with?(&1, "LETFLOW_VOICE_"))
+
+    assert Enum.sort(helper_names) == Enum.sort(@voice_vars)
   end
 end
