@@ -42,7 +42,8 @@ import 'scan_fill_sheet.dart';
 const String kStockDocumentsPath = '/stock/documents';
 
 /// Between a field (with its hint) and what follows it; a heading gets
-/// [_headingGap] more, 20 px in all.
+/// [_headingGap] more, 20 px in all. The same [_fieldGap] stands between a
+/// group heading and the field below it, whose name sits on its top edge.
 const double _fieldGap = 12;
 const double _headingGap = 8;
 
@@ -293,6 +294,7 @@ class _FormBody extends ConsumerWidget {
               tr('stock.doc.side.${side.name}'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            const SizedBox(height: _fieldGap),
             for (final f in spec.sideFields(side))
               _field(context, ref, f, enabled),
           ],
@@ -312,6 +314,7 @@ class _FormBody extends ConsumerWidget {
           tr('stock.doc.lines'),
           style: Theme.of(context).textTheme.titleMedium,
         ),
+        const SizedBox(height: _fieldGap),
         for (var i = 0; i < d.lines.length; i++)
           _LineEditor(
             key: ValueKey(

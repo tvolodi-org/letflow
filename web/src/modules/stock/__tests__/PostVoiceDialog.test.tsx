@@ -15,7 +15,7 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ob
 const rec = vi.hoisted(() => ({ start: vi.fn(), perm: vi.fn() }))
 vi.mock('../voice/recorder', async (importOriginal) => ({ ...(await importOriginal<object>()), startRecording: rec.start, queryMicPermission: rec.perm }))
 
-afterEach(() => { cleanup(); vi.resetAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.resetAllMocks(); vi.unstubAllGlobals() })
 const audio = new Blob(['x'], { type: 'audio/webm' })
 const intent = { token: 'tok-1', spoken: 'Провести документ: приход. Скажите Подтверждаю.' }
 const dlg = (p: Partial<React.ComponentProps<typeof PostVoiceDialog>> = {}) => {
@@ -120,6 +120,32 @@ describe('post by voice dialogue (web)', () => {
     act(() => { level(-60); level(-30); level(-30) }) // speech heard inside the 300 ms window
     await act(async () => { await new Promise((r) => setTimeout(r, 500)) })
     expect(stop).not.toHaveBeenCalled() // the first-window timer did not end the phrase mid-word
+  })
+  it('the silence in the window ends the dialogue: nothing heard, nothing sent, the token is dropped', async () => {
+    // REQ-955 AC12 check 2: the recorder answers, the room stays silent: the window (6 s by default) closes itself.
+    vi.useFakeTimers()
+    const cancel = vi.fn()
+    const stop = vi.fn().mockResolvedValue(audio)
+    rec.start.mockResolvedValue({ stop, cancel })
+    clientMock.post.mockResolvedValueOnce(intent)
+    const { onClose } = dlg() // the default window: no speech within it = cancel
+    const started = Date.now()
+    // the clock is advanced in steps: every step lets the pending promises (the save, the intent, the reading) run
+    for (let step = 0; step < 12 && !status().textContent?.includes('Отменено'); step++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    }
+    const elapsed = Date.now() - started
+    expect(status()).toHaveTextContent('Отменено: ничего не услышал')
+    expect(elapsed).toBeGreaterThanOrEqual(5000) // the window is the default 6 s, not 3 s
+    expect(elapsed).toBeLessThanOrEqual(9000) // the window is the default 6 s, not 10 s
+    expect(stop).not.toHaveBeenCalled() // no phrase was heard: the recorder is closed, no audio is sent
+    expect(cancel).toHaveBeenCalled()
+    expect(clientMock.post).toHaveBeenCalledTimes(1) // the intent only: the confirm route was never called
+    expect(clientMock.post.mock.calls.some((c) => String(c[0]).includes('/post-confirm'))).toBe(false)
+    // the token is dropped: the closed dialogue offers only the Close button and it sends nothing
+    fireEvent.click(screen.getByText('Закрыть'))
+    expect(clientMock.post).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledWith(false) // a silence keeps the form open
   })
   it('training rehearses the whole dialogue and sends nothing', async () => {
     rec.start.mockRejectedValue(new Error('no mic'))
