@@ -40,6 +40,10 @@ export function OpenFilterSheet({ children, closeAfter = false }: { children: Re
       if (!button) return
       button.click()
       // Two filters of the sheet: the kind and the state. The button of the bar then says 2.
+      // The waits between the two are short: the ready signal of the harness (the gate of the load
+      // event, and with it the shot) waits for the network to be quiet for three polls, so a slow
+      // fixture would be shot before it had finished and the picture would show the state before the
+      // click of "Show".
       for (let i = 0; i < 2; i += 1) {
         const select = await waitForNth<HTMLSelectElement>('.lf-toolbar select', i)
         const option = select ? [...select.options].find((o) => o.value !== '') : undefined
@@ -47,7 +51,7 @@ export function OpenFilterSheet({ children, closeAfter = false }: { children: Re
         const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
         setter?.call(select, option.value)
         select.dispatchEvent(new Event('change', { bubbles: true }))
-        await wait(60)
+        await wait(0)
       }
       // The sheet closes again ("Show"), so the button of the bar stands with its number.
       if (closeAfter) {
