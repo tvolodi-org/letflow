@@ -6,6 +6,8 @@ export const documentsEn: Record<string, string> = {
   'assets.doc.lede': 'Commission, change of holder, hand over and write off of assets. Open a document to issue, discard or reverse it.',
   'assets.doc.empty': 'No asset documents yet',
   'assets.doc.emptyText': 'Documents appear here when they are created. No document matches the filters, or none exists.',
+  // T-5428: the number of the rows stands with its word, not as a bare number.
+  'assets.doc.list.found': 'Found: {count}',
   'assets.doc.emptyFirst': 'Create the asset cards first (Asset cards), then a commission document brings them into the books.',
   'assets.doc.noCards.title': 'No active asset cards to pick',
   'assets.doc.noCards.text': 'A document line picks an asset from the asset cards, so create the card first, then put it on a commission.',
@@ -236,6 +238,8 @@ export const documentsRu: Record<string, string> = {
   'assets.doc.lede': 'Ввод в эксплуатацию, смена держателя, передача и списание активов. Откройте документ, чтобы выпустить, удалить или сторнировать его.',
   'assets.doc.empty': 'Документов по активам пока нет',
   'assets.doc.emptyText': 'Документы появятся здесь после создания. Либо ни один документ не подходит под фильтры, либо их нет.',
+  // T-5428: the number of the rows stands with its word, not as a bare number.
+  'assets.doc.list.found': 'Найдено: {count}',
   'assets.doc.emptyFirst': 'Сначала создайте карточки активов (Карточки активов), затем документ ввода в эксплуатацию примет их на учёт.',
   'assets.doc.noCards.title': 'Нет активных карточек активов для выбора',
   'assets.doc.noCards.text': 'Строка документа выбирает актив из карточек активов: сначала создайте карточку, затем включите её в документ ввода в эксплуатацию.',
@@ -466,6 +470,8 @@ export const documentsKk: Record<string, string> = {
   'assets.doc.lede': 'Активтерді пайдалануға беру, ұстаушыны ауыстыру, тапсыру және есептен шығару. Құжатты шығару, жою немесе сторнолау үшін ашыңыз.',
   'assets.doc.empty': 'Активтер құжаттары әлі жоқ',
   'assets.doc.emptyText': 'Құжаттар жасалғаннан кейін осында шығады. Сүзгіге сәйкес құжат жоқ, немесе мүлде жоқ.',
+  // T-5428: the number of the rows stands with its word, not as a bare number.
+  'assets.doc.list.found': 'Табылды: {count}',
   'assets.doc.emptyFirst': 'Алдымен актив карточкаларын жасаңыз (Актив карточкалары), содан кейін пайдалануға беру құжаты оларды есепке алады.',
   'assets.doc.noCards.title': 'Таңдауға белсенді актив карточкалары жоқ',
   'assets.doc.noCards.text': 'Құжат жолы активті актив карточкаларынан таңдайды: алдымен карточканы жасаңыз, содан кейін оны пайдалануға беру құжатына қосыңыз.',

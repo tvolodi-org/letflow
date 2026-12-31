@@ -62,6 +62,8 @@ export interface LeColumn<L> {
   view: (line: L) => ReactNode
   /** Cell is skipped by the keyboard and shown as a dash for this line (a lot cell of an item without lots). */
   skip?: (line: L) => boolean
+  /** The line has nothing in this column (T-5428: the card of a line on a phone leaves the lot out when it is empty). */
+  empty?: (line: L) => boolean
   /** Paste: put the pasted text into this column of the line. A reason means the text was refused. */
   paste?: (line: L, text: string) => { line: L; reason?: string }
   /** Hide in the saved-lines table of the line-by-line mode (kept in the form). */
