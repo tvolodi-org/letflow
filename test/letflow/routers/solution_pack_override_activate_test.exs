@@ -1,12 +1,17 @@
 defmodule Letflow.Routers.SolutionPackOverrideActivateTest do
   @moduledoc """
   REQ-610 / GH #3419: `POST /solution-packs/:pack_id/overrides/:override_id/activate` through the
-  full `Letflow.Router` pipeline (design ids A1, A2, I1, RR1, R1, U1, U2, V1, V2, RC1, C1..C3, P1,
-  P2, S1). R2 (two concurrent activations) is race-only: the advisory lock serialises them and the
-  loser sees the stored version (covered by A2 sequentially).
+  full `Letflow.Router` pipeline (design ids A1, A2, I1, I2, RR1, R1, R2, U1, U2, V1, V2, RC1,
+  C1..C3, P1, P2, S1). I2 completes the running instance on the old graph and the old assignment
+  (requirement AC3), R2 runs two activations at the same time and shows the loser's refusal
+  (requirement AC5).
 
   `async: false`: tenant provisioning switches the sandbox to `:auto` and the platform-tenant pin
   is VM-global.
+
+  `:auto` mode gives every process its own connection and real commits, so the two R2 requests
+  really run on two sessions (the advisory lock of the activation serialises them) and the rows
+  the winner writes are visible to the test process afterwards.
   """
 
   use Letflow.DataCase, async: false
@@ -21,6 +26,7 @@ defmodule Letflow.Routers.SolutionPackOverrideActivateTest do
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Engine
+  alias Letflow.Engine.Task, as: EngineTask
   alias Letflow.Engine.VariableSchema
   alias Letflow.Repo
   alias Letflow.Support.PlatformTenantFixture, as: Fixture
@@ -159,6 +165,25 @@ defmodule Letflow.Routers.SolutionPackOverrideActivateTest do
     ).rows
   end
 
+  # the instance's own write-once snapshot row: the definition it was started from
+  defp snapshot(instance_id, schema) do
+    Repo.one(
+      from(s in "instance_definition_snapshots",
+        where: s.instance_id == type(^instance_id, Ecto.UUID),
+        select: {s.definition_id, s.definition_name, s.definition_ver, s.graph}
+      ),
+      prefix: schema
+    )
+  end
+
+  # the definition row of one name and version (the activation writes "<installed>+ov<n>")
+  defp definition_row(fx, name, version) do
+    Repo.one(
+      from(d in ProcessDefinition, where: d.name == ^name and d.version == ^version),
+      prefix: fx.schema_name
+    )
+  end
+
   # tenant A, one admin token, an installed definition and a pack covering it
   defp world(ctx, opts \\ []) do
     pack_id = unique("s3pack")
@@ -240,15 +265,7 @@ defmodule Letflow.Routers.SolutionPackOverrideActivateTest do
           prefix: schema
         )
 
-      snap = fn instance_id ->
-        Repo.one(
-          from(s in "instance_definition_snapshots",
-            where: s.instance_id == type(^instance_id, Ecto.UUID),
-            select: {s.definition_id, s.definition_ver, s.graph}
-          ),
-          prefix: schema
-        )
-      end
+      snap = fn instance_id -> snapshot(instance_id, schema) end
 
       before = snap.(running)
       instances = {count("instance_projections", ctx.a), count("events", ctx.a)}
@@ -257,7 +274,7 @@ defmodule Letflow.Routers.SolutionPackOverrideActivateTest do
 
       assert snap.(running) == before
       assert {count("instance_projections", ctx.a), count("events", ctx.a)} == instances
-      assert {_, "1.0.0", snap_graph} = before
+      assert {_, _, "1.0.0", snap_graph} = before
       assert role_of(snap_graph) == "approver"
 
       new = Repo.one!(from(d in ProcessDefinition, where: d.status == :active), prefix: schema)
@@ -273,8 +290,107 @@ defmodule Letflow.Routers.SolutionPackOverrideActivateTest do
           prefix: schema
         )
 
-      assert {_, "1.0.0+ov1", fresh_graph} = snap.(fresh)
+      assert {_, _, "1.0.0+ov1", fresh_graph} = snap.(fresh)
       assert role_of(fresh_graph) == "boss"
+    end
+
+    test "I2: the running instance completes on the old graph and the old assignment", ctx do
+      {token, pack_id, installed} = world(ctx)
+      schema = ctx.a.schema_name
+
+      {:ok, %{instance_id: running}} =
+        Engine.create(
+          %{
+            definition_id: installed.id,
+            initial_variables: %{},
+            actor_id: Ecto.UUID.generate(),
+            idempotency_key: unique("idem")
+          },
+          prefix: schema
+        )
+
+      [task] = Repo.all(EngineTask, prefix: schema)
+      assert task.node_id == "task"
+
+      # the assignment of the OLD graph: the role is the assignee and the label the node name
+      assert task.assignee_type == "ROLE"
+      assert task.assignee_ref == "approver"
+      assert task.node_name == "Approve"
+
+      before = snapshot(running, schema)
+
+      rows =
+        {count("instance_projections", ctx.a), count("events", ctx.a),
+         count("instance_definition_snapshots", ctx.a)}
+
+      id =
+        create!(ctx.a, token, pack_id, installed.id, %{
+          "nodes.task.attributes.role" => "boss",
+          "nodes.task.label" => "Sign"
+        })
+
+      conn = activate(ctx.a, token, pack_id, id)
+      assert conn.status == 200, conn.resp_body
+
+      # the activation wrote no row of the running instance, its events or its snapshot
+      assert {count("instance_projections", ctx.a), count("events", ctx.a),
+              count("instance_definition_snapshots", ctx.a)} == rows
+
+      assert snapshot(running, schema) == before
+      assert {_, snap_name, "1.0.0", snap_graph} = before
+      assert snap_name == installed.name
+      assert role_of(snap_graph) == "approver"
+
+      # the pending task still carries the OLD assignment after the activation
+      pending = Repo.get!(EngineTask, task.id, prefix: schema)
+      assert pending.status == :pending
+      assert pending.assignee_ref == "approver"
+      assert pending.node_name == "Approve"
+
+      # the instance continues to completion on the old graph (old edges, old assignment)
+      assert {:ok, result} =
+               Engine.complete_task(
+                 task.id,
+                 %{
+                   output_variables: %{},
+                   actor_id: Ecto.UUID.generate(),
+                   idempotency_key: unique("idem")
+                 },
+                 prefix: schema
+               )
+
+      assert result.instance_status == :completed
+      assert result.current_nodes == []
+
+      completed = Repo.get!(EngineTask, task.id, prefix: schema)
+      assert completed.status == :completed
+      assert completed.assignee_ref == "approver"
+      assert completed.node_name == "Approve"
+
+      # a NEW instance after the activation snapshots the new version and shows the override
+      new = Repo.one!(from(d in ProcessDefinition, where: d.status == :active), prefix: schema)
+
+      {:ok, %{instance_id: fresh}} =
+        Engine.create(
+          %{
+            definition_id: new.id,
+            initial_variables: %{},
+            actor_id: Ecto.UUID.generate(),
+            idempotency_key: unique("idem")
+          },
+          prefix: schema
+        )
+
+      assert {_, _, "1.0.0+ov1", fresh_graph} = snapshot(fresh, schema)
+      assert role_of(fresh_graph) == "boss"
+
+      [fresh_task] =
+        EngineTask
+        |> Repo.all(prefix: schema)
+        |> Enum.filter(&(&1.instance_id == fresh))
+
+      assert fresh_task.assignee_ref == "boss"
+      assert fresh_task.node_name == "Sign"
     end
 
     test "RR1: retire then activate gives a version equal to the installed graph", ctx do
@@ -494,6 +610,37 @@ defmodule Letflow.Routers.SolutionPackOverrideActivateTest do
       assert conn.resp_body =~ "effective definition failed validation"
       refute conn.resp_body =~ "987654"
       assert before == count("process_definitions", ctx.a)
+    end
+
+    test "R2: two concurrent activations leave one definition row; the loser is refused", ctx do
+      {token, pack_id, installed} = world(ctx)
+      id = create!(ctx.a, token, pack_id, installed.id, %{"nodes.task.attributes.role" => "boss"})
+
+      before = count("process_definitions", ctx.a)
+
+      # both requests are launched before either of them is awaited. The advisory lock of the
+      # activation serialises them, so the second one meets the version the first one stored.
+      results =
+        Enum.map([:first, :second], fn _ ->
+          Task.async(fn -> activate(ctx.a, token, pack_id, id) end)
+        end)
+        |> Enum.map(&Task.await(&1, 30_000))
+
+      statuses = Enum.map(results, & &1.status)
+      assert Enum.count(statuses, &(&1 == 200)) == 1
+      assert Enum.count(statuses, &(&1 == 422)) == 1
+
+      winner = Enum.find(results, &(&1.status == 200))
+      assert json(winner)["version"] == "1.0.0+ov1"
+
+      loser = Enum.find(results, &(&1.status == 422))
+      assert loser.resp_body =~ "override_already_activated"
+
+      # exactly one definition row for that name and version, and one audit entry
+      assert count("process_definitions", ctx.a) == before + 1
+      assert %{status: :active} = definition_row(ctx.a, installed.name, "1.0.0+ov1")
+      assert definition_row(ctx.a, installed.name, "1.0.0+ov2") == nil
+      assert length(activated_audits(ctx.a)) == 1
     end
   end
 
