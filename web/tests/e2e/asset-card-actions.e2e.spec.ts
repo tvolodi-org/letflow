@@ -28,6 +28,10 @@ function trackUrls(page: Page): string[] {
 const expected = (kind: string, card: string) => `/admin/assets/documents/new?kind=${kind}&asset=${card}`
 const reached = (urls: string[], path: string) => urls.some((u) => u.endsWith(path))
 
+/** The card the detail panel shows: the first of the list until the user picks another. */
+const FIRST_CARD = 'Delivery van Gazelle Next'
+const panelTitle = (page: Page) => page.getByRole('main').getByRole('heading', { level: 2 })
+
 test.describe('P2 E1 card panel: tabs and header Actions menu', () => {
   for (const kind of KINDS) {
     test(`P2 ${kind}: the header Actions menu item opens the form address with the card`, async ({ page }) => {
@@ -70,11 +74,13 @@ test.describe('P2 card list rows', () => {
       await page.goto('/__harness/asset-card-rows')
       // c-1 is in the register, c-3 is not: Commission is offered on c-3 only
       const card = CARD_OF[kind]
+      // on desktop the list selects its first card by itself: "stays closed" is "the panel keeps that card"
+      await expect(panelTitle(page)).toHaveText(FIRST_CARD)
       await page.getByTestId(`card-actions-${card}`).click()
       const item = page.getByTestId(`card-action-${kind}`)
       await expect(item).toBeVisible()
       await expect(item).not.toHaveAttribute('aria-disabled', 'true')
-      await expect(page.getByTestId('asset-pick-hint')).toBeVisible()
+      await expect(panelTitle(page)).toHaveText(FIRST_CARD)
       const urls = trackUrls(page)
       await item.click()
       await expect.poll(() => reached(urls, expected(kind, card))).toBe(true)
@@ -88,7 +94,7 @@ test.describe('P3 the form opened from a card', () => {
     await page.goto('/__harness/asset-doc-from-card-commission')
     await expect(page.getByTestId('document-form')).toBeVisible()
     await expect(page.getByTestId('line-editor-row').first().getByLabel('Asset')).toHaveValue(/FA-0003/)
-    await expect(page.getByTestId('document-form').getByLabel(/^Department/).first()).toHaveValue('u-wh')
+    await expect(page.getByTestId('document-form').getByLabel(/^Department/).first()).toHaveValue('WH – Warehouse team')
   })
   for (const kind of ['change', 'handover', 'writeoff']) {
     test(`${kind}: the card is the line, the holder of the register is the From side`, async ({ page }) => {
@@ -96,7 +102,7 @@ test.describe('P3 the form opened from a card', () => {
       await page.goto(`/__harness/asset-doc-from-card-${kind}`)
       await expect(page.getByTestId('document-form')).toBeVisible()
       await expect(page.getByTestId('line-editor-row').first().getByLabel('Asset')).toHaveValue(/FA-0001/)
-      await expect(page.getByTestId('document-form').getByLabel(/^Department/).first()).toHaveValue('u-wh')
+      await expect(page.getByTestId('document-form').getByLabel(/^Department/).first()).toHaveValue('WH – Warehouse team')
       await expect(page.getByTestId('doc-prefill-notice')).toHaveCount(0)
     })
   }
@@ -152,7 +158,9 @@ test.describe('P5 multi-select', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto('/__harness/asset-card-select')
     await expect(page.getByTestId('card-selection-bar')).toBeVisible()
-    await expect(page.getByTestId('asset-pick-hint')).toBeVisible()
+    await expect(panelTitle(page)).toHaveText(FIRST_CARD)
+    await page.getByRole('checkbox', { name: 'Select card FA-0003' }).click()
+    await expect(panelTitle(page)).toHaveText(FIRST_CARD)
   })
 
   test('P5b the selection bar shows the count and action buttons', async ({ page }) => {

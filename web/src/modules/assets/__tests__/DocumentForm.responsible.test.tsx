@@ -5,6 +5,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { AccessState } from '@/auth/access/types'
 import { DOCS, LIST, MASTERS, assetDoc, fakeDocument, fakeMasters, renderAssets, rec } from './registerTestKit'
+import { choose, pickerInput } from './assetsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -41,20 +42,21 @@ afterEach(() => cleanup())
 const form = () => within(screen.getByTestId('document-form'))
 // Waits for the form to render before the first sync access (slow shards).
 const formReady = async () => within(await screen.findByTestId('document-form'))
-const responsible = (scope: { getByLabelText: (l: RegExp) => HTMLElement } = form()) => scope.getByLabelText(/^Material responsible/) as HTMLSelectElement
+// REQ-970: the field is the shared picker; it shows the name of the person, never the id.
+const responsible = (side: 'from' | 'to' = 'from') => pickerInput(`asset-doc-${side}-responsibleId`)
 async function ready() {
-  await (await formReady()).findAllByRole('option', { name: 'Marat K.' })
+  await formReady()
 }
 
 describe('T-1528 asset form proposes the linked employee', () => {
   it('A1 commission: preselected, and sent', async () => {
     renderAssets(NEW, asUser('user-9'))
     await ready()
-    await waitFor(() => expect(responsible().value).toBe('e2'))
+    await waitFor(() => expect(responsible().value).toBe('Marat K.'))
     fireEvent.change(form().getByLabelText('Time, date'), { target: { value: '2026-11-04' } })
     fireEvent.change(form().getByLabelText('Time, time'), { target: { value: '10:00' } })
-    fireEvent.change(form().getByLabelText(/^Department/), { target: { value: 'u1' } })
-    fireEvent.change(form().getByLabelText(/^Location/), { target: { value: 'l1' } })
+    await choose('asset-doc-from-orgUnitId', 'u1')
+    await choose('asset-doc-from-locationId', 'l1')
     fireEvent.click(await screen.findByRole('button', { name: 'Add line' }))
     const row = (await screen.findAllByTestId('line-editor-row'))[0]
     await waitFor(() => {
@@ -70,14 +72,12 @@ describe('T-1528 asset form proposes the linked employee', () => {
   it('A2 hand over: only From is proposed, To stays empty and required', async () => {
     renderAssets(`${NEW}?kind=handover`, asUser('user-9'))
     await ready()
-    const from = within(screen.getByTestId('side-from'))
-    const to = within(screen.getByTestId('side-to'))
-    await waitFor(() => expect(responsible(from).value).toBe('e2'))
-    expect(responsible(to).value).toBe('')
+    await waitFor(() => expect(responsible('from').value).toBe('Marat K.'))
+    expect(responsible('to').value).toBe('')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(created()).toHaveLength(0)
   })
-  it('A3 no linked employee: empty; a changed or cleared proposal is kept', async () => {
+  it('A3 no linked employee: empty; a changed proposal is kept, and a required field has no clear cross', async () => {
     const first = renderAssets(NEW, asUser('nobody'))
     await ready()
     expect(responsible().value).toBe('')
@@ -85,11 +85,10 @@ describe('T-1528 asset form proposes the linked employee', () => {
     cleanup()
     renderAssets(NEW, asUser('user-9'))
     await ready()
-    await waitFor(() => expect(responsible().value).toBe('e2'))
-    fireEvent.change(responsible(), { target: { value: 'e1' } })
-    expect(responsible().value).toBe('e1')
-    fireEvent.change(responsible(), { target: { value: '' } })
+    await waitFor(() => expect(responsible().value).toBe('Marat K.'))
+    await choose('asset-doc-from-responsibleId', 'e1')
     await new Promise((r) => setTimeout(r, 20))
-    expect(responsible().value).toBe('')
+    expect(responsible().value).toBe('Aigul B.')
+    expect(screen.queryByTestId('asset-doc-from-responsibleId-clear')).toBeNull()
   })
 })
