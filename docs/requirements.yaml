@@ -60093,7 +60093,7 @@ requirements:
     title: "MES M11: the certificate of quality of a lot (CoQ): one document over one read route -- the lot, the batch it came from, the QC samples with their result lines and decisions, the deviations with their signatures (BP-MES-22, extends BP-MES-08 and BP-MES-04)"
     owner: ELIXIR-DEV
     status: done
-    # synced 2026-12-29: done: merged: 803bac8e2, fbfb4ec32; all 9 criteria found on main (caveat: AC1 effective.golden no longer exists since #5798, permission goldens are per module).
+    # synced 2026-12-30: done: merged: 803bac8e2, fbfb4ec32; all 9 criteria found on main (caveat: AC1 effective.golden no longer exists since #5798, permission goldens are per module). The printed certificate of quality (the later slice named in AC7 and in the gap of BP-MES-08) is built by T-5505: the form mes_certificate, the mapper Letflow.Modules.MesCore.FormCertificate and the print route GET /lots/:lot_id/certificate/print (the same permission MesCertificateRead); the nine criteria of this entry are unchanged.
     stage: S7
     gh: 5988
     # Source: task T-5071 (PM 23 Dec 2026: the owner's GO for MES phase 1 stands; the rows of docs/design/mes/13-phase1-plan.md section 3 ARE the scope); docs/design/mes/13-phase1-plan.md sections 3 (row M11: certificate of quality per lot, depends on M6 and M8) and 12 (the audit point); docs/bp/backlog-sharpened-mes.md (the note for T-3800: the report content and the limits of a certificate); docs/bp/mes.json BP-MES-08 (the report row, status partial: the printable document of the executed batch record) and BP-MES-04 (the negatives row); code read on origin/main: lib/letflow/modules/mes_core/batch_report.ex::read/2 and ::build/6 (the read model of the report: the batch, the work order, the recipe version, the qc_samples and the deviations, and the order of the lists inside it), lib/letflow/modules/mes_core/qc.ex::draw_sample/4, ::add_result/4 and ::decide/5 (the sample, the result lines and the decision), lib/letflow/modules/mes_core/work_orders.ex::record_batch/4 (the batch record with its lot_code), lib/letflow/modules/mes_core/recipes.ex::rows/4 and ::fetch/4 (the reads by field value), lib/letflow/modules/catalog_items/lots.ex (the lot and its quality status, its set_lot_quality/4) and priv/modules/catalog_items/entity_definitions/catalog_lot.json (the lot fields and the unique index uq_catalog_lot_item_id_code over item_id and code: the lot code is unique per item, not per tenant), lib/letflow/modules/mes_core/mes_core.ex::manifest/0 (depends_on: catalog_items, locations, org, stock), priv/modules/mes_core/pack.json (the entity definitions mes_batch_record with its lot_code, mes_work_order with its product_item_id, mes_qc_sample, mes_qc_result, mes_deviation and mes_signature).
@@ -60115,9 +60115,11 @@ requirements:
       the permission is declared -- the mes_core manifest grants MES_QA_RELEASER the permission (the role
       that releases the lot and answers the customer) and MES_SHIFT_LEAD the permission (the role that
       reads the certificates of its shift), and the two administrator catch-alls hold it as before. Not:
-      no printable form of the certificate (the print half of a document is its own entry -- the M8 split
-      of REQ-933 and REQ-934 is the precedent -- so a printed certificate of quality is a later slice and
-      not part of this one); no new field and no new type; no change to the batch report, to the QC
+      no printable form of the certificate IN THIS ENTRY (the print half of a document is its own entry --
+      the M8 split of REQ-933 and REQ-934 is the precedent -- so the printed certificate of quality is
+      not part of this one; the print half itself was built by T-5505 as MES M11b: the shipped form
+      mes_certificate, the mapper Letflow.Modules.MesCore.FormCertificate and the print route
+      GET /lots/:lot_id/certificate/print); no new field and no new type; no change to the batch report, to the QC
       writers, to the deviation writers or to the lot writer; no signature OF the certificate itself (a
       certificate that a person signs is a second thing, and the plan does not name it); no screen.
       Amendment (PM 23 Dec 2026): each sample line carries its batch_no, because sample_no is per batch and a lot made in two batches would show two samples with the same number; the samples are keyed and sorted by (batch_no, sample_no).

@@ -37,6 +37,7 @@ defmodule Letflow.Modules.MesCore.Router do
   | `GET /deviations/:id` | `MesDeviationRead` | the deviation and its `signatures` ordered by `signed_at` | 200 |
   | `GET /work-orders/:id/deviations` | `MesDeviationRead` | the deviations of the order ordered by `deviation_no` | 200 `items` |
   | `GET /lots/:lot_id/certificate` (M11, REQ-937) | `MesCertificateRead` | `Certificate.read/2` | 200 the certificate map |
+  | `GET /lots/:lot_id/certificate/print[?lang=ru\|kk\|en&format=pdf\|docx]` (M11b, T-5505) | `MesCertificateRead` | `Certificate.read/2`, `FormCertificate.data/2`, `FormPrint.build/5 (tenant:)` | 200 `application/pdf` (or `.docx`) |
   | `GET /batches/:batch_id/report/print[?lang=ru\|kk\|en&format=pdf\|docx]` (M8b2, REQ-934) | `MesBatchReportRead` | `BatchReport.read/2`, `FormBatchReport.data/2`, `FormPrint.build/5 (tenant:)` | 200 `application/pdf` (or `.docx`) |
 
   Deviations (M9 part 2, REQ-935): `deviation_no`, `status`, `raised_by` and `raised_at` are set by the writer only;
@@ -50,6 +51,13 @@ defmodule Letflow.Modules.MesCore.Router do
 
   Certificate of a lot (M11): no body, no Idempotency-Key, no write; query parameters are ignored. An unknown,
   other-type, malformed or foreign lot is the uniform 404.
+
+  Certificate print (M11b): `lang` default `ru`, `format` default `pdf`; no body, no Idempotency-Key, no write;
+  the tenant comes from the token only. An unknown, malformed or foreign lot is the uniform 404. 422:
+  `invalid_lang`, `invalid_format`, `print_unsupported_character`, `pdf_own_template`. The two headers of REQ-943
+  (`x-letflow-template-layout`, `x-letflow-own-template`; `FormPrint.build_marked/5`, as the stock prints): a docx
+  print of a company copy that no longer passes the check answers 200 with the standard layout (`standard-fallback`,
+  `outdated`; REQ-943 supersedes the 422 `form_template_outdated` of REQ-934); a copy that cannot be checked is a 500.
 
   Batch report (M8): no body, no Idempotency-Key, no write; query parameters are ignored. An unknown,
   malformed or foreign batch is the uniform 404.
@@ -123,6 +131,7 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Modules.MesCore.Certificate
   alias Letflow.Modules.MesCore.Deviations
   alias Letflow.Modules.MesCore.FormBatchReport
+  alias Letflow.Modules.MesCore.FormCertificate
   alias Letflow.Modules.MesCore.Qc
   alias Letflow.Modules.MesCore.Recipes
   alias Letflow.Modules.MesCore.Trace
@@ -380,6 +389,44 @@ defmodule Letflow.Modules.MesCore.Router do
     end
   end
 
+  authz_get "/lots/:lot_id/certificate/print", :MesCertificateRead do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, format} <- print_format(query["format"]),
+         {:ok, certificate} <- Certificate.read(prefix!(conn), conn.params["lot_id"]) do
+      case FormPrint.build_marked(
+             FormCertificate.form(),
+             FormCertificate.data(certificate, lang),
+             Atom.to_string(lang),
+             format,
+             tenant: prefix!(conn),
+             actor_id: actor_id(conn)
+           ) do
+        {:ok, bin, marks} ->
+          send_print(conn, bin, format, print_name(certificate), marks)
+
+        {:error, :unsupported_glyph} ->
+          RouterKit.unprocessable(conn, "print_unsupported_character", %{})
+
+        {:error, :lang_not_supported} ->
+          RouterKit.unprocessable(conn, "invalid_lang", %{})
+
+        {:error, :pdf_own_template} ->
+          RouterKit.unprocessable(conn, "pdf_own_template", %{})
+
+        {:error, reason} when reason in [:pdf_busy, :pdf_unavailable, :pdf_not_possible] ->
+          RouterKit.unprocessable(conn, Atom.to_string(reason), %{})
+
+        {:error, _} ->
+          Response.internal_error(conn)
+      end
+    else
+      {:invalid, reason} -> RouterKit.unprocessable(conn, reason, %{})
+      {:error, _} -> Response.not_found(conn)
+    end
+  end
+
   authz_get "/batches/:batch_id/report", :MesBatchReportRead do
     case BatchReport.read(prefix!(conn), conn.params["batch_id"]) do
       {:ok, report} -> Response.ok(conn, report)
@@ -402,7 +449,7 @@ defmodule Letflow.Modules.MesCore.Router do
              actor_id: actor_id(conn)
            ) do
         {:ok, bin, marks} ->
-          send_print(conn, bin, format, report, marks)
+          send_print(conn, bin, format, report_name(report), marks)
 
         {:error, :unsupported_glyph} ->
           RouterKit.unprocessable(conn, "print_unsupported_character", %{})
@@ -502,7 +549,7 @@ defmodule Letflow.Modules.MesCore.Router do
   defp print_format("docx"), do: {:ok, :docx}
   defp print_format(_), do: {:invalid, "invalid_format"}
 
-  defp send_print(conn, bin, format, report, marks) do
+  defp send_print(conn, bin, format, stem, marks) do
     {type, ext} =
       case format do
         :pdf ->
@@ -512,10 +559,7 @@ defmodule Letflow.Modules.MesCore.Router do
           {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"}
       end
 
-    name =
-      "batch-report-" <>
-        Regex.replace(~r/[^A-Za-z0-9._-]/, to_string(get_in(report, ["batch", "batch_no"])), "_") <>
-        "." <> ext
+    name = stem <> "." <> ext
 
     conn
     |> Plug.Conn.put_resp_content_type(type, nil)
@@ -527,6 +571,13 @@ defmodule Letflow.Modules.MesCore.Router do
 
   # The caller of the print: the actor of the fallback row of an outdated company copy (REQ-943).
   defp actor_id(conn), do: conn.assigns |> Map.get(:auth_context, %{}) |> Map.get(:user_id)
+
+  # The file name of a print: the batch report is named after its batch, the certificate after its lot.
+  defp report_name(report), do: "batch-report-" <> safe(get_in(report, ["batch", "batch_no"]))
+
+  defp print_name(certificate), do: "certificate-" <> safe(get_in(certificate, ["lot", "code"]))
+
+  defp safe(value), do: Regex.replace(~r/[^A-Za-z0-9._-]/, to_string(value), "_")
 
   # The ledger read authorization decides first; its refusal and an unknown lot are the same 404.
   defp trace(conn, fun) do
