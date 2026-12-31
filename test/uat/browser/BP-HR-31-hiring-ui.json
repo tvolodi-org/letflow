@@ -278,7 +278,7 @@
     {
       "id": "U5b",
       "actor": "tenant_admin",
-      "says": "The candidate of the run is an ORG EMPLOYEE of the company (the card of the HR module is its personal sheet, the org employee is the person): the administrator reads it through the entity query, the same route the pickers of the web read their options with, filtered exactly as the picker of an employee filters it (an active employee that is not deleted) and on the personnel number of the candidate. The answer holds the one employee of the run, so the run keeps the id of the employee (the id an asset document names as its material responsible), its code and its full name. The picker of an assets screen shows an employee as its code, a dash and its full name, so these two texts are the halves of the option the picker shows. These are the values the file hands over to the files of the block that come after it (the asset-document walk of the block, BP-ASSETS-10).",
+      "says": "The candidate of the run is an ORG EMPLOYEE of the company (the card of the HR module is its personal sheet, the org employee is the person): the administrator reads it through the entity query, the same route the pickers of the web read their options with, filtered exactly as the picker of an employee filters it (an active employee that is not deleted) and on the personnel number of the candidate. The answer holds the one employee of the run, so the run keeps the id of the employee (the id an asset document names as its material responsible), its code and its full name. The picker of an assets screen shows an employee as its code, a dash and its full name, so these two texts are the halves of the option the picker shows. These are the values the file hands over to the files of the block that come after it (the asset-document walk of the block, BP-ASSETS-10). A row of the entity query carries no entity type, so the three values are read from the row that is not deleted: the filter on the personnel number leaves one row.",
       "do": {
         "api": "POST",
         "path": "/api/v1/entities/query",
@@ -307,9 +307,9 @@
         "status": 200
       },
       "save": {
-        "employee_id": "$.items[?entity_type=org_employee].record_id",
-        "employee_code": "$.items[?entity_type=org_employee].field_values.code",
-        "employee_full_name": "$.items[?entity_type=org_employee].field_values.full_name"
+        "employee_id": "$.items[?deleted=false].record_id",
+        "employee_code": "$.items[?deleted=false].field_values.code",
+        "employee_full_name": "$.items[?deleted=false].field_values.full_name"
       }
     },
     {

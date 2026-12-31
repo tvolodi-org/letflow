@@ -141,7 +141,15 @@ export function AssetCountDetail({ id, onClose }: { id: string; onClose: () => v
             }
           />
           <div className="lf-card__body">
-            <Facts order={order} />
+            {order.status === 'counting' ? (
+              // While counting, scanning comes first: the facts are one closed line (a phone has no room for both).
+              <details className="lf-countfacts" data-testid="count-facts-fold">
+                <summary>{t('assets.sheet.orderDetails')}</summary>
+                <Facts order={order} />
+              </details>
+            ) : (
+              <Facts order={order} />
+            )}
             <AssetCountWork order={order} />
           </div>
           {confirm !== null && (

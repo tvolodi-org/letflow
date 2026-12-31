@@ -95,6 +95,8 @@ export interface PrintActionProps {
   defaultLocale: string
   /** Above this many documents the menu shows a search field (8 by default). */
   searchThreshold?: number
+  /** 'start' opens the menu to the right of the trigger (`PortalMenu`). */
+  menuAlign?: 'start'
   /** True while a file is being fetched or saved. */
   busy?: boolean
   /** Message id: the whole button is disabled and this is why. */
@@ -119,6 +121,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
     errorId,
     onError,
     initialOpen = false,
+    menuAlign,
   } = props
   const intl = useIntl()
   const msg = usePrintPreviewMessage()
@@ -366,7 +369,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
         </p>
       )}
       {open && !blocked && (
-        <PortalMenu anchor={trigger} menuRef={menu} label={label}>
+        <PortalMenu anchor={trigger} menuRef={menu} label={label} align={menuAlign}>
           {searchable && (
             // The search field sits inside the popup (a panel must not clip it) and keeps its own keys.
             // It is the SHARED field of the system (`Field`): the box, the padding and the typeface of

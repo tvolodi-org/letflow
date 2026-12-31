@@ -1154,6 +1154,7 @@
         ],
         "code_refs": [
           "web/src/modules/assets/assetsRoutes.tsx::counts/:id -> AssetCountsPage",
+          "web/src/modules/assets/counts/CountStateAction.tsx",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/open",
           "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts",
           "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id"
@@ -1175,6 +1176,10 @@
         ],
         "code_refs": [
           "web/src/modules/assets/assetsRoutes.tsx::counts/:id -> AssetCountsPage",
+          "web/src/modules/assets/counts/CountScanPanel.tsx",
+          "web/src/modules/assets/counts/CountLinesPanel.tsx",
+          "web/src/modules/assets/counts/CountFoundItemForm.tsx",
+          "web/src/modules/assets/counts/CountEntryLog.tsx",
           "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id/lines",
           "lib/letflow/modules/assets/router.ex::PUT /api/v1/modules/assets/counts/:id/lines/:line_no",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/surplus-lines",
@@ -1197,6 +1202,9 @@
         ],
         "code_refs": [
           "web/src/modules/assets/assetsRoutes.tsx::counts/:id -> AssetCountsPage",
+          "web/src/modules/assets/counts/CountSheetSignPanel.tsx",
+          "web/src/modules/assets/counts/CountSheetPrintMenu.tsx",
+          "web/src/modules/assets/counts/CountStateAction.tsx",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/close",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/sheet-signatures",
           "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id/sheet-document",
