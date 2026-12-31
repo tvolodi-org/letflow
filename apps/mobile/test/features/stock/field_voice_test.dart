@@ -9,6 +9,7 @@ import 'package:letflow/auth/auth.dart';
 import 'package:letflow/auth/kv_store.dart';
 import 'package:letflow/bootstrap/navigation_bootstrap.dart'
     show tenantTokenStoreProvider;
+import 'package:letflow/i18n/i18n.dart';
 import 'package:letflow/features/stock/documents/document_pickers.dart';
 import 'package:letflow/features/stock/documents/documents_providers.dart';
 import 'package:letflow/features/stock/voice/field_voice.dart';
@@ -215,7 +216,8 @@ void main() {
     await speak(t, 'note');
     expect(utf8.encode(note).length, lessThanOrEqualTo(500));
     expect(note.startsWith('old ы'), isTrue);
-    expect(find.textContaining('500'), findsOneWidget);
+    expect(find.text(tr('stock.fieldvoice.cut')), findsOneWidget);
+    expect(find.textContaining('500'), findsNothing);
     expect(cutToBytes('ab', 1), 'a');
   });
 

@@ -78,6 +78,32 @@ void main() {
 
   for (final lang in ['ru', 'kk', 'en']) {
     for (final brightness in Brightness.values) {
+      // T-5541: the group headings of a form with two sides.
+      testWidgets('transfer headings $lang ${brightness.name}', (t) async {
+        t.view.padding = const FakeViewPadding(top: _barHeight);
+        t.view.viewPadding = const FakeViewPadding(top: _barHeight);
+        await pumpStock(
+          t,
+          '/stock/documents/new/transfer',
+          lang: lang,
+          brightness: brightness,
+          frame: _frame,
+        );
+        await _shot(
+          t,
+          shotFileName('transfer-form', lang, brightness.name, 390),
+        );
+        // The second heading stands below the first screen.
+        await t.ensureVisible(
+          find.byKey(const Key('stock-doc-field-to_responsible_id')),
+        );
+        await t.pumpAndSettle();
+        await _shot(
+          t,
+          shotFileName('transfer-form-to', lang, brightness.name, 390),
+        );
+      });
+
       testWidgets('phone stock shots $lang ${brightness.name}', (t) async {
         t.view.padding = const FakeViewPadding(top: _barHeight);
         t.view.viewPadding = const FakeViewPadding(top: _barHeight);
