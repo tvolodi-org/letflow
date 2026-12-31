@@ -10,10 +10,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:letflow/api/api_error.dart';
+import 'package:letflow/design_system/design_system.dart';
 import 'package:letflow/features/maintenance/meter_equipment_screen.dart';
 import 'package:letflow/features/maintenance/work_orders_screen.dart';
 import 'package:letflow/i18n/i18n.dart';
@@ -21,6 +21,7 @@ import 'package:letflow/renderers/renderer_state_view.dart';
 
 import '../../support/fake_write_gateway.dart';
 import '../../support/load_test_catalogue.dart';
+import '../../support/theme_shots.dart' show loadLetflowFonts;
 
 const _queryPath = '/api/v1/entities/query';
 
@@ -75,7 +76,11 @@ Future<void> _shot(WidgetTester t, String name) async {
 }
 
 /// The picker of the equipment, over the given gateway.
-Future<void> _pump(WidgetTester t, FakeWriteGateway gateway) async {
+Future<void> _pump(
+  WidgetTester t,
+  Brightness brightness,
+  FakeWriteGateway gateway,
+) async {
   await t.pumpWidget(
     RepaintBoundary(
       key: _key,
@@ -86,6 +91,7 @@ Future<void> _pump(WidgetTester t, FakeWriteGateway gateway) async {
           // is reused otherwise.
           key: ValueKey(gateway),
           debugShowCheckedModeBanner: false,
+          theme: letflowTheme(brightness),
           home: const MeterEquipmentScreen(),
         ),
       ),
@@ -107,22 +113,7 @@ Future<void> _search(WidgetTester t, String text) async {
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(
-        File(
-          '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-        ).readAsBytes().then((b) => ByteData.sublistView(b)),
-      );
-    await icons.load();
-    for (final w in ['Regular', 'Medium', 'Bold']) {
-      final l = FontLoader('Roboto')
-        ..addFont(
-          File(
-            'assets/fonts/Roboto-$w.ttf',
-          ).readAsBytes().then((b) => ByteData.sublistView(b)),
-        );
-      await l.load();
-    }
+    await loadLetflowFonts();
   });
 
   for (final lang in ['en', 'ru', 'kk']) {
@@ -136,7 +127,7 @@ void main() {
         addTearDown(t.view.reset);
 
         // The cards the search found: the inventory number and the name.
-        await _pump(t, _gateway());
+        await _pump(t, brightness, _gateway());
         await _search(t, 'INV');
         expect(
           find.byKey(const Key('maintenance-meter-equipment-list')),
@@ -148,7 +139,7 @@ void main() {
         await _shot(t, 'meter-equipment-$lang-$theme-390');
 
         // The search that finds nothing.
-        await _pump(t, _emptyGateway());
+        await _pump(t, brightness, _emptyGateway());
         await _search(t, 'INV');
         expect(
           find.byKey(const Key('maintenance-meter-equipment-empty')),
@@ -158,7 +149,7 @@ void main() {
         await _shot(t, 'meter-equipment-empty-$lang-$theme-390');
 
         // The text that is too short to search.
-        await _pump(t, _gateway());
+        await _pump(t, brightness, _gateway());
         await _search(t, 'I');
         expect(
           find.byKey(const Key('maintenance-meter-equipment-too-short')),
@@ -168,7 +159,11 @@ void main() {
         await _shot(t, 'meter-equipment-too-short-$lang-$theme-390');
 
         // The server that does not answer.
-        await _pump(t, _failingGateway(const NetworkUnavailableError()));
+        await _pump(
+          t,
+          brightness,
+          _failingGateway(const NetworkUnavailableError()),
+        );
         await _search(t, 'INV');
         expect(
           find.byKey(const Key('maintenance-meter-equipment-error')),
@@ -178,7 +173,7 @@ void main() {
         await _shot(t, 'meter-equipment-error-$lang-$theme-390');
 
         // The caller who may not read the type.
-        await _pump(t, _failingGateway(const ForbiddenError()));
+        await _pump(t, brightness, _failingGateway(const ForbiddenError()));
         await _search(t, 'INV');
         expect(find.byKey(rendererPermissionDeniedKey), findsOneWidget);
         expect(t.takeException(), isNull);

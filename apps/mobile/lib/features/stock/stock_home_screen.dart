@@ -5,6 +5,7 @@ import '../../i18n/i18n.dart';
 import 'documents/document_form_screen.dart'
     show kStockDocumentsPath, kindTitleKey;
 import 'documents/document_kinds.dart';
+import 'stock_bars.dart';
 
 /// Home of the `stock` module: entries to the counts and the movement drafts.
 class StockHomeScreen extends StatelessWidget {
@@ -12,11 +13,12 @@ class StockHomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: const Key('stock-home-screen'),
-      appBar: AppBar(title: Text(tr('stock.home.title'))),
+    return StockScaffold(
+      screenKey: const Key('stock-home-screen'),
+      title: tr('stock.home.title'),
+      fallback: '/',
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         children: [
           ListTile(
             key: const Key('stock-home-counts'),
@@ -47,6 +49,8 @@ class StockHomeScreen extends StatelessWidget {
             padding: const EdgeInsets.only(top: 16),
             child: Text(tr('stock.home.empty'), textAlign: TextAlign.center),
           ),
+          const Divider(),
+          const StockTools(),
         ],
       ),
     );

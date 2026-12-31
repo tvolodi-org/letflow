@@ -20,9 +20,9 @@ final Provider<PostCapableHttpGateway> maintenanceGatewayProvider =
 /// Opens the generic task screen for a task id. Overridable in tests.
 typedef TaskScreenBuilder = Widget Function(String taskId);
 
-Widget _genericTaskScreen(String taskId) => Scaffold(
-  appBar: AppBar(title: Text(tr('maintenance.orders.task'))),
-  body: SingleChildScrollView(child: TaskDetailScreen(taskId: taskId)),
+Widget _genericTaskScreen(String taskId) => TaskDetailScreen(
+  taskId: taskId,
+  fallbackTitle: tr('maintenance.orders.task'),
 );
 
 class WorkOrdersScreen extends ConsumerStatefulWidget {

@@ -107,14 +107,17 @@ void main() {
     },
   );
 
-  testWidgets('an empty cache renders "No definitions yet", never a spinner'
+  testWidgets('an empty cache renders "No processes yet", never a spinner'
       ' or a blank container', (tester) async {
     final repo = InMemoryDefinitionCacheRepository();
     final gateway = FakeHttpGateway()
       ..getResponses['/api/v1/definitions/delta'] = ScriptedResponse(
         error: const SocketException('no route to host'),
       );
-    final syncService = DefinitionSyncService(repository: repo, client: gateway);
+    final syncService = DefinitionSyncService(
+      repository: repo,
+      client: gateway,
+    );
     final controller = DefinitionHomeController(
       repository: repo,
       syncService: syncService,
@@ -131,7 +134,7 @@ void main() {
     );
 
     expect(find.byKey(const Key('tenant-home-empty')), findsOneWidget);
-    expect(find.text('No definitions yet'), findsOneWidget);
+    expect(find.text('No processes yet'), findsOneWidget);
     _expectNoLoadingIndicatorAnywhere();
 
     await tester.pumpAndSettle();

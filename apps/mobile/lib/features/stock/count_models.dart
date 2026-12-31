@@ -6,6 +6,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../../i18n/i18n.dart';
+import '../../i18n/screen_text.dart';
 
 class MalformedStockAnswer implements Exception {
   const MalformedStockAnswer();
@@ -215,12 +216,5 @@ String countPlannedDateText(CountOrder order) {
   if (raw == null || raw.isEmpty) return '';
   final at = DateTime.tryParse(raw);
   if (at == null) return '';
-  final pattern = switch (resolveUiLocale()) {
-    'ru' || 'kk' => 'dd.MM.yyyy',
-    _ => 'yyyy-MM-dd',
-  };
-  return localizedDateFormat(
-    pattern,
-    resolveFormattingLocale(),
-  ).format(at.toLocal());
+  return screenDateText(at.toLocal());
 }

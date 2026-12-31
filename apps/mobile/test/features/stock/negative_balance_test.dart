@@ -11,6 +11,7 @@ import 'package:letflow/features/stock/documents/documents_providers.dart';
 import 'package:letflow/features/stock/documents/negative_balance.dart';
 import 'package:letflow/features/stock/stock.dart';
 import 'package:letflow/features/stock/voice/voice_api.dart';
+import 'package:letflow/features/stock/voice/voice_panel.dart';
 import 'package:letflow/features/stock/voice/voice_source.dart';
 import 'package:letflow/i18n/i18n.dart';
 
@@ -120,6 +121,7 @@ Future<void> _open(WidgetTester tester, Map<String, dynamic> doc) async {
       overrides: [
         stockGatewayProvider.overrideWithValue(gw),
         scanSourceProvider.overrideWithValue(() => FakeScanSource()),
+        stockVoiceOptionsOpenProvider.overrideWith((ref) => true),
         voiceSourceProvider.overrideWithValue(voice),
         voiceUiLocaleProvider.overrideWithValue('ru'),
       ],
@@ -159,7 +161,7 @@ void main() {
           find.byKey(const Key('stock-doc-save')),
         );
         expect(save.onPressed, isNotNull);
-        final issue = tester.widget<FilledButton>(
+        final issue = tester.widget<ButtonStyleButton>(
           find.byKey(const Key('stock-doc-issue')),
         );
         expect(issue.onPressed, isNotNull);
