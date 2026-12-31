@@ -60114,9 +60114,11 @@ requirements:
       the permission is declared -- the mes_core manifest grants MES_QA_RELEASER the permission (the role
       that releases the lot and answers the customer) and MES_SHIFT_LEAD the permission (the role that
       reads the certificates of its shift), and the two administrator catch-alls hold it as before. Not:
-      no printable form of the certificate (the print half of a document is its own entry -- the M8 split
-      of REQ-933 and REQ-934 is the precedent -- so a printed certificate of quality is a later slice and
-      not part of this one); no new field and no new type; no change to the batch report, to the QC
+      no printable form of the certificate IN THIS ENTRY (the print half of a document is its own entry --
+      the M8 split of REQ-933 and REQ-934 is the precedent -- so the printed certificate of quality is
+      not part of this one; the print half itself was built by T-5505 as MES M11b: the shipped form
+      mes_certificate, the mapper Letflow.Modules.MesCore.FormCertificate and the print route
+      GET /lots/:lot_id/certificate/print); no new field and no new type; no change to the batch report, to the QC
       writers, to the deviation writers or to the lot writer; no signature OF the certificate itself (a
       certificate that a person signs is a second thing, and the plan does not name it); no screen.
       Amendment (PM 23 Dec 2026): each sample line carries its batch_no, because sample_no is per batch and a lot made in two batches would show two samples with the same number; the samples are keyed and sorted by (batch_no, sample_no).
