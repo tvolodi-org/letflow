@@ -56,6 +56,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   useUiLocaleStore.getState().reloadFromEnvironment()
 })
 
@@ -109,6 +111,49 @@ describe('REQ-775 AC4: a refusal at a far line brings the line into view', () =>
     // the text of the refusal stands under the field
     expect(screen.getByText(stockMessages.en['stock.doc.error.quantity_invalid'])).toBeInTheDocument()
     spy.mockRestore()
+  })
+
+  it('the refused field lies inside the visible window of the screen: the page scrolls to it, not only the box of the lines', async () => {
+    // jsdom has no layout, so the geometry is faked: the refused field stands 5 000 px below the top of a
+    // page whose window is 844 px high. The scroll the editor makes is read back from the window, so the
+    // test says where the user really sees the field (the designer, 31 Dec 16:36).
+    const innerHeight = 844
+    const fieldTop = 5000
+    const fieldHeight = 88
+    let scrollY = 0
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation((options?: ScrollToOptions | number) => {
+      scrollY = typeof options === 'object' && options !== null ? (options.top ?? scrollY) : scrollY
+    })
+    vi.stubGlobal('innerHeight', innerHeight)
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollY)
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      // the lines card of the real screen is narrow, so the editor draws the lines one by one; the refused
+      // field of the line 735 stands far below the top of the page
+      const refused = this.matches('.lf-le__form [data-le-col="quantity"]')
+      const top = refused ? fieldTop - scrollY : 0
+      const height = refused ? fieldHeight : 600
+      return { x: 0, y: top, top, bottom: top + height, left: 0, right: 390, width: 390, height, toJSON: () => ({}) } as DOMRect
+    })
+    clientMock.put.mockRejectedValue(refusal(422, 'quantity_invalid', { field: 'quantity', line_no: REFUSED_LINE }))
+    renderForm()
+    await screen.findByTestId('document-form')
+
+    fireEvent.click(screen.getByRole('button', { name: stockMessages.en['stock.doc.save'] }))
+
+    expect(await screen.findByText('Editing line 735')).toBeInTheDocument()
+    // the page was scrolled to the refused field: the box of the lines is not the screen
+    expect(scrollTo).toHaveBeenCalled()
+    const target = (scrollTo.mock.calls.at(-1)![0] as ScrollToOptions).top!
+    expect(target).toBeGreaterThan(0)
+    scrollY = target
+    // the refused field with its text lies inside the visible window of the screen
+    const refused = document.querySelector<HTMLElement>('.lf-le__form [data-le-col="quantity"]')!
+    const r = refused.getBoundingClientRect()
+    expect(r.top).toBeGreaterThanOrEqual(0)
+    expect(r.bottom).toBeLessThanOrEqual(innerHeight)
+    // and it has the focus
+    expect(screen.getByLabelText(stockMessages.en['stock.col.quantity'])).toHaveFocus()
+    rectSpy.mockRestore()
   })
 
   it('a refusal that names a header field keeps the focus in the header (the header goes first)', async () => {
