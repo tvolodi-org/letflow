@@ -11,7 +11,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { AssetsHelpLink } from '@/modules/assets/help/AssetsHelpLink'
 import { Button } from '@/components/ui/Button'
-import { Select } from '@/components/ui/Select'
+import { RefPicker, type RefPickerDisplay } from '@/components/ui/RefPicker'
 import { DateField } from '@/components/ui/DateField'
 import { formatLocalInput } from '@/i18n/format'
 import { saveBlob } from '@/lib/saveBlob'
@@ -25,7 +25,7 @@ import { formatQuantity } from '@/lib/formatQuantity'
 import { AssetsIntlProvider } from '../AssetsIntlProvider'
 import { assetsQueryKeys } from '../assetsQueryKeys'
 import { useNames } from '../assetsNames'
-import { usePickerOptions, anyPickerTruncated } from '../assetsPickers'
+import { usePickerOptions, anyPickerTruncated, refOptions, refText, type PickerOption } from '../assetsPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { LoadMore, RegisterError } from './RegisterShell'
@@ -103,11 +103,25 @@ function BalancesInner({ initialSelectedId = null, initialFilters, initialAsOf =
     { key: 'user', label: t('assets.reg.col.user'), render: (r) => name('org_employee', r.actual_user) || dash },
     { key: 'quantity', label: t('assets.reg.col.quantity'), render: (r) => formatQuantity(r.quantity, intl.locale), align: 'end', mono: true },
   ]
+  // The six filters that hold a record (REQ-970): the asset and the department are CODE - Name (their codes are
+  // what people type), the place and the persons the name first. 'All' is the empty choice of the list.
+  const recordFilters: { key: keyof BalanceFilters; options: PickerOption[]; display: RefPickerDisplay }[] = [
+    { key: 'asset', options: assets, display: 'codeName' },
+    { key: 'org_unit', options: units, display: 'codeName' },
+    { key: 'location', options: locations, display: 'name' },
+    { key: 'material_responsible', options: people, display: 'name' },
+    { key: 'actual_user', options: people, display: 'name' },
+    { key: 'scope_subtree', options: units, display: 'codeName' },
+  ]
+  const allChoice = { value: '', name: t('assets.reg.all') }
+  const chipText = (key: keyof BalanceFilters, value: string) => {
+    const filter = recordFilters.find((f) => f.key === key)
+    const option = filter?.options.find((o) => o.value === value)
+    return filter && option ? refText(option, filter.display) : isUuid(value) ? dash : value
+  }
   const chips: { id: string; label: string }[] = (Object.keys(filterParams) as (keyof BalanceFilters)[]).map((k) => ({
     id: k,
-    label: `${t(FILTER_LABEL[k])}: ${
-      [...assets, ...locations, ...units, ...people].find((o) => o.value === filterParams[k])?.label ?? (isUuid(filterParams[k]) ? dash : filterParams[k])
-    }`,
+    label: `${t(FILTER_LABEL[k])}: ${chipText(k, filterParams[k]!)}`,
   }))
   if (params['as_of_date']) chips.push({ id: 'as_of_date', label: `${t('assets.filter.asOf')}: ${formatLocalInput(params['as_of_date'], 'date', intl.locale)}` })
   const onExport = async () => {
@@ -178,12 +192,17 @@ function BalancesInner({ initialSelectedId = null, initialFilters, initialAsOf =
         }}
         labels={{ clear: t('assets.common.clear'), remove: t('assets.common.remove') }}
       >
-        <Select label={t('assets.reg.filter.asset')} value={filters.asset} onChange={set('asset')} options={assets} placeholder={t('assets.reg.all')} />
-        <Select label={t('assets.reg.filter.orgUnit')} value={filters.org_unit} onChange={set('org_unit')} options={units} placeholder={t('assets.reg.all')} />
-        <Select label={t('assets.reg.filter.location')} value={filters.location} onChange={set('location')} options={locations} placeholder={t('assets.reg.all')} />
-        <Select label={t('assets.reg.filter.responsible')} value={filters.material_responsible} onChange={set('material_responsible')} options={people} placeholder={t('assets.reg.all')} />
-        <Select label={t('assets.reg.filter.user')} value={filters.actual_user} onChange={set('actual_user')} options={people} placeholder={t('assets.reg.all')} />
-        <Select label={t('assets.reg.filter.subtree')} value={filters.scope_subtree} onChange={set('scope_subtree')} options={units} placeholder={t('assets.reg.all')} />
+        {recordFilters.map((f) => (
+          <RefPicker
+            key={f.key}
+            data-testid={`asset-balance-${f.key}`}
+            label={t(FILTER_LABEL[f.key])}
+            value={filters[f.key]}
+            onChange={(v) => set(f.key)(v ?? '')}
+            options={[allChoice, ...refOptions(f.options)]}
+            display={f.display}
+          />
+        ))}
         <DateField
           label={t('assets.filter.asOf')}
           error={asOf !== '' && asOf > todayIso() ? t('assets.filter.asOfFuture') : undefined}
