@@ -424,6 +424,7 @@ function checkGlobCatalog(file: string, name: string, catalog: Record<string, un
  * until the owner's native check (docs/assets/i18n-gaps.md).
  */
 const KK_SAME_AS_RU_OK: Record<string, string> = {
+  'instances:definition': 'loanword, same spelling in Kazakh (a process is called процесс in Kazakh too)',
   'nav:items./hr/timesheets': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
   'hr:hr.timesheet.eyebrow': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
   'hr:hr.timesheet.title': 'loanword, same spelling in Kazakh (the timesheet is called табель)',

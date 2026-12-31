@@ -143,9 +143,9 @@ describe('REQ-961 required fields', () => {
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New LLP' } })
     fireEvent.change(screen.getByLabelText(/^BIN/), { target: { value: '111111111111' } })
     fireEvent.click(screen.getByTestId('org-save'))
-    expect(await screen.findByText('Name: This value is not accepted.')).toBeInTheDocument()
-    // the banner of the write keeps the generic word: it speaks about the write, not about one field
-    expect(screen.getByRole('alert')).toHaveTextContent('This value is not accepted.')
+    expect(await screen.findByText('Name: this value is not accepted.')).toBeInTheDocument()
+    // T-5435: the banner does not repeat the reason of the field; it says where to look.
+    expect(screen.getByRole('alert')).toHaveTextContent('Check the marked fields.')
   })
 })
 

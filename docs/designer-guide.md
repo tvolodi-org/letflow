@@ -22,7 +22,7 @@ human step and which values travel with the process. You find definitions under 
 A definition has versions. Only one version is **Active** at a time; the others are **Draft**, **Deprecated**
 or **Archived**.
 
-A **run** (the product also says "instance") is one real passage through the process, for example one tenant
+A **run** (the product says "running process") is one real passage through the process, for example one tenant
 registration. A run always follows the version that was active when it started. Changing a definition never
 changes a run that is already going.
 
@@ -214,7 +214,7 @@ A version without test cases is activated as before. Writing test cases on the s
 for now they are part of the definition's data and are described in `docs/definition-test-cases.md`.
 
 <a id="sec-runs-and-retry"></a>
-## 10. Where to see a run: instances, the step log, retry
+## 10. Where to see a run: running processes, the step log, retry
 <!-- labels: pd.replay.modeReplay, pd.replay.listLabel, pd.state.error -->
 
 * **Running processes** in the side menu lists the runs. Open one to see its diagram: the steps are coloured by state

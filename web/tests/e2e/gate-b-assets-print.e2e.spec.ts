@@ -131,7 +131,7 @@ test('E1b the commission task row shows its number and named people', async () =
     await expect(row.first()).toBeVisible({ timeout: 5_000 })
   }).toPass({ timeout: 60_000, intervals: [1_000, 2_000, 4_000] })
   await expect(row.first().getByTestId('task-instance-id')).toContainText(`${number} - `)
-  await expect(row.first().getByTestId('task-doc-date')).toBeVisible()
+  await expect(row.first().getByTestId('task-created-at')).toBeVisible()
   await expect(row.first().getByTestId('task-issuer')).toContainText(/^\S/)
   await expect(row.first()).not.toContainText('Another user')
   // Serial spec: E2 prints from the document screen, so leave the page where E1 left it.

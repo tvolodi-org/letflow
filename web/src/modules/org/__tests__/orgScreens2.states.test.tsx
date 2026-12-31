@@ -119,7 +119,7 @@ describe.each(SCREENS)('S2 states: $path', ({ path, create, first, retired }) =>
     fireEvent.click(screen.getByTestId('org-save'))
     const field = await screen.findByLabelText(new RegExp(`^${path.endsWith('positions') ? 'Name(?! in)' : 'Full name'}`))
     await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'))
-    expect(field.closest('.lf-field')).toHaveTextContent('This value is not accepted.')
+    expect(field.closest('.lf-field')).toHaveTextContent('this value is not accepted.')
     fail = false
     fireEvent.click(screen.getByTestId('org-save'))
     expect(await screen.findByTestId('toast-message')).toHaveTextContent('Saved')

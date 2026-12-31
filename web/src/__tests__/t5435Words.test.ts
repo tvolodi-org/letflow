@@ -78,6 +78,30 @@ function findText(files: string[], needle: string): Finding[] {
   return found
 }
 
+/** The words of a catalogue: the quoted texts of a line. The keys of a catalogue are code (an id of a
+ *  message, a name of a field), not the words a person reads, so a ban on a word looks here. */
+function literalsOf(line: string): string[] {
+  const out: string[] = []
+  const re = /'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(line)) !== null) out.push(m[1] ?? m[2] ?? '')
+  return out
+}
+
+/** The word in the texts of a catalogue (not in its keys). */
+function findWordInText(files: string[], word: string): Finding[] {
+  const found: Finding[] = []
+  for (const file of files) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    lines.forEach((text, i) => {
+      if (literalsOf(text).some((t) => t.toLowerCase().includes(word.toLowerCase()))) {
+        found.push({ word, file: path.relative(REPO_ROOT, file), line: i + 1, text: text.trim() })
+      }
+    })
+  }
+  return found
+}
+
 const catalogue = (rel: string): string => readFileSync(path.join(SRC, rel), 'utf8')
 
 describe('T-5435: the decided words hold', () => {
@@ -176,10 +200,74 @@ describe('T-5435: one name for a place and an error that says what is allowed', 
 
   it('the error of a field of the org screens says that the value is not accepted', () => {
     const org = catalogue(path.join('modules', 'org', 'orgMessages.ts'))
-    expect(org).toContain("'org.error.field_invalid': 'This value is not accepted.',")
-    expect(org).toContain("'org.error.field_invalid': 'Это значение не принимается.',")
-    expect(org).toContain("'org.error.field_invalid': 'Бұл мән қабылданбайды.',")
+    // The reason stands after the colon of the label of the field, so it starts with a small letter.
+    expect(org).toContain("'org.error.field_invalid': 'this value is not accepted.',")
+    expect(org).toContain("'org.error.field_invalid': 'это значение не принимается.',")
+    expect(org).toContain("'org.error.field_invalid': 'бұл мән қабылданбайды.',")
+    // The banner of a refused field says where to look; it does not repeat the reason.
+    expect(org).toContain("'org.error.checkMarkedFields': 'Check the marked fields.',")
+    expect(org).toContain("'org.error.checkMarkedFields': 'Проверьте отмеченные поля.',")
+    expect(org).toContain("'org.error.checkMarkedFields': 'Белгіленген өрістерді тексеріңіз.',")
     // The old wording said nothing about what is allowed: it may not come back.
     expect(findText([path.join(SRC, 'modules', 'org', 'orgMessages.ts')], 'Недопустимое значение.')).toEqual([])
+  })
+})
+
+/** The screens of the owner's list of 31 Dec, 2026 (the five points of "The look at the first screens").
+ *  The word "instance" is gone from them: a running process is a process (T-5435). */
+const PROCESS_SCREENS = [
+  path.join('pages', 'instances', 'instancesMessages.ts'),
+  path.join('pages', 'instances', 'instanceDetailMessages.ts'),
+  path.join('pages', 'dashboard', 'dashboardMessages.ts'),
+  path.join('i18n', 'processDiagramMessages.ts'),
+  path.join('pages', 'admin', 'services', 'servicesMessages.ts'),
+]
+
+describe('T-5435: the word of a running process (31 Dec 2026)', () => {
+  it('no catalogue of the five screens calls a running process an instance', () => {
+    const files = PROCESS_SCREENS.map((rel) => path.join(SRC, rel))
+    // The Kazakh word of an instance: the spellings the screens used, not the tail of other words
+    // ("Создана" is a Russian word of another meaning).
+    const words = ['instance', 'экземпляр', 'экземпляры', 'даналар', 'данасын', 'данада', 'дана ']
+    const findings = words.flatMap((word) => findWordInText(files, word))
+    expect(
+      findings.map((f) => `${f.word} in ${f.file}:${f.line} — ${f.text}`),
+      'the word "instance" is gone from the list and the page of the running processes, the dashboard, the process diagram and the services page',
+    ).toEqual([])
+  })
+
+  it('the list names the process, its number and the name to type', () => {
+    const board = catalogue(path.join('pages', 'instances', 'instancesMessages.ts'))
+    expect(board).toContain("definition: 'Process',")
+    expect(board).toContain("definition: 'Процесс',")
+    expect(board).toContain("definitionPlaceholder: 'Type a process name',")
+    expect(board).toContain("definitionPlaceholder: 'Введите название процесса',")
+    expect(board).toContain("definitionPlaceholder: 'Процесс атауын енгізіңіз',")
+    expect(board).toContain("colInstanceId: 'Process number',")
+    expect(board).toContain("colInstanceId: 'Номер процесса',")
+    expect(board).toContain("colInstanceId: 'Процесс нөмірі',")
+  })
+
+  it('My tasks calls the place a storage place', () => {
+    const tasks = catalogue(path.join('pages', 'tasks', 'taskMessages.ts'))
+    expect(tasks).toContain("location: 'Storage place',")
+    expect(tasks).toContain("location: 'Место хранения',")
+    expect(tasks).toContain("location: 'Сақтау орны',")
+  })
+
+  it('the hint of the meters keeps its first sentence only', () => {
+    const maintenance = catalogue(path.join('modules', 'maintenance', 'maintenanceMessages.ts'))
+    expect(maintenance).toContain(
+      "'maintenance.meters.readAtHint': 'Leave it empty: the reading is stamped with the moment of the entry.',",
+    )
+    expect(maintenance).toContain(
+      "'maintenance.meters.readAtHint': 'Оставьте поле пустым: показание отмечается временем внесения.',",
+    )
+    expect(maintenance).toContain(
+      "'maintenance.meters.readAtHint': 'Өрісті бос қалдырыңыз: көрсеткіш енгізу уақытымен белгіленеді.',",
+    )
+    // The second sentence named the time zone again; the line above the field names it once.
+    expect(findText([path.join(SRC, 'modules', 'maintenance', 'maintenanceMessages.ts')], 'часовом поясе компании')).toEqual([])
+    expect(findText([path.join(SRC, 'modules', 'maintenance', 'maintenanceMessages.ts')], 'компания уақыт белдеуінде')).toEqual([])
   })
 })

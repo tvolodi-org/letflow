@@ -225,8 +225,8 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
     await page.waitForURL(/\/instances/)
 
     await expect(page.getByTestId('instance-board-table')).toBeVisible()
-    await expect(page.getByRole('columnheader', { name: 'Instance ID' })).toBeVisible()
-    await expect(page.getByRole('columnheader', { name: 'Definition' })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Process number' })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Process' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Correlation Key' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Started' })).toBeVisible()

@@ -96,11 +96,6 @@ export function TaskList(p: TaskListProps) {
             {where !== '' && <div className="lf-muted">{where}</div>}
             {parties !== '' && <div className="lf-muted" data-testid="task-parties">{parties}</div>}
             {summary !== '' && <div className="lf-muted" data-testid="task-lines-summary">{summary}</div>}
-            {doc?.eventTime && (
-              <div className="lf-muted" data-testid="task-doc-date">
-                {m.created}: {formatDateTimeInZone(doc.eventTime, { timeZone: TASKS_TIME_ZONE, locale: p.locale })}
-              </div>
-            )}
           </>
         )
       },
