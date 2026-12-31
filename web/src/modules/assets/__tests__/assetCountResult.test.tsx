@@ -168,9 +168,10 @@ describe('count result: the decision of a line (criterion 3)', () => {
     await userEvent.selectOptions(choice, 'no_register_change')
     const reason = await screen.findByTestId('result-reason-1')
     expect(reason).toBeInTheDocument()
-    // The decision is saved only with the reason.
+    // The decision is saved only with the reason: the field says what is missing and is in the error state.
     await userEvent.click(screen.getByTestId('result-save-1'))
-    expect(within(screen.getByTestId('result-decision-1')).getByText('Say why the register is not changed.')).toBeInTheDocument()
+    expect(within(screen.getByTestId('result-decision-1')).getByText('A reason is required.')).toBeInTheDocument()
+    expect(screen.getByTestId('result-decision-1').querySelector('.lf-field--error')).not.toBeNull()
     expect(puts()).toEqual([])
     await userEvent.type(reason, 'The asset was lent to another branch')
     await userEvent.click(screen.getByTestId('result-save-1'))
@@ -195,6 +196,23 @@ describe('count result: the decision of a line (criterion 3)', () => {
     await waitFor(() => expect(puts()).toEqual([[`${COUNTS}/c1/result/lines/1`, { decision: 'writeoff' }]]))
   })
 
+  it('asks for a reason when a saved decision is changed back to "no change"', async () => {
+    // The server holds a write off; the proposal of the line is "no change". Whoever saves "no change" gives a
+    // reason: the server asks for one with every "no change" decision, also when it is chosen again.
+    fake({ lines: [resultLine(1, { difference: 'condition', proposed_decision: 'no_register_change', decision: 'writeoff' })] })
+    await open()
+    const choice = await screen.findByTestId('result-choice-select-1')
+    await userEvent.selectOptions(choice, 'no_register_change')
+    const reason = await screen.findByTestId('result-reason-1')
+    await userEvent.type(reason, 'The asset was lent to another branch')
+    await userEvent.click(screen.getByTestId('result-save-1'))
+    await waitFor(() =>
+      expect(puts()).toEqual([
+        [`${COUNTS}/c1/result/lines/1`, { decision: 'no_register_change', reason_text: 'The asset was lent to another branch' }],
+      ]),
+    )
+  })
+
   it('shows one decision as plain text when the difference kind has no alternative', async () => {
     fake({ lines: [resultLine(1, { difference: 'surplus_no_card', proposed_decision: 'no_register_change', decision: 'no_register_change' })] })
     await open()
@@ -213,6 +231,31 @@ describe('count result: the decision of a line (criterion 3)', () => {
     await userEvent.click(screen.getByTestId('result-save-1'))
     await waitFor(() =>
       expect(screen.getByTestId('result-line-error-1')).toHaveTextContent('This decision cannot be chosen for this difference.'),
+    )
+  })
+
+  it('names the reason the server gives for a refused save', async () => {
+    // The server refuses the draft of the line because it is busy; the line says what the server says.
+    fake({ lines: [resultLine(1)], fail: { 'PUT /result/lines/1': refusal(503, 'busy') } })
+    await open()
+    const choice = await screen.findByTestId('result-choice-select-1')
+    await userEvent.selectOptions(choice, 'no_register_change')
+    await userEvent.type(screen.getByTestId('result-reason-1'), 'because')
+    await userEvent.click(screen.getByTestId('result-save-1'))
+    await waitFor(() =>
+      expect(screen.getByTestId('result-line-error-1')).toHaveTextContent('The system is busy. Try again in a moment.'),
+    )
+  })
+
+  it('says that the decision was not saved when the server refuses without a reason', async () => {
+    fake({ lines: [resultLine(1)], fail: { 'PUT /result/lines/1': refusal(500, 'a_reason_this_client_does_not_know') } })
+    await open()
+    const choice = await screen.findByTestId('result-choice-select-1')
+    await userEvent.selectOptions(choice, 'no_register_change')
+    await userEvent.type(screen.getByTestId('result-reason-1'), 'because')
+    await userEvent.click(screen.getByTestId('result-save-1'))
+    await waitFor(() =>
+      expect(screen.getByTestId('result-line-error-1')).toHaveTextContent('The decision was not saved.'),
     )
   })
 })
@@ -263,6 +306,24 @@ describe('count result: the whole panel', () => {
     // Nobody may sign, so nobody may decide.
     expect(screen.queryByTestId('result-choice-select-1')).toBeNull()
     expect(screen.getByTestId('result-decision-1')).toHaveTextContent('Decision: Write off')
+  })
+
+  it('names the live state of a reversed document', async () => {
+    fake({
+      status: 'signed',
+      lines: [
+        resultLine(1, {
+          decision: 'writeoff',
+          document_id: 'd1',
+          document_kind: 'writeoff',
+          document_state: 'reversed',
+        }),
+      ],
+    })
+    await open()
+    await waitFor(() => expect(screen.getByTestId('result-signed')).toBeInTheDocument())
+    // The link of the draft carries the state the document has now.
+    expect(screen.getByTestId('result-document-1')).toHaveTextContent('Write off, Reversed')
   })
 })
 

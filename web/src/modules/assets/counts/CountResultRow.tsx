@@ -2,8 +2,9 @@
  *  with the book and the counted values, the decision and the reason, and the draft document it made.
  *
  *  The decision is a choice only when the difference kind has more than one decision; otherwise it is plain text.
- *  Choosing "No change in the register" instead of the proposed decision asks for a reason, and the decision is saved
- *  only with it. A line whose proposal is already "no change" needs no reason.
+ *  Choosing "No change in the register" asks for a reason, and the decision is saved only with it: the server asks
+ *  for a reason with every "no change" decision, also when it is chosen again after another decision was saved.
+ *  A line that is not changed is not sent at all and needs no reason.
  *
  *  A line that keeps the proposal stays quiet: no button, no divider, so a count with forty differences stays
  *  readable. The "Save the decision" appears when the choice or the reason was changed. A decision that is not saved
@@ -35,7 +36,7 @@ const TONE: Record<string, { tone: StatusTone; glyph: 'dot' | 'triangle' | 'ring
 }
 
 /** The states of a draft document the server names; anything else is shown as a draft. */
-const DOCUMENT_STATES = ['draft', 'issued', 'posted', 'cancelled', 'discarded']
+const DOCUMENT_STATES = ['draft', 'issued', 'posted', 'reversed', 'cancelled', 'discarded']
 
 export function CountResultRow({
   orderId,
@@ -150,7 +151,9 @@ export function CountResultRow({
           .join(' · ')}
       </div>
       {write.error !== null && (
-        <div className="lf-error" data-testid={`result-line-error-${line.line_no}`}>{t(resultErrorId(write.error))}</div>
+        <div className="lf-error" data-testid={`result-line-error-${line.line_no}`}>
+          {t(resultErrorId(write.error, 'assets.result.reason.writeFailed'))}
+        </div>
       )}
       {blocked && (
         <div className="lf-error" data-testid={`result-line-unsaved-${line.line_no}`}>

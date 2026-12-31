@@ -45,10 +45,12 @@ export const choicesOf = (line: CountResultLine): readonly Decision[] => ALLOWED
 /** Whether the line offers a choice at all: only a difference with more than one decision does. */
 export const hasChoice = (line: CountResultLine): boolean => choicesOf(line).length > 1
 
-/** "No change in the register" instead of the proposed decision needs a reason; a line whose proposal is already
- *  "no change" needs none. */
+/** "No change in the register" needs a reason when it is saved: the server asks for one with every "no change"
+ *  decision. The rule follows the decision the server holds and not the proposal: the proposal never moves, so a
+ *  line that was saved as something else and is changed back to "no change" needs the reason too. A line that is
+ *  not sent needs none: it keeps the proposal, nothing was changed, so there is nothing to save. */
 export const needsReason = (line: CountResultLine, chosen: string): boolean =>
-  chosen === 'no_register_change' && line.proposed_decision !== 'no_register_change'
+  chosen === 'no_register_change' && decisionOf(line) !== 'no_register_change'
 
 /** The draft documents a signing makes: one per line whose decision is a write off, a hand over, a change or a
  *  commission. */
@@ -76,7 +78,9 @@ export function signerText(signer: CountResultSigner): { id: string } | null {
   return { id: 'assets.result.sign.roleNotHeld' }
 }
 
-/** The 422 and 403 reasons of the result routes; each has a message `assets.result.reason.<reason>`. */
+/** The 422 and 403 reasons of the result routes; each has a message `assets.result.reason.<reason>`. The three
+ *  last ones are the refusals of the draft a decision makes: the ledger is busy, the department of the document is
+ *  not valid, the document is not a draft. */
 export const RESULT_REASONS = [
   'decision_invalid',
   'signer_role_not_configured',
@@ -88,6 +92,9 @@ export const RESULT_REASONS = [
   'field_invalid',
   'field_not_allowed',
   'draft_save_failed',
+  'busy',
+  'org_unit_invalid',
+  'document_not_draft',
 ] as const
 
 /** The reason of a failed call, as the server names it. */
@@ -102,12 +109,14 @@ export function refusedLineOf(err: unknown): number | null {
   return typeof n === 'number' ? n : null
 }
 
-/** Message id of a failed call: its own reason, else forbidden / not found / generic. */
-export function resultErrorId(err: unknown): string {
+/** Message id of a failed call: its own reason, else forbidden / not found, else the fallback of the caller. The
+ *  fallback is the wording of the action that failed: a refused decision says that the decision was not saved, a
+ *  refused signing that the result was not signed. */
+export function resultErrorId(err: unknown, fallback: string): string {
   const status = (err as { status?: unknown } | null | undefined)?.status
   const reason = resultReasonOf(err)
   if (reason !== null && (RESULT_REASONS as readonly string[]).includes(reason)) return `assets.result.reason.${reason}`
   if (status === 403) return 'assets.result.reason.forbidden'
   if (status === 404) return 'assets.result.reason.notFound'
-  return 'assets.result.reason.generic'
+  return fallback
 }

@@ -87,8 +87,8 @@ export function CountResultSign({
         <div data-testid="result-sign-error">
           <Banner tone="danger">
             {refusedLine !== null
-              ? t('assets.result.sign.refused', { line: refusedLine, reason: t(resultErrorId(write.error)) })
-              : t(resultErrorId(write.error))}
+              ? t('assets.result.sign.refused', { line: refusedLine, reason: t(resultErrorId(write.error, 'assets.result.reason.signFailed')) })
+              : t(resultErrorId(write.error, 'assets.result.reason.signFailed'))}
           </Banner>
         </div>
       )}
