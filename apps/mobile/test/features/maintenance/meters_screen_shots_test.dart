@@ -242,7 +242,7 @@ void main() {
         await t.pumpAndSettle();
         expect(find.text(tr('maintenance.meters.noteTooLong')), findsOneWidget);
         expect(t.takeException(), isNull);
-        await _shot(t, 'maintenance-meter-reading-long-note-$lang-$theme-390');
+        await _both(t, 'maintenance-meter-reading-long-note', lang, theme);
 
         // The empty state of the list: a card without a meter.
         await _pump(t, brightness, _emptyGateway());
