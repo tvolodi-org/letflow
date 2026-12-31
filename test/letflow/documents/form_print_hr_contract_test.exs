@@ -59,7 +59,14 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
       })
 
     localized =
-      Map.new(["ru", "kk"], &{&1, ContractClauses.sentences(&1, base, shape)})
+      Map.new(["ru", "kk"], fn code ->
+        # the city of the contract in the language of the column (T-5528): the plain name keeps
+        # the single value, the per-language names carry the value of their language
+        {code,
+         code
+         |> ContractClauses.sentences(base, shape)
+         |> Map.put("place", "Invented City " <> code)}
+      end)
 
     base
     |> Map.merge(Map.take(localized["ru"], ["notice_clause_number"]))
@@ -267,9 +274,9 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
 
     # Row 2: in each language column two cells, the place and then the date.
     assert [kk_place, kk_date, ru_place, ru_date] = cells(header)
-    assert text_of(kk_place) == "{{place}}"
+    assert text_of(kk_place) == "{{place.kk}}"
     assert text_of(kk_date) == "{{contract_date.kk}}"
-    assert text_of(ru_place) == "{{place}}"
+    assert text_of(ru_place) == "{{place.ru}}"
     assert text_of(ru_date) == "{{contract_date.ru}}"
 
     # The place is on the left of its cell, the date on the right of its own.
@@ -302,10 +309,24 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     assert [_titles, header] = rows(table)
     assert [kk_place, kk_date, ru_place, ru_date] = cells(header)
 
-    assert text_of(kk_place) == "Invented City"
+    assert text_of(kk_place) == "Invented City kk"
     assert text_of(kk_date) == "1 March 2026"
-    assert text_of(ru_place) == "Invented City"
+    assert text_of(ru_place) == "Invented City ru"
     assert text_of(ru_date) == "1 March 2026"
+  end
+
+  # T-5528: the two names of the city (`place.kk` and `place.ru`) are known to the check of a
+  # template, so the file of the platform carries them without a warning.
+  test "S14 the two names of the city are known to the check" do
+    {:ok, keys} = Keys.for_form(@form)
+    known = Keys.known(keys)
+
+    assert MapSet.member?(known, "place")
+    assert MapSet.member?(known, "place.kk")
+    assert MapSet.member?(known, "place.ru")
+
+    assert {:ok, result} = FormTemplate.check(@form, bytes(), @clean)
+    assert result.summary.warnings == []
   end
 
   defp tables(xml), do: ~r/<w:tbl>.*?<\/w:tbl>/s |> Regex.scan(xml) |> Enum.map(&hd/1)

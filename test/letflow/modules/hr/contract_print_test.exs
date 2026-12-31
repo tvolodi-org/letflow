@@ -2037,4 +2037,115 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     assert conn.status == 200, conn.resp_body
     assert table_cells(conn.resp_body) == [["Инженер-қазақ", hired.position["name"]]]
   end
+
+  # T-5528: the city of the contract comes from the company details, in the language of the
+  # column. The place typed on the contract wins; the plain name `place` keeps its own meaning
+  # (the place typed on the contract) for the orders and for a company's own copy.
+  @tag :tmp_dir
+  test "T-5528: the city of the contract is the company's, in the language of the column", ctx do
+    %{a: a, o: o, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+
+    {:ok, _} =
+      Org.update_legal_entity(
+        a.schema_name,
+        org.company["record_id"],
+        %{
+          "contract_place_kk" => "Ойдан алынған қала",
+          "contract_place_ru" => "Выдуманный город"
+        },
+        %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
+      )
+
+    # a contract that names no place: the city of the company, in the language of the column
+    %{row: row} = contract!(ctx, card, org, %{"conclusion_place" => ""})
+
+    for {lang, city} <- [{"ru", "Выдуманный город"}, {"kk", "Ойдан алынған қала"}] do
+      {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, lang)
+      assert data["localized"][lang]["place"] == city
+      # the plain name keeps its own meaning: the place typed on the contract, and nothing else
+      assert data["place"] == ""
+    end
+
+    # the printed header: the Kazakh cell carries the Kazakh city, the Russian cell the Russian one
+    conn = print(ctx, card, o, %{"lang" => "kk"})
+    assert conn.status == 200, conn.resp_body
+
+    assert ["Ойдан алынған қала", _kk_date, "Выдуманный город", _ru_date] =
+             header_cells(conn.resp_body)
+
+    # a place typed on the contract prints in both columns, as typed
+    rewrite!(a.schema_name, @register, row, %{"conclusion_place" => "Ойдан алынған орны"})
+
+    for lang <- ["ru", "kk"] do
+      {:ok, _form, data} = CardPrint.data("hr_contract", a.schema_name, card, lang)
+      assert data["place"] == "Ойдан алынған орны"
+      assert data["localized"][lang]["place"] == "Ойдан алынған орны"
+    end
+
+    conn = print(ctx, card, o, %{"lang" => "kk"})
+    assert conn.status == 200, conn.resp_body
+
+    assert ["Ойдан алынған орны", _kk_date, "Ойдан алынған орны", _ru_date] =
+             header_cells(conn.resp_body)
+
+    # a company's own copy: the plain name prints the place typed on the contract, the
+    # per-language names print the city of the company in the language of the column
+    rewrite!(a.schema_name, @register, row, %{"conclusion_place" => ""})
+
+    own_template!(
+      ctx,
+      "hr_contract",
+      two_columns([{"{{place}}", "{{place.kk}}"}, {"{{place.ru}}", "{{place}}"}]),
+      tmp
+    )
+
+    conn = print(ctx, card, o, %{"lang" => "ru"})
+    assert conn.status == 200, conn.resp_body
+    assert [["", "Ойдан алынған қала"], ["Выдуманный город", ""]] = table_cells(conn.resp_body)
+  end
+
+  # T-5528: `{{place}}` still fills the order of the hiring: the name keeps its own meaning.
+  @tag :tmp_dir
+  test "T-5528: the plain name `place` still fills the order", ctx do
+    %{a: a, o: o, tmp_dir: tmp} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org)
+
+    own_template!(ctx, "hr_order_hire", two_columns([{"{{place}}", "{{place}}"}]), tmp)
+
+    id = approved_hiring!(ctx, card, org)
+    conn = hr_call(a, :post, "/orders/#{id}/print", o, %{}, %{"format" => "docx"})
+    assert conn.status == 200, conn.resp_body
+    assert table_cells(conn.resp_body) == [["Almaty", "Almaty"]]
+  end
+
+  # The four cells of the header row of the title table of the printed contract: the place and
+  # the date of the Kazakh column, then the place and the date of the Russian one.
+  defp header_cells(bin) do
+    {:ok, files} = :zip.unzip(bin, [:memory])
+    {_, xml} = Enum.find(files, fn {name, _} -> name == ~c"word/document.xml" end)
+
+    table =
+      ~r/<w:tbl>.*?<\/w:tbl>/s
+      |> Regex.scan(xml)
+      |> Enum.map(&hd/1)
+      |> Enum.find(&(text_of(&1) =~ "ЕҢБЕК ШАРТЫ"))
+
+    [_titles, header] = ~r/<w:tr[ >].*?<\/w:tr>/s |> Regex.scan(table) |> Enum.map(&hd/1)
+
+    ~r/<w:tc>.*?<\/w:tc>/s
+    |> Regex.scan(header)
+    |> Enum.map(&hd/1)
+    |> Enum.map(&text_of/1)
+  end
+
+  defp text_of(xml) do
+    ~r/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/
+    |> Regex.scan(xml, capture: :all_but_first)
+    |> Enum.map_join(&hd/1)
+  end
 end

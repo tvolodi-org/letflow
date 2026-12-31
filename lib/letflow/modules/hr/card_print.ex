@@ -59,7 +59,10 @@ defmodule Letflow.Modules.Hr.CardPrint do
   contract terms, and a row that was posted before the register carried the terms prints its
   number and its dates and no salary, no position, no probation and no typed place of work. The place
   where the contract is concluded is the optional `conclusion_place` of the register row and prints
-  blank when the row names none. The citizenship and the registration and residence addresses are the
+  blank when the row names none. The per-language names of the city (`place.kk` and `place.ru`,
+  T-5528) print the place typed on the contract, else the city of the company in the language of
+  the column (`contract_place_kk` / `contract_place_ru` of the company record), else nothing. The
+  citizenship and the registration and residence addresses are the
   card's, and so are the personal e-mail and the bank of the employee. The legal address, the bank and
   the contact e-mail are the company record's (T-5357). The term (clause 6.1, `term_length`, whole
   years only and in Russian only when the number agrees with "год"), the term in words (a template
@@ -252,8 +255,18 @@ defmodule Letflow.Modules.Hr.CardPrint do
       company_facts = CompanyFacts.of(prefix, company(prefix, card), lang)
       facts = Map.merge(company_facts, PrintValues.employee_facts(card))
 
-      {:ok, form, older_localized(Map.merge(data, facts))}
+      {:ok, form, older_localized(merged(data, facts))}
     end
+  end
+
+  # The facts of the company carry their own per-language values ("localized"); a form that adds
+  # a value of its own in a language (the city of the contract, T-5528) adds it beside them, never
+  # over them.
+  defp merged(data, facts) do
+    Map.merge(data, facts)
+    |> Map.update("localized", %{}, fn localized ->
+      Map.merge(localized, Map.get(data, "localized", %{}))
+    end)
   end
 
   # The older name of the legal address follows the language of `.kk` / `.ru` like the offered one.
@@ -539,7 +552,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "number" => contract_number(prefix, row),
       "contract_date" => date_words(terms["contract_date"], lang),
       # The city where the contract is concluded is the optional `conclusion_place` of the register
-      # row (REQ-960 slice 2); a row that names none prints it blank: nothing is invented.
+      # row (REQ-960 slice 2); a row that names none prints it blank: nothing is invented. The
+      # per-language names (`place.kk` / `place.ru`) fall back to the city of the company (T-5528).
       "place" => text(terms["conclusion_place"]),
       "kind" => kind_word(terms, lang),
       "employee" => full_name(card),
@@ -595,7 +609,21 @@ defmodule Letflow.Modules.Hr.CardPrint do
     # The clauses that state a TERM are printed only for a fixed-term row, and the clauses that
     # state a PROBATION only for a row that carries a probation (REQ-960 slice 1). A card without
     # a register row has no contract at all, so it prints every clause with its slots empty.
-    Map.merge(data, ContractClauses.sentences(lang, data, clause_shape(terms, row)))
+    data
+    |> Map.merge(ContractClauses.sentences(lang, data, clause_shape(terms, row)))
+    |> Map.put("localized", places(terms, company))
+  end
+
+  # The city of the contract in the language of each column (T-5528): the place typed on this
+  # contract, else the city of the company in that language, else nothing. The plain name (`place`)
+  # keeps its own meaning: the place typed on the contract.
+  defp places(terms, company) do
+    typed = text(terms["conclusion_place"])
+
+    Map.new(["kk", "ru"], fn code ->
+      city = text(company["contract_place_" <> code])
+      {code, if(typed == "", do: city, else: typed)}
+    end)
   end
 
   # The place of work of the contract: the place typed on the contract, else the company's address

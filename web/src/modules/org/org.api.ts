@@ -17,6 +17,8 @@ export interface LegalRequisites {
   legal_address?: string
   legal_address_kk?: string
   legal_address_ru?: string
+  contract_place_kk?: string
+  contract_place_ru?: string
   bank_name?: string
   bank_bik?: string
   bank_account?: string
