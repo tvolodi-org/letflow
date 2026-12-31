@@ -1,17 +1,25 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useMemo, useState } from 'react'
 import { P, useAccess, roleLabel } from '@/auth/access'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { tokensApi, usersApi } from '@/api/identity'
+import { rolesApi, tokensApi, usersApi } from '@/api/identity'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
-import type { ApiToken, ApiTokenStatus, IssuedToken, User } from '@/types/api'
+import type { ApiToken, ApiTokenStatus, IssuedToken, Role, User } from '@/types/api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { DateTimeField } from '@/components/ui/DateField'
-import { useModalFocus } from '@/components/ui/useModalFocus'
+import { Dialog } from '@/components/ui/Dialog'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { Field } from '@/components/ui/Field'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Select, type SelectOption } from '@/components/ui/Select'
+import { StatusPill, type StatusGlyph, type StatusTone } from '@/components/ui/StatusPill'
 import { useToast } from '@/hooks/useToast'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
+import { saveErrorText } from '@/utils/saveError'
+import { useFeedbackMessages } from '@/components/ui/feedbackMessages'
 import { formatDate as formatLocaleDate } from '@/i18n/format'
 import { useUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
 import { tokensMessages, type TokensMessages } from './tokensMessages'
@@ -32,21 +40,26 @@ type TokenRow = ApiToken & {
   roles?: string[]
 }
 
+/** The dash of a value that is not there (the product's own dash). */
+const DASH = '—'
+
 interface StatusPresentation {
   label: keyof TokensMessages
-  color: string
+  tone: StatusTone
+  glyph: StatusGlyph
 }
 
-// GH 2589: one label and one colour per effective status. Only `active` uses
+// GH 2589: one label and one mark per effective status. Only `active` uses
 // the success colour; a Record over ApiTokenStatus keeps this exhaustive.
+// The status is a StatusPill: a word and a mark, never colour alone.
 const TOKEN_STATUS_PRESENTATION: Record<ApiTokenStatus, StatusPresentation> = {
-  active: { label: 'statusActive', color: 'var(--color-success-dark)' },
-  revoked: { label: 'statusRevoked', color: 'var(--text-disabled)' },
-  expired: { label: 'statusExpired', color: 'var(--color-warning-text)' },
-  owner_inactive: { label: 'statusOwnerInactive', color: 'var(--color-error-dark)' },
+  active: { label: 'statusActive', tone: 'success', glyph: 'dot' },
+  revoked: { label: 'statusRevoked', tone: 'neutral', glyph: 'dash' },
+  expired: { label: 'statusExpired', tone: 'warning', glyph: 'half' },
+  owner_inactive: { label: 'statusOwnerInactive', tone: 'danger', glyph: 'triangle' },
 }
 
-const UNKNOWN_STATUS: StatusPresentation = { label: 'statusUnknown', color: 'var(--text-secondary)' }
+const UNKNOWN_STATUS: StatusPresentation = { label: 'statusUnknown', tone: 'neutral', glyph: 'ring' }
 
 /** The wire value is not trusted to be one of the four: anything else, or a
  *  missing status, is shown as a neutral "Unknown", never as active. */
@@ -65,7 +78,7 @@ function tokenId(token: TokenRow): string {
  *  them, else the raw id; a dash for legacy tokens with no issuer. */
 function tokenIssuerLabel(token: TokenRow, usersById: Map<string, User>): string {
   const issuerId = token.issuer_user_id
-  if (!issuerId) return '—'
+  if (!issuerId) return DASH
   return usersById.get(issuerId)?.display_name ?? issuerId
 }
 
@@ -94,18 +107,16 @@ export default function TokensPage() {
   const qc = useQueryClient()
   const tenantKeys = useTenantScopedQueryKeys()
   const toast = useToast()
+  const feedback = useFeedbackMessages()
   const [creating, setCreating] = useState(false)
-  const [form, setForm] = useState({ user_id: '', roles: '', expires_at: '' })
+  const [form, setForm] = useState({ user_id: '', roles: [] as string[], expires_at: '' })
+  /** The check of the form: each error stands at its own field (T-5433). */
+  const [fieldErrors, setFieldErrors] = useState<{ user?: string; roles?: string }>({})
   /** What the expiry field reports: a date without a time is not a moment (GUI audit F23). */
   const [expiryProblem, setExpiryProblem] = useState<string | null>(null)
   const [issuedToken, setIssuedToken] = useState<IssuedToken | null>(null)
   const [createError, setCreateError] = useState('')
   const [pendingRevoke, setPendingRevoke] = useState<TokenRow | null>(null)
-  const issuedRef = useRef<HTMLDivElement | null>(null)
-  const revokeRef = useRef<HTMLDivElement | null>(null)
-  // Escape on the one-time token box is the same dismiss as its button.
-  useModalFocus(issuedRef, { open: issuedToken != null, onClose: () => setIssuedToken(null) })
-  useModalFocus(revokeRef, { open: pendingRevoke != null, onClose: () => setPendingRevoke(null) })
 
   const { data: tokenList, isLoading, isError, error, refetch } = useQuery({
     queryKey: tenantKeys.admin.tokens(),
@@ -117,18 +128,37 @@ export default function TokensPage() {
     queryFn: () => usersApi.list({ page_size: 200 }),
   })
 
+  /** The roles of the company: the same list the form of a new user offers (T-5433). The token carries the
+   *  NAMES of the roles, so the body of the request does not change. */
+  const { data: rolesData } = useQuery({
+    queryKey: tenantKeys.admin.roles(),
+    queryFn: () => rolesApi.list(),
+  })
+  const roleOptions = useMemo(() => (rolesData?.items ?? []) as Role[], [rolesData?.items])
+
   const tokenItems = useMemo(() => (tokenList?.items ?? []) as TokenRow[], [tokenList?.items])
   const usersById = useMemo(() => new Map((users?.items ?? []).map((user) => [user.id ?? user.user_id ?? '', user])), [users?.items])
   const rendererState: RendererState = isLoading ? 'loading' : isError ? classifyError(error) : 'success'
 
+  /** The target user of a token: a plain list of the people of the company. The shared
+   *  search-and-choose picker for it is the task of REQ-972 (T-5412); until then the list
+   *  stands as it is, in the shared field. */
+  const userOptions = useMemo<SelectOption[]>(
+    () =>
+      (users?.items ?? []).map((user) => {
+        const id = user.id ?? user.user_id ?? ''
+        return { value: id, label: `${user.display_name} (${user.email})` }
+      }),
+    [users?.items],
+  )
+
   const createToken = useMutation({
     mutationFn: () => {
-      const roles = form.roles.split(',').map((role) => role.trim()).filter(Boolean)
       if (!form.user_id) throw new Error(tm.selectUserError)
-      if (roles.length === 0) throw new Error(tm.rolesRequiredError)
+      if (form.roles.length === 0) throw new Error(tm.rolesRequiredError)
       return tokensApi.create({
         user_id: form.user_id,
-        roles,
+        roles: form.roles,
         expires_at: form.expires_at || undefined,
       })
     },
@@ -137,67 +167,99 @@ export default function TokensPage() {
       setIssuedToken(res)
       setCreating(false)
       setCreateError('')
-      setForm({ user_id: '', roles: '', expires_at: '' })
+      setFieldErrors({})
+      setForm({ user_id: '', roles: [], expires_at: '' })
     },
-    onError: (error) => setCreateError((error as Error).message),
+    // The wording of the server never reaches the screen: a refusal is named by its class
+    // (saveErrorText, the shared rule of T-1553). The check of the form above keeps its own words.
+    onError: (error) =>
+      setCreateError(
+        typeof (error as { status?: unknown })?.status === 'number'
+          ? saveErrorText(error, feedback)
+          : (error as Error).message,
+      ),
   })
+
+  /** The check of the form before the server is asked: every error stands at its own field (T-5433). */
+  function checkIssue(): boolean {
+    const errors: { user?: string; roles?: string } = {}
+    if (!form.user_id) errors.user = tm.selectUserError
+    if (form.roles.length === 0) errors.roles = tm.rolesRequiredError
+    setFieldErrors(errors)
+    return errors.user === undefined && errors.roles === undefined
+  }
+
+  function submitIssue(): void {
+    if (!checkIssue()) return
+    setCreateError('')
+    createToken.mutate()
+  }
+
+  /** Ticking a role of the list: the roles of the token are the ticked ones. */
+  function toggleRole(name: string, on: boolean): void {
+    setForm((p) => ({
+      ...p,
+      roles: on ? [...p.roles, name] : p.roles.filter((role) => role !== name),
+    }))
+    setFieldErrors((p) => ({ ...p, roles: undefined }))
+  }
 
   const revokeToken = useMutation({
     mutationFn: (id: string) => tokensApi.revoke(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: tenantKeys.admin.tokens() }),
   })
 
-  // DataTable has no per-row style hook, so the revoked-row strikethrough/
-  // dimming that the old hand-rolled <tr style={...}> applied is
-  // reconstructed per-cell here instead of at the row level.
-  function revokedCellStyle(token: TokenRow): CSSProperties {
-    const revoked = Boolean(token.revoked_at)
-    return { textDecoration: revoked ? 'line-through' : 'none', opacity: revoked ? 0.75 : 1 }
-  }
+  // The revoked row is struck through and quiet. The class is in the shared style:
+  // no inline style for colour.
+  const revokedClass = (token: TokenRow): string => (token.revoked_at ? 'lf-tokens__revoked' : '')
 
   const columns: DataTableColumn<TokenRow>[] = [
-    { id: 'name', header: tm.colName, accessor: (token) => <span style={revokedCellStyle(token)}>{tokenUserLabel(token, usersById, tm)}</span> },
+    { id: 'name', header: tm.colUser, accessor: (token) => <span className={revokedClass(token)}>{tokenUserLabel(token, usersById, tm)}</span> },
     {
       id: 'roles',
       header: tm.colRoles,
-      accessor: (token) => <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', ...revokedCellStyle(token) }}>{tokenRoleLabel(token, uiLocale)}</span>,
+      accessor: (token) => <span className={`lf-muted ${revokedClass(token)}`}>{tokenRoleLabel(token, uiLocale)}</span>,
     },
     {
       id: 'expires',
       header: tm.colExpires,
-      accessor: (token) => <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', ...revokedCellStyle(token) }}>{formatDate(token.expires_at, tm)}</span>,
+      accessor: (token) => <span className={`lf-muted ${revokedClass(token)}`}>{formatDate(token.expires_at, tm)}</span>,
     },
     {
       id: 'created',
       header: tm.colCreated,
-      accessor: (token) => <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', ...revokedCellStyle(token) }}>{formatDate(token.created_at, tm)}</span>,
+      accessor: (token) => <span className={`lf-muted ${revokedClass(token)}`}>{formatDate(token.created_at, tm)}</span>,
     },
     {
       id: 'issuer',
       header: tm.colIssuedBy,
-      accessor: (token) => <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', ...revokedCellStyle(token) }}>{tokenIssuerLabel(token, usersById)}</span>,
+      accessor: (token) => <span className={`lf-muted ${revokedClass(token)}`}>{tokenIssuerLabel(token, usersById)}</span>,
     },
     {
       id: 'revoked',
       header: tm.colRevoked,
-      accessor: (token) => <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', ...revokedCellStyle(token) }}>{formatDate(token.revoked_at, tm)}</span>,
+      // A token that was not revoked has no date of revocation: a dash, not "Never" (T-5433).
+      accessor: (token) => (
+        <span className={`lf-muted ${revokedClass(token)}`}>{token.revoked_at ? formatDate(token.revoked_at, tm) : DASH}</span>
+      ),
     },
     {
       id: 'status',
       header: tm.colStatus,
       accessor: (token) => {
-        const { label: labelKey, color } = tokenStatusPresentation(token.status)
-        const label = tm[labelKey]
+        const { label: labelKey, tone, glyph } = tokenStatusPresentation(token.status)
         return (
-          <span data-testid="token-status" style={{ color, fontWeight: 600, fontSize: 'var(--text-xs)' }}>
-            {label}
-          </span>
+          <StatusPill data-testid="token-status" tone={tone} glyph={glyph}>
+            {tm[labelKey]}
+          </StatusPill>
         )
       },
     },
     {
       id: 'actions',
       header: tm.colActions,
+      // The actions cell of the design system: on a phone the card carries no "Actions" line (T-5433).
+      actions: true,
       accessor: (token) => {
         const revoked = Boolean(token.revoked_at)
         return canManage && !revoked ? (
@@ -210,62 +272,68 @@ export default function TokensPage() {
   ]
 
   return (
-    <div style={{ padding: '1.5rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1.25rem' }}>
-        <h2 style={{ margin: 0 }}>{tm.title}</h2>
-        {canManage && (
-          <span style={{ marginLeft: 'auto' }}>
-            <Button variant="primary" size="sm" onClick={() => { setCreating(true); setIssuedToken(null); setCreateError('') }}>
+    <div className="lf-tokens">
+      <PageHeader
+        title={tm.title}
+        actions={
+          canManage && (
+            // Rule 28: one filled button. While the issue form is open its button is the filled one.
+            <Button
+              variant={creating ? 'secondary' : 'primary'}
+              onClick={() => { setCreating(true); setIssuedToken(null); setCreateError('') }}
+            >
               {tm.issueAction}
             </Button>
-          </span>
-        )}
-      </div>
-
-      {issuedToken && (
-        <div ref={issuedRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tm.issuedDialog} style={{ background: 'var(--color-success-tint)', border: '1px solid var(--color-success-border)', borderRadius: 'var(--radius-sm)', padding: '1rem', marginBottom: '1.25rem' }}>
-          <p style={{ fontWeight: 600, marginBottom: '.5rem', color: 'var(--color-success-dark)' }}>{tm.shownOnce}</p>
-          <code data-testid="issued-token-value" style={{ fontSize: '.85rem', wordBreak: 'break-all', display: 'block', marginBottom: '.75rem' }}>{issuedToken.token_value}</code>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                void navigator.clipboard.writeText(issuedToken.token_value)
-                toast.success(tm.copied)
-              }}
-            >
-              {tm.copyToken}
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => setIssuedToken(null)}>
-              {tm.close}
-            </Button>
-          </div>
-        </div>
-      )}
+          )
+        }
+      />
 
       {creating && (
-        <div style={{ background: 'var(--surface-page)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', padding: '1.25rem', marginBottom: '1.25rem' }}>
-          <h3 style={{ margin: '0 0 1rem' }}>{tm.issueTitle}</h3>
-          {createError && <p role="alert" style={{ marginTop: 0, color: 'var(--color-error)', fontSize: '.875rem' }}>{createError}</p>}
-          <div style={{ marginBottom: '.75rem' }}>
-            <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>{tm.targetUser}</label>
-            <select value={form.user_id} onChange={(e) => setForm((p) => ({ ...p, user_id: e.target.value }))}
-              style={{ width: '100%', padding: '.45rem .7rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-base)', boxSizing: 'border-box' }}>
-              <option value="">{tm.selectUser}</option>
-              {(users?.items ?? []).map((user) => {
-                const id = user.id ?? user.user_id ?? ''
-                return <option key={id} value={id}>{user.display_name} ({user.email})</option>
-              })}
-            </select>
+        <section className="lf-card" data-testid="token-issue-form">
+          <div className="lf-card__head">
+            <h3 className="lf-card__title">{tm.issueTitle}</h3>
           </div>
-          <div style={{ marginBottom: '.75rem' }}>
-            <label style={{ display: 'block', marginBottom: '.25rem', fontSize: '.875rem', fontWeight: 500 }}>{tm.roleSet}</label>
-            <input value={form.roles} onChange={(e) => setForm((p) => ({ ...p, roles: e.target.value }))}
-              placeholder={tm.rolesPlaceholder}
-              style={{ width: '100%', padding: '.45rem .7rem', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-base)', boxSizing: 'border-box' }} />
-          </div>
-          <div style={{ marginBottom: '.75rem' }}>
+          <div className="lf-card__body lf-tokens__stack">
+            {createError && (
+              <div data-testid="token-create-error">
+                <Banner tone="danger">{createError}</Banner>
+              </div>
+            )}
+            <Select
+              data-testid="token-user-field"
+              label={tm.targetUser}
+              width="l"
+              options={userOptions}
+              value={form.user_id}
+              onChange={(value) => {
+                setForm((p) => ({ ...p, user_id: value }))
+                setFieldErrors((p) => ({ ...p, user: undefined }))
+              }}
+              placeholder={tm.selectUser}
+              error={fieldErrors.user}
+            />
+            {/* The roles are ticked from the list of the roles, as in the form of a new user (T-5433).
+                The body of the request carries the names of the ticked roles, as before. */}
+            <Field
+              data-testid="token-roles-field"
+              label={tm.roleSet}
+              width="l"
+              group
+              error={fieldErrors.roles}
+            >
+              <div className="lf-tokens__checks">
+                {roleOptions.map((role) => (
+                  <Checkbox
+                    key={role.id}
+                    name="roles"
+                    checked={form.roles.includes(role.name)}
+                    onChange={(on) => toggleRole(role.name, on)}
+                    label={roleLabel(role.name, uiLocale)}
+                    data-testid={`token-role-${role.name}`}
+                  />
+                ))}
+              </div>
+            </Field>
             {/* The expiry is typed in the shared date-time field: the browser's own input shows mm/dd/yyyy on a ru
                 screen (GUI audit F23). The field takes and gives `YYYY-MM-DDTHH:mm`, so the body stays as it was. */}
             <DateTimeField
@@ -276,14 +344,14 @@ export default function TokensPage() {
               onChange={(v) => setForm((p) => ({ ...p, expires_at: v }))}
               onProblem={setExpiryProblem}
             />
+            <p className="lf-muted">{tm.generatedOnce}</p>
+            <div className="lf-btn-row">
+              {/* A half-filled expiry is not a moment: the button waits for the pair and the field says what is missing. */}
+              <Button variant="primary" disabled={expiryProblem !== null} onClick={submitIssue}>{tm.issueSubmit}</Button>
+              <Button variant="secondary" onClick={() => { setCreating(false); setCreateError('') }}>{tm.cancel}</Button>
+            </div>
           </div>
-          <p style={{ marginTop: 0, color: 'var(--text-secondary)', fontSize: '.875rem' }}>{tm.generatedOnce}</p>
-          <div style={{ display: 'flex', gap: '.5rem' }}>
-            {/* A half-filled expiry is not a moment: the button waits for the pair and the field says what is missing. */}
-            <Button variant="primary" size="sm" disabled={expiryProblem !== null} onClick={() => createToken.mutate()}>{tm.issueSubmit}</Button>
-            <Button variant="secondary" size="sm" onClick={() => { setCreating(false); setCreateError('') }}>{tm.cancel}</Button>
-          </div>
-        </div>
+        </section>
       )}
 
       <QueryStateBoundary
@@ -301,27 +369,47 @@ export default function TokensPage() {
       />
       </QueryStateBoundary>
 
-      {pendingRevoke && (
-        <div ref={revokeRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tm.revokeDialog} style={{ position: 'fixed', inset: 0, background: 'var(--surface-overlay-slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 40 }}>
-          <div style={{ background: 'var(--surface-card)', width: 'min(520px, 100%)', borderRadius: '12px', padding: '1.25rem' }}>
-            <h3 style={{ marginTop: 0 }}>{tm.revokeTitle}</h3>
-            <p style={{ color: 'var(--text-secondary)' }}>{tm.revokeText}</p>
-            <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
-              <Button variant="secondary" size="md" onClick={() => setPendingRevoke(null)}>{tm.cancel}</Button>
-              <Button
-                variant="danger"
-                size="md"
-                onClick={() => {
-                  revokeToken.mutate(tokenId(pendingRevoke))
-                  setPendingRevoke(null)
-                }}
-              >
-                {tm.revokeConfirm}
-              </Button>
-            </div>
-          </div>
+      {/* The new token is shown once: the value, the sentence that it is not shown again and the copy button. */}
+      <Dialog
+        open={issuedToken != null}
+        testId="token-issued-dialog"
+        title={tm.issuedDialog}
+        confirmText={tm.copyToken}
+        cancelText={tm.close}
+        onConfirm={() => {
+          if (!issuedToken) return
+          void navigator.clipboard.writeText(issuedToken.token_value)
+          toast.success(tm.copied)
+        }}
+        onCancel={() => setIssuedToken(null)}
+      >
+        <div className="lf-tokens__stack">
+          <p data-testid="issued-token-once">{tm.shownOnce}</p>
+          <code data-testid="issued-token-value" className="mono lf-tokens__value">{issuedToken?.token_value}</code>
         </div>
-      )}
+      </Dialog>
+
+      <Dialog
+        open={pendingRevoke != null}
+        testId="token-revoke-dialog"
+        title={tm.revokeTitle}
+        confirmText={tm.revokeConfirm}
+        cancelText={tm.cancel}
+        confirmVariant="danger"
+        onConfirm={() => {
+          if (pendingRevoke) revokeToken.mutate(tokenId(pendingRevoke))
+          setPendingRevoke(null)
+        }}
+        onCancel={() => setPendingRevoke(null)}
+      >
+        <p>{tm.revokeText}</p>
+        {/* The question names the token: whose it is and which roles it has (T-5433). */}
+        <p data-testid="token-revoke-target" className="lf-tokens__target">
+          {tm.revokeTarget
+            .replace('{user}', pendingRevoke ? tokenUserLabel(pendingRevoke, usersById, tm) : '')
+            .replace('{roles}', pendingRevoke ? tokenRoleLabel(pendingRevoke, uiLocale) : '')}
+        </p>
+      </Dialog>
     </div>
   )
 }

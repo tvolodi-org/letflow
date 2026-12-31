@@ -50,6 +50,12 @@ export interface DataTableColumn<TRow> {
   stackLabel?: string
   /** Phone card: no label row (the cell already says it, e.g. a StatusPill). */
   hideStackLabel?: boolean
+  /**
+   * The column of the actions of the row. The cell carries the class `is-actions` of the design system:
+   * on a phone the card shows no "Actions" line (the actions speak for themselves), on a desk the column
+   * stands at the right of the table.
+   */
+  actions?: boolean
 }
 
 export type DataTableRowState = 'error' | 'retired'
@@ -120,7 +126,12 @@ function resolveColumns<TRow>(columns: DataTableColumn<TRow>[]): Resolved<TRow>[
 }
 
 function cellClass<TRow>(col: DataTableColumn<TRow>): string | undefined {
-  const parts = [col.align === 'end' ? 'is-end' : '', col.mono ? 'mono' : '', col.hideStackLabel ? 'is-check' : ''].filter(Boolean)
+  const parts = [
+    col.align === 'end' ? 'is-end' : '',
+    col.mono ? 'mono' : '',
+    col.hideStackLabel ? 'is-check' : '',
+    col.actions ? 'is-actions' : '',
+  ].filter(Boolean)
   return parts.length > 0 ? parts.join(' ') : undefined
 }
 
@@ -252,7 +263,7 @@ export function DataTable<TRow>(props: DataTableProps<TRow>): React.ReactElement
                     data-testid={`datatable-header-${id}`}
                     data-col={id}
                     aria-sort={ariaSort}
-                    className={col.align === 'end' ? 'is-end' : undefined}
+                    className={[col.align === 'end' ? 'is-end' : '', col.actions ? 'is-actions' : ''].filter(Boolean).join(' ') || undefined}
                     onClick={() => handleHeaderClick(col, id)}
                   >
                     {col.sortable ? (
