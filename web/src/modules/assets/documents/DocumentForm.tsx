@@ -20,6 +20,7 @@ import { DateTimeField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
 import { Select } from '@/components/ui/Select'
+import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 import { ASSETS_POST } from '../assetsPermissions'
 import { linkedEmployeeId } from '@/lib/references'
 import { usePickerOptions, anyPickerTruncated } from '../assetsPickers'
@@ -62,6 +63,8 @@ export interface DocumentFormProps {
 }
 
 export function DocumentForm({ kind = 'commission', doc, onDone, onCancel, title, onBack, onKindChange, initial, notice, prefillCards }: DocumentFormProps) {
+  // T-5428: on a phone the form has one way back (the arrow above the name).
+  const phone = usePhoneLayout()
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const { can, userId } = useAccess()
@@ -186,9 +189,13 @@ export function DocumentForm({ kind = 'commission', doc, onDone, onCancel, title
             <Button variant="primary" loading={save.isPending} onClick={submit}>
               {t('assets.common.save')}
             </Button>
-            <Button variant="ghost" onClick={onCancel}>
-              {t('assets.doc.dialog.back')}
-            </Button>
+            {/* T-5428: on a phone the form has ONE way back - the arrow above the name; the second
+                back button took the user to the same place twice. */}
+            {!phone && (
+              <Button variant="ghost" onClick={onCancel}>
+                {t('assets.doc.dialog.back')}
+              </Button>
+            )}
           </>
         }
       >

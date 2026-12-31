@@ -16,6 +16,7 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { NewMenu } from '@/components/ui/NewMenu'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 import { ProcessBindingStrip } from '@/components/processBindings/ProcessBindingStrip'
 import { StockHelpLink } from '@/modules/stock/help/StockHelpLink'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
@@ -37,8 +38,6 @@ import { DocumentActions } from './DocumentActions'
 import { DocumentForm } from './DocumentForm'
 import { DOCUMENTS_PATH, DocumentList } from './DocumentList'
 import { DOCUMENTS_LAYOUT_SCREEN } from './lineColumns'
-import { useLayoutPrefs } from '@/hooks/useLayoutPrefs'
-import { useLayoutMessages } from '@/components/ui/layout/layoutMessages'
 import {
   DOC_KINDS,
   DISPLAY_STATES,
@@ -360,30 +359,27 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
       ? [{ id: 'inspection', label: t('stock.doc.kind.inspection'), onSelect: () => navigate(`${DOCUMENTS_PATH}/new?kind=inspection`) }]
       : []),
   ]
-  const store = useLayoutPrefs()
-  const lm = useLayoutMessages()
+  // T-5428 (rule 29b): on a phone the page header gives way to the row of the open record or form.
+  const phone = usePhoneLayout()
   return (
     <>
-      <PageHeader
-        eyebrow={t('stock.eyebrow')}
-        title={t('stock.doc.title')}
-        lede={t('stock.doc.lede')}
-        actions={
-          <>
-          <StockHelpLink topic="documents" />
-          <Button variant="ghost" onClick={() => store.resetScreen(DOCUMENTS_LAYOUT_SCREEN)} data-testid="reset-layout">
-            {lm.resetLayout}
-          </Button>
-          {newItems.length > 0 && (
-            <NewMenu
-              label={t('stock.doc.new')}
-              data-testid="document-new"
-              items={newItems}
-            />
-          )}
-          </>
-        }
-      />
+      {!(phone && mode !== 'list') && (
+        <PageHeader
+          eyebrow={t('stock.eyebrow')}
+          title={t('stock.doc.title')}
+          lede={t('stock.doc.lede')}
+          primary={
+            newItems.length > 0 ? (
+              <NewMenu
+                label={t('stock.doc.new')}
+                data-testid="document-new"
+                items={newItems}
+              />
+            ) : undefined
+          }
+          more={<StockHelpLink topic="documents" />}
+        />
+      )}
       <ProcessBindingStrip keyPrefix="stock_" />
       <DocLayout screen={DOCUMENTS_LAYOUT_SCREEN} detailOpen={mode !== 'list'} docState={docState} docKey={`${mode}:${id ?? ''}`} data-testid="document-workspace">
         <DocumentList selectedId={mode === 'view' ? id : undefined} />
