@@ -105,7 +105,7 @@ function scanReply(body: unknown): { status: number; body: unknown } {
 
 type Variant = 'default' | 'empty' | 'off' | 'refuse-cancel' | 'no-lines' | 'lines-error' | 'refuse-open' | 'refuse-close' | 'counting'
   | 'found-noanswer' | 'found-cardgone' | 'result' | 'result-empty' | 'result-role-not-set-up' | 'result-not-in-role'
-  | 'result-person' | 'result-signed'
+  | 'result-person' | 'result-signed' | 'result-refused'
 
 /** K7c: the lines of the count result: a shortage, a place that differs, a surplus without a card. */
 const resultLine = (line_no: number, over: Record<string, unknown> = {}) => ({
@@ -191,7 +191,10 @@ function routesOf(variant: Variant): FixtureRoute[] {
     },
     {
       match: (path, method) => method === 'POST' && path.endsWith('/result/sign'),
-      reply: () => ({ status: 200, body: resultView('result-signed') }),
+      reply: () =>
+        variant === 'result-refused'
+          ? { status: 422, body: { error: 'unprocessable', reason: 'field_required', line_no: 2 } }
+          : { status: 200, body: resultView('result-signed') },
     },
     {
       match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
@@ -229,10 +232,18 @@ function routesOf(variant: Variant): FixtureRoute[] {
 }
 
 const AUTH = {
-  session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
+  session: {
+    token: 'harness',
+    tenant_id: 'harness-tenant',
+    user_id: 'harness-user',
+    display_name: 'Dana Serikbayeva',
+  } as unknown as UserSession,
   isAuthenticated: true,
 } as unknown as AuthContextValue
-const accessWith = (...permissions: string[]) => ({ status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions } })
+const accessWith = (...permissions: string[]) => ({
+  status: 'ready' as const,
+  info: { roles: [], platform_tenant: false, permissions, user_id: 'harness-user' },
+})
 const FULL = accessWith('AssetsRead', 'AssetsCountOrder', 'AssetsCountRecord')
 const READ_ONLY = accessWith('AssetsRead')
 
@@ -396,6 +407,19 @@ const resultScreens: HarnessScreen[] = [
   result('not-in-role', 'result-not-in-role'),
   result('person', 'result-person'),
   result('signed', 'result-signed', { id: 'c-signed' }),
+  // The question before signing.
+  result('question', 'result', { wrap: click('[data-testid="result-sign-button"]') }),
+  // The signing the server refuses: the line is marked and every decision is kept.
+  result('refused', 'result-refused', {
+    wrap: click('[data-testid="result-sign-button"]', '[role="dialog"] .lf-btn--primary'),
+  }),
+  // The decision that is changed and not saved: the signing stops and the line is marked.
+  result('unsaved', 'result', {
+    wrap: fill(
+      { select: ['[data-testid="result-choice-select-1"]', 'no_register_change'] },
+      { click: '[data-testid="result-sign-button"]' },
+    ),
+  }),
 ]
 
 export const assetsCountsScreens: HarnessScreen[] = [

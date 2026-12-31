@@ -1,6 +1,8 @@
 /** countResultModel — REQ-822 (K7c). Pure helpers of the count result: the decisions the server allows for a
  *  difference, the reason a decision needs, the drafts a signing makes, the signer texts and the refusal reasons ->
  *  message ids. The allowed decisions are the ones of `Letflow.Modules.Assets.CountResult` (`@allowed`). */
+import { roleLabel } from '@/auth/access'
+import type { UiLocale } from '@/i18n/uiLocaleStore'
 import type { CountResultLine, CountResultSigner } from './assetCounts.api'
 
 export const DIFFERENCES = [
@@ -53,12 +55,25 @@ export const needsReason = (line: CountResultLine, chosen: string): boolean =>
 export const draftCount = (lines: readonly CountResultLine[]): number =>
   lines.filter((l) => isDraftDecision(decisionOf(l))).length
 
-/** The text that stands in place of the sign button: why this person cannot sign. */
-export function signerText(signer: CountResultSigner): { id: string; values?: Record<string, string> } | null {
+/** The default of the setting `count_signer_role` of the module: the role that signs when the tenant has no
+ *  approval route. The catalogue has a word for it in every language. */
+export const DEFAULT_SIGNING_ROLE = 'accountant'
+
+/** The word of the role that signs: the catalogue's word for the default role of the module, the word of the
+ *  platform's role list for a built-in role, the company's own name for a routing role of the company. */
+export function signerRoleName(name: string, locale: UiLocale, catalogue: (id: string) => string): string {
+  if (name === '') return ''
+  if (name === DEFAULT_SIGNING_ROLE) return catalogue('assets.result.role.accountant')
+  return roleLabel(name, locale)
+}
+
+/** The text that stands in place of the sign button: why this person cannot sign. The name of the role is added
+ *  by the caller (it is a word, not an id). */
+export function signerText(signer: CountResultSigner): { id: string } | null {
   if (signer.configured && signer.held) return null
-  if (!signer.configured) return { id: 'assets.result.sign.roleNotConfigured', values: { name: signer.name } }
+  if (!signer.configured) return { id: 'assets.result.sign.roleNotConfigured' }
   if (signer.name === '') return { id: 'assets.result.sign.personNamed' }
-  return { id: 'assets.result.sign.roleNotHeld', values: { name: signer.name } }
+  return { id: 'assets.result.sign.roleNotHeld' }
 }
 
 /** The 422 and 403 reasons of the result routes; each has a message `assets.result.reason.<reason>`. */

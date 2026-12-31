@@ -2,7 +2,12 @@
 /** REQ-822 (K7c): the count result (the differences, the decisions and the signing texts) against a fake API.
  *  Criterion 2: the not-set-up text and the text of a person outside the role, with no sign button.
  *  Criterion 3: the decision choice offers only the alternatives of the line's difference kind and asks for a reason
- *  for "no change in the register". */
+ *  for "no change in the register".
+ *  The seven points of the design (the look at the first screens): a decision that is not saved is never lost at the
+ *  signing, the save action appears only when the choice or the reason was changed, a line with one possible
+ *  decision carries the same label as the others, the sentence about who signs stands on the left and names the role
+ *  as the list of roles names it, the facts of the order are folded in the result, and the signed result says who
+ *  signed and when and names the drafts. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -119,7 +124,7 @@ describe('count result: who signs (criterion 2)', () => {
     await open()
     await waitFor(() =>
       expect(screen.getByTestId('result-sign-text')).toHaveTextContent(
-        'The signing role accountant is not set up in this company. Ask your administrator.',
+        'The signing role Accountant is not set up in this company. Ask your administrator.',
       ),
     )
     expect(screen.queryByTestId('result-sign-button')).toBeNull()
@@ -128,7 +133,7 @@ describe('count result: who signs (criterion 2)', () => {
   it('shows the role that signs and no sign button for a person outside the role', async () => {
     fake({ signer: { name: 'accountant', configured: true, held: false } })
     await open()
-    await waitFor(() => expect(screen.getByTestId('result-sign-text')).toHaveTextContent('The result is signed by the role accountant.'))
+    await waitFor(() => expect(screen.getByTestId('result-sign-text')).toHaveTextContent('The result is signed by the role Accountant.'))
     expect(screen.queryByTestId('result-sign-button')).toBeNull()
   })
 
@@ -195,7 +200,8 @@ describe('count result: the decision of a line (criterion 3)', () => {
     await open()
     await screen.findByTestId('result-line-1')
     expect(screen.queryByTestId('result-choice-select-1')).toBeNull()
-    expect(screen.getByTestId('result-decision-1')).toHaveTextContent('Proposed: No change in the register')
+    // The same label as the lines with a choice: "Decision: No change in the register".
+    expect(screen.getByTestId('result-decision-1')).toHaveTextContent('Decision: No change in the register')
   })
 
   it('shows the refusal of the server at the line and keeps the decisions', async () => {
@@ -231,30 +237,85 @@ describe('count result: the whole panel', () => {
     expect(posts().some(([p]) => String(p).endsWith('/result/sign'))).toBe(true)
   })
 
-  it('shows who signed and when, and the drafts with their state', async () => {
+  it('shows the panel to a reader without the count record', async () => {
+    fake()
+    await open(READ_ONLY)
+    await waitFor(() => expect(screen.getByTestId('result-lines')).toBeInTheDocument())
+  })
+})
+
+/** The seven points of the design (the look at the first screens of the result). */
+describe('count result: the seven points of the design', () => {
+  it('1: a decision that is not saved is never lost at the signing', async () => {
+    fake({ lines: [resultLine(1)] })
+    await open()
+    await userEvent.selectOptions(await screen.findByTestId('result-choice-select-1'), 'no_register_change')
+    await userEvent.click(screen.getByTestId('result-sign-button'))
+    // The question does not open and nothing is sent.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(posts().some(([p]) => String(p).endsWith('/result/sign'))).toBe(false)
+    // The line is marked and says what to do.
+    await waitFor(() =>
+      expect(screen.getByTestId('result-line-unsaved-1')).toHaveTextContent('Save this decision or take the proposed one'),
+    )
+    expect(screen.getByTestId('result-line-1')).toHaveAttribute('data-marked', 'unsaved')
+  })
+
+  it('2: the save action appears only when the choice or the reason was changed', async () => {
+    fake({ lines: [resultLine(1), resultLine(2, { difference: 'location_mismatch', proposed_decision: 'handover', decision: 'handover' })] })
+    await open()
+    await screen.findByTestId('result-choice-select-1')
+    // A line that keeps the proposal has no button and no divider.
+    expect(screen.queryByTestId('result-save-1')).toBeNull()
+    expect(screen.queryByTestId('result-save-2')).toBeNull()
+    expect(screen.getByTestId('result-decision-1').querySelector('.lf-form__actions')).toBeNull()
+    // The changed line has the button.
+    await userEvent.selectOptions(screen.getByTestId('result-choice-select-1'), 'no_register_change')
+    expect(screen.getByTestId('result-save-1')).toBeInTheDocument()
+    expect(screen.queryByTestId('result-save-2')).toBeNull()
+  })
+
+  it('4: the sentence about who signs stands on the left, as normal text', async () => {
+    fake({ signer: { name: 'accountant', configured: true, held: false } })
+    await open()
+    const text = await screen.findByTestId('result-sign-text')
+    expect(text.className).not.toContain('lf-hint')
+    expect(text).toHaveTextContent('The result is signed by the role Accountant.')
+  })
+
+  it('5: the facts of the order are folded under "Order details" in the result', async () => {
+    fake()
+    await open()
+    expect(screen.getByTestId('count-facts-fold')).toBeInTheDocument()
+  })
+
+  it('7: the signed result says who signed and when and names the drafts', async () => {
     fake({
       status: 'signed',
       lines: [
         resultLine(1, {
           decision: 'writeoff',
+          decided_by: 'user-2',
+          decided_at: '2026-11-20T09:00:00Z',
           document_id: 'd1',
           document_kind: 'writeoff',
           document_state: 'draft',
         }),
+        resultLine(2, { decision: 'handover', proposed_decision: 'handover' }),
       ],
     })
     await open()
     await waitFor(() => expect(screen.getByTestId('result-signed')).toBeInTheDocument())
-    expect(screen.getByTestId('result-signed-by')).toHaveTextContent('Signed by the role accountant')
-    expect(screen.getByTestId('result-signed-at')).toHaveTextContent('Signed')
-    expect(screen.getByTestId('result-document-1')).toHaveTextContent('State: Draft')
-    expect(screen.queryByTestId('result-sign-button')).toBeNull()
-  })
-
-  it('shows the panel to a reader without the count record', async () => {
-    fake()
-    await open(READ_ONLY)
-    await waitFor(() => expect(screen.getByTestId('result-lines')).toBeInTheDocument())
+    // The line is decided now: the same label as the lines with a choice.
+    expect(screen.getByTestId('result-decision-1')).toHaveTextContent('Decision: Write off')
+    // One sentence: the role, the time. The server gives no name for another person.
+    expect(screen.getByTestId('result-signed-by')).toHaveTextContent('Signed:')
+    expect(screen.getByTestId('result-signed-by')).toHaveTextContent('Accountant')
+    // The number of the result gets its word.
+    expect(screen.getByTestId('result-number')).toHaveTextContent('Result number: ACR-2026-000001')
+    // The link of the draft names it; the line whose decision makes a document and gets none says so.
+    expect(screen.getByTestId('result-document-1')).toHaveTextContent('Write off, Draft')
+    expect(screen.getByTestId('result-document-2')).toHaveTextContent('No document')
   })
 })
 
