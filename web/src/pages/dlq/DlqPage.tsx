@@ -337,16 +337,19 @@ export default function DlqPage() {
     <div data-testid="dlq-page">
       <PageLayout title="Dead-Letter Queue">
         <FilterBar
+          className="lf-toolbar--search-inline lf-toolbar--search-bare"
           activeCount={[search, statusFilter, sourceTypeFilter].filter(Boolean).length}
           onClear={() => { setSearch(''); setStatusFilter(''); setSourceTypeFilter(''); applyFilters() }}
+          search={
+            <input
+              data-testid="dlq-filter-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="id, reason, or instance"
+              style={{ minWidth: '240px', padding: '.35rem .6rem', border: '1px solid var(--border-default)', borderRadius: '4px' }}
+            />
+          }
         >
-          <input
-            data-testid="dlq-filter-search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="id, reason, or instance"
-            style={{ minWidth: '240px', padding: '.35rem .6rem', border: '1px solid var(--border-default)', borderRadius: '4px' }}
-          />
           <select
             data-testid="dlq-filter-status"
             value={statusFilter}
