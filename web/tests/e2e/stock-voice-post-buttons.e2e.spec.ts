@@ -13,6 +13,18 @@ const MIN_HEIGHT = 44
 
 test('the Confirm and Cancel buttons of the voice confirmation dialogue at 390 x 844', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
+  // the shell reads the tenant branding on load; it is answered here, so the run needs no API and the
+  // measurement does not depend on whether one is running (the button sizes come from the tokens).
+  await page.route('**/api/tenant-config*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        oidc_authority: 'http://127.0.0.1:9/oidc',
+        client_id: 'letflow-web',
+      }),
+    }),
+  )
   await page.goto('/__harness/stock-voice-post-training')
   // the summary is read first: the dialogue is in its reading phase, the two big buttons are on the screen
   await page.getByTestId('post-voice-summary').waitFor()
