@@ -164,6 +164,10 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
     if (!enter.isPending) enter.reset()
   }
 
+  // The server counts bytes, which a person cannot: no count is shown; the note field says it is too long and
+  // the button waits.
+  const noteTooLong = noteBytes(note) > MAX_NOTE
+
   function submit() {
     // The form was sent: from now on the field of the moment shows its own refusal too.
     setAttempted(true)
@@ -180,11 +184,8 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
       setValueError(t('maintenance.meters.valueInvalid'))
       return
     }
-    // A note the server would refuse (it counts bytes, not characters) is not sent at all.
-    if (noteBytes(note) > MAX_NOTE) {
-      setNoteError(t('maintenance.error.note_too_long', { max: MAX_NOTE }))
-      return
-    }
+    // A note the server would refuse is not sent at all: the button waits and the field says why.
+    if (noteTooLong) return
     // A correction needs a note: the server refuses a correction without one.
     if (correction && note.trim() === '') {
       setNoteError(t('maintenance.error.note_required'))
@@ -266,9 +267,8 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
               {formError !== null && <Banner tone="danger">{formError}</Banner>}
               {enter.isError && (
                 <div data-testid="meters-error">
-                  {/* The refusal of the server in the words of the catalogue (the reason never reaches the screen);
-                      the note cap needs its number, so the values go with the id. */}
-                  <Banner tone="danger">{t(meterErrorId(enter.error), { max: MAX_NOTE })}</Banner>
+                  {/* The refusal of the server in the words of the catalogue (the reason never reaches the screen). */}
+                  <Banner tone="danger">{t(meterErrorId(enter.error))}</Banner>
                 </div>
               )}
               <FormRow>
@@ -320,7 +320,12 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                 {t('maintenance.meters.readAtHint')}
               </p>
               <FormRow>
-                <Field label={t('maintenance.meters.note')} width="l" optional={!correction} error={noteError ?? undefined}>
+                <Field
+                  label={t('maintenance.meters.note')}
+                  width="l"
+                  optional={!correction}
+                  error={noteTooLong ? t('maintenance.error.note_too_long') : (noteError ?? undefined)}
+                >
                   <input
                     name="note"
                     value={note}
@@ -333,11 +338,6 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                   />
                 </Field>
               </FormRow>
-              {/* The counter of the note: the bytes it takes of the cap the server sets (the server counts bytes,
-                  not characters). */}
-              <p className="lf-hint" data-testid="meters-note-counter">
-                {t('maintenance.meters.noteCounter', { used: noteBytes(note), max: MAX_NOTE })}
-              </p>
               <FormRow>
                 <Checkbox
                   label={t('maintenance.meters.correction')}
@@ -361,6 +361,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                     size="md"
                     onClick={submit}
                     loading={enter.isPending}
+                    disabled={noteTooLong}
                     data-testid="meters-submit"
                   >
                     {t('maintenance.meters.submit')}
