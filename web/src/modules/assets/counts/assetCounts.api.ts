@@ -101,6 +101,71 @@ export interface CountPage<T> {
   next_cursor: string | null
 }
 
+/** Who may decide and sign: the first stage of the assets approval route, else the tenant setting. */
+export interface CountResultSigner {
+  /** The role that signs; empty when the route names one person. */
+  name: string
+  /** The tenant has no routing role of that name. */
+  configured: boolean
+  /** The caller holds the role (or is the named person). */
+  held: boolean
+}
+
+/** One side of a difference: the book key or the observed key. */
+export interface CountResultSide {
+  org_unit_id: string | null
+  location_id: string | null
+  material_responsible_id: string | null
+  actual_user_id: string | null
+}
+
+/** One result line: a difference of the issued sheet with its proposed and its chosen decision. */
+export interface CountResultLine {
+  line_no: number
+  difference: string
+  proposed_decision: string
+  decision: string
+  reason_text: string | null
+  decided_by: string | null
+  decided_at: string | null
+  asset_id: string | null
+  asset_kind: string | null
+  inventory_number: string | null
+  name: string | null
+  description: string | null
+  book_quantity: string | null
+  counted_quantity: string | null
+  condition: string | null
+  quantity: string | null
+  from: CountResultSide | null
+  to: CountResultSide | null
+  document_kind: string | null
+  document_id: string | null
+  document_state: string | null
+}
+
+/** The result of a count (REQ-819, K4). */
+export interface CountResult {
+  count_id: string
+  status: string
+  sheet_document_id: string | null
+  sheet_number: string | null
+  signer_role: CountResultSigner
+  result_document_id: string | null
+  result_number: string | null
+  signed_at: string | null
+  signed_by: string | null
+  line_count: number
+  too_large: boolean
+  lines: CountResultLine[]
+}
+
+/** The whole input of a decision: the decision, and the reason when the decision is "no change in the register". */
+export interface CountDecisionInput {
+  decision: string
+  reason_text?: string
+}
+
 export const assetCountsApi = {
   list: (params: Record<string, string> = {}) => client.get<CountPage<AssetCountOrder>>(BASE, params),
   get: (id: string) => client.get<AssetCountOrder>(`${BASE}/${id}`),
@@ -119,4 +184,9 @@ export const assetCountsApi = {
   addSurplus: (id: string, body: CountSurplusInput) => client.post<CountLine>(`${BASE}/${id}/surplus-lines`, body),
   scan: (id: string, text: string) => client.post<CountScanAnswer>(`${BASE}/${id}/scan`, { text }),
   printSheet: (id: string, query: Record<string, string>) => client.getBlob(`${BASE}/${id}/print/sheet`, query),
+  // K7c: the count result (REQ-819, K4): the differences, the decision of a line and the signature.
+  result: (id: string) => client.get<CountResult>(`${BASE}/${id}/result`),
+  decide: (id: string, lineNo: number, body: CountDecisionInput) =>
+    client.put<CountResultLine>(`${BASE}/${id}/result/lines/${lineNo}`, body),
+  sign: (id: string) => client.post<CountResult>(`${BASE}/${id}/result/sign`),
 }

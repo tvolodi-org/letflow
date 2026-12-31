@@ -10,6 +10,7 @@ import { formatDate } from '@/i18n/format'
 import { fakeServer, problem, queryBodies, rec, renderAssets, withoutAtom, writeCalls } from './assetsTestKit'
 import { assetsMessages } from '../assetsMessages'
 import { uiMessages } from '@/components/ui/uiMessages'
+import { phoneMedia } from '@/test-utils/phoneLayout'
 
 expect.extend(jestDomMatchers)
 
@@ -393,5 +394,22 @@ describe('P10 permission', () => {
     renderAssets(PATH, withoutAtom)
     expect(await screen.findByText(/do not have access/i)).toBeInTheDocument()
     expect(clientMock.post).not.toHaveBeenCalled()
+  })
+})
+
+describe('T-5537 the search of the bar on a phone', () => {
+  it('stands on the page without opening "Filters"', async () => {
+    fakeServer(clientMock, DATA)
+    vi.stubGlobal('matchMedia', phoneMedia())
+    try {
+      renderAssets(PATH)
+      const bar = await screen.findByTestId('filter-bar-search')
+      expect(bar.querySelector('[name="filter_search"]')).not.toBeNull()
+      // the button of the filters is there, the sheet is not open: the search is not behind it
+      expect(screen.getByTestId('filter-bar-filters')).toBeInTheDocument()
+      expect(screen.queryByTestId('filter-bar-sheet')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
