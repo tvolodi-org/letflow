@@ -356,8 +356,10 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
   Future<void> _askQuantity(BuildContext context, CountLine line) async {
     final value = await showDialog<String>(
       context: context,
+      // The counted quantity opens as people write it ("2,5" in ru and kk,
+      // "2.5" in en), not as the server's "2.500" (T-5501).
       builder: (context) =>
-          _QuantityDialog(initial: line.countedQuantity ?? ''),
+          _QuantityDialog(initial: countQuantityText(line.countedQuantity)),
     );
     if (value != null) await _c.setCount(line.lineNo, value);
   }

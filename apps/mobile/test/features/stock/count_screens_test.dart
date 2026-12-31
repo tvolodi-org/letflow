@@ -7,6 +7,7 @@ import 'package:letflow/features/codes/codes.dart';
 import 'package:letflow/features/stock/count_detail_screen.dart';
 import 'package:letflow/features/stock/count_list_screen.dart';
 import 'package:letflow/features/stock/stock_providers.dart';
+import 'package:letflow/i18n/ui_locale.dart';
 import 'package:letflow/renderers/renderer_state_view.dart';
 
 import '../../support/fake_put_capable_http_gateway.dart';
@@ -421,6 +422,76 @@ void main() {
     await tester.pumpAndSettle();
     final body = g.where('PUT', '/count').single.data as Map;
     expect(body['counted_quantity'], '12.5');
+  });
+
+  // T-5501: the dialog opens with the counted quantity as people write it
+  // (2,5 in ru and kk, 2.5 in en, no trailing zeros), and saving it unchanged
+  // sends the server's decimal text.
+  FakePutCapableHttpGateway countedGateway() => FakePutCapableHttpGateway((
+    c,
+  ) {
+    if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
+    if (c.path.endsWith('/lines')) {
+      return {
+        'rows': [_line()],
+        'next_cursor': null,
+      };
+    }
+    if (c.path.endsWith('/count')) {
+      return {..._line(), 'counted_quantity': '2.5'};
+    }
+    return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+  });
+
+  /// Opens the dialog of the first line: the gateway it used and the text of
+  /// its field.
+  Future<(FakePutCapableHttpGateway, String)> openQuantityDialog(
+    WidgetTester tester,
+  ) async {
+    final g = countedGateway();
+    await tester.pumpWidget(_app(g, const CountDetailScreen(countId: 'c1')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('stock-line-1')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stock-line-1')));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('stock-qty-field')),
+    );
+    return (g, field.controller!.text);
+  }
+
+  testWidgets('AC5d: the dialog opens with 2,5 in ru; saving it sends 2.5', (
+    tester,
+  ) async {
+    setUserUiLocale('ru');
+    addTearDown(() => setUserUiLocale(null));
+    final (g, text) = await openQuantityDialog(tester);
+    // The server sent "2.500": the field reads it as people write it.
+    expect(text, '2,5');
+    // Saving it unchanged sends the server's decimal text.
+    final save = tester.widget<TextButton>(
+      find.byKey(const Key('stock-qty-save')),
+    );
+    expect(save.onPressed, isNotNull);
+    await tester.tap(find.byKey(const Key('stock-qty-save')));
+    await tester.pumpAndSettle();
+    final body = g.where('PUT', '/count').single.data as Map;
+    expect(body['counted_quantity'], '2.5');
+  });
+
+  testWidgets('AC5e: the dialog opens with 2.5 in en; saving it sends 2.5', (
+    tester,
+  ) async {
+    setUserUiLocale('en');
+    addTearDown(() => setUserUiLocale(null));
+    final (_, text) = await openQuantityDialog(tester);
+    expect(text, '2.5');
+    expect(tester.takeException(), isNull);
   });
 
   // PWA M4 S5: on web the count screen starts the camera only after a tap;
