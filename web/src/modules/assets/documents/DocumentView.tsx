@@ -1,7 +1,8 @@
 /** DocumentView — T-1334 / C14. One asset document in the panel beside the list (header card and lines card on the
  *  platform document form): number, event time, the department, location and people of the kind's sides, the reason of a
  *  write off, the posting group, the lines (asset and quantity) and the banners (posting mismatch, waiting for the post
- *  task). Read-only; the actions are `DocumentActions`. A draft has an Edit action that swaps the view for the draft form
+ *  task, and the warning that the posting of an issued document was never started). Read-only; the actions are
+ *  `DocumentActions`. A draft has an Edit action that swaps the view for the draft form
  *  (T-1469). Escape closes the document (not while a dialog is open, and not while the form is open). */
 import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -282,11 +283,14 @@ export function DocumentView({ id, onBack, cardIds }: { id: string; onBack: () =
             {t('assets.doc.mismatch.body')}
           </Banner>
         )}
-        {doc.state === 'issued' && (
+        {doc.state === 'issued' && (doc.posting_missing ? (
+          // REQ-756 criterion 4: the posting of this document was never started, so the inbox holds no task for it.
+          <Banner tone="warning">{t('assets.doc.postingMissing')}</Banner>
+        ) : (
           <Banner tone="info" action={<Link to="/tasks">{t('assets.doc.waiting.link')}</Link>}>
             {t(op ? 'assets.doc.waiting.opening' : 'assets.doc.waiting.text')}
           </Banner>
-        )}
+        ))}
       </DocBar>
       <DocumentTabs lineCount={lines.length} />
       <DocCard area="header" title={t('assets.doc.header')}>
