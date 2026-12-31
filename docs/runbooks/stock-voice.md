@@ -131,3 +131,5 @@ The following four additions are in the base prompt rules for every tenant (owne
 4. **Qoimeks kind words.** получил (receipt), отпустил and списал (issue), по факту (count). The kind identifiers in the answer JSON remain receipt, issue, transfer, count.
 
 [UAT assumption, to be confirmed by the process owner: these go into the fixed rules for every tenant, as in Qoimeks, not into a tenant setting.]
+
+**Language of the phrase (T-5502, REQ-739 criterion 7).** The prompt names the language of the phrase when the request carries one: `lang` = `ru` or `kk` gives "The phrase is spoken in Russian." or "The phrase is spoken in Kazakh." A typed request without `lang` names no language. The hint is a line of the prompt only; it changes no rule and no record.

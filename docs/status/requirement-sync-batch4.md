@@ -47,7 +47,7 @@ the sync: the next 60 entries (in id order) that carry at least one commit on
 3. `done` — every acceptance line has its proof, and no part of a split is
    missing.
    `in_progress` — part of the work is merged and a line is still open (the
-   pair reversal of REQ-760, the language hint of REQ-739).
+   pair reversal of REQ-760, the file and function names of REQ-739).
    `pending` — the merged code does not satisfy every acceptance line of the
    entry (REQ-734 and REQ-752).
 4. A line is proved by an artifact that carries what the line asks of it.
@@ -131,7 +131,7 @@ the line that is open.
 | REQ-736 | 583435d12 | done | AC1 `test/letflow/modules/stock/count_print_test.exs`; AC2 `test/letflow/modules/stock/count_print_test.exs`; AC3 `test/letflow/modules/stock/count_print_test.exs`; AC4 `test/letflow/modules/stock/count_print_router_test.exs`, `lib/letflow/modules/stock/router.ex`; AC5 `test/letflow/modules/stock/count_print_router_test.exs`, `lib/letflow/modules/stock/count_paperwork_source.ex`; AC6 `test/letflow/modules/stock/count_print_router_test.exs`; AC7 `test/letflow/modules/stock/count_print_router_test.exs`; AC8 PROVED: PR #3872 body "## Gates" (SECURITY-REVIEWER: PASS) and the diff of 583435d12 (no dependency, no print_layout change, no renderer registration, no migration, no seed) |
 | REQ-737 | c3f875e6a | done | AC1 `test/letflow/modules/stock/document_print_test.exs`, `lib/letflow/modules/stock/form_act.ex`, `lib/letflow/documents/form_print.ex`; AC2 `priv/print_forms/messages.json`, `test/letflow/modules/stock/document_print_test.exs`; AC3 `test/letflow/modules/stock/document_print_router_test.exs`, `lib/letflow/modules/stock/router.ex`; AC4 `test/letflow/modules/stock/document_print_router_test.exs`; AC5 `test/letflow/modules/stock/document_print_router_test.exs`; AC6 PROVED: PR #3930 body "## Gates" (SECURITY-REVIEWER: PASS) and the diff of c3f875e6a (no dependency, no print_layout change, no renderer registration, no migration, no seed) |
 | REQ-738 | 72e592330 | done | AC1 `web/src/modules/stock/__tests__/CountsPage.print.test.tsx`; AC2 `web/src/modules/stock/__tests__/DocumentPage.print.test.tsx`; AC3 `web/src/modules/stock/__tests__/CountsPage.print.test.tsx`, `web/src/modules/stock/counts/countsMessages.ts`, `web/src/modules/stock/documents/documentsMessages.ts`; AC4 `web/src/modules/registry.ts` |
-| REQ-739 | d11a12fa3 | in_progress | AC1 `lib/letflow/modules/stock/voice_draft.ex`, `test/letflow/modules/stock/voice_draft_test.exs`, `test/letflow/modules/stock/voice/check_test.exs`; AC2 `lib/letflow/modules/stock/voice_draft.ex`, `test/letflow/modules/stock/voice_draft_test.exs`; AC3 `lib/letflow/modules/stock/voice_draft.ex`, `test/letflow/modules/stock/voice_draft_test.exs`; AC4 `lib/letflow/modules/stock/voice_draft.ex`, `test/letflow/modules/stock/voice_draft_test.exs`; AC5 `lib/letflow/modules/stock/voice_draft.ex`, `test/letflow/modules/stock/voice_draft_test.exs`; AC6 `test/letflow/modules/stock/voice_draft_test.exs`, `test/letflow/modules/stock/voice/check_test.exs`; AC7 MISSING: lib/letflow/modules/stock/voice_prompt.ex is build/2 with NO language hint, so the clause "with hint ru or kk the text names that language, with nil it names none" is not built; every other clause of the line is carried (the codes, names ...; AC8 `lib/letflow/modules/stock/voice_draft.ex`, `lib/letflow/modules/stock/voice_prompt.ex`; AC9 `docs/assets/voice-port-design.md` |
+| REQ-739 | d11a12fa3 | in_progress | AC1 `lib/letflow/modules/stock/voice_draft.ex`, `test/letflow/modules/stock/voice_draft_test.exs`, `test/letflow/modules/stock/voice/check_test.exs`; AC2 `lib/letflow/modules/stock/voice_draft.ex`, `test/letflow/modules/stock/voice_draft_test.exs`; AC3 `lib/letflow/modules/stock/voice_draft.ex`, `test/letflow/modules/stock/voice_draft_test.exs`; AC4 `lib/letflow/modules/stock/voice_draft.ex`, `test/letflow/modules/stock/voice_draft_test.exs`; AC5 `lib/letflow/modules/stock/voice_draft.ex`, `test/letflow/modules/stock/voice_draft_test.exs`; AC6 `test/letflow/modules/stock/voice_draft_test.exs`, `test/letflow/modules/stock/voice/check_test.exs`; AC7 BUILT (built after this page was first read, task T-5502, 2026-12-31): `lib/letflow/modules/stock/voice_prompt.ex::build/3` takes the language hint, the items and the locations, the text names Russian or Kazakh with the hint `ru` or `kk` and names no language without a hint, and the voice route passes the `lang` of the request (`lib/letflow/modules/stock/voice_service.ex`); proved by `test/letflow/modules/stock/voice_prompt_test.exs` (VP-8), `test/letflow/modules/stock/voice_router_test.exs` (V-CHN-3) and `test/letflow/modules/stock/voice_regression_test.exs` (R-10); the clause was not built when this page was read (the builder was `build/2` and took no language hint); every other clause of the line is carried (the codes, names ...; AC8 `lib/letflow/modules/stock/voice_draft.ex`, `lib/letflow/modules/stock/voice_prompt.ex`; AC9 `docs/assets/voice-port-design.md` |
 | REQ-740 | 61a82ab80 | done | AC1 `test/letflow/voice/settings_test.exs`, `lib/letflow/voice/settings.ex`; AC2 `test/letflow/voice/voice_runtime_config_test.exs`, `config/runtime.exs`; AC3 `lib/letflow/voice/settings.ex`, `test/letflow/voice/model_client_test.exs`, `test/letflow/voice/speech_client_test.exs`; AC4 `lib/letflow/voice/http.ex`, `test/letflow/voice/speech_client_test.exs`, `test/letflow/voice/model_client_test.exs`; AC5 `test/letflow/voice/speech_client_test.exs`; AC6 `test/letflow/voice/model_client_test.exs`; AC7 PROVED: the diff of 61a82ab80 (mix.exs and mix.lock untouched, no route, manifest, migration or definition file; the commit adds four lib files under lib/letflow/voice/ and no route calls them); AC8 `docs/runbooks/stock-voice.md`, `config/runtime.exs`, `test/support/runtime_config_eval.ex` |
 | REQ-741 | 7b8f4346a | done | AC1 `test/letflow/modules/stock/registration_test.exs`, `priv/permission_matrix/modules/stock.golden`; AC2 `test/letflow/modules/stock/voice_router_test.exs`; AC3 `test/letflow/modules/stock/voice_router_test.exs`; AC4 `test/letflow/modules/stock/voice_router_test.exs`; AC5 `test/letflow/modules/stock/voice_router_test.exs`, `lib/letflow/modules/read_api.ex`; AC6 `test/letflow/modules/stock/voice_router_test.exs`; AC7 `test/letflow/modules/stock/voice_router_test.exs`; AC8 `test/letflow/modules/stock/voice_router_test.exs`, `test/letflow/modules/read_api_test.exs`; AC9 `test/fixtures/route_scope/tenant_wide_default_routes/stock.txt`, `lib/letflow/modules/stock/router.ex`, `docs/runbooks/stock-voice.md` |
 | REQ-747 | 53659ec80 | done | AC1 `apps/mobile/pubspec.yaml`, `apps/mobile/pubspec.lock`, `apps/mobile/README.md`; AC2 `apps/mobile/test/features/stock/voice_test.dart`; AC3 `apps/mobile/test/features/stock/voice_test.dart`; AC4 `apps/mobile/test/features/stock/voice_test.dart`; AC5 `apps/mobile/test/features/stock/voice_test.dart`; AC6 `apps/mobile/test/features/stock/record_voice_source_test.dart`, `apps/mobile/lib/features/stock/voice/voice_source.dart`, `apps/mobile/lib/features/stock/voice/record_voice_source.dart`; AC7 `apps/mobile/lib/i18n/l10n/app_en.arb`, `docs/mobile/architecture.md` |
@@ -164,19 +164,25 @@ the line that is open.
   runs `check_parent`, `check_keys`, `check_required`, `check_segment` and
   `check_boolean` and no pair check, and `lookup_by_address/2` is nowhere in
   `lib/` or `test/`.
-- **REQ-739** — `in_progress`: merged: `d11a12fa3`; not built: the language hint
-  of the prompt and the entry's own file and function names. The check and the
-  prompt builder ARE merged and carry the substance of criteria 1 to 6 and 8
+- **REQ-739** — `in_progress`: merged: `d11a12fa3`; not built: the entry's own
+  file and function names. The check and the
+  prompt builder ARE merged and carry the substance of criteria 1 to 8
   (the parser with the seven keys, the kind, item, location and quantity rules,
   the test material of design section 7, and the purity of the two modules),
   but under other names: `lib/letflow/modules/stock/voice_draft.ex`
   (`VoiceDraft.parse_answer/1`, `VoiceDraft.check/4`) and
-  `lib/letflow/modules/stock/voice_prompt.ex` (`VoicePrompt.build/2`) instead of
+  `lib/letflow/modules/stock/voice_prompt.ex` (`VoicePrompt.build/3`) instead of
   `lib/letflow/modules/stock/voice/check.ex` and `voice/prompt.ex`. The clause
-  of criterion 7 that asks for a language hint is not built:
-  `lib/letflow/modules/stock/voice_prompt.ex::build/2` takes no
-  language, so "with hint ru or kk the text names that language, with nil it
-  names none" is not carried. REQ-741, which consumes the builder, was built on
+  of criterion 7 that asks for a language hint was built after this page was
+  read (task T-5502, 2026-12-31):
+  `lib/letflow/modules/stock/voice_prompt.ex::build/3` takes the language hint,
+  the items and the locations, the text names Russian or Kazakh with the hint
+  `ru` or `kk` and names no language without a hint, and the voice route passes
+  the `lang` of the request (`lib/letflow/modules/stock/voice_service.ex`);
+  proved by `test/letflow/modules/stock/voice_prompt_test.exs` (VP-8),
+  `test/letflow/modules/stock/voice_router_test.exs` (V-CHN-3) and
+  `test/letflow/modules/stock/voice_regression_test.exs` (R-10). REQ-741, which
+  consumes the builder, was built on
   the delivered names.
 - **REQ-752** — `pending`: merged: `b2bf1e163`; not built: the
   `POST /documents/:id/cancel` and `POST /documents/:id/post` routes with
