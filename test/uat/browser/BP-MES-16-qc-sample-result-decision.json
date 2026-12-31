@@ -1,0 +1,812 @@
+{
+  "id": "BP-MES-16-qc-sample-result-decision",
+  "bp_entry": "BP-MES-16",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "The WALK of the row BP-MES-16 (docs/bp/mes.json): a QC analyst draws a sample of a batch record, records the result lines of the sample with their limits, reads one sample and the samples of the batch with their lines, and decides the sample (release, hold, reject), which moves the lot of the batch in the same transaction. LIMIT (named): the MES module has NO SCREEN of its own (web/src/modules/mes_core/index.ts declares routeObjects: []), so every step of the row is played as an API call with the session of the administrator, against the routes of lib/letflow/modules/mes_core/router.ex. The run registers its own throw-away TEST-type company through the platform's own form, installs mes_core on it (the install route of the product, because the module lifecycle screen offers no row for mes_core: web/src/pages/admin/moduleLifecycle/moduleInstallInfo.ts::INSTALLABLE_MODULES holds no mes_core) and purges the company at the end, so nothing of the run stays behind on the shared QA company. The company is prepared the way the row asks: a recipe of a product, an approved version of it (the approval needs a line), a work order of that version, the order started and a batch record on it, and the lot of the batch (the decision route moves the lot of the work order's product with the code of the batch's lot_code; a batch without such a lot is 404 lot_not_found). Every write of mes_core carries its Idempotency-Key header (the field idempotency_key of a do step): the QC routes read the key from the HEADER and refuse the write with 400 idempotency_key_required without it, and a body that carries the key beside the fields is refused with 422 field_not_allowed, because the allow-list of the route names only its own fields. The lot is written through the route of the catalogue module, which takes the key off the BODY (lib/letflow/modules/router_kit.ex::pop_key/1). The server numbers the sample from 1 per batch record and the result line from 1 per sample, and it computes in_limits from the limits of the line; the walk never sends a number, a status, a drawer or a flag. All names are invented and carry the id of the run. NOT COVERED: the refusal of a role without MesQcManage, MesQcRead or CatalogLotQuality (it needs a second person of the company), the audit entries (no step reads them), and the screen of the module (there is none).",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "new_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type company that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT QC ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the company record carries the realm the process made (its last provisioning step binds it).",
+      "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" },
+      "expect": { "status": 200 },
+      "save": { "realm": "$.idp_realm_id" },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U5",
+      "actor": "tenant_admin",
+      "says": "The invitation mail of the company's first administrator arrives in the QA Mailpit; the one-time password is read from its body.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": { "first_password": "^Temporary password: (.+)$" }
+      },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the company's own address and signs in at the identity provider with the one-time password.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${slug}@gmail.com" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password and submits it. The password of the run is built from the run id, so it is never the same twice.",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${new_password}" } },
+        { "fill": { "Confirm password": "${new_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The administrator installs the MES module through the install route of the product: the module lifecycle screen offers no row for mes_core, so there is no button of the screen to press. Every module the MES module needs (organisation, locations, catalogue items, stock) is a default module of a new company, so the install succeeds.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "mes_core",
+          "rationale": "UAT ${run_id}: the walk of the row BP-MES-16 (QC sample, result lines, decision)"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.module_id": "mes_core" }
+      },
+      "wait_s": 60
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The routes of the MES module answer for the company now: the module is installed for it, so the dispatcher lets the call through (before the install the same path answers the uniform 404 of a module the company has not installed). The list of the recipes is empty, the run has no recipe yet.",
+      "do": { "api": "GET", "path": "/api/v1/modules/mes_core/recipes" },
+      "expect": { "status": 200 },
+      "poll": { "every_s": 5, "for_s": 120 }
+    },
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the unit of measure of the run through the import of the core: the unit of measure and the item are types the catalog_items module owns, and a module-managed type is refused by the generic route (403 entity_type_managed), so the admin way to write them is the import route with upsert_by external_ref. The row carries the external reference pair (the system and the id of the row), and the answer names the record the row wrote.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_uom/import",
+        "body": {
+          "record_export_schema_version": "entities/record-export/v1",
+          "entity_type": "catalog_uom",
+          "upsert_by": "external_ref",
+          "records": [
+            {
+              "external_ref": { "system": "uat-mes16", "id": "uom-${run_id}" },
+              "field_values": {
+                "code": "UAT-M16-KG-${run_id}",
+                "name": "UAT kilo ${run_id}",
+                "active": true
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": { "$.results[?status=ok].outcome": "created" }
+      },
+      "save": { "uom_id": "$.results[?status=ok].record_id" }
+    },
+    {
+      "id": "S2",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the product of the recipe: an active item of the catalogue with the unit of the run as its base unit. The base_uom_id of the row is the EXTERNAL id of the unit (uom-<run id>) under the same system, not the record id of the unit: the import of the module resolves that cell to the record id of the unit it names.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item/import",
+        "body": {
+          "record_export_schema_version": "entities/record-export/v1",
+          "entity_type": "catalog_item",
+          "upsert_by": "external_ref",
+          "records": [
+            {
+              "external_ref": { "system": "uat-mes16", "id": "flour-${run_id}" },
+              "field_values": {
+                "code": "UAT-M16-FLOUR-${run_id}",
+                "name": "UAT rye flour ${run_id}",
+                "base_uom_id": "uom-${run_id}",
+                "kind": "material",
+                "tracking_policy": "lot",
+                "active": true
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": { "$.results[?status=ok].outcome": "created" }
+      },
+      "save": { "product_id": "$.results[?status=ok].record_id" }
+    },
+    {
+      "id": "S3",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the recipe of the product: the recipe is active and carries the code of the run. The body holds the three keys the route reads and no idempotency key: the recipe routes read the key from the header, and a body key beside the three is 422 field_not_allowed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes",
+        "body": {
+          "product_item_id": "${product_id}",
+          "code": "UAT-M16-R-${run_id}",
+          "name": "UAT rye flour recipe ${run_id}"
+        },
+        "idempotency_key": "uat-mes16-${run_id}-recipe"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.entity_type": "mes_recipe", "$.active": true }
+      },
+      "save": { "recipe_id": "$.record_id" }
+    },
+    {
+      "id": "S4",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the version of the recipe: number 1, a draft. The body of the route is empty (it reads no field), so it is empty here too.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions",
+        "body": {},
+        "idempotency_key": "uat-mes16-${run_id}-v1"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.version_no": 1, "$.status": "draft" }
+      },
+      "save": { "version_id": "$.record_id" }
+    },
+    {
+      "id": "S5",
+      "actor": "tenant_admin",
+      "says": "The administrator adds the ingredient line to the draft: the item, the unit of the item (the unit is the base unit of the item) and a quantity above zero. The line is needed: a draft with no line cannot be approved.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${version_id}/lines",
+        "body": {
+          "item_id": "${product_id}",
+          "uom_id": "${uom_id}",
+          "quantity": "10",
+          "tolerance_pct": "2"
+        },
+        "idempotency_key": "uat-mes16-${run_id}-v1-line"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.line_no": 1, "$.quantity": "10" }
+      }
+    },
+    {
+      "id": "S6",
+      "actor": "tenant_admin",
+      "says": "The administrator approves the version: only an approved version can plan a work order.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/recipes/${recipe_id}/versions/${version_id}/approve",
+        "body": {},
+        "idempotency_key": "uat-mes16-${run_id}-v1-approve"
+      },
+      "expect": {
+        "status": 200,
+        "json": { "$.status": "approved", "$.version_no": 1 }
+      }
+    },
+    {
+      "id": "S7",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the work order of the run: the approved version of the recipe, the quantity above zero and the unit of the product. The order is a draft when it is written, and only an order in progress or completed can be sampled.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/work-orders",
+        "body": {
+          "recipe_version_id": "${version_id}",
+          "quantity": "100",
+          "uom_id": "${uom_id}"
+        },
+        "idempotency_key": "uat-mes16-${run_id}-order"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.status": "draft" }
+      },
+      "save": { "order_id": "$.record_id" }
+    },
+    {
+      "id": "Q1",
+      "actor": "tenant_admin",
+      "says": "A batch that does not exist is the uniform 404 of the route: the answer names no record and no reason, so a caller cannot tell an unknown id from an id of another company.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/batches/00000000-0000-4000-8000-000000000000/samples",
+        "body": {},
+        "idempotency_key": "uat-mes16-${run_id}-draw-unknown"
+      },
+      "expect": { "status": 404 }
+    },
+    {
+      "id": "S8",
+      "actor": "tenant_admin",
+      "says": "The administrator releases the order: the flow of the order is draft, released, in progress, completed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/work-orders/${order_id}/transition",
+        "body": { "to": "released" },
+        "idempotency_key": "uat-mes16-${run_id}-order-released"
+      },
+      "expect": {
+        "status": 200,
+        "json": { "$.status": "released" }
+      }
+    },
+    {
+      "id": "S9",
+      "actor": "tenant_admin",
+      "says": "The administrator starts the order: an in progress order can carry a batch record.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/work-orders/${order_id}/transition",
+        "body": { "to": "in_progress" },
+        "idempotency_key": "uat-mes16-${run_id}-order-started"
+      },
+      "expect": {
+        "status": 200,
+        "json": { "$.status": "in_progress" }
+      }
+    },
+    {
+      "id": "S10",
+      "actor": "tenant_admin",
+      "says": "The administrator records the batch of the run: the lot code of the batch and the quantity. The batch record is numbered from 1 per order and is never changed afterwards.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/work-orders/${order_id}/batches",
+        "body": {
+          "lot_code": "UAT-M16-LOT-${run_id}",
+          "quantity": "100"
+        },
+        "idempotency_key": "uat-mes16-${run_id}-batch"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.batch_no": 1 }
+      },
+      "save": { "batch_id": "$.record_id" }
+    },
+    {
+      "id": "S11",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the lot of the batch: the lot of the product of the order with the code of the batch, born in quarantine (a lot born released is the default, and the decision route moves a held lot to released or to rejected). The route of the catalogue module takes the idempotency key off the BODY, so the key is a body key here.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/catalog_items/lots",
+        "body": {
+          "idempotency_key": "uat-mes16-${run_id}-lot",
+          "item_id": "${product_id}",
+          "code": "UAT-M16-LOT-${run_id}",
+          "quality_status": "quarantine"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.entity_type": "catalog_lot" }
+      },
+      "save": { "lot_id": "$.record_id" }
+    },
+    {
+      "id": "Q2",
+      "actor": "tenant_admin",
+      "says": "A sample write without the Idempotency-Key header is refused and nothing is written: the QC routes read the key from the header, not from the body.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/batches/${batch_id}/samples",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "json": { "$.reason": "idempotency_key_required" }
+      }
+    },
+    {
+      "id": "Q3",
+      "actor": "tenant_admin",
+      "says": "The QC analyst draws the sample of the batch: the sample is open and numbered 1 per batch record, and the server writes the drawer and the time.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/batches/${batch_id}/samples",
+        "body": {},
+        "idempotency_key": "uat-mes16-${run_id}-draw-1"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.sample_no": 1, "$.status": "open" }
+      },
+      "save": { "sample_id": "$.record_id" }
+    },
+    {
+      "id": "Q4",
+      "actor": "tenant_admin",
+      "says": "The same key under the same request is refused with 409 idempotency_key_reuse and writes no second sample.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/batches/${batch_id}/samples",
+        "body": {},
+        "idempotency_key": "uat-mes16-${run_id}-draw-1"
+      },
+      "expect": {
+        "status": 409,
+        "json": { "$.reason": "idempotency_key_reuse" }
+      }
+    },
+    {
+      "id": "Q5",
+      "actor": "tenant_admin",
+      "says": "The analyst records the first result line: the parameter, the value and the limits of the parameter, with its unit. The line is numbered 1 per sample and the server computes in_limits from the limits of the line.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample_id}/results",
+        "body": {
+          "parameter": "moisture",
+          "value": "12.5",
+          "limit_min": "10",
+          "limit_max": "14",
+          "unit": "%"
+        },
+        "idempotency_key": "uat-mes16-${run_id}-result-1"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.line_no": 1, "$.value": "12.5", "$.in_limits": true }
+      }
+    },
+    {
+      "id": "Q6",
+      "actor": "tenant_admin",
+      "says": "The analyst records the second result line, this one outside its limits: the value is 15 and the limit of the parameter runs from 10 to 14, so the line is out of limits and the sample cannot be released.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample_id}/results",
+        "body": {
+          "parameter": "moisture",
+          "value": "15",
+          "limit_min": "10",
+          "limit_max": "14",
+          "unit": "%"
+        },
+        "idempotency_key": "uat-mes16-${run_id}-result-2"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.line_no": 2, "$.in_limits": false }
+      }
+    },
+    {
+      "id": "Q7",
+      "actor": "tenant_admin",
+      "says": "A value that is not a number is refused and the line is not stored.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample_id}/results",
+        "body": {
+          "parameter": "moisture",
+          "value": "wet"
+        },
+        "idempotency_key": "uat-mes16-${run_id}-result-bad-value"
+      },
+      "expect": {
+        "status": 422,
+        "json": { "$.reason": "value_invalid", "$.field": "value" }
+      }
+    },
+    {
+      "id": "Q8",
+      "actor": "tenant_admin",
+      "says": "Limits that do not stand in order (the lower limit above the upper one) are refused and the line is not stored.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample_id}/results",
+        "body": {
+          "parameter": "moisture",
+          "value": "12",
+          "limit_min": "14",
+          "limit_max": "10"
+        },
+        "idempotency_key": "uat-mes16-${run_id}-result-bad-limits"
+      },
+      "expect": {
+        "status": 422,
+        "json": { "$.reason": "limit_invalid", "$.field": "limit_min" }
+      }
+    },
+    {
+      "id": "Q9",
+      "actor": "tenant_admin",
+      "says": "A body key outside the list of the route is refused: the number of the line, the flag of the limits and the drawer are written by the server alone.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample_id}/results",
+        "body": {
+          "parameter": "moisture",
+          "value": "11",
+          "in_limits": true
+        },
+        "idempotency_key": "uat-mes16-${run_id}-result-crafted"
+      },
+      "expect": {
+        "status": 422,
+        "json": { "$.reason": "field_not_allowed", "$.field": "in_limits" }
+      }
+    },
+    {
+      "id": "Q10",
+      "actor": "tenant_admin",
+      "says": "The analyst reads the sample with its lines: the two lines of the sample stand in the order of their numbers.",
+      "do": { "api": "GET", "path": "/api/v1/modules/mes_core/samples/${sample_id}" },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.sample_no": 1,
+          "$.status": "open",
+          "$.lines[?line_no=1].parameter": "moisture",
+          "$.lines[?line_no=1].in_limits": true,
+          "$.lines[?line_no=2].in_limits": false
+        }
+      }
+    },
+    {
+      "id": "Q11",
+      "actor": "tenant_admin",
+      "says": "The analyst reads the samples of the batch: the sample of the run stands in it with its lines.",
+      "do": { "api": "GET", "path": "/api/v1/modules/mes_core/batches/${batch_id}/samples" },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?sample_no=1].status": "open",
+          "$.items[?sample_no=1].lines[?line_no=1].value": "12.5",
+          "$.items[?sample_no=1].lines[?line_no=2].value": "15"
+        }
+      }
+    },
+    {
+      "id": "Q12",
+      "actor": "tenant_admin",
+      "says": "An unknown sample is the uniform 404 of the route: no body, no detail.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/mes_core/samples/00000000-0000-4000-8000-000000000000"
+      },
+      "expect": { "status": 404 }
+    },
+    {
+      "id": "Q13",
+      "actor": "tenant_admin",
+      "says": "The sample cannot be released while one of its lines is out of limits, and the sample stays as it was.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample_id}/decide",
+        "body": { "decision": "release" },
+        "idempotency_key": "uat-mes16-${run_id}-decide-out-of-limits"
+      },
+      "expect": {
+        "status": 409,
+        "json": { "$.reason": "results_out_of_limits" }
+      }
+    },
+    {
+      "id": "Q14",
+      "actor": "tenant_admin",
+      "says": "A decision that is not one of the three is refused and nothing is written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample_id}/decide",
+        "body": { "decision": "approve" },
+        "idempotency_key": "uat-mes16-${run_id}-decide-bad"
+      },
+      "expect": {
+        "status": 422,
+        "json": { "$.reason": "decision_invalid", "$.field": "decision" }
+      }
+    },
+    {
+      "id": "Q15",
+      "actor": "tenant_admin",
+      "says": "A hold without a note is refused: a hold and a reject say why.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample_id}/decide",
+        "body": { "decision": "hold" },
+        "idempotency_key": "uat-mes16-${run_id}-decide-hold-no-note"
+      },
+      "expect": {
+        "status": 422,
+        "json": { "$.reason": "note_invalid", "$.field": "note" }
+      }
+    },
+    {
+      "id": "Q16",
+      "actor": "tenant_admin",
+      "says": "A body key outside the list of the route is refused: the status of the sample and the lot are written by the server alone.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample_id}/decide",
+        "body": { "decision": "release", "status": "released" },
+        "idempotency_key": "uat-mes16-${run_id}-decide-crafted"
+      },
+      "expect": {
+        "status": 422,
+        "json": { "$.reason": "field_not_allowed", "$.field": "status" }
+      }
+    },
+    {
+      "id": "Q17",
+      "actor": "tenant_admin",
+      "says": "The analyst draws the second sample of the batch: the sample numbers count from 1 per batch record.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/batches/${batch_id}/samples",
+        "body": {},
+        "idempotency_key": "uat-mes16-${run_id}-draw-2"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.sample_no": 2, "$.status": "open" }
+      },
+      "save": { "sample2_id": "$.record_id" }
+    },
+    {
+      "id": "Q18",
+      "actor": "tenant_admin",
+      "says": "The analyst records one result line of the second sample, this one inside its limits.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample2_id}/results",
+        "body": {
+          "parameter": "moisture",
+          "value": "12",
+          "limit_min": "10",
+          "limit_max": "14",
+          "unit": "%"
+        },
+        "idempotency_key": "uat-mes16-${run_id}-result-2a"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.line_no": 1, "$.in_limits": true }
+      }
+    },
+    {
+      "id": "Q19",
+      "actor": "tenant_admin",
+      "says": "The release of the second sample succeeds: the sample is released and the lot of the batch is released with it, in one transaction. The lot moves from quarantine to released.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample2_id}/decide",
+        "body": { "decision": "release" },
+        "idempotency_key": "uat-mes16-${run_id}-decide-release"
+      },
+      "expect": {
+        "status": 200,
+        "json": { "$.status": "released", "$.lot.quality_status": "released" }
+      }
+    },
+    {
+      "id": "Q20",
+      "actor": "tenant_admin",
+      "says": "A decided sample takes no more result lines.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample2_id}/results",
+        "body": {
+          "parameter": "moisture",
+          "value": "11"
+        },
+        "idempotency_key": "uat-mes16-${run_id}-result-decided"
+      },
+      "expect": {
+        "status": 409,
+        "json": { "$.reason": "sample_decided" }
+      }
+    },
+    {
+      "id": "Q21",
+      "actor": "tenant_admin",
+      "says": "The analyst draws the third sample of the batch.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/batches/${batch_id}/samples",
+        "body": {},
+        "idempotency_key": "uat-mes16-${run_id}-draw-3"
+      },
+      "expect": {
+        "status": 201,
+        "json": { "$.sample_no": 3, "$.status": "open" }
+      },
+      "save": { "sample3_id": "$.record_id" }
+    },
+    {
+      "id": "Q22",
+      "actor": "tenant_admin",
+      "says": "The rejection of the third sample is refused: the lot of the batch is released already and a released lot is not rejected, so the lot move is refused and the sample stays as it was.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample3_id}/decide",
+        "body": { "decision": "reject", "note": "UAT hold of the run ${run_id}" },
+        "idempotency_key": "uat-mes16-${run_id}-decide-reject-refused"
+      },
+      "expect": {
+        "status": 409,
+        "json": { "$.reason": "transition_not_allowed" }
+      }
+    },
+    {
+      "id": "Q23",
+      "actor": "tenant_admin",
+      "says": "The third sample is still open: the refused lot move rolled the decision back.",
+      "do": { "api": "GET", "path": "/api/v1/modules/mes_core/samples/${sample3_id}" },
+      "expect": {
+        "status": 200,
+        "json": { "$.sample_no": 3, "$.status": "open" }
+      }
+    },
+    {
+      "id": "Q24",
+      "actor": "tenant_admin",
+      "says": "The hold of the third sample succeeds: the sample is held with its note and the lot of the batch goes back to quarantine.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample3_id}/decide",
+        "body": { "decision": "hold", "note": "UAT hold of the run ${run_id}" },
+        "idempotency_key": "uat-mes16-${run_id}-decide-hold"
+      },
+      "expect": {
+        "status": 200,
+        "json": { "$.status": "held", "$.lot.quality_status": "quarantine" }
+      }
+    },
+    {
+      "id": "Q25",
+      "actor": "tenant_admin",
+      "says": "The rejection of the third sample now succeeds: the lot of the batch is held, and a held lot is rejected.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/samples/${sample3_id}/decide",
+        "body": { "decision": "reject", "note": "UAT reject of the run ${run_id}" },
+        "idempotency_key": "uat-mes16-${run_id}-decide-reject"
+      },
+      "expect": {
+        "status": 200,
+        "json": { "$.status": "rejected", "$.lot.quality_status": "rejected" }
+      }
+    },
+    {
+      "id": "Q26",
+      "actor": "tenant_admin",
+      "says": "The samples of the batch are read at the end of the run: the three samples of the run stand in the order of their numbers, each with its lines.",
+      "do": { "api": "GET", "path": "/api/v1/modules/mes_core/batches/${batch_id}/samples" },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?sample_no=1].status": "open",
+          "$.items[?sample_no=2].status": "released",
+          "$.items[?sample_no=3].status": "rejected",
+          "$.items[?sample_no=2].lines[?line_no=1].value": "12"
+        }
+      }
+    },
+    {
+      "id": "Q27",
+      "actor": "tenant_admin",
+      "says": "The administrator cancels the order of the run: the flow of the order lets a cancellation from an order in progress, and the batch record of a cancelled order stays.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/work-orders/${order_id}/transition",
+        "body": { "to": "cancelled" },
+        "idempotency_key": "uat-mes16-${run_id}-order-cancelled"
+      },
+      "expect": {
+        "status": 200,
+        "json": { "$.status": "cancelled" }
+      }
+    },
+    {
+      "id": "Q28",
+      "actor": "tenant_admin",
+      "says": "A sample of a batch of a cancelled order is refused: the writer draws a sample of an order that is in progress or completed, and the sample is not written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/mes_core/batches/${batch_id}/samples",
+        "body": {},
+        "idempotency_key": "uat-mes16-${run_id}-draw-cancelled"
+      },
+      "expect": {
+        "status": 409,
+        "json": { "$.reason": "order_not_sampleable" }
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away company: the samples, the results and the lot of the run go with it.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type company must be purgeable; any answer but 200 fails the scenario. The cleanup always runs, so a red step of this file leaves nothing behind either.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {} },
+      "expect": { "status": 200 }
+    }
+  ]
+}
