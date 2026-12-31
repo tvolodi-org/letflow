@@ -17,6 +17,7 @@ export const assetsQueryKeys = {
   count: (tenantId: string, id: string) => ['assets', tenantId, 'counts', 'detail', id] as const,
   countLines: (tenantId: string, id: string) => ['assets', tenantId, 'counts', 'lines', id] as const,
   countEntries: (tenantId: string, id: string) => ['assets', tenantId, 'counts', 'entries', id] as const,
+  countResult: (tenantId: string, id: string) => ['assets', tenantId, 'counts', 'result', id] as const,
   optionsAll: (tenantId: string) => ['assets', tenantId, 'options'] as const,
   cardPhotos: (tenantId: string, cardId: string) => ['assets', tenantId, 'card-photos', cardId] as const,
   cardPhotoContent: (tenantId: string, cardId: string, photoId: string, kind: 'original' | 'thumbnail') =>
