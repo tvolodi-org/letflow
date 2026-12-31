@@ -380,7 +380,8 @@ defmodule Letflow.Modules.Assets.KindChangePostingTest do
             |> status!(200))["rows"] == []
 
     assert Decimal.equal?(stock_total(ctx, ctx.kb, ctx.tok_b), Decimal.new(0))
-    assert D.get!(ctx, id) == posted
+    # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+    assert D.get!(ctx, id) == Map.put(posted, "posting_missing", false)
   end
 
   test "T2 a task worker cannot issue or reverse; the document is unchanged", ctx do
