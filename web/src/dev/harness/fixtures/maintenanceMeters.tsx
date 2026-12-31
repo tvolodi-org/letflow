@@ -318,6 +318,45 @@ function ShowCorrectionReading({ children }: { children: ReactElement }): ReactE
   return children
 }
 
+/** Harness only: opens the tab with the meters and writes a note over the cap, so the field says it is too long
+ *  and the button waits. */
+function ShowLongNote({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let stop = false
+    let tries = 0
+    let sent = false
+    const step = (): void => {
+      if (stop) return
+      const tabs = document.querySelectorAll<HTMLElement>('[role="tab"]')
+      const last = tabs[tabs.length - 1]
+      if (last) last.click()
+      const note = document.querySelector<HTMLInputElement>('[data-testid="meters-note"]')
+      if (note && !sent) {
+        sent = true
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
+        setter?.call(note, 'Счётчик заменён после ремонта насоса. '.repeat(8))
+        note.dispatchEvent(new Event('input', { bubbles: true }))
+        window.setTimeout(release, 250)
+        return
+      }
+      // The tab or the form is not there yet: look again (the bound is the 10 s of the harness gate).
+      if (tries > 200) {
+        release()
+        return
+      }
+      tries += 1
+      window.setTimeout(step, 50)
+    }
+    step()
+    return () => {
+      stop = true
+      release()
+    }
+  }, [])
+  return children
+}
+
 /** Harness only: holds the ready signal until the tab `Plan` has drawn (the panel of the tab is there before the
  *  query of the plan has answered, so a shot without the hold catches the loading skeleton). */
 function HoldPlanReady({ children }: { children: ReactElement }): ReactElement {
@@ -367,6 +406,11 @@ export const maintenanceMetersScreens: HarnessScreen[] = [
     routePattern: '/plan/:cardId',
     routes,
     render: () => withAuth(<ShowCorrectionReading><MaintenancePlanPage /></ShowCorrectionReading>),
+  },
+  {
+    name: 'maintenance-meters-long-note',
+    ...base,
+    render: () => withAuth(<ShowLongNote><MaintenancePlanPage /></ShowLongNote>),
   },
   {
     name: 'maintenance-plan-tab',
