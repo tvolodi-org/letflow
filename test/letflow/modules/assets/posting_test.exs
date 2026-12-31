@@ -9,7 +9,9 @@ defmodule Letflow.Modules.Assets.PostingTest do
   Tests: P1 the whole path, P2 post twice, P3 quantities and optional slots with real database types,
   P4 refusals (state and authority), P5 a lost start, P6 the binding check, T2 a foreign tenant,
   the reason of a reverse (the closed list, a text for `other`, the 500 character bound) and the
-  register-once invariant (a posted card cannot be commissioned again).
+  register-once invariant at issue (a second commission of a posted card is refused
+  asset_already_in_register; the refusal at the completion of the posting task is not built, the
+  runbook item 7 keeps it a check at issue).
   Committed tenants, Sandbox `:auto`, `async: false`.
   """
 
@@ -208,12 +210,15 @@ defmodule Letflow.Modules.Assets.PostingTest do
     assert posted["state"] == "posted" and posted["posting_check"] == "ok"
   end
 
-  test "AC3 an asset is registered once: a posted card cannot be commissioned again", ctx do
+  test "the register-once invariant at issue: a second commission of a posted card is refused",
+       ctx do
     m = ctx.ma
     doc = D.issue!(ctx)
     assert D.run_task!(ctx, doc["id"])["state"] == "posted"
 
-    # the same fixed card: the second commission is refused, the draft stays a draft
+    # the same fixed card: the second commission is refused at ISSUE, the draft stays a draft.
+    # The refusal is checked at issue only (the runbook item 7: the handler never reads, so a
+    # register-once refusal at the completion of the posting task is not built here).
     second = D.save!(ctx, D.body(m))
 
     conn = D.request(:post, "/documents/#{second["id"]}/issue", ctx.tok_a)
