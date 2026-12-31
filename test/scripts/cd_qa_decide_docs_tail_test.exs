@@ -55,6 +55,8 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
 
   defp run(repo, q, tip, sha_runs, tip_run \\ "in_progress") do
     env = [
+      # Outside the nightly window (T-5535): the rule must not depend on the wall clock.
+      {"CD_NOW", "1200"},
       {"RUN_SHA", String.duplicate("a", 40)},
       {"TIP", tip},
       {"TIP_GIT", tip},
