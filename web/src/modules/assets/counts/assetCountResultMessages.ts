@@ -206,7 +206,7 @@ export const resultKk: Record<string, string> = {
   'assets.result.reason.field_not_allowed': 'Бұл мәнді жолда жіберуге болмайды.',
   'assets.result.reason.draft_save_failed': 'Жол бойынша қолжазбаны сақтау мүмкін болмады.',
   'assets.result.reason.busy': 'Жүйе бос емес. Біраздан кейін қайталаңыз.',
-  'assets.result.reason.org_unit_invalid': 'Құжаттың бөлімі дұрыс емес.',
+  'assets.result.reason.org_unit_invalid': 'Құжаттың бөлімшесі дұрыс емес.',
   'assets.result.reason.document_not_draft': 'Жол құжаты жоба емес.',
   'assets.result.reason.writeFailed': 'Шешім сақталмады.',
   'assets.result.reason.signFailed': 'Нәтижеге қол қойылмады.',
