@@ -18,6 +18,10 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../support/fake_put_capable_http_gateway.dart';
 import '../../support/load_test_catalogue.dart';
 
+/// The place the camera tests resolve (T-5456): the sheet shows it by its
+/// name and code, never by this id.
+const String _placeId = '11111111-1111-4111-8111-111111111111';
+
 class _Camera extends MobileScannerPlatform {
   int starts = 0;
   int releases = 0;
@@ -75,12 +79,22 @@ void main() {
 
   Future<void> openCounts(WidgetTester tester) async {
     final gateway = FakePutCapableHttpGateway((c) {
+      if (c.path == '/api/v1/entities/query') {
+        return {
+          'items': [
+            {
+              'record_id': _placeId,
+              'field_values': {'code': 'ST-1', 'name': 'Main store'},
+            },
+          ],
+        };
+      }
       if (c.path.endsWith('/codes/resolve')) {
         return {
           'status': 'assigned',
           'value': 'LOCATION',
           'target_type': 'location_node',
-          'target_id': '11111111-1111-4111-8111-111111111111',
+          'target_id': _placeId,
         };
       }
       if (c.path.endsWith('/lines')) {
@@ -134,10 +148,7 @@ void main() {
       const BarcodeCapture(barcodes: [Barcode(rawValue: 'LOCATION')]),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('11111111-1111-4111-8111-111111111111'),
-      findsOneWidget,
-    );
+    expectPlaceByName();
   }
 
   testWidgets('CC1: reopening a count acquires a fresh working camera', (
@@ -283,14 +294,18 @@ void main() {
       await tester.enterText(find.byKey(const Key('stock-typed')), 'LOCATION');
       await tester.tap(find.byKey(const Key('stock-send')));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('11111111-1111-4111-8111-111111111111'),
-        findsOneWidget,
-      );
+      expectPlaceByName();
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     });
   }
+}
+
+// The sheet shows the current place by its name and code, never by its id
+// (T-5456).
+void expectPlaceByName() {
+  expect(find.textContaining('ST-1  Main store'), findsOneWidget);
+  expect(find.textContaining(_placeId), findsNothing);
 }
 
 // Web-like sources wait for the user's tap; native starts automatically.
