@@ -18,12 +18,18 @@
  *  happen on the first day of a month, when the server is still in the month before. The earned days
  *  of the answer are '0.00' exactly when the card has no full month of service yet (the answer then
  *  carries no line at all), and the step that reads a line is skipped in that case.
+ *
+ *  The two numbers the walk compares with the screen are read from the FIELDS that hold them (by
+ *  their test ids, the verb expect_value_shape), not as a text of the page: the earned days of a
+ *  card with one month of service are the days of its only accrual line, so a text of the page
+ *  would answer for the field even when the field itself is wrong.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const FILE = 'test/uat/browser/BP-HR-52-leave-ui.json'
+const TAB = resolve(__dirname, '../../src/modules/hr/HrLeaveTab.tsx')
 type Step = {
   id: string
   actor?: string
@@ -34,6 +40,7 @@ type Step = {
   skip_if?: { var: string; equals?: string; not_equals?: string }
   ui?: Record<string, unknown>[]
 }
+type Shape = { id: string; pattern: string }
 const scenario = JSON.parse(readFileSync(resolve(__dirname, '../../..', FILE), 'utf8')) as {
   steps: Step[]
 }
@@ -47,6 +54,11 @@ const textsOf = (id: string): string[] =>
   verbsOf(id).flatMap((v) => (typeof v.expect_visible === 'string' ? [v.expect_visible] : []))
 const rowsOf = (id: string): string[] =>
   verbsOf(id).flatMap((v) => (typeof v.expect_row === 'string' ? [v.expect_row] : []))
+const shapesOf = (id: string): Shape[] =>
+  verbsOf(id).flatMap((v) => {
+    const shape = v.expect_value_shape as Shape | undefined
+    return shape ? [shape] : []
+  })
 
 describe(`${FILE}: the walk compares the accrual lines and their sum with the screen`, () => {
   it('gives the card an assignment before the leave steps (the accrual starts at the assignment)', () => {
@@ -109,16 +121,37 @@ describe(`${FILE}: the walk compares the accrual lines and their sum with the sc
     // The sum of the recorded movements is compared with the sentence that names it, so the number
     // cannot be answered by a date of the screen ('0.00' is in every date the card shows).
     expect(textsOf('U2')).toContain('Записанные движения: ${movements_sum} дн.')
-    expect(textsOf('U2')).toContain('${earned_days}')
-    expect(textsOf('U2')).toContain('${recalculated_balance}')
+    // The earned days (the sum of the accrual lines) and the recalculated balance are read from the
+    // fields that hold them: a text of the page would answer for them (the earned days of a card
+    // with one month of service are the days of its only accrual line).
+    expect(shapesOf('U2')).toEqual([
+      { id: 'hr-leave-recalculated', pattern: '^${recalculated_balance}$' },
+      { id: 'hr-leave-earned', pattern: '^${earned_days}$' },
+    ])
+    expect(textsOf('U2')).not.toContain('${earned_days}')
+    expect(textsOf('U2')).not.toContain('${recalculated_balance}')
+  })
+
+  it('names the fields of the screen that hold the two numbers', () => {
+    // The test ids are the product's own (the web test of the tab reads them too): a rename of a
+    // field would leave the walk waiting for an element that is not there.
+    const tab = readFileSync(TAB, 'utf8')
+    for (const id of ['hr-leave-earned', 'hr-leave-recalculated']) {
+      expect(tab).toContain(`data-testid="${id}"`)
+    }
   })
 
   it('compares the sum of the lines again after the correction of the run', () => {
     expect(step('U4b').save?.correction_recorded).toBe('$.balance')
     expect(step('U4b').save?.recalculated_after_correction).toBe('$.recalculated_balance')
-    const texts = textsOf('U4c')
-    expect(texts).toContain('Записанные движения: ${correction_recorded} дн.')
-    expect(texts).toContain('${earned_days}')
-    expect(texts).toContain('${recalculated_after_correction}')
+    expect(textsOf('U4c')).toContain('Записанные движения: ${correction_recorded} дн.')
+    // After the correction the three numbers of the screen are different, and each of them is read
+    // from the field that holds it.
+    expect(shapesOf('U4c')).toEqual([
+      { id: 'hr-leave-earned', pattern: '^${earned_days}$' },
+      { id: 'hr-leave-recalculated', pattern: '^${recalculated_after_correction}$' },
+    ])
+    expect(textsOf('U4c')).not.toContain('${earned_days}')
+    expect(textsOf('U4c')).not.toContain('${recalculated_after_correction}')
   })
 })

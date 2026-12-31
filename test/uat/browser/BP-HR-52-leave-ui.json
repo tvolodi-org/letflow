@@ -203,7 +203,7 @@
     {
       "id": "U2",
       "actor": "hr_officer",
-      "says": "Open the card of the employee and its leave tab: the balance with the button that starts a leave, the recalculated balance, the earned days (the sum of the accrual lines), the day the balance is valid for and the accrual lines of the months of service. The numbers of the screen are the numbers of the read above: the sum of the recorded movements (the screen writes it in the sentence that names it, so the number cannot be a date of the screen), the sum of the accrual lines (the earned days) and the recalculated balance.",
+      "says": "Open the card of the employee and its leave tab: the balance with the button that starts a leave, the recalculated balance, the earned days (the sum of the accrual lines), the day the balance is valid for and the accrual lines of the months of service. The numbers of the screen are the numbers of the read above: the sum of the recorded movements (the screen writes it in the sentence that names it, so the number cannot be a date of the screen), the sum of the accrual lines (the earned days) and the recalculated balance. The last two are read from the FIELDS that hold them (by their test ids), and not as a text of the page: the earned days of a card with one month of service are the days of its only accrual line, so a text of the page would answer for the field even when the field is wrong.",
       "ui": [
         { "open": "/admin/hr/employees/${employee_card_id}" },
         { "click": "Отпуск" },
@@ -214,8 +214,8 @@
         { "expect_visible": "Действительно на" },
         { "expect_visible": "Начисление по месяцам" },
         { "expect_visible": "Записанные движения: ${movements_sum} дн." },
-        { "expect_visible": "${recalculated_balance}" },
-        { "expect_visible": "${earned_days}" },
+        { "expect_value_shape": { "id": "hr-leave-recalculated", "pattern": "^${recalculated_balance}$" } },
+        { "expect_value_shape": { "id": "hr-leave-earned", "pattern": "^${earned_days}$" } },
         { "screenshot": "leave-balance" }
       ],
       "wait_s": 60
@@ -267,11 +267,11 @@
     {
       "id": "U4c",
       "actor": "hr_officer",
-      "says": "The SUM of the lines of the register is on the screen again: the tab reads the balance again after the correction, and the sum of the recorded movements is the number of the read above. The three numbers of the screen are DIFFERENT now (the correction added its days to the movements, the earned days of the service did not move), so every one of them names its own line: the sum of the movements, the sum of the accrual lines (the earned days) and the recalculated balance.",
+      "says": "The SUM of the lines of the register is on the screen again: the tab reads the balance again after the correction, and the sum of the recorded movements is the number of the read above. The three numbers of the screen are DIFFERENT now (the correction added its days to the movements, the earned days of the service did not move), so every one of them names its own line: the sum of the movements, the sum of the accrual lines (the earned days) and the recalculated balance. The last two are read from the FIELDS that hold them (by their test ids), so no other number of the screen can answer for them.",
       "ui": [
         { "expect_visible": "Записанные движения: ${correction_recorded} дн." },
-        { "expect_visible": "${earned_days}" },
-        { "expect_visible": "${recalculated_after_correction}" }
+        { "expect_value_shape": { "id": "hr-leave-earned", "pattern": "^${earned_days}$" } },
+        { "expect_value_shape": { "id": "hr-leave-recalculated", "pattern": "^${recalculated_after_correction}$" } }
       ],
       "wait_s": 30
     },
