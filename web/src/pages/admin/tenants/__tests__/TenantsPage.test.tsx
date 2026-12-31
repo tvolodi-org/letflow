@@ -40,6 +40,7 @@ import { useAuth } from '@/auth/AuthContext'
 import TenantsPage from '@/pages/admin/tenants/TenantsPage'
 import type { TenantListResponse } from '@/api/tenants'
 import { renderWithAccess } from '@/auth/access/testing'
+import { phoneMedia } from '@/test-utils/phoneLayout'
 
 const mockUseQuery = vi.mocked(useQuery)
 const mockUseAuth = vi.mocked(useAuth)
@@ -121,5 +122,42 @@ describe('ENV-04 — TenantsPage [TEST] badge', () => {
 
     // VERDICT: Test tenant display name shows [TEST] suffix in the table cell
     expect(screen.getByText('Acme [TEST]')).toBeInTheDocument()
+  })
+})
+
+describe('T-5537 the search of the bar on a phone', () => {
+  it('stands on the page without opening "Filters"', () => {
+    mockUseAuth.mockReturnValue({
+      session: ADMIN_SESSION,
+      isAuthenticated: true,
+      isLoading: false,
+      loginSource: null,
+      login: vi.fn(),
+      logout: vi.fn(),
+      setSession: vi.fn(),
+      switchTenant: vi.fn(),
+      switchingToTenantSlug: null,
+    })
+    mockUseQuery.mockReturnValue({
+      data: TENANT_LIST,
+      isLoading: false,
+      isError: false,
+    } as ReturnType<typeof useQuery>)
+    vi.stubGlobal('matchMedia', phoneMedia())
+    try {
+      renderWithAccess(
+        <MemoryRouter>
+          <TenantsPage />
+        </MemoryRouter>,
+        'platformAdmin',
+      )
+      expect(screen.getByTestId('filter-bar-search')).toContainElement(screen.getByTestId('tenants-search'))
+      // the button of the filters is there, the sheet is not open: the search is not behind it
+      expect(screen.getByTestId('filter-bar-filters')).toBeInTheDocument()
+      expect(screen.queryByTestId('filter-bar-sheet')).toBeNull()
+      expect(screen.queryByTestId('tenants-status-filter')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

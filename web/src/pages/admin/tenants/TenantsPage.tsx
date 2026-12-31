@@ -450,20 +450,24 @@ function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement
           and sits on the same baseline as the labelled select next to it. It is a direct child of the
           toolbar, like the select: the design system gives a direct child the full width on a narrow
           screen (`.lf-toolbar > .lf-field`). */}
-      <FilterBar>
-        <Field
-          label={f({ id: 'tenants.searchLabel' })}
-          width="m"
-          locale={activeLocale}
-        >
-          <input
-            data-testid="tenants-search"
-            type="text"
-            placeholder={f({ id: 'tenants.searchPlaceholder' })}
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-          />
-        </Field>
+      <FilterBar
+        className="lf-toolbar--search-inline"
+        search={
+          <Field
+            label={f({ id: 'tenants.searchLabel' })}
+            width="m"
+            locale={activeLocale}
+          >
+            <input
+              data-testid="tenants-search"
+              type="text"
+              placeholder={f({ id: 'tenants.searchPlaceholder' })}
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+            />
+          </Field>
+        }
+      >
         <Select
           name="tenant-status"
           data-testid="tenants-status-filter"

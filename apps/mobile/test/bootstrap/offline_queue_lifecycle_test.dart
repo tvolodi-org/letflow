@@ -21,7 +21,7 @@ import 'package:letflow/offline/offline_sync.dart';
 import '../support/fake_app_auth_adapter.dart';
 import '../support/fake_dio_http_client_adapter.dart';
 import '../support/fake_http_gateway.dart'
-    show FakeHttpGateway, tenantConfigJson;
+    show FakeHttpGateway, emptyMembershipsGateway, tenantConfigJson;
 import '../support/fake_secure_storage_platform.dart';
 
 const _realmA = 'https://idp.example/realms/acme';
@@ -173,6 +173,7 @@ void main() {
           overrides: [
             bootstrapControllerProvider.overrideWith((ref) => controller),
             definitionHomeControllerProvider.overrideWith((ref) => home),
+            homeGatewayProvider.overrideWithValue(emptyMembershipsGateway()),
             offlineSyncProvider.overrideWithValue(sync),
             offlineQueueProvider.overrideWithValue(q),
           ],

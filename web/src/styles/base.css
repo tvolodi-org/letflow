@@ -716,6 +716,16 @@ samp {
 .lf-toolbar__search { flex: 1 1 16rem; }
 .lf-toolbar__search .lf-field { min-width: 10rem; }
 
+/* T-5537: a bar that gives its search as the `search` of the bar keeps the place that search had as a
+   child of the bar: the free space of the bar does not go to the search, so the other filters of the
+   row do not move on the desktop (the phone takes the free space: the rule of T-5428). A search without
+   a label (a raw input) keeps the bottom of the row, as every other control without a label does. */
+@media (min-width: 641px) {
+  .lf-toolbar--search-inline .lf-toolbar__search { flex: 0 1 auto; }
+  .lf-toolbar--search-bare .lf-toolbar__search { align-self: flex-end; }
+  .lf-toolbar--search-bare .lf-toolbar__search > input { width: 280px; }
+}
+
 /* A not-found banner's link back to the list: at narrow width the ListDetail back row above the pane already does that job (one back control, T-5126). */
 @container lfhost (max-width: 900px) {
   .lf-reg[data-detail="open"] .lf-not-found-back,
@@ -943,6 +953,100 @@ body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), 
 .lf-control--readonly input::placeholder, .lf-control--readonly textarea::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
 select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -webkit-text-fill-color: transparent; }
 
+/* T-5428: the item of the "⋯" menu of the header carries the control of the caller (the help link). The
+   control takes the whole width of the item, so the menu looks as it looked before the item became a menu
+   item of R5. */
+.lf-pagehead__item { display: flex; }
+.lf-pagehead__item > * { flex: 1 1 auto; }
+
+/* T-5428 (platform rule 29): the phone layout of the page header and of the filter bar.
+   The header of a converted page is ONE row: the title, the one main button and the "⋯" menu of the
+   further actions (the eyebrow and the lede are not shown on a phone). The filter bar keeps the search
+   visible and puts every other control behind one button "Filters (2)"; the sheet is the shared dialog
+   in full width. components.css is the released copy of the design system, so the rules live here. */
+@media (max-width: 640px) {
+  /* The title of a phone header never breaks inside a word (the chief designer, 31 Dec: «Докум-енты
+     по актива-м»). The title keeps the width its longest word needs (`min-width: min-content`,
+     `overflow-wrap: break-word` and not `anywhere`), and the row may wrap: when the word and the
+     actions do not fit on one line, the title takes the whole row and the actions stand in the row
+     below. The row may wrap also keeps the header's own min-content width the width of its widest
+     part, so the page is not wider than the phone (the right margin was gone). */
+  .lf-pagehead--row { flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .lf-pagehead--row .lf-pagehead__text { flex: 1 1 0; min-width: min-content; }
+  .lf-pagehead--row .lf-pagehead__title { font: var(--type-heading-2); overflow-wrap: break-word; }
+  /* The actions stand at the end of the row: beside the title and under it alike. */
+  .lf-pagehead--row .lf-pagehead__actions { width: auto; flex: 0 0 auto; flex-wrap: nowrap; margin-left: auto; }
+  .lf-pagehead--row .lf-pagehead__actions .lf-btn { width: auto; flex: 0 0 auto; }
+
+  .lf-toolbar--phone { flex-wrap: nowrap; align-items: flex-end; gap: var(--space-2); }
+  .lf-toolbar--phone .lf-toolbar__search { flex: 1 1 auto; min-width: 0; }
+  .lf-toolbar--phone .lf-toolbar__search .lf-field { width: 100%; min-width: 0; }
+  .lf-toolbar--phone .lf-toolbar__search > input { width: 100%; min-width: 0; }
+  .lf-toolbar--phone .lf-toolbar__phone { flex: 0 0 auto; }
+
+  .lf-toolbar--sheet { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: 0; background: none; border: 0; border-radius: 0; }
+  .lf-toolbar--sheet > .lf-field, .lf-toolbar--sheet > .lf-refpicker { width: 100%; min-width: 0; }
+  .lf-scrim:has(> .lf-dialog[data-testid="filter-bar-sheet"]) { padding: 0; }
+  .lf-dialog[data-testid="filter-bar-sheet"] { width: 100%; border-radius: 0; }
+
+  /* T-5428 (the chief designer's second look, 31 Dec 02:10): the lines of a document are CARDS on a
+     phone, not a table. The card says the number and the item in full (the item may take two lines),
+     below it the quantity with its unit, then the rest in small (the lot is left out when the line has
+     none). The saved table has no frame of its own (no frame inside a frame) and no scroll bar of its
+     own: the page scrolls. The card of a line in the form opens that line (the row keeps its click). */
+  .lf-le__saved .lf-le__scroll { overflow: visible; height: auto; max-height: none; border: 0; border-radius: 0; }
+  /* The panel of the lines has no height of its own on a phone: the page scrolls (no second scroll bar). */
+  .lf-le, .lf-doc__lines .lf-le { height: auto; min-height: 0; overflow: visible; }
+  .lf-le__body { overflow: visible; }
+  .lf-le__formwrap { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; }
+  .lf-le__formrow { grid-template-columns: minmax(0, 1fr); }
+  .lf-le__table--saved { min-width: 0; }
+  .lf-le__table--saved:has(th.is-col-bookQuantity) { min-width: 0; }
+  .lf-le__table--saved thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .lf-le__table--saved, .lf-le__table--saved tbody { display: block; width: 100%; }
+  .lf-le__table--saved tr.lf-le__row { display: grid; grid-template-columns: minmax(2.25rem, auto) minmax(0, 1fr); column-gap: var(--space-2); align-items: start; margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-raised); }
+  .lf-le__table--saved tr.lf-le__row:last-child { margin-bottom: 0; }
+  /* The cells of the card: the number stands in the margin (its column has a width of its own, so the item of
+     every card starts at the same place, also with a two-digit number), the item beside it, the quantity below
+     the item, the rest of the line in small under that. The order of the columns is the order of the card (the
+     editor sorts them there). */
+  .lf-le__table--saved td { grid-column: 2; display: block; height: auto; padding: var(--space-1) 0; border: 0; background: none; white-space: normal; overflow: visible; text-overflow: clip; text-align: left; color: var(--ink-muted); font: var(--type-label); }
+  .lf-le__table--saved td.is-num { text-align: left; }
+  .lf-le__table--saved td.is-idx { grid-column: 1; color: var(--ink-faint); font: var(--type-mono-s); }
+  .lf-le__table--saved td[data-card="main"], .lf-le__table--saved td[data-card="num"] { color: var(--ink); font: var(--type-body-s); }
+  .lf-le__table--saved td[data-card="num"] { margin-top: var(--space-1); }
+  .lf-le__table--saved td[data-empty="true"] { display: none; }
+  .lf-le__table--saved .lf-le__cut { overflow: visible; text-overflow: clip; white-space: normal; }
+  .lf-le__table--saved .lf-ref { flex-wrap: wrap; }
+  .lf-le__table--saved .lf-ref__title { overflow: visible; text-overflow: clip; white-space: normal; }
+}
+
+/* T-5428 (the chief designer, 31 Dec): the filter bar of a LIST PANEL is not a card of its own — the
+   panel's frame is the only frame — and every control of the bar has the full width of the panel
+   (the search field ran out of the panel before). */
+@media (min-width: 641px) {
+  .lf-doc__list .lf-toolbar { background: none; border: 0; border-radius: 0; }
+  .lf-doc__list .lf-toolbar__search { flex: 0 0 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar__search .lf-field { width: 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar > .lf-field { width: 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar > .lf-refpicker { width: 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar__end { margin-left: 0; }
+}
+
+/* T-5428 (the chief designer, 31 Dec): the search of the conclusions screen fills the place the bar
+   gives it, so no empty hole stands between the search field and the first filter. */
+.lf-concl__filters .lf-toolbar__search .lf-field { width: 100%; }
+
+/* T-5428 (the chief designer, 31 Dec): on the card of a table on a phone every label stands in the
+   label column and every value in the value column, both at the start. A right-aligned cell (the
+   number of items) put its label in the middle of the card. */
+.lf-table--stack td.is-end, .lf-table--stack td.is-num { text-align: left; }
+.lf-table--stack td::before { text-align: left; }
+
+/* T-5428 (the chief designer, 31 Dec): the blocks of the conclusions screen stand with a normal space
+   between them: the header, the filters, the count and the list touched. */
+.lf-concl__filters { margin-block: var(--space-3); }
+.lf-concl__count { margin-bottom: var(--space-3); }
 /* T-5433: the Tokens screen and the Notification templates screen - the page, the stack of a form and the
    one-time value of a token. */
 .lf-tokens, .lf-tokens__stack, .lf-templates, .lf-templates__stack { display: grid; gap: var(--space-4); align-content: start; }
