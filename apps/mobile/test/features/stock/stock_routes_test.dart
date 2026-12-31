@@ -83,6 +83,7 @@ void main() {
       ProviderScope(
         overrides: [
           definitionHomeControllerProvider.overrideWith((ref) => controller),
+          homeGatewayProvider.overrideWithValue(emptyMembershipsGateway()),
           installedModulesProvider.overrideWithValue(mods),
         ],
         child: MaterialApp.router(routerConfig: router),

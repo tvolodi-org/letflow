@@ -43,6 +43,7 @@ class CountOrder {
     this.plannedEnd,
     this.note,
     this.number,
+    this.orgUnitId,
     this.locationIds = const [],
   });
 
@@ -57,6 +58,7 @@ class CountOrder {
       plannedEnd: _optStr(m, 'planned_end'),
       note: _optStr(m, 'note'),
       number: _optStr(m, 'number'),
+      orgUnitId: _optStr(m, 'org_unit_id'),
       locationIds: locs is List ? locs.whereType<String>().toList() : const [],
     );
   }
@@ -68,6 +70,10 @@ class CountOrder {
   final String? plannedEnd;
   final String? note;
   final String? number;
+
+  /// The department of the count (the org unit) — shown by name when the
+  /// count names no place (T-5456).
+  final String? orgUnitId;
   final List<String> locationIds;
 }
 
@@ -201,3 +207,20 @@ String countStatusLabel(String status) => tr(
   'stock.count.status.'
   '${kCountOrderStatuses.contains(status) ? status : 'unknown'}',
 );
+
+/// The planned date of a count — the day it is planned to start — in the
+/// language of the screen (T-5456). Empty when the count names none.
+String countPlannedDateText(CountOrder order) {
+  final raw = order.plannedStart;
+  if (raw == null || raw.isEmpty) return '';
+  final at = DateTime.tryParse(raw);
+  if (at == null) return '';
+  final pattern = switch (resolveUiLocale()) {
+    'ru' || 'kk' => 'dd.MM.yyyy',
+    _ => 'yyyy-MM-dd',
+  };
+  return localizedDateFormat(
+    pattern,
+    resolveFormattingLocale(),
+  ).format(at.toLocal());
+}

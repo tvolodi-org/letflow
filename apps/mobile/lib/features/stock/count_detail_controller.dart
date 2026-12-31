@@ -299,6 +299,7 @@ class CountDetailController extends ChangeNotifier {
         final target = result.targetId;
         if (result.objectKind == CodeObjectKind.location && target != null) {
           placeId = target;
+          await _readPlaceName();
         } else {
           noticeKey = 'stock.place.notLocation';
         }
@@ -311,6 +312,15 @@ class CountDetailController extends ChangeNotifier {
       case CodeStatus.notKnown:
         noticeKey = 'stock.place.notKnown';
     }
+  }
+
+  /// Reads the name of the current place (one query for the type) — the
+  /// sheet shows the place by its name and code, never its id (T-5456).
+  Future<void> _readPlaceName() async {
+    final place = placeId;
+    if (place == null || _disposed) return;
+    await names.read({kCountLocationType: [place]});
+    _notify();
   }
 
   /// The same [scanId] is sent again by the retry after a network failure.
@@ -331,6 +341,7 @@ class CountDetailController extends ChangeNotifier {
         lastLineNo = line.lineNo;
       case ScanLocation(:final locationId):
         placeId = locationId;
+        await _readPlaceName();
     }
   }
 

@@ -66,7 +66,6 @@ const HAND_MADE: Record<string, { count: number; reason?: string }> = {
   'pages/LoginPage.tsx': { count: 2 },
   'pages/admin/AppearanceSettingsPage.tsx': { count: 1 },
   'pages/admin/PrintTemplatesPage.tsx': { count: 3 },
-  'pages/admin/TokensPage.tsx': { count: 2 },
   'pages/admin/moduleLifecycle/ModuleUninstallPage.tsx': { count: 3 },
   'pages/admin/modules/ProcessModulesPage.tsx': { count: 1 },
   'pages/admin/onboarding/OnboardingResultPage.tsx': { count: 1 },
@@ -151,6 +150,12 @@ describe('rules 1 and 22(i) - the number of hand-made fields only goes down', ()
 
   it('the Users screens make no field by hand', () => {
     for (const name of ['pages/admin/UsersPage.tsx', 'pages/admin/UserDetailPage.tsx', 'components/admin/users/DeactivateUserDialog.tsx']) {
+      expect(countHandMade(readFileSync(path.join(SRC_ROOT, name), 'utf-8')), name).toBe(0)
+    }
+  })
+
+  it('the Tokens and the notification templates screens make no field by hand (T-5433)', () => {
+    for (const name of ['pages/admin/TokensPage.tsx', 'pages/admin/NotificationTemplatesPage.tsx']) {
       expect(countHandMade(readFileSync(path.join(SRC_ROOT, name), 'utf-8')), name).toBe(0)
     }
   })

@@ -15,12 +15,17 @@ const String kCountLocationType = 'location_node';
 const String kCountUnitType = 'catalog_uom';
 const String kCountLotType = 'catalog_lot';
 
+/// The department of a count (its org unit) — the count list shows it when
+/// the count names no place (T-5456).
+const String kCountDepartmentType = 'org_unit';
+
 /// The text of a record that cannot be read, per type.
 const Map<String, String> kCountUnknownKey = {
   kCountItemType: 'stock.count.unknown.item',
   kCountLocationType: 'stock.count.unknown.place',
   kCountUnitType: 'stock.count.unknown.unit',
   kCountLotType: 'stock.count.unknown.lot',
+  kCountDepartmentType: 'stock.count.unknown.department',
 };
 
 /// The ids of a page of lines, per type: the item, the place, the unit

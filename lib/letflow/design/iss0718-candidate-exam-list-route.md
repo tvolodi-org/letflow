@@ -267,7 +267,8 @@ listAvailableExams: (opts: { cursor?: string; page_size?: number } = {}) =>
   `web/src/api/client.ts`'s `get` signature at implementation time; not re-specified here
   since it is a pre-existing mechanism, not a new one this design introduces.)
 
-- **`queryExamRecords` (the current `POST /entities/query` call, exam.ts:122-123) is
+- **`queryExamRecords` (the current `POST /entities/query` call, `web/src/modules/exam/exam.api.ts` —
+  the file the exam API moved to) is
   removed** — it is CANDIDATE's *only* caller (`ExamListPage.tsx`, §2.2) and CANDIDATE can
   never successfully call it (that is this issue's entire root cause), so leaving it in
   place as dead/broken code would be misleading. `ExamQueryFilterClause`/`ExamQueryRequest`
