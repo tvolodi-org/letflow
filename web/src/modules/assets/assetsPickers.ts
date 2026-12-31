@@ -1,7 +1,10 @@
 /** assetsPickers — T-1334 / C14. Options of a filter picker: active records of a master type (all pages up to the shared cap). */
 import { useQueries } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
+import { entitiesApi } from '@/api/entities'
+import type { RefPickerDisplay, RefPickerOption } from '@/components/ui/RefPicker'
 import { loadPickerOptions, anyPickerTruncated, type PickerOption } from '@/lib/entities/pickerOptions'
+import { labelOfRecord, partsOfRecord } from '@/lib/references/referenceLabel'
 import type { EntityQueryFilterClause } from '@/types/api'
 import { assetsQueryKeys } from './assetsQueryKeys'
 import type { MasterType } from './register/registerModel'
@@ -35,4 +38,33 @@ export function usePickerState(type: MasterType, extra: EntityQueryFilterClause[
   }] })
   const status: PickerStatus = q.isError ? 'error' : q.isSuccess ? 'ready' : 'loading'
   return { options: q.data ?? NO_OPTIONS, status }
+}
+
+/** The options of the shared search-and-choose picker (REQ-970): the name and the code of the record apart. */
+export const refOptions = (options: readonly PickerOption[]): RefPickerOption[] =>
+  options.map((o) => ({ value: o.value, name: o.name ?? '', code: o.code, parents: o.parents }))
+
+/** The text the picker shows for a chosen record, for a filter chip that names it the same way. */
+export function refText(option: PickerOption, display: RefPickerDisplay): string {
+  const name = option.name ?? ''
+  const code = option.code && option.code !== name ? option.code : ''
+  return (display === 'codeName' ? [code, name] : [name, code]).filter((p) => p !== '').join(' – ') || option.label
+}
+
+/** The options, and the record the field holds when the list does not hold it (retired, or past the cap): a
+ *  stored value stays visible by its name. It is read by its id, only once the list is there without it. */
+export function useWithCurrent(type: MasterType, state: { options: PickerOption[]; status: PickerStatus }, id: string): PickerOption[] {
+  const { session } = useAuth()
+  const tenantId = session?.tenant_id ?? ''
+  const missing = state.status === 'ready' && id !== '' && !state.options.some((o) => o.value === id)
+  const [q] = useQueries({ queries: [{
+    queryKey: assetsQueryKeys.options(tenantId, type, `current:${id}`),
+    queryFn: () => entitiesApi.queryRecords(type, { filters: [{ field: 'record_id', op: 'in' as const, value: [id] }], page_size: 1 }),
+    enabled: missing,
+    retry: false,
+  }] })
+  const record = missing ? q.data?.items.find((r) => r.record_id === id) : undefined
+  if (!record) return state.options
+  const { name, code } = partsOfRecord(type, record)
+  return [...state.options, { value: id, label: labelOfRecord(type, record) ?? '', name, code: code || undefined }]
 }
