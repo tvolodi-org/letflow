@@ -6,6 +6,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import DocumentNewPage from '@/modules/assets/documents/DocumentNewPage'
 import DocumentPage from '@/modules/assets/documents/DocumentPage'
 import DocumentsPage from '@/modules/assets/documents/DocumentsPage'
+import { OpenPicker } from './assetsPickerOpen'
 import BalancesPage from '@/modules/assets/register/BalancesPage'
 import MovementsPage from '@/modules/assets/register/MovementsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
@@ -28,12 +29,12 @@ const MASTERS: Record<string, EntityRecord[]> = {
   ],
   org_unit: [
     rec('u1', 'org_unit', { code: 'WH', name: 'Warehouse team' }),
-    rec('u2', 'org_unit', { code: 'IT', name: 'IT department' }),
+    rec('u2', 'org_unit', { code: 'IT', name: 'IT department', parent: 'u1' }),
   ],
   location_node: [rec('l1', 'location_node', { code: 'R-12', name: 'Almaty central warehouse' })],
   org_employee: [
-    rec('e1', 'org_employee', { full_name: 'Aigerim Sarsenova' }),
-    rec('e2', 'org_employee', { full_name: 'Marat Kenzhebekov' }),
+    rec('e1', 'org_employee', { code: 'E-014', full_name: 'Aigerim Sarsenova' }),
+    rec('e2', 'org_employee', { code: 'E-027', full_name: 'Marat Kenzhebekov' }),
   ],
 }
 
@@ -53,6 +54,8 @@ const DOCS: Record<string, Record<string, unknown>> = {
   'doc-issued': { id: 'doc-issued', kind: 'handover', state: 'issued', number: 'AHO-2026-000007', issued_at: '2026-11-03T09:30:00Z', org_unit_id: 'u1', from_location_id: 'l1', from_material_responsible_id: 'e1', from_actual_user_id: null, to_org_unit_id: 'u2', to_location_id: null, to_material_responsible_id: 'e2', to_actual_user_id: 'e2', event_time: '2026-11-03T09:15:00Z', note: null, lines },
   'doc-reversed': { id: 'doc-reversed', kind: 'writeoff', state: 'reversed', number: 'AWO-2026-000003', ...POSTING, reversed_at: '2026-11-04T08:00:00Z', reversed_by: '5c1f0d2e-7a3b-4c4d-8e9f-0a1b2c3d4e5f', org_unit_id: 'u1', location_id: 'l1', material_responsible_id: 'e1', actual_user_id: null, reason_code: 'broken', reason_text: 'Dropped from the loading ramp', event_time: '2026-11-02T08:00:00Z', note: null, lines: [lines[0]] },
   'doc-mismatch': { id: 'doc-mismatch', kind: 'change', state: 'posted', number: 'ACH-2026-000011', posting_check: 'mismatch', ...POSTING, org_unit_id: 'u1', location_id: 'l1', from_material_responsible_id: 'e1', from_actual_user_id: null, to_material_responsible_id: 'e2', to_actual_user_id: 'e2', event_time: '2026-11-01T08:00:00Z', note: null, lines },
+  // T-5499 / REQ-756: an issued document whose posting was never started (the server carries `posting_missing`).
+  'doc-posting-missing': { id: 'doc-posting-missing', kind: 'commission', state: 'issued', number: 'ACM-2026-000043', issued_at: '2026-11-03T09:30:00Z', posting_missing: true, ...base },
 }
 const ROWS = [
   { id: 'doc-posted', kind: 'commission', state: 'posted', number: 'ACM-2026-000042', org_unit_id: 'u1', event_time: '2026-11-03T09:15:00Z' },
@@ -152,6 +155,37 @@ function OpenReverse({ children }: { children: ReactElement }): ReactElement {
   return children
 }
 
+/** Harness only: the Cancel document button label in every shipped language (the shots run in en, ru and kk). */
+const CANCEL_LABELS = ['Cancel document', 'Отменить документ', 'Құжаттан бас тарту']
+
+/** Harness only: opens the cancel dialog of the loaded document and confirms it with an empty reason (the error state). */
+function OpenCancelDialog({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    let opened = false
+    const id = window.setInterval(() => {
+      if (!opened) {
+        const btn = Array.from(document.querySelectorAll('button')).find((b) => CANCEL_LABELS.includes(b.textContent?.trim() ?? ''))
+        if (btn) {
+          btn.click()
+          opened = true
+          return
+        }
+      }
+      // the dialog carries the same label on its confirm button: click it inside the dialog
+      const dlg = document.querySelector('[role="dialog"]')
+      const confirm = dlg
+        ? Array.from(dlg.querySelectorAll('button')).find((b) => CANCEL_LABELS.includes(b.textContent?.trim() ?? ''))
+        : null
+      if (confirm) {
+        confirm.click()
+        window.clearInterval(id)
+      }
+    }, 30)
+    return () => window.clearInterval(id)
+  }, [])
+  return children
+}
+
 /** Harness only: clicks the first button whose label is one of these (a shot cannot click): Edit, Save in every shipped language. */
 export function ClickButton({ labels, children }: { labels: string[]; children: ReactElement }): ReactElement {
   useEffect(() => {
@@ -175,6 +209,25 @@ const routesAsOf: FixtureRoute[] = routes.map((r) =>
     ? { ...r, reply: (state, path) => { const o = r.reply(state, path); return { ...o, body: { ...(o.body as object), as_of_date: '2026-11-03', timezone: 'Asia/Almaty', cutoff_seq: 4 } } } }
     : r,
 )
+
+/** Harness only: the same server with no storage place (a picker with nothing to choose). */
+const routesNoPlaces: FixtureRoute[] = routes.map((r, i) =>
+  i !== 0
+    ? r
+    : {
+        ...r,
+        reply: (state, p, body) =>
+          (body as { entity_type?: string } | undefined)?.entity_type === 'location_node'
+            ? { status: 200, body: { items: [], next_cursor: null } }
+            : r.reply(state, p, body),
+      },
+)
+
+const balancesPicker = (name: string, key: string, term?: string, r: FixtureRoute[] = routes): HarnessScreen => ({
+  name,
+  routes: r,
+  render: () => withAuth(<OpenPicker testId={`asset-balance-${key}`} term={term}><BalancesPage /></OpenPicker>),
+})
 
 /** Harness only: the same server with no asset cards (the first-use state). */
 const routesNoCards: FixtureRoute[] = routes.map((r, i) =>
@@ -220,6 +273,9 @@ export const assetsDocumentsScreens: HarnessScreen[] = [
   creating('asset-document-new-writeoff', 'writeoff'),
   creating('asset-document-new-errors', 'change', (e) => <ClickButton labels={SAVE_LABELS}>{e}</ClickButton>),
   view('asset-document-issued', 'doc-issued'),
+  // T-5499 / REQ-756: the posting of the document was never started (the warning and the two actions).
+  view('asset-document-posting-missing', 'doc-posting-missing'),
+  view('asset-document-cancel-dialog', 'doc-posting-missing', (e) => <OpenCancelDialog>{e}</OpenCancelDialog>),
   view('asset-document-posted', 'doc-posted'),
   view('asset-document-posted-150', 'doc-posted-150'),
   view('asset-document-reverse', 'doc-posted', (e) => <OpenReverse>{e}</OpenReverse>),
@@ -229,6 +285,10 @@ export const assetsDocumentsScreens: HarnessScreen[] = [
   { name: 'asset-balances-asof', routes: routesAsOf, render: () => withAuth(<BalancesPage initialAsOf="2026-11-03" />) },
   { name: 'asset-balances-asof-future', routes, render: () => withAuth(<BalancesPage initialAsOf="2999-01-01" />) },
   { name: 'asset-balances-history', routes, render: () => withAuth(<BalancesPage initialSelectedId="a1|u1|l1|e1|" />) },
+  balancesPicker('asset-balances-filter-open', 'org_unit'),
+  balancesPicker('asset-balances-filter-nomatch', 'org_unit', 'zzz'),
+  balancesPicker('asset-balances-filter-empty', 'location', undefined, routesNoPlaces),
+  { name: 'asset-balances-filter-chosen', routes, render: () => withAuth(<BalancesPage initialFilters={{ asset: 'a1', org_unit: 'u2', material_responsible: 'e1' }} />) },
   { name: 'asset-balances-subtree', routes, render: () => withAuth(<BalancesPage initialFilters={{ scope_subtree: 'u1' }} />) },
   { name: 'asset-movements', routes, render: () => withAuth(<MovementsPage />) },
   { name: 'asset-movements-detail', routes, render: () => withAuth(<MovementsPage initialSelectedId="en-2" initialDetail />) },

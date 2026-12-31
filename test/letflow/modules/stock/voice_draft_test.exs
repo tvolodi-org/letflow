@@ -286,6 +286,16 @@ defmodule Letflow.Modules.Stock.VoiceDraftTest do
       assert d.quantity == "0"
       assert d.dropped == []
     end
+
+    test "VD-R9 invalid_quantity: a quantity that is not a number is dropped, not refused" do
+      for bad <- ["80", true] do
+        d = run([quantity: bad], "x")
+
+        assert d.quantity == nil
+        assert d.kind == "receipt"
+        assert reasons(d) == [{"quantity", bad, "invalid_quantity"}]
+      end
+    end
   end
 
   describe "parse_answer" do
@@ -301,15 +311,20 @@ defmodule Letflow.Modules.Stock.VoiceDraftTest do
     end
 
     test "VD-A3 wrong types" do
+      # the quantity is not among them: a quantity that is not a number is dropped by the check
       for bad <- [
             answer(kind: 1),
             answer(item_codes: "NUT-M8"),
             answer(item_codes: [1]),
-            answer(location_code: 5),
-            answer(quantity: "5")
+            answer(location_code: 5)
           ] do
         assert VoiceDraft.parse_answer(Jason.encode!(bad)) == {:error, :bad_answer}
       end
+    end
+
+    test "VD-A3b a quantity that is not a number is read, not refused" do
+      assert {:ok, %{"quantity" => "5"}} =
+               VoiceDraft.parse_answer(Jason.encode!(answer(quantity: "5")))
     end
 
     test "VD-A4 wrapping accepted" do

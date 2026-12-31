@@ -13,6 +13,8 @@ defmodule Letflow.Modules.Maintenance.Classes do
 
   `card_plan/3` derives the plan on read with `Letflow.Modules.Maintenance.Combine` and the company
   mode of `Letflow.Modules.Maintenance.Settings`; plan items are not stored in this slice (M-7).
+  `card_class/2` reads the stored link of a card (the class, the exceptions, the date of the link),
+  so a reader sees what is stored and not what the plan derives.
 
   Refusals (nothing written): `:code_invalid`, `:name_required`, `:work_types_invalid`,
   `:work_type_invalid`, `:work_type_key_duplicate`, `{:field_not_allowed, key}`, `:class_code_taken`
@@ -202,6 +204,20 @@ defmodule Letflow.Modules.Maintenance.Classes do
     end
   end
 
+  @doc """
+  The stored link of a card: the class it is linked to, the exceptions of the card (a work it
+  excludes or the period of its own), the date of the link and the anchors of the planner's series
+  (M-9). A card that is not linked answers an empty link. A card of another tenant and an unknown
+  id answer `:not_found` (the same answer for both, INV-5).
+  """
+  @spec card_class(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
+  def card_class(prefix, card_id) when is_binary(prefix) do
+    with {:ok, card} <- find_card_or_not_found(prefix, card_id),
+         {:ok, link} <- find_link(prefix, card["record_id"]) do
+      {:ok, link_view_of(link, card["record_id"])}
+    end
+  end
+
   # Unlink: allowed on an inactive card and on a card that has no link record (nothing to write).
   defp link_plan(_prefix, _card, existing, %{"class_id" => nil}) do
     case existing do
@@ -260,7 +276,7 @@ defmodule Letflow.Modules.Maintenance.Classes do
          {:ok, row} <- fetch(prefix, @link_type, id),
          :ok <-
            audit(prefix, actor, "maintenance_card_class.linked", @link_type, id, existing, row) do
-      {:ok, link_view_of(row)}
+      {:ok, link_view_of(row, card_record_id)}
     end
   end
 
@@ -278,17 +294,24 @@ defmodule Letflow.Modules.Maintenance.Classes do
   defp keep_anchors(fv, _existing, _class_id), do: fv
 
   defp link_view(prefix, card_record_id) do
-    {:ok,
-     %{"card_id" => card_record_id, "class_id" => nil, "exceptions" => %{}, "linked_on" => nil}
-     |> then(fn base ->
-       case find_link(prefix, card_record_id) do
-         {:ok, %Latest{} = row} -> link_view_of(row)
-         _ -> base
-       end
-     end)}
+    case find_link(prefix, card_record_id) do
+      {:ok, %Latest{} = row} -> {:ok, link_view_of(row, card_record_id)}
+      _ -> {:ok, link_view_of(nil, card_record_id)}
+    end
   end
 
-  defp link_view_of(%Latest{field_values: fv}) do
+  # A card that is not linked: the empty link, with the keys of a stored one.
+  defp link_view_of(nil, card_record_id) do
+    %{
+      "card_id" => card_record_id,
+      "class_id" => nil,
+      "exceptions" => %{},
+      "linked_on" => nil,
+      "work_anchors" => %{}
+    }
+  end
+
+  defp link_view_of(%Latest{field_values: fv}, _card_record_id) do
     %{
       "card_id" => fv["asset_card_id"],
       "class_id" => fv["class_id"],

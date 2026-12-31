@@ -34,7 +34,7 @@ The area `assets` has 20 process(es): 20 implemented. Executed by: 20 direct, 0 
 
 ## BP-ASSETS-01 -- Register, correct and retire an asset card
 
-The administrator creates an asset card (inventory number, kind fixed / low value / intangible, name, optional ДА-2 attributes), changes it, retires it and prints the official card form ДА-2. A card that has a posted document is locked: its inventory number and kind cannot change.
+The administrator creates an asset card (inventory number, kind fixed / low value / intangible, name, optional ДА-2 attributes), changes it, retires it and prints the official card form ДА-2. A card that has a posted document is locked: its inventory number and kind cannot change. The department filter of the card list shows the name and the code of the record it picks, never its id, and the search of the picker is in the field itself.
 
 **Actors and their permissions.**
 
@@ -360,10 +360,10 @@ A posted asset document is reversed by the tenant administrator (AssetsReverse i
    Result: the document reads reversed; the placement is removed from the register
 3. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_kind_change_reversal/reverse`, `assets.reverse_document`
    Result: for a posted change of kind (needs AssetsReverse and StockReverse): in one transaction both the asset and the stock entry are reversed, both marks read reversed and the created cards are retired (active false)
-4. **TENANT_ADMIN**: call `POST /api/v1/modules/assets/documents/:id/post`
-   Result: retry of a lost posting start (REQ-752 criterion 4): an issued document with no posting instance gets one; 409 posting_pending, document_posted or document_cancelled otherwise; no ledger row is written
-5. **TENANT_ADMIN**: call `POST /api/v1/modules/assets/documents/:id/cancel`
-   Result: a reversed document, or an issued one with no posting and no pending task, reads cancelled (AssetsReverse, never grantable); 409 document_posted for a posted one that is not reversed; no ledger row is written
+4. **TENANT_ADMIN**: screen `documents/:id -> DocumentPage`, call `POST /api/v1/modules/assets/documents/:id/post`
+   Result: retry of a lost posting start (REQ-752 criterion 4): an issued document with no posting instance gets one; 409 posting_pending, document_posted or document_cancelled otherwise; no ledger row is written. The document screen offers the button (REQ-756 criterion 4) only where the read carries `posting_missing`: the retry route would accept the document
+5. **TENANT_ADMIN**: screen `documents/:id -> DocumentPage`, call `POST /api/v1/modules/assets/documents/:id/cancel`
+   Result: a reversed document, or an issued one with no posting and no pending task, reads cancelled (AssetsReverse, never grantable); 409 document_posted for a posted one that is not reversed; no ledger row is written. The document screen offers the button (REQ-756 criterion 4) for a reversed document and for an issued one whose read carries `posting_missing`
 
 **Refusals.**
 
@@ -416,7 +416,7 @@ Before issue the draft can be listed, read, replaced as a whole or discarded; an
 
 ## BP-ASSETS-11 -- Asset count: order, sheet, scan, close
 
-With the tenant's count_enabled setting on, the administrator creates and issues a count order of fixed assets, a commission member opens it (optionally freezing the scope: documents in the frozen scope are refused count_in_progress), records quantities, adds surplus lines or scans codes, closes it and records the sheet signers; the sheet prints on form Инв-8.
+With the tenant's count_enabled setting on, the administrator creates and issues a count order of fixed assets, a commission member opens it (optionally freezing the scope: documents in the frozen scope are refused count_in_progress), records quantities, adds surplus lines or scans codes, closes it and records the sheet signers; the sheet prints on form Инв-8. The department and the chair pickers of the count order show the name and the code of the record they pick, never its id, and the search of the picker is in the field itself.
 
 **Actors and their permissions.**
 
@@ -480,7 +480,7 @@ The signer (the first stage of the platform approval route of assets; the count_
 
 ## BP-ASSETS-13 -- Asset register reports: balances, movements, reconcile
 
-Readers see where each asset is (balances) and its movement history; the administrator reconciles the asset ledger.
+Readers see where each asset is (balances) and its movement history; the administrator reconciles the asset ledger. The six record filters of the balances show the name and the code of the record they pick, never its id, and the search of the picker is in the field itself.
 
 **Actors and their permissions.**
 

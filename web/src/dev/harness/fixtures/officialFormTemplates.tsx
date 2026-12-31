@@ -418,6 +418,9 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // T-5077 (REQ-934 part 1): the batch report of the MES module, selected. The screen shows the
   // code and the name of the form, so the shot carries the new names of the registry.
   mkScreen('official-forms-mes-batch-report', { props: { initialSelectedKey: 'mes_batch_report' } }),
+  // T-5505: the certificate of quality of a lot, the second form of the MES module, selected. The
+  // screen shows the code and the name of the form, so the shot carries the new names of the registry.
+  mkScreen('official-forms-mes-certificate', { props: { initialSelectedKey: 'mes_certificate' } }),
   // T-5077 (the gui review): the list of the shipped forms with NOTHING selected. The MES form
   // is the last row of the list (the module group is the last one), so a shot of the list shows
   // it only when the whole list is in the shot. Under 900 px the record REPLACES the list, so

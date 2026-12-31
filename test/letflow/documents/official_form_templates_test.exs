@@ -633,4 +633,99 @@ defmodule Letflow.Documents.OfficialFormTemplatesTest do
       refute OFT.standard_outdated?("da1", nil)
     end
   end
+
+  # REQ-944 part 5: the one click that takes the new standard. The screen (the web test of
+  # OfficialFormTemplatesPage) makes the two calls; the store keeps the facts of the pair.
+  describe "the one click that takes the new standard (REQ-944 part 5)" do
+    # The copy that is behind the standard: the column is immutable, so the trigger is off for
+    # the one statement that writes the standard of an older release.
+    defp behind_the_standard!(ctx, row) do
+      tbl = table(ctx.schema, "official_form_templates")
+      older = "b" <> String.duplicate("0", 63)
+
+      exec!("ALTER TABLE #{tbl} DISABLE TRIGGER USER")
+      exec!("UPDATE #{tbl} SET standard_version = $1 WHERE id = $2::uuid", [older, row.id])
+      exec!("ALTER TABLE #{tbl} ENABLE TRIGGER USER")
+
+      older
+    end
+
+    defp active_ids(ctx) do
+      %{rows: rows} =
+        exec!(
+          "SELECT id::text FROM #{table(ctx.schema, "official_form_templates")} WHERE status = 'active' ORDER BY id"
+        )
+
+      Enum.map(rows, &hd/1)
+    end
+
+    test "Q1 the copy is a draft of the next version, the copy that was behind is retired and nothing is active that was not active before",
+         ctx do
+      old = upload!(ctx, "ru")
+      old = activate!(ctx, old)
+      older = behind_the_standard!(ctx, old)
+      assert OFT.standard_outdated?("z2", older)
+
+      # Before the click the print uses the copy that is behind.
+      assert {:ok, %{id: active_id, locale: "ru"}} = OFT.active_for_print(ctx.schema, "z2", "ru")
+      assert active_id == old.id
+      assert active_ids(ctx) == [old.id]
+
+      # The one click: the copy of the standard as shipped today in the locale of the copy that
+      # is behind, then the retire of that copy with the reason 'back_to_standard'.
+      assert {:ok, draft} = OFT.copy_default(ctx.schema, "z2", "ru", @alice, "KZ")
+
+      assert {:ok, retired} =
+               OFT.retire(ctx.schema, old.id, %{reason_code: "back_to_standard"}, @alice)
+
+      # The copy that was behind is retired, with the reason of the click.
+      assert retired.id == old.id
+      assert retired.status == "retired"
+      assert retired.reason_code == "back_to_standard"
+
+      # The new row is a draft of the next version of the pair, in the locale of the copy that
+      # was behind, and it stores the standard of today.
+      assert draft.status == "draft"
+      assert draft.form_id == "z2"
+      assert draft.locale == "ru"
+      assert draft.version_no == old.version_no + 1
+      assert draft.standard_version == starter_hex("z2")
+      refute OFT.standard_outdated?("z2", draft.standard_version)
+
+      # Nothing is active that was not active before: the pair has no active row, so the print
+      # uses the standard layout until the administrator activates the new draft.
+      assert active_ids(ctx) == []
+      assert OFT.active_for_print(ctx.schema, "z2", "ru") == :none
+      assert OFT.own_state(ctx.schema, "z2", "ru") == :none
+
+      # The two calls of the click write their own audit row.
+      retired_events =
+        for {"document.official_form_template_retired", state} <- audit_rows(ctx), do: state
+
+      assert [%{"reason_code" => "back_to_standard", "version_no" => 1}] = retired_events
+    end
+
+    test "Q2 the retired copy keeps its own flag and the new draft is activated by the administrator",
+         ctx do
+      old = upload!(ctx, "ru")
+      old = activate!(ctx, old)
+      older = behind_the_standard!(ctx, old)
+
+      {:ok, draft} = OFT.copy_default(ctx.schema, "z2", "ru", @alice, "KZ")
+      {:ok, retired} = OFT.retire(ctx.schema, old.id, %{reason_code: "back_to_standard"}, @alice)
+
+      # The retired row keeps its own flag: it is the history of that version.
+      assert retired.standard_version == older
+      assert OFT.standard_outdated?("z2", retired.standard_version)
+
+      # Nothing is activated silently: the new row waits for the administrator.
+      assert OFT.active_for_print(ctx.schema, "z2", "ru") == :none
+
+      {:ok, active} = OFT.activate(ctx.schema, draft.id, %{reason_code: "go_live"}, @alice)
+      assert active.status == "active"
+      assert {:ok, %{id: active_id}} = OFT.active_for_print(ctx.schema, "z2", "ru")
+      assert active_id == draft.id
+      assert active_ids(ctx) == [draft.id]
+    end
+  end
 end

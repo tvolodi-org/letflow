@@ -382,8 +382,8 @@ A manager creates a count order (header, places, commission members), issues it,
    Result: the order is issued (count.order document, fixed)
 3. **STOREKEEPER**: screen `admin/stock/counts/:id -> CountsPage`, call `POST /api/v1/modules/stock/counts/:id/open`, `GET /api/v1/modules/stock/frozen-locations`, function `Letflow.Modules.Stock.FreezeGuard.check`, `Letflow.Modules.Stock.FreezeGuard.hook`
    Result: the count opens at the cut-off; book quantities from the ledger; with the freeze mode the counted pairs refuse other postings (location_frozen)
-4. **STOREKEEPER**: screen `admin/stock/counts/:id -> CountsPage`, call `GET /api/v1/modules/stock/counts/:id/lines`, `PUT /api/v1/modules/stock/counts/:id/lines/:line_no/count`, `POST /api/v1/modules/stock/counts/:id/surplus-lines`, `GET /api/v1/modules/stock/counts/:id/entries`
-   Result: counted quantity per line, surplus lines added, append-only entry log
+4. **STOREKEEPER**: screen `admin/stock/counts/:id -> CountsPage`, `mobile: stock count -> count_detail_screen.dart (the typed quantity of a line)`, call `GET /api/v1/modules/stock/counts/:id/lines`, `PUT /api/v1/modules/stock/counts/:id/lines/:line_no/count`, `POST /api/v1/modules/stock/counts/:id/surplus-lines`, `GET /api/v1/modules/stock/counts/:id/entries`
+   Result: counted quantity per line, surplus lines added, append-only entry log; on the phone a quantity typed with a decimal comma is sent as the server's decimal text (12,5 is sent as 12.5), and the quantity dialog opens with the counted quantity as people write it (2,5 in ru and kk, 2.5 in en, no trailing zeros)
 5. **STOREKEEPER**: screen `admin/stock/counts/:id -> CountsPage`, call `POST /api/v1/modules/stock/counts/:id/scan`
    Result: a scanner code adds one unit to its line (scan_id counted once) or selects a location
 6. **STOREKEEPER**: screen `admin/stock/counts/:id -> CountsPage`, call `POST /api/v1/modules/stock/counts/:id/close`, `GET /api/v1/modules/stock/counts/:id/sheet-document`, `GET /api/v1/modules/stock/counts`, `GET /api/v1/modules/stock/counts/:id`
@@ -678,7 +678,7 @@ The storekeeper speaks (or types) a phrase; the system turns it into a server-ch
 **Steps.**
 
 1. **STOREKEEPER**: screen `admin/stock/documents/new -> DocumentNewPage`, call `POST /api/v1/modules/stock/voice/draft`, `POST /api/v1/modules/stock/voice/transcribe`, `POST /api/v1/modules/stock/voice/draft-text`, `POST /api/v1/modules/stock/voice/documents/:id/post-intent`, `POST /api/v1/modules/stock/voice/documents/:id/post-confirm`, `POST /api/v1/modules/stock/voice/documents/:id/post-direct`, function `Letflow.Modules.Stock.VoicePostGuard.check`, `Letflow.Modules.Stock.VoicePostGuard.four_eyes_on?`
-   Result: a draft (kind, items, location, quantity, transcript); read only. The typed post-direct route issues and posts a draft document, or refuses with the reason
+   Result: a draft (kind, items, location, quantity, transcript); read only. A quantity that is not a number is dropped with the reason invalid_quantity, and the model prompt names the language of the request when the request carries one. The typed post-direct route issues and posts a draft document, or refuses with the reason
 2. **SHARED_ACCESS**: call `POST /qoimeks/:tenant_slug/voice`
    Result: the same draft on the old address (only the /api form is served)
 

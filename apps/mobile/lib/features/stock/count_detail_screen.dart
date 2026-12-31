@@ -385,46 +385,14 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
   ];
 
   Future<void> _askQuantity(BuildContext context, CountLine line) async {
-    final controller = TextEditingController(text: line.countedQuantity ?? '');
     final value = await showDialog<String>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) {
-          final valid = isQuantityText(controller.text);
-          return AlertDialog(
-            title: Text(tr('stock.qty.title')),
-            content: TextField(
-              key: const Key('stock-qty-field'),
-              controller: controller,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              onChanged: (_) => setLocal(() {}),
-              decoration: InputDecoration(
-                errorText: controller.text.isEmpty || valid
-                    ? null
-                    : tr('stock.qty.invalid'),
-              ),
-            ),
-            actions: [
-              TextButton(
-                key: const Key('stock-qty-cancel'),
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(tr('stock.doc.cancel')),
-              ),
-              TextButton(
-                key: const Key('stock-qty-save'),
-                onPressed: valid
-                    ? () => Navigator.of(context).pop(controller.text)
-                    : null,
-                child: Text(tr('stock.qty.save')),
-              ),
-            ],
-          );
-        },
+      // The counted quantity opens as people write it ("2,5" in ru and kk,
+      // "2.5" in en), not as the server's "2.500" (T-5501).
+      builder: (context) => _QuantityDialog(
+        initial: screenQuantityText(line.countedQuantity ?? ''),
       ),
     );
-    controller.dispose();
     if (value != null) await _c.setCount(line.lineNo, value);
   }
 
@@ -442,6 +410,67 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
       unitRef: result.unitRef,
       quantity: result.quantity,
       catalogLotId: result.catalogLotId,
+    );
+  }
+}
+
+/// The typed quantity of a line. The dialog owns its controller: it is
+/// disposed with the dialog, after its closing animation, so the field never
+/// reads a disposed controller (T-5501).
+class _QuantityDialog extends StatefulWidget {
+  const _QuantityDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_QuantityDialog> createState() => _QuantityDialogState();
+}
+
+class _QuantityDialogState extends State<_QuantityDialog> {
+  late final TextEditingController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final valid = isQuantityText(controller.text);
+    return AlertDialog(
+      title: Text(tr('stock.qty.title')),
+      content: TextField(
+        key: const Key('stock-qty-field'),
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          errorText: controller.text.isEmpty || valid
+              ? null
+              : tr('stock.qty.invalid'),
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('stock-qty-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('stock.doc.cancel')),
+        ),
+        TextButton(
+          key: const Key('stock-qty-save'),
+          onPressed: valid
+              ? () => Navigator.of(context).pop(controller.text)
+              : null,
+          child: Text(tr('stock.qty.save')),
+        ),
+      ],
     );
   }
 }
