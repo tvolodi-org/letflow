@@ -108,7 +108,7 @@ read of `docs/requirements.yaml`: for each of the 67 ids of the batch, take the
 `status:` line of its entry and count it.
 
 The two whole-file counts belong to the tree this branch ships: the file at the
-merged trunk `27e8fee5c` holds 897 entries, 26 of them `pending`. They move
+merged trunk `7d66b0fa5` holds 897 entries, 26 of them `pending`. They move
 with the trunk - the trunk added 38 entries since this page was first written
 (859 entries then, 37 of them `pending`). The counts of the batch itself are
 read out of the file as well: REQ-863 left `in_progress` on 2026-12-31 (task
