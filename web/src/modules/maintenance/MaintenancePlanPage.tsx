@@ -111,7 +111,7 @@ function MaintenancePlanScreen() {
           {/* BP-MAINTENANCE-24: a holder of the plan permission links the class from here; a reader keeps
               the way to the asset cards. */}
           {canManage ? (
-            <MaintenanceCardClassSection cardId={cardId} plan={plan.data} />
+            <MaintenanceCardClassSection cardId={cardId} />
           ) : (
             <Link to="/admin/assets/cards" className="lf-btn lf-btn--primary" data-testid="plan-empty-action">
               {t('maintenance.plan.emptyAction')}
@@ -120,7 +120,7 @@ function MaintenancePlanScreen() {
         </div>
       ) : (
         <div data-testid="plan-body">
-          <MaintenanceCardClassSection cardId={cardId} plan={plan.data} />
+          <MaintenanceCardClassSection cardId={cardId} />
           <div className="lf-table-wrap lf-plan__due">
           <table className="lf-table" data-testid="plan-table">
             <thead>

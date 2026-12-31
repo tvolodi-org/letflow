@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /** BP-MAINTENANCE-24 (M-6) screen part: the class of one equipment card — the link, the exceptions of the
- *  work types and the unlink. */
+ *  work types and the unlink. The section reads the STORED link of the card
+ *  (`GET /cards/:id/class`), never the plan of the card. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { API, READ_ONLY, renderMaintenance } from './maintenanceTestKit'
 import type { AccessState } from '@/auth/access/types'
-import { deriveExceptions } from '../maintenanceModel'
-import type { PlanWork, WorkType } from '../maintenance.api'
+import type { ClassException, PlanWork, WorkType } from '../maintenance.api'
 
 expect.extend(jestDomMatchers)
 
@@ -71,15 +71,64 @@ const PLAN_WITH_EXCEPTIONS: typeof PLAN = {
   works: [{ key: 'check', name: 'Technical check', period_value: 45, period_unit: 'day' }],
 }
 
+/** The stored link of a card: what the route `GET /cards/:id/class` answers. */
+interface StoredLink {
+  card_id: string
+  class_id: string | null
+  exceptions: Record<string, ClassException>
+  linked_on: string | null
+  work_anchors: Record<string, string>
+}
+
+/** The card is linked to the class and has no exception of its own. */
+const LINKED: StoredLink = {
+  card_id: 'c-1',
+  class_id: 'k-1',
+  exceptions: {},
+  linked_on: '2026-12-01',
+  work_anchors: {},
+}
+
+/** The card is not linked: the route answers the empty link. */
+const NOT_LINKED: StoredLink = {
+  card_id: 'c-1',
+  class_id: null,
+  exceptions: {},
+  linked_on: null,
+  work_anchors: {},
+}
+
+/** The stored exceptions of the card: the oil change is excluded, the check has its own period of 45 days. */
+const STORED_EXCEPTIONS: StoredLink = {
+  ...LINKED,
+  exceptions: { oil: { excluded: true }, check: { period_value: 45, period_unit: 'day' } },
+}
+
 /** The bodies of the PUT calls of the link. */
 function linkBodies(): Record<string, unknown>[] {
   return client.put.mock.calls.map(([, body]) => body as Record<string, unknown>)
 }
 
-function serve(plan: unknown = PLAN, put?: () => unknown) {
+function serve(
+  plan: unknown = PLAN,
+  options: {
+    link?: StoredLink
+    put?: () => unknown
+    /** The read of the class fails with this error. */
+    error?: unknown
+    /** The read of the class never answers. */
+    pending?: boolean
+  } = {},
+) {
+  const link = options.link ?? LINKED
   client.get.mockImplementation(async (path: string) => {
     if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
     if (path === `${API}/cards/c-1/plan`) return plan
+    if (path === `${API}/cards/c-1/class`) {
+      if (options.error != null) throw options.error
+      if (options.pending === true) return new Promise(() => {})
+      return link
+    }
     if (path === `${API}/classes/k-1`) return CLASS_ROW
     if (/^\/api\/v1\/modules\/maintenance\/classes(\?|$)/.test(path)) {
       return { rows: [CLASS_ROW, OTHER_CLASS], next_cursor: null }
@@ -88,7 +137,7 @@ function serve(plan: unknown = PLAN, put?: () => unknown) {
   })
   client.post.mockImplementation(async () => ({}))
   client.put.mockImplementation(async () => {
-    const answer = put?.()
+    const answer = options.put?.()
     if (answer != null && typeof answer === 'object' && 'status' in answer) throw answer
     return answer ?? { card_id: 'c-1', class_id: 'k-1', exceptions: {}, linked_on: '2026-12-01', work_anchors: {} }
   })
@@ -104,7 +153,7 @@ describe('maintenance card class section', () => {
   afterEach(() => cleanup())
 
   it('links the card: the body carries exactly the keys of the route', async () => {
-    serve(UNLINKED)
+    serve(UNLINKED, { link: NOT_LINKED })
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-select')
     await screen.findByRole('option', { name: 'PRESS · Presses' })
@@ -141,7 +190,7 @@ describe('maintenance card class section', () => {
   })
 
   it('shows the message of the conflict when the card already has another class', async () => {
-    serve(UNLINKED, () => ({ status: 409, details: { reason: 'card_has_class' } }))
+    serve(UNLINKED, { link: NOT_LINKED, put: () => ({ status: 409, details: { reason: 'card_has_class' } }) })
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-select')
     await screen.findByRole('option', { name: 'PRESS · Presses' })
@@ -151,25 +200,53 @@ describe('maintenance card class section', () => {
     expect(error).toHaveTextContent('This equipment already has another class.')
   })
 
-  it('shows a reader the class and the exceptions, and no controls', async () => {
-    serve(PLAN_WITH_EXCEPTIONS)
+  it('shows a reader the class and the stored exceptions, and no controls', async () => {
+    serve(PLAN_WITH_EXCEPTIONS, { link: STORED_EXCEPTIONS })
     renderMaintenance('/admin/maintenance/plan/c-1', READ_ONLY)
     const code = await screen.findByTestId('card-class-code')
     expect(code).toHaveTextContent('PRESS')
     expect(screen.getByTestId('card-class-work-oil')).toHaveTextContent('Not for this item')
-    expect(screen.getByTestId('card-class-work-check')).toHaveTextContent('Own period')
+    expect(screen.getByTestId('card-class-work-check')).toHaveTextContent('Own period: 45 days')
     expect(screen.queryByTestId('card-class-save')).toBeNull()
     expect(screen.queryByTestId('card-class-select')).toBeNull()
     expect(screen.queryByTestId('card-class-unlink')).toBeNull()
   })
 
-  it('starts the editor from the exceptions the plan shows', async () => {
-    serve(PLAN_WITH_EXCEPTIONS)
+  it('shows a reader the own period of one month in the singular', async () => {
+    serve(PLAN, { link: { ...LINKED, exceptions: { check: { period_value: 1, period_unit: 'month' } } } })
+    renderMaintenance('/admin/maintenance/plan/c-1', READ_ONLY)
+    expect(await screen.findByTestId('card-class-work-check')).toHaveTextContent('Own period: 1 month')
+  })
+
+  it('starts the editor from the stored exceptions of the card, not from the plan', async () => {
+    // The plan carries the works AFTER the exceptions are applied (45 days); the stored answer says 18 months.
+    serve(PLAN_WITH_EXCEPTIONS, {
+      link: { ...LINKED, exceptions: { oil: { excluded: true }, check: { period_value: 18, period_unit: 'month' } } },
+    })
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-work-oil')
     expect(selectOf('card-class-work-oil')).toHaveValue('excluded')
     expect(selectOf('card-class-work-check')).toHaveValue('own')
-    expect(screen.getByTestId('card-class-value-check')).toHaveValue(45)
+    expect(screen.getByTestId('card-class-value-check')).toHaveValue(18)
+    expect(selectOf('card-class-unit-check')).toHaveValue('month')
+  })
+
+  it('shows no work and no Save while the stored answer has not arrived', async () => {
+    serve(PLAN, { pending: true })
+    renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
+    await waitFor(() => expect(client.get).toHaveBeenCalledWith(`${API}/cards/c-1/class`))
+    expect(screen.queryByTestId('card-class-work-oil')).toBeNull()
+    expect(screen.queryByTestId('card-class-save')).toBeNull()
+    expect(screen.queryByTestId('card-class-unlink')).toBeNull()
+  })
+
+  it('shows the error with a retry when the read of the class fails', async () => {
+    serve(PLAN, { error: { status: 500 } })
+    renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.queryByTestId('card-class-work-oil')).toBeNull()
+    expect(screen.queryByTestId('card-class-save')).toBeNull()
+    expect(screen.queryByTestId('card-class-unlink')).toBeNull()
   })
 
   it('sends no exception of another class when the linked class is picked again', async () => {
@@ -183,13 +260,5 @@ describe('maintenance card class section', () => {
     fireEvent.click(screen.getByTestId('card-class-save'))
     await waitFor(() => expect(linkBodies()).toHaveLength(1))
     expect(linkBodies()[0]).toEqual({ class_id: 'k-1', exceptions: {} })
-  })
-
-  it('derives the exceptions from the work types of the class and the works of the plan', () => {
-    expect(deriveExceptions(WORK_TYPES, PLAN.works)).toEqual({})
-    expect(deriveExceptions(WORK_TYPES, [PLAN.works[0]!])).toEqual({ check: { excluded: true } })
-    expect(
-      deriveExceptions(WORK_TYPES, [{ ...PLAN.works[0]!, period_value: 45 }, PLAN.works[1]!]),
-    ).toEqual({ oil: { period_value: 45, period_unit: 'day' } })
   })
 })

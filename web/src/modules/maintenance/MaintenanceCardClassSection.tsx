@@ -4,8 +4,9 @@
  *  reader sees the class and the exceptions as text.
  *
  *  The server keeps the authority: the section hides what the access of the user does not list, and it never
- *  writes a class of its own. The exceptions of a card have no read route: they are derived from the plan
- *  (`maintenanceModel.deriveExceptions/2`), and the note under the section says so. */
+ *  writes a class of its own. The exceptions of a card are STORED: the section reads them from the route
+ *  `GET /cards/:id/class` (the stored link of the card), never from the plan of the card. The plan carries
+ *  the works AFTER the exceptions are applied, so a plan cannot say which exception somebody chose. */
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -19,10 +20,10 @@ import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { classifyError, type RendererState } from '@/utils/classifyError'
-import { maintenanceApi, type CardPlan, type ClassException, type MaintenanceClass, type WorkType } from './maintenance.api'
+import { maintenanceApi, type ClassException, type MaintenanceClass, type WorkType } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_PLAN_MANAGE } from './maintenancePermissions'
-import { deriveExceptions, errorMessageId } from './maintenanceModel'
+import { errorMessageId } from './maintenanceModel'
 
 /** What the editor holds for one work type of the class. */
 type Choice = 'class' | 'excluded' | 'own'
@@ -33,7 +34,8 @@ interface WorkDraft {
   period_unit: 'day' | 'month'
 }
 
-/** The draft of every work type of a class: the derived exceptions, or the class period for the rest. */
+/** The draft of every work type of a class: the stored exceptions of the card, or the class period for the
+ *  rest. An own period that equals the period of the class is an own period all the same: somebody chose it. */
 function toDraft(exceptions: Record<string, ClassException>, workTypes: WorkType[]): Record<string, WorkDraft> {
   const out: Record<string, WorkDraft> = {}
   for (const wt of workTypes) {
@@ -62,14 +64,15 @@ function toExceptions(draft: Record<string, WorkDraft>, workTypes: WorkType[]): 
   return out
 }
 
-/** The state of the section: the class list and the class of the card. A disabled query is not loading. */
+/** The state of the section: the stored link of the card, the list of the active classes and the class of the
+ *  card. A disabled query is not loading. */
 function sectionState(queries: { isError: boolean; error: unknown; isLoading: boolean }[]): RendererState {
   const failed = queries.find((q) => q.isError)
   if (failed != null) return classifyError(failed.error)
   return queries.some((q) => q.isLoading) ? 'loading' : 'success'
 }
 
-export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: string; plan?: CardPlan }) {
+export default function MaintenanceCardClassSection({ cardId }: { cardId: string }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const { can } = useAccess()
@@ -79,7 +82,17 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
   const toast = useToast()
   const canManage = can(MAINTENANCE_PLAN_MANAGE)
 
-  const linkedId = plan?.class?.id ?? null
+  // The stored link of the card: the class it is linked to and the exceptions of the card. This is the answer
+  // the section works from; the plan of the card says what the exceptions make of the plan, not which
+  // exception somebody chose.
+  const classLink = useQuery({
+    queryKey: maintenanceQueryKeys.cardClass(tenantId, cardId),
+    queryFn: () => maintenanceApi.cardClass(cardId),
+    retry: false,
+  })
+
+  const linkedId = classLink.data?.class_id ?? null
+  const storedExceptions = useMemo(() => classLink.data?.exceptions ?? {}, [classLink.data])
 
   const classes = useInfiniteQuery({
     queryKey: maintenanceQueryKeys.classes(tenantId, 'true'),
@@ -107,7 +120,7 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
     void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, nextCursor, fetchNextPage])
 
-  // The class of the card: the plan carries its code and its name, the work types come from the class itself.
+  // The class of the card: the work types of the class come from the class itself.
   const linked = useQuery({
     queryKey: maintenanceQueryKeys.class(tenantId, linkedId ?? ''),
     queryFn: () => maintenanceApi.getClass(linkedId as string),
@@ -120,17 +133,20 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
   const [confirmUnlink, setConfirmUnlink] = useState(false)
 
   const linkedWorks = linked.data?.work_types
-  const derived = useMemo(
-    () => (linkedWorks && plan ? deriveExceptions(linkedWorks, plan.works) : null),
-    [linkedWorks, plan],
-  )
 
-  // The card is linked: the editor starts from the class and the exceptions the plan shows.
+  // The card is linked: the editor starts from the stored choices of the card. A card that is not linked has
+  // no choices yet, so the pick list is empty and the Save waits for a class.
   useEffect(() => {
-    if (linkedId == null || derived == null || linkedWorks == null) return
+    if (classLink.data === undefined) return
+    if (linkedId == null) {
+      setPicked('')
+      setDraft({})
+      return
+    }
+    if (linkedWorks == null) return
     setPicked(linkedId)
-    setDraft(toDraft(derived, linkedWorks))
-  }, [linkedId, derived, linkedWorks])
+    setDraft(toDraft(storedExceptions, linkedWorks))
+  }, [classLink.data, linkedId, storedExceptions, linkedWorks])
 
   const chosen = useMemo(() => {
     const fromList = activeClasses.find((c) => c.id === picked)
@@ -152,9 +168,11 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
     void queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.all(tenantId) })
   }
 
-  // The section reads two things of its own: the list of the active classes and the class of the card.
-  const state = sectionState(canManage ? [classes, linked] : [linked])
+  // The section reads three things of its own: the stored link of the card, the list of the active classes
+  // (the editor) and the class of the card (the work types).
+  const state = sectionState(canManage ? [classLink, classes, linked] : [classLink, linked])
   const retry = () => {
+    void classLink.refetch()
     if (canManage) void classes.refetch()
     if (linkedId != null) void linked.refetch()
   }
@@ -177,8 +195,8 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
 
   const choose = (id: string) => {
     setPicked(id)
-    // Another class has no exceptions of this card yet; the linked one keeps the ones the plan shows.
-    setDraft(id === linkedId && derived != null ? toDraft(derived, linkedWorks ?? []) : {})
+    // Another class has no exceptions of this card yet; the linked one keeps the stored ones.
+    setDraft(id === linkedId ? toDraft(storedExceptions, linkedWorks ?? []) : {})
   }
   const setChoice = (wt: WorkType, choice: Choice) =>
     setDraft((d) => ({
@@ -192,11 +210,15 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
 
   const error = save.isError || unlink.isError ? t(errorMessageId((save.isError ? save : unlink).error)) : null
 
-  /** How the reader reads one work of the class: the choice the plan shows for it. */
+  /** How the reader reads one work of the class: the choice that is STORED for it. */
   const readerText = (wt: WorkType): string => {
-    const ex = derived?.[wt.key]
+    const ex = storedExceptions[wt.key]
     if (ex == null) return t('maintenance.plan.classAsIs')
-    return 'excluded' in ex ? t('maintenance.plan.classExcluded') : t('maintenance.plan.classOwnPeriod')
+    if ('excluded' in ex) return t('maintenance.plan.classExcluded')
+    return t(
+      ex.period_unit === 'day' ? 'maintenance.plan.classOwnPeriodDays' : 'maintenance.plan.classOwnPeriodMonths',
+      { value: ex.period_value },
+    )
   }
 
   // A reader: the class of the card and the exceptions of it, as text.
@@ -207,7 +229,7 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
           <dl className="lf-dl" data-testid="card-class-read">
             <dt>{t('maintenance.plan.class')}</dt>
             <dd className="mono" data-testid="card-class-code">
-              {plan?.class == null ? t('maintenance.plan.empty') : `${plan.class.code ?? ''} ${plan.class.name ?? ''}`}
+              {linked.data == null ? t('maintenance.plan.empty') : `${linked.data.code ?? ''} ${linked.data.name ?? ''}`}
             </dd>
             {linkedWorks?.map((wt) => (
               <Fragment key={wt.key}>
@@ -297,9 +319,6 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
             </FormRow>
           )
         })}
-        <p className="lf-hint" data-testid="card-class-note">
-          {t('maintenance.plan.classDerivedNote')}
-        </p>
         {error != null && (
           <p className="lf-error" data-testid="card-class-error">
             {error}
