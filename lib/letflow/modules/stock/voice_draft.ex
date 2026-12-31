@@ -4,14 +4,12 @@ defmodule Letflow.Modules.Stock.VoiceDraft do
   the server check on it. Pure: no database, no network, no clock. The answer is never trusted.
 
   `parse_answer/1` accepts exactly the seven draft keys with the right types, else `{:error, :bad_answer}`
-  (never a partial draft). The quantity is the one key whose type is not checked there: a quantity that is not
-  a number is read and dropped by the check. `check/3` takes the parsed answer, the transcript and the catalog
+  (never a partial draft). `check/3` takes the parsed answer, the transcript and the catalog
   (`%{items: [...], locations: [...]}`, only the caller tenant's records, passed by the route of D2c) and
   returns the draft with a `dropped` list `[%{field, value, reason}]`. `value` is the model's raw value.
 
   Reasons: `unknown_kind`, `unknown_item`, `duplicate_item`, `unknown_location`, `location_not_said`,
-  `to_location_not_transfer`, `negative_quantity`, `invalid_quantity` (a quantity that is not a number;
-  REQ-739 criterion 5) and `bad_quantity` (zero on a kind other than count; added
+  `to_location_not_transfer`, `negative_quantity`, and `bad_quantity` (zero on a kind other than count; added
   by D2a, section 4 lists no reason for it). Location words are tested before the code, so a code the
   tenant does not have with words absent from the phrase gives `location_not_said`.
   GH 4829 guard: a count with no stated quantity, or any entry with no quantity whose phrase is a question
@@ -44,22 +42,18 @@ defmodule Letflow.Modules.Stock.VoiceDraft do
 
   def parse_answer(_), do: {:error, :bad_answer}
 
-  # The quantity type is not checked here: a value that is not a number is dropped by the check with the
-  # reason `invalid_quantity`, not refused as a bad answer (REQ-739 criterion 1 and 5).
   defp valid_types?(m) do
     is_binary(m["kind"]) and
       is_list(m["item_codes"]) and Enum.all?(m["item_codes"], &is_binary/1) and
       Enum.all?(~w(location_words location_code to_location_words to_location_code), fn k ->
         is_nil(m[k]) or is_binary(m[k])
-      end)
+      end) and
+      (is_nil(m["quantity"]) or is_number(m["quantity"]))
   end
 
   @doc """
   `form_kind` is the kind of the form the phone has open (or `nil`): when the model heard no kind word
   (`unknown`), the phrase is read as meant for that form, so its places and item are not dropped.
-
-  A quantity that is not a number is not a parse error: the answer is read and the value is dropped with the
-  reason `invalid_quantity` (REQ-739 criterion 5, the eighth reason of design section 4).
   """
   @spec check(map(), String.t(), map(), String.t() | nil) :: map()
   def check(answer, transcript, %{items: items, locations: locations}, form_kind \\ nil) do
@@ -291,12 +285,6 @@ defmodule Letflow.Modules.Stock.VoiceDraft do
   end
 
   defp check_quantity(nil, _kind), do: {nil, []}
-
-  # A quantity that is not a number (the text "80", a boolean) is dropped with the reason
-  # `invalid_quantity`; the raw value of the model is kept in the dropped entry.
-  defp check_quantity(q, _kind) when not is_number(q) do
-    {nil, [drop("quantity", q, "invalid_quantity")]}
-  end
 
   defp check_quantity(q, kind) do
     d = if is_float(q), do: Decimal.from_float(q), else: Decimal.new(q)

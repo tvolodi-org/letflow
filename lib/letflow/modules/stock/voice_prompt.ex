@@ -7,10 +7,6 @@ defmodule Letflow.Modules.Stock.VoicePrompt do
   tenant's records; nothing here reads data. An entry with `active: false` is skipped as defence in depth;
   a missing `active` key counts as active.
 
-  The prompt names the language of the phrase when the caller knows it: the route passes the `lang` of the
-  request (`"ru"` or `"kk"`, `nil` when the typed request carries none), and the text then says in which
-  language the phrase is spoken. Without a hint no language is named.
-
   Records are data, not instructions: `<`, `>` and control characters in a code, name or unit are replaced
   by a space, so a name cannot close a tag or add a line of rules. Ids and any other field are not sent.
   The letter-name table and the zone words of Qoimeks are in the base prompt rules for every tenant
@@ -24,12 +20,11 @@ defmodule Letflow.Modules.Stock.VoicePrompt do
   def kinds, do: @kinds
 
   @doc """
-  `hint`: the language of the phrase (`"ru"`, `"kk"` or `nil`); the text names that language when a hint is
-  given and names none without it. `items`: `[%{code, name, base_unit}]`; `locations`: `[%{code, name}]`.
-  Output is sorted by code, so the same catalog gives the same prompt.
+  `items`: `[%{code, name, base_unit}]`; `locations`: `[%{code, name}]`. Output is sorted by code, so the
+  same catalog gives the same prompt.
   """
-  @spec build(String.t() | nil, [map()], [map()]) :: String.t()
-  def build(hint, items, locations) when is_list(items) and is_list(locations) do
+  @spec build([map()], [map()]) :: String.t()
+  def build(items, locations) when is_list(items) and is_list(locations) do
     loc_lines =
       locations
       |> active()
@@ -46,7 +41,7 @@ defmodule Letflow.Modules.Stock.VoicePrompt do
 
     Enum.join(
       [
-        rules(hint),
+        rules(),
         "<locations>",
         loc_lines,
         "</locations>",
@@ -59,10 +54,10 @@ defmodule Letflow.Modules.Stock.VoicePrompt do
     )
   end
 
-  defp rules(hint) do
+  defp rules do
     """
     You turn one spoken warehouse phrase (Russian or Kazakh, as text) into a draft. Answer with JSON only.
-    #{language_line(hint)}Kind words (kind):
+    Kind words (kind):
     - receipt: приход, принял, кіріс, қабылдадым, получил
     - issue: расход, выдал, шығыс, бердім, отпустил, списал
     - transfer: переместил, перенёс, ауыстырдым
@@ -84,11 +79,6 @@ defmodule Letflow.Modules.Stock.VoicePrompt do
     """
     |> String.trim_trailing()
   end
-
-  # The language of the phrase is named only when the caller knows it; an unknown hint names none.
-  defp language_line("ru"), do: "The phrase is spoken in Russian.\n"
-  defp language_line("kk"), do: "The phrase is spoken in Kazakh.\n"
-  defp language_line(_), do: ""
 
   defp active(list), do: Enum.reject(list, &(Map.get(&1, :active) == false))
 

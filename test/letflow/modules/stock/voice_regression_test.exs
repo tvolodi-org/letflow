@@ -6,7 +6,7 @@ defmodule Letflow.Modules.Stock.VoiceRegressionTest do
   tests. The 20 phrases of `test/fixtures/voice/phrases.yaml` (10 ru, 10 kk) go through the real
   `VoiceService.draft_text/2`: real `VoicePrompt.build/3` on a committed fixture tenant, real
   `VoiceDraft.parse_answer/1` and `check/3`. Only the model client is a double that answers the stored
-  `model_answer` of the phrase. Tests R-1..R-9; L-1 (`:voice_live`, real model, opt-in) is excluded by
+  `model_answer` of the phrase. Tests R-1..R-10; L-1 (`:voice_live`, real model, opt-in) is excluded by
   default. Runbook: `docs/runbooks/stock-voice-regression.md`.
   """
 
@@ -186,6 +186,29 @@ defmodule Letflow.Modules.Stock.VoiceRegressionTest do
         assert conn.status == 200, "#{id}: #{conn.status} #{conn.resp_body}"
         assert norm(S.json(conn)) == expected(p), id
       end
+    end
+
+    # REQ-739 criterion 7: the prompt builder takes the language of the phrase, and the caller
+    # (the typed route through the service) gives it. The base builds the prompt without a hint,
+    # so the prompt names no language there.
+    test "R-10 the prompt names the language of the phrase", ctx do
+      install_model!()
+
+      ru = Enum.find(@phrases, &(&1["id"] == "ru-01"))
+      kk = Enum.find(@phrases, &(&1["id"] == "kk-01"))
+
+      _ = draft!(ctx.a.schema_name, ru)
+      assert_received {:model, prompt_ru, _}
+      assert prompt_ru =~ "The phrase is spoken in Russian."
+
+      _ = draft!(ctx.a.schema_name, kk)
+      assert_received {:model, prompt_kk, _}
+      assert prompt_kk =~ "The phrase is spoken in Kazakh."
+
+      # a typed phrase without a language names no language
+      {:ok, _} = VoiceService.draft_text(ctx.a.schema_name, %{"text" => ru["text"]})
+      assert_received {:model, prompt_none, _}
+      refute prompt_none =~ "The phrase is spoken in"
     end
   end
 

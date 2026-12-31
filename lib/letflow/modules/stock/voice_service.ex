@@ -39,7 +39,7 @@ defmodule Letflow.Modules.Stock.VoiceService do
          {:ok, content_type} <- content_type(audio),
          {:ok, settings} <- speech_settings(),
          {:ok, transcript} <- transcribe(settings, audio, content_type, lang) do
-      run(prefix, transcript, form_kind, lang)
+      run(prefix, transcript, form_kind)
     end
   end
 
@@ -131,8 +131,8 @@ defmodule Letflow.Modules.Stock.VoiceService do
     with :ok <- allowed_keys(params, ["text", "lang", "kind"]),
          {:ok, form_kind} <- form_kind(params),
          {:ok, text} <- text(params),
-         {:ok, lang} <- lang(params, false) do
-      run(prefix, text, form_kind, lang)
+         {:ok, _lang} <- lang(params, false) do
+      run(prefix, text, form_kind)
     end
   end
 
@@ -214,8 +214,7 @@ defmodule Letflow.Modules.Stock.VoiceService do
 
   # T-3580: the exact post command is recognised BEFORE the model (no model call, no list read).
   # T-3629: «Добавь позицию ...» is answered by the matcher alone (no model call): one new line.
-  # `lang` is the language of the phrase (`"ru"`, `"kk"` or `nil`); it is named in the prompt when known.
-  defp run(prefix, transcript, form_kind, lang) do
+  defp run(prefix, transcript, form_kind) do
     cond do
       VoiceCommand.classify(transcript) == :post ->
         {:ok, transcript |> model_off() |> Map.delete(:notice) |> Map.put(:command, "post")}
@@ -228,21 +227,21 @@ defmodule Letflow.Modules.Stock.VoiceService do
              do: {:ok, VoiceLines.draft(transcript, items, form_kind)}
 
       true ->
-        run_model(prefix, transcript, form_kind, lang)
+        run_model(prefix, transcript, form_kind)
     end
   end
 
-  defp run_model(prefix, transcript, form_kind, lang) do
+  defp run_model(prefix, transcript, form_kind) do
     case Settings.model() do
-      {:ok, model} -> with_model(prefix, model, transcript, form_kind, lang)
+      {:ok, model} -> with_model(prefix, model, transcript, form_kind)
       _ -> {:ok, model_off(transcript)}
     end
   end
 
-  defp with_model(prefix, model, transcript, form_kind, lang) do
+  defp with_model(prefix, model, transcript, form_kind) do
     with {:ok, items} <- items(prefix),
          {:ok, locations} <- locations(prefix),
-         prompt = VoicePrompt.build(lang, items, locations),
+         prompt = VoicePrompt.build(items, locations),
          {:ok, answer} <- complete(model, prompt, transcript),
          {:ok, parsed} <- parse(answer) do
       {:ok,
