@@ -38,6 +38,7 @@ import { lowStockScreens } from '../fixtures/lowStockScreens'
 import { conclusionScreens } from '../fixtures/conclusionScreens'
 import { stockEmptyPickersScreens } from '../fixtures/stockEmptyPickers'
 import { stockInspectionScreens } from '../fixtures/stockInspection'
+import { stockBalancesPickerScreens } from '../fixtures/stockBalancesPicker'
 import { own } from './frame'
 import type { HarnessScreen } from '../types'
 
@@ -82,4 +83,5 @@ export const moduleScreens: HarnessScreen[] = [
   // lines of a document as cards. They are states of the screens of the documents and of the lines above,
   // so they belong to this module.
   ...phoneLayoutT5428Screens,
+  ...stockBalancesPickerScreens,
 ]

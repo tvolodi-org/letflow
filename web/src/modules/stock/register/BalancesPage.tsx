@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { StockHelpLink } from '@/modules/stock/help/StockHelpLink'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
+import { RefPicker, type RefPickerDisplay, type RefPickerOption } from '@/components/ui/RefPicker'
 import { Banner } from '@/components/ui/Banner'
 import { StockIntlProvider } from '../StockIntlProvider'
 import { LoadMore, RegisterError } from './RegisterShell'
@@ -25,7 +26,7 @@ import { OfficialFormMenu } from '../forms/OfficialFormMenu'
 import { officialFormLang, type OfficialFormFormat } from '../forms/officialForms'
 import { SheetPeriodDialog } from './SheetPeriodDialog'
 import { stockApi, type BalanceRow, type BalancesPageBody } from './stock.api'
-import { usePickerOptions, anyPickerTruncated } from './stockPickers'
+import { usePickerOptions, anyPickerTruncated, refOptions, refOptionText } from './stockPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { stockQueryKeys } from './stockQueryKeys'
@@ -87,6 +88,24 @@ function BalancesInner({ initialSelectedId = null }: { initialSelectedId?: strin
   const people = usePickerOptions('org_employee', ACTIVE_ONLY)
   const lots = usePickerOptions('catalog_lot', [{ field: 'item_id', op: 'eq', value: filters.sku }], filters.sku !== '')
 
+  // REQ-968: the four filters that hold a record are the shared search-and-choose picker (the search is in
+  // the field itself). The item and the department are shown CODE - Title (rule 17: their codes are what
+  // people type and search by), the place and the responsible with the name first and the code small. The
+  // lot keeps the plain list: a lot has a code and no name, and its list holds the lots of ONE item.
+  const itemChoices = refOptions(items)
+  const placeChoices = refOptions(locations)
+  const unitChoices = refOptions(units)
+  const personChoices = refOptions(people)
+  /** The choices of a filter and the display of its kind: the chip of an active filter names the chosen
+   *  record the way the picker of that filter shows it (REQ-968). */
+  const filterChoices: Record<string, { choices: RefPickerOption[]; display: RefPickerDisplay }> = {
+    sku: { choices: itemChoices, display: 'codeName' },
+    location: { choices: placeChoices, display: 'name' },
+    org_unit: { choices: unitChoices, display: 'codeName' },
+    responsible: { choices: personChoices, display: 'name' },
+    lot: { choices: refOptions(lots), display: 'name' },
+  }
+
   const filterParams = balanceParams(filters)
   const params = balanceQuery(filters, asOf)
   const query = useInfiniteQuery({
@@ -113,12 +132,13 @@ function BalancesInner({ initialSelectedId = null }: { initialSelectedId?: strin
     { key: 'unit', label: t('stock.col.unit'), render: (r) => name('catalog_uom', r.unit_ref) },
     { key: 'quantity', label: t('stock.col.quantity'), render: (r) => formatQuantity(r.quantity), align: 'end', mono: true },
   ]
-  const chips: { id: string; label: string }[] = (Object.keys(filterParams) as (keyof BalanceFilters)[]).map((k) => ({
-    id: k,
-    label: `${t(`stock.filter.${k}`)}: ${
-      [...items, ...locations, ...units, ...people, ...lots].find((o) => o.value === filterParams[k])?.label ?? (isUuid(filterParams[k]) ? dash : filterParams[k])
-    }`,
-  }))
+  const chips: { id: string; label: string }[] = (Object.keys(filterParams) as (keyof BalanceFilters)[]).map((k) => {
+    const { choices, display } = filterChoices[k]
+    const chosen = choices.find((o) => o.value === filterParams[k])
+    // A record that is not in the list (retired, cut by the cap) keeps its name in the chip; an id is never shown.
+    const text = chosen ? refOptionText(chosen, display) : isUuid(filterParams[k]) ? dash : filterParams[k]
+    return { id: k, label: `${t(`stock.filter.${k}`)}: ${text}` }
+  })
   if (params.as_of_date) chips.push({ id: 'as_of_date', label: `${t('stock.filter.asOf')}: ${formatLocalInput(params.as_of_date, 'date', intl.locale)}` })
 
   const onExport = async () => {
@@ -277,10 +297,13 @@ function BalancesInner({ initialSelectedId = null }: { initialSelectedId?: strin
         }}
         labels={{ clear: t('stock.common.clear'), remove: t('stock.common.remove') }}
       >
-        <Select label={t('stock.filter.sku')} value={filters.sku} onChange={set('sku')} options={items} placeholder={t('stock.common.all')} />
-        <Select label={t('stock.filter.location')} value={filters.location} onChange={set('location')} options={locations} placeholder={t('stock.common.all')} />
-        <Select label={t('stock.filter.org_unit')} value={filters.org_unit} onChange={set('org_unit')} options={units} placeholder={t('stock.common.all')} />
-        <Select label={t('stock.filter.responsible')} value={filters.responsible} onChange={set('responsible')} options={people} placeholder={t('stock.common.all')} />
+        {/* REQ-968: the four filters that hold a record are the shared search-and-choose picker (a combobox
+            with the search in the field itself). Each of the four keeps the empty choice of today ("All"), as
+            an option of the list with the empty value. The lot keeps the plain list. */}
+        <RefPicker label={t('stock.filter.sku')} value={filters.sku} onChange={(v) => set('sku')(v ?? '')} options={[{ value: '', name: t('stock.common.all') }, ...itemChoices]} display="codeName" data-testid="balance-filter-item" />
+        <RefPicker label={t('stock.filter.location')} value={filters.location} onChange={(v) => set('location')(v ?? '')} options={[{ value: '', name: t('stock.common.all') }, ...placeChoices]} data-testid="balance-filter-location" />
+        <RefPicker label={t('stock.filter.org_unit')} value={filters.org_unit} onChange={(v) => set('org_unit')(v ?? '')} options={[{ value: '', name: t('stock.common.all') }, ...unitChoices]} display="codeName" data-testid="balance-filter-org-unit" />
+        <RefPicker label={t('stock.filter.responsible')} value={filters.responsible} onChange={(v) => set('responsible')(v ?? '')} options={[{ value: '', name: t('stock.common.all') }, ...personChoices]} data-testid="balance-filter-responsible" />
         <Select
           label={t('stock.filter.lot')}
           value={filters.lot}
