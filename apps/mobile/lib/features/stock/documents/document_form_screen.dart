@@ -16,7 +16,7 @@ import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
 import '../../codes/codes_resolve.dart';
-import '../stock_bars.dart' show stockTrainingProvider;
+import '../stock_bars.dart';
 import 'document_draft.dart';
 import 'document_form_controller.dart';
 import 'document_kinds.dart';
@@ -183,9 +183,10 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
         : tr('stock.doc.list.title');
     return LeaveGuard(
       controller: c,
-      child: Scaffold(
-        key: const Key('stock-doc-form-screen'),
-        appBar: AppBar(title: Text(title)),
+      child: StockScaffold(
+        screenKey: const Key('stock-doc-form-screen'),
+        title: title,
+        fallback: kStockDocumentsPath,
         body: _body(c),
       ),
     );
@@ -263,6 +264,8 @@ class _FormBody extends ConsumerWidget {
           VoicePanel(
             gateway: ref.read(stockGatewayProvider),
             kind: c.draft.kind.wire,
+            // Save is the one filled button of a form.
+            filledMic: false,
             onDraft: (d) => unawaited(c.applyVoiceDraft(d)),
             tryApply: c.applyVoiceDraft,
             onUndo: c.undoVoice,
@@ -325,7 +328,7 @@ class _FormBody extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           if (c.showPost) ...[
-            FilledButton(
+            OutlinedButton(
               key: const Key('stock-doc-post'),
               onPressed: canSend
                   ? () => unawaited(_confirmPost(context))
@@ -335,7 +338,7 @@ class _FormBody extends ConsumerWidget {
             const SizedBox(height: 8),
           ],
           if (c.showIssue) ...[
-            FilledButton.tonal(
+            OutlinedButton(
               key: const Key('stock-doc-issue'),
               onPressed: canSend ? () => unawaited(c.issue()) : null,
               child: Text(tr('stock.doc.issue')),
@@ -457,10 +460,10 @@ class _FormBody extends ConsumerWidget {
         children: [
           Text(tr('stock.voice.choose.title')),
           for (var i = 0; i < choices.length; i++)
-            ListTile(
+            VoiceOffer(
               key: Key('stock-voice-choice-$i'),
-              title: Text(choices[i].label),
-              onTap: () => unawaited(c.chooseVoiceItem(choices[i])),
+              label: choices[i].label,
+              onPressed: () => unawaited(c.chooseVoiceItem(choices[i])),
             ),
           TextButton(
             key: const Key('stock-voice-choice-dismiss'),

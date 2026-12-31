@@ -16,7 +16,7 @@
   "bootstrap.error.secureStorageUnavailable.title": "Secure storage unavailable",
   "bootstrap.error.secureStorageUnavailable.body": "This device cannot securely store your sign-in. Please try again.",
   "home.appBarTitle": "Letflow",
-  "home.emptyMessage": "No definitions yet",
+  "home.emptyMessage": "No processes yet",
   "renderer.unsupportedDefinitionType": "Unsupported definition type",
   "renderer.state.fetchFailure": "Something went wrong loading this screen.",
   "renderer.state.permissionDenied": "You don't have access to this.",
@@ -519,5 +519,9 @@
   "stock.counts.planned": "Planned",
   "stock.count.place.unknown": "Unknown place",
   "renderer.state.validationError": "Check the values",
-  "stock.count.unknown.department": "Unknown department"
+  "stock.count.unknown.department": "Unknown department",
+  "stock.practice.notice": "Practice: nothing is saved",
+  "stock.practice.off": "Turn off",
+  "stock.voice.options": "Voice options",
+  "task.title.fallback": "Task"
 }

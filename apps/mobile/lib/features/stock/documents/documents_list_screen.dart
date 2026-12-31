@@ -244,23 +244,24 @@ class _DocumentsListState extends ConsumerState<DocumentsListScreen> {
   /// The kind chosen on this page (the filter) is carried: "New" opens that
   /// kind's form directly; the type sheet appears only when no kind is known.
   Future<void> _new() async {
-    final kind = _kind ?? await showModalBottomSheet<DocKind>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const StockBars(),
-            for (final k in DocKind.values)
-              ListTile(
-                key: Key('stock-doc-new-${k.wire}'),
-                title: Text(tr(kindTitleKey(k))),
-                onTap: () => Navigator.of(ctx).pop(k),
-              ),
-          ],
-        ),
-      ),
-    );
+    final kind =
+        _kind ??
+        await showModalBottomSheet<DocKind>(
+          context: context,
+          builder: (ctx) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final k in DocKind.values)
+                  ListTile(
+                    key: Key('stock-doc-new-${k.wire}'),
+                    title: Text(tr(kindTitleKey(k))),
+                    onTap: () => Navigator.of(ctx).pop(k),
+                  ),
+              ],
+            ),
+          ),
+        );
     if (kind == null || !mounted) return;
     await context.push('$kStockDocumentsPath/new/${kind.wire}');
     if (mounted) {
@@ -271,9 +272,9 @@ class _DocumentsListState extends ConsumerState<DocumentsListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: const Key('stock-doc-list-screen'),
-      appBar: AppBar(title: Text(tr('stock.doc.list.title'))),
+    return StockScaffold(
+      screenKey: const Key('stock-doc-list-screen'),
+      title: tr('stock.doc.list.title'),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('stock-doc-new'),
         onPressed: () => unawaited(_new()),

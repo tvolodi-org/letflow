@@ -16,7 +16,7 @@
   "bootstrap.error.secureStorageUnavailable.title": "Защищённое хранилище недоступно",
   "bootstrap.error.secureStorageUnavailable.body": "Это устройство не может безопасно сохранить вход. Пожалуйста, повторите попытку.",
   "home.appBarTitle": "Letflow",
-  "home.emptyMessage": "Пока нет определений",
+  "home.emptyMessage": "Процессов пока нет",
   "renderer.unsupportedDefinitionType": "Неподдерживаемый тип определения",
   "renderer.state.fetchFailure": "Что-то пошло не так при загрузке этого экрана.",
   "renderer.state.permissionDenied": "У вас нет доступа к этому разделу.",
@@ -329,7 +329,7 @@
   "stock.voice.post.close": "Закрыть",
   "stock.voice.post.heard": "Команда принята: открываю подтверждение",
   "stock.voice.post.noVoice": "Нет голоса на этом устройстве: прочитайте экран",
-  "stock.voice.post.practiceSummary": "Проведи документ: расход, 5 штук, место R D 4. (Тренировка: ничего не проводится)",
+  "stock.voice.post.practiceSummary": "Провести документ: расход, 5 штук, место R D 4. (Тренировка: ничего не проводится)",
   "stock.voice.post.practiceDone": "Тренировка завершена: ничего не проведено",
   "stock.voice.sending": "Отправка...",
   "stock.voice.status.ready": "Готово. Нажмите «Сказать» и произнесите всю фразу целиком.",
@@ -519,5 +519,9 @@
   "stock.counts.planned": "Плановые",
   "stock.count.place.unknown": "Неизвестное место",
   "renderer.state.validationError": "Проверьте значения",
-  "stock.count.unknown.department": "Неизвестное подразделение"
+  "stock.count.unknown.department": "Неизвестное подразделение",
+  "stock.practice.notice": "Тренировка: ничего не сохраняется",
+  "stock.practice.off": "Выключить",
+  "stock.voice.options": "Настройки голоса",
+  "task.title.fallback": "Задача"
 }

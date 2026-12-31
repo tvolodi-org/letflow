@@ -133,6 +133,7 @@ Future<void> _count(
       overrides: [
         scanSourceProvider.overrideWithValue(() => scan),
         counts.stockGatewayProvider.overrideWithValue(cg),
+        stockVoiceOptionsOpenProvider.overrideWith((ref) => true),
         voiceSourceProvider.overrideWithValue(voice),
         voiceUiLocaleProvider.overrideWithValue(_ui),
       ],
@@ -207,6 +208,7 @@ Future<void> _panel(
     ProviderScope(
       key: UniqueKey(),
       overrides: [
+        stockVoiceOptionsOpenProvider.overrideWith((ref) => true),
         voiceSourceProvider.overrideWithValue(voice),
         voiceUiLocaleProvider.overrideWithValue(_ui),
         tenantTokenStoreProvider.overrideWithValue(
@@ -296,6 +298,7 @@ Future<void> _form(WidgetTester tester, String kind) async {
       overrides: [
         docs.stockGatewayProvider.overrideWithValue(gw),
         scanSourceProvider.overrideWithValue(() => scan),
+        stockVoiceOptionsOpenProvider.overrideWith((ref) => true),
         voiceSourceProvider.overrideWithValue(voice),
         voiceUiLocaleProvider.overrideWithValue(_ui),
       ],
@@ -340,8 +343,8 @@ class _MapStorage implements StringStorage {
   void removeItem(String key) => m.remove(key);
 }
 
-FilledButton _btn(WidgetTester tester, String key) =>
-    tester.widget<FilledButton>(find.byKey(Key(key)));
+ButtonStyleButton _btn(WidgetTester tester, String key) =>
+    tester.widget<ButtonStyleButton>(find.byKey(Key(key)));
 
 List<RecordedCall> _writes() => gw.calls
     .where(
@@ -504,7 +507,10 @@ void main() {
       gw.on('POST', '/api/v1/modules/stock/voice/draft', [_draft()]);
       await t.pumpWidget(
         ProviderScope(
-          overrides: [voiceSourceProvider.overrideWithValue(voice)],
+          overrides: [
+            stockVoiceOptionsOpenProvider.overrideWith((ref) => true),
+            voiceSourceProvider.overrideWithValue(voice),
+          ],
           child: MaterialApp(
             home: Scaffold(
               body: SingleChildScrollView(
@@ -626,29 +632,32 @@ void main() {
       },
     );
 
-    test('F1: a filled place is replaced and listed; a no-op says why', () async {
-      gw.on('POST', _query, [_queryAnswer]);
-      final c = DocFormController(
-        api: StockDocumentsApi(gw),
-        pickers: PickerLoader(gw),
-        draft: DocDraft(
-          kind: DocKind.receipt,
-          eventTime: '2026-01-02T00:00:00Z',
-          header: const {'location_id': 'manual'},
-          lines: const [DocLine()],
-        ),
-      );
-      addTearDown(c.dispose);
-      final d = VoiceDraft.fromJson(_draft(kind: 'receipt'));
-      expect(await c.applyVoiceDraft(d), isNull);
-      expect(c.voiceApplied, contains('place'));
-      expect(c.voiceApplied, contains('item'));
-      final none = VoiceDraft.fromJson({
-        'kind': 'receipt',
-        'items': <Object?>[],
-      });
-      expect(await c.applyVoiceDraft(none), 'stock.voice.status.noChange');
-    });
+    test(
+      'F1: a filled place is replaced and listed; a no-op says why',
+      () async {
+        gw.on('POST', _query, [_queryAnswer]);
+        final c = DocFormController(
+          api: StockDocumentsApi(gw),
+          pickers: PickerLoader(gw),
+          draft: DocDraft(
+            kind: DocKind.receipt,
+            eventTime: '2026-01-02T00:00:00Z',
+            header: const {'location_id': 'manual'},
+            lines: const [DocLine()],
+          ),
+        );
+        addTearDown(c.dispose);
+        final d = VoiceDraft.fromJson(_draft(kind: 'receipt'));
+        expect(await c.applyVoiceDraft(d), isNull);
+        expect(c.voiceApplied, contains('place'));
+        expect(c.voiceApplied, contains('item'));
+        final none = VoiceDraft.fromJson({
+          'kind': 'receipt',
+          'items': <Object?>[],
+        });
+        expect(await c.applyVoiceDraft(none), 'stock.voice.status.noChange');
+      },
+    );
 
     testWidgets('R1/R3/R4: audio goes out once with part, lang; button off', (
       tester,
@@ -702,6 +711,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            stockVoiceOptionsOpenProvider.overrideWith((ref) => true),
             voiceSourceProvider.overrideWithValue(voice),
             voiceUiLocaleProvider.overrideWithValue(_ui),
           ],
