@@ -56,8 +56,6 @@ import { renderWithAccess } from '@/auth/access/testing'
 import type { AccessFixtureName } from '@/auth/access/fixtures'
 import type { ApiTokenStatus } from '@/types/api'
 
-const SUCCESS_COLOUR = 'var(--color-success-dark)'
-
 function user(id: string, displayName: string) {
   return {
     id,
@@ -234,6 +232,12 @@ function statusElement(row: HTMLElement): HTMLElement {
   return el as HTMLElement
 }
 
+/** The tone of the status pill of the row. T-5433: the status is a StatusPill (a word and a mark), so the
+ *  colour is the tone of the pill and not an inline style. */
+function statusTone(row: HTMLElement): string | null {
+  return statusElement(row).getAttribute('data-tone')
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -244,11 +248,11 @@ describe('GH-2589 TokensPage: the four effective token statuses and the issuer',
   it('only the active row uses the success (green) colour; revoked, expired, owner_inactive, a missing status and an unknown status do not', async () => {
     const rows = await renderedRows()
 
-    expect(statusElement(rows[ROW_ACTIVE]).style.color).toBe(SUCCESS_COLOUR)
+    expect(statusTone(rows[ROW_ACTIVE])).toBe('success')
 
     for (const index of [ROW_REVOKED, ROW_EXPIRED, ROW_OWNER_INACTIVE, ROW_NO_STATUS, ROW_SUSPENDED, ROW_TOSTRING]) {
-      const colour = statusElement(rows[index]).style.color
-      expect(colour, `row ${index} (${String(TOKENS[index].status)}) must not be a success colour`).not.toContain('success')
+      const tone = statusTone(rows[index])
+      expect(tone, `row ${index} (${String(TOKENS[index].status)}) must not be a success colour`).not.toContain('success')
     }
   })
 
@@ -263,11 +267,9 @@ describe('GH-2589 TokensPage: the four effective token statuses and the issuer',
     expect(statusElement(rows[ROW_SUSPENDED]).textContent).toBe('Unknown')
     expect(statusElement(rows[ROW_TOSTRING]).textContent).toBe('Unknown')
 
-    // The four known statuses render with four distinct colours.
-    const colours = [ROW_ACTIVE, ROW_REVOKED, ROW_EXPIRED, ROW_OWNER_INACTIVE].map(
-      (index) => statusElement(rows[index]).style.color,
-    )
-    expect(new Set(colours).size).toBe(4)
+    // The four known statuses render with four distinct tones.
+    const tones = [ROW_ACTIVE, ROW_REVOKED, ROW_EXPIRED, ROW_OWNER_INACTIVE].map((index) => statusTone(rows[index]))
+    expect(new Set(tones).size).toBe(4)
   })
 
   it('shows the issuer: a known user by display name, an unknown id as the id, a null or absent issuer (legacy) as a dash', async () => {
