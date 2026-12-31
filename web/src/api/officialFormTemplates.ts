@@ -76,7 +76,11 @@ export interface TemplateFields {
 export type TemplateAction = 'activate' | 'retire' | 'rollback'
 
 export const officialFormTemplatesApi = {
-  list: () => client.get<{ templates: OfficialFormTemplateMeta[]; word_pdf?: boolean }>(BASE),
+  // T-5464: `print_languages` says, per form, which languages come out of ONE file (the labour
+  // contract: one Word file with a Kazakh and a Russian column). The screen shows one line for
+  // such a form and knows no form name.
+  // T-5472: `word_pdf` says that a form printed from a Word template also prints as PDF.
+  list: () => client.get<{ templates: OfficialFormTemplateMeta[]; print_languages?: Record<string, string[]>; word_pdf?: boolean }>(BASE),
   upload: (form: string, locale: TemplateLocale, file: File) => {
     const body = new FormData()
     body.append('form', form)
