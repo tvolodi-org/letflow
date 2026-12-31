@@ -659,22 +659,30 @@ export function realOpener(
   viewport: { width: number; height: number },
   realm?: RealmNote,
 ) {
-  const bearerOf = (p: Page) => {
+  // T-5513: `home` is the address of the actor. Only a request to it gives the token of the actor (the same tab can
+  // hold the platform session on the platform address). `loads` is false for a `blank` actor: its own ui steps sign
+  // it in, so a load of the app during that sign-in would break it; only a tab that shows nothing yet is loaded.
+  const bearerOf = (p: Page, home: string, loads = true) => {
     let opened = false
     let seen: string | undefined
+    const mine = (r: { headers: () => Record<string, string>; url: () => string }) => {
+      const url = new URL(r.url())
+      return !!r.headers()['authorization'] && url.origin === new URL(home).origin && url.pathname.startsWith('/api/')
+    }
     p.on('request', (r) => {
-      const a = r.headers()['authorization']
-      if (a && new URL(r.url()).pathname.startsWith('/api/')) seen = a
+      if (mine(r)) seen = r.headers()['authorization']
     })
+    const next = () =>
+      p.waitForRequest(mine, { timeout: 20_000 }).then((r) => (seen = r.headers()['authorization'])).catch(() => undefined)
     return async () => {
-      if (!seen && !opened) {
+      if (!seen && !opened && (loads || p.url() === 'about:blank')) {
         // An API step may run before the page has requested anything: load the app once so it makes its first /api/ call.
         opened = true
-        const first = p.waitForRequest((r) => !!r.headers()['authorization'] && new URL(r.url()).pathname.startsWith('/api/'), { timeout: 20_000 }).then((r) => (seen = r.headers()['authorization'])).catch(() => undefined)
-        await p.goto(base).catch(() => undefined)
+        const first = next()
+        await p.goto(home).catch(() => undefined)
         await first
       }
-      if (!seen) await p.waitForRequest((r) => !!r.headers()['authorization'] && new URL(r.url()).pathname.startsWith('/api/'), { timeout: 20_000 }).then((r) => (seen = r.headers()['authorization'])).catch(() => undefined)
+      if (!seen) await next()
       return seen
     }
   }
@@ -682,7 +690,7 @@ export function realOpener(
     if (spec.login === 'platform') {
       // T-4371: the leg's page is a fresh tab: a scenario whose first step is a menu entry would wait 60 s on about:blank.
       if (page.url() === 'about:blank') await page.goto(base)
-      return { session: { page, context: page.context(), bearer: bearerOf(page) }, secrets: [] }
+      return { session: { page, context: page.context(), bearer: bearerOf(page, base) }, secrets: [] }
     }
     if (spec.login === 'blank') {
       // T-4362: a fresh browser on the tenant's own address; the scenario's ui steps do the login themselves.
@@ -690,14 +698,14 @@ export function realOpener(
       const context = await browser.newContext({ baseURL: own, viewport })
       await context.addInitScript((l) => window.localStorage.setItem('lf-locale', l), language)
       const p = await context.newPage()
-      return { session: { page: p, context, bearer: bearerOf(p) }, secrets: [] }
+      return { session: { page: p, context, bearer: bearerOf(p, own, false) }, secrets: [] }
     }
     // UNVERIFIED on a real QA: the labels of the identity provider's form (a keycloak form shows "Username or email" and
     // "Password"); a failure shows up as the step's failure line with the text the user saw.
     const context = await browser.newContext({ baseURL: base, viewport })
     await context.addInitScript((l) => window.localStorage.setItem('lf-locale', l), language)
     const p = await context.newPage()
-    const bearer = bearerOf(p)
+    const bearer = bearerOf(p, base)
     await p.goto('/')
     await p.getByLabel(/username|e-?mail|логин|пользоват/i).first().fill(who.username ?? '', { timeout: 60_000 })
     // T-4987: the form of the identity provider is on the realm of the company, so its address names it.
