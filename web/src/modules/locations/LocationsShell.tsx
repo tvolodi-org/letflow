@@ -1,22 +1,25 @@
 /** LocationsShell — GH 3607 / REQ-671. The shared frame of the locations screens (page header, loading/error through
  *  QueryStateBoundary, toasts), the list query hook and the write-error pieces. */
-import type { ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useAuth } from '@/auth/AuthContext'
+import { useAccess } from '@/auth/access/useAccess'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { RefPicker, type RefPickerDisplay, type RefPickerOption } from '@/components/ui/RefPicker'
 import type { PickerEmptyState } from '@/components/ui/Select'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
-import { MAX_ROWS, anyTruncated } from '@/lib/entities/fetchAllRecords'
+import { MAX_PAGES, MAX_ROWS, PAGE_SIZE, anyTruncated } from '@/lib/entities/fetchAllRecords'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { useInstalledModules } from '@/hooks/useInstalledModules'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
-import { fetchAllRecords } from './locations.api'
+import { fetchAllRecords, locationsApi, type FrozenLocation } from './locations.api'
 import { locationsQueryKeys } from './locationsQueryKeys'
-import { errorMessageId, reasonOf, textOf } from './locationsModel'
+import { activeFreezes, errorMessageId, freezeEndMs, reasonOf, textOf } from './locationsModel'
+import { STOCK_READ } from './locationsPermissions'
 
 /** All rows of a type matching the filters. `scope` names the filter set in the cache key. */
 export function useLocationRows(
@@ -36,6 +39,58 @@ export function useLocationRows(
     structuralSharing: false, // keeps `truncated` on the list
     retry: false,
   })
+}
+
+/** REQ-766: every page of the frozen list. The route pages with an opaque cursor and takes a limit of 200;
+ *  the number of pages is bounded, so a server that always answers a cursor cannot spin the screen. */
+const NO_FROZEN: FrozenLocation[] = []
+/** The biggest delay a browser takes (about 24 days); a longer wait is set again when it is over. */
+const MAX_TIMER_MS = 2_147_483_647
+
+async function fetchAllFrozenLocations(): Promise<FrozenLocation[]> {
+  const out: FrozenLocation[] = []
+  let cursor: string | null = null
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const answer = await locationsApi.frozenLocations({ limit: PAGE_SIZE, cursor })
+    out.push(...answer.rows)
+    cursor = answer.next_cursor
+    if (!cursor) break
+  }
+  return out
+}
+
+/** REQ-766: the places a stock count has frozen. The route of the stock module is read only when that module is
+ *  installed and the reader holds StockRead; otherwise no mark is shown and nothing fails. A freeze whose end
+ *  time has passed is not shown, and a freeze that ends while the screen stands goes at that moment. */
+export function useFrozenLocations(): FrozenLocation[] {
+  const { session } = useAuth()
+  const tenantId = session?.tenant_id ?? ''
+  const { can } = useAccess()
+  const { data: installed } = useInstalledModules({ enabled: can(STOCK_READ) })
+  const stockInstalled = (installed ?? []).some((m) => m.module_id === 'stock')
+  const query = useQuery({
+    queryKey: locationsQueryKeys.frozen(tenantId),
+    queryFn: fetchAllFrozenLocations,
+    enabled: can(STOCK_READ) && stockInstalled,
+    retry: false,
+  })
+  const rows = query.data ?? NO_FROZEN
+  const [now, setNow] = useState(() => Date.now())
+  // the mark of a freeze that ends while the screen stands goes at that moment
+  useEffect(() => {
+    const ends = rows
+      .map(freezeEndMs)
+      .filter((end) => Number.isFinite(end) && end > Date.now())
+      .sort((a, b) => a - b)
+    const next = ends[0]
+    if (next === undefined) return
+    // a timer of more than the biggest delay a browser takes fires at once, so the wait is capped and the
+    // effect runs again when it is over
+    const delay = Math.min(Math.max(0, next - Date.now()) + 50, MAX_TIMER_MS)
+    const timer = window.setTimeout(() => setNow(Date.now()), delay)
+    return () => window.clearTimeout(timer)
+  }, [rows, now])
+  return useMemo(() => activeFreezes(rows, now), [rows, now])
 }
 
 export function LocationsShell(props: {
