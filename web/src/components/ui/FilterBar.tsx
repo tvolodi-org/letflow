@@ -45,11 +45,8 @@ export interface FilterBarProps {
   className?: string
 }
 
-const DEFAULT_LABELS = { clear: 'Clear filters', remove: 'Remove filter' }
-
 export function FilterBar(props: FilterBarProps): React.ReactElement {
   const { children, search, onClear, activeChips, onRemoveChip, activeCount } = props
-  const labels = { ...DEFAULT_LABELS, ...props.labels }
   const locale = useUiLocale()
   const phone = usePhoneLayout()
   const [sheet, setSheet] = useState(false)
@@ -58,8 +55,14 @@ export function FilterBar(props: FilterBarProps): React.ReactElement {
   const showClear = !!onClear && count > 0
   const showEnd = count > 0
   const words = filterBarMessages[locale]
-  const filtersWord = labels.filters ?? words.filters
-  const showWord = labels.show ?? words.show
+  // The words of the bar come from the catalogue of the language of the screen; a caller that has
+  // its own word (the name of a module) gives it, the rest stays in the catalogue.
+  const labels = {
+    clear: props.labels?.clear ?? words.clear,
+    remove: props.labels?.remove ?? words.remove,
+  }
+  const filtersWord = props.labels?.filters ?? words.filters
+  const showWord = props.labels?.show ?? words.show
 
   const chips = activeChips ? (
     activeChips.map((chip) => (

@@ -16,9 +16,9 @@ export interface PortalMenuProps {
    *  full-width list, not a narrow box beside the trigger. REQ-957: the menu of the person of the
    *  shell, whose items are 48 px high under the same width. */
   fullWidthBelow?: number
-  /** The role of the box: `menu` for a list of actions, `dialog` for a popup of a page header
-   *  (T-5428), whose content is not a list of menu items. */
-  role?: 'menu' | 'dialog'
+  /** T-5428: the menu stays in the DOM when it closes, hidden. Its children keep their state: the
+   *  panel of the help opens from an item of the menu and must survive the closing of the menu. */
+  open?: boolean
   /** 'start': the menu opens to the right, its left edge under the trigger's (a trigger at the left edge of a
    *  panel, so the menu does not cover the list beside it). It still stays inside the window. */
   align?: 'start'
@@ -27,7 +27,7 @@ export interface PortalMenuProps {
 const GAP = 6
 const EDGE = 8
 
-export function PortalMenu({ anchor, menuRef, label, children, fullWidthBelow, role = 'menu', align }: PortalMenuProps) {
+export function PortalMenu({ anchor, menuRef, label, children, fullWidthBelow, open = true, align }: PortalMenuProps) {
   const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number; width?: number } | null>(null)
 
   useLayoutEffect(() => {
@@ -77,12 +77,12 @@ export function PortalMenu({ anchor, menuRef, label, children, fullWidthBelow, r
         top: pos?.top ?? 0,
         left: pos?.left ?? 0,
         width: pos?.width,
-        visibility: pos === null ? 'hidden' : 'visible',
+        visibility: !open || pos === null ? 'hidden' : 'visible',
       }}
     >
       <div
         className="lf-lang__menu"
-        role={role}
+        role="menu"
         aria-label={label}
         ref={menuRef as RefObject<HTMLDivElement>}
         style={{ maxHeight: pos?.maxHeight, overflowY: 'auto', width: pos?.width, maxWidth: pos?.width != null ? 'none' : undefined }}

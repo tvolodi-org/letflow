@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { FilterBar } from '../FilterBar'
 
 expect.extend(jestDomMatchers)
@@ -104,5 +105,17 @@ describe('T-5428 FilterBar on a desktop', () => {
     expect(screen.queryByTestId('filter-bar-filters')).toBeNull()
     fireEvent.click(screen.getByTestId('filter-bar-clear'))
     expect(onClear).toHaveBeenCalledTimes(1)
+  })
+
+  it('the words of the bar come from the catalogue of the language of the screen', () => {
+    // The name of the button that removes a chip is the accessible name of that button: an English
+    // default would speak English on a Russian or a Kazakh screen.
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    phoneWindow(false)
+    render(bar(vi.fn()))
+
+    expect(screen.getByTestId('filter-bar-clear')).toHaveTextContent('Очистить фильтры')
+    const remove = screen.getAllByTestId('filter-bar-chip')[0].querySelector('button')
+    expect(remove?.getAttribute('aria-label')).toBe('Убрать фильтр: Kind: receipt')
   })
 })

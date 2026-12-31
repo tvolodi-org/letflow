@@ -68,6 +68,77 @@ describe('T-5428 PageHeader on a phone', () => {
   })
 })
 
+describe('T-5428 the "⋯" menu of the header is a menu of R5', () => {
+  const header = (help: () => void) => (
+    <PageHeader title="Documents" primary={<button type="button">New</button>} more={<button type="button" onClick={help}>Help</button>} />
+  )
+
+  it('the trigger says it opens a menu, and the popup is a menu with menu items', () => {
+    phoneWindow(true)
+    render(header(() => {}))
+
+    const trigger = screen.getByTestId('page-header-more')
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const menu = screen.getByRole('menu')
+    expect(menu).toHaveAttribute('aria-label', trigger.getAttribute('aria-label'))
+    expect(screen.getByRole('menuitem')).toBeInTheDocument()
+  })
+
+  it('the keyboard opens the menu and reaches an item: the arrow key gives the focus to it and Enter chooses it', () => {
+    phoneWindow(true)
+    const help = vi.fn()
+    render(header(help))
+
+    const trigger = screen.getByTestId('page-header-more')
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+
+    const item = screen.getByRole('menuitem')
+    expect(document.activeElement).toBe(item)
+
+    fireEvent.keyDown(item, { key: 'Enter' })
+    expect(help).toHaveBeenCalledTimes(1)
+  })
+
+  it('the arrows walk over the items, Home and End jump to the first and the last', () => {
+    phoneWindow(true)
+    render(header(() => {}))
+
+    const trigger = screen.getByTestId('page-header-more')
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'ArrowUp' })
+    const items = screen.getAllByRole('menuitem')
+    expect(document.activeElement).toBe(items[items.length - 1])
+
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Home' })
+    expect(document.activeElement).toBe(items[0])
+
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'End' })
+    expect(document.activeElement).toBe(items[items.length - 1])
+
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(items[0])
+  })
+
+  it('Escape closes the menu and gives the focus back to the trigger', () => {
+    phoneWindow(true)
+    render(header(() => {}))
+
+    const trigger = screen.getByTestId('page-header-more')
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+
+    fireEvent.keyDown(screen.getByRole('menuitem'), { key: 'Escape' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).toHaveFocus()
+  })
+})
+
 describe('T-5428 PageHeader on a desktop', () => {
   it('shows the eyebrow, the lede and both actions in a row', () => {
     phoneWindow(false)

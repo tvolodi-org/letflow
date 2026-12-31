@@ -118,6 +118,14 @@ describe('T-5428 the card of a line on a phone', () => {
     // A raw pixel value (2px) is not a space of the scale; the scale starts at --space-1.
     expect(phoneDeclarations('.lf-le__table--saved td')['padding']).toBe('var(--space-1) 0')
   })
+
+  it('the number stands in a column of its own width, so the item of every card starts at the same place', () => {
+    // A column of `auto` grows with the number: the cards 10 to 13 would start their item further
+    // right than the cards 1 to 9.
+    const row = phoneDeclarations('.lf-le__table--saved tr.lf-le__row')
+    expect(row['grid-template-columns']).toBe('minmax(2.25rem, auto) minmax(0, 1fr)')
+    expect(row['grid-template-columns']).not.toBe('auto minmax(0, 1fr)')
+  })
 })
 
 describe('T-5428 the blocks of the conclusions screen', () => {
