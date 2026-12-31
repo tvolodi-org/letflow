@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
 
+import '../api/api_client.dart' show HttpGateway;
 import '../bootstrap/navigation_bootstrap.dart'
     show
         apiClientProvider,
@@ -89,6 +90,10 @@ class TenantHomeScreen extends ConsumerStatefulWidget {
 class _TenantHomeScreenState extends ConsumerState<TenantHomeScreen> {
   bool _scheduledRefresh = false;
 
+  /// The name of the company the app is signed in to (T-5456); null while
+  /// it is not known, then the title of the screen is the app's own name.
+  String? _companyName;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -101,7 +106,31 @@ class _TenantHomeScreenState extends ConsumerState<TenantHomeScreen> {
       unawaited(
         ref.read(definitionHomeControllerProvider).refreshInBackground(),
       );
+      unawaited(_loadCompanyName());
     });
+  }
+
+  /// Reads the name of the company: the first membership of the signed-in
+  /// user is the tenant of this session (the bootstrap checks the same
+  /// first entry). A membership that cannot be read leaves the title as
+  /// the app's own name — it is never a failure of the screen.
+  Future<void> _loadCompanyName() async {
+    try {
+      final response = await ref
+          .read(homeGatewayProvider)
+          .get('/api/v1/me/memberships');
+      final data = response.data as Map<String, dynamic>;
+      final memberships = data['memberships'];
+      if (memberships is! List || memberships.isEmpty) return;
+      final first = memberships.first;
+      if (first is! Map) return;
+      final name = first['tenant_display_name'];
+      if (name is! String || name.isEmpty) return;
+      if (!mounted) return;
+      setState(() => _companyName = name);
+    } on Object {
+      return;
+    }
   }
 
   @override
@@ -131,7 +160,10 @@ class _TenantHomeScreenState extends ConsumerState<TenantHomeScreen> {
     return Scaffold(
       key: const Key('tenant-home-screen'),
       appBar: AppBar(
-        title: Text(tr('home.appBarTitle')),
+        title: Text(
+          _companyName ?? tr('home.appBarTitle'),
+          key: const Key('tenant-home-title'),
+        ),
         actions: const [LanguageSwitcher(), SizedBox(width: 8)],
       ),
       // Deliberately no `CircularProgressIndicator`/`LinearProgressIndicator`
@@ -193,6 +225,12 @@ class _TenantHomeScreenState extends ConsumerState<TenantHomeScreen> {
 }
 
 // ── §8.4 Providers ──────────────────────────────────────────────────────────
+
+/// The gateway the home screen reads the name of the company with (T-5456)
+/// — the app's own API client; a test overrides it with a fake.
+final homeGatewayProvider = Provider<HttpGateway>(
+  (ref) => ref.watch(apiClientProvider),
+);
 
 final definitionCacheHolderProvider = Provider<ActiveDefinitionCacheHolder>((
   ref,

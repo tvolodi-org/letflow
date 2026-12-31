@@ -1,15 +1,16 @@
-// T-5335 (REQ-745): the 390 px pictures of the count screen with the names
-// of the masters on its lines, of the surplus sheet with its pickers and of
-// the unit picker with the active catalog_uom list. en/ru/kk, light/dark.
+// T-5335 (REQ-745): the pictures of the count screen with the names of the
+// masters on its lines, of the surplus sheet with its pickers and of the
+// unit picker with the active catalog_uom list, at 390 and 1440 px,
+// en/ru/kk, light/dark.
 // Writes the PNGs to $TEAM_TASKDIR/shots: the evidence of the state table.
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/design_system/design_system.dart';
 import 'package:letflow/api/api_error.dart';
 import 'package:letflow/features/codes/codes.dart';
 import 'package:letflow/features/stock/count_detail_screen.dart';
@@ -19,6 +20,7 @@ import 'package:letflow/i18n/ui_locale.dart';
 
 import '../../support/fake_put_capable_http_gateway.dart';
 import '../../support/load_test_catalogue.dart';
+import '../../support/theme_shots.dart';
 import '../codes/fakes.dart';
 import 'fakes_voice.dart';
 
@@ -33,7 +35,6 @@ const _unit2 = '44444444-4444-4444-8444-444444444444';
 const _query = '/api/v1/entities/query';
 
 late FakeScanSource source;
-late Directory _dir;
 
 Map<String, dynamic> _line() => {
   'line_no': 1,
@@ -112,10 +113,8 @@ Widget _app(FakePutCapableHttpGateway g, Widget home, bool dark) =>
           voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
         ],
         child: MaterialApp(
-          theme: ThemeData(
-            fontFamily: 'Roboto',
-            brightness: dark ? Brightness.dark : Brightness.light,
-          ),
+          debugShowCheckedModeBanner: false,
+          theme: letflowTheme(dark ? Brightness.dark : Brightness.light),
           home: home,
         ),
       ),
@@ -129,25 +128,17 @@ Future<void> _shot(WidgetTester t, String name) async {
     final b = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final img = await b.toImage(pixelRatio: 1);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
-    File('${_dir.path}/$name').writeAsBytesSync(data!.buffer.asUint8List());
+    File('${shotDirectory().path}/$name').writeAsBytesSync(
+      data!.buffer.asUint8List(),
+    );
   });
 }
 
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
-    for (final w in ['Regular', 'Medium', 'Bold']) {
-      final l = FontLoader('Roboto')
-        ..addFont(
-          File(
-            'assets/fonts/Roboto-$w.ttf',
-          ).readAsBytes().then((b) => ByteData.sublistView(b)),
-        );
-      await l.load();
-    }
-    _dir = Directory(
-      '${Platform.environment['TEAM_TASKDIR'] ?? Directory.systemTemp.path}/shots',
-    )..createSync(recursive: true);
+    await loadLetflowFonts();
+    shotDirectory();
   });
 
   for (final lang in ['en', 'ru', 'kk']) {
@@ -183,7 +174,14 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         await t.pumpAndSettle();
-        await _shot(t, 'count-detail-screen-$lang-$theme-390.png');
+
+        // The count screen at both widths of the matrix of a changed screen
+        // (390 and 1440), named by the shared convention of the app.
+        for (final width in const [390, 1440]) {
+          t.view.physicalSize = Size(width.toDouble(), 1500);
+          await t.pumpAndSettle();
+          await _shot(t, shotFileName('count-detail-screen', lang, theme, width));
+        }
       });
 
       testWidgets('surplus sheet with the pickers $lang $theme', (t) async {
@@ -241,11 +239,29 @@ void main() {
         await t.ensureVisible(find.byKey(const Key('stock-surplus-open')));
         await t.tap(find.byKey(const Key('stock-surplus-open')));
         await t.pumpAndSettle();
-        await _shot(t, 'surplus-line-sheet-dialog-$lang-$theme-390.png');
+        // Both widths of the matrix of a changed screen, named by the shared
+        // convention of the app.
+        for (final width in const [390, 1440]) {
+          t.view.physicalSize = Size(width.toDouble(), 900);
+          await t.pumpAndSettle();
+          await _shot(
+            t,
+            shotFileName('surplus-line-sheet-dialog', lang, theme, width),
+          );
+        }
         // The unit picker: the active catalog_uom list.
+        t.view.physicalSize = const Size(390, 900);
+        await t.pumpAndSettle();
         await t.tap(find.byKey(const Key('stock-surplus-unit-choose')));
         await t.pumpAndSettle();
-        await _shot(t, 'surplus-unit-picker-dialog-$lang-$theme-390.png');
+        for (final width in const [390, 1440]) {
+          t.view.physicalSize = Size(width.toDouble(), 900);
+          await t.pumpAndSettle();
+          await _shot(
+            t,
+            shotFileName('surplus-unit-picker-dialog', lang, theme, width),
+          );
+        }
       });
     }
   }
