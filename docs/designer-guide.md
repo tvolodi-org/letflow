@@ -232,6 +232,6 @@ for now they are part of the definition's data and are described in `docs/defini
 * **Platform steps** (functions that create or change a tenant, such as registering a company) exist only in the
   platform tenant. A definition of an ordinary company cannot carry one; the editor refuses it.
 * The function catalogue is fixed by the platform: new functions are added by a code change, not in the editor.
-  In a company tenant the function picker may show "The platform function catalogue is not available in this tenant."
+  In a company tenant the function picker may show "The platform function catalogue is not available in this company."
 * Adding an outbound destination is not a designer right (section 5).
 * Standard definitions that come with a module are locked: copy them as a draft to change a version of your own.
