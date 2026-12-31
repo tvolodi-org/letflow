@@ -18,7 +18,7 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
     m = Assets.manifest()
 
     assert m.id == "assets"
-    assert m.version == "0.36.0"
+    assert m.version == "0.37.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org", "stock"]
     assert m.pack == "modules/assets/pack.json"
 
@@ -106,6 +106,12 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
              "type" => "object",
              "properties" => %{
                "currency" => %{"type" => "string", "minLength" => 3, "maxLength" => 3},
+               "expiry_reminder_days" => %{
+                 "type" => "integer",
+                 "minimum" => 1,
+                 "maximum" => 3650
+               },
+               # the key before REQ-754: still accepted, so a tenant that stored it keeps its value
                "expiry_reminder_lead_days" => %{
                  "type" => "integer",
                  "minimum" => 1,
