@@ -129,6 +129,7 @@ export function AssetCountOrderForm({ order, onSaved, onDiscard }: { order?: Ass
             clear('chair_employee_id')
           }}
           options={refOptions(chairChoices)}
+          placeholder={t('assets.count.form.chairPlaceholder')}
           required
           error={err('chair_employee_id')}
         />

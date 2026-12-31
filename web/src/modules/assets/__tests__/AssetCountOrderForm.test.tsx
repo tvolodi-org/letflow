@@ -42,6 +42,8 @@ describe('T4 local checks', () => {
     fakeCounts(clientMock)
     renderAssets(LIST, FULL)
     const form = await openForm()
+    // the chair is a person: the empty field asks for a name or a personnel number (design note)
+    expect(within(form).getByTestId(`${CHAIR}-input`)).toHaveAttribute('placeholder', 'Search by name or personnel number')
     await userEvent.click(within(form).getByTestId('count-save'))
     const banner = await within(form).findByText(/Department, Kinds of assets, Planned start, Planned end, Commission chair/)
     expect(banner).toBeInTheDocument()
