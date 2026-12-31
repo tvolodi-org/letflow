@@ -100,7 +100,7 @@ describe(`${FILE}: the walk compares the accrual lines and their sum with the sc
     expect(step('U2a').skip_if).toEqual({ var: 'earned_days', equals: '0.00' })
   })
 
-  it('compares the second month of service with the screen, and skips the step when the card has one month only', () => {
+  it('names the first month of the service only: no step compares a second month', () => {
     // The walk names the FIRST month of the service only: a step that named a second month would
     // depend on the number of the months of the service, and the driver can skip a step on one
     // value only, so such a step would be red on the nights the card has fewer months.
