@@ -44,6 +44,26 @@ function dedupe(errs: LeError[]): LeError[] {
   })
 }
 
+/** Scrolls the element into the middle of the view of EVERY scrollable ancestor - the box of the lines and the
+ *  page itself. `scrollIntoView` alone stops at the box that scrolls: the page of a long document would stand
+ *  at its top with the refused field far below it. */
+function scrollIntoViewDeep(el: HTMLElement): void {
+  el.scrollIntoView?.({ block: 'center' })
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const overflow = window.getComputedStyle(node).overflowY
+    if (overflow !== 'auto' && overflow !== 'scroll' && overflow !== 'overlay') continue
+    if (node.scrollHeight <= node.clientHeight) continue
+    const r = el.getBoundingClientRect()
+    const box = node.getBoundingClientRect()
+    node.scrollTop += r.top - box.top - (box.height - r.height) / 2
+  }
+  // The page itself: the viewport is not an element with an overflow, so it is scrolled by hand. The page of a
+  // long document stands at its top otherwise, with the refused field far below it.
+  const r = el.getBoundingClientRect()
+  const top = r.top + window.scrollY - (window.innerHeight - r.height) / 2
+  window.scrollTo?.({ top: Math.max(0, top), behavior: 'auto' })
+}
+
 export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   const { lines, onChange, columns, blank, duplicate, isBlank, max, mode, onModeChange, readOnly = false, state = 'ready', screenId } = props
   const t = useLinesT()
@@ -146,27 +166,43 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   // ---- virtual rows (grid and saved table) ----
   const gridV = useVirtualRows(view.length, '--lines-row-h', 40)
   const savedV = useVirtualRows(view.length, '--lines-row-h-compact', 36)
+  // The scroll of the hook is a stable function, but the object the hook returns is new on every render; it is
+  // taken out of the object so the hooks that scroll do not depend on a new object on every render.
+  const scrollGridToRow = gridV.scrollToRow
 
   // ---- focus ----
   const pending = useRef<{ id: number; col: string } | null>(null)
+  // REQ-775 AC4: the row of a refused line that the page has to scroll to (the box of the lines is not the screen).
+  const pageJump = useRef<number | null>(null)
+  // REQ-775 AC4: the column of the form that takes the focus (the refused line opens in its own form).
+  const formPending = useRef<string | null>(null)
   const [, bump] = useState(0)
-  const focusCell = (index: number, col: string) => {
-    pending.current = { id: idsRef.current[index]!, col }
-    const pos = view.indexOf(index)
-    if (pos >= 0) gridV.scrollToRow(pos)
-    bump((n) => n + 1)
-  }
+  const focusCell = useCallback(
+    (index: number, col: string) => {
+      pending.current = { id: idsRef.current[index]!, col }
+      const pos = view.indexOf(index)
+      if (pos >= 0) scrollGridToRow(pos)
+      bump((n) => n + 1)
+    },
+    [view, scrollGridToRow],
+  )
   useEffect(() => {
     const p = pending.current
     if (!p) return
-    const cell = rootRef.current?.querySelector<HTMLElement>(`tr[data-id="${p.id}"] td[data-col="${p.col}"]`)
+    const row = rootRef.current?.querySelector<HTMLElement>(`tr[data-id="${p.id}"]`)
+    const cell = row?.querySelector<HTMLElement>(`td[data-col="${p.col}"]`)
     const ctl = cell?.querySelector<HTMLElement>('input, select, button')
     if (ctl) {
       ctl.focus()
+      // REQ-775 AC4: the page scrolls to the refused line too, not only the box of the lines.
+      if (pageJump.current === p.id) {
+        pageJump.current = null
+        if (row) scrollIntoViewDeep(row)
+      }
       pending.current = null
     }
   })
-  const editableCols = columns.filter((c) => c.cell)
+  const editableCols = useMemo(() => columns.filter((c) => c.cell), [columns])
   const firstCol = editableCols[0]?.key ?? 'item'
 
   // ---- add, duplicate, delete ----
@@ -403,6 +439,9 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
     setForm({ open: true, idx, draft: idx >= 0 ? lines[idx]! : blank(), showErr: false })
   }
   const formErrs = props.validateLine ? props.validateLine(form.draft) : []
+  // REQ-775 AC4: the errors the caller holds for the open line (the server named the line and the field) are
+  // written in the form too: the open form is the only place where the error of a line is read in words.
+  const formCallerErrs = form.idx >= 0 ? props.errors?.[form.idx] ?? [] : []
   const saveForm = (andNext: boolean) => {
     if (formErrs.length > 0) {
       setForm((f) => ({ ...f, showErr: true }))
@@ -430,7 +469,15 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
       requestAnimationFrame(() => rootRef.current?.querySelector<HTMLElement>('.lf-le__form [data-le-first] input, .lf-le__form [data-le-first] select')?.focus())
     } else setForm((f) => ({ ...f, open: false }))
   }
-  const formErrFor = (col: string): string | undefined => (form.showErr ? formErrs.find((e) => e.col === col)?.message : undefined)
+  const formErrFor = (col: string): string | undefined => {
+    // The error of the caller (the server refused this field of this line) comes first: it is the answer of
+    // the server, the live validation of the line is only the check of the browser.
+    const own = formCallerErrs.find((e) => e.col === col)?.message
+    if (own !== undefined) return own
+    return form.showErr ? formErrs.find((e) => e.col === col)?.message : undefined
+  }
+  /** The error of a line that names no field (the whole line is refused). */
+  const formLineErr = formCallerErrs.filter((e) => !e.col).map((e) => e.message).join('. ')
 
   // ---- next error ----
   const errCursor = useRef(-1)
@@ -448,6 +495,58 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
     }
     setFlash(ids[after]!)
   }
+
+  // ---- jump to the line a refused save names ----
+  // The rows are virtual: only the window is mounted, so a refusal at a far line (the server names it with
+  // line_no) would leave the user at the top of the list, with the line marked nowhere in sight. The line the
+  // caller refused comes into view and takes the focus.
+  const jumped = useRef(-1)
+  const focusRequest = props.focusRequest
+  useEffect(() => {
+    if (!focusRequest) return
+    if (jumped.current === focusRequest.token) return
+    const line = focusRequest.line
+    const id = idsRef.current[line]
+    if (id === undefined) return
+    // the first refused field of the refused line (the field the server named)
+    const bad = props.errors?.[line]?.find((e) => e.col)?.col ?? firstCol
+    const col = editableCols.some((c) => c.key === bad) ? bad : firstCol
+    if (effMode === 'form') {
+      // the line by line mode shows one line at a time: the refused line opens in its own form and the field
+      // of its error takes the focus (the page scrolls to it, see the effect below).
+      jumped.current = focusRequest.token
+      formPending.current = col
+      setForm({ open: true, idx: line, draft: lines[line]!, showErr: true })
+      return
+    }
+    if (search.trim() !== '') {
+      // the view is filtered and the refused line may be hidden by the filter: clear it, then jump
+      setSearch('')
+      return
+    }
+    jumped.current = focusRequest.token
+    pageJump.current = id
+    focusCell(line, col)
+    setFlash(id)
+  }, [focusRequest, focusCell, search, props.errors, editableCols, firstCol, effMode, lines])
+
+  // The field of the refused line takes the focus and the page scrolls to it: the field and the text of its
+  // error must be in sight. The page stands at its top on a phone, and the box of the lines is not the screen.
+  useEffect(() => {
+    const col = formPending.current
+    if (col === null || !form.open) return
+    const formEl = rootRef.current?.querySelector<HTMLElement>('.lf-le__form')
+    if (!formEl) return
+    const field = formEl.querySelector<HTMLElement>(`[data-le-col="${col}"]`) ?? formEl.querySelector<HTMLElement>('[data-le-first]')
+    const ctl = field?.querySelector<HTMLElement>('input, select, textarea, button')
+    if (!ctl) {
+      formPending.current = null
+      return
+    }
+    ctl.focus()
+    if (field) scrollIntoViewDeep(field)
+    formPending.current = null
+  })
 
   // ---- status line (errors of the focused row) ----
   const [focusLine, setFocusLine] = useState<number | null>(null)
@@ -707,13 +806,18 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
               }}
             >
               <h3 className="lf-le__formtitle">{form.idx >= 0 ? t('editLine', { n }) : t('newLine', { n })}</h3>
+              {formLineErr !== '' && (
+                <p className="lf-error" role="alert">
+                  {formLineErr}
+                </p>
+              )}
               <div className="lf-le__formrow">
                 {editableCols.map((c, k) => {
                   const err = formErrFor(c.key)
                   const hidden = c.skip?.(form.draft)
                   if (hidden) return null
                   return (
-                    <div key={c.key} className="lf-field" data-le-first={k === 0 ? '' : undefined}>
+                    <div key={c.key} className="lf-field" data-le-first={k === 0 ? '' : undefined} data-le-col={c.key}>
                       <label className="lf-label" htmlFor={`lf-le-f-${screenId}-${c.key}`}>
                         {c.label}
                       </label>
