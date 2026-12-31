@@ -91,7 +91,17 @@ defmodule Letflow.Scripts.CdQaDecideTest do
   end
 
   defp decide(repo, env) do
-    base = %{"RUN_SHA" => "", "TIP" => "", "TIP_GIT" => "", "TIP_RUN" => "", "QA_HEALTH" => ""}
+    # CD_NOW is pinned outside the nightly window: no row may depend on the wall clock.
+    base = %{
+      "RUN_SHA" => "",
+      "TIP" => "",
+      "TIP_GIT" => "",
+      "TIP_RUN" => "",
+      "QA_HEALTH" => "",
+      "CD_EVENT" => "workflow_run",
+      "CD_NOW" => "1200"
+    }
+
     env = base |> Map.merge(Map.new(env, fn {k, v} -> {to_string(k), v} end)) |> Enum.to_list()
     {out, status} = System.cmd("bash", [@script], cd: repo, env: env)
     {out, status}
@@ -287,9 +297,61 @@ defmodule Letflow.Scripts.CdQaDecideTest do
     end
   end
 
+  describe "nightly hold (T-5535)" do
+    test "a CI-triggered run inside 22:30-23:30 UTC does not deploy", %{f: f} do
+      c = f["C"]
+      held = "held: nightly window 2230-2330 UTC, tip #{c} is deployed after it"
+      env = [RUN_SHA: c, TIP: c, TIP_GIT: c, QA_HEALTH: health(f["A"])]
+
+      for now <- ["2230", "2251", "2329"] do
+        decide(f["repo"], env ++ [CD_NOW: now]) |> assert_decision(0, false, held)
+      end
+
+      # An empty event is read as workflow_run: held too.
+      decide(f["repo"], env ++ [CD_EVENT: "", CD_NOW: "2251"])
+      |> assert_decision(0, false, held)
+    end
+
+    test "outside the window (also at its end, and with an unreadable time) it deploys", %{f: f} do
+      c = f["C"]
+      env = [RUN_SHA: c, TIP: c, TIP_GIT: c, QA_HEALTH: health(f["A"])]
+
+      for now <- ["0000", "0900", "2229", "2330", "2359", "junk"] do
+        decide(f["repo"], env ++ [CD_NOW: now])
+        |> assert_decision(0, true, "QA sha #{f["A"]} behind tip #{c}, deploying tip")
+      end
+    end
+
+    test "manual and scheduled runs have no run sha and are never held", %{f: f} do
+      c = f["C"]
+
+      for event <- ["workflow_dispatch", "schedule"] do
+        env = [TIP: c, TIP_GIT: c, TIP_RUN: "success", CD_EVENT: event, CD_NOW: "2251"]
+
+        decide(f["repo"], env ++ [QA_HEALTH: health(f["A"])])
+        |> assert_decision(0, true, "QA sha #{f["A"]} behind tip #{c}, deploying tip")
+
+        decide(f["repo"], env ++ [QA_HEALTH: health(c)])
+        |> assert_decision(0, false, "QA already at tip #{c}")
+      end
+    end
+
+    test "manual and scheduled runs still refuse a tip that is not green", %{f: f} do
+      c = f["C"]
+
+      for event <- ["workflow_dispatch", "schedule"],
+          tip_run <- ["failure", "in_progress", "none"] do
+        env = [TIP: c, TIP_GIT: c, TIP_RUN: tip_run, CD_EVENT: event]
+
+        decide(f["repo"], env ++ [QA_HEALTH: health(f["A"])])
+        |> assert_decision(0, false, "#{event} run, tip #{c}; tip run #{tip_run}")
+      end
+    end
+  end
+
   test "script errors are neither 0 nor 3 (the caller reports `cd-qa: decide error`)", %{f: f} do
     c = f["C"]
-    env = [RUN_SHA: c, TIP: c, TIP_GIT: c, QA_HEALTH: health(f["A"])]
+    env = [RUN_SHA: c, TIP: c, TIP_GIT: c, QA_HEALTH: health(f["A"]), CD_NOW: "1200"]
 
     {_out, status} =
       System.cmd("bash", [@script, "unexpected-arg"],
