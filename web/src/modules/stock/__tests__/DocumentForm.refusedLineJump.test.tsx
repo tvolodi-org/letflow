@@ -60,8 +60,7 @@ afterEach(() => {
 })
 
 describe('REQ-775 AC4: a refusal at a far line brings the line into view', () => {
-  it('a save refused at line 735 of a 1000-line document scrolls to that line, marks it and gives it the focus', async () => {
-    clientMock.put.mockRejectedValue(refusal(422, 'quantity_invalid', { field: 'quantity', line_no: REFUSED_LINE }))
+  const renderForm = () =>
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <AccessStateProvider state={withPost}>
@@ -73,6 +72,10 @@ describe('REQ-775 AC4: a refusal at a far line brings the line into view', () =>
         </AccessStateProvider>
       </QueryClientProvider>,
     )
+
+  it('a save refused at line 735 of a 1000-line document scrolls to that line, marks it and gives it the focus', async () => {
+    clientMock.put.mockRejectedValue(refusal(422, 'quantity_invalid', { field: 'quantity', line_no: REFUSED_LINE }))
+    renderForm()
     await screen.findByTestId('document-form')
     // the window of the virtual rows holds the first lines only: the refused line is not mounted
     expect(rowOfNo(REFUSED_LINE)).toBeUndefined()
@@ -87,5 +90,38 @@ describe('REQ-775 AC4: a refusal at a far line brings the line into view', () =>
     expect(within(row).getByLabelText('Quantity')).toHaveAttribute('aria-invalid', 'true')
     // the list scrolled to the refused line: it is no longer at the top
     expect((screen.getByTestId('lines-scroll') as HTMLElement).scrollTop).toBeGreaterThan(0)
+  })
+
+  it('in the lines card of the real screen (narrower than the grid needs) the refused line opens in its form and its field takes the focus', async () => {
+    // The lines card of a document beside the list of documents is narrower than the 560 px the grid
+    // needs, so the editor draws the lines one by one: the refused line opens in its own form.
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 390, height: 600, top: 0, left: 0, right: 390, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
+    clientMock.put.mockRejectedValue(refusal(422, 'quantity_invalid', { field: 'quantity', line_no: REFUSED_LINE }))
+    renderForm()
+    await screen.findByTestId('document-form')
+
+    fireEvent.click(screen.getByRole('button', { name: stockMessages.en['stock.doc.save'] }))
+
+    expect(await screen.findByText('Editing line 735')).toBeInTheDocument()
+    const field = screen.getByLabelText(stockMessages.en['stock.col.quantity'])
+    expect(field).toHaveFocus()
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    // the text of the refusal stands under the field
+    expect(screen.getByText(stockMessages.en['stock.doc.error.quantity_invalid'])).toBeInTheDocument()
+    spy.mockRestore()
+  })
+
+  it('a refusal that names a header field keeps the focus in the header (the header goes first)', async () => {
+    clientMock.put.mockRejectedValue(refusal(422, 'field_required', { field: 'responsible_id' }))
+    renderForm()
+    await screen.findByTestId('document-form')
+
+    fireEvent.click(screen.getByRole('button', { name: stockMessages.en['stock.doc.save'] }))
+
+    const field = await screen.findByTestId('stock-picker-responsible-input')
+    await waitFor(() => expect(field).toHaveFocus())
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    // the lines editor did not jump to a line: the refusal named no line
+    expect(rowOfNo(REFUSED_LINE)).toBeUndefined()
   })
 })

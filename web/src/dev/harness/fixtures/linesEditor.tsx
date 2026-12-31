@@ -225,18 +225,21 @@ const editSaveThen = (after: () => boolean) => {
       }
       return false
     }
-    const done = after()
-    // The lines card sits under the header card when the list column is shown: bring it to the top of the window.
-    if (done) document.querySelector('.lf-doc__lines')?.scrollIntoView({ block: 'start' })
-    return done
+    // The page scrolls to the refused field by itself (the editor does it): the harness scrolls nothing.
+    return after()
   }
 }
-/** The refused line is in view: the row of the line the refusal named is mounted in the panel. */
-const refusedLineInView = (no: number) => {
+/** The refused field is in view and has the focus: the form of the line by line mode (the lines card of the
+ *  document is narrower than the grid needs) or the cell of the grid. */
+const refusedFieldFocused = (no: number) => {
+  const field = document.querySelector<HTMLElement>('.lf-le__form [data-le-col="quantity"]')
+  const ctl = field?.querySelector<HTMLElement>('input, select, textarea, button')
+  if (ctl && document.activeElement === ctl) return true
   const row = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="line-editor-row"]')).find(
     (r) => r.querySelector('td.is-idx')?.textContent === String(no),
   )
-  return !!row
+  const cell = row?.querySelector<HTMLElement>('td[data-col="quantity"] input')
+  return !!cell && document.activeElement === cell
 }
 
 function Direct({ state }: { state: 'loading' | 'error' | 'noperm' }): ReactElement {
@@ -349,7 +352,7 @@ export const linesEditorScreens: HarnessScreen[] = [
   screen('lines-grid-1000', '/lines-1000', () => (mode('grid'), withAuth(<Script step={editThen(() => scrollLines(0.7))}><Page /></Script>))),
   // REQ-775 AC4: the save of the 1000-line draft is refused at line 735; the editor brings that far line into view.
   screen('lines-grid-refused', '/lines-1000', () => (mode('grid'), withAuth(
-    <Script step={editSaveThen(() => refusedLineInView(735))}><Page /></Script>))),
+    <Script step={editSaveThen(() => refusedFieldFocused(735))}><Page /></Script>))),
   screen('lines-grid-validation', '/lines-bad', () => (mode('grid'), withAuth(
     <Script step={editThen(() => {
       const save = button(SAVE_LABELS)

@@ -194,11 +194,13 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
       const placed = placeError(e)
       if (placed.key) {
         setErrors({ [placed.key]: placed.messageId })
-        // REQ-775 AC4: a refusal that names a line brings that line into view (the rows are virtual).
+        // REQ-775 AC4: a refusal that names a line brings that line into view and gives it the focus (the rows
+        // of the lines are virtual, so a far line would be marked out of sight). A refusal that names a header
+        // field keeps the focus in the header - the header goes first.
         const line = documentErrorInfo(e).lineNo
         if (line !== undefined) setFocusRequest({ line: line - 1, token: ++focusToken.current })
+        else focusInvalid()
         if (tabsLayout) setTab(paneOfKey(placed.key))
-        focusInvalid()
       } else setBanner(t(placed.messageId))
     },
   })
