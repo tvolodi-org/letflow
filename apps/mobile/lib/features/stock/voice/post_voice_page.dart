@@ -6,7 +6,23 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../../i18n/i18n.dart';
+import '../stock_bars.dart';
 import 'post_voice_controller.dart';
+
+/// The text below the title bar says WHICH document: the spoken summary
+/// opens with the words of the title ("Post the document: ..."), which the
+/// screen writes once, in the title bar. The speech keeps the whole phrase.
+String postSummaryText(String summary) {
+  for (final locale in kEntitiesUiLocales) {
+    final prefix = '${tr('stock.voice.post.title', uiLocale: locale)}:';
+    if (summary.startsWith(prefix)) {
+      final rest = summary.substring(prefix.length).trimLeft();
+      if (rest.isEmpty) return summary;
+      return rest[0].toUpperCase() + rest.substring(1);
+    }
+  }
+  return summary;
+}
 
 class PostVoicePage extends StatefulWidget {
   const PostVoicePage({super.key, required this.controller});
@@ -56,13 +72,14 @@ class _PostVoicePageState extends State<PostVoicePage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_c.training) const PracticeNotice(canTurnOff: false),
                 Expanded(
                   child: SingleChildScrollView(
                     child: Semantics(
                       label: tr('stock.voice.post.title'),
                       child: Text(
                         key: const Key('post-voice-summary'),
-                        _c.summary,
+                        postSummaryText(_c.summary),
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ),

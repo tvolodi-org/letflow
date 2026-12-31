@@ -309,13 +309,13 @@ One shape, built later by the implementing requirement:
   implementing requirement**.
 
 **Built by C12** (`Letflow.Modules.Assets.Reminders`): the lead time is the module setting
-`expiry_reminder_lead_days` (1..3650, no default; absent means no reminder); the flag is
+`expiry_reminder_days` (1..3650; 30 days when the company sets none, REQ-754); the flag is
 `:asset_notifications_enabled` (default off); the `trigger_ref` is a UUID derived from the card id and its
 `valid_until`, so a renewed date sends again; the call is the synchronous `Notifications.deliver/6` (the async
 `start_delivery/5` could double send between ticks). The material responsible employee is read through
-`Letflow.Modules.Assets.Responsible.employee_id/2`, which answers none until the asset register (C8, C10)
-exists: nothing is sent in production until that function is wired, and the "positive balance" condition
-moves there too.
+`Letflow.Modules.Assets.Responsible.employee_id/2`, which reads the register of the card (C8, C10): the to
+side of its latest posted, not reversed commission, change or hand over; a card that is not in the register
+(never commissioned, or written off) has no responsible employee, so it gets no reminder.
 
 ## 10. Open owner questions
 
