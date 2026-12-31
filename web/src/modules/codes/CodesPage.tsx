@@ -630,6 +630,7 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
           tools={
             <>
         <FilterBar
+          className="lf-toolbar--search-inline"
           search={
             <Field
               label={t('codes.list.searchValue')}

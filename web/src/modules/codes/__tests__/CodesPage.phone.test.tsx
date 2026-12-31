@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { phoneMedia } from '@/test-utils/phoneLayout'
 import { fakeServer, rec, readOnly, renderCodes } from './codesTestKit'
 
 expect.extend(jestDomMatchers)
@@ -29,14 +30,7 @@ const DATA = () => ({
 
 /** The window of the step: a phone (the media query of the layout) or a desktop. */
 function phoneWindow(phone: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: phone && query.includes('640px'),
-    media: query,
-    onchange: null,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  }))
+  vi.stubGlobal('matchMedia', phoneMedia(phone))
 }
 
 beforeEach(() => {
