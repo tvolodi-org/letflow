@@ -8,6 +8,7 @@ import DocumentNewPage from '@/modules/assets/documents/DocumentNewPage'
 import DocumentPage from '@/modules/assets/documents/DocumentPage'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { OpenPicker } from './assetsPickerOpen'
 import { ClickButton, EDIT_LABELS, SAVE_LABELS, routes as baseRoutes } from './assetsDocuments'
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
@@ -38,6 +39,9 @@ const DOCS: Record<string, Record<string, unknown>> = {
     id: 'op-posted', state: 'posted', number: 'AOP-2026-000001', issued_at: '2026-11-03T09:30:00Z', posted_at: '2026-11-03T10:00:00Z',
     posted_by: '5c1f0d2e-7a3b-4c4d-8e9f-0a1b2c3d4e5f', ...head, lines: LINES,
   },
+  // REQ-970: a draft without the material responsible on its first line, and one that holds retired records
+  'op-missing': { id: 'op-missing', state: 'draft', number: null, ...head, lines: [ln(1, { material_responsible_id: '' })] },
+  'op-retired': { id: 'op-retired', state: 'draft', number: null, ...head, lines: [ln(1, { location_id: 'l9', material_responsible_id: 'e9' })] },
   'op-empty': { id: 'op-empty', state: 'draft', number: null, ...head, external_ref_system: null, external_ref_id: null, lines: [] },
 }
 const CHECK = {
@@ -51,11 +55,20 @@ const CHECK = {
   ],
 }
 
+/** REQ-970: retired records: the lists do not hold them, the read by id does. */
+const RETIRED = [
+  rec('l9', 'location_node', { code: 'OLD-R', name: 'Closed store room', active: false }),
+  rec('e9', 'org_employee', { code: 'E-001', full_name: 'Dana Omarova', active: false }),
+]
+
 const routes: FixtureRoute[] = [
   {
     match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
     reply: (state, p, body) => {
       const b = (body ?? {}) as { entity_type?: string; filters?: { field: string; op: string; value?: unknown }[] }
+      const wanted = b.filters?.length === 1 && b.filters[0]!.field === 'record_id' ? (b.filters[0]!.value as string[]) : []
+      const retired = RETIRED.filter((r) => r.entity_type === b.entity_type && wanted.includes(r.record_id))
+      if (retired.length > 0) return { status: 200, body: { items: retired, next_cursor: null } }
       if (b.entity_type !== 'assets_card') return baseRoutes[0]!.reply(state, p, body)
       const ids = b.filters?.find((f) => f.field === 'record_id')?.value
       const own = Array.isArray(ids) ? CARDS.filter((r) => ids.includes(r.record_id)) : state === 'empty' ? [] : CARDS
@@ -106,7 +119,23 @@ const view = (name: string, id: string, extra?: (el: ReactElement) => ReactEleme
   name, routes, initialPath: `/${id}`, routePattern: '/:id', render: () => withOpeningAuth((extra ?? ((e) => e))(<DocumentPage />)),
 })
 
+/** REQ-970: the open list of a record cell (a shot cannot click): Edit first, then the cell is focused. */
+const cellPicker = (name: string, field: string, term?: string) =>
+  view(name, 'op-draft', (e) => (
+    <OpenPicker testId={`asset-opening-${field}-ln-0-${field}`} term={term}>
+      <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>
+    </OpenPicker>
+  ))
+
 export const assetsOpeningScreens: HarnessScreen[] = [
+  cellPicker('asset-document-op-picker', 'responsible'),
+  cellPicker('asset-document-op-picker-nomatch', 'location', 'zzz'),
+  view('asset-document-op-retired', 'op-retired', (e) => <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>),
+  view('asset-document-op-missing', 'op-missing', (e) => (
+    <ClickButton labels={SAVE_LABELS}>
+      <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>
+    </ClickButton>
+  )),
   creating('asset-document-op-new'),
   creating('asset-document-op-errors', (e) => <ClickButton labels={SAVE_LABELS}>{e}</ClickButton>),
   view('asset-document-op-draft', 'op-draft'),
