@@ -12,6 +12,13 @@
  *  dated the first of the month after it, so the first line of the answer is the first of February of
  *  that year. The screen writes a date the way the language writes it (the Russian screen writes the
  *  day first), so the row of the screen carries `01-02-<year>`.
+ *
+ *  The NUMBER of the lines is read from the ANSWER and never from the calendar of the runner: the
+ *  server counts the months of the service with its own calendar, and the run of the night may
+ *  happen on the first day of a month, when the server is still in the month before. The earned days
+ *  of the answer are '0.00' exactly when the card has no full month of service yet (the answer then
+ *  carries no line at all) and '2.00' exactly when it has one month of service only (the pack of the
+ *  country gives 24 days a year, so a full month of service earns 2.00 days).
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -37,6 +44,10 @@ const step = (id: string): Step => {
   return found
 }
 const verbsOf = (id: string): Record<string, unknown>[] => step(id).ui ?? []
+const textsOf = (id: string): string[] =>
+  verbsOf(id).flatMap((v) => (typeof v.expect_visible === 'string' ? [v.expect_visible] : []))
+const rowsOf = (id: string): string[] =>
+  verbsOf(id).flatMap((v) => (typeof v.expect_row === 'string' ? [v.expect_row] : []))
 
 describe(`${FILE}: the walk compares the accrual lines and their sum with the screen`, () => {
   it('gives the card an assignment before the leave steps (the accrual starts at the assignment)', () => {
@@ -51,33 +62,62 @@ describe(`${FILE}: the walk compares the accrual lines and their sum with the sc
     expect(step('U1').do?.path).toBe('/api/v1/modules/hr/employees/${employee_card_id}/leave-balance?accrual=months')
   })
 
-  it('names the first accrual line of the answer by its date and keeps its days', () => {
-    expect(step('U1').save?.accrual_line_days).toBe('$.accrual[?date=${previous_month_year}-02-01].days')
+  it('reads the earned days, the recalculated balance and the sum of the movements from the answer', () => {
+    expect(step('U1').save).toEqual({
+      earned_days: '$.earned',
+      recalculated_balance: '$.recalculated_balance',
+      movements_sum: '$.balance',
+    })
   })
 
-  it('compares the line with the row of the screen: the date of the first month of service and the days of the answer', () => {
-    const rows = verbsOf('U2').flatMap((v) => (typeof v.expect_row === 'string' ? [v.expect_row] : []))
-    expect(rows).toContain('01-02-${previous_month_year}')
-    expect(rows).toContain('${accrual_line_days}')
+  it('names the first accrual line of the answer by its date and keeps its days', () => {
+    expect(step('U1b').save?.accrual_line_days).toBe('$.accrual[?date=${previous_month_year}-02-01].days')
+    expect(step('U1b').do?.path).toContain('accrual=months')
+  })
+
+  it('reads the line of the answer in a step of its own, skipped when the answer carries no line', () => {
+    // The save of a line that the answer does not carry fails the step, so the line is read apart:
+    // the earned days of the answer are '0.00' exactly when the card has no full month of service.
+    expect(step('U1').save?.accrual_line_days).toBeUndefined()
+    expect(step('U1b').skip_if).toEqual({ var: 'earned_days', equals: '0.00' })
+  })
+
+  it('compares the line with the row of the screen: the date of the first month of service AND the days of the answer', () => {
+    // The row is compared as a whole: the cells of a row carry no separator, so the days of the
+    // answer are a part of the text of the row. A row that shows another number does not answer it.
+    expect(rowsOf('U2a')).toEqual(['01-02-${previous_month_year}${accrual_line_days}'])
+    expect(step('U2a').skip_if).toEqual({ var: 'earned_days', equals: '0.00' })
   })
 
   it('compares the second month of service with the screen, and skips the step when the card has one month only', () => {
-    const rows = verbsOf('U2b').flatMap((v) => (typeof v.expect_row === 'string' ? [v.expect_row] : []))
-    expect(rows).toEqual(['01-03-${previous_month_year}'])
-    expect(step('U2b').skip_if).toEqual({ var: 'previous_month', equals: '1' })
+    expect(rowsOf('U2b')).toEqual(['01-03-${previous_month_year}'])
+    // The pack of the country gives 24 days a year, so one full month of service earns 2.00 days.
+    expect(step('U2b').skip_if).toEqual({ var: 'earned_days', equals: '2.00' })
+  })
+
+  it('reads the number of the accrual lines from the answer and never from the calendar of the runner', () => {
+    // The server counts the months of the service with its own calendar; the run of the night may
+    // happen on the first day of a month, when the server is still in the month before. A guard that
+    // reads the month of the runner would skip the wrong step then.
+    const guards = scenario.steps.flatMap((s) => (s.skip_if ? [s.skip_if] : []))
+    expect(guards.map((g) => g.var)).toEqual(['earned_days', 'earned_days', 'earned_days'])
+    expect(guards.some((g) => g.var === 'previous_month' || g.var === 'previous_month_year')).toBe(false)
   })
 
   it('compares the sum of the lines with the screen: the earned days and the sum of the recorded movements', () => {
-    expect(step('U1').save?.earned_days).toBe('$.earned')
-    expect(step('U1').save?.movements_sum).toBe('$.balance')
-    const texts = verbsOf('U2').flatMap((v) => (typeof v.expect_visible === 'string' ? [v.expect_visible] : []))
-    expect(texts).toContain('${earned_days}')
-    expect(texts).toContain('${movements_sum}')
+    // The sum of the recorded movements is compared with the sentence that names it, so the number
+    // cannot be answered by a date of the screen ('0.00' is in every date the card shows).
+    expect(textsOf('U2')).toContain('Записанные движения: ${movements_sum} дн.')
+    expect(textsOf('U2')).toContain('${earned_days}')
+    expect(textsOf('U2')).toContain('${recalculated_balance}')
   })
 
   it('compares the sum of the lines again after the correction of the run', () => {
     expect(step('U4b').save?.correction_recorded).toBe('$.balance')
-    const texts = verbsOf('U4c').flatMap((v) => (typeof v.expect_visible === 'string' ? [v.expect_visible] : []))
-    expect(texts).toContain('${correction_recorded}')
+    expect(step('U4b').save?.recalculated_after_correction).toBe('$.recalculated_balance')
+    const texts = textsOf('U4c')
+    expect(texts).toContain('Записанные движения: ${correction_recorded} дн.')
+    expect(texts).toContain('${earned_days}')
+    expect(texts).toContain('${recalculated_after_correction}')
   })
 })
