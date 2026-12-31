@@ -12,6 +12,9 @@ export const maintenanceQueryKeys = {
   users: (tenantId: string) => ['maintenance', tenantId, 'users'] as const,
   myOrders: (tenantId: string) => ['maintenance', tenantId, 'my-orders'] as const,
   plan: (tenantId: string, cardId: string) => ['maintenance', tenantId, 'plan', cardId] as const,
+  /** M-6: the STORED link of a card (its class and its per-card exceptions). Its own key: the plan of the
+   *  card and the link are two different answers of the server. */
+  cardClass: (tenantId: string, cardId: string) => ['maintenance', tenantId, 'card-class', cardId] as const,
   /** The calendar of one range, `from..until` (the month view and the week view differ by the range), with
    *  the two filters of the screen (`type` and the class). */
   calendar: (tenantId: string, range: string, type: string, classId: string) =>

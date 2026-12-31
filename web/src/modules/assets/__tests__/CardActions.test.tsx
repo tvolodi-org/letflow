@@ -216,7 +216,7 @@ describe('W1 pre-filled form: a draft, nothing posted before Save', () => {
     fakeServer(clientMock, DATA, (_m, p, b) => (p === `${API}/documents` ? { id: 'd9', kind: 'writeoff', state: 'draft', lines: [], ...b } : {}))
     renderAssets('/admin/assets/documents/new?kind=writeoff&asset=c-1', FULL)
     const form = await screen.findByTestId('document-form')
-    await waitFor(() => expect(within(form).getByLabelText(/^Department/)).toHaveDisplayValue('U1 - Head office'))
+    await waitFor(() => expect(within(form).getByLabelText(/^Department/)).toHaveDisplayValue('U1 – Head office'))
     const row = await lineHas('FA-1')
     expect(within(row).getByLabelText('Quantity')).toHaveValue('1')
     expect(writes()).toHaveLength(0)

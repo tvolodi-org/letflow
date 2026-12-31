@@ -389,16 +389,22 @@ describe('the meters of an equipment card', () => {
     expect(body['value']).toBe('90')
   })
 
-  it('counts the note in bytes, the measure the server uses, and refuses a note over the cap', async () => {
+  it('measures the note in bytes, shows no count, and a note over the cap is said at the field while Save waits', async () => {
     serve()
     renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
     await openMetersTab()
     fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
-    // a Cyrillic letter is two bytes: 300 letters are over the cap of 500 bytes
-    fireEvent.change(screen.getByTestId('meters-note'), { target: { value: 'я'.repeat(300) } })
-    expect(await screen.findByTestId('meters-note-counter')).toHaveTextContent('600')
+    // a Cyrillic letter is two bytes: 250 letters are the cap, one more is over it
+    fireEvent.change(screen.getByTestId('meters-note'), { target: { value: 'я'.repeat(250) } })
+    expect(screen.queryByText('The note is too long. Shorten it.')).not.toBeInTheDocument()
+    expect(screen.getByTestId('meters-submit')).toBeEnabled()
+
+    fireEvent.change(screen.getByTestId('meters-note'), { target: { value: 'я'.repeat(251) } })
+    expect(await screen.findByText('The note is too long. Shorten it.')).toBeInTheDocument()
+    expect(screen.getByTestId('meters-submit')).toBeDisabled()
+    expect(screen.queryByTestId('meters-note-counter')).not.toBeInTheDocument()
+    expect(screen.getByTestId('meters-panel')).not.toHaveTextContent(/bytes/)
     fireEvent.click(screen.getByTestId('meters-submit'))
-    expect(await screen.findByText('The note is too long: at most 500 bytes.')).toBeInTheDocument()
     expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
   })
 
