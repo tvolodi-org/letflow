@@ -7,6 +7,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { fakeServer, rec, renderLots, withAtom, withoutAtom } from '../../__tests__/catalogItemsTestKit'
 import { catalogItemsMessages } from '../../catalogItemsMessages'
 import type { AccessState } from '@/auth/access/types'
+import { phoneMedia } from '@/test-utils/phoneLayout'
 
 expect.extend(jestDomMatchers)
 
@@ -537,5 +538,22 @@ describe('T-5124 the Items screen links to the import', () => {
     await row('BOLT')
     expect(screen.queryByRole('button', { name: /create|new|добав|жаса/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /create|new|добав|жаса/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('T-5537 the search of the bar on a phone', () => {
+  it('stands on the page without opening "Filters"', async () => {
+    vi.stubGlobal('matchMedia', phoneMedia())
+    try {
+      renderLots(ITEMS)
+      await screen.findByTestId('items-search')
+      expect(screen.getByTestId('filter-bar-search')).toContainElement(screen.getByTestId('items-search'))
+      // the button of the filters is there, the sheet is not open: the search is not behind it
+      expect(screen.getByTestId('filter-bar-filters')).toBeInTheDocument()
+      expect(screen.queryByTestId('filter-bar-sheet')).toBeNull()
+      expect(screen.queryByTestId('items-show-retired')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

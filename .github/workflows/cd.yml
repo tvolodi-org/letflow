@@ -11,8 +11,9 @@ name: CD (QA)
 # The forced command deploys whatever `git pull` yields on main, so no sha is sent over SSH:
 # CD only decides WHETHER to deploy, from main's CURRENT tip and QA's /health sha.
 #
-# Job `deploy` runs only for a SUCCESSFUL CI run whose event is `push` and whose head
-# repository is this repository. `branches: [main]` below matches the triggering run's head
+# Job `deploy` runs for a `schedule` run, a `workflow_dispatch` from `main`, or a SUCCESSFUL CI run
+# whose event is `push` and whose head repository is this repository.
+# `branches: [main]` below matches the triggering run's head
 # BRANCH NAME, so without the head-repository clause a fork's pull request from a branch named
 # `main` would fire this privileged workflow (GH #2622 R5). Event fields reach shells only
 # through env:, never through ${{ }} inside run:.
@@ -26,6 +27,14 @@ name: CD (QA)
 # and every later commit touches only the exact docs allow-list (docs/qa-lag runbook, section 8).
 # Every reason is logged as a `cd-qa:` line and in the step summary.
 #
+# T-5535, the NIGHTLY HOLD: the nightly UAT run plays on QA from 22:30 UTC (03:30 local, UTC+5) and a
+# redeploy answers 502 for about a minute. A CI-triggered run that decides inside 22:30-23:30 UTC does
+# not deploy (scripts/cd_qa_decide.sh, `held: nightly window`). The tip is deployed by the first of:
+# a `workflow_dispatch` run (the nightly when it ends, or a person for a p1 fix; never held), the
+# `schedule` runs after the window end (never held), or a later CI run on main. The window is a clock,
+# not a signal from the nightly: a dead nightly holds nothing after 23:30 UTC.
+# Runbook: docs/runbooks/qa-lag.md §9.
+#
 # Concurrency is job-level on `deploy` (group cd-qa, never cancel in progress). A queued run
 # superseded by a newer one is harmless: every run decides from the CURRENT tip and QA sha.
 #
@@ -37,6 +46,14 @@ on:
     workflows: ["CI"]
     branches: [main]
     types: [completed]
+  # T-5535: a manual deploy, also inside the nightly window (`gh workflow run cd.yml --ref main`).
+  workflow_dispatch:
+  # T-5535: deploy what the nightly window held. Right at its end, plus two spares because GitHub
+  # delays and sometimes drops scheduled runs. A run that finds QA at the tip does nothing.
+  schedule:
+    - cron: "30 23 * * *"
+    - cron: "45 23 * * *"
+    - cron: "15 0 * * *"
 
 # GH #2622 (OQ-4): every job sets timeout-minutes (deploy 20: today 94-183 s; skip-log 5).
 jobs:
@@ -44,7 +61,7 @@ jobs:
     name: Deploy to QA
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
     permissions:
       contents: read
       actions: read
@@ -120,6 +137,7 @@ jobs:
           TIP: ${{ steps.inputs.outputs.tip }}
           TIP_GIT: ${{ steps.inputs.outputs.tip_git }}
           TIP_RUN: ${{ steps.inputs.outputs.tip_run }}
+          CD_EVENT: ${{ github.event_name }}
         run: |
           set -uo pipefail
           export LC_ALL=C
@@ -229,7 +247,7 @@ jobs:
     name: Log why CD did not deploy
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    if: ${{ !(github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    if: ${{ !(github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
     permissions: {}
     env:
       CONCLUSION: ${{ github.event.workflow_run.conclusion }}
