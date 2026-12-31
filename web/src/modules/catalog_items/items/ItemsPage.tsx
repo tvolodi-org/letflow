@@ -193,14 +193,17 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
 
   const toolbar = (
     <FilterBar
+      className="lf-toolbar--search-inline"
+      search={
+        <Field label={t('search')} hideLabel width="m">
+          <input autoComplete="off" placeholder={t('search')} value={q} onChange={(e) => reset(setQ)(e.target.value)} data-testid="items-search" />
+        </Field>
+      }
       activeChips={chips}
       onRemoveChip={(id) => { if (id === 'tracking') reset(setTracking)('') }}
       onClear={clearFilters}
       labels={{ clear: t('clear'), remove: t('removeFilter') }}
     >
-      <Field label={t('search')} hideLabel width="m">
-        <input autoComplete="off" placeholder={t('search')} value={q} onChange={(e) => reset(setQ)(e.target.value)} data-testid="items-search" />
-      </Field>
       <Select
         label={t('filterTracking')}
         hideLabel
