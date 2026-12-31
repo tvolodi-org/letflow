@@ -496,6 +496,16 @@ export function previousMonthVars(now: Date): { previous_month_year: string; pre
     : { previous_month_year: String(now.getFullYear()), previous_month: String(month) }
 }
 
+/**
+ * The year of the day of `now` in the default tenant zone, as the variable `run_year` of a run. An order of a
+ * series that counts per year (К, П) is approved only in the year of its order date (the server answers
+ * `order_date_outside_period`), so its date takes this year and never `previous_month_year`, which names the
+ * year before in January (T-5590).
+ */
+export function runYearVars(now: Date): { run_year: string } {
+  return { run_year: new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Almaty', year: 'numeric' }).format(now) }
+}
+
 /** `${name}` templating; a name with no value is an error, never an empty string.
  *  T-4987: the error is a HARNESS error (the file names a variable the run has no value for), so
  *  its message carries the prefix `HARNESS: `. */

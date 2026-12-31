@@ -203,13 +203,19 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
   defp body_of(conn), do: Jason.decode!(conn.resp_body)
 
+  # The year rule of the approval reads the clock (tenant zone), so no date here names a calendar year.
+  defp year do
+    {:ok, year} = Letflow.Identity.TenantTimezone.year_at(DateTime.utc_now(), "Asia/Almaty")
+    year
+  end
+
   defp bonus(ids, extra \\ %{}) do
     lines = Enum.map(ids, &%{"employee_id" => &1, "amount" => "150000.50"})
 
     Map.merge(
       %{
         "kind" => "bonus",
-        "order_date" => "2026-03-10",
+        "order_date" => "#{year()}-03-10",
         "basis" => "Quarter results",
         "employees" => ids,
         "body" => %{"reason" => "Quarter results", "lines" => lines}
@@ -235,7 +241,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
   test "R-2: read and list with filters", %{a: a, o: o, c1: c1, c2: c2} do
     order = create!(a, o, [c1])
-    _other = hr_call(a, :post, "/orders", o, bonus([c2], %{"order_date" => "2025-01-05"}))
+    _other = hr_call(a, :post, "/orders", o, bonus([c2], %{"order_date" => "#{year() - 1}-01-05"}))
 
     got = hr_call(a, :get, "/orders/#{order["record_id"]}", o)
     assert got.status == 200
@@ -245,10 +251,10 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert length(all["items"]) == 2
     assert all["truncated"] == false
     # newest date first
-    assert hd(all["items"])["order_date"] == "2026-03-10"
+    assert hd(all["items"])["order_date"] == "#{year()}-03-10"
 
     assert [%{"record_id" => id}] =
-             body_of(hr_call(a, :get, "/orders", o, %{}, %{"year" => "2026"}))["items"]
+             body_of(hr_call(a, :get, "/orders", o, %{}, %{"year" => "#{year()}"}))["items"]
 
     assert id == order["record_id"]
     assert body_of(hr_call(a, :get, "/orders", o, %{}, %{"series" => "p"}))["items"] == []
@@ -304,7 +310,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     refuse.(bonus([c1], %{"basis" => "  "}), "field_invalid")
     refuse.(bonus([c1], %{"basis" => String.duplicate("a", 501)}), "field_invalid")
     refuse.(bonus([c1], %{"title" => String.duplicate("a", 501)}), "field_invalid")
-    refuse.(bonus([c1], %{"order_date" => "2026-13-40"}), "field_invalid")
+    refuse.(bonus([c1], %{"order_date" => "#{year()}-13-40"}), "field_invalid")
 
     refuse.(
       bonus([c1], %{
@@ -558,7 +564,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert conn.status == 200
     order = body_of(conn)
     assert order["state"] == "approved"
-    assert order["number"] == "HR-2026-01-К"
+    assert order["number"] == "HR-#{year()}-01-К"
     assert is_binary(order["register_row_id"])
 
     reg =
@@ -575,7 +581,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
     # the next order of the series gets the next number
     id2 = create!(a, o, [c2])["record_id"]
-    assert body_of(approve(a, o, id2))["number"] == "HR-2026-02-К"
+    assert body_of(approve(a, o, id2))["number"] == "HR-#{year()}-02-К"
   end
 
   test "B3-2: two separate history facts, executed then approved, by the actor", ctx do
@@ -601,14 +607,14 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
   test "B3-4: the year rule refuses and no number is used", ctx do
     %{a: a, o: o, c1: c1, c2: c2} = ctx
-    old = hr_call(a, :post, "/orders", o, bonus([c1], %{"order_date" => "2025-03-10"}))
+    old = hr_call(a, :post, "/orders", o, bonus([c1], %{"order_date" => "#{year() - 1}-03-10"}))
     old_id = body_of(old)["record_id"]
     conn = approve(a, o, old_id)
     assert conn.status == 422
     assert conn.resp_body =~ "order_date_outside_period"
     assert body_of(hr_call(a, :get, "/orders/#{old_id}", o))["state"] == "draft"
     id = create!(a, o, [c2])["record_id"]
-    assert body_of(approve(a, o, id))["number"] == "HR-2026-01-К"
+    assert body_of(approve(a, o, id))["number"] == "HR-#{year()}-01-К"
   end
 
   test "B3-5: a refused post rolls the whole approval back", ctx do
@@ -618,7 +624,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
       "kind" => "cancellation",
       "series" => "k",
       "state" => "draft",
-      "order_date" => "2026-03-10",
+      "order_date" => "#{year()}-03-10",
       "basis" => "x",
       "body" => %{},
       "employees" => [c1]
@@ -640,7 +646,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert length(events(a, r.record_id)) == before
     assert body_of(hr_call(a, :get, "/orders/#{r.record_id}", o))["state"] == "draft"
     id = create!(a, o, [c2])["record_id"]
-    assert body_of(approve(a, o, id))["number"] == "HR-2026-01-К"
+    assert body_of(approve(a, o, id))["number"] == "HR-#{year()}-01-К"
   end
 
   test "B3-6: no HrAccess is 403, another tenant 404, unknown id 404", ctx do
@@ -684,7 +690,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     cid = body_of(cancel(a, o, id))["record_id"]
     conn = approve(a, o, cid)
     assert conn.status == 200
-    assert body_of(conn)["number"] == "HR-2026-02-К"
+    assert body_of(conn)["number"] == "HR-#{year()}-02-К"
     old = body_of(hr_call(a, :get, "/orders/#{id}", o))
     assert old["state"] == "cancelled" and old["cancelled_by_order_id"] == cid
     reg = old["register_row_id"]
@@ -730,6 +736,26 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
     {:ok, %{items: items}} = Letflow.Modules.Hr.Orders.list(a.schema_name, %{"state" => "draft"})
     assert items == []
+  end
+
+  # T-5590: the default date of the cancelling draft is today in the TENANT zone. One of the two
+  # zones below is on another date than UTC at every instant of the day.
+  test "B4-7: the default date of a cancelling draft is today in the tenant zone", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+    utc = DateTime.utc_now()
+    zone = if utc.hour >= 10, do: "Pacific/Kiritimati", else: "Etc/GMT+12"
+
+    tenant = Repo.get!(Letflow.Identity.Tenant, a.tenant_id)
+
+    tenant
+    |> Ecto.Changeset.change(settings: Map.put(tenant.settings || %{}, "timezone", zone))
+    |> Repo.update!()
+
+    {:ok, today} = Letflow.Identity.TenantTimezone.today(zone)
+    refute today == DateTime.to_date(utc)
+
+    assert body_of(cancel(a, o, id))["order_date"] == Date.to_iso8601(today)
   end
 
   test "B4-6: a cancelling draft is edited without employees; create refuses the kind", ctx do
@@ -906,10 +932,10 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     # The PRINTED number is the plain number padded and the letters of the series (design 4.2,
     # source S3: "№ NN-Л/С"), NOT the system label the register shows.
     assert text =~ "№ 01-К"
-    refute text =~ "HR-2026-01-К"
+    refute text =~ "HR-#{year()}-01-К"
     # The date of the order in the Russian convention of the printed forms, and the short names
     # of the employees (never an IIN).
-    assert text =~ "10.03.2026"
+    assert text =~ "10.03.#{year()}"
     assert text =~ "Testov"
   end
 end
