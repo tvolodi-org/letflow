@@ -1,14 +1,14 @@
 /** Harness fixtures of the asset OPENING document screens (T-1877). Invented data only. Own file (one registry line).
  *  Cards carry their kind, cost, accumulated depreciation and acquisition date (read-only in the lines); the check route
  *  answers a result with reasons on two lines. */
-import type { ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import DocumentNewPage from '@/modules/assets/documents/DocumentNewPage'
 import DocumentPage from '@/modules/assets/documents/DocumentPage'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
-import { OpenPicker } from './assetsPickerOpen'
+import { holdHarnessReady } from '../fixtureFetch'
 import { ClickButton, EDIT_LABELS, SAVE_LABELS, routes as baseRoutes } from './assetsDocuments'
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
@@ -89,6 +89,21 @@ const routes: FixtureRoute[] = [
   ...baseRoutes,
 ]
 
+/** Harness only: the same server with no place (the picker of the place has nothing to choose). */
+const routesNoPlaces: FixtureRoute[] = routes.map((r, i) =>
+  i !== 0
+    ? r
+    : {
+        ...r,
+        reply: (state, p, body) => {
+          const b = (body ?? {}) as { entity_type?: string; filters?: { field: string; value?: unknown }[] }
+          const byId = b.filters?.length === 1 && b.filters[0]!.field === 'record_id'
+          if (b.entity_type === 'location_node' && !byId) return { status: 200, body: { items: [], next_cursor: null } }
+          return r.reply(state, p, body)
+        },
+      },
+)
+
 const AUTH = { session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession, isAuthenticated: true } as unknown as AuthContextValue
 const ACCESS = {
   status: 'ready' as const,
@@ -115,21 +130,60 @@ const CHECK_LABELS = ['Check all lines', 'Проверить все строки
 const creating = (name: string, extra?: (el: ReactElement) => ReactElement): HarnessScreen => ({
   name, routes, initialPath: '/new?kind=opening', routePattern: '/new', render: () => withOpeningAuth((extra ?? ((e) => e))(<DocumentNewPage />)),
 })
-const view = (name: string, id: string, extra?: (el: ReactElement) => ReactElement): HarnessScreen => ({
-  name, routes, initialPath: `/${id}`, routePattern: '/:id', render: () => withOpeningAuth((extra ?? ((e) => e))(<DocumentPage />)),
+const view = (name: string, id: string, extra?: (el: ReactElement) => ReactElement, r: FixtureRoute[] = routes): HarnessScreen => ({
+  name, routes: r, initialPath: `/${id}`, routePattern: '/:id', render: () => withOpeningAuth((extra ?? ((e) => e))(<DocumentPage />)),
 })
 
+/** REQ-970: a shot cannot click. This opens the line editor of the first line (the lines panel of a document is
+ *  narrow on a desktop, so the line by line editor carries the cells) and focuses the field of the cell, so the
+ *  list of the picker stands open. */
+export function OpenCellPicker({ field, term, children }: { field: string; term?: string; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let tries = 0
+    let driven = false
+    const id = window.setInterval(() => {
+      tries += 1
+      const input = document.querySelector<HTMLInputElement>(`[data-testid$="-${field}-input"]`)
+      if (!input) {
+        // the line editor of the first line: the row of the saved lines opens it
+        document.querySelector<HTMLElement>('[data-testid="line-saved-row"]')?.click()
+      } else if (!driven) {
+        driven = true
+        // the cell is scrolled into the view of the panel (a late column of the grid stands below the fold)
+        input.scrollIntoView({ block: 'center' })
+        input.focus()
+        input.click()
+        if (term !== undefined) {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, term)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      }
+      if ((driven && tries > 40) || tries > 250) {
+        window.clearInterval(id)
+        window.setTimeout(release, 300)
+      }
+    }, 20)
+    return () => {
+      window.clearInterval(id)
+      release()
+    }
+  }, [field, term])
+  return children
+}
+
 /** REQ-970: the open list of a record cell (a shot cannot click): Edit first, then the cell is focused. */
-const cellPicker = (name: string, field: string, term?: string) =>
+const cellPicker = (name: string, field: string, term?: string, r: FixtureRoute[] = routes) =>
   view(name, 'op-draft', (e) => (
-    <OpenPicker testId={`asset-opening-${field}-ln-0-${field}`} term={term}>
+    <OpenCellPicker field={field} term={term}>
       <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>
-    </OpenPicker>
-  ))
+    </OpenCellPicker>
+  ), r)
 
 export const assetsOpeningScreens: HarnessScreen[] = [
   cellPicker('asset-document-op-picker', 'responsible'),
   cellPicker('asset-document-op-picker-nomatch', 'location', 'zzz'),
+  cellPicker('asset-document-op-picker-empty', 'location', undefined, routesNoPlaces),
   view('asset-document-op-retired', 'op-retired', (e) => <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>),
   view('asset-document-op-missing', 'op-missing', (e) => (
     <ClickButton labels={SAVE_LABELS}>

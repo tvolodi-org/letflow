@@ -4,7 +4,7 @@ import type { EntityRecord } from '@/types/api'
 import DocumentNewPage from '@/modules/assets/documents/DocumentNewPage'
 import DocumentPage from '@/modules/assets/documents/DocumentPage'
 import type { FixtureRoute, HarnessScreen } from '../types'
-import { OpenPicker } from './assetsPickerOpen'
+import { OpenCellPicker } from './assetsDocumentsOpening'
 import { ClickButton, EDIT_LABELS, SAVE_LABELS, routes as baseRoutes, withAuth } from './assetsDocuments'
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
@@ -71,9 +71,9 @@ const view = (name: string, id: string, extra?: (el: React.ReactElement) => Reac
 /** REQ-970: the open list of a record cell (a shot cannot click): Edit first, then the cell is focused. */
 const cellPicker = (name: string, field: string, term?: string) =>
   view(name, 'kc-draft', (e) => (
-    <OpenPicker testId={`asset-kc-${field}-ln-0-${field}`} term={term}>
+    <OpenCellPicker field={field} term={term}>
       <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>
-    </OpenPicker>
+    </OpenCellPicker>
   ))
 
 export const assetsKindChangeScreens: HarnessScreen[] = [
