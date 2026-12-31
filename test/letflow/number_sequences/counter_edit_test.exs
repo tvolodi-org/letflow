@@ -153,6 +153,13 @@ defmodule Letflow.NumberSequences.CounterEditTest do
     assert {:ok, %{old: 3, new: 3}} = NumberSequences.set_counter("personnel", 3, "same", a, s)
   end
 
+  test "T-5451 a NUL byte in the reason is refused, not a 500", %{s: s, actor: a} do
+    assert {:error, :invalid_reason} =
+             NumberSequences.set_counter("personnel", 9, "a" <> <<0>>, a, s)
+
+    assert audit_lines(s) == []
+  end
+
   test "E4 outside the edit the counter still cannot be lowered", %{s: s, actor: a} do
     {:ok, _} = NumberSequences.set_counter("personnel", 20, "x", a, s)
 

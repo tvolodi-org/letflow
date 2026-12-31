@@ -50,7 +50,11 @@ defmodule Letflow.Attachments do
   @caption_max_bytes 4 * @caption_max + 1024
 
   @type owner :: %{kind: String.t(), id: Ecto.UUID.t()}
-  @type ctx :: %{actor_id: Ecto.UUID.t(), trace_id: String.t() | nil}
+  @type ctx :: %{
+          required(:actor_id) => Ecto.UUID.t(),
+          required(:trace_id) => String.t() | nil,
+          optional(:guard) => (-> :ok | {:error, term()})
+        }
 
   @doc "The caps in force (starting values, photos.md 5.4)."
   @spec limits() :: map()
@@ -153,6 +157,7 @@ defmodule Letflow.Attachments do
 
     result =
       Repo.transaction(fn ->
+        run_guard!(ctx)
         lock_owner!(ref)
 
         with :ok <- no_replay(ref, sha),
@@ -768,7 +773,7 @@ defmodule Letflow.Attachments do
       ref = %{prefix: prefix, kind: kind, id: id, purpose: nil}
 
       kind
-      |> run_locked(ref, fn ->
+      |> run_locked(ref, ctx, fn ->
         query = from(l in link_query(kind, id, link_id), lock: "FOR UPDATE")
 
         case Repo.one(query, prefix: prefix) do
@@ -794,8 +799,9 @@ defmodule Letflow.Attachments do
   defp unwrap_link({:error, _} = err, kind), do: track(err, kind, nil)
 
   # Runs `fun` in a transaction under the owner's advisory lock and maps storage failures (INV-8).
-  defp run_locked(_kind, ref, fun) do
+  defp run_locked(_kind, ref, ctx \\ %{}, fun) do
     Repo.transaction(fn ->
+      run_guard!(ctx)
       lock_owner!(ref)
       fun.()
     end)
@@ -808,6 +814,18 @@ defmodule Letflow.Attachments do
   # ---------------------------------------------------------------------------
   # helpers
   # ---------------------------------------------------------------------------
+
+  # T-5451: the owner's module may hand in `ctx.guard`, run first inside the writing transaction of
+  # `add` and `delete` (before the owner lock, so the module's own lock is always taken first). It
+  # re-reads the state the write depends on; `{:error, reason}` rolls back and is the answer.
+  defp run_guard!(%{guard: guard}) when is_function(guard, 0) do
+    case guard.() do
+      :ok -> :ok
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
+  defp run_guard!(_ctx), do: :ok
 
   defp lock_owner!(ref) do
     key = ref.prefix <> ":attachments:" <> ref.kind <> ":" <> ref.id

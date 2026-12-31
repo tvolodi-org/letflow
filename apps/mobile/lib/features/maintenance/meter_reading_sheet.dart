@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../i18n/i18n.dart';
+import '../../i18n/screen_text.dart';
 import 'meters_controller.dart';
 import 'meters_models.dart';
 import 'meters_refusal.dart';
@@ -63,7 +64,6 @@ class MeterReadingSheet extends StatefulWidget {
     super.key,
     required this.meter,
     required this.controller,
-    required this.formattingLocale,
     this.pickReadAt,
   });
 
@@ -74,10 +74,6 @@ class MeterReadingSheet extends StatefulWidget {
   /// the entry (one key per entry, kept for a retry, renewed after a
   /// success or a changed value).
   final MetersController controller;
-
-  /// The locale the reading time is formatted in: the tenant's default
-  /// locale, resolved by the screen that opens the sheet.
-  final String formattingLocale;
 
   /// How the reading time is picked. The default opens the date and the
   /// time picker; a test overrides it.
@@ -352,8 +348,5 @@ class _MeterReadingSheetState extends State<MeterReadingSheet> {
   }
 
   /// The reading time as the technician reads it, in the device's own zone.
-  String _readAtText() => localizedDateFormat(
-    'yyyy-MM-dd HH:mm',
-    widget.formattingLocale,
-  ).format(_readAt);
+  String _readAtText() => screenDateText(_readAt, withTime: true);
 }
