@@ -2,6 +2,10 @@
 // of the masters on its lines, of the typed quantity of a line, of the surplus
 // sheet with its pickers and of the unit picker with the active catalog_uom
 // list. en/ru/kk, light/dark.
+// T-5501 (REQ-745): the typed quantity is a changed surface, so its picture
+// carries the whole matrix of the design system (the phone width and the wide
+// frame, en/ru/kk, light/dark) and every picture of this file is named by the
+// convention of that matrix.
 // Writes the PNGs to $TEAM_TASKDIR/shots: the evidence of the state table.
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -134,6 +138,12 @@ Future<void> _shot(WidgetTester t, String name) async {
   });
 }
 
+/// The name of a picture of the matrix of the design system:
+/// `<page>[-ru|-kk]-<theme>-<width>.png` (the English picture carries no
+/// language part).
+String _shotName(String page, String lang, String theme, int width) =>
+    '$page${lang == 'en' ? '' : '-$lang'}-$theme-$width.png';
+
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
@@ -184,46 +194,52 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         await t.pumpAndSettle();
-        await _shot(t, 'count-detail-screen-$lang-$theme-390.png');
+        await _shot(t, _shotName('count-detail-screen', lang, theme, 390));
       });
 
       // The typed quantity of a line with a decimal comma: the field takes
-      // it (no error text) and the Save button is on.
-      testWidgets('quantity dialog with a decimal comma $lang $theme', (
-        t,
-      ) async {
-        setUserUiLocale(lang);
-        addTearDown(() => setUserUiLocale(null));
-        t.view.physicalSize = const Size(390, 900);
-        t.view.devicePixelRatio = 1;
-        addTearDown(t.view.reset);
-        source = FakeScanSource();
-        final g = FakePutCapableHttpGateway((c) {
-          if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
-          if (c.path.endsWith('/lines')) {
-            return {
-              'rows': [_line()],
-              'next_cursor': null,
-            };
-          }
-          return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
-        });
-        await t.pumpWidget(
-          _app(g, const CountDetailScreen(countId: 'c1'), dark),
+      // it (no error text) and the Save button is on. It is a changed
+      // surface, so it is shot in the whole matrix: the phone width and the
+      // wide frame of the same layout.
+      for (final width in [390, 1440]) {
+        testWidgets(
+          'quantity dialog with a decimal comma $lang $theme $width',
+          (t) async {
+            setUserUiLocale(lang);
+            addTearDown(() => setUserUiLocale(null));
+            t.view.physicalSize = Size(width.toDouble(), 900);
+            t.view.devicePixelRatio = 1;
+            addTearDown(t.view.reset);
+            source = FakeScanSource();
+            final g = FakePutCapableHttpGateway((c) {
+              if (c.path == _query)
+                return _answer(c.data as Map<String, dynamic>);
+              if (c.path.endsWith('/lines')) {
+                return {
+                  'rows': [_line()],
+                  'next_cursor': null,
+                };
+              }
+              return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+            });
+            await t.pumpWidget(
+              _app(g, const CountDetailScreen(countId: 'c1'), dark),
+            );
+            await t.pumpAndSettle();
+            await t.scrollUntilVisible(
+              find.byKey(const Key('stock-line-1')),
+              200,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await t.pumpAndSettle();
+            await t.tap(find.byKey(const Key('stock-line-1')));
+            await t.pumpAndSettle();
+            await t.enterText(find.byKey(const Key('stock-qty-field')), '12,5');
+            await t.pumpAndSettle();
+            await _shot(t, _shotName('count-qty-dialog', lang, theme, width));
+          },
         );
-        await t.pumpAndSettle();
-        await t.scrollUntilVisible(
-          find.byKey(const Key('stock-line-1')),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await t.pumpAndSettle();
-        await t.tap(find.byKey(const Key('stock-line-1')));
-        await t.pumpAndSettle();
-        await t.enterText(find.byKey(const Key('stock-qty-field')), '12,5');
-        await t.pumpAndSettle();
-        await _shot(t, 'count-qty-dialog-$lang-$theme-390.png');
-      });
+      }
 
       testWidgets('surplus sheet with the pickers $lang $theme', (t) async {
         setUserUiLocale(lang);
@@ -280,11 +296,17 @@ void main() {
         await t.ensureVisible(find.byKey(const Key('stock-surplus-open')));
         await t.tap(find.byKey(const Key('stock-surplus-open')));
         await t.pumpAndSettle();
-        await _shot(t, 'surplus-line-sheet-dialog-$lang-$theme-390.png');
+        await _shot(
+          t,
+          _shotName('surplus-line-sheet-dialog', lang, theme, 390),
+        );
         // The unit picker: the active catalog_uom list.
         await t.tap(find.byKey(const Key('stock-surplus-unit-choose')));
         await t.pumpAndSettle();
-        await _shot(t, 'surplus-unit-picker-dialog-$lang-$theme-390.png');
+        await _shot(
+          t,
+          _shotName('surplus-unit-picker-dialog', lang, theme, 390),
+        );
       });
     }
   }
