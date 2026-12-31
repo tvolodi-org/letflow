@@ -11,8 +11,9 @@ defmodule Letflow.Modules.Stock.VoiceDraft do
 
   Reasons: `unknown_kind`, `unknown_item`, `duplicate_item`, `unknown_location`, `location_not_said`,
   `to_location_not_transfer`, `negative_quantity`, `invalid_quantity` (a quantity that is not a number;
-  REQ-739 criterion 5) and `bad_quantity` (zero on a kind other than count; added
-  by D2a, section 4 lists no reason for it). Location words are tested before the code, so a code the
+  REQ-739 criterion 5), `bad_quantity` (zero on a kind other than count; added
+  by D2a, section 4 lists no reason for it) and `spelling_mismatch` (a letter said by its name that
+  does not resolve to the item's article; GH 4828). Location words are tested before the code, so a code the
   tenant does not have with words absent from the phrase gives `location_not_said`.
   GH 4829 guard: a count with no stated quantity, or any entry with no quantity whose phrase is a question
   or a look-up request, is downgraded to kind `unknown` with no items (reasons `count_without_quantity`,
