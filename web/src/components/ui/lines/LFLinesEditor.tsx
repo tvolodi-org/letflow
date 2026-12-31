@@ -12,8 +12,9 @@ import { useVirtualRows } from './useVirtualRows'
 import { useLinesT } from './linesMessages'
 import { EmptyState, ErrorState, LoadingState, NoMatchState, NoPermissionState } from './LinesStates'
 import { useColResize } from '../layout/ColumnResize'
+import { usePhoneLayout } from '../layout/usePhoneLayout'
 import { useLayoutMessages } from '../layout/layoutMessages'
-import type { LeError, LeImportController, LeMode, LFLinesEditorProps } from './types'
+import type { LeColumn, LeError, LeImportController, LeMode, LFLinesEditorProps } from './types'
 
 /** Under this panel width the grid is off and the line-by-line mode is used (a phone). The design says 700 px for a full
  *  page; the lines card of a document beside the list and the header is ~630 px at 1440, so the limit is lower here and the
@@ -49,8 +50,15 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   const rootRef = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const lm = useLayoutMessages()
+  // T-5428: on a phone the choice "Table / line by line" is not offered - the lines of the document are
+  // cards there, so there is one way to show them.
+  const phone = usePhoneLayout()
   const [narrow, setNarrow] = useState(false)
-  const effMode: LeMode = narrow ? 'form' : mode
+  // T-5428: on a phone the lines are cards, so the editor draws the saved lines whatever the caller
+  // asked for: the grid table is not reachable on a phone (the mode toggle is not shown there), and in
+  // the band between the width of the panel and the width of the phone the old grid would still draw
+  // its cut item names.
+  const effMode: LeMode = phone || narrow ? 'form' : mode
   useColResize(tableRef, {
     id: props.resize?.id ?? 'lines',
     screen: props.resize?.screen ?? '',
@@ -588,10 +596,24 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
     )
   }
 
-  const savedCols = columns.filter((c) => !c.savedHidden)
+  // T-5428 (the second look of the chief designer, 31 Dec 02:10): on a phone the card of a line says the
+  // number and the item, then the quantity with its unit, then the rest in small - so the columns of the
+  // card are in that order. The component knows no module words: the column that takes the free width is
+  // the item, a numeric column is a quantity, the rest is the rest. On the desktop the table keeps the
+  // order of the columns.
+  const savedCols = useMemo(() => {
+    const cols = columns.filter((c) => !c.savedHidden)
+    if (!phone) return cols
+    const rank = (c: LeColumn<L>) => (c.grow ? 0 : c.num ? 1 : 2)
+    return [...cols].sort((a, b) => rank(a) - rank(b))
+  }, [columns, phone])
   const savedTable = () => {
     const w = savedV.win
     const span = savedCols.length + 1
+    // T-5428 (the second look of the chief designer, 31 Dec 02:10): on a phone the lines are cards of the
+    // page. The cards have their own height, so the fixed-height window would leave holes in the list: the
+    // whole list is drawn there, and the page scrolls (the panel has no scroll bar of its own).
+    const rows = phone ? view : view.slice(w.first, w.last)
     return (
       <div className="lf-le__saved">
         <h3 className="lf-le__formtitle">{t('savedLines')}</h3>
@@ -610,8 +632,8 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
               </tr>
             </thead>
             <tbody>
-              {spacer(w.padTop, span, 'top')}
-              {view.slice(w.first, w.last).map((i) => {
+              {!phone && spacer(w.padTop, span, 'top')}
+              {rows.map((i) => {
                 const id = ids[i]!
                 const errs = errorsByLine.has(i)
                 const sel = form.open && form.idx === i
@@ -641,14 +663,24 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
                       {i + 1}
                     </td>
                     {savedCols.map((c) => (
-                      <td key={c.key} className={c.num ? 'is-num' : undefined}>
+                      <td
+                        key={c.key}
+                        className={c.num ? 'is-num' : undefined}
+                        data-col={c.key}
+                        data-card={c.grow ? 'main' : c.num ? 'num' : undefined}
+                        data-empty={c.empty?.(lines[i]!) ? 'true' : undefined}
+                      >
+                        {/* T-5428: the table is a presentation table (its head is hidden on a phone and
+                            the cells stand as cards), so every cell says which column it is - the card
+                            of a phone has no head of its own. */}
+                        <span className="sr-only">{c.label}: </span>
                         <span className="lf-le__cut">{c.view(lines[i]!)}</span>
                       </td>
                     ))}
                   </tr>
                 )
               })}
-              {spacer(w.padBottom, span, 'bot')}
+              {!phone && spacer(w.padBottom, span, 'bot')}
             </tbody>
           </table>
         </div>
@@ -768,15 +800,19 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
     <div className="lf-le" ref={rootRef} onPaste={onPaste} data-mode={effMode} data-readonly={readOnly ? 'true' : 'false'} data-testid={props['data-testid'] ?? 'lines-editor'}>
       {showTools && (
         <div className="lf-le__toolbar">
-          <div className="lf-seg" role="group" aria-label={t('modeLabel')}>
-            <button type="button" aria-pressed={effMode === 'grid'} disabled={narrow} title={gridDisabledWhy} onClick={() => onModeChange('grid')} data-testid="mode-grid">
-              {t('grid')}
-              {narrow && <span className="sr-only"> — {t('gridOff')}</span>}
-            </button>
-            <button type="button" aria-pressed={effMode === 'form'} onClick={() => onModeChange('form')} data-testid="mode-form">
-              {t('form')}
-            </button>
-          </div>
+          {/* T-5428 (rule 29d): on a phone the choice "Table / line by line" is not offered - the lines of
+              the document are cards there, so there is one way to show them. */}
+          {!phone && (
+            <div className="lf-seg" role="group" aria-label={t('modeLabel')}>
+              <button type="button" aria-pressed={effMode === 'grid'} disabled={narrow} title={gridDisabledWhy} onClick={() => onModeChange('grid')} data-testid="mode-grid">
+                {t('grid')}
+                {narrow && <span className="sr-only"> — {t('gridOff')}</span>}
+              </button>
+              <button type="button" aria-pressed={effMode === 'form'} onClick={() => onModeChange('form')} data-testid="mode-form">
+                {t('form')}
+              </button>
+            </div>
+          )}
           {props.scan && !readOnly && (
             <div className="lf-field lf-le__scanf">
               <label className="lf-label sr-only" htmlFor={`${screenId}-scan`}>

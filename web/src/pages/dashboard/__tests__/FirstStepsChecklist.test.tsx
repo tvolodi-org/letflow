@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** REQ-958: the first-steps checklist of the home screen: nine steps in order, one read per type, three states,
- *  the next step, links by permission, the collapsed line, the hidden flag and the three languages. */
+ *  the next step, links by permission, nothing when finished (T-5430), the hidden flag and the three languages. */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -21,7 +21,7 @@ vi.mock('@/auth/AuthContext', () => ({
 const m = vi.hoisted(() => ({ modules: vi.fn(), query: vi.fn(), defs: vi.fn(), inst: vi.fn(), tasks: vi.fn() }))
 vi.mock('@/api/definitions', () => ({ definitionsApi: { list: m.defs } }))
 vi.mock('@/api/instances', () => ({ instancesApi: { list: m.inst } }))
-vi.mock('@/api/tasks', () => ({ tasksApi: { list: m.tasks } }))
+vi.mock('@/api/tasks', () => ({ tasksApi: { inbox: m.tasks } }))
 vi.mock('@/api/me', () => ({ meApi: { listInstalledModules: m.modules } }))
 vi.mock('@/api/entities', () => ({ entitiesApi: { queryRecords: m.query } }))
 
@@ -67,6 +67,17 @@ afterEach(() => {
 
 const TYPES = FIRST_STEPS.map((s) => s.type)
 
+/** Renders the list and waits until it is gone again: every read has answered and nothing is left to do. */
+async function finished(state: AccessState) {
+  renderList(state, <><ModulesReady /><FirstStepsChecklist /></>)
+  await screen.findByTestId('modules-ready')
+  await waitFor(() => expect(m.query).toHaveBeenCalled())
+  await waitFor(() => expect(screen.queryByTestId('first-steps-checklist')).toBeNull())
+  expect(screen.queryByTestId('first-steps-hidden')).toBeNull()
+  expect(screen.queryByTestId('first-steps-goal-link')).toBeNull()
+  expect(screen.queryByTestId('first-steps-collapsed')).toBeNull()
+}
+
 describe('first steps checklist', () => {
   it('F1 nine steps in the order of the table, nothing else', async () => {
     renderList(ADMIN)
@@ -104,7 +115,6 @@ describe('first steps checklist', () => {
     renderList(ADMIN, <><ModulesReady /><FirstStepsChecklist /></>)
     await screen.findByTestId('modules-ready')
     expect(screen.queryByTestId('first-steps-checklist')).toBeNull()
-    expect(screen.queryByTestId('first-steps-collapsed')).toBeNull()
     expect(m.query).not.toHaveBeenCalled()
   })
 
@@ -155,12 +165,7 @@ describe('first steps checklist', () => {
 
   it('F6 the position is never the next step and does not hold the list open', async () => {
     holds(['org_legal_entity', 'org_site', 'org_unit', 'org_employee', 'location_node', 'location_org_unit_link', 'catalog_uom', 'catalog_item'])
-    renderList(ADMIN)
-    expect(await screen.findByTestId('first-steps-collapsed')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('first-steps-open'))
-    expect(await screen.findByTestId('first-steps-checklist')).toBeInTheDocument()
-    expect(document.querySelectorAll('[data-next="true"]')).toHaveLength(0)
-    expect(screen.getByTestId('first-steps-step-org_position')).toHaveAttribute('data-state', 'notDone')
+    await finished(ADMIN)
   })
 
   it('F7a a holder of every atom: every step has its link and the goal line links', async () => {
@@ -204,36 +209,22 @@ describe('first steps checklist', () => {
     renderList(READ_ONLY, <><ModulesReady /><FirstStepsChecklist /></>)
     await screen.findByTestId('modules-ready')
     expect(screen.queryByTestId('first-steps-checklist')).toBeNull()
-    expect(screen.queryByTestId('first-steps-collapsed')).toBeNull()
     expect(m.query).not.toHaveBeenCalled()
   })
 
-  it('F8 every required step done: one line with the goal link; a required step open: the full list', async () => {
+  it('F8 every required step done: nothing is drawn; a required step open: the list', async () => {
     holds(TYPES)
-    renderList(ADMIN)
-    expect(await screen.findByTestId('first-steps-collapsed')).toBeInTheDocument()
-    expect(screen.getByTestId('first-steps-goal-link')).toHaveAttribute('href', '/admin/stock/documents/new')
-    expect(screen.queryByTestId('first-steps-checklist')).toBeNull()
+    await finished(ADMIN)
     cleanup()
     holds(TYPES.filter((t) => t !== 'catalog_item'))
     renderList(ADMIN)
     expect(await screen.findByTestId('first-steps-checklist')).toBeInTheDocument()
-    expect(screen.queryByTestId('first-steps-collapsed')).toBeNull()
   })
 
-  it('F8a collapsed line: the goal link needs StockRead too', async () => {
-    holds(TYPES)
-    renderList(access(['OrgStructureWrite', 'OrgEmployeesWrite', 'LocationsWrite', 'EntitiesRecordsImport', 'CatalogLotsWrite']))
-    expect(await screen.findByTestId('first-steps-collapsed')).toBeInTheDocument()
-    expect(screen.queryByTestId('first-steps-goal-link')).toBeNull()
-  })
-
-  it('F8b collapsed without stock has no goal link', async () => {
+  it('F8b without stock, its required steps done: nothing is drawn', async () => {
     m.modules.mockResolvedValue(mods(['org']))
     holds(['org_legal_entity', 'org_site', 'org_unit', 'org_employee'])
-    renderList(ADMIN)
-    expect(await screen.findByTestId('first-steps-collapsed')).toBeInTheDocument()
-    expect(screen.queryByTestId('first-steps-goal-link')).toBeNull()
+    await finished(ADMIN)
   })
 
   it('F9 hide writes the session storage flag, show opens the list again', async () => {
@@ -271,15 +262,17 @@ describe('first steps checklist', () => {
     expect(firstStepsMessages.kk.stepItem).toBe('Номенклатура')
   })
 
-  it('F11 on the real home screen the list follows the banner and precedes the tiles', async () => {
+  it('F11 on the real home screen the list follows my tasks and the banner and precedes the process cards', async () => {
     m.modules.mockResolvedValue(mods(ALL_MODULES))
     m.defs.mockResolvedValue({ items: [] })
     m.inst.mockResolvedValue({ items: [] })
     m.tasks.mockResolvedValue({ items: [] })
-    renderList(ADMIN, <TenantDashboardPage />)
+    renderList(access(['OrgStructureWrite', 'ModulesManage', 'TasksRead', 'DefinitionsRead']), <TenantDashboardPage />)
+    const mine = await screen.findByTestId('my-tasks')
     const banner = await screen.findByTestId('modules-first-login-hint')
     const list = await screen.findByTestId('first-steps-checklist')
     const grid = await screen.findByTestId('tenant-dashboard-grid')
+    expect(mine.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(banner.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(list.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const unknown = screen.queryByTestId('tenant-unknown-banner')

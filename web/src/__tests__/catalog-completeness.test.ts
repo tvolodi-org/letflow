@@ -60,6 +60,7 @@ import {
   countsKk as assetCountsKk,
   countsRu as assetCountsRu,
 } from '@/modules/assets/counts/assetCountsMessages'
+import { sheetEn as assetSheetEn, sheetKk as assetSheetKk, sheetRu as assetSheetRu } from '@/modules/assets/counts/assetCountSheetMessages'
 import { catalogItemsMessages } from '@/modules/catalog_items/catalogItemsMessages'
 import { catalogItemsItemsMessages } from '@/modules/catalog_items/catalogItemsItemsMessages'
 import { recordCodesMessages } from '@/components/record-codes/recordCodesMessages'
@@ -142,8 +143,10 @@ import {
 import { formMessages } from '@/components/ui/formMessages'
 import { layoutMessages } from '@/components/ui/layout/layoutMessages'
 import { installHintMessages } from '@/components/layout/installHintMessages'
+import { apiConnectivityMessages } from '@/components/layout/apiConnectivityMessages'
 import { navMessages } from '@/components/layout/navMessages'
 import { uiMessages } from '@/components/ui/uiMessages'
+import { rowMenuMessages } from '@/components/ui/rowMenuMessages'
 import { mySettingsMessages } from '@/pages/me/mySettingsMessages'
 import { myProblemReportsMessages } from '@/pages/me/myProblemReportsMessages'
 import { TASK_MESSAGES } from '@/pages/tasks/taskMessages'
@@ -699,6 +702,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('assetCounts', { en: assetCountsEn, ru: assetCountsRu, kk: assetCountsKk })
   })
 
+  it('assetCountSheetMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('assetCountSheet', { en: assetSheetEn, ru: assetSheetRu, kk: assetSheetKk })
+  })
+
   it('catalogItemsMessages (includes catalogItemsItems): all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('catalog_items', catalogItemsMessages)
   })
@@ -819,6 +826,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkStructuredCatalog('layoutMessages', layoutMessages)
   })
 
+  it('apiConnectivityMessages (structured): no empty values in any locale', () => {
+    checkStructuredCatalog('apiConnectivity', apiConnectivityMessages)
+  })
+
   it('installHintMessages (structured): no empty values in any locale', () => {
     checkStructuredCatalog('installHint', installHintMessages)
   })
@@ -833,6 +844,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('uiMessages (structured): no empty values in any locale', () => {
     checkStructuredCatalog('ui', uiMessages)
+  })
+
+  it('rowMenuMessages (structured): no empty values in any locale', () => {
+    checkStructuredCatalog('rowMenu', rowMenuMessages)
   })
 
   it('mySettingsMessages (structured): no empty values in any locale', () => {
@@ -964,6 +979,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['layoutMessages', layoutMessages],
       ['nav', navMessages],
       ['ui', uiMessages],
+      ['rowMenu', rowMenuMessages],
       ['mySettings', mySettingsMessages],
       ['myProblemReports', myProblemReportsMessages],
       ['tasks', TASK_MESSAGES],

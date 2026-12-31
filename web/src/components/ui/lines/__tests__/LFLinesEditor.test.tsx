@@ -26,7 +26,7 @@ const blank = (): Ln => ({ item: '', qty: '', ref: '' })
 const mk = (n: number): Ln[] => Array.from({ length: n }, (_, i) => ({ item: i % 2 ? 'i2' : 'i1', qty: String(i + 1), ref: `r${i}` }))
 const columns: LeColumn<Ln>[] = [
   {
-    key: 'item', label: 'Item', view: (l) => catalog.byId(l.item)?.title ?? '—',
+    key: 'item', label: 'Item', grow: true, view: (l) => catalog.byId(l.item)?.title ?? '—',
     cell: (c) => <ItemPicker id={c.id} value={c.line.item} catalog={catalog} label="Item" invalid={c.invalid} describedBy={c.describedBy} onBlur={c.onBlur} onPick={(it) => c.patch({ item: it?.id ?? '' })} />,
     paste: (l, text) => {
       const it = catalog.resolve(text)
@@ -34,7 +34,7 @@ const columns: LeColumn<Ln>[] = [
     },
   },
   {
-    key: 'lot', label: 'Lot', view: () => '—', skip: (l) => catalog.byId(l.item)?.lotTracked === false,
+    key: 'lot', label: 'Lot', view: () => '—', skip: (l) => catalog.byId(l.item)?.lotTracked === false, empty: (l) => l.ref === '',
     cell: (c) => <input id={c.id} aria-label="Lot" value={c.line.ref} onChange={(e) => c.patch({ ref: e.target.value })} onBlur={c.onBlur} />,
   },
   {
@@ -178,6 +178,105 @@ describe('U6 mode and phone', () => {
     expect(screen.getByTestId('lines-editor')).toHaveAttribute('data-mode', 'form')
     expect(onMode).not.toHaveBeenCalled()
     spy.mockRestore()
+  })
+  it('T-5428 on a phone (a window under 640 px) the choice of the mode is not offered at all (rule 29d)', () => {
+    // The lines of a document are cards on a phone, so there is one way to show them: the choice
+    // "Table / line by line" has no meaning there and is not shown.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('640px'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    render(<Host initial={mk(2)} />)
+    expect(screen.queryByTestId('mode-grid')).toBeNull()
+    expect(screen.queryByTestId('mode-form')).toBeNull()
+    expect(screen.getByTestId('lines-editor')).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('T-5428 the lines of a document are cards on a phone', () => {
+  /** The window is a phone (the hook of the phone layout reads the media query) and the panel is narrower
+   *  than the grid needs, so the editor draws the saved lines - the ones of the card. */
+  const onPhone = () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('640px'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 390, height: 600, top: 0, left: 0, right: 390, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('every line of the document is drawn: the page scrolls, the panel has no window of its own', () => {
+    onPhone()
+    render(<Host initial={mk(40)} start="form" />)
+    // The cards have their own height, so the fixed-height window would leave holes in the list: the whole
+    // list is drawn and the page scrolls.
+    expect(screen.getAllByTestId('line-saved-row')).toHaveLength(40)
+  })
+
+  it('the card says the number and the item, then the quantity, then the rest', () => {
+    onPhone()
+    render(<Host initial={mk(2)} start="form" />)
+    const cells = Array.from(screen.getAllByTestId('line-saved-row')[0]!.querySelectorAll('td'))
+    expect(cells.map((c) => c.getAttribute('data-col'))).toEqual([null, 'item', 'qty', 'lot'])
+    // The item stands beside the number, the quantity below it, the rest of the line under that.
+    expect(cells.map((c) => c.getAttribute('data-card'))).toEqual([null, 'main', 'num', null])
+  })
+
+  it('a cell with nothing in it is left out of the card (the lot of a line without one)', () => {
+    onPhone()
+    render(<Host initial={[{ item: 'i1', qty: '1', ref: '' }]} start="form" />)
+    const cells = Array.from(screen.getAllByTestId('line-saved-row')[0]!.querySelectorAll('td'))
+    expect(cells[3]).toHaveAttribute('data-col', 'lot')
+    expect(cells[3]).toHaveAttribute('data-empty', 'true')
+  })
+
+  it('tapping a card opens that line (the card of the form keeps the click of the row)', () => {
+    onPhone()
+    render(<Host initial={mk(2)} start="form" />)
+    expect(screen.queryByText('Editing line 2')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Editing line 2' }))
+    expect(screen.getByText('Editing line 2')).toBeInTheDocument()
+  })
+
+  it('every cell of the card says which column it is (the card of a phone has no head of its own)', () => {
+    onPhone()
+    render(<Host initial={mk(1)} start="form" />)
+    const cells = Array.from(screen.getAllByTestId('line-saved-row')[0]!.querySelectorAll('td'))
+    // The table is a presentation table, so the cell itself carries the name of its column.
+    expect(cells[1]).toHaveTextContent('Item:')
+    expect(cells[2]).toHaveTextContent('Quantity:')
+    expect(cells[3]).toHaveTextContent('Lot:')
+  })
+
+  it('the cards stand even when the panel is wide: on a phone the grid table is not drawn', () => {
+    // The window is a phone, but the panel of the lines is wider than the grid needs (the panel of a
+    // document beside a list on a narrow screen). The mode toggle is not offered on a phone, so the
+    // grid would have no way back: the cards are the only way to see the lines.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('640px'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 900, height: 600, top: 0, left: 0, right: 900, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
+    render(<Host initial={mk(2)} start="grid" />)
+    expect(screen.queryByTestId('mode-grid')).toBeNull()
+    expect(screen.queryByTestId('lines-scroll')).toBeNull()
+    expect(screen.getAllByTestId('line-saved-row')).toHaveLength(2)
   })
 })
 

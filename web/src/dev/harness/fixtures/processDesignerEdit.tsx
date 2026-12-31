@@ -60,12 +60,11 @@ function HarnessHeader({ title }: { title: string }): ReactElement {
 function frame(title: string, props: Partial<DiagramEditPaneProps> & { def?: ProcessDefinition }): ReactElement {
   return (
     <ProcessDiagramIntlProvider>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <HarnessHeader title={title} />
           <DiagramEditPane def={props.def ?? DEF} editorDirty={false} onDirtyChange={() => {}} onSaved={() => {}} onReload={() => {}} demo={props.demo} />
-        </main>
-      </div>
+      </>
     </ProcessDiagramIntlProvider>
   )
 }
@@ -116,13 +115,12 @@ export const processDesignerEditScreens: HarnessScreen[] = [
     routes: ROUTES,
     render: () => (
       <ProcessDiagramIntlProvider>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <HarnessHeader title="Purchase request" />
             <DefinitionViewSwitch view="edit" onChange={() => {}} unsaved={false} canEditDiagram />
             <DiagramEditPane def={DEF} editorDirty={false} onDirtyChange={() => {}} onSaved={() => {}} onReload={() => {}} demo={{ loading: true }} />
-          </main>
-        </div>
+        </>
       </ProcessDiagramIntlProvider>
     ),
   },
@@ -132,13 +130,12 @@ export const processDesignerEditScreens: HarnessScreen[] = [
     routes: ROUTES,
     render: () => (
       <ProcessDiagramIntlProvider>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <HarnessHeader title="Purchase request" />
             <DefinitionViewSwitch view="diagram" onChange={() => {}} unsaved={false} canEditDiagram={false} />
             <ProcessDiagram graph={GRAPH} />
-          </main>
-        </div>
+        </>
       </ProcessDiagramIntlProvider>
     ),
   },

@@ -16,7 +16,7 @@ defmodule Letflow.Documents.FormTemplate.SampleTest do
   test "SA1 sample is fixed and complete for every form" do
     assert Sample.data("nope") == :error
 
-    for form <- FormPrint.forms() do
+    for form <- FormPrint.forms() -- Letflow.Documents.ShippedTemplate.forms() do
       assert {:ok, data} = Sample.data(form)
       assert Sample.data(form) == {:ok, data}
       {:ok, layout} = FormPrint.layout(form)
@@ -79,7 +79,8 @@ defmodule Letflow.Documents.FormTemplate.SampleTest do
 
   @tag timeout: 60_000
   test "SA2 every starter preview matches the platform sample paragraphs" do
-    for form <- FormPrint.forms(), lang <- ~w(ru kk) do
+    for form <- FormPrint.forms() -- Letflow.Documents.ShippedTemplate.forms(),
+        lang <- ~w(ru kk) do
       {:ok, sample} = Sample.data(form)
       {:ok, starter} = FormTemplate.starter(form)
       assert {:ok, preview} = FormTemplate.preview(form, starter, lang)

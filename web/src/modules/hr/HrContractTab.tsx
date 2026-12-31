@@ -28,7 +28,7 @@
  *  read-only on the screen (the reason the part that mounts the tab passes, or the line of the
  *  catalogue when it passes none).
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useQueryKeyTenantId } from '@/api/useTenantScopedQueryKeys'
@@ -36,6 +36,9 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DateField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
+import { FormErrorSummary } from '@/components/ui/FormErrorSummary'
+import { useSummaryTitle } from '@/components/ui/formMessages'
+import { fieldErrorText } from '@/components/ui/formRequired'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
@@ -45,6 +48,7 @@ import { useToast } from '@/hooks/useToast'
 import { hrApi, type HrContractTerms, type HrEmployeeContractSummary } from './hr.api'
 import { hrCalendarApi, hrCalendarQueryKeys } from './hrCalendar.api'
 import { useHrQueryKeys } from './hrQueryKeys'
+import { HrOrgPicker } from './HrOrgPicker'
 import { HrSignerField } from './HrSignerField'
 
 /** The fields of the form, in the order of the form. */
@@ -120,6 +124,25 @@ const FIELD_LABEL: Record<keyof ContractFields, string> = {
   reason: 'hr.hiring.contract.probationReason',
   signerId: 'hr.signer.field',
 }
+
+/** The name (or id) of the control of each field, in the order of the form: the summary of the wrong fields
+ *  finds the control by it. */
+const CONTROL_NAME: [keyof ContractFields, string][] = [
+  ['kind', 'hr-contract-kind'],
+  ['contractDate', 'hr-contract-contract-date'],
+  ['startDate', 'hr-contract-start-date'],
+  ['endDate', 'hr-contract-end-date'],
+  ['unitId', 'hr-contract-unit'],
+  ['positionId', 'hr-contract-position'],
+  ['workPlace', 'hr-contract-work-place'],
+  ['conclusionPlace', 'hr-contract-conclusion-place'],
+  ['salary', 'hr-contract-salary'],
+  ['months', 'hr-contract-probation-months'],
+  ['from', 'hr-contract-probation-from'],
+  ['to', 'hr-contract-probation-to'],
+  ['reason', 'hr-contract-probation-reason'],
+  ['signerId', 'hr-signer'],
+]
 
 /** The states of the labour contract register row (the labels of the register screen). */
 const STATE_LABEL: Record<string, string> = {
@@ -294,6 +317,14 @@ function HrContractForm({
   const [fields, setFields] = useState<ContractFields>(EMPTY_FIELDS)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
+  /** The count of the refused saves of the form: after each one the summary takes the focus. 0 shows no
+   *  summary. */
+  const [refusedSaves, setRefusedSaves] = useState(0)
+  const formRef = useRef<HTMLFormElement>(null)
+  const summaryRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (refusedSaves > 0) summaryRef.current?.focus()
+  }, [refusedSaves])
   /** The officer has written something: a read that arrives then does not overwrite the form. */
   const [typed, setTyped] = useState(false)
   /** The officer has written the length of the probation or its start: the end is proposed then. */
@@ -399,11 +430,13 @@ function HrContractForm({
       setFields(fromContract(summary.contract))
       setErrors({})
       setFormError(null)
+      setRefusedSaves(0)
       // The contract and the card are one: the status of the card follows the contract.
       void queryClient.invalidateQueries({ queryKey: keys.employeeContract(cardId) })
       void queryClient.invalidateQueries({ queryKey: keys.employee(cardId) })
     },
     onError: (err: unknown) => {
+      setRefusedSaves(0)
       const { code, field } = refusalOf(err)
       const key = field ? SERVER_FIELD[field] : undefined
       if (code === 'field_invalid' && key) {
@@ -421,7 +454,11 @@ function HrContractForm({
     event.preventDefault()
     const found = validate()
     setErrors(found)
-    if (Object.keys(found).length > 0) return
+    if (Object.keys(found).length > 0) {
+      setRefusedSaves(count => count + 1)
+      return
+    }
+    setRefusedSaves(0)
     save.mutate()
   }
 
@@ -459,6 +496,12 @@ function HrContractForm({
     if (parts.length === 0) parts.push(t('hr.contract.card.term.days', { count: span.days }))
     return parts.join(' ')
   }
+
+  /** The wrong fields of the form, in its order, for the summary at its top. */
+  const wrong = CONTROL_NAME.flatMap(([key, name]) =>
+    errors[key] ? [{ name, text: fieldErrorText(t(FIELD_LABEL[key]), errors[key]) }] : [],
+  )
+  const summaryTitle = useSummaryTitle(wrong.length)
 
   // A read that failed with nothing read yet replaces the form (the officer cannot fill a form of
   // unknown terms); a failed read BEHIND a form that is already on the screen does not: the officer
@@ -502,8 +545,14 @@ function HrContractForm({
 
   return (
     <QueryStateBoundary state={contract.isLoading ? 'loading' : 'success'} onRetry={() => void contract.refetch()}>
-      <FormSection title={t('hr.contract.card.title')}>
-        <form className="lf-form" onSubmit={submit} data-testid="hr-contract-form" noValidate>
+      <section className="lf-card lf-hr-contract" aria-labelledby="hr-contract-title">
+        <div className="lf-card__head">
+          <h3 className="lf-card__title" id="hr-contract-title">
+            {t('hr.contract.card.title')}
+          </h3>
+        </div>
+        <div className="lf-card__body">
+        <form ref={formRef} className="lf-form" onSubmit={submit} data-testid="hr-contract-form" noValidate>
           {readOnly && (
             <p className="lf-hint" role="status" data-testid="hr-contract-readonly">
               {readOnlyReason ?? t('hr.contract.card.readOnly')}
@@ -514,251 +563,275 @@ function HrContractForm({
               <Banner tone="danger">{formError}</Banner>
             </div>
           )}
-          <FormRow>
-            <Select
-              name="hr-contract-kind"
-              label={t('hr.hiring.contract.kind')}
-              value={fields.kind}
-              onChange={value => {
-                setField('kind', value)
-                // The end date belongs to a fixed-term contract only.
-                if (value !== 'fixed_term') setField('endDate', '')
-              }}
-              error={errors.kind}
-              disabled={readOnly}
-              width="m"
-              data-testid="hr-contract-kind"
-              options={[
-                { value: '', label: t('hr.hiring.contract.chooseKind') },
-                { value: 'open_ended', label: t('hr.hiring.contract.kind.openEnded') },
-                { value: 'fixed_term', label: t('hr.hiring.contract.kind.fixedTerm') },
-              ]}
-            />
-            <DateField
-              label={t('hr.hiring.contract.contractDate')}
-              value={fields.contractDate}
-              onChange={value => setField('contractDate', value)}
-              error={errors.contractDate}
-              disabled={readOnly}
-              data-testid="hr-contract-contract-date"
-            />
-          </FormRow>
-          <FormRow>
-            <DateField
-              label={t('hr.hiring.contract.startDate')}
-              value={fields.startDate}
-              onChange={value => {
-                setField('startDate', value)
-                // The start of the probation follows the start date until the officer writes it.
-                if (!fromTouched) {
-                  setField('from', value)
-                  setProbationTouched(true)
-                }
-              }}
-              error={errors.startDate}
-              disabled={readOnly}
-              data-testid="hr-contract-start-date"
-            />
-            {/* The end date belongs to a fixed-term contract. A contract that carries one with an
-                open-ended kind shows the field anyway: the officer has to see what is refused. */}
-            {(fields.kind === 'fixed_term' || fields.endDate !== '') && (
-              <DateField
-                label={t('hr.hiring.contract.endDate')}
-                value={fields.endDate}
-                onChange={value => setField('endDate', value)}
-                error={errors.endDate}
-                disabled={readOnly}
-                data-testid="hr-contract-end-date"
-              />
-            )}
-          </FormRow>
-          <p className="lf-hint" data-testid="hr-contract-term">
-            {termText() ? t('hr.contract.card.term', { term: termText() }) : ''}
-          </p>
-          {orgUnavailable && (
-            <Banner
-              tone="danger"
-              action={
-                <Button variant="secondary" size="sm" onClick={retryOrg} data-testid="hr-contract-org-retry">
-                  {t('hr.contract.card.retry')}
-                </Button>
-              }
-            >
-              {[
-                org.unitsUnavailable ? t('hr.hiring.contract.unitsUnavailable') : null,
-                org.positionsUnavailable ? t('hr.hiring.contract.positionsUnavailable') : null,
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            </Banner>
+          {refusedSaves > 0 && wrong.length > 0 && (
+            <div ref={summaryRef} tabIndex={-1} data-testid="hr-contract-summary">
+              <FormErrorSummary title={summaryTitle} errors={wrong} formRef={formRef} />
+            </div>
           )}
-          {(org.unitsTruncated || org.positionsTruncated) && (
-            <p className="lf-hint" data-testid="hr-contract-org-limited">
-              {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
-            </p>
-          )}
-          <FormRow>
-            <Select
-              name="hr-contract-unit"
-              label={t('hr.hiring.contract.unit')}
-              value={fields.unitId}
-              onChange={value => {
-                setField('unitId', value)
-                setField('positionId', '')
-              }}
-              error={errors.unitId}
-              disabled={readOnly}
-              width="m"
-              data-testid="hr-contract-unit"
-              options={[
-                { value: '', label: t('hr.hiring.contract.chooseUnit') },
-                ...unitOptions.map(u => ({ value: u.id, label: u.label })),
-              ]}
-            />
-            <Select
-              name="hr-contract-position"
-              label={t('hr.hiring.contract.position')}
-              value={fields.positionId}
-              onChange={value => setField('positionId', value)}
-              error={errors.positionId}
-              disabled={readOnly}
-              width="m"
-              data-testid="hr-contract-position"
-              options={[
-                { value: '', label: t('hr.hiring.contract.choosePosition') },
-                ...positionOptions.map(p => ({ value: p.id, label: p.label })),
-              ]}
-            />
-          </FormRow>
-          <FormRow>
-            <Field label={t('hr.hiring.contract.salary')} error={errors.salary} width="m">
-              <input
-                id="hr-contract-salary"
-                value={fields.salary}
-                onChange={e => setField('salary', e.target.value)}
-                disabled={readOnly}
-                data-testid="hr-contract-salary"
-              />
-            </Field>
-          </FormRow>
-          <FormRow>
-            <Field label={t('hr.hiring.contract.probationMonths')} error={errors.months} width="m">
-              <input
-                id="hr-contract-probation-months"
-                value={fields.months}
-                onChange={e => {
-                  setProbationTouched(true)
-                  setField('months', e.target.value)
-                }}
-                disabled={readOnly}
-                data-testid="hr-contract-probation-months"
-              />
-            </Field>
-          </FormRow>
-          {fields.months.trim() !== '' && (
+          <FormSection title={t('hr.contract.card.group.contract')}>
             <FormRow>
-              <DateField
-                label={t('hr.hiring.contract.probationFrom')}
-                value={fields.from}
+              <Select
+                name="hr-contract-kind"
+                required
+                label={t('hr.hiring.contract.kind')}
+                value={fields.kind}
                 onChange={value => {
-                  setFromTouched(true)
-                  setProbationTouched(true)
-                  setField('from', value)
+                  setField('kind', value)
+                  // The end date belongs to a fixed-term contract only.
+                  if (value !== 'fixed_term') setField('endDate', '')
                 }}
-                error={errors.from}
+                error={errors.kind}
                 disabled={readOnly}
-                data-testid="hr-contract-probation-from"
+                width="m"
+                data-testid="hr-contract-kind"
+                options={[
+                  { value: '', label: t('hr.hiring.contract.chooseKind') },
+                  { value: 'open_ended', label: t('hr.hiring.contract.kind.openEnded') },
+                  { value: 'fixed_term', label: t('hr.hiring.contract.kind.fixedTerm') },
+                ]}
               />
               <DateField
-                label={t('hr.hiring.contract.probationTo')}
-                value={fields.to}
-                onChange={value => {
-                  setToTouched(true)
-                  setField('to', value)
-                }}
-                error={errors.to}
+                label={t('hr.hiring.contract.contractDate')}
+                id="hr-contract-contract-date"
+                required
+                requiredMark
+                value={fields.contractDate}
+                onChange={value => setField('contractDate', value)}
+                error={errors.contractDate}
                 disabled={readOnly}
-                data-testid="hr-contract-probation-to"
+                data-testid="hr-contract-contract-date"
               />
             </FormRow>
-          )}
-          {fields.months.trim() === '' && (
             <FormRow>
-              <Field label={t('hr.hiring.contract.probationReason')} error={errors.reason} width="m">
-                <input
-                  id="hr-contract-probation-reason"
-                  value={fields.reason}
-                  onChange={e => setField('reason', e.target.value)}
+              <DateField
+                label={t('hr.hiring.contract.startDate')}
+                id="hr-contract-start-date"
+                required
+                requiredMark
+                value={fields.startDate}
+                onChange={value => {
+                  setField('startDate', value)
+                  // The start of the probation follows the start date until the officer writes it.
+                  if (!fromTouched) {
+                    setField('from', value)
+                    setProbationTouched(true)
+                  }
+                }}
+                error={errors.startDate}
+                disabled={readOnly}
+                data-testid="hr-contract-start-date"
+              />
+              {/* The end date belongs to a fixed-term contract. A contract that carries one with an
+                  open-ended kind shows the field anyway: the officer has to see what is refused. */}
+              {(fields.kind === 'fixed_term' || fields.endDate !== '') && (
+                <DateField
+                  label={t('hr.hiring.contract.endDate')}
+                  id="hr-contract-end-date"
+                  required={fields.kind === 'fixed_term'}
+                  requiredMark={fields.kind === 'fixed_term'}
+                  value={fields.endDate}
+                  onChange={value => setField('endDate', value)}
+                  error={errors.endDate}
                   disabled={readOnly}
-                  data-testid="hr-contract-probation-reason"
+                  data-testid="hr-contract-end-date"
+                />
+              )}
+            </FormRow>
+            <p className="lf-hint" data-testid="hr-contract-term">
+              {termText() ? t('hr.contract.card.term', { term: termText() }) : ''}
+            </p>
+          </FormSection>
+          <FormSection title={t('hr.contract.card.group.work')}>
+            {orgUnavailable && (
+              <Banner
+                tone="danger"
+                action={
+                  <Button variant="secondary" size="sm" onClick={retryOrg} data-testid="hr-contract-org-retry">
+                    {t('hr.contract.card.retry')}
+                  </Button>
+                }
+              >
+                {[
+                  org.unitsUnavailable ? t('hr.hiring.contract.unitsUnavailable') : null,
+                  org.positionsUnavailable ? t('hr.hiring.contract.positionsUnavailable') : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              </Banner>
+            )}
+            {(org.unitsTruncated || org.positionsTruncated) && (
+              <p className="lf-hint" data-testid="hr-contract-org-limited">
+                {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
+              </p>
+            )}
+            <FormRow>
+              <HrOrgPicker
+                kind="unit"
+                name="hr-contract-unit"
+                label={t('hr.hiring.contract.unit')}
+                required
+                value={fields.unitId}
+                onChange={value => {
+                  setField('unitId', value)
+                  setField('positionId', '')
+                }}
+                options={unitOptions}
+                ready={!org.loading && !org.unitsUnavailable}
+                error={errors.unitId}
+                disabled={readOnly}
+              />
+              <HrOrgPicker
+                kind="position"
+                name="hr-contract-position"
+                label={t('hr.hiring.contract.position')}
+                required
+                value={fields.positionId}
+                onChange={value => setField('positionId', value)}
+                options={positionOptions}
+                ready={!org.loading && !org.positionsUnavailable}
+                needsUnit={fields.unitId === '' && fields.positionId === ''}
+                error={errors.positionId}
+                disabled={readOnly}
+              />
+            </FormRow>
+            <FormRow>
+              <Field label={t('hr.hiring.contract.workPlace')} error={errors.workPlace} width="m">
+                <input
+                  id="hr-contract-work-place"
+                  value={fields.workPlace}
+                  onChange={e => setField('workPlace', e.target.value)}
+                  disabled={readOnly}
+                  data-testid="hr-contract-work-place"
+                />
+              </Field>
+              <Field
+                label={t('hr.hiring.contract.conclusionPlace')}
+                error={errors.conclusionPlace}
+                width="m"
+              >
+                <input
+                  id="hr-contract-conclusion-place"
+                  value={fields.conclusionPlace}
+                  onChange={e => setField('conclusionPlace', e.target.value)}
+                  disabled={readOnly}
+                  data-testid="hr-contract-conclusion-place"
                 />
               </Field>
             </FormRow>
-          )}
-          {warning && (
-            <p className="lf-hint" role="status" data-testid="hr-contract-probation-warning">
-              {warning}
-            </p>
-          )}
-          <FormRow>
-            <Field label={t('hr.hiring.contract.workPlace')} error={errors.workPlace} width="m">
-              <input
-                id="hr-contract-work-place"
-                value={fields.workPlace}
-                onChange={e => setField('workPlace', e.target.value)}
-                disabled={readOnly}
-                data-testid="hr-contract-work-place"
-              />
-            </Field>
-            <Field
-              label={t('hr.hiring.contract.conclusionPlace')}
-              error={errors.conclusionPlace}
-              width="m"
-            >
-              <input
-                id="hr-contract-conclusion-place"
-                value={fields.conclusionPlace}
-                onChange={e => setField('conclusionPlace', e.target.value)}
-                disabled={readOnly}
-                data-testid="hr-contract-conclusion-place"
-              />
-            </Field>
-          </FormRow>
-          <HrSignerField
-            cardId={cardId}
-            date={fields.contractDate}
-            author={contract.data?.contract_id ? (contract.data.drafted_by ?? '') : undefined}
-            value={fields.signerId}
-            onChange={value => setField('signerId', value)}
-            approved={readOnly && Boolean(contract.data?.signer_snapshot) && !(snapshot?.none && contract.data?.source === 'card')}
-            disabled={readOnly}
-            stored={readOnly || (signerUnchanged && !snapshot?.none) ? snapshot : null}
-            byDate={signerUnchanged && Boolean(contract.data?.register_row_id) && !snapshot}
-            storedName={signerUnchanged ? contract.data?.signer_name : undefined}
-          />
-          {errors.signerId && <Banner tone="danger">{errors.signerId}</Banner>}
-          {/* The working time of the company: read, never typed. A read of the calendar that fails
-              says so on its own line and offers the read again (a company with no working time and
-              a company whose calendar could not be read are not the same thing). */}
-          <div className="lf-hint" data-testid="hr-contract-working-time">
-            {calendar.isError ? (
-              <>
-                {t('hr.contract.card.workingTimeUnavailable')}{' '}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void calendar.refetch()}
-                  data-testid="hr-contract-calendar-retry"
-                >
-                  {t('hr.contract.card.retry')}
-                </Button>
-              </>
-            ) : hours === undefined ? (
-              ''
-            ) : (
-              t('hr.contract.card.workingTime', { hours })
+            {/* The working time of the company: read, never typed. A read of the calendar that fails
+                says so on its own line and offers the read again (a company with no working time and
+                a company whose calendar could not be read are not the same thing). */}
+            <div className="lf-hint" data-testid="hr-contract-working-time">
+              {calendar.isError ? (
+                <>
+                  {t('hr.contract.card.workingTimeUnavailable')}{' '}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void calendar.refetch()}
+                    data-testid="hr-contract-calendar-retry"
+                  >
+                    {t('hr.contract.card.retry')}
+                  </Button>
+                </>
+              ) : hours === undefined ? (
+                ''
+              ) : (
+                t('hr.contract.card.workingTime', { hours })
+              )}
+            </div>
+          </FormSection>
+          <FormSection title={t('hr.contract.card.group.pay')}>
+            <FormRow>
+              <Field label={t('hr.hiring.contract.salary')} error={errors.salary} required width="m">
+                <input
+                  id="hr-contract-salary"
+                  value={fields.salary}
+                  onChange={e => setField('salary', e.target.value)}
+                  disabled={readOnly}
+                  data-testid="hr-contract-salary"
+                />
+              </Field>
+              <Field label={t('hr.hiring.contract.probationMonths')} error={errors.months} width="m">
+                <input
+                  id="hr-contract-probation-months"
+                  value={fields.months}
+                  onChange={e => {
+                    setProbationTouched(true)
+                    setField('months', e.target.value)
+                  }}
+                  disabled={readOnly}
+                  data-testid="hr-contract-probation-months"
+                />
+              </Field>
+            </FormRow>
+            {fields.months.trim() !== '' && (
+              <FormRow>
+                <DateField
+                  label={t('hr.hiring.contract.probationFrom')}
+                  id="hr-contract-probation-from"
+                  required
+                  requiredMark
+                  value={fields.from}
+                  onChange={value => {
+                    setFromTouched(true)
+                    setProbationTouched(true)
+                    setField('from', value)
+                  }}
+                  error={errors.from}
+                  disabled={readOnly}
+                  data-testid="hr-contract-probation-from"
+                />
+                <DateField
+                  label={t('hr.hiring.contract.probationTo')}
+                  id="hr-contract-probation-to"
+                  required
+                  requiredMark
+                  value={fields.to}
+                  onChange={value => {
+                    setToTouched(true)
+                    setField('to', value)
+                  }}
+                  error={errors.to}
+                  disabled={readOnly}
+                  data-testid="hr-contract-probation-to"
+                />
+              </FormRow>
             )}
-          </div>
+            {fields.months.trim() === '' && (
+              <FormRow>
+                <Field label={t('hr.hiring.contract.probationReason')} error={errors.reason} required width="m">
+                  <input
+                    id="hr-contract-probation-reason"
+                    value={fields.reason}
+                    onChange={e => setField('reason', e.target.value)}
+                    disabled={readOnly}
+                    data-testid="hr-contract-probation-reason"
+                  />
+                </Field>
+              </FormRow>
+            )}
+            {warning && (
+              <p className="lf-hint" role="status" data-testid="hr-contract-probation-warning">
+                {warning}
+              </p>
+            )}
+          </FormSection>
+          <FormSection title={t('hr.contract.card.group.signer')}>
+            <HrSignerField
+              cardId={cardId}
+              date={fields.contractDate}
+              author={contract.data?.contract_id ? (contract.data.drafted_by ?? '') : undefined}
+              value={fields.signerId}
+              onChange={value => setField('signerId', value)}
+              approved={readOnly && Boolean(contract.data?.signer_snapshot) && !(snapshot?.none && contract.data?.source === 'card')}
+              disabled={readOnly}
+              stored={readOnly || (signerUnchanged && !snapshot?.none) ? snapshot : null}
+              byDate={signerUnchanged && Boolean(contract.data?.register_row_id) && !snapshot}
+              storedName={signerUnchanged ? contract.data?.signer_name : undefined}
+            />
+            {errors.signerId && <Banner tone="danger">{errors.signerId}</Banner>}
+          </FormSection>
           <p className="lf-hint" data-testid="hr-contract-number">
             {t('hr.contract.card.number', { number: number ?? t('hr.contract.card.number.empty') })}
           </p>
@@ -787,7 +860,8 @@ function HrContractForm({
             </div>
           )}
         </form>
-      </FormSection>
+        </div>
+      </section>
     </QueryStateBoundary>
   )
 }

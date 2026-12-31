@@ -71,7 +71,7 @@ defmodule Letflow.CiDocsOnlyTest do
 
     assert Enum.all?(
              picked,
-             &(&1 in all or &1 =~ "roles_scoped_approvers" or &1 =~ "form_schema_expressions")
+             &(&1 in all or &1 =~ "name_citations" or &1 =~ "form_schema_expressions")
            )
 
     unrelated = run.("docs/zz_" <> "nowhere/qzx_unique_name.md\n")
@@ -158,8 +158,7 @@ defmodule Letflow.CiDocsOnlyTest do
     end
 
     # tests that read a docs file through a helper or a piped File.read! stay selected
-    assert "test/letflow/docs/roles_scoped_approvers_test.exs" in files
-    assert "test/letflow/identity/sync_scope_guard_test.exs" in files
+    assert "test/letflow/docs/name_citations_test.exs" in files
   end
 
   test "D4: docs changes use the bounded shard plan and retain static checks" do

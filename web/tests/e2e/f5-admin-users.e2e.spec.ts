@@ -221,7 +221,7 @@ test.describe('F5 admin users UI (ADM-UI-01..04)', () => {
 
       await page.getByTestId('admin-user-deactivate').click()
       await expect(page.getByText('Active tasks assigned to this user remain assigned')).toBeVisible()
-      await expect(page.getByText('cannot complete them while INACTIVE')).toBeVisible()
+      await expect(page.getByText('cannot complete them while inactive')).toBeVisible()
       await shot(page, 'ADM-UI-04-confirmation-dialog')
 
       await page.getByLabel('Deactivate user').getByRole('button', { name: 'Deactivate' }).click()

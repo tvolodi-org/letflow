@@ -8,15 +8,31 @@ type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI = {
   'print.template.wordOnly': [
-    "This form uses your company's own template and prints as Word (.docx) only.",
-    'Эта форма печатается по шаблону вашей организации, только в Word (.docx).',
-    'Бұл нысан ұйымыңыздың үлгісі бойынша тек Word (.docx) түрінде басылады.',
+    'This form is printed from a Word template, so it prints as Word (.docx) only.',
+    'Эта форма печатается по шаблону Word, только в Word (.docx).',
+    'Бұл нысан Word үлгісі бойынша тек Word (.docx) түрінде басылады.',
   ],
   'print.template.saveWord': ['Save Word (.docx)', 'Сохранить Word (.docx)', 'Word (.docx) сақтау'],
+  // T-5472: the converter gave no PDF (design "PDF of a form printed from a Word template").
+  'print.pdf.busy': [
+    'Other documents of your company are being prepared. Try again in a minute or save the Word file.',
+    'Сейчас готовятся другие документы вашей компании. Повторите через минуту или сохраните файл Word.',
+    'Қазір компанияңыздың басқа құжаттары дайындалып жатыр. Бір минуттан кейін қайталаңыз немесе Word файлын сақтаңыз.',
+  ],
+  'print.pdf.unavailable': [
+    'The PDF could not be made now. Try again or save the Word file.',
+    'Сейчас не удалось сделать PDF. Повторите попытку или сохраните файл Word.',
+    'Қазір PDF жасау мүмкін болмады. Қайталап көріңіз немесе Word файлын сақтаңыз.',
+  ],
+  'print.pdf.notPossible': [
+    'This document cannot be saved as PDF. Save the Word file.',
+    'Этот документ нельзя сохранить в PDF. Сохраните файл Word.',
+    'Бұл құжатты PDF түрінде сақтау мүмкін емес. Word файлын сақтаңыз.',
+  ],
   'print.template.fallback.standard': [
-    'Your own template is out of date; the standard layout was printed.',
-    'Ваш шаблон устарел; напечатан стандартный макет.',
-    'Сіздің үлгіңіз ескірген; стандартты макет басылды.',
+    'Your own template is out of date; the standard form was printed.',
+    'Ваш шаблон устарел; напечатана стандартная форма.',
+    'Сіздің үлгіңіз ескірген; стандартты түр басылды.',
   ],
 } as const satisfies Record<string, Triple>
 

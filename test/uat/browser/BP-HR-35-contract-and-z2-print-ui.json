@@ -1,0 +1,920 @@
+{
+  "id": "BP-HR-35-contract-and-z2-print-ui",
+  "bp_entry": "BP-HR-35",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "T-5463: the walk that prints, once each through the app, the EMPTY labour contract (hr_contract, BP-HR-35, a Word template) and the stock form Z-2 of an issued issue document. T-5507 (31 Dec 2026): the Word-to-PDF converter is ON in QA (T-5473), so the labour contract has a PDF as well: the walk saves it with the PDF button of the dialog and reads the same file from the route. A Word template has NO PDF only while the converter is off: with it off the route refuses the format with 422 pdf_own_template and the dialog offers the Word file alone. It makes NO realm user: it registers one throw-away TEST-type company, and the first administrator of that company is the only person who signs in. The administrator installs HR (Stock is there already), gives the role TENANT_ADMIN the permission HrAccess, prints the contract from the list of the employee cards (as a Word file and as a PDF), makes the organisation, the place and the item, posts a receipt and an issue, and prints Z-2 (Word and PDF) from the issue. The company is deactivated and purged at the end. All data are invented. WHAT THE RUN DOES NOT PROVE: the content of the files (the runner reads a status, not a file) and the download the button starts (the API step asks the same route for the same file; the screen step checks only that no error is shown). The format of the walk has no way to keep a downloaded file: the driver lets the browser take the download into its own temporary place, which is gone when the run ends, so the PDF of the run is the operator's to take while the run is alive. The file is not on the nightly list.",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "tenant_admin_username": "${slug}@gmail.com",
+    "tenant_admin_password": "Uat-${run_id}-Admin1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu.",
+      "ui": [
+        {
+          "open": "menu:Register tenant"
+        },
+        {
+          "expect_visible": "Slug"
+        },
+        {
+          "expect_visible": "Administrator e-mail"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "Fills every field of the form: a TEST-type throw-away company with a made-up name, and an administrator address on gmail.com that is nobody's mailbox.",
+      "ui": [
+        {
+          "fill": {
+            "Slug": "${slug}"
+          }
+        },
+        {
+          "fill": {
+            "Name": "UAT print ${slug}"
+          }
+        },
+        {
+          "fill": {
+            "Hostname": "${slug}.${hostname_suffix}"
+          }
+        },
+        {
+          "fill": {
+            "Administrator e-mail": "${tenant_admin_username}"
+          }
+        },
+        {
+          "fill": {
+            "Tenant type": "test"
+          }
+        },
+        {
+          "fill": {
+            "Invitation language": "en"
+          }
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "Completes the task and sees the success text.",
+      "ui": [
+        {
+          "click": "Complete"
+        },
+        {
+          "expect_text": "Task completed"
+        },
+        {
+          "expect_not_text": "The action failed"
+        }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the company record carries its realm.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "realm": "$.idp_realm_id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the administrator arrives in the QA Mailpit; the one-time password is read from it.",
+      "mail": {
+        "to": "${tenant_admin_username}",
+        "subject": "Your workspace account",
+        "save": {
+          "first_password": "^Temporary password: (.+)$"
+        }
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator of the company signs in on the company's own address with the one-time password.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "fill": {
+            "Username or email": "${tenant_admin_username}"
+          }
+        },
+        {
+          "fill": {
+            "Password": "${first_password}"
+          }
+        },
+        {
+          "click": "Sign In"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "Sets the new password. This is the only person of the company in the whole walk: no other login is made.",
+      "ui": [
+        {
+          "expect_visible": "Update password"
+        },
+        {
+          "fill": {
+            "New Password": "${tenant_admin_password}"
+          }
+        },
+        {
+          "fill": {
+            "Confirm password": "${tenant_admin_password}"
+          }
+        },
+        {
+          "click": "Submit"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "M1",
+      "actor": "tenant_admin",
+      "says": "Installs the HR module from the Module lifecycle screen (Stock is one of the modules a new company already has).",
+      "ui": [
+        {
+          "open": "menu:Module lifecycle"
+        },
+        {
+          "expect_visible": "Install modules"
+        },
+        {
+          "click": {
+            "id": "install-hr"
+          }
+        },
+        {
+          "expect_visible": "Install hr?"
+        },
+        {
+          "click": {
+            "id": "confirm-dialog-confirm"
+          }
+        },
+        {
+          "expect_text": "Module hr is installed."
+        }
+      ],
+      "wait_s": 120
+    },
+    {
+      "id": "M2",
+      "actor": "tenant_admin",
+      "says": "The company has both modules of the walk active.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/modules"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.installed_modules[?module_id=hr].module_id": "hr",
+          "$.installed_modules[?module_id=stock].module_id": "stock"
+        }
+      }
+    },
+    {
+      "id": "M3",
+      "actor": "tenant_admin",
+      "says": "The administrator gives the HR permission to the company's own administrator role: the built-in role holds no HR permission of its own.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": {
+          "role": "TENANT_ADMIN",
+          "permissions": [
+            "HrAccess"
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "H1",
+      "actor": "tenant_admin",
+      "says": "Prints the EMPTY labour contract from the list of the employee cards: the name is chosen in the menu and the Word file is saved in the dialog. The form is a shipped Word file, so it has a PDF as well only while the Word-to-PDF converter is on (it is on in QA since 31 Dec 2026, T-5473); the PDF save is a step of its own. The list is opened by its address, which loads the application again with the new grant.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees"
+        },
+        {
+          "click": {
+            "id": "hr-employees-print-empty"
+          }
+        },
+        {
+          "expect_visible": "Labour contract"
+        },
+        {
+          "click": {
+            "id": "hr-employees-print-empty-hr_contract"
+          }
+        },
+        {
+          "click": {
+            "id": "hr-employees-print-empty-save-word"
+          }
+        },
+        {
+          "expect_not_text": "The form could not be prepared."
+        },
+        {
+          "screenshot": "print-empty-contract"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "H2",
+      "actor": "tenant_admin",
+      "says": "The server answers the empty labour contract with a file.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/print-empty?form=hr_contract&format=docx&lang=ru"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "H3",
+      "actor": "tenant_admin",
+      "says": "No error is on the screen after the save, and the dialog is closed.",
+      "ui": [
+        {
+          "expect_not_text": "The form could not be prepared."
+        },
+        {
+          "click": {
+            "id": "hr-employees-print-empty-dialog-close"
+          }
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "H4",
+      "actor": "tenant_admin",
+      "says": "The server answers the empty labour contract with a PDF: the Word-to-PDF converter is on, so the format the route refused while it was off is answered with the file. This step comes before the screen step, so an environment without the converter stops the walk here (a fault of the environment, not a red of the product).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/print-empty?form=hr_contract&format=pdf&lang=ru"
+      },
+      "expect": {
+        "status": 200
+      },
+      "limit": {
+        "status": 422,
+        "code": "pdf_own_template",
+        "because": "this deployment has the setting LETFLOW_PDF_CONVERTER_ENABLED off, so a Word template has no PDF (QA has it on since 31 Dec 2026, T-5473)"
+      }
+    },
+    {
+      "id": "H5",
+      "actor": "tenant_admin",
+      "says": "Opens the same empty labour contract again and saves it as a PDF with the button of the dialog: the dialog of a Word template offers the PDF as well while the converter is on. The buttons are named by their test id, because their texts are the same in the three languages of the interface.",
+      "ui": [
+        {
+          "click": {
+            "id": "hr-employees-print-empty"
+          }
+        },
+        {
+          "expect_visible": "Labour contract"
+        },
+        {
+          "click": {
+            "id": "hr-employees-print-empty-hr_contract"
+          }
+        },
+        {
+          "click": {
+            "id": "hr-employees-print-empty-save-pdf"
+          }
+        },
+        {
+          "expect_not_text": "The form could not be prepared."
+        },
+        {
+          "expect_not_text": "This form prints as Word (.docx) only."
+        },
+        {
+          "screenshot": "print-empty-contract-pdf"
+        },
+        {
+          "click": {
+            "id": "hr-employees-print-empty-dialog-close"
+          }
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator reads its own access: the id of the person of the company.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "admin_user_id": "$.user_id"
+      }
+    },
+    {
+      "id": "S2",
+      "actor": "tenant_admin",
+      "says": "A fresh company has no organisation: the administrator makes the legal company.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "idempotency_key": "uat-t5463-${run_id}-legal-entity",
+          "code": "UAT-T5463-LE-${run_id}",
+          "name": "UAT print legal company ${run_id}",
+          "bin": "990000000101"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "legal_entity_id": "$.record_id"
+      }
+    },
+    {
+      "id": "S3",
+      "actor": "tenant_admin",
+      "says": "The site.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites",
+        "body": {
+          "idempotency_key": "uat-t5463-${run_id}-site",
+          "code": "UAT-T5463-SITE-${run_id}",
+          "name": "UAT print site ${run_id}",
+          "legal_entity_id": "${legal_entity_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "site_id": "$.record_id"
+      }
+    },
+    {
+      "id": "S4",
+      "actor": "tenant_admin",
+      "says": "The org unit.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units",
+        "body": {
+          "idempotency_key": "uat-t5463-${run_id}-unit",
+          "code": "UAT-T5463-UNIT-${run_id}",
+          "name": "UAT print unit ${run_id}",
+          "legal_entity_id": "${legal_entity_id}",
+          "site_id": "${site_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "org_unit_id": "$.record_id"
+      }
+    },
+    {
+      "id": "S5",
+      "actor": "tenant_admin",
+      "says": "The place of the stock.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/nodes",
+        "body": {
+          "idempotency_key": "uat-t5463-${run_id}-location",
+          "code": "UAT-T5463-LOC-${run_id}",
+          "name": "UAT print zone ${run_id}",
+          "node_kind": "zone"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "location_id": "$.record_id"
+      }
+    },
+    {
+      "id": "S6",
+      "actor": "tenant_admin",
+      "says": "Links the place to the org unit: a stock document refuses a place that is not linked to its unit.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links",
+        "body": {
+          "idempotency_key": "uat-t5463-${run_id}-unit-place-link",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "S7",
+      "actor": "tenant_admin",
+      "says": "The employee of the signed-in administrator: the responsible person of the documents.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees",
+        "body": {
+          "idempotency_key": "uat-t5463-${run_id}-employee",
+          "code": "UAT-T5463-EMP-${run_id}",
+          "full_name": "UAT print keeper ${run_id}",
+          "org_unit_id": "${org_unit_id}",
+          "user_id": "${admin_user_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "S8",
+      "actor": "tenant_admin",
+      "says": "The unit of measure.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_uom/import",
+        "body": {
+          "record_export_schema_version": "entities/record-export/v1",
+          "entity_type": "catalog_uom",
+          "upsert_by": "external_ref",
+          "records": [
+            {
+              "external_ref": {
+                "system": "uat-t5463",
+                "id": "uom-${run_id}"
+              },
+              "field_values": {
+                "code": "UAT-T5463-UOM-${run_id}",
+                "name": "UAT print piece ${run_id}",
+                "active": true
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?status=ok].outcome": "created"
+        }
+      },
+      "save": {
+        "uom_id": "$.results[?status=ok].record_id"
+      }
+    },
+    {
+      "id": "S9",
+      "actor": "tenant_admin",
+      "says": "The item.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item/import",
+        "body": {
+          "record_export_schema_version": "entities/record-export/v1",
+          "entity_type": "catalog_item",
+          "upsert_by": "external_ref",
+          "records": [
+            {
+              "external_ref": {
+                "system": "uat-t5463",
+                "id": "item-${run_id}"
+              },
+              "field_values": {
+                "code": "UAT-T5463-SKU-${run_id}",
+                "name": "UAT print item ${run_id}",
+                "base_uom_id": "uom-${run_id}",
+                "kind": "material",
+                "tracking_policy": "none",
+                "active": true
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?status=ok].outcome": "created"
+        }
+      },
+      "save": {
+        "item_id": "$.results[?status=ok].record_id"
+      }
+    },
+    {
+      "id": "R1",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the stock documents screen, chooses New document and the kind Receipt. The document is made in the form and not through the API: the form proposes the event time of now.",
+      "ui": [
+        {
+          "open": "/admin/stock/documents"
+        },
+        {
+          "click": "New document"
+        },
+        {
+          "click": "Receipt"
+        },
+        {
+          "expect_visible": "New stock document"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "R2",
+      "actor": "tenant_admin",
+      "says": "Fills the place, the responsible person and one line (the item and the quantity). The lines card is in the line-by-line mode at this width: the line joins the document only on Save and close, and the count of the lines says that it did. The department is proposed by the form: the company of the run has one.",
+      "ui": [
+        {
+          "select": {
+            "Location": "UAT-T5463-LOC-${run_id} - UAT print zone ${run_id}"
+          }
+        },
+        {
+          "select": {
+            "Responsible": "UAT-T5463-EMP-${run_id} - UAT print keeper ${run_id}"
+          }
+        },
+        {
+          "click": "Add line"
+        },
+        {
+          "fill": {
+            "Item": "UAT-T5463-SKU-${run_id}"
+          }
+        },
+        {
+          "fill": {
+            "Quantity": "10"
+          }
+        },
+        {
+          "click": "Save and close"
+        },
+        {
+          "expect_visible": "1 of 1000 lines"
+        },
+        {
+          "screenshot": "receipt-filled"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "R3",
+      "actor": "tenant_admin",
+      "says": "Saves the draft. The step waits for the Discard button, which only a saved draft has.",
+      "ui": [
+        {
+          "click": "Save draft"
+        },
+        {
+          "expect_visible": "Discard"
+        }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "R4",
+      "actor": "tenant_admin",
+      "says": "Posts the document and waits for the field 'Posted by', which only a posted document carries.",
+      "ui": [
+        {
+          "click": "Post"
+        },
+        {
+          "expect_visible": "Post the document?"
+        },
+        {
+          "click": {
+            "id": "confirm-dialog-confirm"
+          }
+        },
+        {
+          "expect_visible": "Posted by"
+        },
+        {
+          "expect_not_text": "not posted"
+        }
+      ],
+      "wait_s": 120
+    },
+    {
+      "id": "I1",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the stock documents screen, chooses New document and the kind Issue. The document is made in the form and not through the API: the form proposes the event time of now.",
+      "ui": [
+        {
+          "open": "/admin/stock/documents"
+        },
+        {
+          "click": "New document"
+        },
+        {
+          "click": "Issue"
+        },
+        {
+          "expect_visible": "New stock document"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "I2",
+      "actor": "tenant_admin",
+      "says": "Fills the place, the responsible person and one line (the item and the quantity). The lines card is in the line-by-line mode at this width: the line joins the document only on Save and close, and the count of the lines says that it did. The department is proposed by the form: the company of the run has one.",
+      "ui": [
+        {
+          "select": {
+            "Location": "UAT-T5463-LOC-${run_id} - UAT print zone ${run_id}"
+          }
+        },
+        {
+          "select": {
+            "Responsible": "UAT-T5463-EMP-${run_id} - UAT print keeper ${run_id}"
+          }
+        },
+        {
+          "click": "Add line"
+        },
+        {
+          "fill": {
+            "Item": "UAT-T5463-SKU-${run_id}"
+          }
+        },
+        {
+          "fill": {
+            "Quantity": "3"
+          }
+        },
+        {
+          "click": "Save and close"
+        },
+        {
+          "expect_visible": "1 of 1000 lines"
+        },
+        {
+          "screenshot": "issue-filled"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "I3",
+      "actor": "tenant_admin",
+      "says": "Saves the draft. The step waits for the Discard button, which only a saved draft has.",
+      "ui": [
+        {
+          "click": "Save draft"
+        },
+        {
+          "expect_visible": "Discard"
+        }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "I4",
+      "actor": "tenant_admin",
+      "says": "Posts the document and waits for the field 'Posted by', which only a posted document carries.",
+      "ui": [
+        {
+          "click": "Post"
+        },
+        {
+          "expect_visible": "Post the document?"
+        },
+        {
+          "click": {
+            "id": "confirm-dialog-confirm"
+          }
+        },
+        {
+          "expect_visible": "Posted by"
+        },
+        {
+          "expect_not_text": "not posted"
+        }
+      ],
+      "wait_s": 120
+    },
+    {
+      "id": "I5",
+      "actor": "tenant_admin",
+      "says": "Reads the id of the posted issue document back from the register.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents?kind=issue&state=posted"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "issue_id": "$.rows[?kind=issue&state=posted].id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 60
+      }
+    },
+    {
+      "id": "Z1",
+      "actor": "tenant_admin",
+      "says": "Prints the form Z-2 of the issued document from the Print menu of the document, as a Word file.",
+      "ui": [
+        {
+          "click": {
+            "id": "official-form-menu"
+          }
+        },
+        {
+          "expect_visible": "Z-2 form"
+        },
+        {
+          "click": {
+            "id": "form-z2-docx"
+          }
+        },
+        {
+          "expect_not_text": "Something went wrong. Try again."
+        },
+        {
+          "expect_not_text": "Document not found."
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "Z2",
+      "actor": "tenant_admin",
+      "says": "The server answers the Word form Z-2 with a file.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${issue_id}/print?form=z2&format=docx&lang=ru"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "Z3",
+      "actor": "tenant_admin",
+      "says": "No error is on the screen; prints the same form as a PDF from the same menu.",
+      "ui": [
+        {
+          "expect_not_text": "Something went wrong. Try again."
+        },
+        {
+          "expect_not_text": "Document not found."
+        },
+        {
+          "click": {
+            "id": "official-form-menu"
+          }
+        },
+        {
+          "click": {
+            "id": "form-z2-pdf"
+          }
+        },
+        {
+          "expect_not_text": "Something went wrong. Try again."
+        },
+        {
+          "expect_not_text": "Document not found."
+        },
+        {
+          "screenshot": "print-z2"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "Z4",
+      "actor": "tenant_admin",
+      "says": "The server answers the PDF form Z-2 with a file.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${issue_id}/print?form=z2&format=pdf&lang=ru"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "Z5",
+      "actor": "tenant_admin",
+      "says": "No error is on the screen after the second save.",
+      "ui": [
+        {
+          "expect_not_text": "Something went wrong. Try again."
+        },
+        {
+          "expect_not_text": "Document not found."
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away company.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: the cleanup always runs, so a red run leaves nothing behind.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/purge",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

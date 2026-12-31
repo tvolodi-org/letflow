@@ -11,6 +11,11 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { PageTypeDeclaration } from '@/components/layout/pageType'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { Field } from '@/components/ui/Field'
+import { FormSection } from '@/components/ui/FormSection'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Select } from '@/components/ui/Select'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { useFeedbackMessages } from '@/components/ui/feedbackMessages'
 import { saveErrorText } from '@/utils/saveError'
@@ -55,7 +60,7 @@ export default function UserDetailPage() {
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([])
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([])
   const [showDeactivate, setShowDeactivate] = useState(false)
-  const [submitMessage, setSubmitMessage] = useState<string | null>(null)
+  const [submitMessage, setSubmitMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
   const [showReset, setShowReset] = useState(false)
   const [resetMessage, setResetMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
   // The temporary password lives only here (never in a query or mutation cache) and leaves with Close or unmount.
@@ -93,21 +98,23 @@ export default function UserDetailPage() {
 
   if (!isAllowed) {
     return (
-      <div style={{ padding: '1.5rem' }}>
-        <PageTypeDeclaration type="form" />
-        <h2>{um.detailTitle}</h2>
+      <div className="lf-users">
+        <PageHeader pageType="form" title={um.detailTitle} />
         <p>{um.noPermission}</p>
       </div>
     )
   }
 
   return (
-    <div style={{ padding: '1.5rem', maxWidth: 900 }}>
-      <PageTypeDeclaration type="form" />
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
-        <Button variant="ghost" size="sm" onClick={() => navigate('/admin/users')}>{um.back}</Button>
-        <h2 style={{ margin: 0 }}>{um.detailTitle}</h2>
-      </div>
+    <div className="lf-users">
+      <PageHeader
+        pageType="form"
+        // The page of one user is titled with the person (the stored name, not the unsaved edit); the user name,
+        // which cannot be changed, stands below it as text.
+        title={userQuery.data?.display_name || um.detailTitle}
+        lede={userQuery.data && <span className="mono" data-testid="admin-user-username">{userQuery.data.username ?? ''}</span>}
+        actions={<Button variant="ghost" onClick={() => navigate('/admin/users')}>{um.back}</Button>}
+      />
 
       <QueryStateBoundary
         state={(userQuery.isLoading ? 'loading' : userQuery.isError ? classifyError(userQuery.error) : 'success') as RendererState}
@@ -115,196 +122,182 @@ export default function UserDetailPage() {
         columns={[{ widthPercent: 50 }, { widthPercent: 50 }]}
       >
       {userQuery.data && (
-        <form
-          ref={formRef}
-          data-testid="admin-user-detail-form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            setSubmitMessage(null)
-            updateUser.mutate(
-              {
-                display_name: displayName.trim(),
-                email: email.trim(),
-                // Backend accepts only lowercase "active"/"inactive" (ISS-0814)
-                status: status.toLowerCase() as 'active' | 'inactive',
-                is_active: status === 'ACTIVE',
-                role_ids: selectedRoleIds,
-                group_ids: selectedGroupIds,
-              },
-              {
-                onSuccess: () => setSubmitMessage(um.saved),
-                onError: (error) => setSubmitMessage(saveErrorText(error, feedback)),
-              },
-            )
-          }}
-        >
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <label>
-              <span style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>{um.username}</span>
-              <input value={userQuery.data.username ?? ''} disabled readOnly data-testid="admin-user-username" />
-            </label>
-            {/* The label names the control (htmlFor/id) and does not wrap it: a browser robot
-                looks a field up by the text of its label, and a label that wraps the select
-                reads the option texts with it ("StatusACTIVEINACTIVE"), so the lookup by the
-                label never resolved (BP-TENANT-ADMIN-06, T-4935). */}
-            <div>
-              <label htmlFor="admin-user-status" style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>{um.status}</label>
-              <select id="admin-user-status" value={status} onChange={(event) => setStatus(event.target.value as 'ACTIVE' | 'INACTIVE')} data-testid="admin-user-status">
-                <option value="ACTIVE">{um.active}</option>
-                <option value="INACTIVE">{um.inactive}</option>
-              </select>
-            </div>
-            <label>
-              <span style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>{um.displayName}</span>
-              <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} data-testid="admin-user-display-name" />
-            </label>
-            <label>
-              <span style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>{um.email}</span>
-              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} data-testid="admin-user-email" />
-            </label>
-          </div>
-
-          <div style={{ marginTop: 16 }}>
-            <h3 style={{ marginBottom: 8 }}>{um.roleAssignments}</h3>
-            <div style={{ border: '1px solid var(--border-default)', borderRadius: 6, padding: 10 }}>
-              {(rolesQuery.data?.items ?? []).map((role) => {
-                const checked = selectedRoleIds.includes(role.id)
-                return (
-                  <label key={role.id} style={{ display: 'block', marginBottom: 6 }}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(event) => {
-                        setSelectedRoleIds((prev) => {
-                          if (event.target.checked) return [...prev, role.id]
-                          return prev.filter((id) => id !== role.id)
-                        })
-                      }}
-                    />
-                    {' '}{roleLabel(role.name, uiLocale)}
-                    {roleDescription(role.name, uiLocale) && (
-                      <span style={{ display: 'block', fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
-                        {roleDescription(role.name, uiLocale)}
-                      </span>
-                    )}
-                  </label>
+        <section className="lf-card">
+          <div className="lf-card__body">
+            <form
+              className="lf-form"
+              ref={formRef}
+              data-testid="admin-user-detail-form"
+              onSubmit={(event) => {
+                event.preventDefault()
+                setSubmitMessage(null)
+                updateUser.mutate(
+                  {
+                    display_name: displayName.trim(),
+                    email: email.trim(),
+                    // Backend accepts only lowercase "active"/"inactive" (ISS-0814)
+                    status: status.toLowerCase() as 'active' | 'inactive',
+                    is_active: status === 'ACTIVE',
+                    role_ids: selectedRoleIds,
+                    group_ids: selectedGroupIds,
+                  },
+                  {
+                    onSuccess: () => setSubmitMessage({ tone: 'success', text: um.saved }),
+                    onError: (error) => setSubmitMessage({ tone: 'danger', text: saveErrorText(error, feedback) }),
+                  },
                 )
-              })}
-            </div>
-            <UserCustomRolesLine
-              groupIds={userQuery.data.group_ids ?? []}
-              roles={rolesQuery.data?.items ?? []}
-              groups={(groupsQuery.data?.items ?? []).map((g) => ({ id: g.group_id ?? g.id, label: g.display_name || g.name }))}
-            />
-          </div>
-
-          <div style={{ marginTop: 16 }}>
-            <h3 style={{ marginBottom: 8 }}>{um.groupMemberships}</h3>
-            <div style={{ border: '1px solid var(--border-default)', borderRadius: 6, padding: 10 }}>
-              {(groupsQuery.data?.items ?? []).map((group) => {
-                const gid = group.group_id ?? group.id
-                const checked = selectedGroupIds.includes(gid)
-                return (
-                  <label key={gid} style={{ display: 'block', marginBottom: 6 }}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(event) => {
-                        setSelectedGroupIds((prev) => {
-                          if (event.target.checked) return [...prev, gid]
-                          return prev.filter((id) => id !== gid)
-                        })
-                      }}
-                    />
-                    {' '}{group.display_name || group.name}
-                  </label>
-                )
-              })}
-            </div>
-          </div>
-
-          <div style={{ marginTop: 'var(--space-4)', display: 'grid', gap: 'var(--space-2)' }}>
-            {resetBlock === null ? (
-              <span data-testid="admin-user-send-reset">
-                <Button
-                  variant="secondary"
-                  size="md"
-                  type="button"
-                  disabled={sendReset.isPending}
-                  onClick={() => { setResetMessage(null); setShowReset(true) }}
-                >
-                  {pm.button}
-                </Button>
-              </span>
-            ) : (
-              <div data-testid="admin-user-reset-hint"><Banner tone="info">{hintText(resetBlock, pm)}</Banner></div>
-            )}
-            {userQuery.data.auth_source === 'internal' && (
-              <span data-testid="admin-user-create-sign-in">
-                <Button
-                  variant="secondary"
-                  size="md"
-                  type="button"
-                  disabled={createSignIn.isPending}
-                  onClick={() => {
-                    setSignInMessage(null)
-                    createSignIn.mutate(pageUserId, {
-                      onSuccess: (data) => {
-                        setSignInPanel({ username: data.user?.username ?? userQuery.data?.username ?? '', password: data.temporary_password })
-                        createSignIn.reset()
-                      },
-                      onError: (error) => setSignInMessage(signInErrorText(error, sm, feedback)),
-                    })
-                  }}
-                >
-                  {createSignIn.isPending ? sm.creating : sm.action}
-                </Button>
-              </span>
-            )}
-            <span data-testid="admin-user-reset-help"><CoreHelpLink topic="passwordReset" /></span>
-            <div aria-live="polite" data-testid="admin-user-sign-in-live">
-              {signInMessage && <Banner tone="danger">{signInMessage}</Banner>}
-              {signInPanel && (
-                <TemporaryPasswordPanel
-                  username={signInPanel.username}
-                  password={signInPanel.password}
-                  messages={sm}
-                  onClose={() => setSignInPanel(null)}
+              }}
+            >
+              <div className="lf-form__row">
+                {/* The label of the shared Select names the control (htmlFor/id) and does not wrap it, so a browser
+                    robot finds the field by the label text alone (BP-TENANT-ADMIN-06, T-4935). */}
+                <Select
+                  label={um.status}
+                  width="s"
+                  options={[{ value: 'ACTIVE', label: um.active }, { value: 'INACTIVE', label: um.inactive }]}
+                  value={status}
+                  onChange={(value) => setStatus(value as 'ACTIVE' | 'INACTIVE')}
+                  selectTestId="admin-user-status"
                 />
-              )}
-            </div>
-            {/* Always rendered: a live region that exists before its text arrives is announced reliably. */}
-            <div aria-live="polite" data-testid="admin-user-reset-live">
-              {resetMessage && (
-                <div data-testid="admin-user-reset-message">
-                  <Banner tone={resetMessage.tone}>{resetMessage.text}</Banner>
+              </div>
+              <div className="lf-form__row">
+                <Field label={um.displayName} width="l">
+                  <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} data-testid="admin-user-display-name" />
+                </Field>
+                <Field label={um.email} width="l">
+                  <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} data-testid="admin-user-email" />
+                </Field>
+              </div>
+
+              <FormSection title={um.roleAssignments}>
+                <div className="lf-users__checks">
+                  {(rolesQuery.data?.items ?? []).map((role) => (
+                    <Checkbox
+                      key={role.id}
+                      checked={selectedRoleIds.includes(role.id)}
+                      onChange={(checked) => setSelectedRoleIds((prev) => (checked ? [...prev, role.id] : prev.filter((id) => id !== role.id)))}
+                      label={
+                        <>
+                          {roleLabel(role.name, uiLocale)}
+                          {roleDescription(role.name, uiLocale) && (
+                            <span className="lf-muted lf-users__desc">{roleDescription(role.name, uiLocale)}</span>
+                          )}
+                        </>
+                      }
+                    />
+                  ))}
+                </div>
+                <UserCustomRolesLine
+                  groupIds={userQuery.data.group_ids ?? []}
+                  roles={rolesQuery.data?.items ?? []}
+                  groups={(groupsQuery.data?.items ?? []).map((g) => ({ id: g.group_id ?? g.id, label: g.display_name || g.name }))}
+                />
+              </FormSection>
+
+              <FormSection title={um.groupMemberships}>
+                <div className="lf-users__checks">
+                  {(groupsQuery.data?.items ?? []).map((group) => {
+                    const gid = group.group_id ?? group.id
+                    return (
+                      <Checkbox
+                        key={gid}
+                        checked={selectedGroupIds.includes(gid)}
+                        onChange={(checked) => setSelectedGroupIds((prev) => (checked ? [...prev, gid] : prev.filter((id) => id !== gid)))}
+                        label={group.display_name || group.name}
+                      />
+                    )
+                  })}
+                </div>
+              </FormSection>
+
+              <div className="lf-users__checks">
+                {resetBlock === null ? (
+                  <span data-testid="admin-user-send-reset">
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      type="button"
+                      disabled={sendReset.isPending}
+                      onClick={() => { setResetMessage(null); setShowReset(true) }}
+                    >
+                      {pm.button}
+                    </Button>
+                  </span>
+                ) : (
+                  <div data-testid="admin-user-reset-hint"><Banner tone="info">{hintText(resetBlock, pm)}</Banner></div>
+                )}
+                {userQuery.data.auth_source === 'internal' && (
+                  <span data-testid="admin-user-create-sign-in">
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      type="button"
+                      disabled={createSignIn.isPending}
+                      onClick={() => {
+                        setSignInMessage(null)
+                        createSignIn.mutate(pageUserId, {
+                          onSuccess: (data) => {
+                            setSignInPanel({ username: data.user?.username ?? userQuery.data?.username ?? '', password: data.temporary_password })
+                            createSignIn.reset()
+                          },
+                          onError: (error) => setSignInMessage(signInErrorText(error, sm, feedback)),
+                        })
+                      }}
+                    >
+                      {createSignIn.isPending ? sm.creating : sm.action}
+                    </Button>
+                  </span>
+                )}
+                <span data-testid="admin-user-reset-help"><CoreHelpLink topic="passwordReset" /></span>
+                <div aria-live="polite" data-testid="admin-user-sign-in-live">
+                  {signInMessage && <Banner tone="danger">{signInMessage}</Banner>}
+                  {signInPanel && (
+                    <TemporaryPasswordPanel
+                      username={signInPanel.username}
+                      password={signInPanel.password}
+                      messages={sm}
+                      onClose={() => setSignInPanel(null)}
+                    />
+                  )}
+                </div>
+                {/* Always rendered: a live region that exists before its text arrives is announced reliably. */}
+                <div aria-live="polite" data-testid="admin-user-reset-live">
+                  {resetMessage && (
+                    <div data-testid="admin-user-reset-message">
+                      <Banner tone={resetMessage.tone}>{resetMessage.text}</Banner>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {submitMessage && (
+                <div data-testid="admin-user-submit-message">
+                  <Banner tone={submitMessage.tone}>{submitMessage.text}</Banner>
                 </div>
               )}
-            </div>
-          </div>
 
-          {submitMessage && <p role="status" data-testid="admin-user-submit-message">{submitMessage}</p>}
-
-          <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-            <span data-testid="admin-user-save">
-              <Button
-                variant="primary"
-                size="md"
-                loading={updateUser.isPending}
-                onClick={() => formRef.current?.requestSubmit()}
-              >
-                {updateUser.isPending ? um.saving : um.save}
-              </Button>
-            </span>
-            {status === 'ACTIVE' && (
-              <span data-testid="admin-user-deactivate">
-                <Button variant="secondary" size="md" onClick={() => setShowDeactivate(true)}>
-                  {um.deactivate}
-                </Button>
-              </span>
-            )}
+              <div className="lf-form__actions">
+                <span data-testid="admin-user-save">
+                  <Button
+                    variant="primary"
+                    size="md"
+                    loading={updateUser.isPending}
+                    onClick={() => formRef.current?.requestSubmit()}
+                  >
+                    {updateUser.isPending ? um.saving : um.save}
+                  </Button>
+                </span>
+                {status === 'ACTIVE' && (
+                  <span data-testid="admin-user-deactivate">
+                    <Button variant="danger" size="md" onClick={() => setShowDeactivate(true)}>
+                      {um.deactivate}
+                    </Button>
+                  </span>
+                )}
+              </div>
+            </form>
           </div>
-        </form>
+        </section>
       )}
       </QueryStateBoundary>
 
@@ -341,10 +334,10 @@ export default function UserDetailPage() {
             onSuccess: () => {
               setShowDeactivate(false)
               setStatus('INACTIVE')
-              setSubmitMessage(um.deactivated)
+              setSubmitMessage({ tone: 'success', text: um.deactivated })
             },
             onError: (error) => {
-              setSubmitMessage(saveErrorText(error, feedback))
+              setSubmitMessage({ tone: 'danger', text: saveErrorText(error, feedback) })
             },
           })
         }}

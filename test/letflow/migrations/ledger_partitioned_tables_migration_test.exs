@@ -3,7 +3,7 @@ defmodule Letflow.LedgerPartitionedTablesMigrationTest do
   REQ-710 criteria 1 to 3 and 8 (decision 0073 A5, A6, A8): the migration that replaces the four
   ledger tables with the partitioned shape (b). PM-1 catalog, PM-2 refuse-if-rows, PM-3 source
   scan, PM-4 registration and replay, PM-5 function bodies, PM-6 partition triggers, PM-8 down,
-  DOC-1 the decision text. The cross-ledger reversal (PM-7) is B-11 in
+  DOC-1 no other caller of `Storage.ensure/2`. The cross-ledger reversal (PM-7) is B-11 in
   `ledger_triggers_migration_test.exs`. `async: false` (tenant provisioning and DDL, real commits).
   """
 
@@ -233,7 +233,7 @@ defmodule Letflow.LedgerPartitionedTablesMigrationTest do
        %{schema: schema, tenant_id: tenant_id} do
     # REQ-711, REQ-626, REQ-577, REQ-635 and REQ-623, REQ-624 and T-1389 register later migrations after it
     assert {@version, CreateLedgerPartitionedTables} =
-             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -53)
+             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -54)
 
     q!(~s|DELETE FROM "#{schema}".schema_migrations WHERE version = $1|, [@version])
     assert {:ok, _} = TenantProvisioning.replay_migrations(tenant_id)
@@ -402,12 +402,7 @@ defmodule Letflow.LedgerPartitionedTablesMigrationTest do
     assert length(trigger_rows(fresh, true)) == 17
   end
 
-  test "DOC-1 decision 0073 records the picked shape and the marked assumptions; no caller of ensure/2 outside tests, the storage module and the module installer (REQ-711)" do
-    text = File.read!("docs/migration/decisions/0073-domain-neutral-ledger-primitive.md")
-    assert text =~ "### Speed test result (REQ-710)"
-    assert text =~ "assumption, owner may change at GATE B"
-    assert text =~ "not built"
-
+  test "DOC-1 no caller of ensure/2 outside tests, the storage module and the module installer (REQ-711)" do
     callers =
       for file <- Path.wildcard("lib/**/*.ex"),
           file not in ["lib/letflow/ledger/storage.ex", "lib/letflow/modules/installs.ex"],

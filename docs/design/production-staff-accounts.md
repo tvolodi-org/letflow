@@ -1,7 +1,9 @@
 # Accounts for the staff of a production company: product flow or operator procedure (Client 1)
 
 Design note, task T-2194 (PM, 2026-11-19). It decides nothing. It changes no code and no setting: the flag
-`LETFLOW_REALM_USERS_ENABLED` stays OFF everywhere. The owner decides under O-015 (the production go); the one
+`LETFLOW_REALM_USERS_ENABLED` stays OFF in production. (It is ON on QA since 30 Dec 2026 -- the owner's decision,
+after infra built the provisioner call; the setting is a property of a deployment, and this note is about
+production.) The owner decides under O-015 (the production go); the one
 decision is in the section "The owner's decision (O-015)". Production is not approved (D-086; D-019 item 9).
 
 Facts were read on origin/main `de6107d6a` on 2026-11-19, and in infra's working copy where this note says so.

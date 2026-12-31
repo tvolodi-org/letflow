@@ -19,6 +19,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { entitiesApi } from '@/api/entities'
 import type { EntityRecord } from '@/types/api'
+import { parentsOf } from '@/lib/entities/pickerOptions'
 
 export interface HrOrgOption {
   id: string
@@ -28,6 +29,10 @@ export interface HrOrgOption {
   active: boolean
   /** The unit of a position (`org_unit_id`): the picker offers the positions of the chosen unit only. */
   unitId?: string
+  /** The code of the unit or the position, apart from its name (the pickers draw the two apart). */
+  code?: string
+  /** The names of the parent units, root first: the second line of a row of the unit picker. */
+  parents?: string
   /** The name of a position per language, when the record holds one (T-5366: the position of a signer). */
   nameRu?: string
   nameKk?: string
@@ -62,6 +67,7 @@ function option(record: EntityRecord): HrOrgOption {
     active: record.field_values['active'] !== false,
     unitId: text(record, 'org_unit_id') || undefined,
     name: text(record, 'name') || undefined,
+    code: text(record, 'code') || undefined,
     nameRu: text(record, 'name_ru') || undefined,
     nameKk: text(record, 'name_kk') || undefined,
   }
@@ -100,7 +106,11 @@ export function useHrOrgOptions(keys: {
     queryKey: keys.orgUnits(),
     queryFn: async () => {
       const read = await load('org_unit')
-      return { options: read.records.map(option), truncated: read.truncated }
+      const parents = parentsOf('org_unit', read.records)
+      return {
+        options: read.records.map((r) => ({ ...option(r), parents: parents(r.record_id) })),
+        truncated: read.truncated,
+      }
     },
     retry: false,
   })

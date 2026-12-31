@@ -137,6 +137,7 @@ defmodule Letflow.Definitions.Promotion do
           | :invalid_promotion_source
           | :invalid_tenant_id
           | :source_definition_missing
+          | :plan_changed
           | :duplicate_version
           | {:conflicts, [PromotionConflict.conflict_detail()]}
           | {:expression_references_reserved_variable,
@@ -194,7 +195,8 @@ defmodule Letflow.Definitions.Promotion do
                process_key,
                base_version,
                event_appender,
-               activator
+               activator,
+               Keyword.get(opts, :reviewed) && {plan["source_definition_id"], review.plan_digest}
              ) do
           {:ok, result} ->
             {:ok, Map.take(result, [:source_definition_id, :target_definition_id, :process_key])}
@@ -264,7 +266,8 @@ defmodule Letflow.Definitions.Promotion do
                  process_key,
                  base_version,
                  event_appender,
-                 activator
+                 activator,
+                 nil
                ) do
             {:ok, %{new_row: new_row, source_definition_id: source_definition_id}} ->
               {:ok,
@@ -312,7 +315,8 @@ defmodule Letflow.Definitions.Promotion do
          process_key,
          base_version,
          event_appender,
-         activator
+         activator,
+         reviewed
        ) do
     with {:ok, source_prefix} <- TenantProvisioning.schema_name_for_tenant(source_tenant_id),
          {:ok, target_prefix} <- TenantProvisioning.schema_name_for_tenant(target_tenant_id),
@@ -321,6 +325,12 @@ defmodule Letflow.Definitions.Promotion do
            PromotionConflict.reject_if_conflicts(actor_id, target_tenant_id, [process_key], [
              base_version
            ]),
+         :ok <-
+           check_reviewed_source(reviewed, source_row, target_prefix, %{
+             source_tenant_id: source_tenant_id,
+             target_tenant_id: target_tenant_id,
+             process_key: process_key
+           }),
          {:ok, new_row} <-
            write_target_definition(
              source_row,
@@ -346,6 +356,38 @@ defmodule Letflow.Definitions.Promotion do
         process_key
       )
     end
+  end
+
+  # T-5447: the rows that are about to be copied are the ones that were reviewed. The source row is the
+  # one named by the plan (a new active version is a new row, also when its diff is the same) and the
+  # recomputed plan digest of source against target equals the reviewed one. Checked on the very
+  # `source_row` that is written, so a source activation between the two cannot slip in.
+  defp check_reviewed_source(nil, _source_row, _target_prefix, _ids), do: :ok
+
+  defp check_reviewed_source(
+         {reviewed_source_id, reviewed_digest},
+         source_row,
+         target_prefix,
+         ids
+       ) do
+    target_row =
+      Repo.get_by(ProcessDefinition, [name: ids.process_key, status: :active],
+        prefix: target_prefix
+      )
+
+    current =
+      PromotionPlan.digest_of_rows(
+        source_row,
+        target_row,
+        ids.source_tenant_id,
+        ids.target_tenant_id,
+        ids.process_key
+      )
+
+    if source_row.id == reviewed_source_id and
+         PromotionDigest.verify_digest(reviewed_digest, current),
+       do: :ok,
+       else: {:error, :plan_changed}
   end
 
   @spec fetch_source_definition(String.t(), String.t()) ::
@@ -676,7 +718,8 @@ defmodule Letflow.Definitions.Promotion do
        * latest matching-digest, terminal run has `assertions_failed > 0` ->
          `{:error, :assertion_run_failed}`.
        Nothing written on any of these four paths.
-    5. `promote_definition/3`.
+    5. `promote_definition/3`, which also refuses (`:plan_changed`, T-5447) when the source's active
+       row is not the reviewed one, or the plan digest recomputed from the current rows differs.
        * `{:error, reason}` -> `PromotionReviewStore.mark_review_failed/2`
          (result ignored — a concurrent transition there must not mask the
          real failure), then `{:error, {:promotion_failed, reason}}`.
@@ -762,7 +805,7 @@ defmodule Letflow.Definitions.Promotion do
   end
 
   defp do_apply_review(review, actor_id, opts) do
-    case promote_definition(actor_id, review, opts) do
+    case promote_definition(actor_id, review, Keyword.put(opts, :reviewed, true)) do
       {:ok, result} ->
         # OQ-8: a concurrent {:error, :invalid_transition} here does not undo
         # an already-durable promotion -- deliberately ignored.

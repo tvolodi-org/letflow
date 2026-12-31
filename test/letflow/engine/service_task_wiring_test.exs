@@ -37,6 +37,8 @@ defmodule Letflow.Engine.ServiceTaskWiringTest do
 
   import Ecto.Query
 
+  import ExUnit.CaptureLog
+
   alias Letflow.Audit
   alias Letflow.Definitions
   alias Letflow.Engine
@@ -918,49 +920,6 @@ defmodule Letflow.Engine.ServiceTaskWiringTest do
       [moduledoc, _rest] = String.split(moduledoc_and_rest, "\"\"\"", parts: 2)
 
       assert moduledoc =~ "pending_service_task_nodes"
-    end
-  end
-
-  # ---------------------------------------------------------------------------------
-  # AC7 -- docs/migration/stage-7-simulation-uat-parity.md's REQ-210 REVIEWER
-  # sign-off entry no longer attributes the Meridian quorum/disbursement gap
-  # to join_counters, and instead correctly names this requirement's own fix.
-  # ---------------------------------------------------------------------------------
-
-  describe "AC7: stage-7-simulation-uat-parity.md's REQ-210 sign-off is corrected" do
-    test "the corrected text is present; the stale mis-attribution text is absent" do
-      doc =
-        File.read!(Path.join(File.cwd!(), "docs/migration/stage-7-simulation-uat-parity.md"))
-
-      # Whitespace-collapsed so a line-wrap difference in the real doc can't
-      # hide (or spuriously break) a match on either the corrected phrase or
-      # the stale one.
-      collapsed = doc |> String.replace(~r/\s+/, " ")
-
-      # Item (1)'s own corrected sentence (design doc §5) -- join_counters/
-      # ISS-0397's own real, correctly-scoped finding is kept, but now
-      # explicitly states it did NOT alone unblock the Meridian
-      # committee-vote/quorum/disbursement paths, and forward-points to
-      # ISS-0411/REQ-215.
-      assert collapsed =~
-               "this defect alone did not fully unblock the Meridian loan-origination scenarios' committee-vote/quorum/disbursement"
-
-      assert collapsed =~ "ISS-0411"
-      assert collapsed =~ "REQ-215"
-
-      # Item (d)'s own closing clause naming this requirement as the
-      # follow-up work that closes the gap (design doc §5's "Also update ...
-      # item (d)'s own closing clause").
-      assert collapsed =~ "This follow-up work is REQ-215"
-
-      # The stale text this design's §5 replaces: the ORIGINAL item (1)
-      # sentence directly attributed the Meridian committee-vote/quorum/
-      # disbursement paths to join_counters as a plain, unqualified
-      # consequence ("...HTTP calls -- blocked both Meridian ... paths
-      # (`ISS-0397`, resolved);"), with no corrective clause at all --
-      # verified absent.
-      refute collapsed =~
-               "separate task-completion HTTP calls (`ISS-0397`, resolved) -- blocked both Meridian"
     end
   end
 
@@ -2159,6 +2118,63 @@ defmodule Letflow.Engine.ServiceTaskWiringTest do
                events,
                &(&1.event_type in ["SCRIPT_TASK_COMPLETED", "SCRIPT_RUN_RECORDED"])
              )
+    end
+  end
+
+  # ---------------------------------------------------------------------------------
+  # T-5444 -- the SERVICE_TASK poller is shared by every tenant. A gateway
+  # condition whose float arithmetic overflows, evaluated during the re-entry,
+  # raised ArithmeticError out of poll_and_dispatch/1 and crash-looped it.
+  # ---------------------------------------------------------------------------------
+
+  describe "T-5444: a raise in the re-entry stays with its own row" do
+    test "a gateway condition that overflows is false: the poll returns and the default edge is taken" do
+      enable_ssrf_bypass()
+      %{url: server_url} = WebhookTestServer.start(200, ~s({"ok":true}))
+      %{schema_name: schema_name} = provisioned_tenant()
+
+      graph =
+        server_url
+        |> graph_svc_xg_end(true)
+        |> Map.update!("edges", fn edges ->
+          Enum.map(edges, fn
+            %{"id" => "e3"} = edge -> %{edge | "condition" => "variables.x * 10.0 > 5"}
+            edge -> edge
+          end)
+        end)
+
+      definition = active_definition!(schema_name, graph)
+
+      assert {:ok, result} =
+               Engine.create(base_attrs(definition, %{initial_variables: %{"x" => 1.0e308}}),
+                 prefix: schema_name
+               )
+
+      assert %{claimed: 1, advanced: 1} = ServiceTaskDispatcher.poll_and_dispatch(schema_name)
+
+      projection = Repo.get!(InstanceProjection, result.instance_id, prefix: schema_name)
+      assert projection.status == :completed
+    end
+
+    test "a re-entry that raises is logged without values, and the poll still returns" do
+      enable_ssrf_bypass()
+      %{url: server_url} = WebhookTestServer.start(200, ~s({"secret_marker":"t5444-value"}))
+      %{schema_name: schema_name} = provisioned_tenant()
+      definition = active_definition!(schema_name, graph_service_task_end(server_url))
+      assert {:ok, _result} = Engine.create(base_attrs(definition), prefix: schema_name)
+
+      # The dispatch itself does not read the token rows; the re-entry does.
+      Repo.query!(~s(ALTER TABLE "#{schema_name}".tokens RENAME TO tokens_t5444))
+
+      log =
+        capture_log(fn ->
+          assert %{claimed: 1, advanced: 0, given_up: 0} =
+                   ServiceTaskDispatcher.poll_and_dispatch(schema_name)
+        end)
+
+      assert log =~ "service_task dispatch raised"
+      assert log =~ "Postgrex.Error"
+      refute log =~ "t5444-value"
     end
   end
 end

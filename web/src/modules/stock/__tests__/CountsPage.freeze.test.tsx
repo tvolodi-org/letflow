@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { countsEn, countsKk, countsRu } from '../counts/countsMessages'
 import { BASE, LIST, fakeCounts, order, renderCounts, writes } from './countsTestKit'
+import { choose } from './countsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -24,7 +25,7 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 /** The end of the freeze, as the count screen shows a time (the tenant zone). */
-const UNTIL = 'Nov 10, 2026 09:00'
+const UNTIL = '2026-11-10 09:00'
 const COUNTING = { status: 'counting' } as const
 
 async function openForm() {
@@ -32,14 +33,14 @@ async function openForm() {
   renderCounts(LIST)
   await userEvent.click(await screen.findByTestId('count-new'))
   const form = await screen.findByTestId('count-order-form')
-  await waitFor(() => expect(within(form).getByRole('option', { name: 'Main store' })).toBeInTheDocument())
-  await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
+  // REQ-968: the department and the chair are the shared picker (the row of the list is clicked).
+  await choose('org-unit', 'u1')
   // the shared date-time field takes a date and a time under one label (GUI audit F23)
   fireEvent.change(within(form).getByLabelText('Planned start, date'), { target: { value: '2026-11-10' } })
   fireEvent.change(within(form).getByLabelText('Planned start, time'), { target: { value: '09:00' } })
   fireEvent.change(within(form).getByLabelText('Planned end, date'), { target: { value: '2026-11-11' } })
   fireEvent.change(within(form).getByLabelText('Planned end, time'), { target: { value: '18:30' } })
-  await userEvent.selectOptions(within(form).getByLabelText('Chair of the commission'), 'e1')
+  await choose('chair', 'e1')
   await userEvent.click(await within(screen.getByTestId('locations')).findByLabelText('Shelf A'))
   return form
 }

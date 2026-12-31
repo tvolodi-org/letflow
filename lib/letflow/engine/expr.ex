@@ -340,6 +340,16 @@ defmodule Letflow.Engine.Expr do
   end
 
   @spec do_tokenize(String.t(), [term()]) :: {:ok, [term()]} | {:error, term()}
+  # A decimal literal beyond the double range makes `String.to_float/1` raise
+  # (T-5444): it is an invalid number, not a crash of the caller.
+  defp number_literal(match) do
+    if String.contains?(match, "."),
+      do: {:ok, String.to_float(match)},
+      else: {:ok, String.to_integer(match)}
+  rescue
+    ArgumentError -> :error
+  end
+
   defp do_tokenize(<<>>, acc), do: {:ok, Enum.reverse(acc)}
 
   defp do_tokenize(<<c, rest::binary>>, acc) when c in [?\s, ?\t, ?\n, ?\r] do
@@ -380,12 +390,10 @@ defmodule Letflow.Engine.Expr do
       [match | _] ->
         rest = binary_part(input, byte_size(match), byte_size(input) - byte_size(match))
 
-        number =
-          if String.contains?(match, "."),
-            do: String.to_float(match),
-            else: String.to_integer(match)
-
-        do_tokenize(rest, [{:lit, number} | acc])
+        case number_literal(match) do
+          {:ok, number} -> do_tokenize(rest, [{:lit, number} | acc])
+          :error -> {:error, {:invalid_number, input}}
+        end
 
       nil ->
         {:error, {:invalid_number, input}}
@@ -709,16 +717,17 @@ defmodule Letflow.Engine.Expr do
       [match | _] ->
         rest = binary_part(input, byte_size(match), byte_size(input) - byte_size(match))
 
-        number =
-          if String.contains?(match, "."),
-            do: String.to_float(match),
-            else: String.to_integer(match)
+        case number_literal(match) do
+          {:ok, number} ->
+            {line2, column2} = advance_pos(line, column, match)
 
-        {line2, column2} = advance_pos(line, column, match)
+            do_tokenize_positioned(rest, line2, column2, [
+              ptok(:lit, number, match, line, column) | acc
+            ])
 
-        do_tokenize_positioned(rest, line2, column2, [
-          ptok(:lit, number, match, line, column) | acc
-        ])
+          :error ->
+            {:error, mk_err({:invalid_number, input}, line, column, input)}
+        end
 
       nil ->
         {:error, mk_err({:invalid_number, input}, line, column, input)}
@@ -1370,12 +1379,20 @@ defmodule Letflow.Engine.Expr do
     {:error, {:eval_error, {:type_mismatch, op, lv, rv}}}
   end
 
+  # A result (or an integer-to-float promotion) the BEAM cannot represent
+  # raises instead of yielding an infinity. The operands are tenant data and
+  # the callers include the shared pollers, so it is an eval error like any
+  # other, never a raise (T-5444).
   defp apply_arith(op, lv, rv) when is_integer(lv) and is_integer(rv) do
     apply_int_arith(op, lv, rv)
+  rescue
+    _error in [ArithmeticError, SystemLimitError] -> {:error, {:eval_error, :overflow}}
   end
 
   defp apply_arith(op, lv, rv) do
     apply_float_arith(op, lv * 1.0, rv * 1.0)
+  rescue
+    _error in [ArithmeticError] -> {:error, {:eval_error, :overflow}}
   end
 
   # REQ-197 §4.3 row A: both-integer semantics.

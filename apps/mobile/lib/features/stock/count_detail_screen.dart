@@ -99,7 +99,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
       children: [
         Text(
           key: const Key('stock-count-status'),
-          '${order.number ?? order.id} · ${order.status}',
+          '${order.number ?? order.id} · ${countStatusLabel(order.status)}',
         ),
         Row(
           children: [
@@ -118,18 +118,29 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        Text(
-          key: const Key('stock-count-place'),
-          c.placeId == null
-              ? tr('stock.count.place.none')
-              : '${tr('stock.count.place')}: ${c.placeId}',
+        // The place by its name and code (T-5456) — never its id — and the
+        // "scan another place" action beside it, so that the code field
+        // follows the place without a gap while the camera is off.
+        Row(
+          key: const Key('stock-count-place-row'),
+          children: [
+            Expanded(
+              child: Text(
+                key: const Key('stock-count-place'),
+                c.placeId == null
+                    ? tr('stock.count.place.none')
+                    : '${tr('stock.count.place')}: '
+                          '${c.names.nameOf(c.placeId!, kCountLocationType)}',
+              ),
+            ),
+            if (c.placeId != null)
+              TextButton(
+                key: const Key('stock-count-place-clear'),
+                onPressed: c.clearPlace,
+                child: Text(tr('stock.count.place.set')),
+              ),
+          ],
         ),
-        if (c.placeId != null)
-          TextButton(
-            key: const Key('stock-count-place-clear'),
-            onPressed: c.clearPlace,
-            child: Text(tr('stock.count.place.set')),
-          ),
         if (c.cameraPhase case final phase?)
           CameraStatusView(
             phase: phase,

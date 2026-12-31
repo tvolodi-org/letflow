@@ -1133,7 +1133,7 @@
     "id": "BP-MES-17",
     "area": "mes",
     "title": "Trace a lot backward and forward over the stock ledger (MES-M7)",
-    "description": "A quality user or an auditor asks where a lot came from and where it went, over two read routes of mes_core keyed by a lot. The answers are read from the stock ledger of the company: the batch record id in related_document_id, the item, lot and place in the slots of the stock registration, the unit in unit_ref; an entry with a later reversal is left out. The read goes through the ledger authorization (StockRead as well as MesTraceRead; a refusal is the uniform 404). Practice: ISO 9001 clause 8.5.2 (traceability) and ISA-95 material genealogy. Customization points: none; the answer names item, lot, quantity and unit, never free text. Quantities: the forward answer carries the signed leg quantity; the backward answer carries, per consumed lot and unit, the summed magnitude. Scope: a reader narrowed to org units sees only the legs of those units (the consume and produce postings set the unit from the location), so a narrowed reader may get an empty chain. Status: implemented (REQ-932).",
+    "description": "A quality user or an auditor asks where a lot came from and where it went, over two read routes of mes_core keyed by a lot. The answers are read from the stock ledger of the company: the batch record id in related_document_id, the item, lot and place in the slots of the stock registration, the unit in unit_ref; an entry with a later reversal is left out. The read goes through the ledger authorization (StockRead as well as MesTraceRead; a refusal is the uniform 404). Practice: ISO 9001 clause 8.5.2 (traceability) and ISA-95 material genealogy. Customization points: none; the answer names item, lot, quantity and unit, never free text. Quantities: both answers carry the signed leg quantity of the entries that stand (a consume is negative); the backward answer carries one consumed line per leg of the batch, the forward one movement per leg. Scope: a reader narrowed to org units sees only the legs of those units (the consume and produce postings set the unit from the location), so a narrowed reader may get an empty chain. Status: implemented (REQ-932).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1158,7 +1158,7 @@
           "lib/letflow/ledger/trace_read.ex",
           "test/letflow/modules/mes_core/trace_routes_test.exs"
         ],
-        "result": "200 with the batch that produced the lot (batch_no, work order number, recipe version number) and, for every consumed line, the lot, item, quantity and unit; a consumed lot made by a batch carries that batch, one level only; a lot not produced here has an empty chain"
+        "result": "200 with the batch that produced the lot (batch_no, work order number, recipe version number) and, for every consumed line of the batch, the lot, item, the signed quantity of its leg and the unit; a consumed lot made by a batch carries that batch, one level only; a lot not produced here has an empty chain"
       },
       {
         "actor": "TENANT_ADMIN",
@@ -1316,7 +1316,7 @@
     "id": "BP-MES-20",
     "area": "mes",
     "title": "Raise, sign and close a deviation on a running work order (MES-M9 parts 2 and 3)",
-    "description": "A TENANT_ADMIN records a deviation (category process, material, equipment or other, and a description) against a work order that is in progress, signs it with one of four meanings (prepared, verified, approved, released), closes it once it holds at least one signature, and reads one deviation with its signatures or all the deviations of an order. The signer is the acting user, never a body key. Practice: 21 CFR 211.192 and ICH Q10 deviation handling, EU GMP Annex 11 records. The number is per order from 1; the writer sets status open, the raiser and the time. Customization points: the deviation categories are core; the meaning texts of a signature are the tenant's own wording in a later slice. Status: implemented (REQ-935 parts 2 and 3).",
+    "description": "A TENANT_ADMIN records a deviation (category process, material, equipment or other, and a description) against a work order that is in progress, signs it with one of four meanings (prepared, verified, approved, released), closes it once it holds an approved signature by a person other than the raiser (the raiser may sign prepared only), and reads one deviation with its signatures or all the deviations of an order. The signer is the acting user, never a body key. Practice: 21 CFR 211.192 and ICH Q10 deviation handling, EU GMP Annex 11 records. The number is per order from 1; the writer sets status open, the raiser and the time. Customization points: the deviation categories are core; the meaning texts of a signature are the tenant's own wording in a later slice. Status: implemented (REQ-935 parts 2 and 3).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1354,7 +1354,7 @@
           "lib/letflow/modules/mes_core/deviations.ex",
           "test/letflow/modules/mes_core/deviation_sign_routes_test.exs"
         ],
-        "result": "201 the signature (signer_id the caller, meaning one of four keys, signed_at, deviation_id); one audit entry mes_signature.signed"
+        "result": "201 the signature (signer_id the caller, meaning one of four keys, signed_at, deviation_id); one audit entry mes_signature.signed; verified, approved or released by the raiser is 409 raiser_cannot_approve"
       },
       {
         "actor": "TENANT_ADMIN",
@@ -1368,7 +1368,7 @@
           "lib/letflow/modules/mes_core/deviations.ex",
           "test/letflow/modules/mes_core/deviation_sign_routes_test.exs"
         ],
-        "result": "200 the deviation with status closed; one audit entry mes_deviation.closed"
+        "result": "200 the deviation with status closed; one audit entry mes_deviation.closed; without an approved signature by another person 409 not_approved"
       },
       {
         "actor": "TENANT_ADMIN",
@@ -1409,7 +1409,7 @@
       "missing or over-long Idempotency-Key: 400; a replayed key on the raise route: 409 idempotency_key_reuse (a replay of a sign by the same signer: 409 already_signed; a replay of a close: 409 deviation_closed)",
       "STOREKEEPER, TENANT_AUDITOR and a token without the permission: 403; no credential: 401",
       "sign: meaning other than the four keys 422 meaning_invalid (field meaning); the same signer twice 409 already_signed (a second signer is accepted); a closed deviation 409 deviation_closed; a crafted signer_id, signed_at, deviation_id or status 422 field_not_allowed",
-      "close: no signature 409 not_signed; closed already 409 deviation_closed; any body key 422 field_not_allowed"
+      "close: no signature 409 not_signed, no approved signature by another person 409 not_approved, a meaning other than prepared by the raiser 409 raiser_cannot_approve on sign; closed already 409 deviation_closed; any body key 422 field_not_allowed"
     ],
     "scenario": null,
     "status": "implemented",

@@ -2,6 +2,7 @@
  *  by entity type and honours the `active` and equality filters the screens send; `empty` answers no rows. */
 import { useEffect, type ReactElement } from 'react'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { accessState } from '@/auth/access/fixtures'
 import type { AccessState } from '@/auth/access/types'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import LocationLinksPage from '@/modules/locations/LocationLinksPage'
@@ -68,6 +69,38 @@ const routes: FixtureRoute[] = [
   { match: (path, method) => path.startsWith('/api/v1/modules/locations/') && method !== 'GET', reply: () => ({ status: 200, body: {} }) },
 ]
 
+/** REQ-766: the end of the freeze of the harness place, two hours from now (the mark is shown while the
+ *  freeze is in force, so the end must lie ahead). */
+const FREEZE_UNTIL = new Date(Date.now() + 2 * 3_600_000).toISOString()
+
+/** REQ-766: the routes of the screens that show the Frozen mark: the modules of the tenant (the stock module
+ *  is installed) and the frozen list of the stock module (one place is held by a count). */
+const frozenRoutes: FixtureRoute[] = [
+  ...routes,
+  {
+    match: (path, method) => path === '/api/v1/me/modules' && method === 'GET',
+    reply: () => ({ status: 200, body: { installed_modules: [{ module_id: 'stock', version: '1.0.0' }] } }),
+  },
+  {
+    match: (path, method) => path === '/api/v1/modules/stock/frozen-locations' && method === 'GET',
+    reply: () => ({
+      status: 200,
+      body: {
+        rows: [
+          {
+            location_id: 'n-a',
+            org_unit_id: 'u-wh',
+            count_order_id: 'count-1',
+            count_number: 'CNT-0001',
+            freeze_until: FREEZE_UNTIL,
+          },
+        ],
+        next_cursor: null,
+      },
+    }),
+  },
+]
+
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
   isAuthenticated: true,
@@ -77,9 +110,9 @@ function withAuth(page: ReactElement): ReactElement {
   // the same frame the app shell gives a page: .lf-content is the padded, gapped column
   return (
     <AuthContext.Provider value={AUTH}>
-      <div className="lf-main">
-        <main className="lf-content">{page}</main>
-      </div>
+      <>
+        {page}
+      </>
     </AuthContext.Provider>
   )
 }
@@ -106,6 +139,53 @@ function OpenCreate() {
   return null
 }
 
+/** REQ-969: presses the action that opens the move dialog of the selected place. */
+function OpenMove() {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    let pressed = false
+    const tick = () => {
+      if (!pressed) {
+        const b = document.querySelector<HTMLElement>('[data-testid="loc-move-open"]')
+        if (b) {
+          b.click()
+          pressed = true
+        }
+      }
+      if (!pressed && tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return null
+}
+
+/** REQ-969: opens the list of a picker the way a person does, by its focus; a `term` is typed into it,
+ *  so the capture shows the list of the records or the state of "nothing found". */
+function OpenPicker({ name, term }: { name: string; term?: string }) {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    const tick = () => {
+      const input = document.querySelector<HTMLInputElement>(`[data-testid="loc-field-${name}-input"]`)
+      if (input && !input.disabled) {
+        input.focus()
+        input.click()
+        if (term !== undefined) {
+          Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, term)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+        return
+      }
+      if (tries++ < 600) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [name, term])
+  return null
+}
+
 export const locationsScreens: HarnessScreen[] = [
   {
     name: 'locations-create',
@@ -114,12 +194,52 @@ export const locationsScreens: HarnessScreen[] = [
   },
   { name: 'locations', routes, render: () => withAuth(<LocationTreePage />) },
   { name: 'locations-detail', routes, render: () => withAuth(<LocationTreePage initialSelectedId="n-a" />) },
+  // REQ-969: the list of the parent picker open, and a term that matches nothing.
+  {
+    name: 'locations-picker-open',
+    routes,
+    render: () => withAuth(<><LocationTreePage /><OpenCreate /><OpenPicker name="parent_id" /></>),
+  },
+  {
+    name: 'locations-picker-nomatch',
+    routes,
+    render: () => withAuth(<><LocationTreePage /><OpenCreate /><OpenPicker name="parent_id" term="zzz" /></>),
+  },
+  // REQ-969: the move dialog of a place, and the list of its new parent open above the dialog.
+  {
+    name: 'locations-move',
+    routes,
+    render: () => withAuth(<><LocationTreePage initialSelectedId="n-a" /><OpenMove /></>),
+  },
+  {
+    name: 'locations-move-picker',
+    routes,
+    render: () => withAuth(<><LocationTreePage initialSelectedId="n-a" /><OpenMove /><OpenPicker name="move_to" /></>),
+  },
   {
     name: 'location-links-writer',
     routes,
     render: () => <AccessStateProvider state={WRITER}>{withAuth(<LocationLinksPage />)}</AccessStateProvider>,
   },
   { name: 'location-links', routes, render: () => withAuth(<LocationLinksPage initialUnitId="u-wh" />) },
+  // REQ-969: the list of the end of a link open.
+  {
+    name: 'location-links-picker',
+    routes,
+    render: () => withAuth(<><LocationLinksPage initialUnitId="u-wh" /><OpenPicker name="add" /></>),
+  },
+  // REQ-766: the tree with a place a count holds (the Frozen mark on its row) and the detail of that place
+  // (the banner under the header). The storekeeper holds StockRead, so the frozen list is read.
+  {
+    name: 'locations-frozen',
+    routes: frozenRoutes,
+    render: () => <AccessStateProvider state={accessState('storekeeper')}>{withAuth(<LocationTreePage />)}</AccessStateProvider>,
+  },
+  {
+    name: 'locations-frozen-detail',
+    routes: frozenRoutes,
+    render: () => <AccessStateProvider state={accessState('storekeeper')}>{withAuth(<LocationTreePage initialSelectedId="n-a" />)}</AccessStateProvider>,
+  },
 ]
 
 /** The query routes used by the locations screens, exported so shell-based e2e fixtures can reuse the data. */

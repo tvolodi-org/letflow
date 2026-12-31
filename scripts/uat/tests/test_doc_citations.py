@@ -63,6 +63,15 @@ class DocCitationsTest(unittest.TestCase):
         files["docs/a.md"] += "And `lib/a.ex:41`.\n"
         self.assertEqual(self.run_check(files, {"docs/a.md": ["pointer:lib/a.ex:40"]}), 3)
 
+    def test_dated_status_reports_are_not_read(self):
+        # T-5422: a report under docs/status/ describes the tree of its date; a later move of the
+        # code it cites is not a red. The same claim on any other page still is.
+        stale = "See `lib/a.ex:40`. The count is 9999 in `priv/x.json`.\n"
+        files = dict(self.ART, **{"lib/a.ex": "x\n", "docs/status/report-2026-01-01.md": stale})
+        self.assertEqual(self.run_check(files), 0)
+        files["docs/a.md"] = stale
+        self.assertEqual(self.run_check(files), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -80,8 +80,8 @@ const writeRoute: FixtureRoute = {
 const page = (lang: HarnessLang, initialEditingCode?: string, initialAddOpen?: boolean, initialSearch?: string): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <RequirePermission permission="TenantSettingsManage">
             <DictionariesPage
               locale={lang}
@@ -91,8 +91,7 @@ const page = (lang: HarnessLang, initialEditingCode?: string, initialAddOpen?: b
               initialSearch={initialSearch}
             />
           </RequirePermission>
-        </main>
-      </div>
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )
@@ -101,13 +100,12 @@ const page = (lang: HarnessLang, initialEditingCode?: string, initialAddOpen?: b
 const listPage = (lang: HarnessLang): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">
+      <>
+        
           <RequirePermission permission="TenantSettingsManage">
             <DictionariesPage locale={lang} />
           </RequirePermission>
-        </main>
-      </div>
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )
@@ -149,11 +147,10 @@ const shellRoutes: FixtureRoute[] = [
 function Demo({ initial, open, term }: { initial: string | null; open?: boolean; term?: string }): ReactElement {
   const [value, setValue] = useState<string | null>(initial)
   return (
-    <div className="lf-main">
-      <main className="lf-content">
+    <>
+      
         <DictionaryPicker dictionary="countries" label="Country" value={value} onChange={setValue} initialOpen={open} initialTerm={term} allowUnmatched width="m" />
-      </main>
-    </div>
+    </>
   )
 }
 

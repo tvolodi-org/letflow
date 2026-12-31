@@ -43,6 +43,10 @@ test plan. Only the nightly schedule (01:17 UTC) and `workflow_dispatch` run the
 suite, including exam and slow tests. Required check names stay
 `Backend gate (mix letflow.check)` and `Frontend gate (npm run check)`.
 
+- A pull request also runs the whole unit tier (every test file with an `:unit` tag: the tests that
+  need no database), split among the 8 `backend_shard` jobs on top of the bounded selection, each file
+  once (`scripts/ci_select_tests.py::add_whole_files`, T-5420). The file budget below does not apply to
+  it. Merge-group and push runs do not add it.
 - `scripts/ci_select_tests.py` maps changed files to conventional tests, the two-hop
   module-reference graph, source scanners and tests mentioning config-selected modules.
   Module changes also nominate that module's own tests. Identity/permission changes
@@ -165,3 +169,18 @@ suite, including exam and slow tests. Required check names stay
 Accepted risk: bounded coverage can miss a cross-module regression until extended CI.
 No demo or production promotion is allowed while the last nightly is red. At
 promotion/phase gates run `workflow_dispatch` to verify the fix with extended coverage.
+
+**The exact set (T-5423).** `test/exact_set.txt` lists the test files that protect money, the
+ledger, access and tenant separation. Every bounded run that changes a backend-relevant path
+(`BACKEND_PATHS_RE`) outside `web/` and `docs/` runs all of them on top of the selection (`scripts/ci_select_tests.py --exact-set`), and
+the plan's reason names the file. The check knows these kinds only by the directories and name words
+of `EXACT_SET_KIND_RE`: a file it finds that is not in the set is listed, with a reason, in
+`test/exact_set_left_out.txt` (the whole of them does not fit the 10-minute limit; only a file that needs a
+database or a live service is left out for its time), and a new one that is
+in neither file fails `test/letflow/ci_select_tests_test.exs`. A test of these kinds with another
+directory and name is added by hand. A file is of these kinds when access or tenant separation is its
+subject; a feature test that merely includes a 403 or cross-tenant case is left to the selection. A listed file that no longer exists fails the selection:
+delete or rename its line in the same change. A plan that holds the set is placed on the partitions
+by the measured times of `test/plan_weights.txt`, heaviest first; this changes the placement only,
+never which tests run. When the slowest shard drifts towards the limit, refresh that file from the
+shard job logs.

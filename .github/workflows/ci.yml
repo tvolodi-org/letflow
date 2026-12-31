@@ -653,6 +653,12 @@ jobs:
           printf '%s\n' "${BASE:-unavailable}${DOTS}${HEAD:-unavailable}" > "$RUNNER_TEMP/ci_range.txt"
           args=(--event "$EVENT_NAME" --kill-switch "$(bash scripts/ci_kill_switch.sh "${KILL:-}" "${PROBE:-}")" --plan-out "$RUNNER_TEMP/ci_plan.txt" --deferred-out "$RUNNER_TEMP/ci_deferred.txt")
           [ -n "$FORCE_FULL" ] && args+=(--force-full "$FORCE_FULL")
+          # T-5420: a pull request also runs the whole unit tier (every test that needs no
+          # database), split among the 8 shard jobs; no extra job, nothing selected is dropped.
+          [ "$EVENT_NAME" = pull_request ] && args+=(--unit-tier)
+          # T-5423: the money, ledger, access and tenant-separation tests of test/exact_set.txt
+          # run on every bounded run, whatever the selection says.
+          args+=(--exact-set)
           if ! OUT=$(python3 -I scripts/ci_select_tests.py "${args[@]}" <<<"$CHANGED") ; then
             echo "$OUT"
             fail "selection step failed (scripts/ci_select_tests.py)"
@@ -661,6 +667,7 @@ jobs:
           reason=$(sed -n 's/^reason=//p' <<<"$OUT" | head -n 1)
           skip=$(sed -n 's/^skip_shards=//p' <<<"$OUT" | head -n 1)
           [[ $skip =~ ^[0-9\ ]*$ ]] || fail "selection output malformed"
+          grep -E '^unit_tier_|^exact_set_' <<<"$OUT" || true
           case "$mode" in
             full) fail "standard event returned full" ;;
             selective)
@@ -1382,6 +1389,12 @@ jobs:
               [ "$MODE" = selective ] && [ -s "$TEST_PARALLEL_PLAN" ] || { echo "::error::standard shard requires a nonempty bounded plan"; exit 1; }
               ;;
           esac
+          # T-5420: say in this job's log how many unit-tier files its partitions run.
+          if [ "$EVENT_NAME" = pull_request ]; then
+            unit=$(awk -v k="${{ matrix.shard }}" '$1 > (k - 1) * 4 && $1 <= k * 4 { print $2 }' "$TEST_PARALLEL_PLAN" \
+              | { xargs -r grep -lE '^[[:space:]]*@(module|describe)?tag :unit\b' || true; } | wc -l)
+            echo "unit tier: shard ${{ matrix.shard }}/${{ strategy.job-total }} runs $unit no-database test file(s)"
+          fi
           python3 -I -B "$GITHUB_WORKSPACE/scripts/ci_job_deadline.py" -- mix letflow.check.test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           EVENT_NAME: ${{ github.event_name }}

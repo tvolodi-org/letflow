@@ -6,6 +6,7 @@
  *  is in this file. Own file (one registry line). */
 import { signerChoicesRoute } from './hrSignerChoices'
 import { useEffect, type ReactElement } from 'react'
+import { OpenPicker } from './openPicker'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import HrEmployeesPage from '@/modules/hr/HrEmployeesPage'
@@ -117,9 +118,9 @@ const ACCESS = {
 const page = (element: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
-      <div className="lf-main">
-        <main className="lf-content">{element}</main>
-      </div>
+      <>
+        {element}
+      </>
     </AccessStateProvider>
   </AuthContext.Provider>
 )
@@ -296,9 +297,24 @@ export const hrContractScreens: HarnessScreen[] = [
     name: 'hr-contract-card-refused',
   },
   {
+    // T-5427: an empty save: every wrong field at the field and in the summary that takes the focus.
+    ...card(contractRoutes(), { press: true }),
+    name: 'hr-contract-card-empty-save',
+  },
+  {
     // The card of a dismissed employee: the terms of the contract and no save button (the card is
     // read-only, the server refuses the write of a dismissed card).
     ...card(dismissedRoutes()),
     name: 'hr-contract-card-dismissed',
+  },
+  {
+    // REQ-971: the open list of the position picker of the labour contract.
+    ...card(contractRoutes({ saved: true })),
+    name: 'hr-picker-contract-position',
+    render: () => (
+      <OpenPicker name="hr-contract-position">
+        {page(<HrEmployeesPage employeeId="card-1" initialTab="contract" />)}
+      </OpenPicker>
+    ),
   },
 ]

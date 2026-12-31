@@ -24,7 +24,6 @@ export interface FirstStepsMessages {
   hide: string
   show: string
   goal: string
-  collapsed: string
 }
 
 export const firstStepsMessages: Record<UiLocale, FirstStepsMessages> = {
@@ -48,7 +47,6 @@ export const firstStepsMessages: Record<UiLocale, FirstStepsMessages> = {
     hide: 'Hide',
     show: 'Show',
     goal: 'Your first stock document',
-    collapsed: 'All the required steps are done. Create your first stock document.',
   },
   ru: {
     title: 'Первые шаги',
@@ -70,7 +68,6 @@ export const firstStepsMessages: Record<UiLocale, FirstStepsMessages> = {
     hide: 'Скрыть',
     show: 'Показать',
     goal: 'Ваш первый складской документ',
-    collapsed: 'Все обязательные шаги выполнены. Создайте первый складской документ.',
   },
   kk: {
     title: 'Бірінші қадамдар',
@@ -92,6 +89,5 @@ export const firstStepsMessages: Record<UiLocale, FirstStepsMessages> = {
     hide: 'Жасыру',
     show: 'Көрсету',
     goal: 'Бірінші қойма құжатыңыз',
-    collapsed: 'Барлық міндетті қадамдар орындалды. Бірінші қойма құжатын жасаңыз.',
   },
 }

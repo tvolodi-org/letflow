@@ -23,6 +23,64 @@ export interface AssetCountOrder {
   document_id?: string | null
   issued_at?: string | null
   cancelled_at?: string | null
+  cut_off_at?: string | null
+  sheet_document_id?: string | null
+  sheet_number?: string | null
+  closed_at?: string | null
+  sheet_signed_at?: string | null
+}
+
+/** The line view of REQ-817 (also the content of the issued sheet). */
+export interface CountLine {
+  line_no: number
+  kind: 'book' | 'surplus'
+  asset_id: string | null
+  asset_kind: string | null
+  inventory_number: string | null
+  name: string | null
+  description: string | null
+  book_location_id: string | null
+  book_material_responsible_id: string | null
+  book_actual_user_id: string | null
+  book_quantity: string | null
+  counted_quantity: string | null
+  observed_location_id: string | null
+  observed_material_responsible_id: string | null
+  observed_actual_user_id: string | null
+  condition: string | null
+}
+
+/** The whole input of a line (PUT replaces it): `found` for fixed and intangible, `counted_quantity` for the rest. */
+export interface CountLineInput {
+  found?: boolean
+  counted_quantity?: string
+  observed_location_id?: string
+  observed_material_responsible_id?: string
+  observed_actual_user_id?: string
+  condition?: string
+}
+
+export type CountSurplusInput = Omit<CountLineInput, 'found'> & { asset_id?: string; description?: string }
+
+export interface CountScanAnswer {
+  outcome: 'location_set' | 'counted' | 'already_counted' | 'surplus_added'
+  scanned_text: string
+  location_id: string | null
+  location_name: string | null
+  line: CountLine | null
+}
+
+export interface CountEntry {
+  entry_no: number
+  line_no: number | null
+  action: string
+  method: string | null
+  scanned_text: string | null
+  scan_outcome: string | null
+  location_id: string | null
+  entered_by: string | null
+  entered_by_employee_id: string | null
+  entered_at: string
 }
 
 /** The nine keys of REQ-816 criterion 1; PUT replaces the whole draft. */
@@ -50,4 +108,15 @@ export const assetCountsApi = {
   update: (id: string, body: AssetCountOrderBody) => client.put<AssetCountOrder>(`${BASE}/${id}`, body),
   issue: (id: string) => client.post<AssetCountOrder>(`${BASE}/${id}/issue`),
   cancel: (id: string) => client.post<AssetCountOrder>(`${BASE}/${id}/cancel`),
+  // K7b: the count sheet (REQ-817, REQ-818, REQ-821).
+  open: (id: string) => client.post<AssetCountOrder>(`${BASE}/${id}/open`),
+  close: (id: string) => client.post<AssetCountOrder>(`${BASE}/${id}/close`),
+  markSheetSigned: (id: string, signerEmployeeIds: string[]) =>
+    client.post<AssetCountOrder>(`${BASE}/${id}/sheet-signatures`, { signer_employee_ids: signerEmployeeIds }),
+  lines: (id: string, params: Record<string, string> = {}) => client.get<CountPage<CountLine>>(`${BASE}/${id}/lines`, params),
+  entries: (id: string, params: Record<string, string> = {}) => client.get<CountPage<CountEntry>>(`${BASE}/${id}/entries`, params),
+  recordLine: (id: string, lineNo: number, body: CountLineInput) => client.put<CountLine>(`${BASE}/${id}/lines/${lineNo}`, body),
+  addSurplus: (id: string, body: CountSurplusInput) => client.post<CountLine>(`${BASE}/${id}/surplus-lines`, body),
+  scan: (id: string, text: string) => client.post<CountScanAnswer>(`${BASE}/${id}/scan`, { text }),
+  printSheet: (id: string, query: Record<string, string>) => client.getBlob(`${BASE}/${id}/print/sheet`, query),
 }

@@ -32,7 +32,10 @@ beforeEach(() => {
   fakeMasters(clientMock)
   fakeDocument(clientMock, assetDoc())
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('L1 list', () => {
   it('reads the list with no filter key, shows number or draft mark, kind, time, unit and state, and has no New button', async () => {
@@ -48,7 +51,7 @@ describe('L1 list', () => {
     expect(routeCalls(clientMock, 'documents')[0]).toEqual({})
     expect(rows[0]).toHaveTextContent('Draft')
     expect(rows[0]).toHaveTextContent('Commission')
-    expect(rows[0]).toHaveTextContent('Nov 4, 2026 10:00')
+    expect(rows[0]).toHaveTextContent('2026-11-04 10:00')
     await waitFor(() => expect(rows[0]).toHaveTextContent('WH - Warehouse'))
     expect(rows[1]).toHaveTextContent('AWO-2026-000001')
     expect(rows[1]).toHaveTextContent('Posted')
@@ -172,7 +175,7 @@ describe('V1 view', () => {
     fakeDocument(clientMock, assetDoc({ state: 'posted', number: 'ACM-1', posted_at: '2026-11-04T06:00:00Z', posted_by: 'u-poster' }))
     renderAssets(VIEW)
     await screen.findByTestId('document-lines')
-    expect(screen.getByTestId('document-header')).toHaveTextContent('Nov 4, 2026 11:00')
+    expect(screen.getByTestId('document-header')).toHaveTextContent('2026-11-04 11:00')
     expect(screen.getByRole('link', { name: 'Movements' })).toHaveAttribute('href', '/admin/assets/movements?document_id=d1')
     expect(screen.queryByText('Posting needs a check.')).not.toBeInTheDocument()
     cleanup()
@@ -289,5 +292,45 @@ describe('E1 refusals', () => {
     clientMock.post.mockRejectedValueOnce(refusal(404))
     confirm()
     expect(await screen.findByText('The document was not found. It may have been removed.')).toBeInTheDocument()
+  })
+})
+
+describe('T-5428 the filters of the asset document list on a phone', () => {
+  it('the filters stand in the shared FilterBar: on a phone they are behind one button', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('640px'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    clientMock.get.mockResolvedValue({
+      rows: [
+        { id: 'd1', kind: 'commission', state: 'draft', number: null, org_unit_id: 'u1', event_time: '2026-11-04T05:00:00Z' },
+      ],
+      next_cursor: null,
+    })
+    renderAssets(LIST)
+    await screen.findAllByTestId('document-row')
+    expect(screen.getByTestId('asset-documents-filters')).toBeInTheDocument()
+    expect(screen.getByTestId('filter-bar-filters')).toBeInTheDocument()
+    // The three filters of the list stand behind the button of the phone.
+    expect(screen.queryByLabelText('Kind')).toBeNull()
+    fireEvent.click(screen.getByTestId('filter-bar-filters'))
+    expect(screen.getByLabelText('Kind')).toBeInTheDocument()
+    expect(screen.getByLabelText('State')).toBeInTheDocument()
+  })
+
+  it('the count of the list carries its word, not a bare number (T-5428)', async () => {
+    clientMock.get.mockResolvedValue({
+      rows: [
+        { id: 'd1', kind: 'commission', state: 'draft', number: null, org_unit_id: 'u1', event_time: '2026-11-04T05:00:00Z' },
+      ],
+      next_cursor: null,
+    })
+    renderAssets(LIST)
+    await screen.findAllByTestId('document-row')
+    expect(screen.getByTestId('document-list-count')).toHaveTextContent('Found: 1')
   })
 })

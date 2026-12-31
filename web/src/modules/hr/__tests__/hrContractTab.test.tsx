@@ -20,6 +20,7 @@ import { clearAllToasts } from '@/hooks/useToast'
 import { HrContractTab } from '../HrContractTab'
 import { HrIntlProvider, hrMessages } from '../hrMessages'
 import { hrQueryKeys } from '../hrQueryKeys'
+import { choose, pickerInput } from './hrPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -156,7 +157,9 @@ function wrap(node: React.ReactElement, locale?: 'en' | 'ru' | 'kk', client?: Qu
   }
 }
 
-const select = (label: string): HTMLSelectElement => screen.getByLabelText(label) as HTMLSelectElement
+/** A label with or without the mark of a required field (T-5427: `*` and the word for the speech reader). */
+const labelled = (label: string): RegExp => new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\*required)?$`)
+const select = (label: string): HTMLSelectElement => screen.getByLabelText(labelled(label)) as HTMLSelectElement
 const input = (testId: string): HTMLInputElement => screen.getByTestId(testId) as HTMLInputElement
 
 /** The screen carries what the test waits for: the promise of the screen, not a poll of the clock.
@@ -210,15 +213,15 @@ function fakeServerWithSigners(contract: Record<string, unknown> = EMPTY_CONTRAC
 }
 
 /** Fills the form with a contract that breaks no rule. */
-function fillGoodForm(kind = 'fixed_term', endDate: string | null = '2027-01-15') {
+async function fillGoodForm(kind = 'fixed_term', endDate: string | null = '2027-01-15') {
   fireEvent.change(select('Kind of the contract'), { target: { value: kind } })
-  fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-01-10' } })
-  fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-15' } })
+  fireEvent.change(screen.getByLabelText(labelled('Date of the contract')), { target: { value: '2026-01-10' } })
+  fireEvent.change(screen.getByLabelText(labelled('Start date')), { target: { value: '2026-01-15' } })
   if (kind === 'fixed_term' && endDate !== null) {
-    fireEvent.change(screen.getByLabelText('End date'), { target: { value: endDate } })
+    fireEvent.change(screen.getByLabelText(labelled('End date')), { target: { value: endDate } })
   }
-  fireEvent.change(select('Department'), { target: { value: 'u-1' } })
-  fireEvent.change(select('Position'), { target: { value: 'p-1' } })
+  await choose('hr-contract-unit', 'u-1')
+  await choose('hr-contract-position', 'p-1')
   fireEvent.change(input('hr-contract-salary'), { target: { value: '150000' } })
   fireEvent.change(input('hr-contract-probation-reason'), { target: { value: 'No probation for the new hire' } })
 }
@@ -299,12 +302,8 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
 
     // The pickers name the retired unit and the retired position: the contract of the card names them.
-    await waitFor(() => expect(picker('hr-contract-unit').value).toBe('u-9'))
-    expect(picker('hr-contract-unit').value).toBe('u-9')
-    expect(picker('hr-contract-position').value).toBe('p-9')
-    // The names are shown, not only the ids.
-    expect(within(picker('hr-contract-unit')).getByRole('option', { name: 'Old unit (OLD)' })).toBeInTheDocument()
-    expect(within(picker('hr-contract-position')).getByRole('option', { name: 'Old position (OLD-SPEC)' })).toBeInTheDocument()
+    await waitFor(() => expect(pickerInput('hr-contract-unit').value).toBe('OLD – Old unit'))
+    expect(pickerInput('hr-contract-position').value).toBe('Old position – OLD-SPEC')
   })
 
   it('C2 the term of the contract is the period between the two dates', async () => {
@@ -346,16 +345,16 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     // not for a poll of the clock (see `whenCarries`).
     wrap(<HrContractTab cardId="card-1" />)
     await whenCarries('hr-contract-salary', '150000')
-    expect(screen.getByLabelText('Probation from')).toHaveValue('2026-02-01')
-    expect(screen.getByLabelText('Probation to')).toHaveValue('2026-04-01')
+    expect(screen.getByLabelText(labelled('Probation from'))).toHaveValue('2026-02-01')
+    expect(screen.getByLabelText(labelled('Probation to'))).toHaveValue('2026-04-01')
 
     // The start date of the contract changes: the stored probation dates stay as they are. The
     // change is drawn before the next line (a `fireEvent` acts), so the test reads the screen
     // without polling it.
-    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-02-15' } })
-    expect(screen.getByLabelText('Start date')).toHaveValue('2026-02-15')
-    expect(screen.getByLabelText('Probation from')).toHaveValue('2026-02-01')
-    expect(screen.getByLabelText('Probation to')).toHaveValue('2026-04-01')
+    fireEvent.change(screen.getByLabelText(labelled('Start date')), { target: { value: '2026-02-15' } })
+    expect(screen.getByLabelText(labelled('Start date'))).toHaveValue('2026-02-15')
+    expect(screen.getByLabelText(labelled('Probation from'))).toHaveValue('2026-02-01')
+    expect(screen.getByLabelText(labelled('Probation to'))).toHaveValue('2026-04-01')
   })
 
   it('C4 a save invalidates the contract of the card and the card itself', async () => {
@@ -370,9 +369,9 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />, undefined, client)
     await screen.findByTestId('hr-contract-form')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
-    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+    fireEvent.change(screen.getByLabelText(labelled('Probation from')), { target: { value: '2026-01-15' } })
     fireEvent.click(screen.getByTestId('hr-contract-save'))
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(CONTRACTS, expect.anything()))
 
@@ -438,9 +437,9 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
     await screen.findByTestId('hr-contract-form')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
-    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+    fireEvent.change(screen.getByLabelText(labelled('Probation from')), { target: { value: '2026-01-15' } })
     fireEvent.click(screen.getByTestId('hr-contract-save'))
 
     const message = 'The server refused the value of Work place.'
@@ -482,13 +481,13 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     await screen.findByTestId('hr-contract-form')
 
     // A fixed-term contract needs an end date.
-    fillGoodForm('fixed_term', null)
+    await fillGoodForm('fixed_term', null)
     fireEvent.click(screen.getByTestId('hr-contract-save'))
     expect(await screen.findByText('A fixed-term contract needs an end date.')).toBeInTheDocument()
     expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
 
     // The end date is not before the start date.
-    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText(labelled('End date')), { target: { value: '2026-01-01' } })
     fireEvent.click(screen.getByTestId('hr-contract-save'))
     expect(await screen.findByText('The contract ends before it starts.')).toBeInTheDocument()
     expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
@@ -514,8 +513,8 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
 
     // The dates of the probation are in order.
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
-    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-04-15' } })
-    fireEvent.change(screen.getByLabelText('Probation to'), { target: { value: '2026-01-15' } })
+    fireEvent.change(screen.getByLabelText(labelled('Probation from')), { target: { value: '2026-04-15' } })
+    fireEvent.change(screen.getByLabelText(labelled('Probation to')), { target: { value: '2026-01-15' } })
     fireEvent.click(screen.getByTestId('hr-contract-save'))
     expect(await screen.findByText('The probation starts after it ends.')).toBeInTheDocument()
     expect(clientMock.post).not.toHaveBeenCalledWith(CONTRACTS, expect.anything())
@@ -542,9 +541,9 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
     await screen.findByTestId('hr-contract-form')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '4' } })
-    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+    fireEvent.change(screen.getByLabelText(labelled('Probation from')), { target: { value: '2026-01-15' } })
     expect(await screen.findByTestId('hr-contract-probation-warning')).toHaveTextContent(
       'The probation is longer than three months.',
     )
@@ -557,9 +556,9 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
     await screen.findByTestId('hr-contract-form')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
-    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+    fireEvent.change(screen.getByLabelText(labelled('Probation from')), { target: { value: '2026-01-15' } })
     fireEvent.click(screen.getByTestId('hr-contract-save'))
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(CONTRACTS, expect.anything()))
 
@@ -625,9 +624,9 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
     await screen.findByTestId('hr-contract-form')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
-    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+    fireEvent.change(screen.getByLabelText(labelled('Probation from')), { target: { value: '2026-01-15' } })
     fireEvent.click(screen.getByTestId('hr-contract-save'))
 
     const message = 'The server refused the value of Salary (tenge).'
@@ -663,9 +662,9 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
       })
       wrap(<HrContractTab cardId="card-1" />)
       await screen.findByTestId('hr-contract-form')
-      fillGoodForm()
+      await fillGoodForm()
       fireEvent.change(input('hr-contract-probation-months'), { target: { value: '3' } })
-      fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-01-15' } })
+      fireEvent.change(screen.getByLabelText(labelled('Probation from')), { target: { value: '2026-01-15' } })
       fireEvent.click(screen.getByTestId('hr-contract-save'))
 
       expect(await screen.findByTestId('hr-contract-error')).toHaveTextContent(line)
@@ -811,9 +810,8 @@ describe('T-5366 the signer of the contract form', () => {
   it('sends the chosen signer with the terms', async () => {
     fakeServerWithSigners()
     wrap(<HrContractTab cardId="card-1" />)
-    await screen.findByRole('option', { name: 'Unit (U1)' }).catch(() => undefined)
-    await waitFor(() => expect(select('Department').options.length).toBeGreaterThan(1))
-    fillGoodForm()
+    await screen.findByTestId('hr-contract-form')
+    await fillGoodForm()
     await chooseDeputy()
     fireEvent.click(screen.getByTestId('hr-contract-save'))
     await waitFor(() => expect(posted()).toHaveLength(1))
@@ -824,7 +822,7 @@ describe('T-5366 the signer of the contract form', () => {
     fakeServerWithSigners({ ...SAVED_CONTRACT, signer_snapshot: STORED })
     wrap(<HrContractTab cardId="card-1" />)
     await waitFor(() => expect(signer()?.value).toBe('s-9'))
-    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-02-01' } })
+    fireEvent.change(screen.getByLabelText(labelled('Date of the contract')), { target: { value: '2026-02-01' } })
     await waitFor(() => expect(signer()?.value).toBe('s-1'))
   })
 

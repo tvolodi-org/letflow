@@ -151,7 +151,7 @@ describe('validateScenario', () => {
     s.steps = [{
       id: 'U1', actor: 'admin',
       do: { api: 'POST', path: '/api/v1/identity/users/x/sign-in' }, expect: { status: 201 },
-      limit: { status: 409, code: 'sign_in_creation_off', because: 'the setting is off on QA' },
+      limit: { status: 409, code: 'sign_in_creation_off', because: 'the setting is off in this deployment' },
     }]
     expect(validateScenario(s)).toEqual([])
   })
@@ -161,14 +161,14 @@ describe('validateScenario', () => {
       s.steps = [{ id: 'U1', actor: 'admin', do: { api: 'GET', path: '/x' }, expect: { status: 200 }, limit }]
       return validateScenario(s).join()
     }
-    expect(withLimit({ because: 'the setting is off on QA' })).toMatch(/limit needs the status/)
+    expect(withLimit({ because: 'the setting is off in this deployment' })).toMatch(/limit needs the status/)
     expect(withLimit({ status: 409 })).toMatch(/limit needs "because"/)
-    expect(withLimit({ status: '409', because: 'the setting is off on QA' })).toMatch(/limit needs the status/)
-    expect(withLimit({ status: 409, code: 7, because: 'the setting is off on QA' })).toMatch(/limit "code"/)
+    expect(withLimit({ status: '409', because: 'the setting is off in this deployment' })).toMatch(/limit needs the status/)
+    expect(withLimit({ status: 409, code: 7, because: 'the setting is off in this deployment' })).toMatch(/limit "code"/)
   })
   it('refuses a limit on a step that calls no route', () => {
     const s = good()
-    s.steps[0].limit = { status: 409, because: 'the setting is off on QA' }
+    s.steps[0].limit = { status: 409, because: 'the setting is off in this deployment' }
     expect(validateScenario(s).join()).toMatch(/limit is the answer of a route/)
   })
 })
@@ -303,6 +303,33 @@ describe('actors: a tenant admin made in the same run (worked case)', () => {
     expect(visited).toEqual(['https://qa.example'])
     await open(mk('https://qa.example/admin/tenants'))('admin', { login: 'platform' }, {})
     expect(visited).toEqual(['https://qa.example'])
+  })
+  it('T-5513: an API step during the sign-in of a blank actor does not move its page, and the token is the one of its own address', async () => {
+    type Req = { headers: () => Record<string, string>; url: () => string }
+    const req = (origin: string, token: string): Req => ({ headers: () => ({ authorization: token }), url: () => `${origin}/api/v1/me/access` })
+    const visited: string[] = []
+    const listeners: ((r: Req) => void)[] = []
+    const waiting: { match: (r: Req) => boolean; done: (r: Req) => void }[] = []
+    const emit = (r: Req) => {
+      listeners.forEach((l) => l(r))
+      waiting.filter((w) => w.match(r)).forEach((w) => w.done(r))
+    }
+    const page = {
+      url: () => 'https://idp.example/realms/co/login', // the click on "Sign In" has not come back yet
+      on: (_e: string, l: (r: Req) => void) => void listeners.push(l),
+      waitForRequest: (match: (r: Req) => boolean) => new Promise<Req>((done) => waiting.push({ match, done })),
+      goto: async (u: string) => void visited.push(u),
+    }
+    const browser = { newContext: async () => ({ addInitScript: async () => undefined, newPage: async () => page }) }
+    const open = realOpener({} as never, browser as never, 'https://qa.example', 'en', { width: 1, height: 1 })
+    const a = await open('tenant_admin', { login: 'blank', base: 'https://co.example' } as never, {})
+    const token = a.session.bearer()
+    emit(req('https://co.example', 'Bearer company'))
+    expect(await token).toBe('Bearer company')
+    expect(visited).toEqual([])
+    // A later request of the same tab to another address (the platform's own session) does not take the token over.
+    emit(req('https://qa.example', 'Bearer platform'))
+    expect(await a.session.bearer()).toBe('Bearer company')
   })
   it('an undeclared actor is refused', async () => {
     const t = setup(200)
@@ -568,6 +595,39 @@ describe('the verb expect_value_shape (T-4485): a value of the right shape, and 
     const body = restore!.do!.body as { role: string; permissions: unknown }
     expect(body.role).toBe('TENANT_ADMIN')
     expect(Array.isArray(body.permissions)).toBe(true)
+  })
+})
+
+describe('the walk of the labour contract saves a PDF as well (T-5507)', () => {
+  // The Word-to-PDF converter is on in QA since 31 Dec 2026 (T-5473), so a Word template has a
+  // PDF: the walk saves the empty contract with the PDF button of the dialog of the print action
+  // and reads the same file from the route. The Word steps stay.
+  const raw = JSON.parse(readFileSync(join(DIR, 'BP-HR-35-contract-and-z2-print-ui.json'), 'utf8')) as Scenario
+
+  /** The test ids the steps click: the buttons of the print action are named by their test id. */
+  const clickIds = (): string[] =>
+    raw.steps.flatMap((step) =>
+      (step.ui ?? []).flatMap((el) => {
+        const click = el.click as { id?: string } | undefined
+        return typeof click === 'object' && click !== null && typeof click.id === 'string' ? [click.id] : []
+      }),
+    )
+
+  it('saves the PDF of the empty contract with the button of the dialog', () => {
+    expect(clickIds()).toContain('hr-employees-print-empty-save-pdf')
+  })
+
+  it('reads the same file from the route', () => {
+    const step = raw.steps.find((s) => s.do?.path.includes('format=pdf'))
+    expect(step?.do?.path).toBe('/api/v1/modules/hr/employees/print-empty?form=hr_contract&format=pdf&lang=ru')
+    expect(step?.expect?.status).toBe(200)
+  })
+
+  it('keeps the Word steps of the same file', () => {
+    expect(clickIds()).toContain('hr-employees-print-empty-save-word')
+    const word = raw.steps.find((s) => s.do?.path.includes('format=docx'))
+    expect(word?.do?.path).toBe('/api/v1/modules/hr/employees/print-empty?form=hr_contract&format=docx&lang=ru')
+    expect(word?.expect?.status).toBe(200)
   })
 })
 

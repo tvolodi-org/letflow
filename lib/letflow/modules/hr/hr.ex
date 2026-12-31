@@ -110,6 +110,14 @@ defmodule Letflow.Modules.Hr do
   that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
   a module whose version moves when no narrowing row matches it.
 
+  ## The paid annual leave of a contract (T-5358), version 0.19.0
+
+  The labour contract register row gains the optional `annual_leave_days`, fixed when the contract
+  is approved (or posted by the card form) from the company setting, so a later change of the
+  setting does not change an approved contract; a row without it prints the current setting.
+  Additive, no data step. `min_data_version` moves with it, because a write that carries the
+  field is validated against the tenant's ACTIVE definition.
+
   ## The signer of a document (T-5366, design T-5361 part a), version 0.18.0
 
   The Company signer period gains the person (`employee_id`), the Kazakh position, the basis of the
@@ -242,9 +250,9 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.18.0",
+    version: "0.19.0",
     min_upgradable_from: "0.1.0",
-    min_data_version: "0.18.0",
+    min_data_version: "0.19.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
     permissions: [],
@@ -421,6 +429,12 @@ defmodule Letflow.Modules.Hr do
            do: restrict_types(prefix)
     end
   end
+
+  # T-5441: a type added by a later version must be restricted in an upgraded tenant too:
+  # `on_install/3` is not re-run on upgrade, `ensure_seeds/2` is (upgrade apply, boot, the
+  # ensure-seeds route). Insert-only: a restriction row is never removed and no grant is written.
+  @impl true
+  def ensure_seeds(prefix, _ctx), do: restrict_types(prefix)
 
   # T-4555: the Chief HR Officer list is gone, and so is the director's order-signers list with
   # it; the legacy keys of a tenant installed before this change are dropped here (the product has

@@ -19,6 +19,7 @@ import { hrRouteObjects } from '../hrRoutes'
 import type { HrCard } from '../hrEmployees.api'
 import { hrQueryKeys } from '../hrQueryKeys'
 import { formatDate } from '@/i18n/format'
+import { choose, optionTexts, pickerInput } from './hrPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -124,8 +125,9 @@ function fakeServer(
     if (p.startsWith(`${EMPLOYEES_PATH}/card-2`)) return CARD2
     // The list is a page: the query carries the page size and the cursor of the next page.
     if (p.startsWith(EMPLOYEES_PATH)) {
-      const wanted = options.exactSurname ? params?.surname : undefined
-      const items = wanted ? cards.filter(c => c.surname === wanted) : cards
+      const wanted = options.exactSurname ? params?.surname_prefix : undefined
+      // The box reads a text as a personnel number too: no card of these has such a number.
+      const items = options.exactSurname && params?.code ? [] : wanted ? cards.filter(c => c.surname === wanted) : cards
       return { items, next_cursor: options.nextCursor ?? null }
     }
     return {}
@@ -207,20 +209,80 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(screen.getByText('Invented Position (P-1)')).toBeInTheDocument()
   })
 
-  it('searches by the personnel number, the surname or the IIN as an exact match', async () => {
+  /** The list queries the screen sent, without the page size. */
+  const listQueries = () =>
+    clientMock.get.mock.calls
+      .filter(call => String(call[0]) === EMPLOYEES_PATH)
+      .map(call => {
+        const query = { ...(call[1] as Record<string, string>) }
+        delete query.limit
+        return query
+      })
+
+  const typeAndSearch = (text: string): void => {
+    fireEvent.change(screen.getByLabelText('Personnel number, surname or IIN'), { target: { value: text } })
+    fireEvent.keyDown(screen.getByLabelText('Personnel number, surname or IIN'), { key: 'Enter' })
+  }
+
+  it('T-5427 one search box: a text is read as a personnel number and as the start of a surname', async () => {
     fakeServer()
     renderPage('/admin/hr/employees')
     await screen.findByText('000001')
+    expect(screen.queryByLabelText('Search by')).not.toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
-    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Invented' } })
-    fireEvent.click(screen.getByTestId('hr-employees-search'))
+    typeAndSearch(' Inven ')
 
-    await waitFor(() => {
-      const calls = clientMock.get.mock.calls.filter(call => String(call[0]).startsWith(EMPLOYEES_PATH))
-      expect(calls.length).toBeGreaterThan(1)
-      expect(calls[calls.length - 1][1]).toEqual({ surname: 'Invented', limit: '50' })
+    await waitFor(() => expect(listQueries()).toContainEqual({ surname_prefix: 'Inven' }))
+    expect(listQueries()).toContainEqual({ code: 'Inven' })
+    // both queries answer the same card: one row
+    await waitFor(() => expect(screen.getAllByTestId('hr-employee-row-000001')).toHaveLength(1))
+  })
+
+  it('T-5427 one search box: 12 digits are an IIN, and the cross clears the search', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees')
+    await screen.findByText('000001')
+    expect(screen.queryByTestId('hr-employees-clear')).not.toBeInTheDocument()
+
+    typeAndSearch('000000000001')
+    await waitFor(() => expect(listQueries()).toContainEqual({ iin: '000000000001' }))
+    expect(listQueries().filter(q => q.code !== undefined)).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }))
+    expect((screen.getByLabelText('Personnel number, surname or IIN') as HTMLInputElement).value).toBe('')
+    expect(screen.queryByTestId('hr-employees-clear')).not.toBeInTheDocument()
+  })
+
+  it('T-5427 one filled button: the search and the edit of the card are outlined', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-card-edit')).toHaveClass('lf-btn--secondary')
+    expect(screen.getByTestId('hr-employees-search')).toHaveClass('lf-btn--secondary')
+    expect(screen.getByTestId('hr-employees-new')).toHaveClass('lf-btn--primary')
+  })
+
+  it('T-5427 "more" of a search reads the next page of each query that has one', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    const base = clientMock.get.getMockImplementation()!
+    clientMock.get.mockImplementation(async (path: string, params?: Record<string, string>) => {
+      if (String(path) !== EMPLOYEES_PATH || params?.surname_prefix === undefined) {
+        if (String(path) === EMPLOYEES_PATH && params?.code !== undefined) return { items: [], next_cursor: null }
+        return base(path, params)
+      }
+      return params.cursor ? { items: [CARD2], next_cursor: null } : { items: [CARD], next_cursor: 'p2' }
     })
+    renderPage('/admin/hr/employees')
+    await screen.findByText('000001')
+
+    typeAndSearch('Inv')
+    await waitFor(() => expect(listQueries()).toContainEqual({ code: 'Inv' }))
+    fireEvent.click(await screen.findByTestId('hr-employees-more'))
+
+    await waitFor(() => expect(listQueries()).toContainEqual({ surname_prefix: 'Inv', cursor: 'p2' }))
+    // the query of the personnel number had no more rows: it is not read again
+    expect(listQueries().filter(q => q.code !== undefined)).toHaveLength(1)
+    expect(await screen.findByTestId('hr-employee-row-000002')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employees-more')).not.toBeInTheDocument()
   })
 
   it('creates the employee and its card in one call and opens the card', async () => {
@@ -229,9 +291,9 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
-    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number( \*)?$/), { target: { value: '000002' } })
+    await choose('hr-org-unit', 'unit-1')
+    await choose('hr-org-position', 'pos-1')
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -263,9 +325,9 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
-    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number( \*)?$/), { target: { value: '000002' } })
+    await choose('hr-org-unit', 'unit-1')
+    await choose('hr-org-position', 'pos-1')
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -282,8 +344,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number( \*)?$/), { target: { value: '000002' } })
+    await choose('hr-org-unit', 'unit-1')
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -350,8 +412,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number( \*)?$/), { target: { value: '000002' } })
+    await choose('hr-org-unit', 'unit-1')
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -370,8 +432,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number( \*)?$/), { target: { value: '000002' } })
+    await choose('hr-org-unit', 'unit-1')
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -388,8 +450,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number( \*)?$/), { target: { value: '000002' } })
+    await choose('hr-org-unit', 'unit-1')
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -558,8 +620,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     // the empty company: the empty state of the list
     expect(await screen.findByText('No employee yet')).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
-    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'NoSuchEmployee' } })
+    fireEvent.change(screen.getByLabelText('Personnel number, surname or IIN'), { target: { value: 'NoSuchEmployee' } })
     fireEvent.click(screen.getByTestId('hr-employees-search'))
 
     // a search that matched nobody is not an empty company
@@ -865,13 +926,13 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     // The server refuses a create without the personnel number (`code`) and without the unit.
     const save = screen.getByTestId('hr-employee-create-save')
     expect(save).toBeDisabled()
-    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number( \*)?$/), { target: { value: '000002' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
     // The unit is still missing: the button stays disabled.
     expect(save).toBeDisabled()
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
+    await choose('hr-org-unit', 'unit-1')
     expect(save).not.toBeDisabled()
   })
 
@@ -883,8 +944,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number( \*)?$/), { target: { value: '000002' } })
+    await choose('hr-org-unit', 'unit-1')
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -906,8 +967,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number( \*)?$/), { target: { value: '000002' } })
+    await choose('hr-org-unit', 'unit-1')
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -928,10 +989,12 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    const unit = screen.getByLabelText(/^Department/) as HTMLSelectElement
-    const unitLabels = Array.from(unit.options).map(option => option.textContent)
-    expect(unitLabels).toContain('Invented Unit (U-1)')
-    expect(unitLabels).not.toContain('Retired Unit (U-0)')
+    const unitLabels = await optionTexts('hr-org-unit', 'U-1–Invented Unit')
+    expect(unitLabels).not.toContain('U-0–Retired Unit')
+    // the position reads the name first, the unit the code first (rule 17)
+    await choose('hr-org-unit', 'unit-1')
+    const positionLabels = await optionTexts('hr-org-position', 'Invented Position–P-1')
+    expect(positionLabels).not.toContain('Retired Position–P-0')
   })
 
   it('clears a field the officer emptied and does not report a change the server refused', async () => {
@@ -1081,18 +1144,17 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees')
     await screen.findByText('000001')
 
-    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
-    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Bravo' } })
+    fireEvent.change(screen.getByLabelText('Personnel number, surname or IIN'), { target: { value: 'Bravo' } })
     fireEvent.click(screen.getByTestId('hr-employees-search'))
     await waitFor(() => {
       const calls = clientMock.get.mock.calls.filter(call => String(call[0]).startsWith(EMPLOYEES_PATH))
-      expect(calls[calls.length - 1][1]).toEqual({ surname: 'Bravo', limit: '50' })
+      expect(calls[calls.length - 1][1]).toEqual({ surname_prefix: 'Bravo', limit: '50' })
     })
 
     // The officer opens a card: the screen stays the same screen, so the search of the list is still there.
     fireEvent.click(await screen.findByText('000001'))
     await screen.findByTestId('hr-employee-card-facts')
-    expect((screen.getByLabelText('Value') as HTMLInputElement).value).toBe('Bravo')
+    expect((screen.getByLabelText('Personnel number, surname or IIN') as HTMLInputElement).value).toBe('Bravo')
   })
 
   it('closes the card and does not open the first card again on a wide host', async () => {
@@ -1145,8 +1207,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     fireEvent.change(surname, { target: { value: 'Invented' } })
 
     // The officer looks for a name in the list while the create form holds what he typed.
-    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
-    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Bravo' } })
+    fireEvent.change(screen.getByLabelText('Personnel number, surname or IIN'), { target: { value: 'Bravo' } })
     fireEvent.click(screen.getByTestId('hr-employees-search'))
 
     // The search does not unmount the panel of the list: what the officer typed is still there.
@@ -1165,14 +1226,13 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await waitFor(() => expect(screen.queryByTestId('hr-employee-card-facts')).not.toBeInTheDocument())
     const panel = screen.getByTestId('registry')
 
-    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
-    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Bravo' } })
+    fireEvent.change(screen.getByLabelText('Personnel number, surname or IIN'), { target: { value: 'Bravo' } })
     fireEvent.click(screen.getByTestId('hr-employees-search'))
 
     // The list answered the search...
     await waitFor(() => {
       const calls = clientMock.get.mock.calls.filter(call => String(call[0]).startsWith(EMPLOYEES_PATH))
-      expect(calls[calls.length - 1][1]).toEqual({ surname: 'Bravo', limit: '50' })
+      expect(calls[calls.length - 1][1]).toEqual({ surname_prefix: 'Bravo', limit: '50' })
     })
     // ... and the panel of the list is the SAME panel: the search does not remount it, so the default of the
     // panel (the first card of the list) is not used a second time and no card opens behind the officer's back.
@@ -1193,17 +1253,17 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number( \*)?$/), { target: { value: '000002' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-1' } })
-    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
+    await choose('hr-org-unit', 'unit-1')
+    await choose('hr-org-position', 'pos-1')
 
     // The officer changes the unit: the position of the old unit is not offered any more, so the form does
     // not hold it (the server refuses a position of another unit: `position_not_in_unit`).
-    fireEvent.change(screen.getByLabelText(/^Department/), { target: { value: 'unit-2' } })
-    expect((screen.getByLabelText(/^Position/) as HTMLSelectElement).value).toBe('')
+    await choose('hr-org-unit', 'unit-2')
+    expect(pickerInput('hr-org-position').value).toBe('')
 
     fireEvent.click(screen.getByTestId('hr-employee-create-save'))
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
@@ -1245,8 +1305,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(screen.getByText('No')).toBeInTheDocument()
     expect(screen.queryByText('true')).not.toBeInTheDocument()
     expect(screen.queryByText('false')).not.toBeInTheDocument()
-    // the date of the statement reads as a date, not as the raw value of the server
-    expect(screen.queryByText('2026-12-01')).not.toBeInTheDocument()
+    // the date of the statement is shown by the shared formatter (in en the text is YYYY-MM-DD, rule 27)
+    expect(screen.getAllByText('2026-12-01').length).toBeGreaterThan(0)
   })
 })
 
@@ -1454,8 +1514,7 @@ describe('SR-20 the list marks the current item', () => {
     renderPage('/admin/hr/employees/card-1')
     expect(await screen.findByTestId('hr-employee-row-000001')).toHaveAttribute('aria-current', 'true')
 
-    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
-    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText('Personnel number, surname or IIN'), { target: { value: 'Invented' } })
     fireEvent.click(screen.getByTestId('hr-employees-search'))
 
     // the search kept the card of the officer in its result: the mark stands on its row

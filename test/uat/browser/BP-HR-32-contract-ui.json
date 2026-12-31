@@ -56,7 +56,7 @@
       "id": "O1",
       "actor": "tenant_admin",
       "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR32-LE-${run_id}", "name": "UAT HR32 holding ${run_id}", "bin": "990000000032", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "idempotency_key": "uat-hr32-company-${run_id}", "code": "UAT-HR32-LE-${run_id}", "name": "UAT HR32 holding ${run_id}", "bin": "990000000032" } },
       "expect": { "status": 201 },
       "save": { "legal_entity_id": "$.record_id" }
     },
@@ -64,7 +64,7 @@
       "id": "O2",
       "actor": "tenant_admin",
       "says": "The site of the company: the unit of the candidate belongs to a site.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR32-SITE-${run_id}", "name": "UAT HR32 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "idempotency_key": "uat-hr32-site-${run_id}", "code": "UAT-HR32-SITE-${run_id}", "name": "UAT HR32 site ${run_id}", "legal_entity_id": "${legal_entity_id}" } },
       "expect": { "status": 201 },
       "save": { "site_id": "$.record_id" }
     },
@@ -72,7 +72,7 @@
       "id": "O3",
       "actor": "tenant_admin",
       "says": "The unit of the candidate: the card of the candidate belongs to a unit, and the picker of the application names the unit with its code.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR32-UNIT-${run_id}", "name": "UAT HR32 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "idempotency_key": "uat-hr32-unit-${run_id}", "code": "UAT-HR32-UNIT-${run_id}", "name": "UAT HR32 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}" } },
       "expect": { "status": 201 },
       "save": { "org_unit_id": "$.record_id" }
     },
@@ -80,7 +80,7 @@
       "id": "O4",
       "actor": "tenant_admin",
       "says": "The position of the candidate: the contract names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR32-POS-${run_id}", "name": "UAT HR32 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "idempotency_key": "uat-hr32-position-${run_id}", "code": "UAT-HR32-POS-${run_id}", "name": "UAT HR32 position ${run_id}", "org_unit_id": "${org_unit_id}" } },
       "expect": { "status": 201 },
       "save": { "position_id": "$.record_id" }
     },
@@ -115,7 +115,7 @@
     {
       "id": "U4",
       "actor": "hr_officer",
-      "says": "Read the register again: the hiring of this run is the newest open one, and its id is kept for the last step of the run.",
+      "says": "Read the register again: the hiring of this run is the newest open one (the list is newest first), which the last step of the run reads the same way.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
       "expect": { "status": 200 },
       "save": { "new_hiring_id": "$.items[?state=open].id" }
@@ -134,7 +134,7 @@
           }
         },
         { "select": { "Пол": "Женский" } },
-        { "select": { "Структурное подразделение": "UAT HR32 unit ${run_id} (UAT-HR32-UNIT-${run_id})" } },
+        { "select": { "Структурное подразделение": "UAT-HR32-UNIT-${run_id} – UAT HR32 unit ${run_id}" } },
         { "click": "Создать кандидата и выполнить шаг" },
         { "expect_text": "Карточка кандидата создана, шаг заявки выполнен." }
       ]
@@ -162,8 +162,8 @@
           }
         },
         { "select": { "Вид договора": "Срочный" } },
-        { "select": { "Подразделение": "UAT HR32 unit ${run_id} (UAT-HR32-UNIT-${run_id})" } },
-        { "select": { "Должность": "UAT HR32 position ${run_id} (UAT-HR32-POS-${run_id})" } },
+        { "select": { "Подразделение": "UAT-HR32-UNIT-${run_id} – UAT HR32 unit ${run_id}" } },
+        { "select": { "Должность": "UAT HR32 position ${run_id} – UAT-HR32-POS-${run_id}" } },
         { "fill": { "Оклад (тенге)": "150000" } },
         { "click": "Сохранить договор и выполнить шаг" },
         { "expect_readable_refusal": "Дата окончания" }
@@ -210,7 +210,7 @@
       "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
       "expect": {
         "status": 200,
-        "json": { "$.items[?id=${new_hiring_id}].next_step": "hiring_order" }
+        "json": { "$.items[?state=open].next_step": "hiring_order" }
       }
     }
   ],

@@ -37,9 +37,9 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { DateField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
-import { Select } from '@/components/ui/Select'
 import { useUiMessages } from '@/components/ui/uiMessages'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import { HrOrgPicker } from './HrOrgPicker'
 import { useHrQueryKeys } from './hrQueryKeys'
 
 /** The kinds this file holds the form of (the server's registry: `Letflow.Modules.Hr.OrderKinds`). */
@@ -160,6 +160,8 @@ export interface HrOrderFormsProps {
   onChange: (body: TimeOrderBody) => void
   /** True after a save or an approval was tried: an empty required date is named under its field. */
   showMissingDates?: boolean
+  /** True when the order is not a draft: the fields are closed and no date is added or removed. */
+  disabled?: boolean
 }
 
 /** The props of the form of one kind: the body and the way back. */
@@ -167,6 +169,7 @@ interface FormProps {
   body: TimeOrderBody
   onChange: (body: TimeOrderBody) => void
   showMissingDates?: boolean
+  disabled?: boolean
 }
 
 /** Whether a required date of the kind is empty (the dates of a work on a day off are the server's rule). */
@@ -184,7 +187,7 @@ export function HrOrderForms({ kind, ...props }: HrOrderFormsProps): ReactElemen
 }
 
 /** Work on a day off or a holiday: the dates with the hours of each, the consent and the payment note. */
-function WeekendWorkForm({ body, onChange }: FormProps): ReactElement {
+function WeekendWorkForm({ body, onChange, disabled }: FormProps): ReactElement {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const dates = body.dates.length > 0 ? body.dates : [{ date: '', hours: '' }]
@@ -207,47 +210,53 @@ function WeekendWorkForm({ body, onChange }: FormProps): ReactElement {
       {dates.map((day, index) => (
         <FormRow key={keys.current[index]}>
           <DateField
+            disabled={disabled}
             label={t(index === 0 ? 'hr.order.field.workDate' : 'hr.order.field.nextWorkDate')}
             value={day.date}
             onChange={(value: string) =>
               setDates(dates.map((d, i) => (i === index ? { ...d, date: value } : d)))
             }
           />
-          <Field label={t(index === 0 ? 'hr.order.field.workHours' : 'hr.order.field.nextWorkHours')} width="s">
+          <Field label={t(index === 0 ? 'hr.order.field.workHours' : 'hr.order.field.nextWorkHours')} width="s" disabled={disabled}>
             <input
               name={`hr-order-date-${index}`}
               value={day.hours}
               onChange={e => setDates(dates.map((d, i) => (i === index ? { ...d, hours: e.target.value } : d)))}
             />
           </Field>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => removeDate(index)}
-            data-testid={`hr-order-remove-date-${index}`}
-          >
-            <span aria-hidden="true">{t('hr.order.removeDate')}</span>
-            <span className="sr-only">{t('hr.order.removeDateOf', { n: index + 1 })}</span>
-          </Button>
+          {!disabled && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => removeDate(index)}
+              data-testid={`hr-order-remove-date-${index}`}
+            >
+              <span aria-hidden="true">{t('hr.order.removeDate')}</span>
+              <span className="sr-only">{t('hr.order.removeDateOf', { n: index + 1 })}</span>
+            </Button>
+          )}
         </FormRow>
       ))}
-      <div className="lf-btn-row">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => setDates([...dates, { date: '', hours: '' }])}
-          data-testid="hr-order-add-date"
-        >
-          {t('hr.order.addDate')}
-        </Button>
-      </div>
+      {!disabled && (
+        <div className="lf-btn-row">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setDates([...dates, { date: '', hours: '' }])}
+            data-testid="hr-order-add-date"
+          >
+            {t('hr.order.addDate')}
+          </Button>
+        </div>
+      )}
       <Checkbox
         label={t('hr.order.field.consent')}
         checked={body.consent}
         onChange={checked => onChange({ ...body, consent: checked })}
+        disabled={disabled}
         data-testid="hr-order-consent"
       />
-      <Field label={t('hr.order.field.payNote')} width="m">
+      <Field label={t('hr.order.field.payNote')} width="m" disabled={disabled}>
         <input
           id="hr-order-pay-note"
           value={body.pay_note}
@@ -259,18 +268,19 @@ function WeekendWorkForm({ body, onChange }: FormProps): ReactElement {
 }
 
 /** Overtime: the date, the hours and the payment coefficient. The consent is the basis of the order. */
-function OvertimeForm({ body, onChange, showMissingDates }: FormProps): ReactElement {
+function OvertimeForm({ body, onChange, showMissingDates, disabled }: FormProps): ReactElement {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   return (
     <FormSection title={t('hr.order.section.overtime')}>
       <DateField
+        disabled={disabled}
         label={t('hr.order.field.workDate')}
         value={body.date}
         error={showMissingDates && body.date === '' ? t('hr.order.refusal.dateRequired') : undefined}
         onChange={(value: string) => onChange({ ...body, date: value })}
       />
-      <Field label={t('hr.order.field.workHours')} width="s">
+      <Field label={t('hr.order.field.workHours')} width="s" disabled={disabled}>
         <input
           id="hr-order-hours"
           value={body.hours}
@@ -283,7 +293,7 @@ function OvertimeForm({ body, onChange, showMissingDates }: FormProps): ReactEle
           {t('hr.order.overtimeDayWarning')}
         </p>
       ) : null}
-      <Field label={t('hr.order.field.payMultiplier')} width="s">
+      <Field label={t('hr.order.field.payMultiplier')} width="s" disabled={disabled}>
         <input
           id="hr-order-pay-multiplier"
           value={body.pay_multiplier}
@@ -296,20 +306,20 @@ function OvertimeForm({ body, onChange, showMissingDates }: FormProps): ReactEle
 
 /** Business trip: the destination, the purpose, the dates with their count of days, the rate and the
  *  expense lines. */
-function BusinessTripForm({ body, onChange, showMissingDates }: FormProps): ReactElement {
+function BusinessTripForm({ body, onChange, showMissingDates, disabled }: FormProps): ReactElement {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const days = tripDays(body.from, body.to)
   return (
     <FormSection title={t('hr.order.section.businessTrip')}>
-      <Field label={t('hr.order.field.destination')} width="m">
+      <Field label={t('hr.order.field.destination')} width="m" disabled={disabled}>
         <input
           id="hr-order-destination"
           value={body.destination}
           onChange={e => onChange({ ...body, destination: e.target.value })}
         />
       </Field>
-      <Field label={t('hr.order.field.purpose')} width="m">
+      <Field label={t('hr.order.field.purpose')} width="m" disabled={disabled}>
         <input
           id="hr-order-purpose"
           value={body.purpose}
@@ -317,12 +327,14 @@ function BusinessTripForm({ body, onChange, showMissingDates }: FormProps): Reac
         />
       </Field>
       <DateField
+        disabled={disabled}
         label={t('hr.order.field.tripFrom')}
         value={body.from}
         error={showMissingDates && body.from === '' ? t('hr.order.refusal.dateRequired') : undefined}
         onChange={(value: string) => onChange({ ...body, from: value })}
       />
       <DateField
+        disabled={disabled}
         label={t('hr.order.field.tripTo')}
         value={body.to}
         error={showMissingDates && body.to === '' ? t('hr.order.refusal.dateRequired') : undefined}
@@ -333,14 +345,14 @@ function BusinessTripForm({ body, onChange, showMissingDates }: FormProps): Reac
           {t('hr.order.tripDays', { days })}
         </p>
       )}
-      <Field label={t('hr.order.field.dailyRate')} width="s">
+      <Field label={t('hr.order.field.dailyRate')} width="s" disabled={disabled}>
         <input
           id="hr-order-daily-rate"
           value={body.daily_rate}
           onChange={e => onChange({ ...body, daily_rate: e.target.value })}
         />
       </Field>
-      <Field label={t('hr.order.field.expenseLines')} width="m">
+      <Field label={t('hr.order.field.expenseLines')} width="m" disabled={disabled}>
         <input
           id="hr-order-expense-lines"
           value={body.expense_lines}
@@ -411,13 +423,16 @@ export function HrTransferForm({ body, onChange, showMissingDate, disabled }: Hr
 
   // A retired unit or position is not offered: the server refuses it (`unit_inactive`,
   // `position_inactive`).
-  const activeUnits = org.units.filter(u => u.active)
+  // The unit and the position a saved order already names stay visible, retired or not.
+  const activeUnits = org.units.filter(u => u.active || u.id === body.new_unit_id)
   // The positions of the chosen unit only: a position of another unit is refused by the server
   // (`position_not_in_unit`). A list of positions that does not name its unit is shown whole (the
   // read of the screen may not carry the field); the refusal then has its own sentence.
   const positionsWithUnit = org.positions.filter(p => p.unitId !== undefined)
   const positionOptions = (positionsWithUnit.length > 0 ? positionsWithUnit : org.positions).filter(
-    p => p.active && (body.new_unit_id === '' || p.unitId === undefined || p.unitId === body.new_unit_id),
+    p =>
+      p.id === body.new_position_id ||
+      (p.active && (body.new_unit_id === '' || p.unitId === undefined || p.unitId === body.new_unit_id)),
   )
 
   return (
@@ -434,16 +449,16 @@ export function HrTransferForm({ body, onChange, showMissingDate, disabled }: Hr
           {t('hr.transfer.unitsUnavailable')}
         </Banner>
       ) : (
-        <Select
+        <HrOrgPicker
+          kind="unit"
           name="hr-transfer-unit"
           label={t('hr.transfer.field.newUnit')}
           value={body.new_unit_id}
-          options={activeUnits.map(u => ({ value: u.id, label: u.label }))}
-          placeholder={t('hr.transfer.chooseUnit')}
+          options={activeUnits}
+          ready={!org.loading}
           // The position of the old unit cannot stay in a new unit: the server refuses it
           // (`position_not_in_unit`), so the picker starts empty with the new unit.
           onChange={v => onChange({ ...body, new_unit_id: v, new_position_id: '' })}
-          width="m"
           disabled={disabled}
         />
       )}
@@ -464,15 +479,16 @@ export function HrTransferForm({ body, onChange, showMissingDate, disabled }: Hr
           {t('hr.transfer.positionsUnavailable')}
         </Banner>
       ) : (
-        <Select
+        <HrOrgPicker
+          kind="position"
           name="hr-transfer-position"
           label={t('hr.transfer.field.newPosition')}
           value={body.new_position_id}
-          options={positionOptions.map(p => ({ value: p.id, label: p.label }))}
+          options={positionOptions}
+          ready={!org.loading}
           // The position may be empty: the employee takes no position (design 3.1, D2).
-          placeholder={t('hr.transfer.noPosition')}
+          emptyChoice={t('hr.transfer.noPosition')}
           onChange={v => onChange({ ...body, new_position_id: v })}
-          width="m"
           disabled={disabled}
         />
       )}
@@ -482,6 +498,7 @@ export function HrTransferForm({ body, onChange, showMissingDate, disabled }: Hr
         </p>
       )}
       <DateField
+        disabled={disabled}
         label={t('hr.transfer.field.fromDate')}
         value={body.from_date}
         error={showMissingDate && hasMissingTransferDate(body) ? t('hr.transfer.dateRequired') : undefined}

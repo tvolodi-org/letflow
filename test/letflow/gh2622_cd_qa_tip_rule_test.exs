@@ -4,25 +4,27 @@ defmodule Letflow.Gh2622CdQaTipRuleTest do
   §6): static checks on `.github/workflows/cd.yml`, which PR CI never runs (it only fires on a
   completed CI run on `main`), so a broken shape would silently stop CD.
 
-    * `deploy` job `if:` has exactly the three clauses (success, push, same repository: the
-      fork-branch-`main` hole, R5); `skip-log`'s `if:` is exactly `${{ !(` + that + `) }}`;
+    * `deploy` job `if:` admits a schedule run, a manual run from `main` (T-5535) and a CI run with
+      exactly the three clauses (success, push, same repository: the fork-branch-`main` hole, R5);
+      `skip-log`'s `if:` is exactly `${{ !(` + that + `) }}`;
     * `cd-qa` concurrency on the job, never cancelling in progress; read-only permissions;
       `skip-log` has `permissions: {}`, no secrets, no concurrency, no checkout;
     * checkout of `main` with `persist-credentials: false`; step order; the decide step runs
       `scripts/cd_qa_decide.sh` and the deploy is gated on its output;
     * SSH step inputs byte-identical to before (same three secrets, same script);
     * no `${{ }}` inside any `run:`; no artifact download; no fork-controlled event field read;
-    * the verify step fetches before it resolves the deployed sha and before its ancestry check;
-    * the runbook exists and starts with the verbatim supersession line.
+    * the verify step fetches before it resolves the deployed sha and before its ancestry check.
   """
 
   use ExUnit.Case, async: true
 
   @root Path.expand("../..", __DIR__)
   @cd_yml Path.join(@root, ".github/workflows/cd.yml")
-  @runbook Path.join(@root, "docs/runbooks/qa-lag.md")
 
-  @deploy_if "github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository"
+  @ci_run_if "github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository"
+  # T-5535: plus the scheduled run and a manual run from main.
+  @deploy_if "github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (" <>
+               @ci_run_if <> ")"
 
   defp src, do: @cd_yml |> File.read!() |> String.replace("\r\n", "\n")
   defp cd, do: YamlElixir.read_from_file!(@cd_yml)
@@ -33,20 +35,26 @@ defmodule Letflow.Gh2622CdQaTipRuleTest do
   defp step_named(job, prefix),
     do: Enum.find(steps(job), &String.starts_with?(&1["name"] || "", prefix))
 
-  test "trigger is unchanged: workflow_run of CI on main, completed" do
+  test "triggers: workflow_run of CI on main, a manual run, runs after the nightly window" do
     assert cd()["on"] == %{
              "workflow_run" => %{
                "workflows" => ["CI"],
                "branches" => ["main"],
                "types" => ["completed"]
-             }
+             },
+             "workflow_dispatch" => nil,
+             "schedule" => [
+               %{"cron" => "30 23 * * *"},
+               %{"cron" => "45 23 * * *"},
+               %{"cron" => "15 0 * * *"}
+             ]
            }
 
     assert Map.keys(cd()["jobs"]) |> Enum.sort() == ["deploy", "skip-log"]
     refute Map.has_key?(cd(), "concurrency")
   end
 
-  test "deploy job if has the three clauses; skip-log if is its exact negation in ${{ }}" do
+  test "deploy job if: schedule, manual from main, or the three CI clauses; skip-log if is its exact negation in ${{ }}" do
     assert job("deploy")["if"] == @deploy_if
     assert job("deploy")["name"] == "Deploy to QA"
     assert job("skip-log")["if"] == "${{ !(" <> @deploy_if <> ") }}"
@@ -142,7 +150,8 @@ defmodule Letflow.Gh2622CdQaTipRuleTest do
     assert d["env"] == %{
              "TIP" => "${{ steps.inputs.outputs.tip }}",
              "TIP_GIT" => "${{ steps.inputs.outputs.tip_git }}",
-             "TIP_RUN" => "${{ steps.inputs.outputs.tip_run }}"
+             "TIP_RUN" => "${{ steps.inputs.outputs.tip_run }}",
+             "CD_EVENT" => "${{ github.event_name }}"
            }
 
     run = d["run"]
@@ -519,30 +528,6 @@ defmodule Letflow.Gh2622CdQaTipRuleTest do
       assert r.out =~ "cd-qa: decide error\n"
       assert r.out =~ "decide rc=0 lines=2 line1=deploy=true line2="
     end
-  end
-
-  test "runbook exists and starts with the verbatim supersession line" do
-    text = File.read!(@runbook) |> String.replace("\r\n", "\n")
-    [first | _] = String.split(text, "\n")
-
-    assert first ==
-             "REQ-367's CD path gate is superseded: CD deploys the tested main tip whenever QA differs"
-
-    assert text =~ "# QA lag: cancel vs failure"
-    assert text =~ "exceeded the maximum execution time"
-    assert text =~ "conclusion is `cancelled`"
-    assert text =~ "gh run list --workflow CI --event merge_group"
-    assert text =~ "OQ-1"
-
-    # R6 ruling: the main-moved line is a normal race, green; red only if unreachable or not a
-    # descendant. Whitespace is normalised because the sentence wraps across lines.
-    flat = String.replace(text, ~r/\s+/, " ")
-    assert flat =~ "`cd-qa: main moved during deploy (verified Y, deployed Z)`"
-    assert flat =~ "That line is a normal race, not a failure"
-    assert flat =~ "the step stays green"
-
-    assert flat =~
-             "it goes red only if QA is unreachable or NOT on a descendant of the checked tip"
   end
 
   # Nit: the `inputs` step's tip-run jq mapping, executed with real jq over canned run lists.

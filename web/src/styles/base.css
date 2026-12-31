@@ -306,8 +306,6 @@ samp {
   .lf-doc > .lf-doc__list:not(.is-collapsed) { min-height: max(100%, min(40rem, calc(100vh - 2 * var(--space-4)))); }
   .lf-doc:has(> .lf-doc__blank) > .lf-doc__list:not(.is-collapsed) { height: auto; max-height: calc(100vh - 2 * var(--space-4)); }
 }
-/* T-1490: a disabled text input (inventory number of a posted card) reads as read-only, like the disabled select. */
-.lf-form input:disabled { opacity: .55; cursor: not-allowed; }
 /* T-1561: notification bell (badge, popover list). Reuses the lang-menu popover and item. */
 .lf-bell { position: relative; }
 .lf-bell__trigger { position: relative; }
@@ -456,7 +454,7 @@ samp {
 .lf-install-hint { margin-block-end: var(--space-6); }
 .lf-install-hint ol { list-style: decimal; margin: var(--space-1) 0 var(--space-2); padding-inline-start: var(--space-6); }
 /* T-2201: the dashboard must not scroll sideways at 390 px: padding shrinks, tiles stack, long text wraps. */
-.lf-dashboard { padding: var(--space-8); max-width: 900px; min-width: 0; overflow-wrap: anywhere; }
+.lf-dashboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-content: start; padding: var(--space-8); max-width: 900px; min-width: 0; overflow-wrap: anywhere; }
 .lf-dashboard__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-6); min-width: 0; }
 .lf-dashboard__grid > * { min-width: 0; }
 @media (max-width: 600px) { .lf-dashboard { padding: var(--space-4); } }
@@ -703,8 +701,17 @@ samp {
 .lf-toolbar { align-items: start; }
 /* A control without a label (a raw input, a button, a row of checkboxes) keeps the place it had: at the
    bottom of the row. The labelled fields stand on one line at the top. */
-.lf-toolbar > :not(.lf-field):not(.lf-toolbar__search) { align-self: flex-end; }
+.lf-toolbar > :not(.lf-field):not(.lf-refpicker):not(.lf-toolbar__search) { align-self: flex-end; }
 .lf-toolbar > .lf-field { min-width: 10rem; }
+/* T-5424: the shared choice field (RefPicker) is a labelled field of the bar too, though its outer box is not
+   `.lf-field`. A line under it (load error, nothing found) stays in its column: it adds no width to the bar,
+   so it moves no neighbour. On a phone it takes a row of its own, as a `.lf-field` of the bar does. */
+.lf-toolbar > .lf-refpicker { min-width: 10rem; }
+.lf-toolbar > .lf-refpicker > :not(.lf-refpicker__row) { width: 0; min-width: 100%; }
+@media (max-width: 640px) {
+  .lf-toolbar > .lf-refpicker { width: 100%; }
+  .lf-toolbar > .lf-refpicker .lf-refpicker__anchor { flex: 1 1 auto; }
+}
 .lf-toolbar > input, .lf-toolbar > select { min-width: 10rem; }
 .lf-toolbar__search { flex: 1 1 16rem; }
 .lf-toolbar__search .lf-field { min-width: 10rem; }
@@ -721,8 +728,10 @@ samp {
    'optional' mark), so the labels of the row stand in a band of two lines (the label type is 13px/18px) and
    the text of a label sits at the bottom of the band, right above its own control. The error of a field
    stays under its control and moves nothing of the row. */
-.audit-filters .lf-toolbar > .lf-field { grid-template-rows: minmax(36px, auto) auto; }
-.audit-filters .lf-toolbar > .lf-field > .lf-label { align-self: end; }
+.audit-filters .lf-toolbar > .lf-field,
+.audit-filters .lf-toolbar > .lf-refpicker .lf-field { grid-template-rows: minmax(36px, auto) auto; }
+.audit-filters .lf-toolbar > .lf-field > .lf-label,
+.audit-filters .lf-toolbar > .lf-refpicker .lf-field > .lf-label { align-self: end; }
 
 /* T-5202: the row actions of the Services list. The shared sm Button is nowrap, so a long ru/kk label ("Опубликовать новую версию")
    is wider than a 390px card. In this cell only, the buttons may wrap their label, and at narrow width the actions stack. */
@@ -790,8 +799,8 @@ samp {
    system's own lf-ref__code. */
 .lf-ref--name .lf-ref__code { font: var(--type-mono-s); color: var(--ink-muted); }
 
-/* The picker: the field and the clear action stand in one row (the shape of the DictionaryPicker), and the
-   states of the list stand under the control. */
+/* The picker: the clear cross and the arrow of the list stand inside the box of the field, and the line of a
+   state stands under the control. */
 .lf-refpicker { display: grid; gap: var(--space-2); }
 .lf-refpicker__row { display: flex; align-items: flex-end; gap: var(--space-2); }
 .lf-refpicker__anchor { flex: 0 1 auto; min-width: 0; }
@@ -799,10 +808,19 @@ samp {
 .lf-refpicker--fill .lf-refpicker__anchor { flex: 1 1 auto; }
 .lf-refpicker .lf-control:has(input[data-unmatched='true']) { border-color: var(--warning); }
 .lf-refpicker input[data-unmatched='true'] { font-style: italic; }
+/* A long value is cut with an ellipsis (the whole text is the title of the field). */
+.lf-refpicker .lf-control input { text-overflow: ellipsis; }
+.lf-refpicker__end { display: flex; flex: none; align-items: center; }
+/* The slot of the microphone stands in the flow, after the cross or the arrow. */
+.lf-refpicker .lf-control:has(> .lf-trail) input { padding-right: var(--space-1); }
+/* The button keeps its square of --control-h: the slot reaches over the two borders of the box. */
+.lf-refpicker .lf-trail { position: static; flex: none; margin-block: -1px; }
+.lf-refpicker__end .lf-btn { min-height: 0; align-self: stretch; border: 0; background: transparent; }
+.lf-refpicker__arrow { display: flex; align-items: center; justify-content: center; align-self: stretch; width: var(--space-6); margin-inline-end: var(--space-1); color: var(--ink-muted); cursor: pointer; }
 
-/* The states of the list stand under the control: the words and the action of a state (the Retry of the
-   load error, the action that clears the search) are in the ordinary Tab order of the screen. */
-.lf-refpicker__state { display: grid; justify-items: start; gap: var(--space-2); color: var(--ink-muted); font: var(--type-body-s); }
+/* The one line of a state under the control, its action beside it (the Retry of the load error, the action
+   that clears the search), in the ordinary Tab order of the screen. */
+.lf-refpicker__state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); color: var(--ink-muted); font: var(--type-body-s); }
 .lf-refpicker__state--error { color: var(--danger); }
 
 /* The touch target of a row of the list (rule 21): the row token of the product (44 px), and 48 px on a phone
@@ -815,6 +833,12 @@ samp {
 .lf-refpicker__pop .lf-ref-pop__list { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
 .lf-refpicker__pop .lf-ref { min-width: 0; }
 .lf-refpicker__pop .lf-ref__title { flex: 0 1 auto; min-width: 0; }
+/* The list is where a long name is read in full. */
+.lf-refpicker__pop .lf-ref-opt .lf-ref__title { white-space: normal; overflow-wrap: anywhere; }
+/* The second line of a place or a unit: its parents. */
+.lf-refpicker__pop .lf-ref-opt { flex-direction: column; justify-content: center; align-items: stretch; gap: 0; }
+.lf-refpicker__pop .lf-ref-opt .lf-ref { flex: none; }
+.lf-refpicker__parents { font: var(--type-caption); color: var(--ink-muted); overflow-wrap: anywhere; }
 .lf-refpicker__pop .lf-ref__sep,
 .lf-refpicker__pop .lf-ref__code { flex-shrink: 0; }
 
@@ -834,3 +858,198 @@ samp {
 /* T-5366: the employee picker - the field of the input takes the rest of the row, the search button stands beside its box. */
 .lf-picker-row { flex-wrap: nowrap; align-items: flex-end; }
 .lf-picker-row > .lf-field { flex: 1 1 auto; min-width: 0; }
+
+/* REQ-822 (K7b): the lines of an asset count sheet are cards at every width; the marked line has a ring and a word. */
+.lf-countlines { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); list-style: none; margin: 0; padding: 0; }
+.lf-countline { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); min-width: 0; overflow-wrap: anywhere; }
+.lf-countline[data-marked] { border-color: var(--current); box-shadow: 0 0 0 1px var(--current); }
+.lf-countline__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.lf-countwork { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-4); min-width: 0; }
+.lf-countfacts > summary { cursor: pointer; font: var(--type-body-s); font-weight: 500; color: var(--ink-muted); }
+.lf-countfacts[open] > summary { margin-bottom: var(--space-3); }
+.lf-countplace { margin: 0; }
+.lf-counthead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.lf-counthead .lf-form__title { margin: 0; }
+
+/* T-5393: the value of a locked control that must wrap (a chosen employee of an HR order). */
+.lf-control > output { flex: 1; min-width: 0; align-self: center; padding: var(--space-2) var(--space-3); font: var(--type-control); color: var(--ink); overflow-wrap: anywhere; }
+.lf-chosen-name { align-self: center; min-width: 0; padding-left: var(--space-3); overflow-wrap: anywhere; }
+
+/* T-5430: the home page. The page's own gap spaces the blocks, so the hint blocks add no margin of their own. */
+.lf-dashboard .lf-install-hint { margin: 0; }
+.lf-dashboard__panels { display: grid; gap: var(--space-4); min-width: 0; }
+.lf-mytasks { list-style: none; margin: 0; padding: 0; }
+.lf-mytasks li + li { border-top: 1px solid var(--line); }
+.lf-mytasks__link { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); padding-block: var(--space-2); color: var(--ink); text-decoration: none; }
+.lf-mytasks__all { margin: var(--space-3) 0 0; }
+
+/* T-5431: the Groups screen - the page, the blocks of its members dialog, the tick list and a member row. */
+.lf-groups, .lf-groups__stack { display: grid; gap: var(--space-4); align-content: start; }
+.lf-groups__picker { display: grid; gap: var(--space-2); justify-items: start; max-height: 14rem; overflow: auto; }
+.lf-groups__member { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); }
+/* T-5427 (design rule 28, one filled button): while the detail pane of the list-and-card shell or the document
+   form holds a filled button (the Save of an open form, the step of a document), the create action of the page
+   header is drawn outlined; a filled button of the card header is outlined too while a form is open. A hidden tab
+   panel does not count. The screens change nothing for it. */
+body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), .lf-doc > :not(.lf-doc__list) .lf-btn--primary:not([hidden] *)) .lf-pagehead__actions .lf-btn--primary,
+.lf-reg__details:has(:is(form, .lf-form) .lf-btn--primary:not([hidden] *)) :is(.lf-detail-head, .lf-card__head) .lf-btn--primary { background: var(--paper-raised); color: var(--ink); border-color: var(--line-strong); }
+body:has(.lf-reg__details :is(form, .lf-form) .lf-btn--primary:not([hidden] *), .lf-doc > :not(.lf-doc__list) .lf-btn--primary:not([hidden] *)) .lf-pagehead__actions .lf-btn--primary:hover,
+.lf-reg__details:has(:is(form, .lf-form) .lf-btn--primary:not([hidden] *)) :is(.lf-detail-head, .lf-card__head) .lf-btn--primary:hover { background: var(--paper-raised); border-color: var(--ink); }
+/* T-5427: the labour contract form - two short fields in a row, one on a phone. */
+.lf-hr-contract .lf-form__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lf-hr-contract .lf-form__row > * { min-width: 0; }
+.lf-hr-contract .lf-form__row .lf-field, .lf-hr-contract .lf-form__row .lf-refpicker { width: 100%; }
+.lf-hr-contract .lf-form__row .lf-refpicker__anchor { flex: 1 1 auto; }
+@media (max-width: 640px) { .lf-hr-contract .lf-form__row { grid-template-columns: minmax(0, 1fr); } }
+
+/* T-5434: the shared row menu (RowMenu). The trigger is as high as the button beside it, 44 px on a phone; items are
+   44 px; a dangerous item is red. */
+@media (max-width: 640px) { .lf-btn.lf-btn.lf-rowmenu__trigger { --h: 44px; min-width: 44px; } }
+.lf-lang__item.lf-rowmenu__item { min-height: 44px; }
+.lf-lang__item.lf-rowmenu__item--danger { color: var(--danger); }
+
+/* REQ-966 (T-5398): the unit filter of the positions and the employees lists stands in the body of the list
+   card, where the search above it stands in the tools area. Without a side space of its own the label and the
+   frame of the filter touched the edge of the card (the one look of the chief designer, 30 Dec 2026): the
+   filter takes the side space of the search above it. */
+.lf-org__filter { padding-inline: var(--space-4); }
+
+/* REQ-966 (T-5398): the shared picker opens its list in a portal on the body of the page. A picker that stands
+   inside a dialog (the transfer dialog of the employees, the move dialog of the units) opened its list BEHIND
+   the scrim of the dialog: the scrim stands on the layer of the modal (--z-modal) and the list on the layer of
+   the popover (--z-popover, below the modal), so the row could not be chosen with the mouse or with the finger.
+   The list of the picker stands one step above the scrim of the dialog. The rule lives here, in the style of the
+   app and not in the shared component: components.css is the released copy of the design system. */
+.lf-refpicker__pop { z-index: calc(var(--z-modal) + 1); }
+
+/* T-5432: the Users list and the user detail - the page, the create form and the tick lists. */
+.lf-users, .lf-users__stack { display: grid; gap: var(--space-4); align-content: start; }
+.lf-users__checks { display: grid; gap: var(--space-2); justify-items: start; align-content: start; }
+.lf-users__live { display: grid; gap: var(--space-2); }
+.lf-users__live:empty { display: none; }
+.lf-users__desc { display: block; }
+.lf-users__search::-webkit-search-cancel-button { display: none; }
+
+/* T-5396: a locked field is opened to be read. The value stays in the normal ink and only the box goes quiet
+   (sunken paper, light line, no shadow). No opacity: it made a value look like a placeholder. It overrides the
+   fade of components.css (this file loads after it). The `:has` half covers a control that is disabled on the
+   input alone. Buttons, checkboxes and switches keep their own disabled look. */
+.lf-control[aria-disabled="true"],
+.lf-control:has(> input:disabled:not([type="checkbox"], [type="radio"]), > select:disabled, > textarea:disabled) { opacity: 1; background: var(--paper-sunken); border-color: var(--line); box-shadow: none; cursor: not-allowed; }
+.lf-field--error .lf-control[aria-disabled="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.lf-control input:disabled, .lf-control select:disabled, .lf-control textarea:disabled { opacity: 1; color: var(--ink); -webkit-text-fill-color: var(--ink); cursor: not-allowed; }
+/* A locked field without a value shows no placeholder and no example text. */
+.lf-control input:disabled::placeholder, .lf-control textarea:disabled::placeholder,
+.lf-control--readonly input::placeholder, .lf-control--readonly textarea::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -webkit-text-fill-color: transparent; }
+
+/* T-5428: the item of the "⋯" menu of the header carries the control of the caller (the help link). The
+   control takes the whole width of the item, so the menu looks as it looked before the item became a menu
+   item of R5. */
+.lf-pagehead__item { display: flex; }
+.lf-pagehead__item > * { flex: 1 1 auto; }
+
+/* T-5428 (platform rule 29): the phone layout of the page header and of the filter bar.
+   The header of a converted page is ONE row: the title, the one main button and the "⋯" menu of the
+   further actions (the eyebrow and the lede are not shown on a phone). The filter bar keeps the search
+   visible and puts every other control behind one button "Filters (2)"; the sheet is the shared dialog
+   in full width. components.css is the released copy of the design system, so the rules live here. */
+@media (max-width: 640px) {
+  /* The title of a phone header never breaks inside a word (the chief designer, 31 Dec: «Докум-енты
+     по актива-м»). The title keeps the width its longest word needs (`min-width: min-content`,
+     `overflow-wrap: break-word` and not `anywhere`), and the row may wrap: when the word and the
+     actions do not fit on one line, the title takes the whole row and the actions stand in the row
+     below. The row may wrap also keeps the header's own min-content width the width of its widest
+     part, so the page is not wider than the phone (the right margin was gone). */
+  .lf-pagehead--row { flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .lf-pagehead--row .lf-pagehead__text { flex: 1 1 0; min-width: min-content; }
+  .lf-pagehead--row .lf-pagehead__title { font: var(--type-heading-2); overflow-wrap: break-word; }
+  /* The actions stand at the end of the row: beside the title and under it alike. */
+  .lf-pagehead--row .lf-pagehead__actions { width: auto; flex: 0 0 auto; flex-wrap: nowrap; margin-left: auto; }
+  .lf-pagehead--row .lf-pagehead__actions .lf-btn { width: auto; flex: 0 0 auto; }
+
+  .lf-toolbar--phone { flex-wrap: nowrap; align-items: flex-end; gap: var(--space-2); }
+  .lf-toolbar--phone .lf-toolbar__search { flex: 1 1 auto; min-width: 0; }
+  .lf-toolbar--phone .lf-toolbar__search .lf-field { width: 100%; min-width: 0; }
+  .lf-toolbar--phone .lf-toolbar__phone { flex: 0 0 auto; }
+
+  .lf-toolbar--sheet { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: 0; background: none; border: 0; border-radius: 0; }
+  .lf-toolbar--sheet > .lf-field, .lf-toolbar--sheet > .lf-refpicker { width: 100%; min-width: 0; }
+  .lf-scrim:has(> .lf-dialog[data-testid="filter-bar-sheet"]) { padding: 0; }
+  .lf-dialog[data-testid="filter-bar-sheet"] { width: 100%; border-radius: 0; }
+
+  /* T-5428 (the chief designer's second look, 31 Dec 02:10): the lines of a document are CARDS on a
+     phone, not a table. The card says the number and the item in full (the item may take two lines),
+     below it the quantity with its unit, then the rest in small (the lot is left out when the line has
+     none). The saved table has no frame of its own (no frame inside a frame) and no scroll bar of its
+     own: the page scrolls. The card of a line in the form opens that line (the row keeps its click). */
+  .lf-le__saved .lf-le__scroll { overflow: visible; height: auto; max-height: none; border: 0; border-radius: 0; }
+  /* The panel of the lines has no height of its own on a phone: the page scrolls (no second scroll bar). */
+  .lf-le, .lf-doc__lines .lf-le { height: auto; min-height: 0; overflow: visible; }
+  .lf-le__body { overflow: visible; }
+  .lf-le__formwrap { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; }
+  .lf-le__formrow { grid-template-columns: minmax(0, 1fr); }
+  .lf-le__table--saved { min-width: 0; }
+  .lf-le__table--saved:has(th.is-col-bookQuantity) { min-width: 0; }
+  .lf-le__table--saved thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .lf-le__table--saved, .lf-le__table--saved tbody { display: block; width: 100%; }
+  .lf-le__table--saved tr.lf-le__row { display: grid; grid-template-columns: minmax(2.25rem, auto) minmax(0, 1fr); column-gap: var(--space-2); align-items: start; margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-raised); }
+  .lf-le__table--saved tr.lf-le__row:last-child { margin-bottom: 0; }
+  /* The cells of the card: the number stands in the margin (its column has a width of its own, so the item of
+     every card starts at the same place, also with a two-digit number), the item beside it, the quantity below
+     the item, the rest of the line in small under that. The order of the columns is the order of the card (the
+     editor sorts them there). */
+  .lf-le__table--saved td { grid-column: 2; display: block; height: auto; padding: var(--space-1) 0; border: 0; background: none; white-space: normal; overflow: visible; text-overflow: clip; text-align: left; color: var(--ink-muted); font: var(--type-label); }
+  .lf-le__table--saved td.is-num { text-align: left; }
+  .lf-le__table--saved td.is-idx { grid-column: 1; color: var(--ink-faint); font: var(--type-mono-s); }
+  .lf-le__table--saved td[data-card="main"], .lf-le__table--saved td[data-card="num"] { color: var(--ink); font: var(--type-body-s); }
+  .lf-le__table--saved td[data-card="num"] { margin-top: var(--space-1); }
+  .lf-le__table--saved td[data-empty="true"] { display: none; }
+  .lf-le__table--saved .lf-le__cut { overflow: visible; text-overflow: clip; white-space: normal; }
+  .lf-le__table--saved .lf-ref { flex-wrap: wrap; }
+  .lf-le__table--saved .lf-ref__title { overflow: visible; text-overflow: clip; white-space: normal; }
+}
+
+/* T-5428 (the chief designer, 31 Dec): the filter bar of a LIST PANEL is not a card of its own — the
+   panel's frame is the only frame — and every control of the bar has the full width of the panel
+   (the search field ran out of the panel before). */
+@media (min-width: 641px) {
+  .lf-doc__list .lf-toolbar { background: none; border: 0; border-radius: 0; }
+  .lf-doc__list .lf-toolbar__search { flex: 0 0 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar__search .lf-field { width: 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar > .lf-field { width: 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar > .lf-refpicker { width: 100%; min-width: 0; }
+  .lf-doc__list .lf-toolbar__end { margin-left: 0; }
+}
+
+/* T-5428 (the chief designer, 31 Dec): the search of the conclusions screen fills the place the bar
+   gives it, so no empty hole stands between the search field and the first filter. */
+.lf-concl__filters .lf-toolbar__search .lf-field { width: 100%; }
+
+/* T-5428 (the chief designer, 31 Dec): on the card of a table on a phone every label stands in the
+   label column and every value in the value column, both at the start. A right-aligned cell (the
+   number of items) put its label in the middle of the card. */
+.lf-table--stack td.is-end, .lf-table--stack td.is-num { text-align: left; }
+.lf-table--stack td::before { text-align: left; }
+
+/* T-5428 (the chief designer, 31 Dec): the blocks of the conclusions screen stand with a normal space
+   between them: the header, the filters, the count and the list touched. */
+.lf-concl__filters { margin-block: var(--space-3); }
+.lf-concl__count { margin-bottom: var(--space-3); }
+/* T-5433: the Tokens screen and the Notification templates screen - the page, the stack of a form and the
+   one-time value of a token. */
+.lf-tokens, .lf-tokens__stack, .lf-templates, .lf-templates__stack { display: grid; gap: var(--space-4); align-content: start; }
+.lf-tokens__revoked { text-decoration: line-through; opacity: 0.75; }
+.lf-tokens__value { display: block; word-break: break-all; }
+.lf-templates__list { flex: 0 1 22rem; min-width: 0; }
+.lf-templates__editor { flex: 1 1 24rem; min-width: 0; }
+.lf-templates__layout { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: flex-start; }
+.lf-templates__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.lf-templates__langs { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.lf-templates__scope { margin: 0; }
+.lf-templates__placeholder { margin-right: var(--space-2); }
+.lf-templates__preview-title { margin: 0; }
+
+/* T-5433: the ticked roles of the issue form of a token, and the line of the revoke question. */
+.lf-tokens__checks { display: grid; gap: var(--space-2); }
+.lf-tokens__target { margin: 0; font-weight: 600; }

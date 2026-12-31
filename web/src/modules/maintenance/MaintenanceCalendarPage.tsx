@@ -26,6 +26,7 @@ import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, type ClassPage, type DueView, type MaintenanceOrder } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_READ } from './maintenancePermissions'
+import { formatPeriod } from '@/i18n/format'
 
 const WEEKDAY_IDS = [0, 1, 2, 3, 4, 5, 6].map((n) => `maintenance.calendar.wd${n}`)
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -41,12 +42,6 @@ const ORDER_TYPE_LABELS: Record<OrderType, string> = {
 interface CalendarData {
   orders: MaintenanceOrder[]
   due: DueView
-}
-
-/** The date of an ISO date, in UTC (the rule of the grid: the calendar does not move with the time zone). */
-const utcDate = (iso: string): Date => {
-  const [y, m, d] = iso.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d))
 }
 
 /** The readable name of a class: its code and its name, never its id alone. */
@@ -87,9 +82,8 @@ function MaintenanceCalendarScreen() {
 
   const [my, mm] = month.split('-').map(Number)
   const monthLabel = new Intl.DateTimeFormat(intl.locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(my, mm - 1, 1)))
-  const dayFormat = new Intl.DateTimeFormat(intl.locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
   const title = weekView
-    ? t('maintenance.calendar.weekOf', { date: `${dayFormat.format(utcDate(from))} – ${dayFormat.format(utcDate(until))}` })
+    ? t('maintenance.calendar.weekOf', { date: formatPeriod(from, until, intl.locale) })
     : monthLabel
 
   const data = useQuery<CalendarData>({

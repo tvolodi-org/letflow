@@ -14,6 +14,22 @@ runtime guarantee. Job deadlines fail closed when execution exceeds the budget.
 Former full-suite fallbacks (large diffs, config/identity/ledger, removed sources,
 missing manifest, kill switch, red-main repair) now use bounded safety coverage.
 An unrecoverable selector error exits nonzero; CI must never run without a plan.
+--unit-tier (T-5420; ci.yml passes it on a pull request only) adds the whole unit tier, every
+test file carrying an `:unit` tag (the tests that need no database), on top of the bounded plan:
+a file the plan does not already hold goes to the least loaded partition, so each runs once.
+The budgets above do not apply to these files. stdout also gets unit_tier_count (files of the
+tier) and unit_tier_per_shard (how many of them each shard job runs).
+
+--exact-set (T-5423; ci.yml passes it on every bounded run) adds every file listed in
+test/exact_set.txt, the tests that protect money, the ledger, access and tenant separation,
+whatever the selection says, on top of the bounded plan and outside its budgets: they are never
+deferred. Only a change whose backend-relevant paths are all web/ or docs/ skips them. A missing
+or empty list fails the selection. stdout also gets exact_set_file and exact_set_count, and the
+reason names the file. A plan that holds the exact set is then placed on the partitions by the measured
+times of test/plan_weights.txt (the same files, only the placement). exact_set_problems() is the check that a new test of these kinds is
+listed (or left out with a reason in test/exact_set_left_out.txt); ci_select_tests_test.exs
+runs it in the unit tier.
+
 --nightly-log-dir compares real failure headings with a successful standard push
 plan at the same SHA and emits selector miss lines with the test name.
 
@@ -1292,6 +1308,167 @@ def bounded_plan(selected, changed, weights, args, all_tests):
     return lines, skip, sorted(deferred), len(required)
 
 
+# T-5423: the exact set, one test file per line with a `#` reason, and the files of the same
+# kinds that are deliberately left to the selection, each with its reason.
+EXACT_SET_FILE = "test/exact_set.txt"
+EXACT_SET_LEFT_OUT_FILE = "test/exact_set_left_out.txt"
+# What "of these kinds" means for the check: a file of one of these directories, or a file whose
+# name carries one of these words. A file outside both can still be listed by hand.
+EXACT_SET_KIND_RE = re.compile(
+    r"^test/letflow/(ledger|identity|plugs|security_probe|api/scope|" + SCOPE_FAMILY + r"|scope_node_paths|"
+    r"secrets|tenant_purge|tenant_provisioning|tenant_provisioner|currencies)/.*_test\.exs$|"
+    r"(ledger|posting|(?<!con)currenc|money|decimal|authoriz|authz|permission|access|scope|isolation|"
+    r"tenant|tenancy|platform(?=_)|(?<![a-z])auth(?=_)|secret|module_guard|read_gate|field_grant|restrictions|"
+    r"token|credential|role|redact|leak|realm|grant|participation|restricted|(?<![a-z])sod(?![a-z])|visib|"
+    r"separation_of_duties|distinct_from|self_add|identity|login|cross_tenant|approv|outbound)"
+    r"[^/]*_test\.exs$|^test/letflow/(approval|login_directory)/.*_test\.exs$"
+)
+
+
+# A test file that needs a database: it uses the DataCase template, checks out or switches the
+# SQL sandbox itself, or opens its own Postgres connection. Anything else runs without one.
+DATABASE_TEST_RE = re.compile(
+    r"^\s*use\s+[\w.]*DataCase\b|"
+    r"^\s*(?::ok\s*=\s*)?(?:Ecto\.Adapters\.SQL\.)?Sandbox\.(?:checkout|mode)\(|"
+    r"\bPostgrex\.start_link\(",
+    re.M,
+)
+
+
+def exact_set_entries(root, path):
+    """(test path, reason) of each line of a list file; None when the file is absent."""
+    text = read(os.path.join(root, path))
+    if text is None:
+        return None
+    entries = []
+    for line in text.replace("\r", "").splitlines():
+        name, _, reason = line.partition("#")
+        if name.strip():
+            entries.append((name.strip(), reason.strip()))
+    return entries
+
+
+def exact_set_tests(all_tests, root):
+    """The listed files. Fails closed: a missing list, or a listed file that does not exist
+    (deleted or renamed), fails the selection, so no run silently drops a test of the set."""
+    entries = exact_set_entries(root, EXACT_SET_FILE)
+    if not entries:
+        raise ValueError("exact set %s is missing or empty" % EXACT_SET_FILE)
+    listed = {name for name, _ in entries}
+    gone = sorted(listed - set(all_tests))
+    if gone:
+        raise ValueError("exact set %s names test files that do not exist (edit the list): %s"
+                         % (EXACT_SET_FILE, " ".join(gone)))
+    return listed
+
+
+def exact_set_applies(changed, root):
+    """False only when every backend-relevant changed path is web/ or docs/."""
+    bre = backend_re(root)
+    return not changed or any(
+        bre.search(p) and not p.startswith(("web/", "docs/")) for p in changed
+    )
+
+
+def exact_set_problems(all_tests, root):
+    """What is wrong with the two list files against the tree (empty: nothing)."""
+    listed = exact_set_entries(root, EXACT_SET_FILE) or []
+    left_out = exact_set_entries(root, EXACT_SET_LEFT_OUT_FILE) or []
+    problems, seen, tests = [], set(), set(all_tests)
+    for path, entries in ((EXACT_SET_FILE, listed), (EXACT_SET_LEFT_OUT_FILE, left_out)):
+        for name, reason in entries:
+            if name not in tests:
+                problems.append("%s names a test file that does not exist: %s" % (path, name))
+            if not reason:
+                problems.append("%s gives no # reason for %s" % (path, name))
+            if name in seen:
+                problems.append("%s is listed twice (%s)" % (name, path))
+            seen.add(name)
+    problems.extend(
+        "%s needs no database, so the cut-off is no reason to leave it out: move it to %s"
+        % (name, EXACT_SET_FILE)
+        for name, reason in left_out
+        if name in tests and "cut-off" in reason
+        and not DATABASE_TEST_RE.search(read(os.path.join(root, name)) or "")
+    )
+    problems.extend(
+        "%s protects money, the ledger, access or tenant separation by its name: add it to %s "
+        "(or, with the reason, to %s)" % (t, EXACT_SET_FILE, EXACT_SET_LEFT_OUT_FILE)
+        for t in sorted(tests - seen)
+        if EXACT_SET_KIND_RE.search(t)
+    )
+    return problems
+
+
+UNIT_TAG_RE = re.compile(r"^\s*@(?:module|describe)?tag :unit\b", re.M)
+
+
+def unit_tier_tests(all_tests, root):
+    """The test files with an `:unit` tag (module, describe or single test): they need no database.
+    A file with only some tests tagged runs whole."""
+    return {t for t in all_tests if UNIT_TAG_RE.search(read(os.path.join(root, t)) or "")}
+
+
+def add_whole_files(lines, extra, weights, args, unknown_ms):
+    """Add the files of `extra` the plan does not hold yet, heaviest first, each to the least
+    loaded partition; `unknown_ms` is the cost of a file with no recorded time. No budget applies.
+    Returns (lines, skip_shards) in the shape of bounded_plan."""
+    bins = [[0.0, []] for _ in range(args.shards * args.per_shard)]
+    planned = set()
+    for line in lines:
+        part, test = line.split()
+        planned.add(test)
+        b = bins[int(part) - 1]
+        b[0] += max(1000.0, weights.get(test) or 15000.0)
+        b[1].append(test)
+    for t in sorted(extra - planned, key=lambda t: (-(weights.get(t) or unknown_ms), t)):
+        b = min(bins, key=lambda b: (b[0], len(b[1])))
+        b[0] += max(1000.0, weights.get(t) or unknown_ms)
+        b[1].append(t)
+    bins = [b for b in bins if b[1]]
+    out = ["%d %s" % (i, t) for i, (_, fs) in enumerate(bins, 1) for t in sorted(fs)]
+    active = math.ceil(len(bins) / args.per_shard)
+    return out, [str(k) for k in range(active + 1, args.shards + 1)]
+
+
+# T-5423: measured times, used only to place the files of a plan that holds the exact set.
+PLAN_WEIGHTS_FILE = "test/plan_weights.txt"
+UNMEASURED_MS = 5000.0
+
+
+def rebalance(lines, weights, root, args):
+    """Place the planned files again, heaviest first, each on the least loaded partition, by the
+    measured times of PLAN_WEIGHTS_FILE (else the manifest's, else 5 s). The manifest does not
+    know most of the slow files, so one shard ran them together and passed the 10-minute limit.
+    The same files stay planned; without the file of times the plan is returned as it is."""
+    text = read(os.path.join(root, PLAN_WEIGHTS_FILE))
+    if text is None:
+        return lines
+    measured = {}
+    for line in text.replace("\r", "").splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, ms = line.split()
+            measured[name] = float(ms)
+    cost = {t: measured[t] if t in measured else weights.get(t) or UNMEASURED_MS
+            for t in (line.split()[1] for line in lines)}
+    bins = [[0.0, []] for _ in range(args.shards * args.per_shard)]
+    for t in sorted(cost, key=lambda t: (-cost[t], t)):
+        b = min(bins, key=lambda b: (b[0], len(b[1])))
+        b[0] += cost[t]
+        b[1].append(t)
+    bins = [b for b in bins if b[1]]
+    return ["%d %s" % (i, t) for i, (_, fs) in enumerate(bins, 1) for t in sorted(fs)]
+
+
+def unit_tier_per_shard(lines, unit, args):
+    counts = [0] * args.shards
+    for line in lines:
+        part, test = line.split()
+        if test in unit:
+            counts[(int(part) - 1) // args.per_shard] += 1
+    return counts
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--event", default="")
@@ -1305,6 +1482,8 @@ def main():
     ap.add_argument("--per-shard", type=int, default=4)
     ap.add_argument("--target-ms", type=float, default=120000.0)
     ap.add_argument("--standard-max-tests", type=int, default=160)
+    ap.add_argument("--unit-tier", action="store_true")
+    ap.add_argument("--exact-set", action="store_true")
     ap.add_argument("--manifest", default="test/shard_manifest.txt")
     ap.add_argument("--root", default=".")
     ap.add_argument("--plan-out", default="")
@@ -1341,11 +1520,31 @@ def main():
         lines, skip, deferred, reserved = bounded_plan(selected, changed, weights, args, all_tests)
         if selected and not lines:
             raise ValueError("no tests fit standard budget")
+        exact = set()
+        if args.exact_set and exact_set_applies(changed, args.root):
+            exact = exact_set_tests(all_tests, args.root)
+            lines, skip = add_whole_files(lines, exact, weights, args, 15000.0)
+            deferred = [t for t in deferred if t not in exact]
+            # First in the reason: ci.yml's plan shows it and the reason is cut at 3000.
+            reason = "exact set %s: %d files run whatever the selection says; %s" % (
+                EXACT_SET_FILE, len(exact), reason)
+        unit = set()
+        if args.unit_tier:
+            unit = unit_tier_tests(all_tests, args.root)
+            # A unit file with no recorded time is cheap, so it costs the floor, not 15 s.
+            lines, skip = add_whole_files(lines, unit, weights, args, 1000.0)
+            deferred = [t for t in deferred if t not in unit]
+        if exact:
+            lines = rebalance(lines, weights, args.root, args)
+            active = math.ceil(len({l.split()[0] for l in lines}) / args.per_shard)
+            skip = [str(k) for k in range(active + 1, args.shards + 1)]
         for path, output in ((args.plan_out, lines), (args.deferred_out, deferred)):
             if path:
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.write("\n".join(output) + ("\n" if output else ""))
         reason += manifest_note + "; bounded %d tests; %d deferred to nightly" % (len(lines), len(deferred))
+        if args.unit_tier:
+            reason += "; unit tier of %d files included" % len(unit)
         print("mode=selective")
         print("reason=" + reason.replace("\n", " ")[:3000])
         print("skip_shards=" + " ".join(skip))
@@ -1354,6 +1553,12 @@ def main():
         # T-2691: the reserved checks (the fixed pins and the whole-tree scans) are never
         # deferred and are admitted on top of the optional file cap.
         print("reserved_count=%d" % reserved)
+        if args.exact_set:
+            print("exact_set_file=" + EXACT_SET_FILE)
+            print("exact_set_count=%d" % len(exact))
+        if args.unit_tier:
+            print("unit_tier_count=%d" % len(unit))
+            print("unit_tier_per_shard=" + " ".join(map(str, unit_tier_per_shard(lines, unit, args))))
     except Full as e:
         print("mode=full")
         print("reason=" + str(e))

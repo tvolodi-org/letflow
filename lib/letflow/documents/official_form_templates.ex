@@ -63,6 +63,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.FormTemplate
   alias Letflow.Documents.OfficialFormTemplate
+  alias Letflow.Documents.ShippedTemplate
   alias Letflow.Documents.TemplateConstants
   alias Letflow.Repo
   alias Letflow.TenantProvisioning
@@ -82,6 +83,8 @@ defmodule Letflow.Documents.OfficialFormTemplates do
               | :invalid_bytes}}
           | {:error, {:refused, [refusal()]}}
           | {:error, {:conflict, :not_a_draft | :not_retirable | :not_rollbackable}}
+
+  @pdf_failures [:pdf_busy, :pdf_unavailable, :pdf_not_possible, :pdf_converter_fault]
 
   @doc """
   Copies the shipped default of a form into the company's own draft template (BP-PLATFORM-38,
@@ -325,7 +328,9 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   writes one per template per UTC day (see the moduledoc). `opts`: `:actor_id` (the user id of the
   caller, the actor of that row), `:localize` (`lang -> data`, for `name.kk` / `name.ru`),
   `:scanner`, `:catalog` (test seams), `:now` (test seam: the
-  clock that decides the UTC day).
+  clock that decides the UTC day), `:fill_with` (T-5472: the step that fills the template, in the
+  shape of `FormTemplate.fill/5`, which is the default; the print engine passes the one that also
+  converts to PDF, so the PDF is made from the same file).
 
   A language the form has no catalog text for is refused with `{:error, :lang_not_supported}`
   (the company template of a form serves every language of that form, but it is never filled
@@ -335,7 +340,7 @@ defmodule Letflow.Documents.OfficialFormTemplates do
           :standard
           | {:ok, binary()}
           | {:fallback, [atom()]}
-          | {:error, :form_template_unavailable | :lang_not_supported}
+          | {:error, :form_template_unavailable | :lang_not_supported | FormPrint.pdf_failure()}
   def print_docx(prefix, form, data, lang, opts \\ []) do
     case active_for_print(prefix, form, lang) do
       :none ->
@@ -346,7 +351,9 @@ defmodule Letflow.Documents.OfficialFormTemplates do
         data = CompanyFacts.add(prefix, data, lang)
         opts = localize_with_company(prefix, opts)
 
-        case FormTemplate.fill(
+        fill = Keyword.get(opts, :fill_with, &FormTemplate.fill/5)
+
+        case fill.(
                form,
                row.content,
                data,
@@ -359,6 +366,9 @@ defmodule Letflow.Documents.OfficialFormTemplates do
 
           {:error, :lang_not_supported} ->
             {:error, :lang_not_supported}
+
+          {:error, reason} = error when reason in @pdf_failures ->
+            error
 
           {:error, [_ | _] = refusals} ->
             codes = refusals |> Enum.map(& &1.code) |> Enum.uniq()
@@ -382,6 +392,46 @@ defmodule Letflow.Documents.OfficialFormTemplates do
     case Keyword.get(opts, :localize) do
       nil -> opts
       localize -> Keyword.put(opts, :localize, &CompanyFacts.add(prefix, localize.(&1), &1))
+    end
+  end
+
+  @doc """
+  The docx of the SHIPPED Word template of `form` (T-5358): the same path as a company copy (the
+  company facts, `name.kk` / `name.ru`, the constants), on the platform's own file. `prefix` nil
+  (no tenant) fills without facts and constants.
+  """
+  @spec print_shipped(String.t() | nil, String.t(), map(), String.t(), keyword()) ::
+          {:ok, binary()}
+          | {:error, :form_template_unavailable | :lang_not_supported | FormPrint.pdf_failure()}
+  def print_shipped(prefix, form, data, lang, opts \\ []) do
+    {data, opts, constants} =
+      if prefix,
+        do:
+          {CompanyFacts.add(prefix, data, lang), localize_with_company(prefix, opts),
+           TemplateConstants.for_print(prefix)},
+        else: {data, opts, %{}}
+
+    {:ok, bytes} = ShippedTemplate.bytes(form)
+
+    fill_opts =
+      Keyword.take(opts, [:catalog, :localize]) ++
+        [scanner: ShippedTemplate, constants: constants]
+
+    fill = Keyword.get(opts, :fill_with, &FormTemplate.fill/5)
+
+    case fill.(form, bytes, data, lang, fill_opts) do
+      {:ok, bin} ->
+        {:ok, bin}
+
+      {:error, :lang_not_supported} = error ->
+        error
+
+      {:error, reason} = error when reason in @pdf_failures ->
+        error
+
+      {:error, _} ->
+        Logger.warning("shipped form template not filled: form=#{form}")
+        {:error, :form_template_unavailable}
     end
   end
 

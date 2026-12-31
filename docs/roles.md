@@ -22,7 +22,7 @@ scenario file. A tenant-side actor holds TENANT_ADMIN or a tenant role, never PL
 ## PROCESS_DESIGNER
 - Scope: tenant.
 - Who holds it: people who model processes and entities for their organisation.
-- Does: create and change definitions and entity definitions, start instances, create custom role bindings (`POST /roles`). Re-posting an existing role name with a different group is refused; moving a role to another group is the TENANT_ADMIN's rebind action (PR #2537).
+- Does: create and change definitions and entity definitions, start instances, create process-routing role bindings (`POST /roles` with `kind: "process_routing_role"` and a name that is not built-in; a `platform_role` binding, built-in or custom, grants permissions and needs `UsersGroupsRolesManage`). Re-posting an existing role name with a different group is refused; moving a role to another group is the TENANT_ADMIN's rebind action (PR #2537).
 - Must not: cancel instances, complete tasks, manage users or tokens, read the audit log.
 
 ## PROCESS_OPERATOR
@@ -110,7 +110,7 @@ platform tenant stays refused (0046 D1). Operating the credential: `docs/runbook
 
 Each task carries the scope node of the instance it was created for: `tasks.scope_node_id` is copied from `instance_projections.scope_node_id` when the task is created, and existing tasks were backfilled from their own instance (REQ-532 / GH #3091). A task of an instance with no scope node keeps NULL, which is fail-closed: a scoped caller never sees it, and a tenant-wide holder sees it as before. Scoped approvers therefore see the tasks of their scope, and the flip to `on` is no longer refused for scoped approvers.
 
-Under scope enforcement a user who holds a task route only through scoped grants may see, claim or complete a task only if the user is in the task's routing role and holds a TASK_WORKER grant whose subtree covers the task's scope node. A grant of another role (PROCESS_OPERATOR, TENANT_ADMIN) never substitutes for the TASK_WORKER grant, and a task without a scope node is invisible to a scoped caller. Assigning and reassigning a task follow the route permission itself. Taking a ROLE- or GROUP-routed task away (reassign) also needs the routing role or group membership, or `TasksReassignRouted` (TENANT_ADMIN only; GH #2931, roles stage 0 S0-4).
+Under scope enforcement a user who holds a task route only through scoped grants may see, claim or complete a task only if the user is in the task's routing role and holds a TASK_WORKER grant whose subtree covers the task's scope node. A grant of another role (PROCESS_OPERATOR, TENANT_ADMIN) never substitutes for the TASK_WORKER grant, and a task without a scope node is invisible to a scoped caller. Assigning and reassigning a task follow the route permission itself. Taking a ROLE- or GROUP-routed task away (reassign) also needs the routing role or group membership, or `TasksReassignRouted` (TENANT_ADMIN only; GH #2931, roles stage 0 S0-4). The same holds after the task is claimed: the rule follows the process step (for an approval route, its current stage), not the claim. A task-worker-only caller reads, adds or removes the attachments of an instance only when it started it or holds a task of it (otherwise 404).
 
 The RA-13 exemption is separate: a principal who holds the permission a task route is classified under tenant-wide (any role, a token principal, a platform admin) is exempt from the TASK_WORKER grant requirement, because tenant-wide on that permission is already tenant-wide authority over the route. The test is exactly whether the principal is allowed the route permission tenant-wide, never a role name. The routing-role checks stay in force for the exempt principal. A scoped TASK_WORKER whose grant does not cover the task is also exempt when the same user holds the permission tenant-wide through another role. In code the rule asks for the permission `TasksWorkInScope`, which only TASK_WORKER holds (roles stage 0 S0-2).
 
@@ -201,6 +201,7 @@ named permission bundles (owner decision 15 Dec 2026, standard RBAC; amendment o
   such as the module-restricted ones like `HrAccess`). Anything else is refused with 422 naming it.
 - **How it is assigned.** By group binding: a group is bound to the custom role's name with the
   ordinary `POST /roles` and `POST /roles/:id/rebind`, and every member of the group holds the bundle.
+  Both need `UsersGroupsRolesManage`: a PROCESS_DESIGNER cannot bind a custom role.
   A custom role cannot be deleted while a group is bound, unless the delete asks to unbind (the audit
   line says so).
 - **Where the administrator does it.** On Users and groups: the card "Custom roles" (create with permission

@@ -12,6 +12,7 @@ import EmployeesPage from '../EmployeesPage'
 import PositionsPage from '../PositionsPage'
 import { render } from '@testing-library/react'
 import { fakeServer, problem, rec, renderOrg, typeSearch, withAllAtoms, withEmployeesAtom, withoutAtom } from './orgTestKit'
+import { choose } from './orgPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -178,7 +179,7 @@ describe('REQ-959 the empty states', () => {
     renderOrg(path, withEmployeesAtom)
     await screen.findByText(first)
     // a unit that holds no row of this list: the server applies the filter, so the list is empty
-    fireEvent.change(screen.getByLabelText('Filter by department'), { target: { value: 'u-2' } })
+    await choose('unit_filter', 'u-2')
     const noMatch = await screen.findByTestId('org-no-match')
     expect(noMatch).toHaveAttribute('data-kind', 'noMatch')
     expect(noMatch).toHaveTextContent('No record in "Unit U2".')

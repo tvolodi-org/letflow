@@ -109,13 +109,12 @@ defmodule Letflow.Modules.Locations.RouterTest do
     rec
   end
 
-  test "M1 manifest: one permission, six policies, the router, no role grants" do
+  test "M1 manifest: one permission, its policies, the router, no role grants" do
     m = Locations.manifest()
     assert Letflow.Modules.Catalog.permissions_of(m) == [:LocationsWrite]
     assert m.role_grants == %{}
     assert Locations.router() == Letflow.Modules.Locations.Router
-    assert length(Letflow.Modules.Catalog.route_policies_of(m)) == 6
-    assert length(Enum.uniq(Letflow.Modules.Catalog.route_policies_of(m))) == 6
+    Letflow.Test.ModuleRouteRule.assert_policies_match_router(Locations)
 
     assert Enum.all?(Letflow.Modules.Catalog.route_policies_of(m), fn {_, _, atom} ->
              atom == :LocationsWrite
@@ -318,6 +317,46 @@ defmodule Letflow.Modules.Locations.RouterTest do
     test "E10 a missing link key is field_invalid", ctx do
       body = post!(ctx, "/links", %{"org_unit_id" => Ecto.UUID.generate()}, 422)
       assert body["reason"] == "field_invalid" and body["field"] == "location_id"
+    end
+
+    # GH #3810 / REQ-734 criterion 4: the pair rule reaches the existing 422 clause of the router.
+    test "E11 half an external reference is 422 at create and creates no node", ctx do
+      count = fn ->
+        %{rows: [[n]]} =
+          Repo.query!(~s|SELECT count(*) FROM "#{ctx.a.schema}"."entity_location_node"|)
+
+        n
+      end
+
+      before = count.()
+
+      body =
+        post!(
+          ctx,
+          "/nodes",
+          %{"code" => "E11", "name" => "n", "node_kind" => "z", "external_ref_system" => "erp"},
+          422
+        )
+
+      assert body["reason"] == "field_invalid" and body["field"] == "external_ref_id"
+      assert count.() == before
+    end
+
+    test "E12 a PATCH that nulls half of the pair is 422", ctx do
+      pair = %{"external_ref_system" => "erp", "external_ref_id" => "12"}
+      node = node!(ctx, pair)["record_id"]
+
+      body =
+        ok!(
+          call(:patch, "/nodes/#{node}", ctx.admin, %{
+            "idempotency_key" => key(),
+            "external_ref_id" => nil
+          }),
+          422
+        )
+
+      assert body["reason"] == "field_invalid" and body["field"] == "external_ref_id"
+      assert Map.take(lookup!(ctx, node), Map.keys(pair)) == pair
     end
   end
 

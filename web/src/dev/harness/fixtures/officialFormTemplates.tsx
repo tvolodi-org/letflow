@@ -1,18 +1,24 @@
 /** Harness fixtures for the Official forms admin screen (T-1983, form-template editor S5).
  *  One screen name per state (the screenshot tool names files without the state). The pre-selected form, the upload,
  *  the dialog and the on-mount submits are HARNESS-ONLY props of the page (the tool cannot click). */
-import type { ReactElement } from 'react'
+import { lazy, Suspense, type ReactElement } from 'react'
+import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { P, RequirePermission } from '@/auth/access'
-import { ToastContainer } from '@/components/ui/Toast'
 import type { AccessState } from '@/auth/access/types'
 import OfficialFormTemplatesPage, {
   type OfficialFormTemplatesPageProps,
 } from '@/pages/admin/official-forms/OfficialFormTemplatesPage'
 import type { OfficialFormTemplateMeta, TemplateConstant, TemplateRefusal } from '@/api/officialFormTemplates'
 import type { UserSession } from '@/types/api'
+import { BrandingProvider } from '@/theming/BrandingProvider'
+import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { makeRoutes } from './layoutBase'
+
+// Lazy: the real shell reads `window` at import (node-environment harness tests import the registry).
+const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
 
 const AUTH: AuthContextValue = {
   session: {
@@ -204,6 +210,8 @@ interface Spec {
   post?: { status: number; body: unknown }
   props?: OfficialFormTemplatesPageProps
   denied?: boolean
+  /** T-5472: the list says that Word forms also print as PDF. */
+  wordPdf?: boolean
 }
 
 function routesOf(spec: Spec): FixtureRoute[] {
@@ -227,7 +235,7 @@ function routesOf(spec: Spec): FixtureRoute[] {
       reply: () =>
         spec.get && spec.get !== 'pending'
           ? { status: spec.get.status, body: spec.get.body ?? { status: spec.get.status, message: 'error' } }
-          : { status: 200, body: { templates: [...added, ...(spec.rows ?? ROWS)] } },
+          : { status: 200, body: { templates: [...added, ...(spec.rows ?? ROWS)], ...(spec.wordPdf ? { word_pdf: true } : {}) } },
     },
     {
       match: (path, method) => path.startsWith(`${base}/fields/`) && method === 'GET',
@@ -293,15 +301,43 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
     render: ({ lang }): ReactElement => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={spec.denied ? ACCESS_DENIED : ACCESS}>
-          <div className="lf-main">
-            <main className="lf-content">
-              <RequirePermission permission={P.OfficialFormTemplatesManage}>
-                <OfficialFormTemplatesPage locale={lang} {...spec.props} />
-              </RequirePermission>
-            </main>
-            <ToastContainer />
-          </div>
+          <RequirePermission permission={P.OfficialFormTemplatesManage}>
+            <OfficialFormTemplatesPage locale={lang} {...spec.props} />
+          </RequirePermission>
         </AccessStateProvider>
+      </AuthContext.Provider>
+    ),
+  }
+}
+
+/** T-5358: the list screen inside the REAL AppShell (the side menu), for the wide capture of a list screen. */
+function mkShellScreen(name: string, spec: Spec): HarnessScreen {
+  return {
+    name,
+    // T-5426: mounts AppShell itself, so HarnessPage draws no second frame around it.
+    frame: 'own',
+    routes: [
+      ...makeRoutes(null),
+      { match: (path) => path === '/api/v1/me/modules', reply: () => ({ status: 200, body: { installed_modules: [] } }) },
+      { match: (path) => path === '/api/v1/me/menu', reply: () => ({ status: 200, body: { modules: [], items: [] } }) },
+      ...routesOf(spec),
+    ],
+    initialPath: '/admin/official-forms',
+    render: ({ lang }): ReactElement => (
+      <AuthContext.Provider value={AUTH}>
+        <BrandingProvider>
+          <AccessStateProvider state={ACCESS}>
+            <LayoutPrefsProvider>
+              <Suspense fallback={null}>
+                <Routes>
+                  <Route element={<AppShell />}>
+                    <Route path="/admin/official-forms" element={<OfficialFormTemplatesPage locale={lang} {...spec.props} />} />
+                  </Route>
+                </Routes>
+              </Suspense>
+            </LayoutPrefsProvider>
+          </AccessStateProvider>
+        </BrandingProvider>
       </AuthContext.Provider>
     ),
   }
@@ -351,6 +387,9 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // T-4438: the labour contract of the list, selected. Its row stands below the fold of the
   // list too, so the detail header is the place where a shot shows its code and its name.
   mkScreen('official-forms-hr-contract', { props: { initialSelectedKey: 'hr_contract' } }),
+  mkShellScreen('official-forms-hr-contract-shell', { props: { initialSelectedKey: 'hr_contract' } }),
+  // T-5472: the converter on: no "Word only" sentence.
+  mkShellScreen('official-forms-word-pdf-shell', { wordPdf: true, props: { initialSelectedKey: 'hr_contract' } }),
   // T-4438: the personal sheet of the list, selected (the same reason).
   mkScreen('official-forms-hr-pers-sheet', { props: { initialSelectedKey: 'hr_pers_sheet' } }),
   // T-4591: the three time orders of the list (work on a day off, overtime and a business trip).

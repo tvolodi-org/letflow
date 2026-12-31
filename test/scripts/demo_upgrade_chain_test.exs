@@ -320,7 +320,7 @@ defmodule Letflow.Scripts.DemoUpgradeChainTest do
     assert out =~ ~r/^ok      #{c.slug}\/stock: /m
   end
 
-  test "C7 no secrets in the script, set +x present, never sends ack_destructive, notes name the script" do
+  test "C7 no secrets in the script, set +x present, never sends ack_destructive" do
     text = File.read!(@chain)
     refute Regex.match?(~r/Bearer [A-Za-z0-9._-]{12,}/, text)
     refute Regex.match?(~r/PASSWORD=['"]?[A-Za-z0-9]/, text)
@@ -330,7 +330,6 @@ defmodule Letflow.Scripts.DemoUpgradeChainTest do
     mails = Regex.scan(~r/[A-Za-z0-9._-]+@([A-Za-z0-9-]+\.[A-Za-z][A-Za-z.]+)/, text)
     assert Enum.all?(mails, fn [_, d] -> d in ["example.com", "example.org"] end)
     notes = File.read!(@notes)
-    assert notes =~ "scripts/demo_upgrade_chain.sh"
     refute Regex.match?(~r/Bearer [A-Za-z0-9._-]{12,}/, notes)
   end
 end

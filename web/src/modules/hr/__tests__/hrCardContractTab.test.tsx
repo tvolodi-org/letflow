@@ -22,6 +22,7 @@ import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import type { HrCardTab } from '../HrEmployeeCardPage'
 import { hrMessages } from '../hrMessages'
 import { hrRouteObjects } from '../hrRoutes'
+import { choose } from './hrPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -186,17 +187,19 @@ function renderPage(at: string, permissions: readonly string[] = ['HrAccess']) {
   )
 }
 
-const select = (label: string): HTMLSelectElement => screen.getByLabelText(label) as HTMLSelectElement
+/** A label with or without the mark of a required field (T-5427: `*` and the word for the speech reader). */
+const labelled = (label: string): RegExp => new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\*required)?$`)
+const select = (label: string): HTMLSelectElement => screen.getByLabelText(labelled(label)) as HTMLSelectElement
 const input = (testId: string): HTMLInputElement => screen.getByTestId(testId) as HTMLInputElement
 
 /** Fills the form of the contract with terms that break no rule. */
-function fillGoodForm() {
+async function fillGoodForm() {
   fireEvent.change(select('Kind of the contract'), { target: { value: 'fixed_term' } })
-  fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-01-10' } })
-  fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-15' } })
-  fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-01-15' } })
-  fireEvent.change(select('Department'), { target: { value: 'unit-1' } })
-  fireEvent.change(select('Position'), { target: { value: 'pos-1' } })
+  fireEvent.change(screen.getByLabelText(labelled('Date of the contract')), { target: { value: '2026-01-10' } })
+  fireEvent.change(screen.getByLabelText(labelled('Start date')), { target: { value: '2026-01-15' } })
+  fireEvent.change(screen.getByLabelText(labelled('End date')), { target: { value: '2027-01-15' } })
+  await choose('hr-contract-unit', 'unit-1')
+  await choose('hr-contract-position', 'pos-1')
   fireEvent.change(input('hr-contract-salary'), { target: { value: '150000' } })
   fireEvent.change(input('hr-contract-probation-reason'), { target: { value: 'No probation for the new hire' } })
 }
@@ -267,7 +270,7 @@ describe('REQ-941 part 4 the tab Contract of the employee card', () => {
     // The card is a candidate before the contract is entered.
     expect(screen.getByTestId('hr-employee-card-status')).toHaveTextContent('Candidate')
 
-    fillGoodForm()
+    await fillGoodForm()
     fireEvent.click(screen.getByTestId('hr-contract-save'))
 
     // The contract is written: the body carries the terms of the form and nothing else.

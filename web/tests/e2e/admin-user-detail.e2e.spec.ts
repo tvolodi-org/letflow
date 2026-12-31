@@ -155,7 +155,7 @@ test.describe('T3b B1 admin user detail', () => {
     await navigateSpa(page, `/admin/users/${fixtureId}`)
     await expect(page.getByTestId('admin-user-detail-form')).toBeVisible({ timeout: 15_000 })
     await expect(page.getByTestId('admin-user-display-name')).toHaveValue('T3b Prefilled Name')
-    await expect(page.getByTestId('admin-user-username')).toBeDisabled()
+    await expect(page.getByTestId('admin-user-username')).toContainText('t3b-prefill-')
   })
 
   test('saving a changed display name persists across a reload', async ({ page }) => {

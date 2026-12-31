@@ -1,6 +1,12 @@
-/** Pure helpers of the locations screens (GH 3607 / REQ-671): the trees, move targets, error mapping. */
-import type { EntityRecord } from '@/types/api'
+/** Pure helpers of the locations screens (GH 3607 / REQ-671): the trees, move targets, error mapping.
+ *  The pickers of the module are the shared search-and-choose field of REQ-964 (REQ-969): their options
+ *  carry the name and the code APART, and a place carries its parents on the second line of its row. */
+import type { ReactNode } from 'react'
+import type { RefPickerOption } from '@/components/ui/RefPicker'
 import type { TreeNode } from '@/components/ui/TreeView'
+import { parentsOf } from '@/lib/entities/pickerOptions'
+import type { EntityRecord } from '@/types/api'
+import type { FrozenLocation } from './locations.api'
 
 export const LOCATION_NODE = 'location_node'
 export const LINK = 'location_org_unit_link'
@@ -65,8 +71,13 @@ export function buildTree(rows: EntityRecord[], parentKey: string): TreeRow[] {
   return out
 }
 
-/** The rows of `buildTree` as nested TreeView nodes (name, code, retired flag). */
-export function toTreeNodes(rows: EntityRecord[], parentKey = 'parent_id'): TreeNode[] {
+/** The rows of `buildTree` as nested TreeView nodes (name, code, retired flag). `metaOf` gives the note of a row
+ *  (REQ-766: the Frozen mark of a place a count holds). */
+export function toTreeNodes(
+  rows: EntityRecord[],
+  parentKey = 'parent_id',
+  metaOf?: (record: EntityRecord) => ReactNode,
+): TreeNode[] {
   const roots: TreeNode[] = []
   const stack: TreeNode[] = []
   for (const { record, depth } of buildTree(rows, parentKey)) {
@@ -76,6 +87,8 @@ export function toTreeNodes(rows: EntityRecord[], parentKey = 'parent_id'): Tree
       code: textOf(record, 'code'),
       retired: !isActive(record),
     }
+    const meta = metaOf?.(record)
+    if (meta !== undefined) node.meta = meta
     stack.length = depth
     const parent = stack[depth - 1]
     if (parent) parent.children = [...(parent.children ?? []), node]
@@ -83,6 +96,36 @@ export function toTreeNodes(rows: EntityRecord[], parentKey = 'parent_id'): Tree
     stack[depth] = node
   }
   return roots
+}
+
+/** REQ-766: the end of a freeze as an instant (ms since the epoch). NaN for a value that is not a time. */
+export function freezeEndMs(row: FrozenLocation): number {
+  return Date.parse(row.freeze_until)
+}
+
+/** The freezes that are still in force at `now` (the end time is in the future). */
+export function activeFreezes(rows: FrozenLocation[], now: number): FrozenLocation[] {
+  return rows.filter((row) => {
+    const end = freezeEndMs(row)
+    return Number.isFinite(end) && end > now
+  })
+}
+
+/** The freezes of the frozen list by place id. A place that several counts hold keeps every row: the tree
+ *  shows the soonest end, the detail one sentence per count. */
+export function freezesByPlace(rows: FrozenLocation[]): Map<string, FrozenLocation[]> {
+  const out = new Map<string, FrozenLocation[]>()
+  for (const row of rows) out.set(row.location_id, [...(out.get(row.location_id) ?? []), row])
+  return out
+}
+
+/** The freeze of a place that ends first (the soonest lift); a tie is the lower count number. Null when the
+ *  place is not frozen. The rows are the freezes still in force (see `activeFreezes/2`). */
+export function soonestFreeze(rows: FrozenLocation[]): FrozenLocation | null {
+  const soonest = [...rows].sort(
+    (a, b) => freezeEndMs(a) - freezeEndMs(b) || a.count_number.localeCompare(b.count_number),
+  )
+  return soonest[0] ?? null
 }
 
 /** Names of the ancestors of a node, root first, joined by " / " (empty for a root). */
@@ -125,18 +168,37 @@ export function kindSuggestions(rows: EntityRecord[]): string[] {
   return [...new Set(rows.map((r) => textOf(r, 'node_kind')).filter((k) => k !== ''))].sort()
 }
 
-/** Picker options in tree order, indented by depth; `activeOnly` leaves retired rows out. */
-export function treeOptions(
-  rows: EntityRecord[],
-  parentKey: string,
-  activeOnly = true,
-): { value: string; label: string }[] {
-  return buildTree(rows, parentKey)
-    .filter(({ record }) => !activeOnly || isActive(record))
-    .map(({ record, depth }) => ({
-      value: record.record_id,
-      label: '  '.repeat(depth) + (textOf(record, 'name') || textOf(record, 'code')),
-    }))
+/** A record as an option of the shared picker: the name and the code apart (the picker draws them in
+ *  the order of the kind of the record; a place shows the name first, a department the code first). */
+export function recordOption(record: EntityRecord): RefPickerOption {
+  const code = textOf(record, 'code')
+  return { value: record.record_id, name: textOf(record, 'name') || code, code: code || undefined }
+}
+
+/** The places as options of the shared picker, in tree order (the roots first, each followed by its
+ *  children), each with its parents on the second line of its row. The retired places are left out:
+ *  a place under a retired parent is not offered. */
+export function placeOptions(rows: EntityRecord[], all: EntityRecord[] = rows): RefPickerOption[] {
+  const parents = parentsOf('location_node', all)
+  return buildTree(rows, 'parent_id')
+    .filter(({ record }) => isActive(record))
+    .map(({ record }) => ({ ...recordOption(record), parents: parents(record.record_id) }))
+}
+
+/** The departments as options of the shared picker, in tree order, each with its parents on the second
+ *  line of its row. */
+export function unitOptions(rows: EntityRecord[], all: EntityRecord[] = rows): RefPickerOption[] {
+  const parents = parentsOf('org_unit', all)
+  return buildTree(rows, 'parent')
+    .filter(({ record }) => isActive(record))
+    .map(({ record }) => ({ ...recordOption(record), parents: parents(record.record_id) }))
+}
+
+/** The places a place may be moved under: the active ones except itself and its descendants, as options
+ *  of the shared picker. The list stays flat (a move target is not a tree of its own), so a row of it
+ *  carries no parents line. */
+export function moveTargetOptions(rows: EntityRecord[], id: string): RefPickerOption[] {
+  return moveTargets(rows, id).map(recordOption)
 }
 
 export interface LocationsErrorInfo {

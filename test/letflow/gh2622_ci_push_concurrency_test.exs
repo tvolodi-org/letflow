@@ -133,7 +133,7 @@ defmodule Letflow.Gh2622CiPushConcurrencyTest do
                ~S{FRONTEND_PATHS_RE='^(web/|priv/labels/|priv/permission_matrix/|lib/letflow/modules/assets/documents/kinds\.ex$|lib/letflow/modules/stock/documents/kinds\.ex$|priv/print_forms/[^/]+\.json$|lib/letflow/documents/form_template\.ex$|priv/modules/[^/]+/pack\.json$|docs/design/process-designer\.md$|\.github/workflows/ci\.yml|scripts/ci_changed_paths\.sh$)'}
 
       assert src =~
-               ~S{MOBILE_PATHS_RE='^(apps/mobile/|\.github/workflows/ci\.yml|scripts/ci_changed_paths\.sh$)'}
+               ~S{MOBILE_PATHS_RE='^(apps/mobile/|web/src/styles/tokens\.css$|\.github/workflows/ci\.yml|scripts/ci_changed_paths\.sh$)'}
     end
   end
 
@@ -259,12 +259,6 @@ defmodule Letflow.Gh2622CiPushConcurrencyTest do
       {o, _} = :binary.match(run, override)
       {write, _} = :binary.match(run, ~s|printf '%s\\n' "$RESULT" >> "$GITHUB_OUTPUT"|)
       assert validate < guard and guard < o and o < write
-    end
-
-    test "T-1614: runbook states the push rule" do
-      rb = read(Path.join(@root, "docs/runbooks/ci-merge-queue.md"))
-      assert rb =~ "A push to `main` never says `false` for backend"
-      refute rb =~ "A push to `main`, the nightly and `workflow_dispatch` never say `false`"
     end
 
     # The caller contract, executed: the validation block of the step, cut out of ci.yml and

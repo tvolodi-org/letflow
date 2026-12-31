@@ -220,12 +220,4 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
 
     refute Map.has_key?(def_json, "foreign_keys")
   end
-
-  test "A-DEF-2: section 3 of asset-register.md has an active row" do
-    text = File.read!("docs/assets/asset-register.md")
-    start = :binary.match(text, "## 3. The asset card") |> elem(0)
-    section = binary_part(text, start, byte_size(text) - start)
-    [section | _] = String.split(section, "## 4.", parts: 2)
-    assert section =~ ~r/^\| active \| boolean \| required \|/m
-  end
 end

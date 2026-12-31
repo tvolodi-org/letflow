@@ -81,11 +81,10 @@ export const definitionNameAdminScreens: HarnessScreen[] = [
     routes,
     render: () => (
       <AuthContext.Provider value={AUTH}>
-        <div className="lf-main">
-          <main className="lf-content">
+        <>
+          
             <Task />
-          </main>
-        </div>
+        </>
       </AuthContext.Provider>
     ),
   },

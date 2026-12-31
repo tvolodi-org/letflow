@@ -283,12 +283,13 @@ describe.each(UI_LOCALES)('T-1553 text walk, locale %s', (locale) => {
     it('Users: heading, buttons and column headers follow the language', () => {
       renderWithAccess(<UsersPage />, 'tenantAdmin')
       const m = usersMessages[locale]
-      expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(m.title)
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(m.title)
       expect(screen.getByText(m.newUser)).toBeTruthy()
       expect(screen.getByText(m.apply)).toBeTruthy()
       expect(screen.getByPlaceholderText(m.searchPlaceholder)).toBeTruthy()
       fireEvent.click(screen.getByText(m.newUser))
-      expect(screen.getByLabelText(m.displayName)).toBeTruthy()
+      // The display name is required (T-5432): its label carries the mark after the name.
+      expect(screen.getByLabelText(m.displayName, { exact: false })).toBeTruthy()
       expect(screen.getByLabelText(m.password)).toBeTruthy()
     })
 

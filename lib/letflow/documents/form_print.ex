@@ -74,12 +74,19 @@ defmodule Letflow.Documents.FormPrint do
   Company templates (0089 S3, T-1985): `build/5` with `tenant: prefix` prints a `.docx` from the
   company's active template (language row before `default`), filled by `FormTemplate.fill/5`; a
   template that fails the check falls back to the standard layout (REQ-943), and `build_marked/5`
-  says so in its marks. A template that cannot be checked (scan unavailable) is an error. The PDF
-  is always the platform layout.
+  says so in its marks. A template that cannot be checked (scan unavailable) is an error.
+
+  PDF of a form printed from a Word template (T-5472: a shipped Word template, or a usable company
+  copy): with the converter off it is refused (`:pdf_own_template`); with it on, the PDF is made by
+  `Letflow.Documents.PdfConverter.convert_filled/5` from the very template and data the Word print
+  fills, for the tenant of `:tenant`. A failed conversion is one of `t:pdf_failure/0`. Every other
+  PDF is the platform layout.
   """
 
   alias Letflow.Documents.FormPrint.{Docx, Pdf}
   alias Letflow.Documents.OfficialFormTemplates
+  alias Letflow.Documents.PdfConverter
+  alias Letflow.Documents.ShippedTemplate
 
   @max_text 500
   # The product's three languages. A FORM supports the ones its own catalog texts exist in
@@ -132,9 +139,9 @@ defmodule Letflow.Documents.FormPrint do
 
   @doc "The shipped form ids."
   @spec forms() :: [String.t()]
-  def forms, do: @forms |> Map.keys() |> Enum.sort()
+  def forms, do: Enum.sort(Map.keys(@forms) ++ ShippedTemplate.forms())
 
-  @doc "The decoded layout of a shipped form, or `:error`."
+  @doc "The decoded layout of a shipped form, or `:error` (a shipped Word template has none)."
   @spec layout(String.t()) :: {:ok, map()} | :error
   def layout(form) when is_binary(form), do: Map.fetch(@forms, form)
   def layout(_), do: :error
@@ -866,7 +873,11 @@ defmodule Letflow.Documents.FormPrint do
 
   defp fill(text, data), do: fill_placeholders(text, data)
 
-  defp value(data, key), do: data[key] |> clean() |> number()
+  defp value(data, key), do: field_value(data, key)
+
+  @doc "The printed text of one field of the data: cleaned, a quantity without trailing zeros."
+  @spec field_value(map(), String.t()) :: String.t()
+  def field_value(data, key), do: data[key] |> clean() |> number()
 
   @doc """
   The one cleaning of a data value: text only, XML-illegal characters dropped, line breaks and
@@ -900,8 +911,16 @@ defmodule Letflow.Documents.FormPrint do
   """
   @type marks :: %{layout: String.t(), own: String.t()}
 
+  @typedoc """
+  Why the converter gave no PDF, as the print routes answer it: try again (`:pdf_busy`,
+  `:pdf_unavailable`), never for this document (`:pdf_not_possible`), or a fault of the program.
+  """
+  @type pdf_failure ::
+          :pdf_busy | :pdf_unavailable | :pdf_not_possible | :pdf_converter_fault
+
   @type build_error ::
-          :unknown_form
+          pdf_failure()
+          | :unknown_form
           | :lang_not_supported
           | :unsupported_glyph
           | :form_template_unavailable
@@ -920,8 +939,9 @@ defmodule Letflow.Documents.FormPrint do
   when that copy no longer passes the check (REQ-943; `:actor_id` in `opts` is the actor of the
   audit row). Such a print ignores a custom `:layout`. `:localize` (`lang -> data`) rebuilds
   `data` in another language from the same source; a company template that asks for `name.kk`
-  or `name.ru` is filled from it (without it, `data` serves every language). The PDF never uses the bytes of a copy,
-  and is refused with `{:error, :pdf_own_template}` while the copy of that language is usable.
+  or `name.ru` is filled from it (without it, `data` serves every language). While the copy of that
+  language is usable, the PDF is either converted from the filled copy (converter on) or refused
+  with `{:error, :pdf_own_template}` (converter off).
   `build_marked/5` also says which of these happened.
   """
   @spec build(String.t(), map(), String.t(), format(), keyword()) ::
@@ -937,6 +957,85 @@ defmodule Letflow.Documents.FormPrint do
   @spec build_marked(String.t(), map(), String.t(), format(), keyword()) ::
           {:ok, binary(), marks()} | {:error, build_error()}
   def build_marked(form, data, lang, format, opts \\ []) when format in [:pdf, :docx] do
+    if ShippedTemplate.form?(form) and not Keyword.has_key?(opts, :layout),
+      do: build_shipped(form, data, lang, format, opts),
+      else: build_layout(form, data, lang, format, opts)
+  end
+
+  # A shipped Word template (T-5358): a PDF is the filled Word file through the converter
+  # (T-5472), refused with the same code as for a company's own template while the converter is
+  # off; the standard print fills the shipped file.
+  defp build_shipped(form, data, lang, format, opts) do
+    cond do
+      lang not in ShippedTemplate.languages() ->
+        {:error, :lang_not_supported}
+
+      format == :pdf and not converter?(opts) ->
+        {:error, :pdf_own_template}
+
+      true ->
+        case Keyword.fetch(opts, :tenant) do
+          {:ok, prefix} ->
+            opts = fill_opts_for(format, prefix, opts)
+
+            case OfficialFormTemplates.print_docx(prefix, form, data, lang, opts) do
+              :standard ->
+                shipped_docx(prefix, form, data, lang, opts, "standard", :none)
+
+              {:ok, bytes} ->
+                marked(bytes, "own", :usable)
+
+              {:fallback, _} ->
+                shipped_docx(prefix, form, data, lang, opts, "standard-fallback", :outdated)
+
+              {:error, _} = error ->
+                error
+            end
+
+          :error ->
+            shipped_docx(nil, form, data, lang, opts, "standard", :none)
+        end
+    end
+  end
+
+  # The converter counts and serves per tenant, so a print that names none has no PDF.
+  defp converter?(opts), do: Keyword.has_key?(opts, :tenant) and PdfConverter.enabled?()
+
+  # A PDF takes the same template, data and fill options as the Word print: only the step that
+  # fills them differs. The tenant is the schema of the authenticated caller.
+  defp fill_opts_for(:docx, _prefix, opts), do: opts
+
+  defp fill_opts_for(:pdf, prefix, opts) do
+    Keyword.put(opts, :fill_with, fn form, bytes, data, lang, fill_opts ->
+      case PdfConverter.convert_filled(form, bytes, data, lang, tenant: prefix, fill: fill_opts) do
+        {:ok, %{pdf: pdf}} -> {:ok, pdf}
+        {:error, reason} -> {:error, pdf_failure(reason)}
+      end
+    end)
+  end
+
+  defp pdf_failure(:busy), do: :pdf_busy
+
+  defp pdf_failure(reason) when reason in [:unavailable, :timeout, :bad_url],
+    do: :pdf_unavailable
+
+  defp pdf_failure({:converter_status, _}), do: :pdf_unavailable
+
+  defp pdf_failure(reason) when reason in [:input_too_large, :output_too_large, :not_pdf],
+    do: :pdf_not_possible
+
+  defp pdf_failure(reason) when reason in [:tenant_required, :converter_disabled],
+    do: :pdf_converter_fault
+
+  # What the fill engine itself answers (its refusals, `:lang_not_supported`).
+  defp pdf_failure(fill_error), do: fill_error
+
+  defp shipped_docx(prefix, form, data, lang, opts, mark, own) do
+    with {:ok, bytes} <- OfficialFormTemplates.print_shipped(prefix, form, data, lang, opts),
+         do: marked(bytes, mark, own)
+  end
+
+  defp build_layout(form, data, lang, format, opts) do
     catalog = Keyword.get(opts, :catalog, @catalog)
 
     with {:lang, true} <- {:lang, lang in @langs},
@@ -952,8 +1051,9 @@ defmodule Letflow.Documents.FormPrint do
     end
   end
 
-  # The PDF is the platform layout (0089 D6). It is refused while the Word print of the same form
-  # and language would use the company's own copy: the two files would carry different text.
+  # The PDF is the platform layout (0089 D6), unless the Word print of the same form and language
+  # would use the company's own copy: the two files would carry different text. Then the PDF is the
+  # filled copy through the converter (T-5472), or refused while the converter is off.
   defp build_pdf(form, layout, data, lang, catalog, opts) do
     own =
       case Keyword.fetch(opts, :tenant) do
@@ -963,12 +1063,35 @@ defmodule Letflow.Documents.FormPrint do
 
     case own do
       :usable ->
-        {:error, :pdf_own_template}
+        if converter?(opts),
+          do: converted_copy(form, layout, data, lang, catalog, opts),
+          else: {:error, :pdf_own_template}
+
+      # With the converter on the PDF says what the Word print says: the standard form was printed.
+      :outdated ->
+        mark = if converter?(opts), do: "standard-fallback", else: "standard"
+        standard_pdf(layout, data, lang, catalog, mark, own)
 
       _ ->
-        with {:ok, bytes} <- render(Pdf, layout, data, lang, catalog),
-             do: marked(bytes, "standard", own)
+        standard_pdf(layout, data, lang, catalog, "standard", own)
     end
+  end
+
+  defp converted_copy(form, layout, data, lang, catalog, opts) do
+    prefix = Keyword.fetch!(opts, :tenant)
+    opts = fill_opts_for(:pdf, prefix, opts)
+
+    case OfficialFormTemplates.print_docx(prefix, form, data, lang, opts) do
+      {:ok, bytes} -> marked(bytes, "own", :usable)
+      # The copy was retired or became outdated since the look above.
+      :standard -> standard_pdf(layout, data, lang, catalog, "standard", :none)
+      {:fallback, _} -> standard_pdf(layout, data, lang, catalog, "standard-fallback", :outdated)
+      {:error, _} = error -> error
+    end
+  end
+
+  defp standard_pdf(layout, data, lang, catalog, mark, own) do
+    with {:ok, bytes} <- render(Pdf, layout, data, lang, catalog), do: marked(bytes, mark, own)
   end
 
   defp render(mod, layout, data, lang, catalog),

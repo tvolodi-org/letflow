@@ -67,6 +67,13 @@ repository (`project/skills/letflow-standard-practice.md`), items 7 (one way to 
 columns and the signatures, not the margins. Keeping the wording in one reviewed catalog is the rule the mapping already
 follows (design section 1.1).
 
+**T-5358 (29 Dec 2026): the labour contract.** `hr_contract` has no layout file: the platform's standard
+form is the shipped Word file `priv/print_templates/hr_contract.docx`, filled by the same engine as a company's
+copy and downloaded as the template to edit. Its wording is the file's own, so it has no `legal.*` name; a company
+copy that holds one was made from the old standard form, counts as outdated (D5: the shipped file prints and the
+screens say so) and cannot be activated. It prints as Word only while the Word-to-PDF converter is off (the default);
+with it on, its PDF is the filled Word file converted (0096, T-5472).
+
 ### D2. Template form: a docx with locked placeholders (bare names only)
 
 **Decision.** A company template is a `.docx` (WordprocessingML) package per form and locale, holding placeholders
@@ -163,6 +170,8 @@ process owner, and S1 may only tighten it):
 |---|---|
 | Upload size, compressed | at most 1 MiB (A) |
 | Uncompressed total; entries; ratio per entry | at most 10 MiB; at most 200 entries; at most 100:1 (A) |
+| XML tags and namespace declarations per part | at most 400 000 tags and 4 096 `xmlns`, counted before the parse (security audit T-5436) |
+| Filled output | at most 500 000 element nodes and 20 MiB of text and attributes, measured before a repeated row is copied (security audit T-5436) |
 | Content type | WordprocessingML document only; `.docm`, `.dotm`, `.doc`, `.rtf` refused (A) |
 | Parts kept | `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`, `word/styles.xml`, `word/settings.xml`, `word/fontTable.xml`, `word/numbering.xml`, `word/theme/theme1.xml`, `word/header*.xml`, `word/footer*.xml`, their `_rels`, `word/media/*.png|jpg|jpeg` (A) |
 | Parts that refuse the upload (never silently dropped) | `vbaProject.bin`, `activeX/*`, `embeddings/*`, `oleObject*`, any `.bin`, `customXml/*`, `altChunk`, `attachedTemplate`, embedded fonts (`w:embedTrueTypeFonts`, `word/fonts/*`) (A) |
@@ -236,6 +245,11 @@ company's own template (`own_state/4` answers `:usable`), a PDF request is refus
 bytes are sent (one place: `FormPrint.build_marked/5`). In every other state (no copy, outdated, unknown) the PDF is the
 platform layout as before; a form the platform draws itself (the timesheet) keeps its PDF. The screens say that the form
 prints as Word (.docx) only and offer the Word file.
+
+**Amendment, 30 Dec 2026 (T-5472, decision 0096).** The amendment above holds while the Word-to-PDF converter is off
+(the default). With it on, the PDF of a form printed from a Word template (a usable company copy, or the shipped
+`hr_contract`) is the filled Word file converted, so no refusal; an outdated copy of a layout form answers the platform
+PDF marked `standard-fallback`, as the Word print is.
 
 ### D7. Difference to the options 0068 D2 rejected
 

@@ -8,6 +8,7 @@ import { resolveLocale } from '@/i18n/resolveLocale'
 import { documentsEn, documentsKk, documentsRu } from './documents/documentsMessages'
 import { settingsEn, settingsKk, settingsRu } from './settings/assetsSettingsMessages'
 import { countsEn, countsKk, countsRu } from './counts/assetCountsMessages'
+import { sheetEn, sheetKk, sheetRu } from './counts/assetCountSheetMessages'
 import { cardPhotosEn, cardPhotosKk, cardPhotosRu } from './cardPhotosCatalog'
 import { registerEn, registerKk, registerRu } from './register/registerMessages'
 
@@ -347,7 +348,7 @@ const kk: Record<string, string> = {
 
 /** The catalog of the whole module: the card screen's own ids plus the document and register screens' (C14). */
 export const assetsMessages: Record<AssetsUiLocale, Record<string, string>> = {
-  en: { ...en, ...documentsEn, ...registerEn, ...countsEn, ...settingsEn, ...helpEn, ...cardActionsEn, ...cardPhotosEn },
-  ru: { ...ru, ...documentsRu, ...registerRu, ...countsRu, ...settingsRu, ...helpRu, ...cardActionsRu, ...cardPhotosRu },
-  kk: { ...kk, ...documentsKk, ...registerKk, ...countsKk, ...settingsKk, ...helpKk, ...cardActionsKk, ...cardPhotosKk },
+  en: { ...en, ...documentsEn, ...registerEn, ...countsEn, ...sheetEn, ...settingsEn, ...helpEn, ...cardActionsEn, ...cardPhotosEn },
+  ru: { ...ru, ...documentsRu, ...registerRu, ...countsRu, ...sheetRu, ...settingsRu, ...helpRu, ...cardActionsRu, ...cardPhotosRu },
+  kk: { ...kk, ...documentsKk, ...registerKk, ...countsKk, ...sheetKk, ...settingsKk, ...helpKk, ...cardActionsKk, ...cardPhotosKk },
 }

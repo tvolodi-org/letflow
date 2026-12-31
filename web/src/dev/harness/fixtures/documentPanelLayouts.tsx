@@ -77,11 +77,11 @@ documentPanelLayoutScreens.push(
 for (const [family, page] of [['stock', <StockDocumentPage />], ['assets', <AssetDocumentPage />], ['stock-count', <CountsPage />]] as const) {
   const base = documentPanelLayoutScreens.find((s) => s.name === `panels-${family}-row`)!
   documentPanelLayoutScreens.push({
-    ...base, name: `panels-${family}-readonly`,
+    ...base, name: `panels-${family}-readonly`, frame: undefined,
     render: () => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'AssetsRead'] } }}>
-          <div className="lf-main"><main className="lf-content">{page}</main></div>
+          <>{page}</>
         </AccessStateProvider>
       </AuthContext.Provider>
     ),
