@@ -1119,9 +1119,10 @@
       "an id of another type or company, malformed or unknown: uniform 404",
       "no Idempotency-Key: 400; a replayed key: 409 idempotency_key_reuse, nothing written"
     ],
-    "scenario": null,
+    "scenario": "test/uat/browser/BP-MES-16-qc-sample-result-decision.json",
     "status": "implemented",
-    "partial_reason": "Not scripted: no screen; covered by the router tests in test/letflow/modules/mes_core/qc_routes_test.exs.",
+    "gap": "THE WALK of the row is test/uat/browser/BP-MES-16-qc-sample-result-decision.json (31 Dec 2026, task T-5543): it registers its own throw-away company, installs mes_core on it (the MES module declares no screen of its own yet, web/src/modules/mes_core/index.ts declares routeObjects: [], so the steps of the row are played as API calls), draws a sample of a batch of a work order, records the result lines with their limits, reads the sample and the samples of the batch with their lines, and decides the samples (the lot of the batch is released, held in quarantine and rejected; a refused lot move is 409 and the sample stays as it was). The company is purged at the end, so the walk leaves nothing behind on the shared QA company. NOT COVERED by the walk: the refusal of a role without MesQcManage, MesQcRead or CatalogLotQuality (it needs a second person of the company), the audit entries, and the screen of the module (there is none).",
+    "partial_reason": "Scripted by the walk test/uat/browser/BP-MES-16-qc-sample-result-decision.json (31 Dec 2026, task T-5543): the draw of the sample, the result lines with their limits, the two reads and the three decisions are played over the routes of mes_core, and the walk registers and purges its own throw-away company, so the run restores the start state. The router tests stay the machine proof: test/letflow/modules/mes_core/qc_routes_test.exs and test/letflow/modules/mes_core/qc_decide_routes_test.exs.",
     "requirement": "REQ-931",
     "note": "COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.6 (release of products and services), as quoted by REQ-931, edition not verified here. CORE / TENANT CUSTOMIZATION: CORE = sample and result lines with server-set numbering and limit check; TENANT = parameters, units, limits, and later who holds the permissions.",
     "code_refs": [
