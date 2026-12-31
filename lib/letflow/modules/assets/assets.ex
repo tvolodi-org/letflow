@@ -206,8 +206,10 @@ defmodule Letflow.Modules.Assets do
   **Import** (C17, REQ-762): `import_card/3` is the managed import function of `assets_card` (xlsx upsert by
   external reference, spec `docs/assets/asset-xlsx.md`); see `Letflow.Modules.Assets.Import`.
 
-  **Expiry reminder** (C12): the module setting `expiry_reminder_lead_days` (1..3650, no default) is the
-  lead time of `Letflow.Modules.Assets.Reminders`; absent means no reminder. See `expiry_lead_days/1`.
+  **Expiry reminder** (C12): the module setting `expiry_reminder_days` (1..3650) is the lead time of
+  `Letflow.Modules.Assets.Reminders`; 30 days when no setting says otherwise (REQ-754). The setting
+  the module had before (`expiry_reminder_lead_days`) is still read, so a tenant that stored it keeps
+  its value. See `expiry_lead_days/1`.
   """
 
   @behaviour Letflow.Modules.Module
@@ -335,7 +337,7 @@ defmodule Letflow.Modules.Assets do
   @impl true
   defmanifest(
     id: "assets",
-    version: "0.36.0",
+    version: "0.37.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "codes", "locations", "org", "stock"],
@@ -347,6 +349,9 @@ defmodule Letflow.Modules.Assets do
       "type" => "object",
       "properties" => %{
         "currency" => %{"type" => "string", "minLength" => 3, "maxLength" => 3},
+        "expiry_reminder_days" => %{"type" => "integer", "minimum" => 1, "maximum" => 3650},
+        # The key before REQ-754: still accepted, so a tenant that stored it keeps its value (the
+        # settings screen echoes the stored map back); the reader prefers `expiry_reminder_days`.
         "expiry_reminder_lead_days" => %{"type" => "integer", "minimum" => 1, "maximum" => 3650},
         "count_enabled" => %{"type" => "boolean"},
         "count_signer_role" => %{"type" => "string", "minLength" => 1, "maxLength" => 128},
@@ -628,10 +633,11 @@ defmodule Letflow.Modules.Assets do
   defdelegate currency(prefix), to: Letflow.Modules.Assets.Settings
 
   @doc """
-  The reminder lead time in days: the `expiry_reminder_lead_days` setting of the active `assets`
-  install of `prefix`, `nil` when absent, invalid or the module is not installed (no default).
+  The reminder lead time in days: the `expiry_reminder_days` setting of the active `assets`
+  install of `prefix` (the key before REQ-754, `expiry_reminder_lead_days`, is still read), 30 days
+  when no setting says otherwise.
   """
-  @spec expiry_lead_days(prefix :: String.t()) :: pos_integer() | nil
+  @spec expiry_lead_days(prefix :: String.t()) :: pos_integer()
   defdelegate expiry_lead_days(prefix), to: Letflow.Modules.Assets.Settings
 
   @doc """
