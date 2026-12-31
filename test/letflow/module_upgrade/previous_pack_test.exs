@@ -30,7 +30,6 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   import Plug.Test
   import Ecto.Query, only: [from: 2]
 
-  alias Letflow.Definitions.OwnerStamp
   alias Letflow.Definitions.SolutionPack
   alias Letflow.Entities.Definitions
   alias Letflow.Entities.ManagedTypes
@@ -55,7 +54,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     {"org", "0.3.0", "org_0_3_0.json", "0.6.0"},
     {"org", "0.4.0", "org_0_4_0.json", "0.6.0"},
     {"org", "0.5.0", "org_0_5_0.json", "0.6.0"},
-    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.19.0"},
+    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.21.0"},
     {"hr", "0.12.0", "hr_0_12_0.json", "0.19.0"},
     {"hr", "0.13.0", "hr_0_13_0.json", "0.19.0"},
     {"hr", "0.14.0", "hr_0_14_0.json", "0.19.0"},
@@ -75,7 +74,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     "org" => "0.6.0",
     "stock" => "0.35.0",
     "exam" => "0.1.0",
-    "mes_core" => "0.19.0",
+    "mes_core" => "0.21.0",
     "procurement" => "0.1.0",
     "maintenance" => "0.10.0",
     "hr" => "0.19.0"
@@ -114,9 +113,9 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     # A type whose old shape equals the active one has nothing to roll back (and the shape index
     # refuses a duplicate row).
     names =
-      for %{"name" => name, "definition_json" => json} <- document["entity_definitions"],
+      for %{"name" => name, "logical_shape_version" => shape} <- document["entity_definitions"],
           name in Map.get(entry.manifest(), :manages_entity_types, []),
-          differs?(name, json, schema),
+          differs?(name, shape, schema),
           do: name
 
     created =
@@ -177,9 +176,16 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     end
   end
 
-  defp differs?(name, json, schema) do
+  # The SHAPE decides, not the text: the `(tenant, name, logical shape)` index refuses a second row
+  # with the same shape, and a description (or a display name) is no part of the logical shape. A
+  # type whose old definition differs from the active one only in those cannot be rolled back, and
+  # does not need to be: the upgrade of such a type changes nothing and the stored text stays. That
+  # is the rule the product applies itself (`reject_existing_shape/2` of
+  # lib/letflow/definitions/solution_pack.ex); REQ-935 part 4 moved the pack description of
+  # mes_signature, which is such a type.
+  defp differs?(name, shape, schema) do
     {:ok, active} = Definitions.get_active_definition_by_name(name, schema)
-    OwnerStamp.graph_hash(active.definition_json) != OwnerStamp.graph_hash(json)
+    Base.encode16(active.logical_shape_version, case: :lower) != shape
   end
 
   defp post_json(ctx, path, body) do
@@ -228,7 +234,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   end
 
   @tag timeout: 180_000
-  test "P9 mes_core 0.1.0 (empty shell) -> 0.19.0: the recipe writers work after the upgrade",
+  test "P9 mes_core 0.1.0 (empty shell) -> 0.21.0: the recipe writers work after the upgrade",
        ctx do
     ensure_installed!(ctx.schema, "mes_core")
     _ = downgrade!(ctx.schema, "mes_core", "0.1.0", "mes_core_0_1_0.json")
@@ -236,7 +242,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     assert {:error, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
 
     report = upgrade!(ctx, "mes_core")
-    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.19.0"
+    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.21.0"
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_work_order", ctx.schema)
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_batch_record", ctx.schema)
@@ -272,7 +278,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   end
 
   @tag timeout: 180_000
-  test "REQ-928 AC6 mes_core 0.7.0 -> 0.19.0 keeps real records, adds the batch ledger storage and rolls back",
+  test "REQ-928 AC6 mes_core 0.7.0 -> 0.21.0 keeps real records, adds the batch ledger storage and rolls back",
        ctx do
     {:ok, _} =
       Letflow.Modules.Installs.install("mes_core", Ecto.UUID.generate(),
@@ -303,7 +309,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
     plan = post_json(ctx, "/api/v1/tenant/modules/mes_core/upgrade/plan", %{})
     report = Jason.decode!(plan.resp_body)
-    assert report["from_version"] == "0.7.0" and report["to_version"] == "0.19.0"
+    assert report["from_version"] == "0.7.0" and report["to_version"] == "0.21.0"
     assert report["steps"] == [] and report["data_steps"] == []
     assert report["missing_ledger_storage"] == ["mes_core:batch"]
 
@@ -311,7 +317,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     assert Letflow.Ledger.Storage.missing(ctx.schema, ["mes_core:batch"]) == []
 
     assert Repo.get_by!(TenantModule, [module_id: "mes_core"], prefix: ctx.schema).version ==
-             "0.19.0"
+             "0.21.0"
 
     assert mes_records(ctx.schema) == records
 
@@ -338,7 +344,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   end
 
   @tag timeout: 180_000
-  test "REQ-929 AC10 mes_core 0.8.0 -> 0.19.0 imports the movement process and adds no storage",
+  test "REQ-929 AC10 mes_core 0.8.0 -> 0.21.0 imports the movement process and adds no storage",
        ctx do
     {:ok, _} =
       Letflow.Modules.Installs.install("mes_core", Ecto.UUID.generate(),
@@ -350,13 +356,13 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
     plan = post_json(ctx, "/api/v1/tenant/modules/mes_core/upgrade/plan", %{})
     report = Jason.decode!(plan.resp_body)
-    assert report["from_version"] == "0.8.0" and report["to_version"] == "0.19.0"
+    assert report["from_version"] == "0.8.0" and report["to_version"] == "0.21.0"
     assert report["data_steps"] == [] and report["missing_ledger_storage"] == []
 
     upgrade!(ctx, "mes_core")
 
     assert Repo.get_by!(TenantModule, [module_id: "mes_core"], prefix: ctx.schema).version ==
-             "0.19.0"
+             "0.21.0"
 
     assert Repo.exists?(
              from(d in Letflow.Definitions.ProcessDefinition,

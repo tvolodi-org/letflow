@@ -14,6 +14,7 @@ import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
 
+import '../../design_system/design_system.dart';
 import '../../i18n/i18n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -519,9 +520,13 @@ class TaskDetailScreen extends ConsumerStatefulWidget {
     super.key,
     required this.taskId,
     this.onClaimConflict,
+    this.fallbackTitle,
   });
 
   final String taskId;
+
+  /// The title while the task is not loaded, or when it has no name.
+  final String? fallbackTitle;
 
   /// Called when this screen's own `claim()` returns
   /// [TaskClaimNoLongerAvailable] -- the screen-composition layer's hook
@@ -553,14 +558,34 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(taskDetailControllerProvider(widget.taskId));
-    return RendererStateView<TaskDetail>(
-      state: controller.state,
-      contentBuilder: (context, data) => _TaskDetailBody(
-        controller: controller,
-        detail: data,
-        onClaimConflict: widget.onClaimConflict,
+    final state = controller.state;
+    final name = state is RendererContent<TaskDetail>
+        ? state.data.nodeName
+        : '';
+    // The frame of the process screen (T-5508): the name and Back.
+    return Scaffold(
+      key: const Key('task-detail-screen'),
+      appBar: AppBar(
+        title: Text(
+          name.isNotEmpty
+              ? name
+              : widget.fallbackTitle ?? tr('task.title.fallback'),
+          key: const Key('task-title'),
+        ),
+        leading: BackButton(
+          key: const Key('task-back'),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
       ),
-      onRetryBackpressure: controller.load,
+      body: RendererStateView<TaskDetail>(
+        state: state,
+        contentBuilder: (context, data) => _TaskDetailBody(
+          controller: controller,
+          detail: data,
+          onClaimConflict: widget.onClaimConflict,
+        ),
+        onRetryBackpressure: controller.load,
+      ),
     );
   }
 }
@@ -585,31 +610,40 @@ class _TaskDetailBodyState extends State<_TaskDetailBody> {
   Widget build(BuildContext context) {
     final detail = widget.detail;
     final formId = detail.formId;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(detail.nodeName),
-        Text(tr('task.status.${detail.status.name}'), key: taskStatusKey),
-        if (detail.status == TaskStatus.pending)
-          ElevatedButton(
-            key: taskClaimButtonKey,
-            onPressed: () async {
-              final outcome = await widget.controller.claim();
-              if (outcome is TaskClaimNoLongerAvailable) {
-                widget.onClaimConflict?.call();
-              }
-            },
-            child: Text(tr('task.claim.action')),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: StatusMark(
+              text: tr('task.status.${detail.status.name}'),
+              textKey: taskStatusKey,
+            ),
           ),
-        _ClaimOutcomeBanner(outcome: widget.controller.lastClaimOutcome),
-        if (formId != null)
-          FormRendererBridge(
-            taskId: detail.id,
-            formId: formId,
-            formVersion: detail.formVersion,
-            instanceId: detail.instanceId,
-          ),
-      ],
+          const SizedBox(height: 12),
+          if (detail.status == TaskStatus.pending)
+            FilledButton(
+              key: taskClaimButtonKey,
+              onPressed: () async {
+                final outcome = await widget.controller.claim();
+                if (outcome is TaskClaimNoLongerAvailable) {
+                  widget.onClaimConflict?.call();
+                }
+              },
+              child: Text(tr('task.claim.action')),
+            ),
+          _ClaimOutcomeBanner(outcome: widget.controller.lastClaimOutcome),
+          if (formId != null)
+            FormRendererBridge(
+              taskId: detail.id,
+              formId: formId,
+              formVersion: detail.formVersion,
+              instanceId: detail.instanceId,
+            ),
+        ],
+      ),
     );
   }
 }

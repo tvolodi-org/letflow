@@ -222,7 +222,8 @@ defmodule Letflow.Modules.Maintenance.Meters do
          {:ok, raw} <- Base.url_decode64(text, padding: false),
          [read_at, rid] <- String.split(raw, "|"),
          {:ok, rid} <- Ecto.UUID.cast(rid),
-         true <- String.valid?(read_at) and byte_size(read_at) <= 40 do
+         true <- String.valid?(read_at) and byte_size(read_at) <= 40,
+         false <- String.contains?(read_at, <<0>>) do
       {:ok, {read_at, rid}}
     else
       :error -> {:ok, nil}

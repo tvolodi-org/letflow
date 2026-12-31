@@ -73,10 +73,10 @@ defmodule Letflow.Modules.Assets.ReversalTest do
     for {body, want} <- [
           {%{}, "reason_invalid"},
           {%{"reason_code" => "nope"}, "reason_invalid"},
-          {%{"reason_code" => "other"}, "reason_invalid"},
-          {%{"reason_code" => "other", "reason_text" => "   "}, "reason_invalid"},
+          {%{"reason_code" => "other"}, "reason_required"},
+          {%{"reason_code" => "other", "reason_text" => "   "}, "reason_required"},
           {%{"reason_code" => "wrong_quantity", "reason_text" => String.duplicate("x", 501)},
-           "reason_invalid"}
+           "reason_too_long"}
         ] do
       assert reason(reverse(ctx, id, body), 422) == want, inspect(body)
     end
