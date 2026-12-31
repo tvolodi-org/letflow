@@ -7,7 +7,11 @@
 # superseded: CD deploys the tested main tip whenever QA differs).
 #
 # Inputs, environment only (no arguments), plus the local git repository (the cwd):
-#   RUN_SHA    head sha of the CI push run that fired this CD run
+#   CD_EVENT   the event of the CD run (github.event_name): `workflow_run` (or empty), `schedule`
+#              or `workflow_dispatch`
+#   CD_NOW     optional, for tests: the UTC time of day as HHMM (default: the clock)
+#   RUN_SHA    head sha of the CI push run that fired this CD run (ignored for `schedule` and
+#              `workflow_dispatch`)
 #   TIP        main's tip from the GitHub API (empty on error)
 #   TIP_GIT    `git rev-parse origin/main` after the fetch
 #   TIP_RUN    the tip's latest CI push run: its conclusion if completed, else its status;
@@ -37,6 +41,11 @@
 # regular file (mode 100644) added, modified or deleted counts; a rename, copy, type change,
 # mode change, symlink or submodule is code.
 #
+# NIGHTLY HOLD (T-5535, QA only): a `workflow_run` decision made from 22:30 up to 23:30 UTC is a
+# skip (`held: nightly window`), after rows 1-2. `schedule` and `workflow_dispatch` are never held;
+# they have no run sha, so row 1 does not apply to them and rows 3-4 always judge the tip's own run.
+# A time that is not four digits holds nothing (fail open).
+#
 # First match wins. Rows 1-4 (tip and run checks) come BEFORE rows 5-9 on purpose: a reachable
 # or unreachable QA must never turn a non-green or unknown tip into a deploy. Only the health
 # signal (rows 5, 6, 8) fails toward deploying.
@@ -54,7 +63,13 @@ TIP_GIT="${TIP_GIT:-}"
 TIP_RUN="${TIP_RUN:-}"
 QA_HEALTH="${QA_HEALTH:-}"
 SHA_RUNS="${SHA_RUNS:-}"
+CD_EVENT="${CD_EVENT:-workflow_run}"
+CD_NOW="${CD_NOW:-}"
 PENDING_SKIP=""
+
+# The nightly window, UTC HHMM: [start, end).
+NIGHTLY_START=2230
+NIGHTLY_END=2330
 
 HEX40='^[0-9a-f]{40}$'
 HEXQ='^[0-9a-f]{7,40}$'
@@ -77,12 +92,23 @@ git rev-parse --git-dir >/dev/null 2>&1 || {
 }
 
 # Row 1
-[[ $RUN_SHA =~ $HEX40 ]] || red "invalid run sha"
+case "$CD_EVENT" in
+  schedule | workflow_dispatch) RUN_SHA="" ;;
+  *) [[ $RUN_SHA =~ $HEX40 ]] || red "invalid run sha" ;;
+esac
 
 # Row 2
 [[ $TIP =~ $HEX40 ]] || red "tip unreadable"
 [[ $TIP_GIT =~ $HEX40 ]] || red "tip unreadable"
 [[ $TIP == "$TIP_GIT" ]] || red "tip unstable (api $TIP, git $TIP_GIT)"
+
+# Nightly hold (T-5535).
+if [[ $CD_EVENT == workflow_run ]]; then
+  now=${CD_NOW:-$(date -u +%H%M)}
+  if [[ $now =~ ^[0-9]{4}$ ]] && ((10#$now >= NIGHTLY_START && 10#$now < NIGHTLY_END)); then
+    skip "held: nightly window $NIGHTLY_START-$NIGHTLY_END UTC, tip $TIP is deployed after it"
+  fi
+fi
 
 # Rows 3-4
 if [[ $RUN_SHA != "$TIP" ]]; then
@@ -96,6 +122,7 @@ if [[ $RUN_SHA != "$TIP" ]]; then
       *) word=other ;;
     esac
     msg="not tip (run sha $RUN_SHA, tip $TIP); tip run $word"
+    [[ -n $RUN_SHA ]] || msg="$CD_EVENT run, tip $TIP; tip run $word"
     case "$word" in
       none | in_progress | queued | requested | waiting | pending) PENDING_SKIP="$msg" ;;
       *) skip "$msg" ;;

@@ -160,6 +160,7 @@ export function LinesEditor(props: {
     const byKey: Record<string, Partial<LeColumn<LineForm>>> = {
       item: {
         grow: true,
+        empty: (l) => !l.itemId,
         cell: (ctx) => (
           <ItemPicker
             id={ctx.id}
@@ -182,12 +183,13 @@ export function LinesEditor(props: {
         },
       },
       lot: {
+        empty: (l) => !l.lotId,
         cell: (ctx) => <LotSelect ctx={ctx} label={intl.formatMessage({ id: 'stock.col.lot' })} pick={intl.formatMessage({ id: 'stock.doc.pickNone' })} />,
         view: (l) => (l.lotId ? <RefName type="catalog_lot" id={l.lotId} /> : dash),
         skip: (l) => l.itemId !== '' && catalog.byId(l.itemId)?.lotTracked === false,
         paste: (line, text) => ({ line, reason: text.trim() === '' ? undefined : formatLines(locale, 'r.lotPaste', { x: text }) }),
       },
-      quantity: { cell: num('quantity', intl.formatMessage({ id: 'stock.col.quantity' })), view: (l) => (l.quantity === '' ? dash : <QuantityView line={l} />), paste: numPaste('quantity') },
+      quantity: { empty: (l) => l.quantity === '', cell: num('quantity', intl.formatMessage({ id: 'stock.col.quantity' })), view: (l) => (l.quantity === '' ? dash : <QuantityView line={l} />), paste: numPaste('quantity') },
       // The unit shows once, in the book column, so the five columns fit the detail panel.
       bookQuantity: { cell: () => null, view: (l) => (!l.bookQuantity ? dash : <QuantityView line={{ ...l, quantity: l.bookQuantity }} />) },
       countedQuantity: { cell: () => null, view: (l) => (!l.countedQuantity ? dash : formatQuantity(l.countedQuantity, intl.locale)) },
