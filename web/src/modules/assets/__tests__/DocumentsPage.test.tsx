@@ -26,6 +26,16 @@ const VIEW = `${LIST}/d1`
 const BUTTONS = ['Issue', 'Discard', 'Reverse', 'Edit', 'Retry posting', 'Cancel document']
 const present = () => BUTTONS.filter((b) => screen.queryByRole('button', { name: b }) !== null)
 
+/** The post of one route answers `answer` (a value, or a thrown refusal); the other calls (the masters
+ *  the screen reads) keep the answer of the fake server. */
+function routePost(path: string, answer: () => unknown) {
+  const others = clientMock.post.getMockImplementation()
+  clientMock.post.mockImplementation(async (p: string, body: unknown) => {
+    if (p === path) return answer()
+    return others ? others(p, body) : {}
+  })
+}
+
 beforeEach(() => {
   locale.current = 'en'
   for (const m of Object.values(clientMock)) m.mockReset()
@@ -340,6 +350,89 @@ describe('A1 actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry posting' }))
     expect(await screen.findByText('A posting of this document is already waiting. Read the document again.')).toBeInTheDocument()
     await waitFor(() => expect(clientMock.get.mock.calls.filter(([p]) => p === `${DOCS}/d1`).length).toBeGreaterThan(1))
+  })
+  // The re-read after a refusal because someone was faster leaves no action at all (the document is
+  // posted, or the posting waits): the sentence of the refusal stays on the screen anyway.
+  it('the refusal keeps its sentence when the re-read leaves no action', async () => {
+    const issued = assetDoc({ state: 'issued', number: 'ACM-1', posting_missing: true })
+    // the re-read answers the issued document without the fact: no action is left at all
+    const waited = assetDoc({ state: 'issued', number: 'ACM-1' })
+    let reads = 0
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === `${DOCS}/d1`) {
+        reads += 1
+        return reads === 1 ? issued : waited
+      }
+      return { rows: [], next_cursor: null }
+    })
+    renderAssets(VIEW, withAll)
+    routePost(`${DOCS}/d1/post`, () => { throw refusal(409, 'posting_pending') })
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry posting' }))
+    expect(await screen.findByText('A posting of this document is already waiting. Read the document again.')).toBeInTheDocument()
+    // the re-read answers a posted document: no button is left, and the sentence stays
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry posting' })).toBeNull())
+    expect(screen.getByTestId('action-error')).toHaveTextContent('A posting of this document is already waiting. Read the document again.')
+  })
+  it('the refusal of the cancel stays in the dialog and what was typed stays too', async () => {
+    const issued = assetDoc({ state: 'issued', number: 'ACM-1', posting_missing: true })
+    // the re-read answers the issued document without the fact: no action is left at all
+    const waited = assetDoc({ state: 'issued', number: 'ACM-1' })
+    let reads = 0
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === `${DOCS}/d1`) {
+        reads += 1
+        return reads === 1 ? issued : waited
+      }
+      return { rows: [], next_cursor: null }
+    })
+    renderAssets(VIEW, withAll)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel document' }))
+    const dlg = await screen.findByTestId('cancel-dialog')
+    fireEvent.change(within(dlg).getByRole('textbox'), { target: { value: 'The posting never started' } })
+    routePost(`${DOCS}/d1/cancel`, () => { throw refusal(409, 'posting_pending') })
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Cancel document' }))
+    expect(await within(dlg).findByText('A posting of this document is already waiting. Read the document again.')).toBeInTheDocument()
+    expect(within(dlg).getByRole('textbox')).toHaveValue('The posting never started')
+  })
+  it('a fresh dialog shows no refusal of the last action', async () => {
+    fakeDocument(clientMock, assetDoc({ state: 'issued', number: 'ACM-1', posting_missing: true }))
+    renderAssets(VIEW, withAll)
+    routePost(`${DOCS}/d1/post`, () => { throw refusal(409, 'request_not_pending') })
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry posting' }))
+    expect(await screen.findByText('This document posts nothing, so there is nothing to retry.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel document' }))
+    const dlg = await screen.findByTestId('cancel-dialog')
+    expect(within(dlg).queryByTestId('cancel-dialog-error')).toBeNull()
+  })
+  it('the Retry button shows that it runs', async () => {
+    fakeDocument(clientMock, assetDoc({ state: 'issued', number: 'ACM-1', posting_missing: true }))
+    renderAssets(VIEW, withAll)
+    let release: (() => void) | undefined
+    routePost(`${DOCS}/d1/post`, () => new Promise((resolve) => { release = () => resolve({}) }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry posting' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry posting' })).toBeDisabled())
+    release?.()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry posting' })).not.toBeDisabled())
+  })
+  it('the refusals of the two new routes carry their own sentence, not the generic one', async () => {
+    fakeDocument(clientMock, assetDoc({ state: 'issued', number: 'ACM-1', posting_missing: true }))
+    renderAssets(VIEW, withAll)
+    // the cancel route refuses a reason that is too long
+    routePost(`${DOCS}/d1/cancel`, () => { throw refusal(422, 'reason_too_long') })
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel document' }))
+    const dlg = await screen.findByTestId('cancel-dialog')
+    fireEvent.change(within(dlg).getByRole('textbox'), { target: { value: 'The posting never started' } })
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Cancel document' }))
+    expect(await within(dlg).findByText('The reason is too long.')).toBeInTheDocument()
+    expect(screen.queryByText('The action was refused.')).toBeNull()
+    cleanup()
+    // the retry route refuses a document that is not issued
+    fakeDocument(clientMock, assetDoc({ state: 'issued', number: 'ACM-1', posting_missing: true }))
+    renderAssets(VIEW, withAll)
+    routePost(`${DOCS}/d1/post`, () => { throw refusal(409, 'document_not_issued') })
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry posting' }))
+    expect(await screen.findByText('The document is not issued, so there is nothing to post or to cancel.')).toBeInTheDocument()
+    expect(screen.queryByText('The action was refused.')).toBeNull()
   })
 })
 

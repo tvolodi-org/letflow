@@ -2,7 +2,8 @@
  *  (posted), Edit (draft, opens the form in the view), Retry posting and Cancel document (REQ-756 criterion 4: an
  *  issued document whose posting was never started, and a reversed document). A button shows only when the user's access
  *  lists the atom of its route and the state allows it; the server stays the authority. Confirm dialogs for discard and
- *  issue, a reason dialog for reverse and for cancel. */
+ *  issue, a reason dialog for reverse and for cancel. A refusal keeps its sentence: the bar stays while it has a refusal
+ *  to show or a dialog open, even when the re-read after someone was faster leaves no action at all. */
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
@@ -48,6 +49,11 @@ export function DocumentActions({ doc, onEdit }: { doc: AssetDocument; onEdit?: 
     setCode('')
     setText('')
     setTouched(false)
+  }
+  /** A fresh dialog starts without the refusal of the last one: its sentence belongs to that action. */
+  const openDlg = (which: Dlg) => {
+    setError(null)
+    setDlg(which)
   }
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: assetsQueryKeys.document(tenantId, doc.id) })
@@ -110,22 +116,22 @@ export function DocumentActions({ doc, onEdit }: { doc: AssetDocument; onEdit?: 
     run.mutate(dlg === 'reverse' ? 'reverse' : 'cancel')
   }
 
-  if (!acts.edit && !acts.discard && !acts.issue && !acts.reverse && !acts.retry && !acts.cancel) return null
+  if (!acts.edit && !acts.discard && !acts.issue && !acts.reverse && !acts.retry && !acts.cancel && !error && dlg === null) return null
   return (
     <div className="lf-btn-row" data-testid="document-actions">
       {acts.edit && onEdit && <Button variant="secondary" onClick={onEdit}>{t('assets.doc.action.edit')}</Button>}
       {acts.issue && opening && (
         <Button variant="secondary" loading={check.isPending} onClick={() => check.mutate()}>{t('assets.doc.action.check')}</Button>
       )}
-      {acts.issue && <Button variant="primary" onClick={() => setDlg('issue')}>{t('assets.doc.action.issue')}</Button>}
-      {acts.discard && <Button variant="danger" onClick={() => setDlg('discard')}>{t('assets.doc.action.discard')}</Button>}
+      {acts.issue && <Button variant="primary" onClick={() => openDlg('issue')}>{t('assets.doc.action.issue')}</Button>}
+      {acts.discard && <Button variant="danger" onClick={() => openDlg('discard')}>{t('assets.doc.action.discard')}</Button>}
       {acts.retry && (
         <Button variant="primary" loading={run.isPending && run.variables === 'retry'} onClick={() => { setError(null); run.mutate('retry') }}>
           {t('assets.doc.action.retry')}
         </Button>
       )}
-      {acts.reverse && <Button variant="danger" onClick={() => setDlg('reverse')}>{t('assets.doc.action.reverse')}</Button>}
-      {acts.cancel && <Button variant="danger" onClick={() => setDlg('cancel')}>{t('assets.doc.action.cancel')}</Button>}
+      {acts.reverse && <Button variant="danger" onClick={() => openDlg('reverse')}>{t('assets.doc.action.reverse')}</Button>}
+      {acts.cancel && <Button variant="danger" onClick={() => openDlg('cancel')}>{t('assets.doc.action.cancel')}</Button>}
       {error && dlg === null && <span role="alert" data-testid="action-error">{error}</span>}
       {checkError && <span role="alert" data-testid="check-error">{t('assets.doc.check.failed')}</span>}
       {checkResult !== null && (

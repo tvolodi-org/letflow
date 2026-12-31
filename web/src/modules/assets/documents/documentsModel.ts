@@ -23,6 +23,7 @@ export const DOC_REASONS = [
   // The refusals of the retry and the cancel routes (REQ-756 criterion 4): someone was faster, or the
   // document does not post anything.
   'posting_pending', 'document_posted', 'document_cancelled', 'request_not_pending',
+  'document_not_issued', 'reason_too_long',
   'event_time_too_old', 'event_time_in_future', 'org_unit_not_active', 'employee_not_active', 'card_not_active',
   'duplicate_asset', 'quantity_invalid', 'org_unit_mismatch', 'location_not_allowed', 'location_required',
   'not_linked', 'asset_already_in_register', 'sides_equal',
