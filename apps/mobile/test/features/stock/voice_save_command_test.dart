@@ -88,7 +88,9 @@ void main() {
       // route); no dialogue opens and nothing of the post is sent.
       var opened = 0;
       final gw = FakeWriteGateway()
-        ..on('POST', '/api/v1/modules/stock/voice/draft-text', [_answer('post')])
+        ..on('POST', '/api/v1/modules/stock/voice/draft-text', [
+          _answer('post'),
+        ])
         ..on('POST', '/api/v1/modules/stock/voice/draft', [_answer('post')]);
       final c = VoiceController(
         source: FakeVoiceSource(),
