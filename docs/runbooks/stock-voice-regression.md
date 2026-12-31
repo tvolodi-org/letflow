@@ -8,7 +8,7 @@ draft (REQ-740, REQ-741; design: `docs/assets/voice-port-design.md` section 8).
 
 | Layer | Test file | Runs | Needs |
 |---|---|---|---|
-| Typed, stored model answers | `test/letflow/modules/stock/voice_regression_test.exs` (R-1..R-9) | every `mix test` | nothing |
+| Typed, stored model answers | `test/letflow/modules/stock/voice_regression_test.exs` (R-1..R-10) | every `mix test` | nothing |
 | Typed, real model (`:voice_live`) | same file, test L-1 | `mix test --include voice_live <file>` | the four `LETFLOW_VOICE_LLM_*` values |
 | Audio through speech to text (`:voice_audio`) | `voice_audio_regression_test.exs` (A-1) | `mix test --include voice_audio <file>` | audio files, manifest, provider keys |
 
