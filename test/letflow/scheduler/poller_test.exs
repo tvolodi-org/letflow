@@ -1483,7 +1483,7 @@ defmodule Letflow.Scheduler.PollerTest do
       {:ok, _} =
         Installs.put_settings(
           "assets",
-          %{"expiry_reminder_lead_days" => 30},
+          %{"expiry_reminder_days" => 30},
           prefix: schema_name
         )
 
