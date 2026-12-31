@@ -2,13 +2,14 @@
 /** W-1..W-4 — T-1417 (E5c): the official form buttons, Z-5 on a transfer and Z-3 on the balances screen. Network mocked. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { docEn } from '../documents/documentsMessages'
 import { officialFormLang } from '../forms/officialForms'
 import { stockMessages } from '../stockMessages'
 import { BAL, DOCS, LIST, fakeDocument, fakeMasters, refusal, renderStock, stockDoc } from './stockTestKit'
+import { chooseByLabel } from './balancesPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -96,10 +97,11 @@ describe('W-2 no Z-5 elsewhere', () => {
   })
 })
 
+/** REQ-968: the filters of the balances screen that hold a record are the shared search-and-choose
+ *  picker (a combobox whose list stands in a portal), so a record is chosen by clicking its row in the
+ *  list of the picker and not by changing a native list. The label of the screen names the field. */
 async function pick(label: string, optionText: string) {
-  const select = await screen.findByLabelText(label)
-  await waitFor(() => expect(within(select).getByRole('option', { name: optionText })).toBeInTheDocument())
-  fireEvent.change(select, { target: { value: (within(select).getByRole('option', { name: optionText }) as HTMLOptionElement).value } })
+  await chooseByLabel(label, optionText)
 }
 
 describe('W-3 Z-3 buttons on the balances screen', () => {
