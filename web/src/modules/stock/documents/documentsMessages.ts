@@ -33,6 +33,8 @@ export const docEn: Record<string, string> = {
   'stock.doc.print.reason.invalid_format': 'The file format is not supported.',
   'stock.doc.empty': 'No stock documents found.',
   'stock.doc.emptyText': 'Create the first document or change the filters.',
+  // T-5428: the number of the rows stands with its word, not as a bare number.
+  'stock.doc.list.found': 'Found: {count}',
   // T-5113: the list is searched by a part of the document number and narrowed by the filters.
   'stock.doc.search.label': 'Search by number',
   'stock.doc.search.placeholder': 'Part of the number',
@@ -265,6 +267,8 @@ export const docRu: Record<string, string> = {
   'stock.doc.print.reason.invalid_format': 'Формат файла не поддерживается.',
   'stock.doc.empty': 'Складских документов не найдено.',
   'stock.doc.emptyText': 'Создайте первый документ или измените фильтры.',
+  // T-5428: the number of the rows stands with its word, not as a bare number.
+  'stock.doc.list.found': 'Найдено: {count}',
   // T-5113: the list is searched by a part of the document number and narrowed by the filters.
   'stock.doc.search.label': 'Поиск по номеру',
   'stock.doc.search.placeholder': 'Часть номера',
@@ -492,6 +496,8 @@ export const docKk: Record<string, string> = {
   'stock.doc.print.reason.invalid_format': 'Файл форматына қолдау көрсетілмейді.',
   'stock.doc.empty': 'Қойма құжаттары табылмады.',
   'stock.doc.emptyText': 'Алғашқы құжатты жасаңыз немесе сүзгілерді өзгертіңіз.',
+  // T-5428: the number of the rows stands with its word, not as a bare number.
+  'stock.doc.list.found': 'Табылды: {count}',
   // T-5113: the list is searched by a part of the document number and narrowed by the filters.
   'stock.doc.search.label': 'Нөмір бойынша іздеу',
   'stock.doc.search.placeholder': 'Нөмірдің бөлігі',
