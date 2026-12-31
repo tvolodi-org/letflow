@@ -7,6 +7,7 @@ import 'package:letflow/features/codes/codes.dart';
 import 'package:letflow/features/stock/count_detail_screen.dart';
 import 'package:letflow/features/stock/count_list_screen.dart';
 import 'package:letflow/features/stock/stock_providers.dart';
+import 'package:letflow/i18n/ui_locale.dart';
 import 'package:letflow/renderers/renderer_state_view.dart';
 
 import '../../support/fake_put_capable_http_gateway.dart';
@@ -388,6 +389,118 @@ void main() {
       expect(body['counted_quantity'], '4');
     },
   );
+
+  // REQ-745 AC5: a quantity typed with a decimal comma is accepted by the
+  // dialog and sent as the server's decimal text.
+  testWidgets('AC5c: a quantity typed with a comma is sent as a dot', (
+    tester,
+  ) async {
+    final g = FakePutCapableHttpGateway((c) {
+      if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
+      if (c.path.endsWith('/lines')) {
+        return {
+          'rows': [_line()],
+          'next_cursor': null,
+        };
+      }
+      if (c.path.endsWith('/count')) {
+        return {..._line(), 'counted_quantity': '12.5'};
+      }
+      return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+    });
+    await tester.pumpWidget(_app(g, const CountDetailScreen(countId: 'c1')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('stock-line-1')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stock-line-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-qty-field')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('stock-qty-field')), '12,5');
+    await tester.pump();
+    // The Save button is enabled: a comma is a decimal separator.
+    final save = tester.widget<TextButton>(
+      find.byKey(const Key('stock-qty-save')),
+    );
+    expect(save.onPressed, isNotNull);
+    await tester.tap(find.byKey(const Key('stock-qty-save')));
+    await tester.pumpAndSettle();
+    final body = g.where('PUT', '/count').single.data as Map;
+    expect(body['counted_quantity'], '12.5');
+  });
+
+  // T-5501: the dialog opens with the counted quantity as people write it
+  // (2,5 in ru and kk, 2.5 in en, no trailing zeros), and saving it unchanged
+  // sends the server's decimal text.
+  FakePutCapableHttpGateway countedGateway() => FakePutCapableHttpGateway((c) {
+    if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
+    if (c.path.endsWith('/lines')) {
+      return {
+        'rows': [_line()],
+        'next_cursor': null,
+      };
+    }
+    if (c.path.endsWith('/count')) {
+      return {..._line(), 'counted_quantity': '2.5'};
+    }
+    return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+  });
+
+  /// Opens the dialog of the first line: the gateway it used and the text of
+  /// its field.
+  Future<(FakePutCapableHttpGateway, String)> openQuantityDialog(
+    WidgetTester tester,
+  ) async {
+    final g = countedGateway();
+    await tester.pumpWidget(_app(g, const CountDetailScreen(countId: 'c1')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('stock-line-1')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stock-line-1')));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('stock-qty-field')),
+    );
+    return (g, field.controller!.text);
+  }
+
+  testWidgets('AC5d: the dialog opens with 2,5 in ru; saving it sends 2.5', (
+    tester,
+  ) async {
+    setUserUiLocale('ru');
+    addTearDown(() => setUserUiLocale(null));
+    final (g, text) = await openQuantityDialog(tester);
+    // The server sent "2.500": the field reads it as people write it.
+    expect(text, '2,5');
+    // Saving it unchanged sends the server's decimal text.
+    final save = tester.widget<TextButton>(
+      find.byKey(const Key('stock-qty-save')),
+    );
+    expect(save.onPressed, isNotNull);
+    await tester.tap(find.byKey(const Key('stock-qty-save')));
+    await tester.pumpAndSettle();
+    final body = g.where('PUT', '/count').single.data as Map;
+    expect(body['counted_quantity'], '2.5');
+  });
+
+  for (final shown in {'en': '2.5', 'kk': '2,5'}.entries) {
+    testWidgets('AC5e: the dialog opens with ${shown.value} in ${shown.key}', (
+      tester,
+    ) async {
+      setUserUiLocale(shown.key);
+      addTearDown(() => setUserUiLocale(null));
+      final (_, text) = await openQuantityDialog(tester);
+      expect(text, shown.value);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   // PWA M4 S5: on web the count screen starts the camera only after a tap;
   // a refusal and an unavailable camera have their own texts.

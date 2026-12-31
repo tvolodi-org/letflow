@@ -244,6 +244,54 @@ describe('PrintAction — the preview of the chosen document', () => {
   })
 })
 
+// T-5464 (the follow-up of T-5358): the language is asked only when it changes the paper. The
+// labour contract is ONE Word file with a Kazakh and a Russian column, so its print asks no
+// language. The server says which languages share one file (`sharedLocales`); the dialog knows no
+// form name.
+describe('PrintAction — a paper that holds both languages asks no language', () => {
+  it('a document whose languages come out of ONE file has no language select and says so in one line', async () => {
+    const user = userEvent.setup()
+    renderAction({
+      documents: [doc({ id: 'contract', locales: ['ru', 'kk'], sharedLocales: ['ru', 'kk'] })],
+    })
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    await screen.findByTestId('print-action-preview')
+
+    expect(screen.queryByLabelText('Language')).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.getByTestId('print-action-one-paper')).toHaveTextContent('In Kazakh and Russian')
+    // The print itself does not change: the paper is read in the language of the interface.
+    expect(clientMock.getBlob).toHaveBeenCalledWith('/api/v1/print/contract', { format: 'pdf', locale: 'ru' })
+  })
+
+  it("a company's own file for one language only keeps the language asked", async () => {
+    const user = userEvent.setup()
+    renderAction({
+      documents: [doc({ id: 'contract', locales: ['ru', 'kk'], sharedLocales: ['ru'] })],
+    })
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    await screen.findByTestId('print-action-preview')
+
+    expect(screen.queryByTestId('print-action-one-paper')).toBeNull()
+    const select = screen.getByLabelText('Language') as HTMLSelectElement
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(['ru', 'kk'])
+  })
+
+  it('a form with a separate print per language keeps the language asked', async () => {
+    const user = userEvent.setup()
+    renderAction({ documents: [doc({ id: 'contract', locales: ['ru', 'kk'] })] })
+    await openMenu(user)
+    await user.click(screen.getByTestId('print-action-contract'))
+    await screen.findByTestId('print-action-preview')
+
+    expect(screen.queryByTestId('print-action-one-paper')).toBeNull()
+    const select = screen.getByLabelText('Language') as HTMLSelectElement
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(['ru', 'kk'])
+  })
+})
+
 describe('PrintAction — the actions of the dialog', () => {
   it('AC5: Save PDF saves the previewed file under the name of its own header and writes nothing else', async () => {
     const user = userEvent.setup()
