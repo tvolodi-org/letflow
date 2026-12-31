@@ -15,6 +15,7 @@
   "routes": [
     {"method": "GET", "path": "/employees", "permission": "HrAccess"},
     {"method": "POST", "path": "/employees", "permission": "HrAccess"},
+    {"method": "GET", "path": "/employees/print-languages", "permission": "HrAccess"},
     {"method": "GET", "path": "/employees/print-empty", "permission": "HrAccess"},
     {"method": "GET", "path": "/employees/:id", "permission": "HrAccess"},
     {"method": "GET", "path": "/employees/:id/print", "permission": "HrAccess"},

@@ -1,7 +1,10 @@
 // T-5335 (REQ-745): the pictures of the count screen with the names of the
-// masters on its lines, of the surplus sheet with its pickers and of the
-// unit picker with the active catalog_uom list, at 390 and 1440 px,
-// en/ru/kk, light/dark.
+// masters on its lines, of the typed quantity of a line, of the surplus sheet
+// with its pickers and of the unit picker with the active catalog_uom list,
+// at 390 and 1440 px, en/ru/kk, light/dark.
+// T-5501 (REQ-745): the typed quantity is a changed surface, so it carries
+// the whole matrix of the design system; every picture of this file is named
+// by the shared convention of the app (shotFileName).
 // Writes the PNGs to $TEAM_TASKDIR/shots: the evidence of the state table.
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -128,10 +131,39 @@ Future<void> _shot(WidgetTester t, String name) async {
     final b = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final img = await b.toImage(pixelRatio: 1);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
-    File('${shotDirectory().path}/$name').writeAsBytesSync(
-      data!.buffer.asUint8List(),
-    );
+    File(
+      '${shotDirectory().path}/$name',
+    ).writeAsBytesSync(data!.buffer.asUint8List());
   });
+}
+
+/// The gateway of the count screen with its one counted line.
+FakePutCapableHttpGateway _countedGateway() => FakePutCapableHttpGateway((c) {
+  if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
+  if (c.path.endsWith('/lines')) {
+    return {
+      'rows': [_line()],
+      'next_cursor': null,
+    };
+  }
+  return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+});
+
+/// The count screen with its one counted line, ready for a picture.
+Future<void> _countScreen(
+  WidgetTester t,
+  FakePutCapableHttpGateway g,
+  bool dark,
+) async {
+  await t.pumpWidget(_app(g, const CountDetailScreen(countId: 'c1'), dark));
+  await t.pumpAndSettle();
+  // The lines are below the voice panel: scroll to them.
+  await t.scrollUntilVisible(
+    find.byKey(const Key('stock-line-1')),
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await t.pumpAndSettle();
 }
 
 void main() {
@@ -180,9 +212,70 @@ void main() {
         for (final width in const [390, 1440]) {
           t.view.physicalSize = Size(width.toDouble(), 1500);
           await t.pumpAndSettle();
-          await _shot(t, shotFileName('count-detail-screen', lang, theme, width));
+          await _shot(
+            t,
+            shotFileName('count-detail-screen', lang, theme, width),
+          );
         }
       });
+
+      // The typed quantity of a line with a decimal comma: the field takes
+      // it (no error text) and the Save button is on. It is a changed
+      // surface, so it is shot in the whole matrix: the phone width and the
+      // wide frame of the same layout.
+      //
+      // The names of these two states carry no "dialog" word: the trunk's
+      // own picture file (T-5508, phone_stock_shots_test.dart) writes
+      // `count-qty-dialog-*` for the same dialog, and two files writing one
+      // name means the last of them wins. These two names are this file's
+      // own.
+      for (final width in [390, 1440]) {
+        testWidgets(
+          'quantity dialog with a decimal comma $lang $theme $width',
+          (t) async {
+            setUserUiLocale(lang);
+            addTearDown(() => setUserUiLocale(null));
+            t.view.physicalSize = Size(width.toDouble(), 900);
+            t.view.devicePixelRatio = 1;
+            addTearDown(t.view.reset);
+            source = FakeScanSource();
+            await _countScreen(t, _countedGateway(), dark);
+            await t.tap(find.byKey(const Key('stock-line-1')));
+            await t.pumpAndSettle();
+            await t.enterText(find.byKey(const Key('stock-qty-field')), '12,5');
+            await t.pumpAndSettle();
+            await _shot(
+              t,
+              shotFileName('count-qty-comma', lang, theme, width),
+            );
+          },
+        );
+      }
+
+      // The same dialog opened on a counted line: the field holds the
+      // counted quantity as people write it ("2,5" in ru and kk, "2.5" in en,
+      // no trailing zeros). It is a state of its own, so it is shot in the
+      // whole matrix too.
+      for (final width in [390, 1440]) {
+        testWidgets(
+          'quantity dialog with the counted value $lang $theme $width',
+          (t) async {
+            setUserUiLocale(lang);
+            addTearDown(() => setUserUiLocale(null));
+            t.view.physicalSize = Size(width.toDouble(), 900);
+            t.view.devicePixelRatio = 1;
+            addTearDown(t.view.reset);
+            source = FakeScanSource();
+            await _countScreen(t, _countedGateway(), dark);
+            await t.tap(find.byKey(const Key('stock-line-1')));
+            await t.pumpAndSettle();
+            await _shot(
+              t,
+              shotFileName('count-qty-counted', lang, theme, width),
+            );
+          },
+        );
+      }
 
       testWidgets('surplus sheet with the pickers $lang $theme', (t) async {
         setUserUiLocale(lang);

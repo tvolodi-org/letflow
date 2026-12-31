@@ -147,7 +147,8 @@ defmodule Letflow.Modules.Assets.KindChangeIssueTest do
     assert issued["state"] == "issued" and issued["posting_check"] == nil
     assert issued["number"] =~ ~r/\AAKC-\d{4}-\d{6}\z/ and issued["issued_at"]
     assert issued["posted_at"] == nil and issued["entry_id"] == nil
-    assert D.get!(ctx, saved["id"]) == issued
+    # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+    assert D.get!(ctx, saved["id"]) == Map.put(issued, "posting_missing", false)
 
     versions =
       Repo.all(
