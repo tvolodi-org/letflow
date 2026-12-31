@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:letflow/features/stock/count_detail_screen.dart';
+import 'package:letflow/features/stock/count_models.dart';
 import 'package:letflow/features/stock/documents/document_kinds.dart';
 import 'package:letflow/features/stock/stock_bars.dart';
 import 'package:letflow/features/stock/voice/post_voice_controller.dart';
@@ -344,6 +345,18 @@ void main() {
       expect(screenDateText(DateTime.parse(storedDate(shown))), shown);
     });
   }
+
+  test('the planned date of the count list follows the language', () {
+    final order = CountOrder.fromJson({
+      'id': 'c1',
+      'status': 'ordered',
+      'planned_start': '2026-12-31T12:00:00Z',
+    });
+    setUserUiLocale('kk');
+    expect(countPlannedDateText(order), '31-12-2026');
+    setUserUiLocale('en');
+    expect(countPlannedDateText(order), '2026-12-31');
+  });
 
   test('a quantity loses its zeros and takes the sign of the language', () {
     setUserUiLocale('ru');
