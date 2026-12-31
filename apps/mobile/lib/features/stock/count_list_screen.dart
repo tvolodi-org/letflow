@@ -14,6 +14,8 @@ import '../../renderers/renderer_state_view.dart';
 import 'count_api.dart';
 import 'count_list_controller.dart';
 import 'count_models.dart';
+import 'count_names.dart';
+import 'documents/document_pickers.dart';
 import 'stock_providers.dart';
 
 const String kStockCountsPath = '/stock/counts';
@@ -31,8 +33,10 @@ class _CountListScreenState extends ConsumerState<CountListScreen> {
   @override
   void initState() {
     super.initState();
+    final gateway = ref.read(stockGatewayProvider);
     _controller = CountListController(
-      StockCountApi(ref.read(stockGatewayProvider)),
+      StockCountApi(gateway),
+      CountNames(PickerLoader(gateway)),
     )..addListener(_onChange);
     unawaited(_controller.load());
   }
@@ -99,8 +103,31 @@ class _CountListScreenState extends ConsumerState<CountListScreen> {
     );
   }
 
-  Widget _rows(BuildContext context, CountPage<CountOrder> page) {
-    if (page.rows.isEmpty) {
+  /// Under the number: the state of the count, the place (or its
+  /// department) and the planned date (T-5456). Never an id.
+  String _rowSubtitle(CountOrder o) {
+    final parts = <String>[countStatusLabel(o.status)];
+    final place = _placeLabel(o);
+    if (place.isNotEmpty) parts.add(place);
+    final planned = countPlannedDateText(o);
+    if (planned.isNotEmpty) {
+      parts.add('${tr('stock.counts.planned')} $planned');
+    }
+    return parts.join(' · ');
+  }
+
+  /// The name of the first place of the count, or the name of its
+  /// department when the count names no place.
+  String _placeLabel(CountOrder o) {
+    if (o.locationIds.isNotEmpty) {
+      return _controller.names.nameOf(o.locationIds.first, kCountLocationType);
+    }
+    final department = o.orgUnitId;
+    if (department == null || department.isEmpty) return '';
+    return _controller.names.nameOf(department, kCountDepartmentType);
+  }
+
+  Widget _rows(BuildContext context, CountPage<CountOrder> page) {    if (page.rows.isEmpty) {
       return Center(
         key: const Key('stock-counts-empty'),
         child: Text(tr('stock.counts.empty')),
@@ -112,7 +139,7 @@ class _CountListScreenState extends ConsumerState<CountListScreen> {
           ListTile(
             key: Key('stock-count-${o.id}'),
             title: Text(o.number ?? o.id),
-            subtitle: Text(o.note ?? ''),
+            subtitle: Text(_rowSubtitle(o)),
             onTap: () =>
                 context.go('$kStockCountsPath/${Uri.encodeComponent(o.id)}'),
           ),
