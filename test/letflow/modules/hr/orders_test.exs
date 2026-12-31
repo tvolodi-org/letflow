@@ -51,6 +51,11 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   @hand_written_kinds ["bonus", "weekend_work", "overtime", "business_trip", "transfer"]
 
   setup do
+    # The orders of this file are dated 2026 and a year series takes only a date of its current
+    # year, so the clock of the number sequences is pinned (T-5589: red from 1 January 2027).
+    Application.put_env(:letflow, :number_sequences_clock, fn -> ~U[2026-06-15 12:00:00Z] end)
+    on_exit(fn -> Application.delete_env(:letflow, :number_sequences_clock) end)
+
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4425-a")
     b = TenantFixture.provisioned_tenant!(slug_prefix: "t4425-b")
 
@@ -576,6 +581,25 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     # the next order of the series gets the next number
     id2 = create!(a, o, [c2])["record_id"]
     assert body_of(approve(a, o, id2))["number"] == "HR-2026-02-К"
+  end
+
+  # T-5589: the register, the card's document list and the order's own read carry the number of an
+  # approved order (the web screens show it and the cancel dialog searches by it).
+  test "B3-7: an approved order carries its number in every read, a draft carries none", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = create!(a, o, [c1])["record_id"]
+    draft_id = create!(a, o, [c1])["record_id"]
+    assert approve(a, o, id).status == 200
+
+    for path <- ["/orders", "/employees/#{c1}/documents"] do
+      items = body_of(hr_call(a, :get, path, o))["items"]
+      by_id = Map.new(items, &{&1["record_id"], &1})
+      assert by_id[id]["number"] == "HR-2026-01-К"
+      refute Map.has_key?(by_id[draft_id], "number")
+    end
+
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["number"] == "HR-2026-01-К"
+    refute Map.has_key?(body_of(hr_call(a, :get, "/orders/#{draft_id}", o)), "number")
   end
 
   test "B3-2: two separate history facts, executed then approved, by the actor", ctx do
