@@ -285,7 +285,8 @@ defmodule Letflow.Modules.Assets.PostingTest do
       })
 
     D.status!(conn, 404)
-    assert D.get!(ctx, doc["id"]) == posted
+    # REQ-756: the read of one document carries `posting_missing`; the write response does not.
+    assert D.get!(ctx, doc["id"]) == Map.put(posted, "posting_missing", false)
     assert D.counts(ctx, doc["id"]) == %{entries: %{"commission" => 1}, marks: 1}
   end
 end
