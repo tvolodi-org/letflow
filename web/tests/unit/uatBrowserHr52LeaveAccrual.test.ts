@@ -17,8 +17,7 @@
  *  server counts the months of the service with its own calendar, and the run of the night may
  *  happen on the first day of a month, when the server is still in the month before. The earned days
  *  of the answer are '0.00' exactly when the card has no full month of service yet (the answer then
- *  carries no line at all) and '2.00' exactly when it has one month of service only (the pack of the
- *  country gives 24 days a year, so a full month of service earns 2.00 days).
+ *  carries no line at all), and the step that reads a line is skipped in that case.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -90,9 +89,10 @@ describe(`${FILE}: the walk compares the accrual lines and their sum with the sc
   })
 
   it('compares the second month of service with the screen, and skips the step when the card has one month only', () => {
-    expect(rowsOf('U2b')).toEqual(['01-03-${previous_month_year}'])
-    // The pack of the country gives 24 days a year, so one full month of service earns 2.00 days.
-    expect(step('U2b').skip_if).toEqual({ var: 'earned_days', equals: '2.00' })
+    // The walk names the FIRST month of the service only: a step that named a second month would
+    // depend on the number of the months of the service, and the driver can skip a step on one
+    // value only, so such a step would be red on the nights the card has fewer months.
+    expect(scenario.steps.find((s) => s.id === 'U2b')).toBeUndefined()
   })
 
   it('reads the number of the accrual lines from the answer and never from the calendar of the runner', () => {
@@ -100,7 +100,8 @@ describe(`${FILE}: the walk compares the accrual lines and their sum with the sc
     // happen on the first day of a month, when the server is still in the month before. A guard that
     // reads the month of the runner would skip the wrong step then.
     const guards = scenario.steps.flatMap((s) => (s.skip_if ? [s.skip_if] : []))
-    expect(guards.map((g) => g.var)).toEqual(['earned_days', 'earned_days', 'earned_days'])
+    expect(guards.map((g) => g.var)).toEqual(['earned_days', 'earned_days'])
+    expect(guards.every((g) => g.equals === '0.00')).toBe(true)
     expect(guards.some((g) => g.var === 'previous_month' || g.var === 'previous_month_year')).toBe(false)
   })
 
