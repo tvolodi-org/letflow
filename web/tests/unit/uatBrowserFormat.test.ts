@@ -304,6 +304,33 @@ describe('actors: a tenant admin made in the same run (worked case)', () => {
     await open(mk('https://qa.example/admin/tenants'))('admin', { login: 'platform' }, {})
     expect(visited).toEqual(['https://qa.example'])
   })
+  it('T-5513: an API step during the sign-in of a blank actor does not move its page, and the token is the one of its own address', async () => {
+    type Req = { headers: () => Record<string, string>; url: () => string }
+    const req = (origin: string, token: string): Req => ({ headers: () => ({ authorization: token }), url: () => `${origin}/api/v1/me/access` })
+    const visited: string[] = []
+    const listeners: ((r: Req) => void)[] = []
+    const waiting: { match: (r: Req) => boolean; done: (r: Req) => void }[] = []
+    const emit = (r: Req) => {
+      listeners.forEach((l) => l(r))
+      waiting.filter((w) => w.match(r)).forEach((w) => w.done(r))
+    }
+    const page = {
+      url: () => 'https://idp.example/realms/co/login', // the click on "Sign In" has not come back yet
+      on: (_e: string, l: (r: Req) => void) => void listeners.push(l),
+      waitForRequest: (match: (r: Req) => boolean) => new Promise<Req>((done) => waiting.push({ match, done })),
+      goto: async (u: string) => void visited.push(u),
+    }
+    const browser = { newContext: async () => ({ addInitScript: async () => undefined, newPage: async () => page }) }
+    const open = realOpener({} as never, browser as never, 'https://qa.example', 'en', { width: 1, height: 1 })
+    const a = await open('tenant_admin', { login: 'blank', base: 'https://co.example' } as never, {})
+    const token = a.session.bearer()
+    emit(req('https://co.example', 'Bearer company'))
+    expect(await token).toBe('Bearer company')
+    expect(visited).toEqual([])
+    // A later request of the same tab to another address (the platform's own session) does not take the token over.
+    emit(req('https://qa.example', 'Bearer platform'))
+    expect(await a.session.bearer()).toBe('Bearer company')
+  })
   it('an undeclared actor is refused', async () => {
     const t = setup(200)
     await expect(t.reg.get('ghost')).rejects.toThrow(/not declared/)
