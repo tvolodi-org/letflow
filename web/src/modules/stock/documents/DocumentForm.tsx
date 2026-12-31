@@ -22,6 +22,7 @@ import { DateField, DateTimeField } from '@/components/ui/DateField'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
 import { Select, type PickerEmptyState } from '@/components/ui/Select'
 import { RefPicker } from '@/components/ui/RefPicker'
+import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 
 /** The empty state of a picker of this form: the text (what is missing) is always given. */
 type PickerEmpty = PickerEmptyState & { text: string }
@@ -69,6 +70,8 @@ export interface DocumentFormProps {
 
 export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props }: DocumentFormProps) {
   const onKindChange = props.onKindChange
+  // T-5428: on a phone the form has one way back (the arrow above the name).
+  const phone = usePhoneLayout()
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const { can, userId } = useAccess()
@@ -305,9 +308,13 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
             <Button variant="primary" loading={save.isPending} onClick={submit} disabled={saveBlocked} title={saveBlocked ? missingTexts.join(' ') : undefined}>
               {t('stock.doc.save')}
             </Button>
-            <Button variant="ghost" onClick={onCancel}>
-              {t('stock.doc.dialog.back')}
-            </Button>
+            {/* T-5428: on a phone the form has ONE way back - the arrow above the name; the second
+                back button took the user to the same place twice. */}
+            {!phone && (
+              <Button variant="ghost" onClick={onCancel}>
+                {t('stock.doc.dialog.back')}
+              </Button>
+            )}
           </>
         }
       >

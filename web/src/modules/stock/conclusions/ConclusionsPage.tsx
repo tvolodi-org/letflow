@@ -15,6 +15,8 @@ import { DetailHeader } from '@/components/ui/DetailHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 import { PaginationControls } from '@/components/ui/PaginationControls'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
@@ -75,6 +77,8 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
   const [formTakesEscape, setFormTakesEscape] = useState(false)
   const [dialogTakesEscape, setDialogTakesEscape] = useState(false)
   const applied = useDebounce(search.trim(), 300)
+  // T-5428 (rule 29b): on a phone the page header gives way to the row of the open record or form.
+  const phone = usePhoneLayout()
   const query: ConclusionQuery = { ...filters, search: applied, sort, dir }
 
   // a page number belongs to one set of filters: any other set starts at its first page
@@ -101,6 +105,8 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
   const rows = list.data?.rows ?? []
   const total = list.data?.total ?? 0
   const filtered = applied !== '' || JSON.stringify(filters) !== JSON.stringify(NO_FILTERS)
+  // T-5428: the number of the active filters (the sort is not a filter) - it stands in the button of the phone.
+  const activeFilterCount = Object.values(filters).filter((value) => value !== '').length
   const clear = () => {
     setFilters(NO_FILTERS)
     setSearch('')
@@ -251,21 +257,29 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
   return (
     <>
       {anyPickerTruncated(items) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
-      <PageHeader
-        eyebrow={t('eyebrow')}
-        title={t('title')}
-        lede={t('lede')}
-        actions={
-          <>
-            <StockHelpLink topic="conclusions" />
-            {canPost ? <Button variant="primary" onClick={() => open('new')}>{t('new')}</Button> : undefined}
-          </>
+      {!(phone && selectedId !== undefined) && (
+        <PageHeader
+          eyebrow={t('eyebrow')}
+          title={t('title')}
+          lede={t('lede')}
+          primary={canPost ? <Button variant="primary" onClick={() => open('new')}>{t('new')}</Button> : undefined}
+          more={<StockHelpLink topic="conclusions" />}
+        />
+      )}
+      {/* T-5428: the filters of this screen stand in the shared FilterBar: on a phone the search stays and
+          the rest of the filters stands behind one button "Filters (2)". */}
+      <FilterBar
+        testId="conclusions-filters"
+        className="lf-concl__filters"
+        search={
+          <Field label={t('search')} hint={t('searchHint')} width="m">
+            <input type="search" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
+          </Field>
         }
-      />
-      <div className="lf-toolbar" data-testid="conclusions-filters">
-        <Field label={t('search')} hint={t('searchHint')} width="m">
-          <input type="search" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
-        </Field>
+        onClear={clear}
+        activeCount={activeFilterCount}
+        labels={{ clear: t('clear') }}
+      >
         {select('kind', t('col.kind'), ['import', 'export'], 'kind')}
         {select('state', t('col.state'), ['draft', 'registered', 'cancelled', 'all'], 'state', t('filter.state.default'))}
         {select('validity', t('filter.validity'), ['valid', 'ending', 'expired', 'not_yet_valid'], 'validity')}
@@ -295,8 +309,8 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
           onChange={setDir}
           options={['asc', 'desc'].map((value) => ({ value, label: t(`dir.${value}`) }))}
         />
-      </div>
-      {list.data && <p className="caption" data-testid="conclusions-count">{t('count', { count: total })}</p>}
+      </FilterBar>
+      {list.data && <p className="caption lf-concl__count" data-testid="conclusions-count">{t('count', { count: total })}</p>}
       {list.isError && <RegisterError error={list.error} onRetry={() => void list.refetch()} />}
       <div hidden={list.isError}>
         <ListDetail
@@ -317,7 +331,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
               selectedId={selectedId ?? null}
               emptyMessage={t(filtered ? 'empty.filtered.title' : 'empty.title')}
               emptyText={t(filtered ? 'empty.filtered.text' : 'empty.text')}
-              emptyAction={filtered ? <Button variant="secondary" onClick={clear}>{t('clear')}</Button> : canPost ? <Button variant="primary" onClick={() => open('new')}>{t('new')}</Button> : undefined}
+              emptyAction={filtered ? <Button variant="secondary" onClick={clear} data-testid="conclusions-empty-clear">{t('clear')}</Button> : canPost ? <Button variant="primary" onClick={() => open('new')}>{t('new')}</Button> : undefined}
               labels={{ loading: intl.formatMessage({ id: 'stock.common.loading' }), retry: intl.formatMessage({ id: 'stock.common.retry' }) }}
             />
           }
