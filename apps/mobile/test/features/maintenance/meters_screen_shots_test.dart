@@ -10,10 +10,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:letflow/api/api_error.dart';
+import 'package:letflow/design_system/design_system.dart';
 import 'package:letflow/api/api_client.dart';
 import 'package:letflow/features/maintenance/meters_screen.dart';
 import 'package:letflow/features/maintenance/work_orders_screen.dart';
@@ -22,6 +22,7 @@ import 'package:letflow/i18n/i18n.dart';
 import '../../support/fake_post_capable_http_gateway.dart';
 import '../../support/fake_write_gateway.dart';
 import '../../support/load_test_catalogue.dart';
+import '../../support/theme_shots.dart' show loadLetflowFonts, shotFileName;
 
 const _cardPath = '/api/v1/modules/maintenance/cards/card-1/meters';
 const _readingsPath = '/api/v1/modules/maintenance/meters/meter-1/readings';
@@ -117,7 +118,11 @@ Future<void> _shot(WidgetTester t, String name) async {
   });
 }
 
-Future<void> _pump(WidgetTester t, PostCapableHttpGateway gateway) async {
+Future<void> _pump(
+  WidgetTester t,
+  Brightness brightness,
+  PostCapableHttpGateway gateway,
+) async {
   await t.pumpWidget(
     RepaintBoundary(
       key: _key,
@@ -129,6 +134,7 @@ Future<void> _pump(WidgetTester t, PostCapableHttpGateway gateway) async {
           // first one (its controller is built in `initState`).
           key: ValueKey(gateway),
           debugShowCheckedModeBanner: false,
+          theme: letflowTheme(brightness),
           home: const MetersScreen(cardId: 'card-1'),
         ),
       ),
@@ -138,15 +144,20 @@ Future<void> _pump(WidgetTester t, PostCapableHttpGateway gateway) async {
 }
 
 /// The work orders screen of the module, whose gateway the slice widened.
-Future<void> _pumpOrders(WidgetTester t, FakeWriteGateway gateway) async {
+Future<void> _pumpOrders(
+  WidgetTester t,
+  Brightness brightness,
+  FakeWriteGateway gateway,
+) async {
   await t.pumpWidget(
     RepaintBoundary(
       key: _key,
       child: ProviderScope(
         overrides: [maintenanceGatewayProvider.overrideWithValue(gateway)],
-        child: const MaterialApp(
+        child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          home: WorkOrdersScreen(),
+          theme: letflowTheme(brightness),
+          home: const WorkOrdersScreen(),
         ),
       ),
     ),
@@ -154,25 +165,27 @@ Future<void> _pumpOrders(WidgetTester t, FakeWriteGateway gateway) async {
   await t.pumpAndSettle();
 }
 
+/// The picture of [page] at the phone width and at the wide width of the
+/// evidence matrix, under the matrix's own file names.
+Future<void> _both(
+  WidgetTester t,
+  String page,
+  String lang,
+  String theme,
+) async {
+  for (final width in const [1440, 390]) {
+    t.view.physicalSize = Size(width.toDouble(), 800);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull, reason: '$page $width');
+    final name = shotFileName(page, lang, theme, width);
+    await _shot(t, name.substring(0, name.length - '.png'.length));
+  }
+}
+
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(
-        File(
-          '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-        ).readAsBytes().then((b) => ByteData.sublistView(b)),
-      );
-    await icons.load();
-    for (final w in ['Regular', 'Medium', 'Bold']) {
-      final l = FontLoader('Roboto')
-        ..addFont(
-          File(
-            'assets/fonts/Roboto-$w.ttf',
-          ).readAsBytes().then((b) => ByteData.sublistView(b)),
-        );
-      await l.load();
-    }
+    await loadLetflowFonts();
   });
 
   for (final lang in ['en', 'ru', 'kk']) {
@@ -186,11 +199,14 @@ void main() {
         addTearDown(t.view.reset);
 
         // The list of the card's meters, with the last reading of each.
-        await _pump(t, _gateway());
-        expect(find.byKey(const Key('maintenance-meters-list')), findsOneWidget);
+        await _pump(t, brightness, _gateway());
+        expect(
+          find.byKey(const Key('maintenance-meters-list')),
+          findsOneWidget,
+        );
         expect(find.text('100 h'), findsOneWidget);
         expect(t.takeException(), isNull);
-        await _shot(t, 'maintenance-meters-$lang-$theme-390');
+        await _both(t, 'maintenance-meters', lang, theme);
 
         // The reading sheet of the meter.
         await t.tap(find.byKey(const Key('maintenance-meter-enter-meter-1')));
@@ -200,7 +216,7 @@ void main() {
           findsOneWidget,
         );
         expect(t.takeException(), isNull);
-        await _shot(t, 'maintenance-meter-reading-edit-$lang-$theme-390');
+        await _both(t, 'maintenance-meter-reading-edit', lang, theme);
 
         // The refusal of the server: the sheet keeps what was typed and
         // says why the reading was refused.
@@ -219,7 +235,7 @@ void main() {
         await _shot(t, 'maintenance-meter-reading-refusal-$lang-$theme-390');
 
         // The empty state of the list: a card without a meter.
-        await _pump(t, _emptyGateway());
+        await _pump(t, brightness, _emptyGateway());
         expect(
           find.byKey(const Key('maintenance-meters-empty')),
           findsOneWidget,
@@ -229,7 +245,7 @@ void main() {
 
         // The entry on its way: the button is disabled and the sheet shows
         // that the reading is being sent.
-        await _pump(t, _hangingGateway());
+        await _pump(t, brightness, _hangingGateway());
         await t.tap(find.byKey(const Key('maintenance-meter-enter-meter-1')));
         await t.pumpAndSettle();
         await t.enterText(
@@ -248,13 +264,13 @@ void main() {
 
         // The work orders screen of the module, whose gateway the slice
         // widened to a post-capable one.
-        await _pumpOrders(t, _gateway());
+        await _pumpOrders(t, brightness, _gateway());
         expect(
           find.byKey(const Key('maintenance-orders-list')),
           findsOneWidget,
         );
         expect(t.takeException(), isNull);
-        await _shot(t, 'maintenance-orders-$lang-$theme-390');
+        await _both(t, 'maintenance-orders', lang, theme);
       });
     }
   }

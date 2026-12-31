@@ -35,6 +35,7 @@ Future<List<VoiceDraft>> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        stockVoiceOptionsOpenProvider.overrideWith((ref) => true),
         voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
         voiceUiLocaleProvider.overrideWithValue(ui),
         tenantTokenStoreProvider.overrideWithValue(
@@ -46,7 +47,11 @@ Future<List<VoiceDraft>> _pump(
       ],
       child: MaterialApp(
         home: body is VoicePanel || body is SizedBox
-            ? StockPage(child: SingleChildScrollView(child: body))
+            ? Scaffold(
+                body: SingleChildScrollView(
+                  child: Column(children: [const StockTools(), body]),
+                ),
+              )
             : Scaffold(body: SingleChildScrollView(child: body)),
       ),
     ),
@@ -93,32 +98,39 @@ void main() {
     );
   });
 
-  test('H2c: every registered command has a catalogue line in ru, kk and en', () {
-    const postKey = 'stock.voice.help.cmd.post';
-    expect(
-      implementedVoiceCommands.map((c) => c.messageKey),
-      contains(postKey),
-      reason: 'the post command is registered with its catalogue key',
-    );
-    for (final l in ['ru', 'kk', 'en']) {
-      final cat =
-          jsonDecode(File('lib/i18n/l10n/app_$l.arb').readAsStringSync())
-              as Map<String, dynamic>;
-      expect(cat.containsKey(postKey), isTrue, reason: 'app_$l.arb: $postKey');
+  test(
+    'H2c: every registered command has a catalogue line in ru, kk and en',
+    () {
+      const postKey = 'stock.voice.help.cmd.post';
       expect(
-        cat[postKey],
-        isA<String>().having((v) => v.isNotEmpty, 'isNotEmpty', isTrue),
-        reason: 'app_$l.arb: $postKey',
+        implementedVoiceCommands.map((c) => c.messageKey),
+        contains(postKey),
+        reason: 'the post command is registered with its catalogue key',
       );
-      for (final c in implementedVoiceCommands) {
+      for (final l in ['ru', 'kk', 'en']) {
+        final cat =
+            jsonDecode(File('lib/i18n/l10n/app_$l.arb').readAsStringSync())
+                as Map<String, dynamic>;
         expect(
-          cat.containsKey(c.messageKey),
+          cat.containsKey(postKey),
           isTrue,
-          reason: 'app_$l.arb: ${c.messageKey}',
+          reason: 'app_$l.arb: $postKey',
         );
+        expect(
+          cat[postKey],
+          isA<String>().having((v) => v.isNotEmpty, 'isNotEmpty', isTrue),
+          reason: 'app_$l.arb: $postKey',
+        );
+        for (final c in implementedVoiceCommands) {
+          expect(
+            cat.containsKey(c.messageKey),
+            isTrue,
+            reason: 'app_$l.arb: ${c.messageKey}',
+          );
+        }
       }
-    }
-  });
+    },
+  );
 
   testWidgets('H2b: the help explains the pause that ends the phrase', (
     tester,
