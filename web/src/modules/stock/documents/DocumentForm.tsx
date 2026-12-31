@@ -42,6 +42,7 @@ import {
   WRITE_OFF_REASONS,
   buildBody,
   creatableKinds,
+  documentErrorInfo,
   emptyForm,
   formFromDocument,
   isOpening,
@@ -81,6 +82,11 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
   const [form, setForm] = useState<FormState>(() => (doc ? formFromDocument(doc) : emptyForm(kind)))
   const negativeBalanceLines = useStockNegativeBalance(form, tenantId, can(STOCK_POST) && can(STOCK_READ))
   const [errors, setErrors] = useState<Record<string, string>>({})
+  /** REQ-775 AC4: the line the server refused (it names it with `line_no`). The lines of a long document are
+   *  virtual rows, so the refused line is brought into view and focused; the token counts the refusals, so the
+   *  same line refused twice jumps twice. */
+  const [focusRequest, setFocusRequest] = useState<{ line: number; token: number } | null>(null)
+  const focusToken = useRef(0)
   const [banner, setBanner] = useState<string | null>(null)
   const [attempted, setAttempted] = useState(false)
   const { tabsLayout, setTab } = useDocTabs()
@@ -188,8 +194,13 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
       const placed = placeError(e)
       if (placed.key) {
         setErrors({ [placed.key]: placed.messageId })
+        // REQ-775 AC4: a refusal that names a line brings that line into view and gives it the focus (the rows
+        // of the lines are virtual, so a far line would be marked out of sight). A refusal that names a header
+        // field keeps the focus in the header - the header goes first.
+        const line = documentErrorInfo(e).lineNo
+        if (line !== undefined) setFocusRequest({ line: line - 1, token: ++focusToken.current })
+        else focusInvalid()
         if (tabsLayout) setTab(paneOfKey(placed.key))
-        focusInvalid()
       } else setBanner(t(placed.messageId))
     },
   })
@@ -539,7 +550,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
           )}
         </DocFields>
       </DocCard>
-      <LinesEditor kind={form.kind} lines={form.lines} errors={errors} onChange={(lines) => patch({ lines })} showErrors={attempted} importer={importer} negativeBalanceLines={negativeBalanceLines} />
+      <LinesEditor kind={form.kind} lines={form.lines} errors={errors} onChange={(lines) => patch({ lines })} showErrors={attempted} importer={importer} negativeBalanceLines={negativeBalanceLines} focusRequest={focusRequest ?? undefined} />
     </>
   )
 }

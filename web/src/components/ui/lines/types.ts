@@ -99,6 +99,10 @@ export interface LFLinesEditorProps<L> {
   noPermission?: boolean
   /** Errors from the caller (after Save draft, or from the server), by line index. */
   errors?: Record<number, LeError[]>
+  /** The line a refused save names (the server names it with `line_no`): the editor brings it into view and
+   *  focuses the cell of its first error. The rows are virtual, so a far line is not mounted otherwise.
+   *  `token` counts the refusals, so the same line refused twice jumps twice. */
+  focusRequest?: { line: number; token: number }
   /** A message about the whole list ("between 1 and N lines"). */
   listError?: string
   /** Live validation of one line; shown for touched lines (or all lines when `showErrors`). */
