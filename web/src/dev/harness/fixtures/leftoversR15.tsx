@@ -36,6 +36,16 @@ const ASSET_DEFS = ['assets_kind_change', 'assets_writeoff', 'assets_handover', 
   id: `d${i}`, name, description: null, version: 1, status: 'ACTIVE',
 }))
 
+/** Three processes that are running: the tile of the dashboard shows their number (T-5435). */
+const RUNNING = [1, 2, 3].map((n) => ({
+  instance_id: `aaaaaaaa-bbbb-4ccc-8ddd-00000000000${n}`,
+  definition_id: 'd0',
+  correlation_key: null,
+  scope_node_id: 'root',
+  status: 'ACTIVE',
+  started_at: '2026-11-06T09:00:00Z',
+}))
+
 export const leftoversR15Screens: HarnessScreen[] = [
   {
     name: 'r15-users',
@@ -68,12 +78,12 @@ export const leftoversR15Screens: HarnessScreen[] = [
   {
     // T-5435: the dashboard of a person who may open the running processes: the card of the running
     // processes is on the screen (and it names a running process, not an instance), so the picture
-    // shows the word of the card. The screen `r15-dashboard` above holds no permission at all, so it
-    // shows the title of the page and nothing else.
+    // shows the word of the card and the number of the running processes. The screen `r15-dashboard`
+    // above holds no permission at all, so it shows the title of the page and nothing else.
     name: 'r15-dashboard-processes',
     routes: [
       { match: p => p.startsWith('/api/v1/definitions'), reply: () => ({ status: 200, body: { items: ASSET_DEFS, next_cursor: null, count: ASSET_DEFS.length } }) },
-      { match: p => p.startsWith('/api/v1/instances'), reply: () => ({ status: 200, body: { items: [], next_cursor: null, count: 0 } }) },
+      { match: p => p.startsWith('/api/v1/instances'), reply: () => ({ status: 200, body: { items: RUNNING, next_cursor: null, count: RUNNING.length } }) },
       { match: p => p.startsWith('/api/v1/tasks'), reply: () => ({ status: 200, body: { items: [], next_cursor: null, count: 3 } }) },
     ],
     render: () => (

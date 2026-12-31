@@ -189,11 +189,18 @@ describe('T-5435: the decided words hold', () => {
     expect(GLOSSARY['action.upload']).toEqual({ en: 'Upload', ru: 'Загрузить', kk: 'Жүктеп салу' })
   })
 
-  it('the menu of the processes and the page of the processes take the word of the glossary', () => {
+  it('the menu of the processes, the page of the processes and the tile of the dashboard take the word of the glossary', () => {
     const nav = catalogue(path.join('components', 'layout', 'navMessages.ts'))
     expect(nav).toContain("GLOSSARY['nav.runningProcesses']")
     const board = catalogue(path.join('pages', 'instances', 'instancesMessages.ts'))
     expect(board).toContain("GLOSSARY['nav.runningProcesses']")
+    // One name for one place: the tile of the dashboard said "Active processes" of its own.
+    const dashboard = catalogue(path.join('pages', 'dashboard', 'TenantDashboardPage.tsx'))
+    expect(dashboard).toContain("GLOSSARY['nav.runningProcesses']")
+    const dashboardMessages = catalogue(path.join('pages', 'dashboard', 'dashboardMessages.ts'))
+    expect(dashboardMessages).not.toContain('activeInstances')
+    expect(dashboardMessages).not.toMatch(/Активные процессы/)
+    expect(dashboardMessages).not.toMatch(/Белсенді процестер/)
   })
 
   it('the state of an HR order names the approval it waits for', () => {
