@@ -113,7 +113,9 @@ describe('empty and error states', () => {
     renderStock(PATH)
     await screen.findByText('No conclusions yet')
     choose('Kind', 'import')
-    fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }))
+    // T-5428: the screen has two buttons named "Clear filters" now - the one of the shared FilterBar in the
+    // bar and the one of the empty state. The empty state is the one this test means.
+    fireEvent.click(await screen.findByTestId('conclusions-empty-clear'))
     expect(await screen.findByText('No conclusions yet')).toBeInTheDocument()
     expect(screen.getByLabelText('Kind')).toHaveValue('')
   })

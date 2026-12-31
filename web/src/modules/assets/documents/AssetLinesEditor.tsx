@@ -93,6 +93,7 @@ export function AssetLinesEditor(props: {
     const byKey: Record<string, Partial<LeColumn<LineForm>>> = {
       asset: {
         grow: true,
+        empty: (l) => l.assetId === '',
         cell: (ctx: LeCellCtx<LineForm>) => (
           <ItemPicker
             id={ctx.id}
@@ -117,6 +118,7 @@ export function AssetLinesEditor(props: {
         },
       },
       quantity: {
+        empty: (l) => l.quantity === '',
         cell: (ctx: LeCellCtx<LineForm>) => (
           <div className="lf-control lf-control--num">
             <input
