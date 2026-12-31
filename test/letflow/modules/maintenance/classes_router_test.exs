@@ -352,6 +352,9 @@ defmodule Letflow.Modules.Maintenance.ClassesRouterTest do
       assert Map.delete(Jason.decode!(foreign.resp_body), "trace_id") ==
                Map.delete(Jason.decode!(missing.resp_body), "trace_id")
 
+      # a malformed card id is the same 404, never a 500 (the card id is read as a record id)
+      assert mnt(ctx.tok_b, :get, "/cards/not-a-uuid/class").status == 404
+
       # the card of the own tenant is still there
       assert ok!(mnt(ctx.tok_a, :get, "/cards/#{card_a}/class"), 200)["class_id"] == c["id"]
     end
