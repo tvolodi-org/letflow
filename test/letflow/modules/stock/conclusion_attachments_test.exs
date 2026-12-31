@@ -19,6 +19,7 @@ defmodule Letflow.Modules.Stock.ConclusionAttachmentsTest do
   alias Letflow.Attachments.Link
   alias Letflow.Audit.Entry
   alias Letflow.Identity.User
+  alias Letflow.Modules.Stock.Conclusions
   alias Letflow.Repo
   alias Letflow.StockDocsFixture, as: D
   alias Letflow.StockFixture, as: S
@@ -370,5 +371,65 @@ defmodule Letflow.Modules.Stock.ConclusionAttachmentsTest do
     :ok = RSG.raw_user_row!(ctx.schema, user.id, "STOREKEEPER", ctx.ma.unit)
 
     token
+  end
+
+  # T-5451 (audit finding 27, Letflow.Modules.Stock.ConclusionAttachments): the state changes after
+  # the request's first, unlocked read. The change is made from a query telemetry handler, which
+  # runs in the request's own process before its write transaction.
+  defp on_first_query(match, fun) do
+    handler = "t5451-#{System.unique_integer([:positive])}"
+    me = self()
+
+    :telemetry.attach(
+      handler,
+      [:letflow, :repo, :query],
+      fn _event, _measurements, meta, _config ->
+        if self() == me and match.(meta) and Process.put({handler, :fired}, true) == nil do
+          fun.()
+          send(me, :state_changed)
+        end
+      end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+  end
+
+  defp register_directly(ctx, id),
+    do: {:ok, _} = Conclusions.register(ctx.schema, id, %{}, Ecto.UUID.generate())
+
+  test "X1-14 a registration that lands during a delete refuses it", %{tmp_dir: tmp} = ctx do
+    id = draft!(ctx)["id"]
+    file = upload!(ctx, id, tmp)
+    on_first_query(&(&1.source == "attachment_links"), fn -> register_directly(ctx, id) end)
+
+    assert delete(ctx, id, file["id"]) |> reason(409) == "conclusion_registered"
+    assert_received :state_changed
+    assert [_kept] = links(ctx, id)
+  end
+
+  test "X1-15 a registration that lands during a replace refuses it", %{tmp_dir: tmp} = ctx do
+    id = draft!(ctx)["id"]
+    file = upload!(ctx, id, tmp)
+    on_first_query(&(&1.query =~ "upload_events"), fn -> register_directly(ctx, id) end)
+
+    other = @pdf <> "% changed\n"
+    assert replace(ctx, id, file["id"], tmp, other) |> reason(409) == "conclusion_registered"
+    assert_received :state_changed
+    assert [link] = links(ctx, id)
+    assert link.id == file["id"]
+  end
+
+  test "X1-16 a cancellation that lands during an upload refuses it", %{tmp_dir: tmp} = ctx do
+    id = draft!(ctx)["id"]
+    register_directly(ctx, id)
+
+    on_first_query(&(&1.query =~ "upload_events"), fn ->
+      {:ok, _} = Conclusions.cancel(ctx.schema, id, %{"reason" => "typo"}, Ecto.UUID.generate())
+    end)
+
+    assert upload(ctx, id, tmp) |> reason(409) == "conclusion_cancelled"
+    assert_received :state_changed
+    assert links(ctx, id) == []
   end
 end
