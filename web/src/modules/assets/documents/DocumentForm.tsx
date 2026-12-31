@@ -23,7 +23,7 @@ import { Select } from '@/components/ui/Select'
 import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 import { ASSETS_POST } from '../assetsPermissions'
 import { linkedEmployeeId } from '@/lib/references'
-import { usePickerOptions, anyPickerTruncated } from '../assetsPickers'
+import { usePickerOptions, usePickerState, anyPickerTruncated } from '../assetsPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { assetsQueryKeys } from '../assetsQueryKeys'
@@ -78,9 +78,12 @@ export function DocumentForm({ kind = 'commission', doc, onDone, onCancel, title
   const [attempted, setAttempted] = useState(false)
   const { tabsLayout, setTab } = useDocTabs()
   const focusInvalid = useFocusFirstInvalid()
-  const orgUnits = usePickerOptions('org_unit')
-  const locations = usePickerOptions('location_node')
-  const employees = usePickerOptions('org_employee')
+  const unitList = usePickerState('org_unit')
+  const placeList = usePickerState('location_node')
+  const peopleList = usePickerState('org_employee')
+  const orgUnits = unitList.options
+  const locations = placeList.options
+  const employees = peopleList.options
   const cards = usePickerOptions('assets_card')
   const patch = (p: Partial<FormState>) => setForm((f) => ({ ...f, ...p }))
   // Hand over: the To department and location start as the From ones until To is touched.
@@ -175,7 +178,7 @@ export function DocumentForm({ kind = 'commission', doc, onDone, onCancel, title
         },
       }
     : undefined
-  const sideProps = { orgUnits, locations, employees, errors }
+  const sideProps = { orgUnits: unitList, locations: placeList, employees: peopleList, errors }
   const E = DocEdit
   return (
     <>

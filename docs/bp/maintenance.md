@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `maintenance` has 31 process(es): 20 implemented, 10 partial, 1 planned. Executed by: 31 direct, 0 definition.
+The area `maintenance` has 31 process(es): 21 implemented, 9 partial, 1 planned. Executed by: 31 direct, 0 definition.
 
 ## The processes of the area
 
@@ -34,7 +34,7 @@ The area `maintenance` has 31 process(es): 20 implemented, 10 partial, 1 planned
 | BP-MAINTENANCE-21 | Security: inputs that do not exist in this area (recorded, not applicable) | The operator asked for voice, webhook and old-address inputs. | TENANT_ADMIN | partial | direct | no | yes | see report |
 | BP-MAINTENANCE-22 | Security: the work order process cannot be started from outside | The work order process (maintenance_work_order) reads its write targets from its start values, so only the module may start it. | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MAINTENANCE-23 | Security: retries and malformed inputs on the creating routes | A request or an order created with the same client key and the same body is the same record (no second number, no second process); the sa... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-MAINTENANCE-24 | Equipment class and its period plan (class record, work types with periods, card link, order fields) - M-6 | A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once, and hangs ONE plan template on it; the 1000 items of Cl... | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
+| BP-MAINTENANCE-24 | Equipment class and its period plan (class record, work types with periods, card link, order fields) - M-6 | A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once, and hangs ONE plan template on it; the 1000 items of Cl... | TENANT_ADMIN (planner) | implemented | direct | no | no | see report |
 | BP-MAINTENANCE-25 | Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269 | A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with... | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-MAINTENANCE-26 | Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B | The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) insid... | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-27 | Daily sweep: the system makes the due orders (scheduled start path) - M-7 C | Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mo... | system (the Poller tick; audit actor named 'system') | implemented | direct | no | yes | see report |
@@ -349,11 +349,11 @@ Report a problem from the new-request form, the request list and the request pag
 - implementation: `partial`
 - UAT: planned -- no runner scenario yet.
 - security: no
-- automation: planned
+- automation: scenario_blocked
 
 **Gaps.**
 
-- No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): (1) the maintenance release flag is false in config/config.exs (true only in config/test.exs), so QA answers 404 for the module (release decision, owner PM); (2) the runner now has a `browser` step for module screens (scripts/uat/runner.py `_browser_step`, BROWSER_SCREENS; the default driver scripts/uat/browser_driver.py opens the screen in headless Chromium through the Python package `playwright`, the actor's session put into sessionStorage before the page scripts run, then reads data-testid values and the visible text; tests with a fake driver and a fake Playwright in scripts/uat/tests/test_browser_step.py, T-3827, M-4); no scenario uses it yet, and the run host needs the `playwright` package and a Chromium, else the step is refused as driver_missing; not yet run against QA. WAITING FOR: the flag turned on for a QA tenant (M-3, owner decision), and a scenario file that uses the step. The API half is played by BP-MAINTENANCE-01..03 once the flag is on.
+- No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): (1) the maintenance release flag is false in config/config.exs (true only in config/test.exs), so QA answers 404 for the module (release decision, owner PM); (2) the runner now has a `browser` step for module screens (scripts/uat/runner.py `_browser_step`, BROWSER_SCREENS; the default driver scripts/uat/browser_driver.py opens the screen in headless Chromium through the Python package `playwright`, the actor's session put into sessionStorage before the page scripts run, then reads data-testid values and the visible text; tests with a fake driver and a fake Playwright in scripts/uat/tests/test_browser_step.py, T-3827, M-4); no scenario uses it yet, and the run host needs the `playwright` package and a Chromium, else the step is refused as driver_missing; not yet run against QA. WAITING FOR: the flag turned on for a QA tenant (M-3, owner decision) and the first nightly verdict of the walk file of the row (test/uat/browser/BP-MAINTENANCE-09-work-requests-ui.json, T-5544), which is written and not played yet. The API half is played by BP-MAINTENANCE-01..03 once the flag is on.
 
 ## BP-MAINTENANCE-10 -- Web screens for work orders and My work orders
 
@@ -882,7 +882,7 @@ A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once
    Result: 200 with the classes sorted by code, or one class with the number of linked cards
 3. **TENANT_ADMIN (planner)**: screen `admin/maintenance/plan/:cardId (the class section of the plan page: the link of the card to a class, the exception of every work type of the class and the unlink; web/src/modules/maintenance/maintenanceRoutes.tsx::plan/:cardId -> MaintenancePlanPage; the section is web/src/modules/maintenance/MaintenanceCardClassSection.tsx)`, call `PUT /api/v1/modules/maintenance/cards/:card_id/class`, function `Letflow.Modules.Maintenance.Classes.link_card`
    Result: the card is linked to one class with its exceptions (excluded, or its own period); a second class is 409 card_has_class; class_id null unlinks
-4. **TENANT_ADMIN (planner)**: call `GET /api/v1/modules/maintenance/cards/:card_id/class`, function `Letflow.Modules.Maintenance.Classes.card_class`
+4. **TENANT_ADMIN (planner)**: screen `admin/maintenance/plan/:cardId (the class section of the plan page reads the stored link of the card: the choice of every work type and the period of an own period; web/src/modules/maintenance/MaintenanceCardClassSection.tsx)`, call `GET /api/v1/modules/maintenance/cards/:card_id/class`, function `Letflow.Modules.Maintenance.Classes.card_class`
    Result: the stored link of the card: the class, the exceptions of the card (a work it excludes, or its own period) and the date of the link; a card of another tenant answers 404
 5. **TENANT_ADMIN (planner)**: call `GET /api/v1/modules/maintenance/cards/:card_id/plan`, function `Letflow.Modules.Maintenance.Classes.card_plan`, `Letflow.Modules.Maintenance.Combine.due`
    Result: the effective works of the card and the due dates combined by the company mode (derived on read, not stored; stored plan items are M-7)
@@ -907,7 +907,7 @@ A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens of part 2 are built too: the list of the classes with the form of a new class and of a change (PR 5938 and 5957), the class section of the plan page (PR 5960), the columns Type, Planned date and Class of the work order list (PR 5951) and the two menu entries of the module (T-4953). Built now (task T-5504): the read route of the stored per-card exceptions (GET /api/v1/modules/maintenance/cards/:card_id/class, the permission of the sibling read routes, a card of another tenant answers 404). Not built: the class section of the plan page still derives the exceptions from the plan of the card and the work types of the class instead of reading that route)
+- implementation: `implemented` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens of part 2 are built too: the list of the classes with the form of a new class and of a change (PR 5938 and 5957), the class section of the plan page (PR 5960), the columns Type, Planned date and Class of the work order list (PR 5951) and the two menu entries of the module (T-4953). Built now (task T-5504): the read route of the stored per-card exceptions (GET /api/v1/modules/maintenance/cards/:card_id/class, the permission of the sibling read routes, a card of another tenant answers 404). Built now (task T-5553): the class section of the plan page reads that route, so the choices of the work types are the stored ones and not what the plan of the card derives; the row is complete)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
@@ -1180,4 +1180,4 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 ## Gaps of the area
 
 - 15 process(es) have no runner scenario: BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-12, BP-MAINTENANCE-13, BP-MAINTENANCE-20, BP-MAINTENANCE-21, BP-MAINTENANCE-24, BP-MAINTENANCE-25, BP-MAINTENANCE-26, BP-MAINTENANCE-27, BP-MAINTENANCE-28, BP-MAINTENANCE-29, BP-MAINTENANCE-30, BP-MAINTENANCE-31
-- 11 process(es) are not implemented: BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-21, BP-MAINTENANCE-24, BP-MAINTENANCE-25, BP-MAINTENANCE-26, BP-MAINTENANCE-28, BP-MAINTENANCE-29, BP-MAINTENANCE-30, BP-MAINTENANCE-31
+- 10 process(es) are not implemented: BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-21, BP-MAINTENANCE-25, BP-MAINTENANCE-26, BP-MAINTENANCE-28, BP-MAINTENANCE-29, BP-MAINTENANCE-30, BP-MAINTENANCE-31

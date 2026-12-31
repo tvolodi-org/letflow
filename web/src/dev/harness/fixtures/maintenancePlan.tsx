@@ -63,17 +63,69 @@ const PLAN = {
   ],
 }
 
+/** The STORED link of a card (M-6): the class it is linked to and the exceptions of the card. The section of
+ *  the plan page reads it; the plan of the card carries the works AFTER the exceptions are applied. */
+const LINKED_CLASS = {
+  card_id: 'c-1',
+  class_id: 'k-1',
+  exceptions: {},
+  linked_on: '2026-12-01',
+  work_anchors: {},
+}
+
+/** The card is not linked: the route answers the empty link. */
+const NO_CLASS = {
+  card_id: 'c-1',
+  class_id: null,
+  exceptions: {},
+  linked_on: null,
+  work_anchors: {},
+}
+
+/** The stored exceptions of the card: the oil change does not apply to this item, the inspection has its own
+ *  period of 18 months. */
+const LINKED_CLASS_WITH_EXCEPTIONS = {
+  ...LINKED_CLASS,
+  exceptions: { oil: { excluded: true }, inspection: { period_value: 18, period_unit: 'month' } },
+}
+
+/** The read of the stored link of the card (`GET /cards/:id/class`). */
+const classLinkRoute = (body: unknown): FixtureRoute => ({
+  match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/class$/.test(path) && method === 'GET',
+  reply: () => ({ status: 200, body }),
+})
+
+/** The read of the stored link fails: the section shows its error with a retry and no save. */
+const classLinkErrorRoute: FixtureRoute = {
+  match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/class$/.test(path) && method === 'GET',
+  reply: () => ({ status: 500, body: { title: 'Fixture error', status: 500 } }),
+}
+
+/** The read of the stored link never answers: the section shows its loading state and no save. */
+const classLinkPendingRoute: FixtureRoute = {
+  match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/class$/.test(path) && method === 'GET',
+  pending: true,
+  reply: () => ({ status: 200, body: LINKED_CLASS }),
+}
+
 const routes: FixtureRoute[] = [
   {
     match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/plan$/.test(path) && method === 'GET',
     reply: (state) => ({ status: 200, body: state === 'empty' ? { ...PLAN, works: [], due: [] } : PLAN }),
   },
+  classLinkRoute(LINKED_CLASS),
   ...classReads,
   {
     match: (path, method) => path.startsWith('/api/v1/modules/maintenance/') && method !== 'GET',
     reply: () => ({ status: 200, body: {} }),
   },
 ]
+
+/** The plan of the card: the due dates of the card (the plan route). */
+const planRoute: FixtureRoute = {
+  match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/plan$/.test(path) && method === 'GET',
+  reply: (state) => ({ status: 200, body: state === 'empty' ? { ...PLAN, works: [], due: [] } : PLAN }),
+}
 
 /** The plan of a card with exceptions: the oil change is excluded, the inspection has its own period. */
 const PLAN_WITH_EXCEPTIONS = {
@@ -144,6 +196,7 @@ const emptyRoutes: FixtureRoute[] = [
     match: (path, method) => /\/plan$/.test(path) && method === 'GET',
     reply: () => ({ status: 200, body: { ...PLAN, class: null, works: [], due: [] } }),
   },
+  classLinkRoute(NO_CLASS),
   ...classReads,
   {
     match: (path, method) => path.startsWith('/api/v1/modules/maintenance/') && method !== 'GET',
@@ -155,7 +208,12 @@ const base = { initialPath: '/plan/c-1', routePattern: '/plan/:cardId', routes }
 
 export const maintenancePlanScreens: HarnessScreen[] = [
   { name: 'maintenance-plan', ...base, render: () => withAuth(<MaintenancePlanPage />) },
-  { name: 'maintenance-plan-readonly', ...base, render: () => withAuth(<MaintenancePlanPage />, READER) },
+  {
+    name: 'maintenance-plan-readonly',
+    ...base,
+    routes: [exceptionsPlanRoute, classLinkRoute(LINKED_CLASS_WITH_EXCEPTIONS), ...classReads],
+    render: () => withAuth(<MaintenancePlanPage />, READER),
+  },
   { name: 'maintenance-plan-empty', ...base, routes: emptyRoutes, render: () => withAuth(<MaintenancePlanPage />) },
   {
     name: 'maintenance-plan-move',
@@ -166,13 +224,27 @@ export const maintenancePlanScreens: HarnessScreen[] = [
   {
     name: 'maintenance-plan-class-link',
     ...base,
-    routes: [unlinkedPlanRoute, ...classReads, linkRoute],
+    routes: [unlinkedPlanRoute, classLinkRoute(NO_CLASS), ...classReads, linkRoute],
     render: () => withAuth(<MaintenancePlanPage />),
   },
   {
     name: 'maintenance-plan-class-exceptions',
     ...base,
-    routes: [exceptionsPlanRoute, ...classReads, linkRoute],
+    routes: [exceptionsPlanRoute, classLinkRoute(LINKED_CLASS_WITH_EXCEPTIONS), ...classReads, linkRoute],
+    render: () => withAuth(<MaintenancePlanPage />),
+  },
+  {
+    // The read of the stored link fails: the section shows its error with a retry, no save and no works.
+    name: 'maintenance-plan-class-error',
+    ...base,
+    routes: [planRoute, classLinkErrorRoute, ...classReads],
+    render: () => withAuth(<MaintenancePlanPage />),
+  },
+  {
+    // The read of the stored link has not answered yet: the section shows its loading state, no save.
+    name: 'maintenance-plan-class-loading',
+    ...base,
+    routes: [planRoute, classLinkPendingRoute, ...classReads],
     render: () => withAuth(<MaintenancePlanPage />),
   },
 ]
