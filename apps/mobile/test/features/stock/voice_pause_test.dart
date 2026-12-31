@@ -67,6 +67,7 @@ Future<void> _panel(WidgetTester tester, MemoryKv prefs) async {
     ProviderScope(
       key: UniqueKey(),
       overrides: [
+        stockVoiceOptionsOpenProvider.overrideWith((ref) => true),
         voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
         voiceUiLocaleProvider.overrideWithValue('ru'),
         tenantTokenStoreProvider.overrideWithValue(
