@@ -37,8 +37,7 @@ defmodule Letflow.Modules.Assets.RemindersTest do
   end
 
   defp lead!(schema, days) do
-    {:ok, _} =
-      Installs.put_settings("assets", %{"expiry_reminder_lead_days" => days}, prefix: schema)
+    {:ok, _} = Installs.put_settings("assets", %{"expiry_reminder_days" => days}, prefix: schema)
   end
 
   defp opts, do: %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
@@ -120,16 +119,21 @@ defmodule Letflow.Modules.Assets.RemindersTest do
     assert rows(s) == []
   end
 
-  test "R-WIN-3: no lead setting or flag off sends nothing", %{schema: s} do
+  test "R-WIN-3: the default lead is 30 days; the flag off sends nothing", %{schema: s} do
     emp = employee!(s, user!(s))
     card!(s, 1, %{"valid_until" => date(1)})
-    Reminders.send_reminders(s, @now, responsible_fun: all_to(emp))
-    assert rows(s) == []
+    card!(s, 2, %{"valid_until" => date(30)})
+    card!(s, 3, %{"valid_until" => date(31)})
 
-    lead!(s, 30)
-    Application.put_env(:letflow, :asset_notifications_enabled, false)
+    # no setting at all: the default lead of 30 days (REQ-754)
     Reminders.send_reminders(s, @now, responsible_fun: all_to(emp))
-    assert rows(s) == []
+    assert length(rows(s)) == 2
+
+    # the flag off: nothing new is sent
+    Application.put_env(:letflow, :asset_notifications_enabled, false)
+    card!(s, 4, %{"valid_until" => date(2)})
+    Reminders.send_reminders(s, @now, responsible_fun: all_to(emp))
+    assert length(rows(s)) == 2
   end
 
   test "R-DUP-1: repeated calls send once; R-DUP-2: a renewed date sends again", %{schema: s} do
@@ -166,7 +170,8 @@ defmodule Letflow.Modules.Assets.RemindersTest do
     assert rows(s) == []
   end
 
-  test "R-REC-2: the recipient is the employee's user; the default seam gives none", %{schema: s} do
+  test "R-REC-2: the recipient is the employee's user; a card that is not in the register gives none",
+       %{schema: s} do
     lead!(s, 30)
     uid = user!(s)
     emp = employee!(s, uid)
@@ -209,24 +214,40 @@ defmodule Letflow.Modules.Assets.RemindersTest do
   end
 
   test "R-SET-1: the lead-time setting is validated and read", %{schema: s} do
-    assert Assets.expiry_lead_days(s) == nil
+    # no setting at all: the default of the requirement (30 days)
+    assert Assets.expiry_lead_days(s) == 30
 
     for d <- [1, 3650],
         do:
           assert(
             {:ok, _} =
-              Installs.put_settings("assets", %{"expiry_reminder_lead_days" => d}, prefix: s)
+              Installs.put_settings("assets", %{"expiry_reminder_days" => d}, prefix: s)
           )
 
     assert Assets.expiry_lead_days(s) == 3650
 
     for bad <- [0, 3651, "30", 1.5] do
       assert {:error, {:settings_validation_failed, _}} =
-               Installs.put_settings("assets", %{"expiry_reminder_lead_days" => bad}, prefix: s)
+               Installs.put_settings("assets", %{"expiry_reminder_days" => bad}, prefix: s)
     end
 
     assert {:error, {:settings_validation_failed, _}} =
              Installs.put_settings("assets", %{"other" => 1}, prefix: s)
+
+    # the key the module had before REQ-754 is still read, and the new one wins
+    assert {:ok, _} =
+             Installs.put_settings("assets", %{"expiry_reminder_lead_days" => 14}, prefix: s)
+
+    assert Assets.expiry_lead_days(s) == 14
+
+    assert {:ok, _} =
+             Installs.put_settings(
+               "assets",
+               %{"expiry_reminder_days" => 7, "expiry_reminder_lead_days" => 14},
+               prefix: s
+             )
+
+    assert Assets.expiry_lead_days(s) == 7
   end
 
   test "R-POL-1: sweep/1 needs the flag and an assets install", %{schema: s} do
