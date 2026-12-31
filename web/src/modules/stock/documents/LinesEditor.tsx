@@ -89,6 +89,9 @@ export function LinesEditor(props: {
   onChange: (lines: LineForm[]) => void
   /** A save was attempted: show the errors of every line. */
   showErrors?: boolean
+  /** REQ-775 AC4: the line the server refused (it names it with `line_no`); the editor scrolls to it and
+   *  focuses it, so a refusal at a far line of a long document is not marked out of sight. */
+  focusRequest?: { line: number; token: number }
   readOnly?: boolean
   noPermission?: boolean
   /** REQ-838: zero-based line indexes whose lowering total exceeds the exact on-hand key. Never a validation error. */
@@ -291,6 +294,7 @@ export function LinesEditor(props: {
         readOnly={props.readOnly}
         noPermission={props.noPermission}
         errors={errors}
+        focusRequest={props.focusRequest}
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}

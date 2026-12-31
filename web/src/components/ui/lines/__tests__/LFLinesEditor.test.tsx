@@ -345,6 +345,26 @@ describe('U10 errors', () => {
   })
 })
 
+describe('REQ-775 AC4 the refused line comes into view', () => {
+  it('a far line the caller refused is scrolled to and takes the focus', async () => {
+    const { rerender } = render(<Host initial={mk(1000)} max={1000} />)
+    // the window of the virtual rows holds the first lines only: the far line is not mounted
+    const rowOfNo = (no: number) => rows().find((r) => r.querySelector('td.is-idx')?.textContent === String(no))
+    expect(rowOfNo(735)).toBeUndefined()
+    rerender(
+      <Host
+        initial={mk(1000)}
+        max={1000}
+        errors={{ 734: [{ col: 'qty', message: 'The quantity is not valid.' }] }}
+        focusRequest={{ line: 734, token: 1 }}
+      />,
+    )
+    await waitFor(() => expect(rowOfNo(735)).toBeTruthy())
+    expect(within(rowOfNo(735)!).getByLabelText('Quantity')).toHaveFocus()
+    expect((screen.getByTestId('lines-scroll') as HTMLElement).scrollTop).toBeGreaterThan(0)
+  })
+})
+
 describe('U11 states', () => {
   it('no permission, loading, error with Retry, empty with the actions, read-only', () => {
     const retry = vi.fn()

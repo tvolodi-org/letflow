@@ -150,12 +150,15 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   // ---- focus ----
   const pending = useRef<{ id: number; col: string } | null>(null)
   const [, bump] = useState(0)
-  const focusCell = (index: number, col: string) => {
-    pending.current = { id: idsRef.current[index]!, col }
-    const pos = view.indexOf(index)
-    if (pos >= 0) gridV.scrollToRow(pos)
-    bump((n) => n + 1)
-  }
+  const focusCell = useCallback(
+    (index: number, col: string) => {
+      pending.current = { id: idsRef.current[index]!, col }
+      const pos = view.indexOf(index)
+      if (pos >= 0) gridV.scrollToRow(pos)
+      bump((n) => n + 1)
+    },
+    [view, gridV.scrollToRow],
+  )
   useEffect(() => {
     const p = pending.current
     if (!p) return
@@ -166,7 +169,7 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
       pending.current = null
     }
   })
-  const editableCols = columns.filter((c) => c.cell)
+  const editableCols = useMemo(() => columns.filter((c) => c.cell), [columns])
   const firstCol = editableCols[0]?.key ?? 'item'
 
   // ---- add, duplicate, delete ----
@@ -448,6 +451,35 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
     }
     setFlash(ids[after]!)
   }
+
+  // ---- jump to the line a refused save names ----
+  // The rows are virtual: only the window is mounted, so a refusal at a far line (the server names it with
+  // line_no) would leave the user at the top of the list, with the line marked nowhere in sight. The line the
+  // caller refused comes into view and takes the focus.
+  const jumped = useRef(-1)
+  const focusRequest = props.focusRequest
+  useEffect(() => {
+    if (!focusRequest) return
+    if (jumped.current === focusRequest.token) return
+    const line = focusRequest.line
+    const id = idsRef.current[line]
+    if (id === undefined) return
+    if (effMode === 'form') {
+      // the line by line mode shows one line at a time: the refused line opens in its own form
+      jumped.current = focusRequest.token
+      setForm({ open: true, idx: line, draft: lines[line]!, showErr: true })
+      return
+    }
+    if (search.trim() !== '') {
+      // the view is filtered and the refused line may be hidden by the filter: clear it, then jump
+      setSearch('')
+      return
+    }
+    jumped.current = focusRequest.token
+    const bad = props.errors?.[line]?.find((e) => e.col)?.col ?? firstCol
+    focusCell(line, editableCols.some((c) => c.key === bad) ? bad : firstCol)
+    setFlash(id)
+  }, [focusRequest, focusCell, search, props.errors, editableCols, firstCol, effMode, lines])
 
   // ---- status line (errors of the focused row) ----
   const [focusLine, setFocusLine] = useState<number | null>(null)
