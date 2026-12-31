@@ -6,6 +6,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { COUNTS, FULL, LIST, fakeCounts, refusal, renderAssets, writes } from './assetCountsTestKit'
+import { choose } from './assetsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -14,6 +15,9 @@ vi.mock('@/auth/AuthContext', () => ({
 }))
 const clientMock = vi.hoisted(() => ({ post: vi.fn(), put: vi.fn(), patch: vi.fn(), get: vi.fn(), delete: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
+
+const UNIT = 'asset-count-field-org-unit'
+const CHAIR = 'asset-count-field-chair'
 
 beforeEach(() => {
   for (const m of Object.values(clientMock)) m.mockReset()
@@ -24,7 +28,6 @@ afterEach(() => cleanup())
 async function openForm() {
   await userEvent.click(await screen.findByTestId('count-new'))
   const form = await screen.findByTestId('count-order-form')
-  await waitFor(() => expect(within(form).getByRole('option', { name: /Warehouse/ })).toBeInTheDocument())
   return form
 }
 const setTimes = (form: HTMLElement, start: [string, string], end: [string, string]) => {
@@ -39,6 +42,8 @@ describe('T4 local checks', () => {
     fakeCounts(clientMock)
     renderAssets(LIST, FULL)
     const form = await openForm()
+    // the chair is a person: the empty field asks for a name or a personnel number (design note)
+    expect(within(form).getByTestId(`${CHAIR}-input`)).toHaveAttribute('placeholder', 'Search by name or personnel number')
     await userEvent.click(within(form).getByTestId('count-save'))
     const banner = await within(form).findByText(/Department, Kinds of assets, Planned start, Planned end, Commission chair/)
     expect(banner).toBeInTheDocument()
@@ -50,9 +55,9 @@ describe('T4 local checks', () => {
     fakeCounts(clientMock)
     renderAssets(LIST, FULL)
     const form = await openForm()
-    await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
+    await choose(UNIT, 'u1')
     await userEvent.click(within(form).getByTestId('kind-fixed'))
-    await userEvent.selectOptions(within(form).getByLabelText('Commission chair'), 'e1')
+    await choose(CHAIR, 'e1')
     const endText = 'The end must be after the start and at most 96 hours later.'
     setTimes(form, ['2026-11-10', '09:00'], ['2026-11-09', '09:00'])
     await userEvent.click(within(form).getByTestId('count-save'))
@@ -72,10 +77,10 @@ describe('T5 server refusals at the field', () => {
     fakeCounts(clientMock, { fail: { 'POST ': refusal(422, reason) } })
     renderAssets(LIST, FULL)
     const form = await openForm()
-    await userEvent.selectOptions(within(form).getByLabelText('Department'), 'u1')
+    await choose(UNIT, 'u1')
     await userEvent.click(within(form).getByTestId('kind-fixed'))
     setTimes(form, ['2026-11-10', '09:00'], ['2026-11-11', '09:00'])
-    await userEvent.selectOptions(within(form).getByLabelText('Commission chair'), 'e1')
+    await choose(CHAIR, 'e1')
     await userEvent.click(within(form).getByTestId('count-save'))
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(COUNTS, expect.anything()))
     return form
