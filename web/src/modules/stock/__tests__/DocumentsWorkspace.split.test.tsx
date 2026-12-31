@@ -3,8 +3,8 @@
  *  jsdom has no layout, so the container width is stubbed (1600 px) and the panes report fixed rects. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { resetDefaultLayoutStore } from '@/hooks/useLayoutPrefs'
+import { act, cleanup, renderHook, screen, waitFor } from '@testing-library/react'
+import { resetDefaultLayoutStore, useLayoutPrefs } from '@/hooks/useLayoutPrefs'
 import { LAYOUT_STORAGE_KEY } from '@/lib/layoutStore'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { DOCS, LIST, fakeMasters, renderStock, stockDoc, withPost } from './stockTestKit'
@@ -123,14 +123,18 @@ describe('T-1443 document screen splitters', () => {
     expect(JSON.parse(localStorage.getItem(key)!).screens['stock.documents'].panes.row).toEqual([5, null])
   })
 
-  it('S6 Reset layout clears the screen: variables and column widths', async () => {
+  it('S6 Reset layout leaves the page: the screen has no button of its own, and the reset of the menu of the person forgets its sizes', async () => {
     serve([doc()])
     renderStock(`${LIST}/d1`, withPost)
     const ws = await screen.findByTestId('document-workspace')
     await waitFor(() => expect(handles(ws)).toHaveLength(2))
     key(handles(ws)[0]!, 'ArrowRight')
     expect(ws.style.getPropertyValue('--lf-pane-1')).not.toBe('')
-    fireEvent.click(screen.getByTestId('reset-layout'))
+    // T-5428 (the rule of the design, 31 Dec): the button of the screen leaves the page - the action is
+    // in the menu of the person, which forgets every saved size.
+    expect(screen.queryByTestId('reset-layout')).toBeNull()
+    const { result } = renderHook(() => useLayoutPrefs())
+    act(() => result.current.resetAll())
     await waitFor(() => expect(ws.style.getPropertyValue('--lf-pane-1')).toBe(''))
   })
 
