@@ -49,7 +49,7 @@ export function CountResultRow({
 }: {
   orderId: string
   line: CountResultLine
-  /** The decisions are open while the sheet is signed and nobody has signed the result yet. */
+  /** The decisions are open while the sheet is signed, nobody has signed the result yet and the caller may sign it. */
   editable: boolean
   /** The line a refusal at signing named. */
   refused?: boolean

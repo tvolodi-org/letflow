@@ -237,10 +237,32 @@ describe('count result: the whole panel', () => {
     expect(posts().some(([p]) => String(p).endsWith('/result/sign'))).toBe(true)
   })
 
-  it('shows the panel to a reader without the count record', async () => {
-    fake()
+  it('shows the panel to a reader without the count record, and reads the decisions', async () => {
+    fake({ signer: { held: false } })
     await open(READ_ONLY)
     await waitFor(() => expect(screen.getByTestId('result-lines')).toBeInTheDocument())
+    // The reader is outside the signing role: the server refuses its decision, so the line is read only.
+    expect(screen.queryByTestId('result-choice-select-1')).toBeNull()
+    expect(screen.getByTestId('result-decision-1')).toHaveTextContent('Decision: Write off')
+  })
+
+  it('reads the decisions for a person who does not hold the signing role', async () => {
+    fake({ signer: { held: false } })
+    await open()
+    await screen.findByTestId('result-line-1')
+    // Only the person who may sign decides: the choice is not offered, the decision stands as it is.
+    expect(screen.queryByTestId('result-choice-select-1')).toBeNull()
+    expect(screen.getByTestId('result-decision-1')).toHaveTextContent('Decision: Write off')
+    expect(screen.queryByTestId('result-save-1')).toBeNull()
+  })
+
+  it('reads the decisions when the signing role is not set up', async () => {
+    fake({ signer: { configured: false, held: false } })
+    await open()
+    await screen.findByTestId('result-line-1')
+    // Nobody may sign, so nobody may decide.
+    expect(screen.queryByTestId('result-choice-select-1')).toBeNull()
+    expect(screen.getByTestId('result-decision-1')).toHaveTextContent('Decision: Write off')
   })
 })
 

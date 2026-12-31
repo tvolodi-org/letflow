@@ -3,7 +3,9 @@
  *  sheet is signed, and the result is read only after it is signed.
  *
  *  The panel holds the lines whose decision is changed and not saved: the signing stops at them, the line is
- *  marked and the page scrolls to it. Nothing is sent while a decision waits to be saved. */
+ *  marked and the page scrolls to it. Nothing is sent while a decision waits to be saved.
+ *
+ *  Only the person who may sign decides: a reader outside the signing role reads the decisions of the lines. */
 import { useCallback, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useQuery } from '@tanstack/react-query'
@@ -88,7 +90,9 @@ function ResultBody({
 }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
-  const editable = result.status === 'sheet_signed'
+  // The decisions are open to the person who may sign: the server refuses the decision of anybody else
+  // (`CountSigner.check` -> `signer_role_not_held`), so a reader outside the signing role reads them.
+  const editable = result.status === 'sheet_signed' && result.signer_role.configured && result.signer_role.held
   const signed = result.status === 'signed' || result.signed_at !== null
   const unsaved = Object.keys(dirty).filter((k) => dirty[Number(k)]).map((k) => Number(k))
   return (
