@@ -716,6 +716,16 @@ samp {
 .lf-toolbar__search { flex: 1 1 16rem; }
 .lf-toolbar__search .lf-field { min-width: 10rem; }
 
+/* T-5537: a bar that gives its search as the `search` of the bar keeps the place that search had as a
+   child of the bar: the free space of the bar does not go to the search, so the other filters of the
+   row do not move on the desktop (the phone takes the free space: the rule of T-5428). A search without
+   a label (a raw input) keeps the bottom of the row, as every other control without a label does. */
+@media (min-width: 641px) {
+  .lf-toolbar--search-inline .lf-toolbar__search { flex: 0 1 auto; }
+  .lf-toolbar--search-bare .lf-toolbar__search { align-self: flex-end; }
+  .lf-toolbar--search-bare .lf-toolbar__search > input { width: 280px; }
+}
+
 /* A not-found banner's link back to the list: at narrow width the ListDetail back row above the pane already does that job (one back control, T-5126). */
 @container lfhost (max-width: 900px) {
   .lf-reg[data-detail="open"] .lf-not-found-back,
@@ -971,6 +981,7 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
   .lf-toolbar--phone { flex-wrap: nowrap; align-items: flex-end; gap: var(--space-2); }
   .lf-toolbar--phone .lf-toolbar__search { flex: 1 1 auto; min-width: 0; }
   .lf-toolbar--phone .lf-toolbar__search .lf-field { width: 100%; min-width: 0; }
+  .lf-toolbar--phone .lf-toolbar__search > input { width: 100%; min-width: 0; }
   .lf-toolbar--phone .lf-toolbar__phone { flex: 0 0 auto; }
 
   .lf-toolbar--sheet { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: 0; background: none; border: 0; border-radius: 0; }

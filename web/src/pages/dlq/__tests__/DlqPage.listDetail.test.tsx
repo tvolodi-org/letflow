@@ -18,6 +18,7 @@ vi.mock('@/auth/AuthContext', () => ({ useAuth: vi.fn() }))
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import DlqPage from '@/pages/dlq/DlqPage'
+import { phoneMedia } from '@/test-utils/phoneLayout'
 
 const SESSION = {
   token: 'tok',
@@ -90,5 +91,21 @@ describe('T-1893 DlqPage on ListDetail', () => {
     fireEvent.click(screen.getAllByTestId('datatable-row')[0]!)
     fireEvent.keyDown(screen.getByTestId('dlq-detail-panel'), { key: 'Escape' })
     expect(screen.queryByTestId('dlq-detail-panel')).not.toBeInTheDocument()
+  })
+})
+
+describe('T-5537 the search of the bar on a phone', () => {
+  it('stands on the page without opening "Filters"', () => {
+    vi.stubGlobal('matchMedia', phoneMedia())
+    try {
+      mountPage()
+      expect(screen.getByTestId('filter-bar-search')).toContainElement(screen.getByTestId('dlq-filter-search'))
+      // the button of the filters is there, the sheet is not open: the search is not behind it
+      expect(screen.getByTestId('filter-bar-filters')).toBeInTheDocument()
+      expect(screen.queryByTestId('filter-bar-sheet')).toBeNull()
+      expect(screen.queryByTestId('dlq-filter-status')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
