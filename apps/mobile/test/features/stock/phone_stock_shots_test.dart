@@ -1,19 +1,31 @@
-// T-5508: pictures of the stock screens and the task screen at 390 x 844,
-// with the state bar of the phone drawn over the safe area, so that nothing
+// T-5508: pictures of the stock screens and the task screen at 390 x 844
+// (and at 1440, which the evidence matrix asks for), with the state bar of the phone drawn over the safe area, so that nothing
 // can lie under it. Writes PNGs to $TEAM_TASKDIR/shots.
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/design_system/design_system.dart';
+import 'package:letflow/features/stock/voice/post_voice_controller.dart';
+import 'package:letflow/features/stock/voice/post_voice_page.dart';
+import 'package:letflow/features/stock/voice/voice_api.dart';
 
 import '../../support/load_test_catalogue.dart';
 import '../../support/theme_shots.dart';
+import 'fakes_voice.dart';
 import 'phone_stock_harness.dart';
 
 final _key = GlobalKey();
 const double _barHeight = 40;
+
+const _summaries = {
+  'en': 'Post the document: issue. Line 1: white paint, 3 pcs.',
+  'ru': 'Провести документ: расход. Позиция 1: краска белая, 3 шт.',
+  'kk': 'Құжатты өткізу: шығыс. Жол 1: ақ бояу, 3 дана.',
+};
 
 Widget _frame(Widget app) => RepaintBoundary(
   key: _key,
@@ -69,8 +81,16 @@ void main() {
       testWidgets('phone stock shots $lang ${brightness.name}', (t) async {
         t.view.padding = const FakeViewPadding(top: _barHeight);
         t.view.viewPadding = const FakeViewPadding(top: _barHeight);
-        String name(String page) =>
-            shotFileName(page, lang, brightness.name, 390);
+        Future<void> both(String page) async {
+          for (final width in const [390, 1440]) {
+            t.view.physicalSize = Size(width.toDouble(), 844);
+            await t.pumpAndSettle();
+            await _shot(t, shotFileName(page, lang, brightness.name, width));
+          }
+          t.view.physicalSize = const Size(390, 844);
+          await t.pumpAndSettle();
+        }
+
         Future<void> open(
           String path, {
           bool practice = false,
@@ -87,22 +107,56 @@ void main() {
         const receipt = '/stock/documents/new/receipt';
 
         await open('/stock');
-        await _shot(t, name('stock-home'));
+        await both('stock-home');
         await open(receipt);
-        await _shot(t, name('doc-form'));
+        await both('doc-form');
         await open(receipt, options: true);
-        await _shot(t, name('doc-form-options'));
+        await both('doc-form-options');
         await open(receipt);
         await askPlace(t);
-        await _shot(t, name('doc-form-place'));
+        await both('doc-form-place');
         await open(receipt, practice: true);
-        await _shot(t, name('doc-form-practice'));
+        await both('doc-form-practice');
         await open('/stock/counts/c1');
-        await _shot(t, name('count-sheet'));
+        await both('count-sheet');
         await openSurplus(t);
-        await _shot(t, name('surplus-dialog'));
+        await both('surplus-dialog');
         await pumpTask(t, lang: lang, brightness: brightness, frame: _frame);
-        await _shot(t, name('task'));
+        await both('task');
+
+        await open('/stock/documents');
+        await both('doc-list');
+        if (lang == 'en' && brightness == Brightness.light) {
+          t.view.physicalSize = const Size(2133, 844);
+          await t.pumpAndSettle();
+          await _shot(t, shotFileName('doc-list', lang, 'light', 2133));
+          t.view.physicalSize = const Size(390, 844);
+        }
+
+        final post = PostVoiceController(
+          api: StockVoiceApi(PlaceGateway.none()),
+          source: FakeVoiceSource(),
+          saveFirst: () async => 'd',
+          lang: lang,
+        );
+        post
+          ..state = PostVoiceState.done
+          ..messageKey = 'stock.voice.post.posted'
+          ..summary = _summaries[lang]!;
+        await t.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            child: _frame(
+              MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: letflowTheme(brightness),
+                home: PostVoicePage(controller: post),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        await both('post-page');
       });
     }
   }
