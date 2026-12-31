@@ -437,6 +437,9 @@ export const maintenanceApi = {
    *  route and no idempotency key (the route takes none). */
   linkCard: (cardId: string, body: LinkCardBody) =>
     client.put<CardClassLink>(`${BASE}/cards/${seg(cardId)}/class`, body),
+  /** M-6: the STORED link of a card — the class it is linked to and the exceptions of the card. Read only:
+   *  it answers what is stored, not what the plan of the card derives. */
+  cardClass: (cardId: string) => client.get<CardClassLink>(`${BASE}/cards/${seg(cardId)}/class`),
   /** M-6: the company setting of the module (the combine mode). Read only. */
   getSettings: () => client.get<{ combine_mode: CombineMode }>(`${BASE}/settings`),
   /** M-6: the combine mode; the body carries exactly the key of the route (`combine_mode`). */

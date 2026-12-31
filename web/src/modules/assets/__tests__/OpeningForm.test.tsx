@@ -7,6 +7,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import type { AccessState } from '@/auth/access/types'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { DOCS, LIST, MASTERS, assetDoc, fakeDocument, fakeMasters, postsTo, refusal, rec, renderAssets, withPost } from './registerTestKit'
+import { choose } from './assetsPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -84,7 +85,7 @@ describe('O-L1/O-L2 the sixth kind', () => {
   })
   it('the direct address shows department, note, external pair, the time info line, no time field, and the opening columns', async () => {
     renderAssets(NEW, withPost)
-    await (await formReady()).findAllByRole('option', { name: 'WH - Warehouse' })
+    await formReady()
     expect(form().getByLabelText(/^Department/)).toBeInTheDocument()
     expect(form().getByLabelText(/^Note/)).toBeInTheDocument()
     expect(form().getByLabelText(/^External system/)).toBeInTheDocument()
@@ -99,8 +100,8 @@ describe('O-L1/O-L2 the sixth kind', () => {
 describe('O-F1 create and O-C1 card info', () => {
   it('Save posts the exact body (no event time), and the card cost, depreciation and date are read-only text', async () => {
     renderAssets(NEW, withPost)
-    await (await formReady()).findAllByRole('option', { name: 'WH - Warehouse' })
-    fireEvent.change(form().getByLabelText(/^Department/), { target: { value: 'u1' } })
+    await formReady()
+    await choose('asset-doc-from-orgUnitId', 'u1')
     fireEvent.click(await screen.findByRole('button', { name: 'Add line' }))
     const row = (await screen.findAllByTestId('line-editor-row'))[0]!
     await within(row).findAllByRole('option', { name: 'R1 - Room 1' })
@@ -135,7 +136,7 @@ describe('O-F1 create and O-C1 card info', () => {
 describe('O-F3 edit keeps the external pairs', () => {
   it('Save replaces the whole document: header pair and every line pair go back, no kind and no event time', async () => {
     await openEdit(OPENING())
-    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('u1'))
+    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('WH – Warehouse'))
     save()
     await waitFor(() => expect(replaced()).toHaveLength(1))
     expect(replaced()[0]![0]).toBe(`${DOCS}/d1`)
