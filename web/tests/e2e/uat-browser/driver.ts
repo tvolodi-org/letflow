@@ -608,6 +608,10 @@ async function apiStep(session: Session | undefined, req: APIRequestContext, ste
   const headers: Record<string, string> = {}
   const bearer = session ? await session.bearer() : undefined
   if (bearer) headers.authorization = bearer
+  // T-5542, T-5543: the `Idempotency-Key` header of a write step. A route that reads the key from the header
+  // (the recipe and QC writes of the MES module, lib/letflow/modules/mes_core/router.ex::idempotency_key/1)
+  // refuses the write with 400 `idempotency_key_required` without it.
+  if (call.idempotency_key) headers['idempotency-key'] = call.idempotency_key
   const res = await req.fetch(new URL(call.path, base).toString(), { method: call.api, headers, data: call.body ?? undefined })
   const want = expectedStatus(step)
   const answer = await res.text()

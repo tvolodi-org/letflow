@@ -88,6 +88,16 @@ export interface ApiCall {
   api: string
   path: string
   body?: unknown
+  /**
+   * T-5542, T-5543: the `Idempotency-Key` header of a write step. A route that reads the key from the HEADER
+   * (the recipe and QC writes of the MES module, `lib/letflow/modules/mes_core/router.ex::idempotency_key/1`)
+   * refuses the write with 400 `idempotency_key_required` without it, so a walk of such a route names
+   * the key HERE and the driver sends it as the header. A route that pops the key off the BODY (the
+   * module routers that use `lib/letflow/modules/router_kit.ex::pop_key/1`) takes it from the body
+   * instead: there the key stays in the body, and a body that carries it beside the fields is the
+   * way that route is called.
+   */
+  idempotency_key?: string
 }
 export interface MailRead {
   to: string
@@ -312,6 +322,16 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
         p.push(`${at}: do needs api (${API_METHODS.join('|')}) and a path starting with /`)
       }
       if (plain(d) && mentionsProductionTenant(d.body)) p.push(`${at}: a scenario never makes a production-type tenant (the purge refuses it)`)
+      // T-5542, T-5543: the key of the `Idempotency-Key` header of a write step: a text, not empty and at
+      // most the 200 bytes the route reads (lib/letflow/modules/mes_core/router.ex::idempotency_key/1).
+      if (plain(d) && d.idempotency_key !== undefined) {
+        const key = d.idempotency_key
+        if (typeof key !== 'string' || key.trim() === '') {
+          p.push(`${at}: idempotency_key must be a non-empty text (the key of the Idempotency-Key header)`)
+        } else if (Buffer.byteLength(key, 'utf8') > 200) {
+          p.push(`${at}: idempotency_key must be at most 200 bytes (the cap of the key the route reads)`)
+        }
+      }
       if (!plain(st.expect) || typeof st.expect.status !== 'number') p.push(`${at}: an API step needs expect.status`)
       if (plain(st.expect) && st.expect.json !== undefined) {
         const wants = st.expect.json

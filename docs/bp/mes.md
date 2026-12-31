@@ -26,7 +26,7 @@ The area `mes` has 22 process(es): 19 implemented, 2 partial, 1 planned. Execute
 | BP-MES-13 | Batch event register and the cross-module posting line: a mes_core definition posts one batch event next to the stock batch line (MES M4a) | Engine process, reached through the BP-MES-14 routes (decision 0087 D1a, decision 0082). | engine | implemented | direct | no | no | see report |
 | BP-MES-14 | Consume and produce of a batch: ingredients leave stock and the output lot enters it in quarantine (MES M4b) | On a work order in_progress with an APPROVED recipe version, consume posts recipe ingredients out of stock (cause batch_consume) and prod... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-15 | Installing mes_core switches the lot hold on (MES M5) | When a tenant administrator installs mes_core, the install writes the stock setting lot_hold_enabled = true for that company, so a lot th... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MES-16 | QC sample, result lines and decision of a batch over routes (MES-M6) | A QC analyst draws a sample of a batch record, records result lines on it and reads the samples of the batch or one sample with its lines... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MES-16 | QC sample, result lines and decision of a batch over routes (MES-M6) | A QC analyst draws a sample of a batch record, records result lines on it and reads the samples of the batch or one sample with its lines... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MES-17 | Trace a lot backward and forward over the stock ledger (MES-M7) | A quality user or an auditor asks where a lot came from and where it went, over two read routes of mes_core keyed by a lot. | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-18 | Read the batch report of one batch record over one route (MES-M8 part 1) | A QA releaser or an auditor reads the executed batch record as one document over one read route of mes_core: the batch header, the work o... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-19 | Print the batch report as one document (MES-M8 part 2) | A QA releaser or an auditor prints the executed batch record over one route of mes_core on the platform print engine (FormPrint) and the... | TENANT_ADMIN | implemented | direct | no | no | see report |
@@ -660,15 +660,17 @@ A QC analyst draws a sample of a batch record, records result lines on it and re
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/browser/BP-MES-16-qc-sample-result-decision.json`
 
 **Status.**
 
 - implementation: `implemented` (requirement: REQ-931)
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 **Gaps.**
 
+- THE WALK of the row is test/uat/browser/BP-MES-16-qc-sample-result-decision.json (31 Dec 2026, task T-5543): it registers its own throw-away company, installs mes_core on it (the MES module declares no screen of its own yet, web/src/modules/mes_core/index.ts declares routeObjects: [], so the steps of the row are played as API calls), draws a sample of a batch of a work order, records the result lines with their limits, reads the sample and the samples of the batch with their lines, and decides the samples (the lot of the batch is released, held in quarantine and rejected; a refused lot move is 409 and the sample stays as it was). The company is purged at the end, so the walk leaves nothing behind on the shared QA company. NOT COVERED by the walk: the refusal of a role without MesQcManage, MesQcRead or CatalogLotQuality (it needs a second person of the company), the audit entries, and the screen of the module (there is none).
 - COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.6 (release of products and services), as quoted by REQ-931, edition not verified here. CORE / TENANT CUSTOMIZATION: CORE = sample and result lines with server-set numbering and limit check; TENANT = parameters, units, limits, and later who holds the permissions.
 
 ## BP-MES-17 -- Trace a lot backward and forward over the stock ledger (MES-M7)
@@ -934,5 +936,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 20 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15, BP-MES-16, BP-MES-17, BP-MES-18, BP-MES-19, BP-MES-20, BP-MES-21, BP-MES-22
+- 19 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12, BP-MES-13, BP-MES-14, BP-MES-15, BP-MES-17, BP-MES-18, BP-MES-19, BP-MES-20, BP-MES-21, BP-MES-22
 - 3 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-08
