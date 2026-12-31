@@ -345,6 +345,76 @@ describe('U10 errors', () => {
   })
 })
 
+describe('REQ-775 AC4 the refused line comes into view', () => {
+  // the phone case stubs the media query of the window: the stub goes with the case, a red case must not
+  // leave it behind (the cases after it would draw the lines as cards of a phone).
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('a far line the caller refused is scrolled to and takes the focus', async () => {
+    const { rerender } = render(<Host initial={mk(1000)} max={1000} />)
+    // the window of the virtual rows holds the first lines only: the far line is not mounted
+    const rowOfNo = (no: number) => rows().find((r) => r.querySelector('td.is-idx')?.textContent === String(no))
+    expect(rowOfNo(735)).toBeUndefined()
+    rerender(
+      <Host
+        initial={mk(1000)}
+        max={1000}
+        errors={{ 734: [{ col: 'qty', message: 'The quantity is not valid.' }] }}
+        focusRequest={{ line: 734, token: 1 }}
+      />,
+    )
+    await waitFor(() => expect(rowOfNo(735)).toBeTruthy())
+    expect(within(rowOfNo(735)!).getByLabelText('Quantity')).toHaveFocus()
+    expect((screen.getByTestId('lines-scroll') as HTMLElement).scrollTop).toBeGreaterThan(0)
+  })
+
+  it('the line by line mode opens the refused line; its refused field is red, carries the text of the error and takes the focus', async () => {
+    // The mode of the real screen: the lines card of a document beside the list is narrower than the grid
+    // needs, so the editor draws the lines one by one and the refused line opens in its own form.
+    render(
+      <Host
+        initial={mk(1000)}
+        max={1000}
+        start="form"
+        errors={{ 734: [{ col: 'qty', message: 'The quantity is not valid.' }] }}
+        focusRequest={{ line: 734, token: 1 }}
+      />,
+    )
+    expect(await screen.findByText('Editing line 735')).toBeInTheDocument()
+    const field = screen.getByLabelText('Quantity')
+    expect(field).toHaveFocus()
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    // the text of the error stands under the field: the user reads what the server refused
+    expect(screen.getByText('The quantity is not valid.')).toBeInTheDocument()
+  })
+
+  it('on a phone (a window under 640 px) the refused line opens and its refused field takes the focus', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('640px'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    render(
+      <Host
+        initial={mk(40)}
+        max={1000}
+        errors={{ 34: [{ col: 'qty', message: 'The quantity is not valid.' }] }}
+        focusRequest={{ line: 34, token: 1 }}
+      />,
+    )
+    expect(await screen.findByText('Editing line 35')).toBeInTheDocument()
+    expect(screen.getByLabelText('Quantity')).toHaveFocus()
+    expect(screen.getByLabelText('Quantity')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('The quantity is not valid.')).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('U11 states', () => {
   it('no permission, loading, error with Retry, empty with the actions, read-only', () => {
     const retry = vi.fn()

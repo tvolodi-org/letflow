@@ -51,6 +51,7 @@ const DOCS: Record<string, Record<string, unknown>> = {
   'doc-posted': { id: 'doc-posted', kind: 'commission', state: 'posted', number: 'ACM-2026-000042', ...POSTING, ...base },
   'doc-posted-150': { id: 'doc-posted-150', kind: 'commission', state: 'posted', number: 'ACM-2026-000150', ...POSTING, ...base, lines: Array.from({ length: 150 }, (_, i) => ({ line_id: `m${i}`, line_no: i + 1, asset_id: `a${(i % 3) + 1}`, quantity: `${1 + (i % 4)}.000000000` })) },
   'doc-draft': { id: 'doc-draft', kind: 'commission', state: 'draft', number: null, ...base },
+  'doc-retired': { id: 'doc-retired', kind: 'commission', state: 'draft', number: null, ...base, org_unit_id: 'u9', material_responsible_id: 'e9' },
   'doc-issued': { id: 'doc-issued', kind: 'handover', state: 'issued', number: 'AHO-2026-000007', issued_at: '2026-11-03T09:30:00Z', org_unit_id: 'u1', from_location_id: 'l1', from_material_responsible_id: 'e1', from_actual_user_id: null, to_org_unit_id: 'u2', to_location_id: null, to_material_responsible_id: 'e2', to_actual_user_id: 'e2', event_time: '2026-11-03T09:15:00Z', note: null, lines },
   'doc-reversed': { id: 'doc-reversed', kind: 'writeoff', state: 'reversed', number: 'AWO-2026-000003', ...POSTING, reversed_at: '2026-11-04T08:00:00Z', reversed_by: '5c1f0d2e-7a3b-4c4d-8e9f-0a1b2c3d4e5f', org_unit_id: 'u1', location_id: 'l1', material_responsible_id: 'e1', actual_user_id: null, reason_code: 'broken', reason_text: 'Dropped from the loading ramp', event_time: '2026-11-02T08:00:00Z', note: null, lines: [lines[0]] },
   'doc-mismatch': { id: 'doc-mismatch', kind: 'change', state: 'posted', number: 'ACH-2026-000011', posting_check: 'mismatch', ...POSTING, org_unit_id: 'u1', location_id: 'l1', from_material_responsible_id: 'e1', from_actual_user_id: null, to_material_responsible_id: 'e2', to_actual_user_id: 'e2', event_time: '2026-11-01T08:00:00Z', note: null, lines },
@@ -229,6 +230,29 @@ const balancesPicker = (name: string, key: string, term?: string, r: FixtureRout
   render: () => withAuth(<OpenPicker testId={`asset-balance-${key}`} term={term}><BalancesPage /></OpenPicker>),
 })
 
+/** Harness only: the same server, where the department and the responsible of a draft were retired since: the lists
+ *  do not hold them, the read by id does (REQ-970, a value that is no longer in the list). */
+const RETIRED = [
+  rec('u9', 'org_unit', { code: 'OLD', name: 'Closed department', active: false }),
+  rec('e9', 'org_employee', { code: 'E-001', full_name: 'Dana Omarova', active: false }),
+]
+const routesRetired: FixtureRoute[] = routes.map((r, i) =>
+  i !== 0
+    ? r
+    : {
+        ...r,
+        reply: (state, p, body) => {
+          const filters = (body as { filters?: { field: string; value?: string[] }[] } | undefined)?.filters ?? []
+          const byId = filters.length === 1 && filters[0]!.field === 'record_id' ? filters[0]!.value : undefined
+          const found = RETIRED.filter((x) => byId?.includes(x.record_id))
+          return found.length > 0 ? { status: 200, body: { items: found, next_cursor: null } } : r.reply(state, p, body)
+        },
+      },
+)
+
+const sidePicker = (name: string, field: string, term?: string, r: FixtureRoute[] = routes): HarnessScreen =>
+  creating(name, 'handover', (e) => <OpenPicker testId={`asset-doc-from-${field}`} term={term}>{e}</OpenPicker>, r)
+
 /** Harness only: the same server with no asset cards (the first-use state). */
 const routesNoCards: FixtureRoute[] = routes.map((r, i) =>
   i !== 0
@@ -272,6 +296,16 @@ export const assetsDocumentsScreens: HarnessScreen[] = [
   creating('asset-document-new-handover', 'handover'),
   creating('asset-document-new-writeoff', 'writeoff'),
   creating('asset-document-new-errors', 'change', (e) => <ClickButton labels={SAVE_LABELS}>{e}</ClickButton>),
+  sidePicker('asset-doc-picker-open', 'orgUnitId'),
+  sidePicker('asset-doc-picker-person', 'responsibleId'),
+  sidePicker('asset-doc-picker-nomatch', 'orgUnitId', 'zzz'),
+  sidePicker('asset-doc-picker-empty', 'locationId', undefined, routesNoPlaces),
+  { ...view('asset-doc-picker-retired', 'doc-retired', (e) => <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>), routes: routesRetired },
+  {
+    name: 'asset-documents-filter-open',
+    routes,
+    render: () => withAuth(<OpenPicker testId="asset-documents-filter-org-unit"><DocumentsPage /></OpenPicker>),
+  },
   view('asset-document-issued', 'doc-issued'),
   // T-5499 / REQ-756: the posting of the document was never started (the warning and the two actions).
   view('asset-document-posting-missing', 'doc-posting-missing'),

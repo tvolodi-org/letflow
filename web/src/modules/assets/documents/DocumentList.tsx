@@ -10,13 +10,14 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { useAccess } from '@/auth/access/useAccess'
 import { FilterBar } from '@/components/ui/FilterBar'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { ASSETS_CARD_WRITE } from '../assetsPermissions'
 import { assetsQueryKeys } from '../assetsQueryKeys'
 import { useNames } from '../assetsNames'
-import { usePickerOptions, anyPickerTruncated } from '../assetsPickers'
+import { usePickerOptions, anyPickerTruncated, refOptions } from '../assetsPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { LoadMore, RegisterError } from '../register/RegisterShell'
@@ -83,12 +84,13 @@ export function DocumentList({ selectedId }: { selectedId: string | undefined })
           options={DOC_STATES.map((k) => ({ value: k, label: t(`assets.doc.state.${k}`) }))}
           placeholder={t('assets.reg.all')}
         />
-        <Select
+        <RefPicker
+          data-testid="asset-documents-filter-org-unit"
           label={t('assets.reg.col.orgUnit')}
           value={filters.org_unit_id}
-          onChange={(org_unit_id) => patch({ org_unit_id })}
-          options={orgUnits}
-          placeholder={t('assets.reg.all')}
+          onChange={(v) => patch({ org_unit_id: v ?? '' })}
+          options={[{ value: '', name: t('assets.reg.all') }, ...refOptions(orgUnits)]}
+          display="codeName"
         />
       </FilterBar>
       {/* The count of the rows carries its word ("Found: 4"), not a bare number (T-5428). */}

@@ -72,12 +72,6 @@ Map<String, dynamic> _body(RecordedCall call) =>
 String _readAtText(String iso) =>
     DateFormat('yyyy-MM-dd HH:mm').format(DateTime.parse(iso).toLocal());
 
-/// The counter of the note, in the words of the catalogue: the bytes the
-/// note takes of the cap the server sets.
-String _noteCounter(String used) => tr(
-  'maintenance.meters.noteCounter',
-).replaceAll('{used}', used).replaceAll('{max}', '500');
-
 Future<void> _pump(
   WidgetTester tester, {
   ReadAtPicker? pickReadAt,
@@ -104,10 +98,11 @@ Future<void> _pump(
 }
 
 /// Opens the reading sheet of a meter.
-Future<void> _openSheet(WidgetTester tester, [String meterId = 'meter-1']) async {
-  await tester.tap(
-    find.byKey(Key('maintenance-meter-enter-$meterId')),
-  );
+Future<void> _openSheet(
+  WidgetTester tester, [
+  String meterId = 'meter-1',
+]) async {
+  await tester.tap(find.byKey(Key('maintenance-meter-enter-$meterId')));
   await tester.pumpAndSettle();
 }
 
@@ -469,7 +464,8 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text(_noteCounter('400')), findsOneWidget);
+    expect(find.text(tr('maintenance.meters.noteTooLong')), findsNothing);
+    expect(find.textContaining('bytes'), findsNothing);
     expect(
       tester
           .widget<FilledButton>(find.byKey(const Key('maintenance-meter-save')))
@@ -485,19 +481,21 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text(_noteCounter('600')), findsOneWidget);
     expect(
       tester
           .widget<FilledButton>(find.byKey(const Key('maintenance-meter-save')))
           .onPressed,
       isNull,
     );
+    // The note field itself says it, once, and no number of bytes is named.
     expect(
-      find.text(
-        tr('maintenance.meters.noteTooLong').replaceAll('{max}', '500'),
+      find.descendant(
+        of: find.byKey(const Key('maintenance-meter-note')),
+        matching: find.text(tr('maintenance.meters.noteTooLong')),
       ),
       findsOneWidget,
     );
+    expect(find.textContaining('bytes'), findsNothing);
     // Nothing was sent to the server.
     await tester.tap(find.byKey(const Key('maintenance-meter-save')));
     await tester.pumpAndSettle();
@@ -666,9 +664,7 @@ void main() {
     expect(second['idempotency_key'], isNot(first['idempotency_key']));
   });
 
-  testWidgets('MS20: another equipment item replaces the list', (
-    tester,
-  ) async {
+  testWidgets('MS20: another equipment item replaces the list', (tester) async {
     gw.on('GET', _cardPath, [
       {
         'card': _card(),
