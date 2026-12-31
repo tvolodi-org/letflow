@@ -394,6 +394,7 @@ defmodule Letflow.Modules.Stock.VoiceRouterTest do
 
       expected =
         VoicePrompt.build(
+          nil,
           Enum.map(items, fn r ->
             {:ok, u} = CatalogItems.lookup(schema, r["base_uom_id"])
             %{id: r["record_id"], code: r["code"], name: r["name"], base_unit: u["code"]}
@@ -426,6 +427,23 @@ defmodule Letflow.Modules.Stock.VoiceRouterTest do
       assert %{"id" => lid, "code" => ^lc} = body["location"]
       assert lid == ctx.ma.location
       assert body["dropped"] == []
+    end
+
+    test "V-CHN-3 the language of the request is named in the prompt", ctx do
+      VoiceDoubles.install!()
+
+      text(ctx.tok_a, %{"text" => "приход", "lang" => "kk"}) |> status!(200)
+      assert_received {:model, prompt, _}
+      assert prompt =~ "The phrase is spoken in Kazakh."
+
+      audio(ctx.tok_a, @webm, "ru") |> status!(200)
+      assert_received {:model, prompt, _}
+      assert prompt =~ "The phrase is spoken in Russian."
+
+      # a typed request without a language hint names no language
+      text(ctx.tok_a, %{"text" => "приход"}) |> status!(200)
+      assert_received {:model, prompt, _}
+      refute prompt =~ "The phrase is spoken in"
     end
   end
 
