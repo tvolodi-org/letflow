@@ -64,7 +64,6 @@ class MeterReadingSheet extends StatefulWidget {
     super.key,
     required this.meter,
     required this.controller,
-    required this.formattingLocale,
     this.pickReadAt,
   });
 
@@ -75,10 +74,6 @@ class MeterReadingSheet extends StatefulWidget {
   /// the entry (one key per entry, kept for a retry, renewed after a
   /// success or a changed value).
   final MetersController controller;
-
-  /// The locale the reading time is formatted in: the tenant's default
-  /// locale, resolved by the screen that opens the sheet.
-  final String formattingLocale;
 
   /// How the reading time is picked. The default opens the date and the
   /// time picker; a test overrides it.

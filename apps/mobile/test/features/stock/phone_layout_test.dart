@@ -179,6 +179,71 @@ void main() {
     );
   });
 
+  /// The filled buttons of the screen are exactly the ones with [keys].
+  void expectFilled(WidgetTester t, List<String> keys) {
+    expect(_filled(), findsNWidgets(keys.length));
+    for (final key in keys) {
+      expect(t.widget(find.byKey(Key(key))), isA<FilledButton>(), reason: key);
+    }
+  }
+
+  Future<void> tapKey(WidgetTester t, String key) async {
+    await t.ensureVisible(find.byKey(Key(key)));
+    await t.tap(find.byKey(Key(key)));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> record(WidgetTester t) async {
+    await t.tap(find.byKey(const Key('stock-voice-button')));
+    await t.pump();
+  }
+
+  testWidgets('count sheet: recording, heard phrase and proposal each have '
+      'one filled button', (t) async {
+    await pumpStock(t, '/stock/counts/c1', size: const Size(390, 2400));
+    expectFilled(t, ['stock-voice-button']);
+    await record(t);
+    expectFilled(t, ['stock-voice-stop']);
+    await tapKey(t, 'stock-voice-stop');
+    expectFilled(t, ['stock-voice-apply']);
+    expect(
+      t.widget(find.byKey(const Key('stock-voice-button'))),
+      isA<OutlinedButton>(),
+    );
+    await tapKey(t, 'stock-voice-apply');
+    expectFilled(t, ['stock-voice-confirm']);
+    expect(
+      t.widget(find.byKey(const Key('stock-voice-button'))),
+      isA<OutlinedButton>(),
+    );
+  });
+
+  testWidgets('count sheet: "which one?" has no filled button', (t) async {
+    await pumpStock(
+      t,
+      '/stock/counts/c1',
+      size: const Size(390, 2400),
+      voiceItems: 2,
+    );
+    await record(t);
+    await tapKey(t, 'stock-voice-stop');
+    await tapKey(t, 'stock-voice-apply');
+    expect(find.byKey(const Key('stock-voice-choices')), findsOneWidget);
+    expect(_filled(), findsNothing);
+  });
+
+  testWidgets('document form: Stop is filled beside Save while it records', (
+    t,
+  ) async {
+    await pumpStock(
+      t,
+      '/stock/documents/new/receipt',
+      size: const Size(390, 2400),
+    );
+    await record(t);
+    expectFilled(t, ['stock-voice-stop', 'stock-doc-save']);
+  });
+
   testWidgets('the surplus dialog has Cancel beside Add the line', (t) async {
     await pumpStock(t, '/stock/counts/c1');
     await openSurplus(t);

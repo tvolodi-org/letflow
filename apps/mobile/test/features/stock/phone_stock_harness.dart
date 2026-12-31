@@ -62,8 +62,26 @@ class PlaceGateway {
     ]);
 }
 
-put.FakePutCapableHttpGateway _countGateway() =>
+/// The count sheet; a spoken phrase names [voiceItems] items at the place.
+put.FakePutCapableHttpGateway _countGateway(int voiceItems) =>
     put.FakePutCapableHttpGateway((c) {
+      if (c.path == '$_voice/draft') {
+        return {
+          'kind': 'count',
+          'items': [
+            for (var i = 0; i < voiceItems; i++)
+              {'id': kItem, 'code': 'PT-036$i', 'name': 'Краска', 'score': 1},
+          ],
+          'location': {
+            'id': kLoc,
+            'code': 'RA12',
+            'name': 'Стеллаж 12',
+            'score': 1,
+          },
+          'quantity': '3',
+          'transcript': 'paint',
+        };
+      }
       if (c.path == _query) {
         final type = (c.data as Map)['entity_type'];
         final (id, name, code) = switch (type) {
@@ -132,6 +150,7 @@ Future<GoRouter> pumpStock(
   bool options = false,
   Size size = const Size(390, 844),
   Widget Function(Widget app)? frame,
+  int voiceItems = 1,
 }) async {
   phoneView(t, size);
   setUserUiLocale(lang);
@@ -150,7 +169,9 @@ Future<GoRouter> pumpStock(
         stockTrainingProvider.overrideWith((ref) => practice),
         stockVoiceOptionsOpenProvider.overrideWith((ref) => options),
         docs.stockGatewayProvider.overrideWithValue(PlaceGateway.create()),
-        counts.stockGatewayProvider.overrideWithValue(_countGateway()),
+        counts.stockGatewayProvider.overrideWithValue(
+          _countGateway(voiceItems),
+        ),
         docs.lastChoicesProvider.overrideWithValue(MemoryKv()),
         scanSourceProvider.overrideWithValue(FakeScanSource.new),
         voiceSourceProvider.overrideWithValue(FakeVoiceSource()),

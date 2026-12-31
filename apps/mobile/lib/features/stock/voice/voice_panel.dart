@@ -121,8 +121,11 @@ class VoicePanel extends ConsumerStatefulWidget {
   final void Function()? onSaveCommand;
   final Duration maxRecording;
 
-  /// The microphone (and Stop, Apply) is the filled button of the screen;
-  /// false where another button is, such as Save on a document form.
+  /// The microphone is the filled button of the screen; false where another
+  /// button is, such as Save on a document form. It decides the microphone
+  /// only: Stop and Apply are the next step whenever they are shown, so they
+  /// are always filled, and a heard phrase that waits takes the fill from the
+  /// microphone.
   final bool filledMic;
 
   @override
@@ -183,6 +186,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
 
   /// The filled or the outlined form of a button (one filled per screen).
   Widget _button({
+    required bool filled,
     Key? key,
     required VoidCallback? onPressed,
     required Widget label,
@@ -196,7 +200,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       ),
       visualDensity: VisualDensity.standard,
     );
-    if (widget.filledMic) {
+    if (filled) {
       return icon == null
           ? FilledButton(
               key: key,
@@ -322,6 +326,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       onLongPress: () {},
       onSecondaryTap: () {},
       child: _button(
+        filled: _micFilled,
         key: const Key('stock-voice-hold'),
         minimumSize: _mic,
         onPressed: _c.busy && !_c.recording ? null : () {},
@@ -332,6 +337,8 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       ),
     ),
   );
+
+  bool get _micFilled => widget.filledMic && _c.pendingDraft == null;
 
   void _followGui() => _c.chooseLang(defaultVoiceLang());
 
@@ -505,6 +512,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
         : c.recording
         ? null
         : _button(
+            filled: _micFilled,
             key: const Key('stock-voice-button'),
             minimumSize: _mic,
             onPressed: c.busy ? null : () => unawaited(c.startRecording()),
@@ -581,6 +589,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                 runSpacing: 8,
                 children: [
                   _button(
+                    filled: true,
                     key: const Key('stock-voice-apply'),
                     onPressed: c.busy ? null : c.applyDraft,
                     label: Text(tr('stock.voice.apply')),
@@ -615,6 +624,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                 Column(
                   children: [
                     _button(
+                      filled: true,
                       key: const Key('stock-voice-stop'),
                       minimumSize: _big,
                       onPressed: () => unawaited(c.stopAndSend()),
