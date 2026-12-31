@@ -68,7 +68,7 @@ function Refuse({ mode, lang }: { mode: 'add' | 'change'; lang: HarnessLang }): 
         save.click()
         window.clearInterval(timer)
       }
-    }, 100)
+    }, 20)
     return () => window.clearInterval(timer)
   }, [mode, lang])
   return null
