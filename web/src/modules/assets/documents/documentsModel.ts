@@ -20,6 +20,10 @@ export const TEXT_MAX = 500
 export const DOC_REASONS = [
   'document_not_draft', 'document_not_posted', 'document_reversed', 'reversal_pending', 'posting_inconsistent',
   'definition_not_active', 'busy', 'reason_invalid', 'invalid_filter', 'not_found',
+  // The refusals of the retry and the cancel routes (REQ-756 criterion 4): someone was faster, or the
+  // document does not post anything.
+  'posting_pending', 'document_posted', 'document_cancelled', 'request_not_pending',
+  'document_not_issued', 'reason_too_long',
   'event_time_too_old', 'event_time_in_future', 'org_unit_not_active', 'employee_not_active', 'card_not_active',
   'duplicate_asset', 'quantity_invalid', 'org_unit_mismatch', 'location_not_allowed', 'location_required',
   'not_linked', 'asset_already_in_register', 'sides_equal',
@@ -99,18 +103,27 @@ export interface DocActions {
   discard: boolean
   issue: boolean
   reverse: boolean
+  /** Retry of a lost posting start (`POST documents/:id/post`): the server says the posting was never started. */
+  retry: boolean
+  /** Cancel of a reversed or never-posted document (`POST documents/:id/cancel`). */
+  cancel: boolean
 }
 
 /** Buttons by state and by the access atom of the route (convenience only: the server enforces). Edit is the draft form
- *  (replace route, T-1469); there is no Retry posting or Cancel: the assets router has no such routes (post is the inbox step). */
-export function actionsFor(state: string, can: (atom: string) => boolean, kind?: string): DocActions {
+ *  (replace route, T-1469). Retry posting and Cancel document need the server's `posting_missing` (REQ-756 criterion 4):
+ *  the posting of an issued document was never started, so the two routes would accept it. A reversed document is
+ *  cancelled without that fact (the cancel route takes it). */
+export function actionsFor(state: string, can: (atom: string) => boolean, kind?: string, postingMissing = false): DocActions {
   const post = can(ASSETS_POST)
   const rev = can(ASSETS_REVERSE)
+  const missing = state === 'issued' && postingMissing
   return {
     edit: state === 'draft' && post,
     discard: state === 'draft' && post,
     issue: state === 'draft' && post,
     reverse: state === 'posted' && rev && !(kind !== undefined && REVERSE_KINDS_CLOSED.includes(kind)),
+    retry: missing && post,
+    cancel: rev && (missing || state === 'reversed'),
   }
 }
 
