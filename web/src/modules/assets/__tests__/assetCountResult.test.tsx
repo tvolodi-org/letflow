@@ -275,6 +275,14 @@ describe('count result: the seven points of the design', () => {
     expect(screen.queryByTestId('result-save-2')).toBeNull()
   })
 
+  it('2: a saved line says who decided, or "Saved" as the server gives it', async () => {
+    fake({ lines: [resultLine(1, { decided_by: 'user-2', decided_at: '2026-11-20T09:00:00Z' })] })
+    await open()
+    await screen.findByTestId('result-line-1')
+    // The server gives no name for another person: the line says that it is saved.
+    expect(screen.getByTestId('result-decided-1')).toHaveTextContent('Saved')
+  })
+
   it('4: the sentence about who signs stands on the left, as normal text', async () => {
     fake({ signer: { name: 'accountant', configured: true, held: false } })
     await open()
