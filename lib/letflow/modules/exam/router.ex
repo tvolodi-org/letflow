@@ -743,6 +743,9 @@ defmodule Letflow.Modules.Exam.Router do
 
   defp render_grade(conn, {:error, :not_found}), do: Response.not_found(conn)
 
+  defp render_grade(conn, {:error, :own_answer}),
+    do: Response.forbidden(conn, "you cannot grade your own exam")
+
   defp render_grade(conn, {:error, :already_graded}),
     do: Response.conflict(conn, "this answer has already been graded")
 
