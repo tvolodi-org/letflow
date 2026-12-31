@@ -706,10 +706,10 @@
       "a different request under an already claimed key is 409 idempotency_key_reuse, and so is the replay of another actor's key",
       "a role without MesRecipeManage or MesRecipeRead (STOREKEEPER, TENANT_AUDITOR, TASK_WORKER) is 403"
     ],
-    "scenario": null,
+    "scenario": "test/uat/browser/BP-MES-11-recipe-version-approve-ui.json",
     "status": "implemented",
     "requirement": "REQ-926",
-    "gap": "UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-11.json after this build reaches QA. No screen yet. Tolerance is stored only; whether a batch outside it is blocked or warned is plan section 13 item 1, an owner decision.",
+    "gap": "THE WALK of the row is test/uat/browser/BP-MES-11-recipe-version-approve-ui.json (31 Dec 2026, task T-5542): it registers its own throw-away company, installs mes_core on it (the MES module declares no screen of its own yet, web/src/modules/mes_core/index.ts declares routeObjects: [], so the recipe steps of the row are played as API calls) and purges the company at the end, so the install leaves nothing behind on the shared QA company (the reason BP-MES-01 is partial). NOT COVERED by the walk: the refusal of a role without MesRecipeRead or MesRecipeManage (it needs a second person of the company), the approver and the time of the version, and the audit entries. No screen yet. Tolerance is stored only; whether a batch outside it is blocked or warned is plan section 13 item 1, an owner decision.",
     "note": "COMMON PRACTICE AND SOURCES: ISA-95 / IEC 62264 master recipe with versions; ISO 9001:2015 clause 7.5.3 controlled records (an approved record is immutable, a change is a new version). CORE / TENANT CUSTOMIZATION: CORE = the freeze, the supersede rule, the unit rule; TENANT = the recipe codes, the products, the tolerance values. The test is test/letflow/modules/mes_core/recipes_routes_test.exs.",
     "code_refs": [
       "lib/letflow/modules/mes_core/router.ex",
