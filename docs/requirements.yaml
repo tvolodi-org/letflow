@@ -59584,8 +59584,8 @@ requirements:
   - id: REQ-926
     title: "MES M2: routes and the permission for recipes, recipe versions and ingredient lines, and the approval freeze, on top of the recipe writers already on main (mes_core 0.2.0; BP-MES-11, extends BP-MES-04)"
     owner: ELIXIR-DEV
-    status: pending
-    # synced 2026-12-29: merged: 207bf6ccc; not built: AC7 a replayed Idempotency-Key does not answer the stored result; it answers 409 (the writer's plain refusal; PR 5946 and the test say so). Everything else is built; needs either the replay answer or an amended entry.
+    status: done
+    # synced 2026-12-31: done: AC7 is built by this change: a replayed Idempotency-Key on a recipe route answers the stored result of the first call (the same record, no second row, no second audit entry); a different request under the same key stays refused with 409 idempotency_key_reuse. Everything else was already built (sync of 29 Dec 2026).
     stage: S7
     gh: 5908
     # Source: task T-4939 (PM 22 Dec 2026, owner GO for MES phase 1); docs/design/mes/13-phase1-plan.md sections 3 (row M2), 4.2, 9, 12 and 13 item 1, read on origin/main; docs/design/mes/10-batch-slice-P2.md section 7; decision docs/migration/decisions/0087-mes-posting-without-third-copy.md D7; code read on origin/main: lib/letflow/modules/mes_core/recipes.ex, lib/letflow/modules/mes_core/mes_core.ex (version 0.5.0, permissions: [], route_policies: []), test/letflow/modules/mes_core/recipes_test.exs R-01..R-10.

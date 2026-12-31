@@ -165,15 +165,25 @@ defmodule Letflow.Modules.MesCore.RecipesTest do
     assert {:error, :version_not_found} = MesCore.approve_version(c.s, 42, o())
   end
 
-  test "R-08: a missing actor or key raises, a replayed key writes nothing twice", c do
+  test "R-08: a missing actor or key raises, a replayed key answers the stored result", c do
     assert_raise ArgumentError, fn ->
       MesCore.create_version(c.s, c.flour, %{actor_id: "x", idempotency_key: "k"})
     end
 
     r = recipe!(c)
     opts = o()
-    {:ok, _} = MesCore.create_version(c.s, r["record_id"], opts)
-    assert {:error, _} = MesCore.create_version(c.s, r["record_id"], opts)
+    {:ok, v1} = MesCore.create_version(c.s, r["record_id"], opts)
+
+    # a replay of the same request answers the stored version, not a second one
+    assert {:ok, %{"version_no" => 1, "record_id" => rid}} =
+             MesCore.create_version(c.s, r["record_id"], opts)
+
+    assert rid == v1["record_id"]
+
+    # a different request under the same key stays refused
+    assert {:error, :idempotency_key_reuse} =
+             MesCore.create_version(c.s, c.flour, opts)
+
     assert {:ok, %{"version_no" => 2}} = MesCore.create_version(c.s, r["record_id"], o())
   end
 
