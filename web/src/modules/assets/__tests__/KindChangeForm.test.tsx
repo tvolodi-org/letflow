@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { DOCS, LIST, MASTERS, assetDoc, fakeDocument, fakeMasters, refusal, rec, renderAssets, withAll, withPost } from './registerTestKit'
+import { choose } from './assetsPickerDriver'
 import { assetsMessages } from '../assetsMessages'
 
 expect.extend(jestDomMatchers)
@@ -43,10 +44,10 @@ const form = () => within(screen.getByTestId('document-form'))
 const formReady = async () => within(await screen.findByTestId('document-form'))
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 async function fillHeader() {
-  await (await formReady()).findAllByRole('option', { name: 'WH - Warehouse' })
+  await formReady()
   fireEvent.change(form().getByLabelText('Time, date'), { target: { value: '2026-11-04' } })
   fireEvent.change(form().getByLabelText('Time, time'), { target: { value: '10:00' } })
-  fireEvent.change(form().getByLabelText(/^Department/), { target: { value: 'u1' } })
+  await choose('asset-doc-from-orgUnitId', 'u1')
 }
 async function fillLine() {
   fireEvent.click(await screen.findByRole('button', { name: 'Add line' }))
@@ -109,8 +110,8 @@ describe('K6 edit', () => {
     serve(SAVED)
     renderAssets(`${LIST}/d1`, withAll)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    await (await formReady()).findByRole('option', { name: 'WH - Warehouse' })
-    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('u1'))
+    await formReady()
+    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('WH – Warehouse'))
     expect(form().getByLabelText(/^Department/)).toBeDisabled()
     save()
     await waitFor(() => expect(replaced()).toHaveLength(1))
@@ -132,7 +133,7 @@ describe('K7 refusal on a line', () => {
     clientMock.put.mockRejectedValue(refusal(422, 'inventory_number_taken', { line_no: 1 }))
     renderAssets(`${LIST}/d1`, withAll)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('u1'))
+    await waitFor(() => expect(form().getByLabelText(/^Department/)).toHaveValue('WH – Warehouse'))
     save()
     const row = await screen.findByTestId('line-editor-row')
     await waitFor(() => expect(row).toHaveClass('is-error'))

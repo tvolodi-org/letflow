@@ -383,7 +383,7 @@ A posted asset document is reversed by the tenant administrator (AssetsReverse i
 
 ## BP-ASSETS-10 -- Find, correct and discard a draft asset document
 
-Before issue the draft can be listed, read, replaced as a whole or discarded; an issued document prints as an act.
+Before issue the draft can be listed, read, replaced as a whole or discarded; an issued document prints as an act. The department filter of the document list and the department, place, responsible and user fields of a side of the draft form show the name and the code of the record they pick, never its id, and the search of the picker is in the field itself.
 
 **Actors and their permissions.**
 
