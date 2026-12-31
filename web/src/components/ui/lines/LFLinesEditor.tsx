@@ -146,6 +146,9 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   // ---- virtual rows (grid and saved table) ----
   const gridV = useVirtualRows(view.length, '--lines-row-h', 40)
   const savedV = useVirtualRows(view.length, '--lines-row-h-compact', 36)
+  // The scroll of the hook is a stable function, but the object the hook returns is new on every render; it is
+  // taken out of the object so the hooks that scroll do not depend on a new object on every render.
+  const scrollGridToRow = gridV.scrollToRow
 
   // ---- focus ----
   const pending = useRef<{ id: number; col: string } | null>(null)
@@ -154,10 +157,10 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
     (index: number, col: string) => {
       pending.current = { id: idsRef.current[index]!, col }
       const pos = view.indexOf(index)
-      if (pos >= 0) gridV.scrollToRow(pos)
+      if (pos >= 0) scrollGridToRow(pos)
       bump((n) => n + 1)
     },
-    [view, gridV.scrollToRow],
+    [view, scrollGridToRow],
   )
   useEffect(() => {
     const p = pending.current

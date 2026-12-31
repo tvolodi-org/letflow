@@ -99,6 +99,12 @@ const routes: FixtureRoute[] = [
       return found ? { status: 200, body: found } : { status: 404, body: { error: 'not_found' } }
     },
   },
+  {
+    // REQ-775 AC4: the save of the 1000-line draft is refused at a far line (the server names it with `line_no`),
+    // so the editor has to bring that line into view. Only this document is refused; the other screens do not save.
+    match: (path, method) => path === '/api/v1/modules/stock/documents/lines-1000' && method === 'PUT',
+    reply: () => ({ status: 422, body: { reason: 'quantity_invalid', field: 'quantity', line_no: 735 } }),
+  },
 ]
 
 const STORAGE = 'lf.linesMode.stock-documents.lines'
@@ -197,6 +203,40 @@ const searchFor = (q: string) => {
   if (!input) return false
   setValue(input, q)
   return true
+}
+
+/** Edits the draft, saves it (the fixture refuses at line 735) and waits until the refused line is in view. */
+const editSaveThen = (after: () => boolean) => {
+  let stage = 0
+  return () => {
+    if (stage === 0) {
+      const edit = button(EDIT_LABELS)
+      if (edit) {
+        edit.click()
+        stage = 1
+      }
+      return false
+    }
+    if (stage === 1) {
+      const save = button(SAVE_LABELS)
+      if (save) {
+        save.click()
+        stage = 2
+      }
+      return false
+    }
+    const done = after()
+    // The lines card sits under the header card when the list column is shown: bring it to the top of the window.
+    if (done) document.querySelector('.lf-doc__lines')?.scrollIntoView({ block: 'start' })
+    return done
+  }
+}
+/** The refused line is in view: the row of the line the refusal named is mounted in the panel. */
+const refusedLineInView = (no: number) => {
+  const row = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="line-editor-row"]')).find(
+    (r) => r.querySelector('td.is-idx')?.textContent === String(no),
+  )
+  return !!row
 }
 
 function Direct({ state }: { state: 'loading' | 'error' | 'noperm' }): ReactElement {
@@ -307,6 +347,9 @@ export const linesEditorScreens: HarnessScreen[] = [
   screen('lines-grid-max', '/lines-1000', () => (mode('grid'), withAuth(<Script step={editThen(() => scrollLines(0))}><Page /></Script>))),
   screen('lines-grid-150', '/lines-150', () => (mode('grid'), withAuth(<Script step={editThen(() => scrollLines(0.4))}><Page /></Script>))),
   screen('lines-grid-1000', '/lines-1000', () => (mode('grid'), withAuth(<Script step={editThen(() => scrollLines(0.7))}><Page /></Script>))),
+  // REQ-775 AC4: the save of the 1000-line draft is refused at line 735; the editor brings that far line into view.
+  screen('lines-grid-refused', '/lines-1000', () => (mode('grid'), withAuth(
+    <Script step={editSaveThen(() => refusedLineInView(735))}><Page /></Script>))),
   screen('lines-grid-validation', '/lines-bad', () => (mode('grid'), withAuth(
     <Script step={editThen(() => {
       const save = button(SAVE_LABELS)
