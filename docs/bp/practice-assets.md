@@ -48,8 +48,9 @@ is stated above and no clause number is invented.
 
 The module settings of a tenant are the only customization point found in the module
 today. Their closed list is the schema at `lib/letflow/modules/assets/assets.ex`:
-`currency` (323), `expiry_reminder_lead_days` (324), `count_enabled` (325),
-`count_signer_role` (326), `count_freeze_limit_minutes` (327), `storekeeper_grants` (328).
+`currency`, `expiry_reminder_days`, `count_enabled`, `count_signer_role`,
+`count_freeze_limit_minutes`, `storekeeper_grants` (and the key before REQ-754,
+`expiry_reminder_lead_days`, which the schema still accepts for a tenant that stored it).
 `additionalProperties` is false, so nothing else can be set there.
 
 For every "cannot" below the three options are the same set: (a) a customization point
@@ -67,7 +68,7 @@ each item is flagged FOR THE OWNER.
 | BP-ASSETS-10 draft handling | draft listed, replaced, discarded, printed as an act | nothing | print forms are core (`priv/print_forms/asset_act_*.json`); (a) a template point would let a tenant change the act layout |
 | BP-ASSETS-11/12 count | order, sheet, scan, close, decisions, signing | `count_enabled` (`lib/letflow/modules/assets/assets.ex`, default off), `count_signer_role` (`lib/letflow/modules/assets/assets.ex`, default accountant), `count_freeze_limit_minutes` (`lib/letflow/modules/assets/assets.ex`) | the count form layout and the decision list are core; (a) template point |
 | BP-ASSETS-13 reports | balances, movements, reconcile | nothing | report columns are core; (a) a view definition point |
-| expiry reminders (not a separate process entry) | reminder before the end of validity of an intangible card | `expiry_reminder_lead_days` (`lib/letflow/modules/assets/assets.ex`); template `asset_expiry_reminder` (`lib/letflow/modules/assets/reminders.ex`) is a platform notification template; whether a tenant may edit it: UNVERIFIED | channels and recipients are core; (a) |
+| expiry reminders (not a separate process entry) | reminder before the end of validity of an intangible card | `expiry_reminder_days` (`lib/letflow/modules/assets/assets.ex`); template `asset_expiry_reminder` (`lib/letflow/modules/assets/reminders.ex`) is a platform notification template; whether a tenant may edit it: UNVERIFIED | channels and recipients are core; (a) |
 | BP-ASSETS-14..17 security | uniform 404 across tenants, role matrix, upload limits, write targets | nothing: security rules are never tenant-customizable | by design; no option is offered |
 
 UAT assumption, to be confirmed by the process owner: the tenant-customization column
