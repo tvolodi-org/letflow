@@ -411,7 +411,7 @@ export default function DefinitionListPage() {
                 setSearch(value)
               }, 0)
             }}
-            style={{ padding: '.35rem .6rem', borderRadius: '4px', border: '1px solid var(--border-default)', fontSize: '.85rem', width: '280px', maxWidth: '100%' }}
+            style={{ padding: '.35rem .6rem', borderRadius: '4px', border: '1px solid var(--border-default)', fontSize: '.85rem' }}
           />
         }
       >

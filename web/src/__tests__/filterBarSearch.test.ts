@@ -160,3 +160,17 @@ describe('the check itself', () => {
     expect(differences({}, {})).toEqual([])
   })
 })
+
+/** The page of the business processes gives a raw input (no Field). A width of 280px made the bar wider
+ *  than a phone and the button "Filters" was cut off, so the input shrinks there. */
+describe('a raw search input of a bar on a phone', () => {
+  const css = readFileSync(path.join(SRC_ROOT, 'styles/base.css'), 'utf8')
+
+  it('takes the width of its place and may shrink', () => {
+    expect(css).toMatch(/\.lf-toolbar--phone \.lf-toolbar__search > input \{ width: 100%; min-width: 0; \}/)
+  })
+
+  it('keeps 280px on the desktop', () => {
+    expect(css).toMatch(/\.lf-toolbar--search-bare \.lf-toolbar__search > input \{ width: 280px; \}/)
+  })
+})

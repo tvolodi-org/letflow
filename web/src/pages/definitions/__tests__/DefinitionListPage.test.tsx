@@ -341,6 +341,8 @@ describe('T-5537 the search of the bar on a phone', () => {
       expect(screen.getByTestId('filter-bar-filters')).toBeInTheDocument()
       expect(screen.queryByTestId('filter-bar-sheet')).toBeNull()
       expect(screen.queryByTestId('status-filter-select')).toBeNull()
+      // a width written on the input itself would beat the phone rule of base.css and push the button off
+      expect(screen.getByTestId('definition-search').style.width).toBe('')
     } finally {
       vi.unstubAllGlobals()
     }
