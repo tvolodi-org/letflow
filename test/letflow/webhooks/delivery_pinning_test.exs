@@ -2,7 +2,7 @@ defmodule Letflow.Webhooks.DeliveryPinningTest do
   @moduledoc """
   T-5450 (audit T-5436, finding 18, DNS rebinding): `Letflow.Webhooks.deliver/3` itself connects
   to the address it checked. The resolver answers a public address first and an internal one on
-  any later lookup; the arguments really handed to `:httpc.request/5` are read with a call trace.
+  any later lookup; the arguments really handed to `:httpc.request/4` are read with a call trace.
 
   `async: false`: application env, a global call trace and tenant provisioning.
   """
@@ -26,11 +26,11 @@ defmodule Letflow.Webhooks.DeliveryPinningTest do
   setup do
     on_exit(fn ->
       Application.delete_env(:letflow, :webhook_dns_resolver)
-      :erlang.trace_pattern({:httpc, :request, 5}, false, [])
+      :erlang.trace_pattern({:httpc, :request, 4}, false, [])
     end)
 
     {:module, :httpc} = Code.ensure_loaded(:httpc)
-    1 = :erlang.trace_pattern({:httpc, :request, 5}, true, [])
+    1 = :erlang.trace_pattern({:httpc, :request, 4}, true, [])
     %{schema_name: schema} = Letflow.TenantFixture.provisioned_tenant!(slug_prefix: "t5450-pin")
     {:ok, schema: schema, subscription: subscription!(schema, "https://#{@name}/p")}
   end
@@ -88,7 +88,7 @@ defmodule Letflow.Webhooks.DeliveryPinningTest do
 
   defp requests(acc \\ []) do
     receive do
-      {:trace, _pid, :call, {:httpc, :request, [:post, request, http_options, _, _]}} ->
+      {:trace, _pid, :call, {:httpc, :request, [:post, request, http_options, _]}} ->
         requests([{request, http_options} | acc])
     after
       200 -> Enum.reverse(acc)

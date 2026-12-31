@@ -600,7 +600,7 @@ defmodule Letflow.Webhooks do
     end
 
     # A task of its own: the streamed answer arrives as messages, which must not reach (or
-    # stay in) the caller's mailbox. The deadline is enforced by `await_answer/3`.
+    # stay in) the caller's mailbox. The deadline is enforced by `await_answer/2`.
     fn ->
       deadline = System.monotonic_time(:millisecond) + @http_timeout_ms
       # The request body is held by the connection process too: it is not part of the answer.
@@ -662,13 +662,19 @@ defmodule Letflow.Webhooks do
           System.monotonic_time(:millisecond) >= deadline ->
             give_up(ref, "timeout")
 
-          held_bytes(ref) > state.held_limit ->
-            give_up(ref, "response too large")
-
           true ->
-            await_answer(ref, state)
+            watch_handler(ref, state)
         end
     end
+  end
+
+  # One tick of the watch over the connection process of this request.
+  defp watch_handler(ref, state) do
+    handler = live_handler(state[:handler]) || handler_of(ref)
+
+    if handler != nil and process_bytes(handler) > state.held_limit,
+      do: give_up(ref, "response too large"),
+      else: await_answer(ref, Map.put(state, :handler, handler))
   end
 
   defp whole_answer(_status_code, body) when byte_size(body) > @max_response_bytes,
@@ -679,16 +685,21 @@ defmodule Letflow.Webhooks do
 
   defp whole_answer(status_code, _body), do: {:FAILED, status_code, "HTTP #{status_code}"}
 
-  # What the connection process of this request holds: its heap and the binaries it refers to.
-  # `:httpc.info/0` names the process of every open request.
-  defp held_bytes(ref) do
-    handlers = Keyword.get(:httpc.info(), :handlers, [])
+  defp live_handler(pid) when is_pid(pid), do: if(Process.alive?(pid), do: pid)
+  defp live_handler(nil), do: nil
 
-    for {pid, refs} <- handlers, ref in refs, reduce: 0 do
-      total -> total + process_bytes(pid)
+  # The default profile's manager keeps one `{request, connection process, caller}` row per open
+  # request in this table. That is OTP's own layout, not a public API: the tests of an
+  # unfinished answer go red if it changes. `:httpc.info/0` is not used: it calls every
+  # connection process from inside the manager, which fails while one is connecting.
+  defp handler_of(ref) do
+    case :ets.lookup(:httpc_manager__handler_db, ref) do
+      [{^ref, pid, _from}] -> pid
+      _other -> nil
     end
   end
 
+  # The heap of a process and the binaries it refers to.
   defp process_bytes(pid) do
     :erlang.garbage_collect(pid)
 
