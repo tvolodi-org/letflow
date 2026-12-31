@@ -64,7 +64,7 @@ defmodule Letflow.Modules.Assets.TenantSettingsMovedTest do
   test "M-3: with neither value the defaults apply", ctx do
     assert AssetsSettings.count_signer_role(ctx.schema) == "accountant"
     assert AssetsSettings.count_freeze_limit_minutes(ctx.schema) == 120
-    assert AssetsSettings.expiry_lead_days(ctx.schema) == nil
+    assert AssetsSettings.expiry_lead_days(ctx.schema) == 30
   end
 
   test "M-4: the HR unlinked kinds read the tenant key, then the legacy row, then the default",
