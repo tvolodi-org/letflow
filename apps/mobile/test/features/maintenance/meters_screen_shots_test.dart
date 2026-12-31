@@ -234,6 +234,16 @@ void main() {
         expect(t.takeException(), isNull);
         await _shot(t, 'maintenance-meter-reading-refusal-$lang-$theme-390');
 
+        // A note over the cap: the field says so and Save waits (T-5541).
+        await t.enterText(
+          find.byKey(const Key('maintenance-meter-note')),
+          List.filled(8, 'Счётчик заменён после ремонта насоса. ').join(),
+        );
+        await t.pumpAndSettle();
+        expect(find.text(tr('maintenance.meters.noteTooLong')), findsOneWidget);
+        expect(t.takeException(), isNull);
+        await _both(t, 'maintenance-meter-reading-long-note', lang, theme);
+
         // The empty state of the list: a card without a meter.
         await _pump(t, brightness, _emptyGateway());
         expect(
