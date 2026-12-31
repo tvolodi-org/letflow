@@ -89,10 +89,9 @@ export async function openRoute(page: Page, path: string): Promise<void> {
  * The stock family draws the shared search-and-choose picker of REQ-964 instead of a native list,
  * so the helper drives BOTH: a native select by `selectOption`, the picker the way a user drives it
  * (the term is typed into the field and the option of the list is clicked). The families that have
- * not been migrated yet (the assets form, the count order form, the filters of the balances) keep
- * their native lists, so the helper reads the control it is given and picks the way that control
- * is driven. The record that is chosen is the same one in both: the first option that carries the
- * text.
+ * not been migrated yet (the assets form) keep their native lists, so the helper reads the control
+ * it is given and picks the way that control is driven. The record that is chosen is the same one
+ * in both: the first option that carries the text.
  */
 export async function choose(select: Locator, text?: string): Promise<void> {
   await expect(select).toBeVisible()
