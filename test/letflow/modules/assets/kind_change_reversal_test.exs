@@ -188,7 +188,7 @@ defmodule Letflow.Modules.Assets.KindChangeReversalTest do
     posted = posted!(ctx)
 
     assert reason(reverse(ctx, posted["id"], %{"reason_code" => "other"}), 422) ==
-             "reason_invalid"
+             "reason_required"
 
     assert reason(D.request(:post, "/documents/#{posted["id"]}/cancel", ctx.tok_a, %{}), 409) ==
              "document_posted"

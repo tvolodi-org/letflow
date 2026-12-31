@@ -7,7 +7,11 @@ defmodule Letflow.Modules.Assets.PostingTest do
   document routes, the `post` task is claimed and completed through `/api/v1/tasks/:id/claim` and
   `/complete` with a bearer token, and the ledger, the mark and the document read are checked.
   Tests: P1 the whole path, P2 post twice, P3 quantities and optional slots with real database types,
-  P4 refusals (state and authority), P5 a lost start, P6 the binding check, T2 a foreign tenant.
+  P4 refusals (state and authority), P5 a lost start, P6 the binding check, T2 a foreign tenant,
+  the reason of a reverse (the closed list, a text for `other`, the 500 character bound) and the
+  register-once invariant at issue (a second commission of a posted card is refused
+  asset_already_in_register; the refusal at the completion of the posting task is not built, the
+  runbook item 7 keeps it a check at issue).
   Committed tenants, Sandbox `:auto`, `async: false`.
   """
 
@@ -204,6 +208,59 @@ defmodule Letflow.Modules.Assets.PostingTest do
 
     posted = D.run_task!(ctx, D.issue!(ctx, bare)["id"])
     assert posted["state"] == "posted" and posted["posting_check"] == "ok"
+  end
+
+  test "the register-once invariant at issue: a second commission of a posted card is refused",
+       ctx do
+    m = ctx.ma
+    doc = D.issue!(ctx)
+    assert D.run_task!(ctx, doc["id"])["state"] == "posted"
+
+    # the same fixed card: the second commission is refused at ISSUE, the draft stays a draft.
+    # The refusal is checked at issue only (the runbook item 7: the handler never reads, so a
+    # register-once refusal at the completion of the posting task is not built here).
+    second = D.save!(ctx, D.body(m))
+
+    conn = D.request(:post, "/documents/#{second["id"]}/issue", ctx.tok_a)
+    assert %{"reason" => "asset_already_in_register"} = Map.take(D.status!(conn, 422), ~w(reason))
+    assert D.get!(ctx, second["id"])["state"] == "draft"
+
+    # the register holds the asset once
+    balances =
+      Letflow.AssetsRegisterFixture.get("/balances?asset=#{m.fixed}", ctx.tok_a) |> D.status!(200)
+
+    assert [row] = balances["rows"]
+    assert Decimal.equal?(Decimal.new(row["quantity"]), 1)
+  end
+
+  test "the reason of a reverse: the closed list, a text for `other`, the 500 character bound" do
+    alias Letflow.Modules.Assets.Documents.Posting
+
+    # a code outside the closed list, and no code at all
+    assert Posting.reversal_reason(%{"reason_code" => "nope"}) == {:error, :reason_invalid}
+    assert Posting.reversal_reason(%{}) == {:error, :reason_invalid}
+
+    # `other` needs a reason text; a blank text is no text
+    assert Posting.reversal_reason(%{"reason_code" => "other"}) ==
+             {:error, {:unprocessable, :reason_required}}
+
+    assert Posting.reversal_reason(%{"reason_code" => "other", "reason_text" => "   "}) ==
+             {:error, {:unprocessable, :reason_required}}
+
+    # the bound of the text: 500 characters are accepted, 501 are refused
+    assert Posting.reversal_reason(%{
+             "reason_code" => "other",
+             "reason_text" => String.duplicate("x", 500)
+           }) == {:ok, "other", String.duplicate("x", 500)}
+
+    assert Posting.reversal_reason(%{
+             "reason_code" => "other",
+             "reason_text" => String.duplicate("x", 501)
+           }) == {:error, {:unprocessable, :reason_too_long}}
+
+    # a code of the list carries no text of its own
+    assert Posting.reversal_reason(%{"reason_code" => "wrong_document"}) ==
+             {:ok, "wrong_document", nil}
   end
 
   test "P4 refusals: an unauthorised completer writes no entry and no mark", ctx do
