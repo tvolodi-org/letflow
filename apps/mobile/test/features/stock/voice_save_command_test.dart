@@ -88,7 +88,8 @@ void main() {
       // route); no dialogue opens and nothing of the post is sent.
       var opened = 0;
       final gw = FakeWriteGateway()
-        ..on('POST', '/api/v1/modules/stock/voice/draft-text', [_answer('post')]);
+        ..on('POST', '/api/v1/modules/stock/voice/draft-text', [_answer('post')])
+        ..on('POST', '/api/v1/modules/stock/voice/draft', [_answer('post')]);
       final c = VoiceController(
         source: FakeVoiceSource(),
         api: StockVoiceApi(gw),
@@ -112,6 +113,12 @@ void main() {
         isEmpty,
         reason: 'the typed phrase goes to the draft route and nowhere else',
       );
+      // the contrast (the audio branch): the same callback opens the dialogue
+      // there, so the silence of the typed branch is the difference and not a
+      // callback that is never wired.
+      await c.startRecording();
+      await c.stopAndSend();
+      expect(opened, 1);
     },
   );
 }
