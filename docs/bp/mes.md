@@ -748,7 +748,7 @@ A QA releaser or an auditor reads the executed batch record as one document over
 
 ## BP-MES-19 -- Print the batch report as one document (MES-M8 part 2)
 
-A QA releaser or an auditor prints the executed batch record over one route of mes_core on the platform print engine (FormPrint) and the shipped form mes_batch_report. The mapper FormBatchReport.data/2 is pure; an empty QC or deviation section prints as an empty table, never as a pass word. ru, kk and en; the kk wording is a machine draft and carries the draft notice. Status: implemented (REQ-934).
+A QA releaser or an auditor prints the executed batch record over one route of mes_core on the platform print engine (FormPrint) and the shipped form mes_batch_report. The mapper FormBatchReport.data/3 is pure and takes the names beside the report (PrintNames.batch_report/3): items, units and people print as names, statuses, categories and signature meanings as words, instants in the time zone of the company; no id, code word or server time prints. A section without rows is not printed, nor is its heading (T-5536). ru, kk and en; the kk wording is a machine draft and carries the draft notice. Status: implemented (REQ-934).
 
 **Actors and their permissions.**
 
@@ -756,7 +756,7 @@ A QA releaser or an auditor prints the executed batch record over one route of m
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `priv/print_forms/mes_batch_report.json`, call `GET /api/v1/modules/mes_core/batches/:batch_id/report/print`, function `MesCore.BatchReport.read/2`, `MesCore.FormBatchReport.data/2`
+1. **TENANT_ADMIN**: screen `priv/print_forms/mes_batch_report.json`, call `GET /api/v1/modules/mes_core/batches/:batch_id/report/print`, function `MesCore.BatchReport.read/2`, `MesCore.FormBatchReport.data/3`
    Result: 200 application/pdf (or docx) of the report; lang ru|kk|en default ru, format pdf|docx default pdf; no body, no write, no Idempotency-Key
 
 **Refusals.**
@@ -885,7 +885,7 @@ The platform roles MES_OPERATOR, MES_SHIFT_LEAD, MES_QC_ANALYST and MES_QA_RELEA
 
 ## BP-MES-22 -- Certificate of quality of a lot: one document over a read route and its print (MES-M11, M11b)
 
-A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry its lot code for its item, their QC samples with result lines and decisions, the deviations of those work orders with their signatures, and the release decision (the newest decided sample). Practice: certificate of analysis, 21 CFR 211.188 and 211.192, ISO 9001 clauses 7.5 and 8.6. It reads the same rows as the batch report (BP-MES-18). The print of the same document (T-5505, MES M11b) is one route over the platform print engine and the shipped form mes_certificate, like the print of the batch report (BP-MES-19); the mapper FormCertificate.data/2 is pure; ru, kk and en; the kk wording is a machine draft and carries the draft notice. Customization points: none in this slice; the printed form and its layout are the working form of the module. Status: implemented (REQ-937; the print: T-5505).
+A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry its lot code for its item, their QC samples with result lines and decisions, the deviations of those work orders with their signatures, and the release decision (the newest decided sample). Practice: certificate of analysis, 21 CFR 211.188 and 211.192, ISO 9001 clauses 7.5 and 8.6. It reads the same rows as the batch report (BP-MES-18). The print of the same document (T-5505, MES M11b) is one route over the platform print engine and the shipped form mes_certificate, like the print of the batch report (BP-MES-19); the mapper FormCertificate.data/3 is pure and takes the names beside the certificate (PrintNames.certificate/3). It is the paper for the customer (T-5536): the company (full name and BIN of the only active legal entity; empty lines when there are several), the lot, the produced batches with their date of production, the results with their limits in one column, the conclusion as a word with who decided and when (or that no decision has been made) and a line for signature and stamp; names, words and local dates only. Deviations, their signatures and notes to decisions are not on the standard paper (they are on the batch report) but their fields stay available to a company's own template. ru, kk and en; the kk wording is a machine draft and carries the draft notice. Customization points: none in this slice; the printed form and its layout are the working form of the module. Status: implemented (REQ-937; the print: T-5505).
 
 **Actors and their permissions.**
 
@@ -896,8 +896,8 @@ A QA releaser or a shift lead reads the certificate of quality of ONE lot: the l
 
 1. **MES_QA_RELEASER**: call `GET /api/v1/modules/mes_core/lots/:lot_id/certificate`, function `MesCore.Certificate.read/2`
    Result: the certificate of one lot of the tenant: lot, batches, QC samples with result lines, deviations with signatures, release decision; an unknown or another tenant's lot is the uniform 404; an empty section means nothing was recorded, not a pass
-2. **MES_QA_RELEASER**: screen `priv/print_forms/mes_certificate.json`, call `GET /api/v1/modules/mes_core/lots/:lot_id/certificate/print`, function `MesCore.Certificate.read/2`, `MesCore.FormCertificate.data/2`
-   Result: 200 application/pdf (or docx) of the certificate of quality; lang ru|kk|en default ru, format pdf|docx default pdf; no body, no write, no Idempotency-Key; an empty section prints as an empty table, never as a pass word
+2. **MES_QA_RELEASER**: screen `priv/print_forms/mes_certificate.json`, call `GET /api/v1/modules/mes_core/lots/:lot_id/certificate/print`, function `MesCore.Certificate.read/2`, `MesCore.FormCertificate.data/3`
+   Result: 200 application/pdf (or docx) of the certificate of quality; lang ru|kk|en default ru, format pdf|docx default pdf; no body, no write, no Idempotency-Key; a section without rows is left out with its heading; a lot with no decided sample prints that no decision has been made, never a pass word
 
 **Refusals.**
 

@@ -37,8 +37,8 @@ defmodule Letflow.Modules.MesCore.Router do
   | `GET /deviations/:id` | `MesDeviationRead` | the deviation and its `signatures` ordered by `signed_at` | 200 |
   | `GET /work-orders/:id/deviations` | `MesDeviationRead` | the deviations of the order ordered by `deviation_no` | 200 `items` |
   | `GET /lots/:lot_id/certificate` (M11, REQ-937) | `MesCertificateRead` | `Certificate.read/2` | 200 the certificate map |
-  | `GET /lots/:lot_id/certificate/print[?lang=ru\|kk\|en&format=pdf\|docx]` (M11b, T-5505) | `MesCertificateRead` | `Certificate.read/2`, `FormCertificate.data/2`, `FormPrint.build/5 (tenant:)` | 200 `application/pdf` (or `.docx`) |
-  | `GET /batches/:batch_id/report/print[?lang=ru\|kk\|en&format=pdf\|docx]` (M8b2, REQ-934) | `MesBatchReportRead` | `BatchReport.read/2`, `FormBatchReport.data/2`, `FormPrint.build/5 (tenant:)` | 200 `application/pdf` (or `.docx`) |
+  | `GET /lots/:lot_id/certificate/print[?lang=ru\|kk\|en&format=pdf\|docx]` (M11b, T-5505) | `MesCertificateRead` | `Certificate.read/2`, `PrintNames.certificate/3`, `FormCertificate.data/3`, `FormPrint.build/5 (tenant:)` | 200 `application/pdf` (or `.docx`) |
+  | `GET /batches/:batch_id/report/print[?lang=ru\|kk\|en&format=pdf\|docx]` (M8b2, REQ-934) | `MesBatchReportRead` | `BatchReport.read/2`, `PrintNames.batch_report/3`, `FormBatchReport.data/3`, `FormPrint.build/5 (tenant:)` | 200 `application/pdf` (or `.docx`) |
 
   Deviations (M9 part 2, REQ-935): `deviation_no`, `status`, `raised_by` and `raised_at` are set by the writer only;
   a body key outside `category` and `description` is 422 `field_not_allowed`. 409: `order_not_in_progress`.
@@ -124,6 +124,7 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Api.Error
   alias Letflow.Api.ModuleGuard
   alias Letflow.Api.Response
+  alias Letflow.Documents.CompanyFacts
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.PrintHeaders
   alias Letflow.Modules.MesCore.BatchMovements
@@ -132,6 +133,7 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Modules.MesCore.Deviations
   alias Letflow.Modules.MesCore.FormBatchReport
   alias Letflow.Modules.MesCore.FormCertificate
+  alias Letflow.Modules.MesCore.PrintNames
   alias Letflow.Modules.MesCore.Qc
   alias Letflow.Modules.MesCore.Recipes
   alias Letflow.Modules.MesCore.Trace
@@ -149,6 +151,8 @@ defmodule Letflow.Modules.MesCore.Router do
   @sample "mes_qc_sample"
   @result "mes_qc_result"
   @max_key 200
+  # The language suffixes a company template may ask a name in (`FormTemplate.Keys.suffixes/0`).
+  @suffix_langs %{"kk" => :kk, "ru" => :ru}
 
   @not_found [
     :recipe_not_found,
@@ -395,13 +399,16 @@ defmodule Letflow.Modules.MesCore.Router do
     with {:ok, lang} <- print_lang(query["lang"]),
          {:ok, format} <- print_format(query["format"]),
          {:ok, certificate} <- Certificate.read(prefix!(conn), conn.params["lot_id"]) do
+      data = certificate_data(conn, certificate)
+
       case FormPrint.build_marked(
              FormCertificate.form(),
-             FormCertificate.data(certificate, lang),
+             data.(lang),
              Atom.to_string(lang),
              format,
              tenant: prefix!(conn),
-             actor_id: actor_id(conn)
+             actor_id: actor_id(conn),
+             localize: fn code -> data.(Map.fetch!(@suffix_langs, code)) end
            ) do
         {:ok, bin, marks} ->
           send_print(conn, bin, format, print_name(certificate), marks)
@@ -440,13 +447,18 @@ defmodule Letflow.Modules.MesCore.Router do
     with {:ok, lang} <- print_lang(query["lang"]),
          {:ok, format} <- print_format(query["format"]),
          {:ok, report} <- BatchReport.read(prefix!(conn), conn.params["batch_id"]) do
+      names = PrintNames.batch_report(prefix!(conn), tenant_id(conn), report)
+
       case FormPrint.build_marked(
              FormBatchReport.form(),
-             FormBatchReport.data(report, lang),
+             FormBatchReport.data(report, names, lang),
              Atom.to_string(lang),
              format,
              tenant: prefix!(conn),
-             actor_id: actor_id(conn)
+             actor_id: actor_id(conn),
+             localize: fn code ->
+               FormBatchReport.data(report, names, Map.fetch!(@suffix_langs, code))
+             end
            ) do
         {:ok, bin, marks} ->
           send_print(conn, bin, format, report_name(report), marks)
@@ -537,6 +549,23 @@ defmodule Letflow.Modules.MesCore.Router do
   # -- request plumbing ----------------------------------------------------------------------------
 
   defp prefix!(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
+
+  # The data of the certificate per language: one read of the names, the pure mapper per language and
+  # the facts of the company its BIN names (`CompanyFacts`, for a company's own template).
+  defp certificate_data(conn, certificate) do
+    prefix = prefix!(conn)
+    names = PrintNames.certificate(prefix, tenant_id(conn), certificate)
+
+    fn lang ->
+      CompanyFacts.add(
+        prefix,
+        FormCertificate.data(certificate, names, lang),
+        Atom.to_string(lang)
+      )
+    end
+  end
+
+  defp tenant_id(conn), do: conn.assigns |> Map.get(:auth_context, %{}) |> Map.get(:tenant_id)
 
   defp print_lang(nil), do: {:ok, :ru}
   defp print_lang("ru"), do: {:ok, :ru}

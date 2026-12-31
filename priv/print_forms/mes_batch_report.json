@@ -30,15 +30,15 @@
       {"key": "recipe_version_approved_by", "label": "mes_batch_report.recipe_version_approved_by"},
       {"key": "recipe_version_approved_at", "label": "mes_batch_report.recipe_version_approved_at"}
     ]},
-    {"type": "text", "label": "mes_batch_report.section.qc_samples"},
-    {"type": "table", "rows": "qc_samples", "columns": [
+    {"type": "text", "label": "mes_batch_report.section.qc_samples", "hide_if": "hide_qc_samples"},
+    {"type": "table", "rows": "qc_samples", "hide_if": "hide_qc_samples", "columns": [
       {"key": "sample_no", "label": "mes_batch_report.c_sample_no", "width": 1},
       {"key": "status", "label": "mes_batch_report.c_qc_status", "width": 1},
       {"key": "decided_by", "label": "mes_batch_report.c_decided_by", "width": 2},
       {"key": "decided_at", "label": "mes_batch_report.c_decided_at", "width": 2},
       {"key": "decision_note", "label": "mes_batch_report.c_decision_note", "width": 4}]},
-    {"type": "text", "label": "mes_batch_report.section.qc_results"},
-    {"type": "table", "rows": "qc_results", "columns": [
+    {"type": "text", "label": "mes_batch_report.section.qc_results", "hide_if": "hide_qc_results"},
+    {"type": "table", "rows": "qc_results", "hide_if": "hide_qc_results", "columns": [
       {"key": "sample_no", "label": "mes_batch_report.c_sample_no", "width": 1},
       {"key": "line_no", "label": "mes_batch_report.c_line_no", "width": 1},
       {"key": "parameter", "label": "mes_batch_report.c_parameter", "width": 2},
@@ -47,14 +47,14 @@
       {"key": "limit_max", "label": "mes_batch_report.c_limit_max", "width": 1.5},
       {"key": "unit", "label": "mes_batch_report.c_unit", "width": 1},
       {"key": "in_limits", "label": "mes_batch_report.c_in_limits", "width": 1}]},
-    {"type": "text", "label": "mes_batch_report.section.deviations"},
-    {"type": "table", "rows": "deviations", "columns": [
+    {"type": "text", "label": "mes_batch_report.section.deviations", "hide_if": "hide_deviations"},
+    {"type": "table", "rows": "deviations", "hide_if": "hide_deviations", "columns": [
       {"key": "deviation_no", "label": "mes_batch_report.c_deviation_no", "width": 1},
       {"key": "category", "label": "mes_batch_report.c_category", "width": 2},
       {"key": "description", "label": "mes_batch_report.c_description", "width": 5},
       {"key": "status", "label": "mes_batch_report.c_deviation_status", "width": 2}]},
-    {"type": "text", "label": "mes_batch_report.section.signatures"},
-    {"type": "table", "rows": "signatures", "columns": [
+    {"type": "text", "label": "mes_batch_report.section.signatures", "hide_if": "hide_signatures"},
+    {"type": "table", "rows": "signatures", "hide_if": "hide_signatures", "columns": [
       {"key": "deviation_no", "label": "mes_batch_report.c_deviation_no", "width": 1},
       {"key": "signer_id", "label": "mes_batch_report.c_signer_id", "width": 2},
       {"key": "meaning", "label": "mes_batch_report.c_meaning", "width": 3},

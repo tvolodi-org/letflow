@@ -87,6 +87,19 @@ defmodule Letflow.Modules.MesCore.CertificatePrintRoutesTest do
     xml
   end
 
+  # No record id of the data appears on the paper.
+  defp refute_ids(text, c, body) do
+    ids =
+      Regex.scan(
+        ~r/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/,
+        Jason.encode!(body)
+      )
+
+    assert ids != [], "the data holds ids"
+    for [id] <- ids, do: refute(text =~ id)
+    refute text =~ c.product
+  end
+
   defp counts(c) do
     for table <- ["audit_entries", "ledger_entry", "ledger_leg"] do
       %{rows: [[n]]} = Repo.query!(~s|SELECT count(*) FROM "#{c.schema}".#{table}|)
@@ -146,34 +159,96 @@ defmodule Letflow.Modules.MesCore.CertificatePrintRoutesTest do
       ru = docx_text(print(a, "?lang=ru&format=docx"))
       en = docx_text(print(a, "?lang=en&format=docx"))
 
-      assert kk =~ "Партия сапасының сертификаты" and kk =~ kk_notice
-      assert ru =~ "Сертификат качества партии"
+      assert kk =~ "Сапа сертификаты" and kk =~ kk_notice
+      assert ru =~ "Сертификат качества"
       refute ru =~ kk_notice
       assert en =~ "Certificate of quality"
       refute en =~ kk_notice
     end
 
-    test "the print carries the content of the certificate: the lot, the batch, the sample, the deviation and the release; a lot with no batch prints the empty sections, not a pass word",
+    test "the print carries the content of the certificate: the lot, the batch, the results and the conclusion, in names and words; a lot with no batch leaves the empty sections out",
          %{a: a} do
       fill!(a)
       text = docx_text(print(a, "?lang=en&format=docx"))
       body = Jason.decode!(call("/lots/#{a.lot}/certificate", a.tok_a).resp_body)
 
-      assert text =~ "L1"
-      [batch | _] = body["batches"]
-      assert text =~ batch["work_order_number"]
+      assert text =~ "Lot L1"
       assert text =~ "pH"
-      assert text =~ "mixer stopped"
+      assert text =~ "6.5 – 7.5"
+      assert text =~ "Yes"
+      assert text =~ "Released"
+      # the inside papers are not on the certificate
+      refute text =~ "mixer stopped"
+      [batch | _] = body["batches"]
+      refute text =~ batch["work_order_number"]
+      refute_ids(text, a, body)
 
       empty = lot!(a.schema, a.product, "NOBATCH")
       conn = print(a, "?lang=en&format=docx", empty)
       assert conn.status == 200
       empty_text = docx_text(conn)
       assert empty_text =~ "NOBATCH"
-      # The empty sections print as empty tables: the header of the table stays, the rows of the
-      # other lot do not.
-      refute empty_text =~ "mixer stopped"
-      refute empty_text =~ "pH"
+      assert empty_text =~ "No decision has been made"
+      refute empty_text =~ "Test results"
+      refute empty_text =~ "QC results"
+      refute empty_text =~ "Parameter"
+      refute empty_text =~ "Product</w:t>"
+    end
+
+    test "no id, no code word and no server time on either paper, ru, kk and en", %{a: a} do
+      fill!(a)
+      body = Jason.decode!(call("/lots/#{a.lot}/certificate", a.tok_a).resp_body)
+      report = Jason.decode!(call("/batches/#{a.batch}/report", a.tok_a).resp_body)
+
+      for lang <- ~w(ru kk en),
+          path <- [
+            "/lots/#{a.lot}/certificate/print?format=docx&lang=#{lang}",
+            "/batches/#{a.batch}/report/print?format=docx&lang=#{lang}"
+          ] do
+        conn = call(path, a.tok_a)
+        assert conn.status == 200, "#{path}: #{conn.resp_body}"
+        text = docx_text(conn)
+        refute_ids(text, a, body)
+        refute_ids(text, a, report)
+
+        for word <- ~w(released equipment in_progress approved true false) do
+          refute text =~ ">#{word}<", "#{path}: code word #{word}"
+        end
+
+        # a stored instant is never printed as stored
+        refute text =~ ~r/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/, path
+      end
+    end
+
+    test "the certificate names the only active company; with two the line stays empty", %{a: a} do
+      {:ok, _} =
+        Letflow.Modules.Org.create_legal_entity(
+          a.schema,
+          %{
+            "code" => "LE1",
+            "name" => "Acme Foods LLP",
+            "name_kk" => "Акме Фудс ЖШС",
+            "bin" => "123456789012"
+          },
+          opts()
+        )
+
+      kk = docx_text(print(a, "?lang=kk&format=docx"))
+      en = docx_text(print(a, "?lang=en&format=docx"))
+      assert kk =~ "Акме Фудс ЖШС" and kk =~ "123456789012"
+      assert en =~ "Acme Foods LLP" and en =~ "123456789012"
+
+      {:ok, _} =
+        Letflow.Modules.Org.create_legal_entity(
+          a.schema,
+          %{"code" => "LE2", "name" => "Other LLP", "bin" => "210987654321"},
+          opts()
+        )
+
+      two = docx_text(print(a, "?lang=en&format=docx"))
+      refute two =~ "Acme Foods LLP"
+      refute two =~ "123456789012"
+      refute two =~ "Other LLP"
     end
 
     test "the refusals of the print: lang xx 422 invalid_lang, format xlsx 422 invalid_format, a character the font lacks 422 print_unsupported_character",
@@ -183,11 +258,13 @@ defmodule Letflow.Modules.MesCore.CertificatePrintRoutesTest do
       c2 = print(a, "?format=xlsx")
       assert c2.status == 422 and c2.resp_body =~ "invalid_format"
 
+      {:ok, s} = MesCore.draw_sample(a.schema, a.batch, %{}, opts())
+
       {:ok, _} =
-        MesCore.raise_deviation(
+        MesCore.add_result(
           a.schema,
-          a.order,
-          %{"category" => "equipment", "description" => "bad 漢字 char"},
+          s["record_id"],
+          %{"parameter" => "bad 漢字 char", "value" => "7"},
           opts()
         )
 

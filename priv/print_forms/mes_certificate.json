@@ -3,13 +3,36 @@
   "form": "mes_certificate",
   "page": {"orientation": "portrait", "margins_mm": [15, 15, 15, 15], "font_pt": 11, "table_font_pt": 9},
   "blocks": [
-    {"type": "title", "label": "mes_certificate.title"},
+    {"type": "field", "key": "org_name", "label": "mes_certificate.company"},
+    {"type": "field", "key": "org_bin", "label": "mes_certificate.bin"},
+    {"type": "title", "label": "mes_certificate_paper.title"},
+    {"type": "text", "label": "mes_certificate_paper.lot"},
+    {"type": "text", "label": "mes_certificate.section.batches", "hide_if": "hide_batches"},
+    {"type": "table", "rows": "batches", "hide_if": "hide_batches", "columns": [
+      {"key": "item", "label": "mes_certificate.item_id", "width": 3},
+      {"key": "lot_code", "label": "mes_certificate.lot_code", "width": 2},
+      {"key": "quantity_unit", "label": "mes_certificate.quantity", "width": 1.5},
+      {"key": "produced_at", "label": "mes_certificate.produced_at", "width": 1.5}]},
+    {"type": "text", "label": "mes_certificate.section.qc_results", "hide_if": "hide_results"},
+    {"type": "table", "rows": "qc_results", "hide_if": "hide_results", "columns": [
+      {"key": "batch_no", "label": "mes_certificate.batch_no", "width": 1, "hide_if": "one_sample"},
+      {"key": "sample_no", "label": "mes_certificate.sample_no", "width": 1, "hide_if": "one_sample"},
+      {"key": "parameter", "label": "mes_certificate.parameter", "width": 2.5},
+      {"key": "value", "label": "mes_certificate.value", "width": 1.5},
+      {"key": "limits", "label": "mes_certificate.limits", "width": 2},
+      {"key": "result_unit", "label": "mes_certificate.result_unit", "width": 1},
+      {"key": "in_limits", "label": "mes_certificate.in_limits", "width": 1}]},
+    {"type": "text", "label": "mes_certificate.section.release"},
+    {"type": "field", "key": "release_quality_status", "label": "mes_certificate.release_quality_status"},
+    {"type": "field", "key": "release_decided_by", "label": "mes_certificate.release_decided_by", "hide_if": "undecided"},
+    {"type": "field", "key": "release_decided_at", "label": "mes_certificate.release_decided_at", "hide_if": "undecided"},
+    {"type": "field", "key": "signature_stamp", "label": "mes_certificate.signature_stamp"}
+  ],
+  "template_only": [
     {"type": "boxed_pairs", "cells": [
       {"key": "lot_code", "label": "mes_certificate.lot_code"},
       {"key": "item_id", "label": "mes_certificate.item_id"},
-      {"key": "quality_status", "label": "mes_certificate.quality_status"}
-    ]},
-    {"type": "text", "label": "mes_certificate.section.batches"},
+      {"key": "quality_status", "label": "mes_certificate.quality_status"}]},
     {"type": "table", "rows": "batches", "columns": [
       {"key": "batch_no", "label": "mes_certificate.batch_no", "width": 1},
       {"key": "work_order_number", "label": "mes_certificate.work_order_number", "width": 2},
@@ -23,17 +46,10 @@
       {"key": "decided_by", "label": "mes_certificate.decided_by", "width": 2},
       {"key": "decided_at", "label": "mes_certificate.decided_at", "width": 2},
       {"key": "decision_note", "label": "mes_certificate.decision_note", "width": 3}]},
-    {"type": "text", "label": "mes_certificate.section.qc_results"},
     {"type": "table", "rows": "qc_results", "columns": [
-      {"key": "batch_no", "label": "mes_certificate.batch_no", "width": 1},
-      {"key": "sample_no", "label": "mes_certificate.sample_no", "width": 1},
       {"key": "line_no", "label": "mes_certificate.line_no", "width": 1},
-      {"key": "parameter", "label": "mes_certificate.parameter", "width": 2},
-      {"key": "value", "label": "mes_certificate.value", "width": 1.5},
       {"key": "limit_min", "label": "mes_certificate.limit_min", "width": 1.5},
-      {"key": "limit_max", "label": "mes_certificate.limit_max", "width": 1.5},
-      {"key": "result_unit", "label": "mes_certificate.result_unit", "width": 1},
-      {"key": "in_limits", "label": "mes_certificate.in_limits", "width": 1}]},
+      {"key": "limit_max", "label": "mes_certificate.limit_max", "width": 1.5}]},
     {"type": "text", "label": "mes_certificate.section.deviations"},
     {"type": "table", "rows": "deviations", "columns": [
       {"key": "deviation_no", "label": "mes_certificate.deviation_no", "width": 1},
@@ -46,12 +62,6 @@
       {"key": "signer_id", "label": "mes_certificate.signer_id", "width": 2},
       {"key": "meaning", "label": "mes_certificate.meaning", "width": 3},
       {"key": "signed_at", "label": "mes_certificate.signed_at", "width": 2}]},
-    {"type": "text", "label": "mes_certificate.section.release"},
-    {"type": "boxed_pairs", "cells": [
-      {"key": "release_decided_by", "label": "mes_certificate.release_decided_by"},
-      {"key": "release_decided_at", "label": "mes_certificate.release_decided_at"},
-      {"key": "release_decision_note", "label": "mes_certificate.release_decision_note"},
-      {"key": "release_quality_status", "label": "mes_certificate.release_quality_status"}
-    ]}
+    {"type": "field", "key": "release_decision_note", "label": "mes_certificate.release_decision_note"}
   ]
 }
