@@ -7,4 +7,5 @@ library;
 
 export 'letflow_theme.dart';
 export 'masked_text.dart';
+export 'status_mark.dart';
 export 'tokens.g.dart';

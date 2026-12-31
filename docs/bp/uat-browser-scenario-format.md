@@ -285,6 +285,9 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 - The words of those identity pages are kept as text (section 4b): the sign-in page and the password-change page are
   recorded with `record_text` (after their fields are filled, before their button is pressed), so the run says what the
   person saw instead of showing a picture whose text cannot be read.
+- A `do` step of an actor sends the token the actor's tab used on the actor's OWN address (`web/tests/e2e/uat-browser/driver.ts::realOpener`);
+  a token the same tab uses on another address is never taken. A `blank` actor whose tab is already open is never reloaded to
+  find a token: the step waits for the sign-in of the `ui` steps to make its first call (T-5513).
 
 ### 5c. An API step that must HOLD something (T-4507, scenario BP-PLATFORM-01-first-admin-ui.json)
 

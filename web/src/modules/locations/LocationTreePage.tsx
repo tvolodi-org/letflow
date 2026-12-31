@@ -8,7 +8,7 @@
 import { RecordCodes } from "@/components/record-codes/RecordCodes"
 import { useCodesAvailable, useRecordCodes } from "@/hooks/useRecordCodes"
 import { DetailTabs } from "@/components/ui/listDetail/DetailTabs"
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Plus, X } from 'lucide-react'
 import { Banner } from '@/components/ui/Banner'
@@ -29,21 +29,24 @@ import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { TreeView } from '@/components/ui/TreeView'
 import { useKeptRecord } from '@/hooks/useKeptRecord'
+import { COMPANY_TIME_ZONE, formatDateTimeInZone } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
-import { ACTIVE_TRUE, DELETED_FALSE, locationsApi, type NodeCreate, type NodeUpdate } from './locations.api'
+import { ACTIVE_TRUE, DELETED_FALSE, locationsApi, type FrozenLocation, type NodeCreate, type NodeUpdate } from './locations.api'
 import { LocationsIntlProvider } from './LocationsIntlProvider'
-import { LocationsPickerField, LocationsShell, fieldMarked, useErrorText, useLocationRows } from './LocationsShell'
+import { LocationsPickerField, LocationsShell, fieldMarked, useErrorText, useFrozenLocations, useLocationRows } from './LocationsShell'
 import {
   LOCATION_NODE,
   LOCATION_TYPES,
+  freezesByPlace,
   isActive,
   kindSuggestions,
   moveTargetOptions,
   pathOf,
   placeOptions,
   reasonOf,
+  soonestFreeze,
   textOf,
   toTreeNodes,
 } from './locationsModel'
@@ -320,6 +323,22 @@ function NodeFacts({ record, nodes }: { record: EntityRecord; nodes: EntityRecor
   )
 }
 
+/** REQ-766: the Frozen mark of a place a count holds. The pill carries the word; the number of the count and the
+ *  end time are in its accessible name and in its tooltip, not in the row: the tree is narrow and the detail
+ *  says them in full. */
+function FrozenPill({ freeze, time }: { freeze: FrozenLocation; time: string }) {
+  const intl = useIntl()
+  const label = intl.formatMessage({ id: 'locations.freeze.pillLabel' }, { number: freeze.count_number, time })
+  return (
+    <span title={label} data-testid="loc-frozen">
+      <StatusPill tone="warning" glyph="triangle" data-testid="loc-frozen-pill">
+        <span className="sr-only">{label}</span>
+        <span aria-hidden="true">{intl.formatMessage({ id: 'locations.freeze.pill' })}</span>
+      </StatusPill>
+    </span>
+  )
+}
+
 interface LocationProps { initialSelectedId?: string; initialTab?: "details" | "codes"; initialCodesDialog?: "new" | "pick" }
 
 function LocationTreeInner({ initialSelectedId, initialTab, initialCodesDialog }: LocationProps) {
@@ -344,7 +363,18 @@ function LocationTreeInner({ initialSelectedId, initialTab, initialCodesDialog }
   const [codesDialogOpen, setCodesDialogOpen] = useState(false)
 
   const nodes = rows.data ?? []
-  const treeNodes = toTreeNodes(nodes)
+  // REQ-766: the places a stock count has frozen. Only the places the server lists are marked; a branch that
+  // holds a frozen place is not marked itself, because it is not frozen.
+  const locale = useUiLocale()
+  const frozen = useFrozenLocations()
+  const frozenByPlace = useMemo(() => freezesByPlace(frozen), [frozen])
+  const freezeTime = (iso: string) => formatDateTimeInZone(iso, { timeZone: COMPANY_TIME_ZONE, locale })
+  const treeNodes = toTreeNodes(nodes, 'parent_id', (record) => {
+    const held = frozenByPlace.get(record.record_id)
+    if (!held || held.length === 0) return undefined
+    const soonest = soonestFreeze(held)
+    return soonest ? <FrozenPill freeze={soonest} time={freezeTime(soonest.freeze_until)} /> : undefined
+  })
   const expandable = new Set(nodes.map((n) => textOf(n, 'parent_id')).filter((p) => p !== ''))
   const expandedIds = [...expandable].filter((id) => !collapsed.has(id))
   const selected =
@@ -428,6 +458,8 @@ function LocationTreeInner({ initialSelectedId, initialTab, initialCodesDialog }
     )
   } else if (selected !== null) {
     const active = isActive(selected)
+    // REQ-766: the counts that hold this place. One sentence per count; the place stays active and editable.
+    const held = frozenByPlace.get(selected.record_id) ?? []
     const facts = active ? <NodeForm key={selected.record_id} record={selected} parent="" nodes={nodes} write={write} onDone={formDone} onCancel={closePanel} /> : <NodeFacts record={selected} nodes={nodes} />
     detail = (
       <>
@@ -467,6 +499,17 @@ function LocationTreeInner({ initialSelectedId, initialTab, initialCodesDialog }
             </>
           }
         />
+        {held.length > 0 && (
+          <div data-testid="loc-frozen-banner">
+            <Banner tone="warning">
+              {held.map((freeze) => (
+                <div key={freeze.count_order_id}>
+                  {t('locations.freeze.banner', { number: freeze.count_number, time: freezeTime(freeze.freeze_until) })}
+                </div>
+              ))}
+            </Banner>
+          </div>
+        )}
         {codesAvailable ? <DetailTabs selected={tab} onChange={(id) => setTab(id as "details" | "codes")} aria-label={t("locations.tree.tabsLabel")} tabs={[
           { id: "details", label: t("locations.tree.tabDetails"), panel: <div className="lf-card__body">{facts}</div> },
           { id: "codes", label: t("locations.tree.tabCodes"), count: codes.data?.rows.length, panel: <RecordCodes key={selected.record_id} targetType="location_node" targetId={selected.record_id} targetActive={active} data={codes} initialDialog={initialCodesDialog} onDialogChange={setCodesDialogOpen} /> },
