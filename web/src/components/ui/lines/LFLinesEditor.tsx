@@ -57,6 +57,11 @@ function scrollIntoViewDeep(el: HTMLElement): void {
     const box = node.getBoundingClientRect()
     node.scrollTop += r.top - box.top - (box.height - r.height) / 2
   }
+  // The page itself: the viewport is not an element with an overflow, so it is scrolled by hand. The page of a
+  // long document stands at its top otherwise, with the refused field far below it.
+  const r = el.getBoundingClientRect()
+  const top = r.top + window.scrollY - (window.innerHeight - r.height) / 2
+  window.scrollTo?.({ top: Math.max(0, top), behavior: 'auto' })
 }
 
 export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
