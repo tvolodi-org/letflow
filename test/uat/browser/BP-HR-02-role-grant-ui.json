@@ -71,9 +71,11 @@
     {
       "id": "U4",
       "actor": "tenant_admin",
-      "says": "The grant is read at the request edge: the administrator opens the home screen again and BOTH entries of the HR module are in the menu now (the employees and the orders), and the register of orders opens.",
+      "says": "The grant is read at the request edge: the administrator opens the home screen again and BOTH entries of the HR module are in the menu now (the employees and the orders), and the register of orders opens. On the home screen the groups of the module's menu are closed, so the administrator opens them first.",
       "ui": [
         { "open": "/" },
+        { "click": { "id": "nav-branch-hr.hr" } },
+        { "click": { "id": "nav-branch-hr.staff_records" } },
         { "expect_visible": "Employees (HR)" },
         { "expect_visible": "Orders" },
         { "open": "menu:Orders" },
