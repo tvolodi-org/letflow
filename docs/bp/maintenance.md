@@ -349,11 +349,11 @@ Report a problem from the new-request form, the request list and the request pag
 - implementation: `partial`
 - UAT: planned -- no runner scenario yet.
 - security: no
-- automation: planned
+- automation: scenario_blocked
 
 **Gaps.**
 
-- No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): (1) the maintenance release flag is false in config/config.exs (true only in config/test.exs), so QA answers 404 for the module (release decision, owner PM); (2) the runner now has a `browser` step for module screens (scripts/uat/runner.py `_browser_step`, BROWSER_SCREENS; the default driver scripts/uat/browser_driver.py opens the screen in headless Chromium through the Python package `playwright`, the actor's session put into sessionStorage before the page scripts run, then reads data-testid values and the visible text; tests with a fake driver and a fake Playwright in scripts/uat/tests/test_browser_step.py, T-3827, M-4); no scenario uses it yet, and the run host needs the `playwright` package and a Chromium, else the step is refused as driver_missing; not yet run against QA. WAITING FOR: the flag turned on for a QA tenant (M-3, owner decision), and a scenario file that uses the step. The API half is played by BP-MAINTENANCE-01..03 once the flag is on.
+- No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): (1) the maintenance release flag is false in config/config.exs (true only in config/test.exs), so QA answers 404 for the module (release decision, owner PM); (2) the runner now has a `browser` step for module screens (scripts/uat/runner.py `_browser_step`, BROWSER_SCREENS; the default driver scripts/uat/browser_driver.py opens the screen in headless Chromium through the Python package `playwright`, the actor's session put into sessionStorage before the page scripts run, then reads data-testid values and the visible text; tests with a fake driver and a fake Playwright in scripts/uat/tests/test_browser_step.py, T-3827, M-4); no scenario uses it yet, and the run host needs the `playwright` package and a Chromium, else the step is refused as driver_missing; not yet run against QA. WAITING FOR: the flag turned on for a QA tenant (M-3, owner decision) and the first nightly verdict of the walk file of the row (test/uat/browser/BP-MAINTENANCE-09-work-requests-ui.json, T-5544), which is written and not played yet. The API half is played by BP-MAINTENANCE-01..03 once the flag is on.
 
 ## BP-MAINTENANCE-10 -- Web screens for work orders and My work orders
 
