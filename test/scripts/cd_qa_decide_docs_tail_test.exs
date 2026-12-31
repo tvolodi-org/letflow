@@ -53,8 +53,8 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
     {:ok, repo: repo, q: q}
   end
 
-  defp run(repo, q, tip, sha_runs, tip_run \\ "in_progress") do
-    env = [
+  defp run(repo, q, tip, sha_runs, tip_run \\ "in_progress", extra \\ []) do
+    base = [
       # Outside the nightly window (T-5535): the rule must not depend on the wall clock.
       {"CD_NOW", "1200"},
       {"RUN_SHA", String.duplicate("a", 40)},
@@ -64,6 +64,8 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
       {"SHA_RUNS", sha_runs},
       {"QA_HEALTH", ~s|{"sha":"#{q}"}|}
     ]
+
+    env = Enum.to_list(Map.merge(Map.new(base), Map.new(extra)))
 
     {out, status} = System.cmd("bash", [@script], cd: repo, env: env)
     assert status == 0, out
@@ -196,5 +198,21 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
     c = commit!(r, %{"lib/b.ex" => "2"})
     tip = commit!(r, %{d("x.md") => "x"})
     assert_old_rule(run(r, q, tip, green(c), "failure"), tip)
+  end
+
+  test "manual and scheduled runs use the rule too; the nightly hold wins for a CI run", %{
+    repo: r,
+    q: q
+  } do
+    c = commit!(r, %{"lib/b.ex" => "2"})
+    tip = commit!(r, %{d("x.md") => "x"})
+
+    for event <- ["schedule", "workflow_dispatch"] do
+      extra = [{"CD_EVENT", event}, {"CD_NOW", "2300"}, {"RUN_SHA", ""}]
+      assert_deploys(run(r, q, tip, green(c), "in_progress", extra), c)
+    end
+
+    held = run(r, q, tip, green(c), "in_progress", [{"CD_NOW", "2300"}])
+    assert held =~ "deploy=false\nreason=cd-qa: held: nightly window"
   end
 end
