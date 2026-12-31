@@ -27,10 +27,11 @@ defmodule Letflow.Modules.MesCore.Recipes do
   of a key of another actor, of another route or of another company (the key lives in the tenant
   schema, so another company's key is not claimed at all).
 
-  The writers own that rule, because Records cannot own it here: Records detects a replay by
-  failing its own multi, which a surrounding transaction cannot survive, and the writers mint values
-  of their own (the version number, the line number, the approval time), so Records' own request
-  compare cannot tell a retry from a different request. Under the lock, a claimed key therefore skips
+  The writers own that rule, because Records cannot answer it here: Records detects a replay by
+  failing its own multi, and that failure rolls back the transaction the writer is in, so the
+  stored result cannot be read after it; and the writers mint values of their own (the version
+  number, the line number, the approval time), so Records' own request compare cannot tell a retry
+  from a different request. Under the lock, a claimed key therefore skips
   the domain checks and the write: the writer reads the event the key claimed
   (`Letflow.Engine.IdempotentReplay.lookup/3`, the same read the other modules of the platform
   use), compares the request with the document that event wrote, and answers the stored record (or

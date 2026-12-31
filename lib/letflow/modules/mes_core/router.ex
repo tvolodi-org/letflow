@@ -103,7 +103,7 @@ defmodule Letflow.Modules.MesCore.Router do
   no second row and no second audit entry); a different request under the same key is refused with
   409 `idempotency_key_reuse` and writes nothing (the rule lives in the recipe writers, which own
   it; see `Letflow.Modules.MesCore.Recipes`). The other writes refuse a replayed key with a plain
-  refusal and write nothing (the raise route; on
+  refusal and write nothing: it answers 409 `idempotency_key_reuse` (the raise route; on
   the sign route the same signer's replay answers `already_signed` and on the close route a replay answers
   `deviation_closed`, because those rules run before the key is looked at). A body key
   outside the route's allow-list (`status`, `approved_by`, `approved_at`, `version_no`, ...) is 422
