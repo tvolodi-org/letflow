@@ -5,7 +5,8 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { stockMessages } from '../stockMessages'
-import { BAL, fakeMasters, queryBodies, renderStock, routeCalls } from './stockTestKit'
+import { BAL, MASTERS, fakeMasters, queryBodies, rec, renderStock, routeCalls } from './stockTestKit'
+import { chooseByText } from './balancesPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -26,7 +27,21 @@ beforeEach(() => {
 })
 afterEach(() => cleanup())
 
+/** The four filters of the balances screen that hold a record are the shared search-and-choose picker
+ *  (REQ-968): the label of the screen names the test id of the picker. The lot keeps the plain list. */
+const PICKER_OF_LABEL: Record<string, string> = {
+  Item: 'item',
+  Location: 'location',
+  Department: 'org-unit',
+  Responsible: 'responsible',
+}
+
 async function pick(label: string, optionText: string) {
+  const picker = PICKER_OF_LABEL[label]
+  if (picker !== undefined) {
+    await chooseByText(picker, optionText)
+    return
+  }
   const select = await screen.findByLabelText(label)
   await waitFor(() => expect(within(select).getByRole('option', { name: optionText })).toBeInTheDocument())
   fireEvent.change(select, { target: { value: (within(select).getByRole('option', { name: optionText }) as HTMLOptionElement).value } })
@@ -225,6 +240,30 @@ describe('T3 export', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export to Excel' }))
     expect(await screen.findByText('The file could not be exported. Try again.')).toBeInTheDocument()
     expect(click).not.toHaveBeenCalled()
+  })
+})
+
+describe('REQ-968 the filters of the balances screen are the shared picker', () => {
+  it('the chip of a chosen filter names the record the way the picker of that filter shows it', async () => {
+    // the masters carry a code and a name each: the display of the kind (rule 17) is what the chip and
+    // the field of the picker have to agree on.
+    fakeMasters(clientMock, {
+      ...MASTERS,
+      catalog_item: [rec('i1', { code: 'IT-9', name: 'Bolt M8', base_uom_id: 'm1' })],
+      location_node: [rec('l1', { code: 'LOC-1', name: 'Shelf A' })],
+    })
+    renderStock(BAL)
+    await screen.findByText('IT-9 - Bolt M8')
+    // the place is the name first, the code small after it
+    await pick('Location', 'Shelf A')
+    const place = (await screen.findByTestId('balance-filter-location-input')) as HTMLInputElement
+    expect(place.value).toBe('Shelf A – LOC-1')
+    // the item is the code first, the title after it
+    await pick('Item', 'Bolt M8')
+    const item = (await screen.findByTestId('balance-filter-item-input')) as HTMLInputElement
+    expect(item.value).toBe('IT-9 – Bolt M8')
+    const chips = await screen.findAllByTestId('filter-bar-chip')
+    expect(chips.map((c) => c.textContent)).toEqual(['Item: IT-9 – Bolt M8', 'Location: Shelf A – LOC-1'])
   })
 })
 

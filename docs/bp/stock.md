@@ -594,7 +594,7 @@ Before issuing, the storekeeper lists documents, reopens a draft, replaces it as
 
 ## BP-STOCK-15 -- Balances, movements, stock card and official stock forms
 
-Anyone with StockRead sees balances (also as of a past day), the movement journal, the stock card of one item at one place (form Z-3) and the stock sheet of one place and period (form Z-7); an issued document prints as an act or as official forms Z-1, Z-2, Z-5 or Z-6. The administrator can reconcile the ledger and read the posting settings and approval access. The as-of day is typed in the shared date field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en). The balance filters stand in the shared filter bar: their labels are aligned on one line and no filter control is narrower than 10 rem.
+Anyone with StockRead sees balances (also as of a past day), the movement journal, the stock card of one item at one place (form Z-3) and the stock sheet of one place and period (form Z-7); an issued document prints as an act or as official forms Z-1, Z-2, Z-5 or Z-6. The administrator can reconcile the ledger and read the posting settings and approval access. The as-of day is typed in the shared date field, in the format of the user's language (DD-MM-YYYY in ru, kk and uz, YYYY-MM-DD in en). The balance filters stand in the shared filter bar: their labels are aligned on one line and no filter control is narrower than 10 rem. The four filters that hold a record (the item, the place, the department and the responsible) are one search-and-choose field each: they show the code and the name of the record they filter by and never its id, the search of the picker is in the field itself, and the lot filter keeps the plain list.
 
 **Actors and their permissions.**
 

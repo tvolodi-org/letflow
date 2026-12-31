@@ -9,6 +9,7 @@ import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { stockMessages } from '../stockMessages'
 import { sheetPeriodDefault, sheetPeriodError, tenantTodayIso, todayIso } from '../register/stockRegisterModel'
 import { BAL, fakeMasters, refusal, renderStock } from './stockTestKit'
+import { chooseByLabel } from './balancesPickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -41,10 +42,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** REQ-968: the filters of the balances screen that hold a record are the shared search-and-choose
+ *  picker (a combobox whose list stands in a portal), so a record is chosen by clicking its row in the
+ *  list of the picker and not by changing a native list. The label of the screen names the field. */
 async function pick(label: string, optionText: string) {
-  const select = await screen.findByLabelText(label)
-  await waitFor(() => expect(within(select).getByRole('option', { name: optionText })).toBeInTheDocument())
-  fireEvent.change(select, { target: { value: (within(select).getByRole('option', { name: optionText }) as HTMLOptionElement).value } })
+  await chooseByLabel(label, optionText)
 }
 
 async function openDialog(format: 'pdf' | 'docx' = 'docx') {
