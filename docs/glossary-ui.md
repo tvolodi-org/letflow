@@ -95,7 +95,7 @@ the short allowlist of that test with a reason — a loanword that is written th
 | help.closeHelp | Close help | Закрыть справку | Анықтаманы жабу |
 | form.selectOption | Select option | Выберите значение | Мәнді таңдаңыз |
 | common.company | company | компания | компания |
-| nav.runningProcesses | Running processes | Запущенные процессы | іске қосылған процестер |
+| nav.runningProcesses | Running processes | Запущенные процессы | Іске қосылған процестер |
 | common.storagePlace | storage place | место хранения | сақтау орны |
 | action.download | Download | Скачать | Жүктеп алу |
 | action.upload | Upload | Загрузить | Жүктеп салу |

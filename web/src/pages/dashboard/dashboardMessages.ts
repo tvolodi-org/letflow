@@ -14,7 +14,7 @@ export interface DashboardMessages {
 
 export const dashboardMessages: Record<UiLocale, DashboardMessages> = {
   en: {
-    tenantUnknown: 'Tenant name could not be loaded. Contact your administrator.',
+    tenantUnknown: 'Company name could not be loaded. Contact your administrator.',
     myTasks: 'My tasks',
     noTasks: 'No tasks for you now.',
     allTasks: 'All my tasks',

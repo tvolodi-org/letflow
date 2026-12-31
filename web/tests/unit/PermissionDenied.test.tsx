@@ -26,7 +26,7 @@ describe('RND-UI-04 — PermissionDenied', () => {
   it('TC-PD-01: renders fixed copy text exactly', () => {
     render(<MemoryRouter><PermissionDenied /></MemoryRouter>)
     expect(
-      screen.getByText('You do not have access to this area. Contact your tenant administrator.'),
+      screen.getByText('You do not have access to this area. Contact your company administrator.'),
     ).toBeVisible()
   })
 

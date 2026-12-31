@@ -51,7 +51,7 @@ export interface FeedbackMessages {
 
 export const feedbackMessages: Record<UiLocale, FeedbackMessages> = {
   en: {
-    permissionDenied: 'You do not have access to this area. Contact your tenant administrator.',
+    permissionDenied: 'You do not have access to this area. Contact your company administrator.',
     permissionDeniedTitle: 'No access',
     goToExams: 'Go to Exams',
     myTasks: 'My Tasks',

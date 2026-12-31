@@ -158,7 +158,7 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   /** The company (the tenant of the platform, seen by the people of the company). */
   'common.company': { en: 'company', ru: 'компания', kk: 'компания' },
   /** The processes that are running: the entry of the menu and the title of the list of the processes. */
-  'nav.runningProcesses': { en: 'Running processes', ru: 'Запущенные процессы', kk: 'іске қосылған процестер' },
+  'nav.runningProcesses': { en: 'Running processes', ru: 'Запущенные процессы', kk: 'Іске қосылған процестер' },
   /** The place where things are kept. One name for it: the screens do not say "location" any more. */
   'common.storagePlace': { en: 'storage place', ru: 'место хранения', kk: 'сақтау орны' },
   /** The two words the Kazakh of the official forms confused: to take a file and to give a file. */

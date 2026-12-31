@@ -29,7 +29,7 @@ describe('ISS-0728 — PermissionDenied access-aware recovery link', () => {
     expect(state).toHaveClass('lf-empty')
     expect(state.querySelector('.lf-empty__icon')).not.toBeNull()
     expect(within(state).getByText('No access')).toHaveClass('lf-empty__title')
-    expect(within(state).getByText('You do not have access to this area. Contact your tenant administrator.')).toHaveClass('lf-empty__text')
+    expect(within(state).getByText('You do not have access to this area. Contact your company administrator.')).toHaveClass('lf-empty__text')
     expect(within(state).getByRole('link', { name: 'My Tasks' })).toHaveAttribute('href', '/tasks')
   })
 

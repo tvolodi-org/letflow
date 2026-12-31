@@ -24,6 +24,7 @@ import {
   OrgUnitFilter,
   fieldMarked,
   labelOf,
+  orgErrorMessageId,
   pickerEmptyState,
   pickerMissingHint,
   useOrgRequired,
@@ -36,7 +37,6 @@ import {
   EMPLOYEE,
   POSITION,
   UNIT,
-  errorMessageId,
   filterNodes,
   isActive,
   positionsOfUnit,
@@ -301,7 +301,7 @@ function EmployeesInner() {
         isLoading={write.isPending}
         error={
           transferring !== null && write.error
-            ? t(errorMessageId(write.error), { fields: (reasonOf(write.error).fields ?? []).join(', ') })
+            ? t(orgErrorMessageId(write.error), { fields: (reasonOf(write.error).fields ?? []).join(', ') })
             : null
         }
         testId="org-transfer"

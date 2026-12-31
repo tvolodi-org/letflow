@@ -98,7 +98,7 @@ export const registerEn: Record<string, string> = {
   'assets.balances.exportFailed': 'The file could not be exported. Try again.',
   'assets.balances.asOfRead': 'Balance at the end of {date} ({zone}), through posting number {seq}',
   'assets.filter.asOf': 'As of date',
-  'assets.filter.asOfHint': 'Balance at the end of the chosen day in the tenant time zone. Empty means now.',
+  'assets.filter.asOfHint': 'Balance at the end of the chosen day in the company time zone. Empty means now.',
   'assets.filter.asOfInvalid': 'Enter a full date.',
   'assets.filter.asOfFuture': 'The date cannot be in the future.',
 }

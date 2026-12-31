@@ -24,6 +24,7 @@ import {
   OrgSelectField,
   OrgTextField,
   fieldMarked,
+  orgErrorMessageId,
   useOrgRequired,
   useOrgRows,
 } from './OrgListShell'
@@ -34,7 +35,6 @@ import {
   UNIT,
   branchIds,
   countNodes,
-  errorMessageId,
   filterNodes,
   isActive,
   moveTargets,
@@ -273,7 +273,7 @@ function UnitsInner() {
         onConfirm={() => void confirmMove()}
         onCancel={() => setMoving(null)}
         isLoading={write.isPending}
-        error={moving !== null && write.error ? t(errorMessageId(write.error), { fields: (reasonOf(write.error).fields ?? []).join(', ') }) : null}
+        error={moving !== null && write.error ? t(orgErrorMessageId(write.error), { fields: (reasonOf(write.error).fields ?? []).join(', ') }) : null}
         testId="org-move"
       >
         {moving !== null && (

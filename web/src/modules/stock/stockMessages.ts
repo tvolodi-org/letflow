@@ -42,7 +42,7 @@ const en: Record<string, string> = {
   'stock.balances.sheet.fromAfterTo': 'The start is after the end of the period.',
   'stock.balances.sheet.future': 'The end of the period is in the future.',
   'stock.filter.asOf': 'As of date',
-  'stock.filter.asOfHint': 'Balance at the end of the chosen day in the tenant time zone. Empty means now.',
+  'stock.filter.asOfHint': 'Balance at the end of the chosen day in the company time zone. Empty means now.',
   'stock.filter.asOfInvalid': 'Enter a full date.',
   'stock.filter.asOfFuture': 'The date cannot be in the future.',
   'stock.balances.empty': 'No balances found.',

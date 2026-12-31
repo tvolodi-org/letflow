@@ -33,7 +33,7 @@ const en: Record<string, string> = {
   'org.common.retireTitle': 'Retire this record?',
   'org.common.retireBody': 'Retire {name}? A retired record can no longer be used.',
   'org.common.eyebrow': 'Work · Org structure',
-  'org.legal.lede': 'The legal companies of the company. Sites and departments belong to one company each.',
+  'org.legal.lede': 'The legal companies of your company. Sites and departments belong to one legal company each.',
   'org.sites.lede': 'The places where the work is done. Each site belongs to one legal company.',
   'org.units.lede': 'Departments and teams. Each department belongs to one legal company and one site.',
   'org.legal.create': 'Create legal company',

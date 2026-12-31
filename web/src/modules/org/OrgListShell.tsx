@@ -38,6 +38,18 @@ export function useOrgRows(type: string, includeRetired: boolean, unitId = ''): 
   })
 }
 
+/** The id of the message of a refused write.
+ *
+ *  A refusal of one field does not repeat its reason at the top (T-5435): the reason stands under the field
+ *  that carries it, and the banner says where to look ("Check the marked fields."). The alert and the two
+ *  dialogs of a refused write (the move of a department, the transfer of an employee) read it from here, so
+ *  they say the same thing. */
+export function orgErrorMessageId(error: unknown, opts: { userLinked?: boolean } = {}): string {
+  const info = reasonOf(error)
+  if (info.reason === 'field_invalid' || info.reason === 'field_not_allowed') return 'org.error.checkMarkedFields'
+  return errorMessageId(error, opts)
+}
+
 /** The message of a failed write, as a danger banner. Names the fields of record_payload_invalid (no values).
  *
  *  A refusal of one field does not repeat its reason at the top (T-5435): the reason stands under the field
@@ -57,12 +69,9 @@ export function OrgErrorAlert({
   // The server answers 404 both for a module that is not installed and for a record that is gone. A create has no
   // record to be gone, so (unless it names a user) the module route is the cause.
   if (info.status === 404 && create === true && !userLinked) return <ModuleNotInstalledBanner module="org" />
-  const fieldRefusal = info.reason === 'field_invalid' || info.reason === 'field_not_allowed'
   return (
     <Banner tone="danger">
-      {fieldRefusal
-        ? intl.formatMessage({ id: 'org.error.checkMarkedFields' })
-        : intl.formatMessage({ id: errorMessageId(error, { userLinked }) }, { fields: (info.fields ?? []).join(', ') })}
+      {intl.formatMessage({ id: orgErrorMessageId(error, { userLinked }) }, { fields: (info.fields ?? []).join(', ') })}
     </Banner>
   )
 }

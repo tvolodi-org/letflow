@@ -58,15 +58,25 @@ function useLang(): Lang {
 
 /** The sentence about the time zone is shown once per form (T-5435): the first date-time field of the form
  *  carries it, the other fields of the same form do not repeat it. The scope is the form of the field; a
- *  field outside a form shares the scope of the page, so the sentence is still shown only once. */
+ *  field of a dialog shares the scope of that dialog (not the page behind it), and a field outside a form
+ *  and outside a dialog shares the scope of the page, so the sentence is still shown only once.
+ *
+ *  The state is recomputed when the fields of the scope change: when the field that carries the sentence
+ *  is removed, the next one carries it. */
 function useTzHintOnce(ref: React.RefObject<HTMLElement | null>): boolean {
   const [first, setFirst] = useState(true)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const scope = el.closest('form, [data-lf-form], [role="tabpanel"]') ?? document.body
-    const hints = Array.from(scope.querySelectorAll<HTMLElement>('[data-lf-tz-hint]'))
-    if (hints.findIndex((h) => h === el) > 0) setFirst(false)
+    const scope = el.closest('form, [data-lf-form], [role="tabpanel"], [role="dialog"]') ?? document.body
+    const recompute = () => {
+      const hints = Array.from(scope.querySelectorAll<HTMLElement>('[data-lf-tz-hint]'))
+      setFirst(hints.findIndex((h) => h === el) <= 0)
+    }
+    recompute()
+    const observer = new MutationObserver(recompute)
+    observer.observe(scope, { childList: true, subtree: true })
+    return () => observer.disconnect()
   }, [ref])
   return first
 }

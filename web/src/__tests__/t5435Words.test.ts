@@ -19,11 +19,27 @@ const SRC = path.join(REPO_ROOT, 'web', 'src')
 
 /** The words the owner took off the company screens: the Russian and the Kazakh of the word "tenant"
  *  (T-5435). The audit named «тенант»; the product also wrote «арендатор» (the same word in the
- *  technical sense), so both spellings are refused. */
-const BANNED_WORDS = ['тенант', 'тұрант', 'арендатор']
+ *  technical sense), so both spellings are refused. The Kazakh of the word in the catalogues of the
+ *  process designer was «жалғауда» (and «жалғауға»); the bare «жалғау» is a word of its own in Kazakh
+ *  (the ending of an address), so it is not refused. */
+const BANNED_WORDS = ['тенант', 'тұрант', 'арендатор', 'жалғауда', 'жалғауға']
 
 /** The screens of the platform operator: there the word "tenant" is the right word. */
 const PLATFORM_OPERATOR = path.join('pages', 'admin', 'tenants')
+
+/** The screens of the platform operator, for the English word. The platform registers the tenants,
+ *  a service has an owner tenant and a notification of the platform names the tenant it is about:
+ *  there the word is the right word, so the English of those screens is not checked. */
+const PLATFORM_OPERATOR_SCREENS = [
+  PLATFORM_OPERATOR,
+  path.join('pages', 'admin', 'onboarding'),
+  path.join('pages', 'admin', 'services'),
+  path.join('pages', 'admin', 'platformScreensMessages.ts'),
+  path.join('pages', 'admin', 'notificationTemplatesMessages.ts'),
+]
+
+/** The entries of the menu of the platform operator: there the word "tenant" is the right word. */
+const PLATFORM_NAV_ROUTES = ['/admin/tenants', '/admin/onboarding/new']
 
 /** The catalogues that do not end in `Messages.ts` but hold the texts of a screen. */
 const EXTRA_CATALOGUES = [path.join('components', 'ui', 'DateField.tsx')]
@@ -41,6 +57,11 @@ function walk(dir: string, out: string[] = []): string[] {
 function companyCatalogues(): string[] {
   const files = walk(SRC).concat(EXTRA_CATALOGUES.map((p) => path.join(SRC, p)))
   return files.filter((f) => !f.includes(PLATFORM_OPERATOR))
+}
+
+/** Every catalogue of the tree, the screens of the platform operator apart (the English word). */
+function companyEnglishCatalogues(): string[] {
+  return walk(SRC).filter((f) => !PLATFORM_OPERATOR_SCREENS.some((p) => f.includes(p)))
 }
 
 /** One finding: the word, the file and the line it stands on. */
@@ -102,6 +123,37 @@ function findWordInText(files: string[], word: string): Finding[] {
   return found
 }
 
+/** A line of a catalogue: the key of the entry (when the line has one) and the texts of its value.
+ *  The keys are code (an id of a message, a route), not the words a person reads, so a ban on a word
+ *  looks at the texts only. */
+function entryOf(line: string): { key: string | null; texts: string[] } {
+  const m = /^\s*(?:'([^']*)'|"([^"]*)")\s*:\s*(.*)$/.exec(line)
+  const key = m ? (m[1] ?? m[2] ?? null) : null
+  const rest = m ? m[3] : line
+  return { key, texts: literalsOf(rest) }
+}
+
+/** A value that is a name and not a text: a route, an id, a test id. */
+function isIdentifier(value: string): boolean {
+  return /^[a-z0-9_.\-/]+$/.test(value)
+}
+
+/** The English word "tenant" in the texts of the company catalogues (the keys are not texts). */
+function findEnglishTenant(files: string[]): Finding[] {
+  const found: Finding[] = []
+  for (const file of files) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    lines.forEach((text, i) => {
+      const { key, texts } = entryOf(text)
+      if (key !== null && PLATFORM_NAV_ROUTES.includes(key)) return
+      if (texts.some((t) => !isIdentifier(t) && /\btenants?\b/i.test(t))) {
+        found.push({ word: 'tenant', file: path.relative(REPO_ROOT, file), line: i + 1, text: text.trim() })
+      }
+    })
+  }
+  return found
+}
+
 const catalogue = (rel: string): string => readFileSync(path.join(SRC, rel), 'utf8')
 
 describe('T-5435: the decided words hold', () => {
@@ -110,7 +162,7 @@ describe('T-5435: the decided words hold', () => {
     expect(GLOSSARY['nav.runningProcesses']).toEqual({
       en: 'Running processes',
       ru: 'Запущенные процессы',
-      kk: 'іске қосылған процестер',
+      kk: 'Іске қосылған процестер',
     })
     expect(GLOSSARY['common.storagePlace']).toEqual({
       en: 'storage place',
@@ -162,6 +214,23 @@ describe('T-5435: the word "tenant" is gone from the company screens', () => {
     expect(findWord(files, 'тенант').length).toBeGreaterThan(0)
   })
 
+  it('no catalogue of a company screen says "tenant" in a text', () => {
+    const findings = findEnglishTenant(companyEnglishCatalogues())
+    expect(
+      findings.map((f) => `${f.word} in ${f.file}:${f.line} — ${f.text}`),
+      'the English of a company screen says the company; the screens of the platform operator keep the word',
+    ).toEqual([])
+  })
+
+  it('the screens of the platform operator keep the English word', () => {
+    const files = walk(SRC).filter((f) => PLATFORM_OPERATOR_SCREENS.some((p) => f.includes(p)))
+    expect(files.length).toBeGreaterThan(0)
+    expect(findEnglishTenant(files).length).toBeGreaterThan(0)
+    // The menu of the platform operator keeps it too: the platform registers the tenants.
+    const nav = catalogue(path.join('components', 'layout', 'navMessages.ts'))
+    expect(nav).toContain("'/admin/tenants': 'Tenants',")
+  })
+
   it('the English of the screens this change touched says the company', () => {
     // The English word of the same catalogue: the ru and the kk of these texts say "company", so
     // the English of the same text may not say "tenant" any more (one catalogue, one word).
@@ -189,7 +258,29 @@ describe('T-5435: the word "tenant" is gone from the company screens', () => {
     expect(hr).toContain("'hr.signers.refusal.company': 'That company does not belong to your company, or it is retired.',")
     expect(hr).toContain("'hr.signers.refusal.notfound': 'That period is not a period of your company.',")
     expect(hr).toContain("'hr.signers.refusal.forbidden': 'Вы не можете вести подписанта компании в вашей компании.',")
-    expect(hr).toContain("'hr.signers.refusal.forbidden': 'Сіз сіздің компанияңызда компанияның қол қоюшысын жүргізе алмайсыз.',")
+    expect(hr).toContain("'hr.signers.refusal.forbidden': 'Сіз өз компанияңыздың қол қоюшысын жүргізе алмайсыз.',")
+  })
+
+  it('the Kazakh of the process designer says the company too', () => {
+    const diagram = catalogue(path.join('i18n', 'processDiagramMessages.ts'))
+    expect(diagram).toContain("'Бұл компанияда платформалық функциялар каталогы қолжетімсіз.'")
+    expect(diagram).toContain("'Бұл компанияда қолжетімді платформалық функция жоқ.'")
+    expect(diagram).toContain("'Бұл компанияда үлгі каталогы қолжетімсіз.'")
+    // The old Kazakh word of the company was the word of the tenant: it may not come back.
+    expect(findText([path.join(SRC, 'i18n', 'processDiagramMessages.ts')], 'жалғауда')).toEqual([])
+  })
+
+  it('the two components that are not a catalogue say the company too', () => {
+    const switcher = readFileSync(path.join(SRC, 'auth', 'TenantSwitcher.tsx'), 'utf8')
+    expect(switcher).toContain("trigger: 'Switch company'")
+    expect(switcher).toContain("failed: 'Could not switch company.'")
+    expect(switcher).not.toContain("'Switch tenant'")
+    const lifecycle = readFileSync(
+      path.join(SRC, 'pages', 'admin', 'moduleLifecycle', 'moduleLifecycleErrors.ts'),
+      'utf8',
+    )
+    expect(lifecycle).toContain('You do not have access to this area. Contact your company administrator.')
+    expect(lifecycle).not.toContain('Contact your tenant administrator.')
   })
 })
 

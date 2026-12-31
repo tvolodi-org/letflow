@@ -73,6 +73,21 @@ describe('E1 reasons', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.error.unknown'])
   })
 
+  it('a refused field of the move dialog says where to look, not the bare reason', async () => {
+    // T-5435: the reason of a refused field stands under the field that carries it; the dialog at the
+    // top says where to look, like the alert of the form does.
+    fakeServer(clientMock, DATA, (_m, path) => {
+      if (path.endsWith('/move')) throw problem(422, { reason: 'field_invalid', field: 'parent_id', fields: ['parent_id'] })
+    })
+    renderOrg('/admin/org/units')
+    fireEvent.click(await screen.findByText('Unit U1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+    fireEvent.click(screen.getByTestId('org-move-confirm'))
+    const error = await screen.findByTestId('org-move-error')
+    expect(error).toHaveTextContent(orgMessages.en['org.error.checkMarkedFields'])
+    expect(error).not.toHaveTextContent(orgMessages.en['org.error.field_invalid'])
+  })
+
   it('shows the unit refusals on retire and move', async () => {
     fakeServer(clientMock, DATA, (_m, path) => {
       throw problem(422, { reason: path.endsWith('/move') ? 'cycle' : 'unit_has_active_staff' })
