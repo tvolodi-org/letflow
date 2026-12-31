@@ -403,7 +403,7 @@
     "scenario": null,
     "status": "partial",
     "partial_reason": "Not scripted: the report has a read route (BP-MES-18) and a print route (BP-MES-19) but no screen and no stock lines; covered by test/letflow/modules/mes_core/batch_report_test.exs, batch_report_routes_test.exs and batch_report_print_routes_test.exs.",
-    "gap": "OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1) and (2) of the earlier gap (print layout, print route) are closed; parts (3) and (4) remain open, as listed above. The printed certificate of quality of a lot (BP-MES-22 has the read route only) is a later slice."
+    "gap": "OPEN PARTS: (1) consumed and produced stock lines (MES-M4) are not in the report or the print; (2) no screen; (3) the e-signature is not built (plan section 13 item 3). Parts (1) and (2) of the earlier gap (print layout, print route) are closed; parts (3) and (4) remain open, as listed above. The printed certificate of quality of a lot is built too: BP-MES-22 carries the print of the certificate (T-5505)."
   },
   {
     "id": "BP-MES-09",
@@ -1528,8 +1528,8 @@
   {
     "id": "BP-MES-22",
     "area": "mes",
-    "title": "Certificate of quality of a lot: one document over one read route (MES-M11)",
-    "description": "A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry its lot code for its item, their QC samples with result lines and decisions, the deviations of those work orders with their signatures, and the release decision (the newest decided sample). Practice: certificate of analysis, 21 CFR 211.188 and 211.192, ISO 9001 clauses 7.5 and 8.6. It reads the same rows as the batch report (BP-MES-18). Customization points: none in this slice; a printed form and its layout are a later slice. Status: implemented (REQ-937).",
+    "title": "Certificate of quality of a lot: one document over a read route and its print (MES-M11, M11b)",
+    "description": "A QA releaser or a shift lead reads the certificate of quality of ONE lot: the lot with its quality status, the batch records that carry its lot code for its item, their QC samples with result lines and decisions, the deviations of those work orders with their signatures, and the release decision (the newest decided sample). Practice: certificate of analysis, 21 CFR 211.188 and 211.192, ISO 9001 clauses 7.5 and 8.6. It reads the same rows as the batch report (BP-MES-18). The print of the same document (T-5505, MES M11b) is one route over the platform print engine and the shipped form mes_certificate, like the print of the batch report (BP-MES-19); the mapper FormCertificate.data/2 is pure; ru, kk and en; the kk wording is a machine draft and carries the draft notice. Customization points: none in this slice; the printed form and its layout are the working form of the module. Status: implemented (REQ-937; the print: T-5505).",
     "actors": [
       {
         "role": "MES_QA_RELEASER",
@@ -1541,7 +1541,7 @@
       }
     ],
     "preconditions": [
-      "mes_core 0.19.0 is installed",
+      "mes_core 0.21.0 is installed",
       "a lot of a catalog item exists"
     ],
     "tasks": [
@@ -1559,27 +1559,50 @@
           "test/letflow/modules/mes_core/certificate_test.exs"
         ],
         "result": "the certificate of one lot of the tenant: lot, batches, QC samples with result lines, deviations with signatures, release decision; an unknown or another tenant's lot is the uniform 404; an empty section means nothing was recorded, not a pass"
+      },
+      {
+        "actor": "MES_QA_RELEASER",
+        "forms": [
+          "priv/print_forms/mes_certificate.json"
+        ],
+        "functions": [
+          "MesCore.Certificate.read/2",
+          "MesCore.FormCertificate.data/2"
+        ],
+        "route": "GET /api/v1/modules/mes_core/lots/:lot_id/certificate/print",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex",
+          "lib/letflow/modules/mes_core/form_certificate.ex",
+          "priv/print_forms/mes_certificate.json",
+          "test/letflow/modules/mes_core/form_certificate_test.exs",
+          "test/letflow/modules/mes_core/certificate_print_routes_test.exs"
+        ],
+        "result": "200 application/pdf (or docx) of the certificate of quality; lang ru|kk|en default ru, format pdf|docx default pdf; no body, no write, no Idempotency-Key; an empty section prints as an empty table, never as a pass word"
       }
     ],
     "inputs": [
-      "lot id"
+      "lot id (path); the print reads the query parameters lang and format"
     ],
     "outputs": [
-      "certificate map (lot, batches, qc_samples, deviations, release)"
+      "certificate map (lot, batches, qc_samples, deviations, release)",
+      "PDF or DOCX of the certificate of quality"
     ],
     "refusals": [
       "unknown, malformed, other-type or another tenant's lot: uniform 404",
-      "a role without MesCertificateRead: 403"
+      "a role without MesCertificateRead: 403",
+      "422 invalid_lang, invalid_format, print_unsupported_character; the REQ-943 headers x-letflow-template-layout and x-letflow-own-template"
     ],
     "scenario": null,
     "status": "implemented",
-    "partial_reason": "Not scripted: no screen; covered by test/letflow/modules/mes_core/certificate_routes_test.exs and certificate_test.exs.",
+    "partial_reason": "Not scripted: no screen; covered by test/letflow/modules/mes_core/certificate_routes_test.exs and certificate_test.exs, and by test/letflow/modules/mes_core/form_certificate_test.exs and certificate_print_routes_test.exs (the print).",
     "requirement": "REQ-937",
-    "gap": "No printable form (a later slice), no signature of the certificate, no screen; sample_no is per batch, so a lot of several batches has equal sample numbers (each sample carries its batch_no).",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = the certificate content and the release rule; TENANT = group membership of the two roles.",
+    "gap": "No signature of the certificate, no screen; sample_no is per batch, so a lot of several batches has equal sample numbers (each sample carries its batch_no); the consumed and produced stock lines are not printed.",
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = the certificate content and the release rule; TENANT = group membership of the two roles. The print half (T-5505, MES M11b) has no requirement entry of its own: the read route and the print of the same document are one row.",
     "code_refs": [
       "lib/letflow/modules/mes_core/router.ex",
       "lib/letflow/modules/mes_core/certificate.ex",
+      "lib/letflow/modules/mes_core/form_certificate.ex",
+      "priv/print_forms/mes_certificate.json",
       "test/letflow/modules/mes_core/certificate_routes_test.exs",
       "test/letflow/modules/mes_core/certificate_test.exs"
     ]
