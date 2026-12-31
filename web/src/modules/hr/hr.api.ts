@@ -97,6 +97,12 @@ export interface HrSignerChoices {
   main_id?: string | null
 }
 
+/** T-5464: the languages of every card document that come out of ONE file. A form with an
+ *  empty list prints a file per language, so its print asks the language. */
+export interface HrPrintLanguages {
+  forms: Record<string, string[]>
+}
+
 export interface HrSignerList {
   items: HrSignerPeriod[]
 }
@@ -556,4 +562,8 @@ export const hrApi = {
   /** The EMPTY print of a card document: the layout with every value blank. */
   printEmptyCardForm: (form: string, format: PrintFormat, lang: PrintLang) =>
     client.getBlob(`${BASE}/employees/print-empty`, { form, format, lang }),
+  /** T-5464: which languages of a form come out of ONE file (the labour contract is one Word
+   *  file with a Kazakh and a Russian column). The server says it; the screen carries no
+   *  list of form names. */
+  printLanguages: () => client.get<HrPrintLanguages>(`${BASE}/employees/print-languages`),
 }
