@@ -61271,8 +61271,8 @@ requirements:
   - id: REQ-952
     title: "Stock: the add-a-line voice phrase ('добавь позицию ...', 'жол қос ...', 'add line ...') adds one line to the open document form on the web and on the phone -- the closed list of the spoken words, the answer of the route and the cap of ten lines (BP-STOCK-48)"
     owner: FRONTEND-DEV
-    status: pending
-    # synced 2026-12-29: not built: AC10 no test/uat/processes/BP-STOCK-48 scenario or chain entry; AC11 map row BP-STOCK-48 still partial, scenario null, no requirement field; AC12 no Kazakh or English web test cases.
+    status: done
+    # synced 2026-12-31: done: the build line of the entry is delivered: AC10 the runner scenario test/uat/processes/BP-STOCK-48-add-line-by-voice.json and its entry in the chain test/uat/chains/rc-stock-documents.json, AC11 the corrected map row of docs/bp/stock.json (implemented, the scenario and the requirement field, the number words of the matcher), AC12 the two web cases (the Kazakh and the English lead-in) of web/src/modules/stock/__tests__/DocumentForm.voiceLines.test.tsx. The criteria 1 to 9 and 13 were met before it: the note of 29 Dec 2026 named only AC10 to AC12 as not built.
     stage: S7
     gh: 6025
     # Source: task T-5180 (PM 23 Dec 2026: the map row BP-STOCK-48 of docs/bp/stock.json has no REQ entry; this entry is the missing register entry of that row; the id is REQ-952 because REQ-950 and REQ-951 are taken by the sibling task T-5183, and origin/main holds up to REQ-949). The row of the map, read on origin/main a3ad3c350 (docs/bp/stock.json, the entry with the id BP-STOCK-48: its description, its actors, its preconditions, its inputs, its outputs, its refusals, its one task and its empty field scenario).
