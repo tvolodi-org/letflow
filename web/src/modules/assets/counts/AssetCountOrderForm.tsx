@@ -8,12 +8,12 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { DateTimeField } from '@/components/ui/DateField'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { FormActions } from '@/components/ui/FormSection'
-import { Select } from '@/components/ui/Select'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { useToast } from '@/hooks/useToast'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
-import { anyPickerTruncated, usePickerOptions } from '../assetsPickers'
+import { anyPickerTruncated, refOptions, usePickerOptions, usePickerState, useWithCurrent } from '../assetsPickers'
 import { assetCountsApi, type AssetCountOrder } from './assetCounts.api'
 import {
   COUNT_KINDS, EMPTY_ORDER_FORM, buildOrderBody, fieldOf, formFromOrder, orderFormProblems, reasonMessageId,
@@ -37,8 +37,12 @@ export function AssetCountOrderForm({ order, onSaved, onDiscard }: { order?: Ass
   const toast = useToast()
   const [form, setForm] = useState<OrderForm>(order ? formFromOrder(order) : EMPTY_ORDER_FORM)
   const [problems, setProblems] = useState<OrderField[]>([])
-  const units = usePickerOptions('org_unit', NONE)
-  const people = usePickerOptions('org_employee', NONE)
+  const unitState = usePickerState('org_unit', NONE)
+  const peopleState = usePickerState('org_employee', NONE)
+  const units = unitState.options
+  const people = peopleState.options
+  const unitChoices = useWithCurrent('org_unit', unitState, form.org_unit_id)
+  const chairChoices = useWithCurrent('org_employee', peopleState, form.chair_employee_id)
   const locations = usePickerOptions('location_node', NONE)
   const write = useAssetCountsWrite((body: ReturnType<typeof buildOrderBody>) =>
     order ? assetCountsApi.update(order.id, body) : assetCountsApi.create(body),
@@ -91,13 +95,17 @@ export function AssetCountOrderForm({ order, onSaved, onDiscard }: { order?: Ass
           </Banner>
         )}
         {bannerError !== undefined && <Banner tone="danger">{bannerError}</Banner>}
-        <Select
+        {/* REQ-970: the department and the chair are the shared search-and-choose picker; the department is
+            CODE - Name (rule 17), the chair the name first. A required field has no clear cross. */}
+        <RefPicker
           name="org_unit_id"
+          data-testid="asset-count-field-org-unit"
           label={t('assets.count.form.orgUnit')}
           value={form.org_unit_id}
-          onChange={set('org_unit_id')}
-          options={units}
-          placeholder={t('assets.count.form.select')}
+          onChange={(v) => set('org_unit_id')(v ?? '')}
+          options={refOptions(unitChoices)}
+          display="codeName"
+          required
           error={err('org_unit_id')}
         />
         <fieldset className="lf-field" data-testid="kinds">
@@ -110,13 +118,18 @@ export function AssetCountOrderForm({ order, onSaved, onDiscard }: { order?: Ass
         <DateTimeField label={t('assets.count.form.plannedStart')} error={err('planned_start')} value={form.planned_start} onChange={set('planned_start')} />
         <DateTimeField label={t('assets.count.form.plannedEnd')} error={err('planned_end')} value={form.planned_end} onChange={set('planned_end')} />
         <span className="lf-hint">{t('assets.count.form.timeHint')}</span>
-        <Select
+        <RefPicker
           name="chair_employee_id"
+          data-testid="asset-count-field-chair"
           label={t('assets.count.form.chair')}
           value={form.chair_employee_id}
-          onChange={(v) => setForm((f) => ({ ...f, chair_employee_id: v, member_employee_ids: f.member_employee_ids.filter((m) => m !== v) }))}
-          options={people}
-          placeholder={t('assets.count.form.select')}
+          onChange={(v) => {
+            const chair = v ?? ''
+            setForm((f) => ({ ...f, chair_employee_id: chair, member_employee_ids: f.member_employee_ids.filter((m) => m !== chair) }))
+            clear('chair_employee_id')
+          }}
+          options={refOptions(chairChoices)}
+          required
           error={err('chair_employee_id')}
         />
         <fieldset className="lf-field" data-testid="members">

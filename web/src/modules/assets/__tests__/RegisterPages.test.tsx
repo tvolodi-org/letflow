@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { choose } from './assetsPickerDriver'
 import {
   API, BAL, MOV, fakeMasters, queryBodies, refusal, renderAssets, routeCalls,
 } from './registerTestKit'
@@ -51,11 +52,8 @@ describe('B1 balances', () => {
     serve({ balances: { rows: [ROW], next_cursor: null } })
     renderAssets(BAL)
     await firstAsset()
-    fireEvent.change(screen.getByLabelText('Asset'), { target: { value: 'a1' } }).valueOf()
-    // the picker options arrive asynchronously; wait for them and pick the department subtree as well
-    await waitFor(() => expect(screen.getByLabelText('Department and below')).toBeInTheDocument())
-    await waitFor(() => expect(within(screen.getByLabelText('Department and below')).getAllByRole('option').length).toBeGreaterThan(1))
-    fireEvent.change(screen.getByLabelText('Department and below'), { target: { value: 'u1' } })
+    await choose('asset-balance-asset', 'a1')
+    await choose('asset-balance-scope_subtree', 'u1')
     await waitFor(() => expect(routeCalls(clientMock, 'balances').some((p) => p['scope_subtree'] === 'u1')).toBe(true))
     const allowed = ['asset', 'org_unit', 'location', 'material_responsible', 'actual_user', 'scope_subtree', 'cursor']
     for (const p of routeCalls(clientMock, 'balances')) {
@@ -69,15 +67,13 @@ describe('B1 balances', () => {
     renderAssets(BAL)
     await firstAsset()
     expect(screen.queryByText('Showing only your departments inside the chosen department.')).not.toBeInTheDocument()
-    await waitFor(() => expect(within(screen.getByLabelText('Department and below')).getAllByRole('option').length).toBeGreaterThan(1))
-    fireEvent.change(screen.getByLabelText('Department and below'), { target: { value: 'u1' } })
+    await choose('asset-balance-scope_subtree', 'u1')
     expect(await screen.findByText('Showing only your departments inside the chosen department.')).toBeInTheDocument()
     cleanup()
     serve({ balances: { rows: [ROW], next_cursor: null, coverage: 'complete' } })
     renderAssets(BAL)
     await firstAsset()
-    await waitFor(() => expect(within(screen.getByLabelText('Department and below')).getAllByRole('option').length).toBeGreaterThan(1))
-    fireEvent.change(screen.getByLabelText('Department and below'), { target: { value: 'u1' } })
+    await choose('asset-balance-scope_subtree', 'u1')
     await waitFor(() => expect(routeCalls(clientMock, 'balances').some((p) => p['scope_subtree'] === 'u1')).toBe(true))
     expect(screen.queryByText('Showing only your departments inside the chosen department.')).not.toBeInTheDocument()
   })

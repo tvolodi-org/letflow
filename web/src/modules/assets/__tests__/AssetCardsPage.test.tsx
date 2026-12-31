@@ -7,6 +7,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { clearAllToasts } from '@/hooks/useToast'
 import { formatDate } from '@/i18n/format'
+import { choose } from './assetsPickerDriver'
 import { fakeServer, problem, queryBodies, rec, renderAssets, withoutAtom, writeCalls } from './assetsTestKit'
 import { assetsMessages } from '../assetsMessages'
 import { uiMessages } from '@/components/ui/uiMessages'
@@ -166,7 +167,7 @@ describe('P2 filters', () => {
     await waitFor(() => expect(screen.queryByText('FA-1')).not.toBeInTheDocument())
     expect(screen.getByText('LV-2')).toBeInTheDocument()
     expect(queryBodies(clientMock, 'assets_card').at(-1)?.['filters']).toContainEqual({ field: 'kind', op: 'eq', value: 'low_value' })
-    fireEvent.change(field('filter_org_unit'), { target: { value: 'u-1' } })
+    await choose('asset-filter-org-unit', 'u-1')
     expect(await screen.findByText(en['assets.page.noMatchTitle'])).toBeInTheDocument()
     expect(queryBodies(clientMock, 'assets_card').at(-1)?.['filters']).toContainEqual({ field: 'org_unit_id', op: 'eq', value: 'u-1' })
     fireEvent.click(screen.getAllByRole('button', { name: en['assets.common.clear'] })[0])

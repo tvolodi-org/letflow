@@ -34,7 +34,7 @@ The area `assets` has 20 process(es): 20 implemented. Executed by: 20 direct, 0 
 
 ## BP-ASSETS-01 -- Register, correct and retire an asset card
 
-The administrator creates an asset card (inventory number, kind fixed / low value / intangible, name, optional ДА-2 attributes), changes it, retires it and prints the official card form ДА-2. A card that has a posted document is locked: its inventory number and kind cannot change.
+The administrator creates an asset card (inventory number, kind fixed / low value / intangible, name, optional ДА-2 attributes), changes it, retires it and prints the official card form ДА-2. A card that has a posted document is locked: its inventory number and kind cannot change. The department filter of the card list shows the name and the code of the record it picks, never its id, and the search of the picker is in the field itself.
 
 **Actors and their permissions.**
 
@@ -415,7 +415,7 @@ Before issue the draft can be listed, read, replaced as a whole or discarded; an
 
 ## BP-ASSETS-11 -- Asset count: order, sheet, scan, close
 
-With the tenant's count_enabled setting on, the administrator creates and issues a count order of fixed assets, a commission member opens it (optionally freezing the scope: documents in the frozen scope are refused count_in_progress), records quantities, adds surplus lines or scans codes, closes it and records the sheet signers; the sheet prints on form Инв-8.
+With the tenant's count_enabled setting on, the administrator creates and issues a count order of fixed assets, a commission member opens it (optionally freezing the scope: documents in the frozen scope are refused count_in_progress), records quantities, adds surplus lines or scans codes, closes it and records the sheet signers; the sheet prints on form Инв-8. The department and the chair pickers of the count order show the name and the code of the record they pick, never its id, and the search of the picker is in the field itself.
 
 **Actors and their permissions.**
 
@@ -479,7 +479,7 @@ The signer (the first stage of the platform approval route of assets; the count_
 
 ## BP-ASSETS-13 -- Asset register reports: balances, movements, reconcile
 
-Readers see where each asset is (balances) and its movement history; the administrator reconciles the asset ledger.
+Readers see where each asset is (balances) and its movement history; the administrator reconciles the asset ledger. The six record filters of the balances show the name and the code of the record they pick, never its id, and the search of the picker is in the field itself.
 
 **Actors and their permissions.**
 
