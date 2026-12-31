@@ -221,6 +221,9 @@ void main() {
       ProviderScope(
         overrides: [
           definitionHomeControllerProvider.overrideWith((ref) => controller),
+          homeGatewayProvider.overrideWithValue(
+            plain.emptyMembershipsGateway(),
+          ),
           installedModulesProvider.overrideWithValue(mods),
         ],
         child: const MaterialApp(home: TenantHomeScreen()),

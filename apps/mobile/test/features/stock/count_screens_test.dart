@@ -174,7 +174,9 @@ void main() {
       await tester.enterText(find.byKey(const Key('stock-typed')), 'L');
       await tester.tap(find.byKey(const Key('stock-send')));
       await tester.pumpAndSettle();
-      expect(find.textContaining(_loc), findsOneWidget);
+      // T-5456: the place by its name and code, never its id.
+      expect(find.textContaining('ST-1  Main store'), findsOneWidget);
+      expect(find.textContaining(_loc), findsNothing);
 
       await tester.enterText(find.byKey(const Key('stock-typed')), 'I ');
       await tester.tap(find.byKey(const Key('stock-send')));

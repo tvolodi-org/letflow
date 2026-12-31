@@ -118,3 +118,12 @@ Map<String, dynamic> tenantConfigJson({
     'environment_kind': 'test',
   };
 }
+
+/// A gateway that answers the memberships route with no membership (T-5456):
+/// the home screen then shows the app's own name, and no request of the
+/// screen reaches the network. A test that pumps the home screen without
+/// it leaves the timer of a real request pending.
+FakeHttpGateway emptyMembershipsGateway() => FakeHttpGateway()
+  ..getResponses['/api/v1/me/memberships'] = ScriptedResponse(
+    data: {'memberships': <Object>[]},
+  );
