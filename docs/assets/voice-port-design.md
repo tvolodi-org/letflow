@@ -181,7 +181,7 @@ The route answers:
 | `location`, `to_location` | location_node id with `code` and `name`, or null |
 | `quantity` | decimal as text (no float), or null |
 | `transcript` | the text the model saw |
-| `dropped` | list of what the check removed and why, each `{field, value, reason}` with reason one of `unknown_kind`, `unknown_item`, `duplicate_item`, `unknown_location`, `location_not_said`, `to_location_not_transfer`, `negative_quantity` |
+| `dropped` | list of what the check removed and why, each `{field, value, reason}` with reason one of `unknown_kind`, `unknown_item`, `duplicate_item`, `unknown_location`, `location_not_said`, `to_location_not_transfer`, `negative_quantity`, `bad_quantity` (zero on a kind other than count), `invalid_quantity` (a quantity that is not a number), `spelling_mismatch` (a letter said by its name that does not resolve to the item's article), `count_without_quantity` and `question_not_entry` (the kind downgraded to `unknown`) |
 
 Draft kinds (proposal, assumption, owner may change at the phase D gate): `receipt`, `issue`, `transfer`,
 `count`, mapped to the stock receipt, issue and transfer documents of `docs/assets/stock-workflow-documents.md`
@@ -209,6 +209,8 @@ quantity against the transcript (dictated corrections, phrase ru-08), and it kee
 even when the model picked a wrong code for them (ru-07).
 
 **Implemented by D2a (T-1341):** `Letflow.Modules.Stock.VoicePrompt` (prompt builder) and `Letflow.Modules.Stock.VoiceDraft` (`parse_answer/1`, `check/3`), pure functions. The check adds one reason to the section 4 list: `bad_quantity` (zero quantity on a kind other than count).
+
+**T-5502 (REQ-739 criteria 5 and 7):** the check adds the reason `invalid_quantity` next to D2a's `bad_quantity` (a quantity that is not a number is read by `parse_answer/1` and dropped by the check, not refused as a bad answer), and the prompt builder takes the language hint: `VoicePrompt.build/3` takes the hint, the items and the locations, and the text names Russian or Kazakh when the hint is `ru` or `kk` and names no language without a hint.
 
 ## 6. Failures
 
