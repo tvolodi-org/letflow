@@ -1609,14 +1609,17 @@
       },
       {
         "actor": "TENANT_ADMIN (planner)",
-        "forms": [],
+        "forms": [
+          "admin/maintenance/plan/:cardId (the class section of the plan page reads the stored link of the card: the choice of every work type and the period of an own period; web/src/modules/maintenance/MaintenanceCardClassSection.tsx)"
+        ],
         "functions": [
           "Letflow.Modules.Maintenance.Classes.card_class"
         ],
         "route": "GET /api/v1/modules/maintenance/cards/:card_id/class",
         "code_refs": [
           "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/cards/:card_id/class",
-          "lib/letflow/modules/maintenance/classes.ex"
+          "lib/letflow/modules/maintenance/classes.ex",
+          "web/src/modules/maintenance/MaintenanceCardClassSection.tsx"
         ],
         "result": "the stored link of the card: the class, the exceptions of the card (a work it excludes, or its own period) and the date of the link; a card of another tenant answers 404"
       },
@@ -1670,14 +1673,14 @@
       "a card that is inactive gets no derived item"
     ],
     "scenario": null,
-    "status": "partial",
-    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens of part 2 are built too: the list of the classes with the form of a new class and of a change (PR 5938 and 5957), the class section of the plan page (PR 5960), the columns Type, Planned date and Class of the work order list (PR 5951) and the two menu entries of the module (T-4953). Built now (task T-5504): the read route of the stored per-card exceptions (GET /api/v1/modules/maintenance/cards/:card_id/class, the permission of the sibling read routes, a card of another tenant answers 404). Not built: the class section of the plan page still derives the exceptions from the plan of the card and the work types of the class instead of reading that route",
+    "status": "implemented",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens of part 2 are built too: the list of the classes with the form of a new class and of a change (PR 5938 and 5957), the class section of the plan page (PR 5960), the columns Type, Planned date and Class of the work order list (PR 5951) and the two menu entries of the module (T-4953). Built now (task T-5504): the read route of the stored per-card exceptions (GET /api/v1/modules/maintenance/cards/:card_id/class, the permission of the sibling read routes, a card of another tenant answers 404). Built now (task T-5553): the class section of the plan page reads that route, so the choices of the work types are the stored ones and not what the plan of the card derives; the row is complete",
     "tests": [
       "test/letflow/modules/maintenance/classes_router_test.exs",
       "test/letflow/modules/maintenance/combine_test.exs"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex). The screens of REQ-914 part 2 are built: the list of the classes with the form of a new class and of a change (web/src/modules/maintenance/MaintenanceClassesPage.tsx, MaintenanceClassForm.tsx), the class section of the plan page (web/src/modules/maintenance/MaintenanceCardClassSection.tsx) and the columns Type, Planned date and Class of the work order list (web/src/modules/maintenance/MaintenanceOrdersPage.tsx); the side menu of the module carries the classes and the settings (lib/letflow/modules/maintenance/maintenance.ex). Built now (task T-5504): the read route of the stored per-card exceptions (GET /api/v1/modules/maintenance/cards/:card_id/class; Letflow.Modules.Maintenance.Classes.card_class/2) - it answers what is stored, not what the plan derives. Not built: the class section of the plan page still derives the exceptions from the plan of the card (GET /cards/:id/plan) and the work types of the class (GET /classes/:id) instead of reading that route, so the row stays partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex). The screens of REQ-914 part 2 are built: the list of the classes with the form of a new class and of a change (web/src/modules/maintenance/MaintenanceClassesPage.tsx, MaintenanceClassForm.tsx), the class section of the plan page (web/src/modules/maintenance/MaintenanceCardClassSection.tsx) and the columns Type, Planned date and Class of the work order list (web/src/modules/maintenance/MaintenanceOrdersPage.tsx); the side menu of the module carries the classes and the settings (lib/letflow/modules/maintenance/maintenance.ex). Built now (task T-5504): the read route of the stored per-card exceptions (GET /api/v1/modules/maintenance/cards/:card_id/class; Letflow.Modules.Maintenance.Classes.card_class/2) - it answers what is stored, not what the plan derives. Built now (task T-5553): the class section of the plan page reads that route (GET /cards/:id/class), so the choice of every work type is the stored one - an own period that equals the period of the class is still an own period - and the reader sees the period of it; until the stored answer arrives the section shows its loading state, and a failed read shows the error with a retry and no save. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs, web/src/modules/maintenance/__tests__/maintenanceCardClass.test.tsx."
   },
   {
     "id": "BP-MAINTENANCE-25",
