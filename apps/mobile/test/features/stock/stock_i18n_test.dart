@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:letflow/features/stock/stock_home_screen.dart';
 import 'package:letflow/i18n/ui_locale.dart';
@@ -42,7 +43,9 @@ void main() {
           jsonDecode(File('lib/i18n/l10n/app_$lang.arb').readAsStringSync())
               as Map<String, dynamic>;
 
-      await tester.pumpWidget(const MaterialApp(home: StockHomeScreen()));
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: StockHomeScreen())),
+      );
 
       // The texts of the screen are the ones of the catalogue of this
       // language, read from the catalogue itself, so the test cannot drift

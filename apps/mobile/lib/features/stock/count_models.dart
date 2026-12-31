@@ -6,6 +6,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../../i18n/i18n.dart';
+import '../../i18n/screen_text.dart';
 
 class MalformedStockAnswer implements Exception {
   const MalformedStockAnswer();
@@ -215,37 +216,5 @@ String countPlannedDateText(CountOrder order) {
   if (raw == null || raw.isEmpty) return '';
   final at = DateTime.tryParse(raw);
   if (at == null) return '';
-  final pattern = switch (resolveUiLocale()) {
-    'ru' || 'kk' => 'dd.MM.yyyy',
-    _ => 'yyyy-MM-dd',
-  };
-  return localizedDateFormat(
-    pattern,
-    resolveFormattingLocale(),
-  ).format(at.toLocal());
+  return screenDateText(at.toLocal());
 }
-
-/// A quantity as people write it: the trailing zeros of the server's decimal
-/// text are dropped and the separator follows the language of the screen (a
-/// comma in ru and kk, a dot in en). The value never changes: what the server
-/// sent is what the user reads, and can send back unchanged (T-5501).
-///
-/// A text that is no decimal is returned unchanged.
-String countQuantityText(String? value) {
-  if (value == null || value.isEmpty) return '';
-  final m = _decimalText.firstMatch(value);
-  if (m == null) return value;
-  final sign = m.group(1)!;
-  final digits = m.group(2)!.replaceFirst(RegExp(r'^0+(?=\d)'), '');
-  final frac = (m.group(3) ?? '').replaceFirst(RegExp(r'0+$'), '');
-  if (frac.isEmpty) return '$sign$digits';
-  final separator = switch (resolveUiLocale()) {
-    'ru' || 'kk' => ',',
-    _ => '.',
-  };
-  return '$sign$digits$separator$frac';
-}
-
-/// The server's decimal text: a sign, the digits, and the fraction after a
-/// dot.
-final RegExp _decimalText = RegExp(r'^(-?)(\d+)(?:\.(\d+))?$');

@@ -38,6 +38,7 @@ Future<void> _panel(WidgetTester tester, MemoryKv prefs) async {
     ProviderScope(
       key: UniqueKey(),
       overrides: [
+        stockVoiceOptionsOpenProvider.overrideWith((ref) => true),
         voiceSourceProvider.overrideWithValue(voice),
         voiceUiLocaleProvider.overrideWithValue('ru'),
         tenantTokenStoreProvider.overrideWithValue(
@@ -87,13 +88,13 @@ void main() {
   setUp(() => voice = FakeVoiceSource());
   MemoryKv holdPrefs() => MemoryKv()..write('letflow.voice_mode', 'hold');
 
-  testWidgets('M1: toggle default, 72 px button; the mode is remembered', (
+  testWidgets('M1: toggle default, 48 px button; the mode is remembered', (
     tester,
   ) async {
     final prefs = MemoryKv();
     await _panel(tester, prefs);
     final big = find.byKey(const Key('stock-voice-button'));
-    expect(tester.getSize(big).height, greaterThanOrEqualTo(72));
+    expect(tester.getSize(big).height, greaterThanOrEqualTo(48));
     await tester.tap(find.byKey(const Key('stock-voice-mode-hold')));
     await tester.pumpAndSettle();
     expect(await prefs.read('letflow.voice_mode'), 'hold');

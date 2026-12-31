@@ -9,7 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart' show PutCapableHttpGateway;
+import '../../design_system/design_system.dart';
 import '../../i18n/i18n.dart';
+import '../../i18n/screen_text.dart';
 import '../../renderers/renderer_state.dart';
 import '../../renderers/renderer_state_view.dart';
 import '../codes/codes.dart';
@@ -19,6 +21,7 @@ import 'count_models.dart';
 import 'count_names.dart';
 import 'count_refusal.dart';
 import 'documents/document_pickers.dart';
+import 'stock_bars.dart';
 import 'stock_providers.dart';
 import 'surplus_line_sheet.dart';
 import 'voice/voice_panel.dart';
@@ -81,9 +84,14 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final c = _c;
-    return Scaffold(
-      key: const Key('stock-count-screen'),
-      appBar: AppBar(title: Text(tr('stock.counts.title'))),
+    final state = c.order;
+    final number = state is RendererContent<CountOrder>
+        ? state.data.number
+        : null;
+    return StockScaffold(
+      screenKey: const Key('stock-count-screen'),
+      title: number ?? tr('stock.counts.title'),
+      fallback: '/stock/counts',
       body: RendererStateView<CountOrder>(
         state: c.order,
         onRetryBackpressure: c.load,
@@ -97,26 +105,21 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          key: const Key('stock-count-status'),
-          '${order.number ?? order.id} · ${countStatusLabel(order.status)}',
+        Align(
+          alignment: Alignment.centerLeft,
+          child: StatusMark(
+            text: countStatusLabel(order.status),
+            textKey: const Key('stock-count-status'),
+          ),
         ),
-        Row(
-          children: [
-            if (order.status == 'ordered')
-              FilledButton(
-                key: const Key('stock-count-open'),
-                onPressed: c.busy ? null : () => unawaited(c.open()),
-                child: Text(tr('stock.count.open')),
-              ),
-            if (order.status == 'counting')
-              FilledButton(
-                key: const Key('stock-count-close'),
-                onPressed: c.busy ? null : () => unawaited(c.close()),
-                child: Text(tr('stock.count.close')),
-              ),
-          ],
-        ),
+        if (order.status == 'ordered') ...[
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const Key('stock-count-open'),
+            onPressed: c.busy ? null : () => unawaited(c.open()),
+            child: Text(tr('stock.count.open')),
+          ),
+        ],
         const SizedBox(height: 8),
         // The place by its name and code (T-5456) — never its id — and the
         // "scan another place" action beside it, so that the code field
@@ -154,7 +157,8 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
           controller: _typed,
           decoration: InputDecoration(hintText: tr('stock.scan.typed.hint')),
         ),
-        FilledButton(
+        const SizedBox(height: 8),
+        OutlinedButton(
           key: const Key('stock-send'),
           onPressed: () => unawaited(c.submitScan(_typed.text)),
           child: Text(tr('stock.scan.send')),
@@ -189,6 +193,15 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
           ],
         ),
         if (_showEntries) ..._entries() else ..._lines(context),
+        // It ends the work: it stands at the end of the sheet.
+        if (order.status == 'counting') ...[
+          const SizedBox(height: 16),
+          OutlinedButton(
+            key: const Key('stock-count-close'),
+            onPressed: c.busy ? null : () => unawaited(c.close()),
+            child: Text(tr('stock.count.close')),
+          ),
+        ],
       ],
     );
   }
@@ -242,11 +255,15 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
     final choices = c.voiceChoices;
     final notice = c.voiceNoticeKey;
     return [
+      const SizedBox(height: 12),
       VoicePanel(
         gateway: _gateway,
         kind: 'count',
+        // One filled button: a proposal or a choice takes over from the mic.
+        filledMic: proposal == null && choices == null,
         onDraft: (d) => unawaited(c.applyVoiceDraft(d)),
       ),
+      const SizedBox(height: 12),
       if (notice != null)
         Text(key: const Key('stock-voice-notice'), tr(notice)),
       if (choices != null)
@@ -257,10 +274,10 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
             children: [
               Text(tr('stock.voice.choose.title')),
               for (var i = 0; i < choices.length; i++)
-                ListTile(
+                VoiceOffer(
                   key: Key('stock-voice-choice-$i'),
-                  title: Text(choices[i].label),
-                  onTap: () => unawaited(c.chooseVoiceItem(choices[i])),
+                  label: choices[i].label,
+                  onPressed: () => unawaited(c.chooseVoiceItem(choices[i])),
                 ),
               TextButton(
                 key: const Key('stock-voice-choice-dismiss'),
@@ -324,7 +341,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
         subtitle: Text(
           '${_c.names.nameOf(l.locationId, kCountLocationType)} · '
           '${_c.names.nameOf(l.unitRef, kCountUnitType)} · '
-          '${l.bookQuantity ?? '-'} / ${l.countedQuantity ?? '-'}',
+          '${_lineNumbers(l)}',
         ),
         onTap: () => unawaited(_askQuantity(context, l)),
       ),
@@ -335,6 +352,20 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
         child: Text(tr('stock.counts.more')),
       ),
   ];
+
+  /// What the numbers of a line are. A count that hides the book quantity
+  /// (the server sends none) goes on hiding it.
+  String _lineNumbers(CountLine l) {
+    final book = l.bookQuantity;
+    final counted = l.countedQuantity == null
+        ? '-'
+        : screenQuantityText(l.countedQuantity!);
+    return book == null
+        ? tr('stock.count.line.counted').replaceAll('{counted}', counted)
+        : tr('stock.count.line.numbers')
+              .replaceAll('{book}', screenQuantityText(book))
+              .replaceAll('{counted}', counted);
+  }
 
   List<Widget> _entries() => [
     for (final e in _c.entries)
@@ -358,8 +389,9 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
       context: context,
       // The counted quantity opens as people write it ("2,5" in ru and kk,
       // "2.5" in en), not as the server's "2.500" (T-5501).
-      builder: (context) =>
-          _QuantityDialog(initial: countQuantityText(line.countedQuantity)),
+      builder: (context) => _QuantityDialog(
+        initial: screenQuantityText(line.countedQuantity ?? ''),
+      ),
     );
     if (value != null) await _c.setCount(line.lineNo, value);
   }
@@ -426,6 +458,11 @@ class _QuantityDialogState extends State<_QuantityDialog> {
         ),
       ),
       actions: [
+        TextButton(
+          key: const Key('stock-qty-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('stock.doc.cancel')),
+        ),
         TextButton(
           key: const Key('stock-qty-save'),
           onPressed: valid

@@ -997,7 +997,7 @@
           "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/voice/transcribe",
           "apps/mobile/lib/features/stock/count_detail_controller.dart",
           "apps/mobile/lib/features/stock/count_detail_screen.dart",
-          "apps/mobile/lib/features/stock/count_models.dart"
+          "apps/mobile/lib/i18n/screen_text.dart"
         ],
         "result": "counted quantity per line, surplus lines added, append-only entry log; on the phone a quantity typed with a decimal comma is sent as the server's decimal text (12,5 is sent as 12.5), and the quantity dialog opens with the counted quantity as people write it (2,5 in ru and kk, 2.5 in en, no trailing zeros)"
       },

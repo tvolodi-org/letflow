@@ -163,7 +163,12 @@ void main() {
       // T-5429: the status is a word, never its code.
       expect(
         tester.widget<Text>(find.byKey(const Key('stock-count-status'))).data,
-        'N-7 · Counting',
+        'Counting',
+      );
+      // T-5508: the number of the count is the title of the screen.
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stock-title'))).data,
+        'N-7',
       );
       source.controller.add(const ScanPermissionRefused());
       await tester.pumpAndSettle();
@@ -176,7 +181,10 @@ void main() {
       await tester.tap(find.byKey(const Key('stock-send')));
       await tester.pumpAndSettle();
       // T-5456: the place by its name and code, never its id.
-      expect(find.textContaining('ST-1  Main store'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stock-count-place'))).data,
+        contains('ST-1  Main store'),
+      );
       expect(find.textContaining(_loc), findsNothing);
 
       await tester.enterText(find.byKey(const Key('stock-typed')), 'I ');
@@ -482,15 +490,17 @@ void main() {
     expect(body['counted_quantity'], '2.5');
   });
 
-  testWidgets('AC5e: the dialog opens with 2.5 in en; saving it sends 2.5', (
-    tester,
-  ) async {
-    setUserUiLocale('en');
-    addTearDown(() => setUserUiLocale(null));
-    final (_, text) = await openQuantityDialog(tester);
-    expect(text, '2.5');
-    expect(tester.takeException(), isNull);
-  });
+  for (final shown in {'en': '2.5', 'kk': '2,5'}.entries) {
+    testWidgets('AC5e: the dialog opens with ${shown.value} in ${shown.key}', (
+      tester,
+    ) async {
+      setUserUiLocale(shown.key);
+      addTearDown(() => setUserUiLocale(null));
+      final (_, text) = await openQuantityDialog(tester);
+      expect(text, shown.value);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   // PWA M4 S5: on web the count screen starts the camera only after a tap;
   // a refusal and an unavailable camera have their own texts.
