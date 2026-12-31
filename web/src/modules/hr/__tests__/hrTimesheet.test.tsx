@@ -222,20 +222,31 @@ describe('H6-4 the month timesheet of the officer', () => {
     const { container } = renderPage()
     await screen.findByText('Invented Person One')
 
-    const year = container.querySelector('select[name="hr-timesheet-year"]') as HTMLSelectElement
-    const month = container.querySelector('select[name="hr-timesheet-month"]') as HTMLSelectElement
+    // the sheet of another month is read behind the loading state, which replaces the pickers: every
+    // pick takes the select that is on the screen now, never one kept from before
+    const select = (name: string) =>
+      waitFor(() => {
+        const element = container.querySelector(`select[name="${name}"]`)
+        expect(element).not.toBeNull()
+        return element as HTMLSelectElement
+      })
+    const pick = async (name: string, value: string) => {
+      fireEvent.change(await select(name), { target: { value } })
+    }
 
     // the month select shows the NAME of the month, never its number
-    fireEvent.change(month, { target: { value: '2' } })
-    expect(month.selectedOptions[0].textContent).toBe('February')
-    fireEvent.change(month, { target: { value: '6' } })
-    expect(month.selectedOptions[0].textContent).toBe('June')
+    await pick('hr-timesheet-month', '2')
+    expect((await select('hr-timesheet-month')).selectedOptions[0].textContent).toBe('February')
+    await pick('hr-timesheet-month', '6')
+    expect((await select('hr-timesheet-month')).selectedOptions[0].textContent).toBe('June')
 
     // February of the year the screen offers (the last of its years): the header of every day carries
     // the number of the day and the letter of its weekday, never the name of a weekday
-    const thisYear = year.options[year.options.length - 1].value
-    fireEvent.change(year, { target: { value: thisYear } })
-    fireEvent.change(month, { target: { value: '2' } })
+    const years = (await select('hr-timesheet-year')).options
+    const thisYear = years[years.length - 1].value
+    await pick('hr-timesheet-year', thisYear)
+    await pick('hr-timesheet-month', '2')
+    await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(`${SHEET_PATH}/${thisYear}/2`))
     const headers = await screen.findAllByText(/^\d{1,2} [A-ZА-Я]$/)
     expect(headers.length).toBeGreaterThan(20)
     expect(headers.every((h) => /^\d{1,2} [SMTWFS]$/.test(h.textContent ?? ''))).toBe(true)

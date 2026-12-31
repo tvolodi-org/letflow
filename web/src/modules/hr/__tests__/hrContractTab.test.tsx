@@ -727,7 +727,10 @@ describe('the labour contract form of the employee card (REQ-941 part 3)', () =>
     wrap(<HrContractTab cardId="card-1" />)
 
     const line = await screen.findByTestId('hr-contract-working-time')
-    expect(line).toHaveTextContent('The working time of the company cannot be read.')
+    // The calendar is read for the year of today until the contract arrives, then for the year of its
+    // start date: the line is empty while that second read runs.
+    await waitFor(() => expect(input('hr-contract-salary').value).toBe('150000'))
+    await waitFor(() => expect(line).toHaveTextContent('The working time of the company cannot be read.'))
     expect(screen.getByTestId('hr-contract-calendar-retry')).toBeInTheDocument()
     // The line never shows the hours of a calendar that did not answer.
     expect(line).not.toHaveTextContent('hours a day')
