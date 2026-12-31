@@ -851,6 +851,14 @@ samp {
 .lf-refpicker__parents { font: var(--type-caption); color: var(--ink-muted); overflow-wrap: anywhere; }
 .lf-refpicker__pop .lf-ref__sep,
 .lf-refpicker__pop .lf-ref__code { flex-shrink: 0; }
+/* REQ-970 (the shared picker page, "Rows of the open list"): every record has the same space above and below
+   its text, with one, two or three lines, so a parents line never reads as the heading of the next record. */
+.lf-refpicker__pop .lf-ref-opt { padding-block: var(--space-2); }
+/* REQ-970 ("On a phone"): the field is as wide as the other fields of the form; its row kept the place of the
+   old outside cross. */
+@media (max-width: 640px) {
+  .lf-refpicker__anchor { flex: 1 1 auto; }
+}
 
 /* T-5364: the how-to steps of the official forms are a sequence, so they show their numbers. */
 .lf-of-howto { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); }

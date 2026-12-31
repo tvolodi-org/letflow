@@ -6,6 +6,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import DocumentNewPage from '@/modules/assets/documents/DocumentNewPage'
 import DocumentPage from '@/modules/assets/documents/DocumentPage'
 import DocumentsPage from '@/modules/assets/documents/DocumentsPage'
+import { OpenPicker } from './assetsPickerOpen'
 import BalancesPage from '@/modules/assets/register/BalancesPage'
 import MovementsPage from '@/modules/assets/register/MovementsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
@@ -28,12 +29,12 @@ const MASTERS: Record<string, EntityRecord[]> = {
   ],
   org_unit: [
     rec('u1', 'org_unit', { code: 'WH', name: 'Warehouse team' }),
-    rec('u2', 'org_unit', { code: 'IT', name: 'IT department' }),
+    rec('u2', 'org_unit', { code: 'IT', name: 'IT department', parent: 'u1' }),
   ],
   location_node: [rec('l1', 'location_node', { code: 'R-12', name: 'Almaty central warehouse' })],
   org_employee: [
-    rec('e1', 'org_employee', { full_name: 'Aigerim Sarsenova' }),
-    rec('e2', 'org_employee', { full_name: 'Marat Kenzhebekov' }),
+    rec('e1', 'org_employee', { code: 'E-014', full_name: 'Aigerim Sarsenova' }),
+    rec('e2', 'org_employee', { code: 'E-027', full_name: 'Marat Kenzhebekov' }),
   ],
 }
 
@@ -176,6 +177,25 @@ const routesAsOf: FixtureRoute[] = routes.map((r) =>
     : r,
 )
 
+/** Harness only: the same server with no storage place (a picker with nothing to choose). */
+const routesNoPlaces: FixtureRoute[] = routes.map((r, i) =>
+  i !== 0
+    ? r
+    : {
+        ...r,
+        reply: (state, p, body) =>
+          (body as { entity_type?: string } | undefined)?.entity_type === 'location_node'
+            ? { status: 200, body: { items: [], next_cursor: null } }
+            : r.reply(state, p, body),
+      },
+)
+
+const balancesPicker = (name: string, key: string, term?: string, r: FixtureRoute[] = routes): HarnessScreen => ({
+  name,
+  routes: r,
+  render: () => withAuth(<OpenPicker testId={`asset-balance-${key}`} term={term}><BalancesPage /></OpenPicker>),
+})
+
 /** Harness only: the same server with no asset cards (the first-use state). */
 const routesNoCards: FixtureRoute[] = routes.map((r, i) =>
   i !== 0
@@ -229,6 +249,10 @@ export const assetsDocumentsScreens: HarnessScreen[] = [
   { name: 'asset-balances-asof', routes: routesAsOf, render: () => withAuth(<BalancesPage initialAsOf="2026-11-03" />) },
   { name: 'asset-balances-asof-future', routes, render: () => withAuth(<BalancesPage initialAsOf="2999-01-01" />) },
   { name: 'asset-balances-history', routes, render: () => withAuth(<BalancesPage initialSelectedId="a1|u1|l1|e1|" />) },
+  balancesPicker('asset-balances-filter-open', 'org_unit'),
+  balancesPicker('asset-balances-filter-nomatch', 'org_unit', 'zzz'),
+  balancesPicker('asset-balances-filter-empty', 'location', undefined, routesNoPlaces),
+  { name: 'asset-balances-filter-chosen', routes, render: () => withAuth(<BalancesPage initialFilters={{ asset: 'a1', org_unit: 'u2', material_responsible: 'e1' }} />) },
   { name: 'asset-balances-subtree', routes, render: () => withAuth(<BalancesPage initialFilters={{ scope_subtree: 'u1' }} />) },
   { name: 'asset-movements', routes, render: () => withAuth(<MovementsPage />) },
   { name: 'asset-movements-detail', routes, render: () => withAuth(<MovementsPage initialSelectedId="en-2" initialDetail />) },
