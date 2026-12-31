@@ -4,7 +4,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { loadPickerOptions, anyPickerTruncated, type PickerOption } from '@/lib/entities/pickerOptions'
-import type { RefPickerOption } from '@/components/ui/RefPicker'
+import type { RefPickerDisplay, RefPickerOption } from '@/components/ui/RefPicker'
 import type { EntityQueryFilterClause } from '@/types/api'
 import { stockQueryKeys } from './stockQueryKeys'
 import type { MasterType } from './stockRegisterModel'
@@ -18,6 +18,19 @@ export { anyPickerTruncated }
  *  joined label and build an option of their own, so the name of an option they built is empty. */
 export const refOptions = (options: readonly PickerOption[]): RefPickerOption[] =>
   options.map((o) => ({ value: o.value, name: o.name ?? '', code: o.code, parents: o.parents }))
+
+/** The text of a record in the display of its kind (rule 17): `CODE – Title` for the kinds people type and
+ *  search by (the item, the org unit), `Title – Code` for the rest. The shared picker draws the same text
+ *  in its field and in its list; a chip of an active filter stands OUTSIDE the picker, so it builds the
+ *  text here (REQ-968). A record with no code shows its name alone; a record with no name (a lot) shows its
+ *  code alone. */
+export const refOptionText = (o: RefPickerOption, display: RefPickerDisplay): string => {
+  const title = o.name ?? ''
+  const code = o.code && o.code !== title ? o.code : ''
+  if (!title) return code
+  if (!code) return title
+  return display === 'codeName' ? `${code} – ${title}` : `${title} – ${code}`
+}
 
 export function usePickerOptions(type: MasterType, extra: EntityQueryFilterClause[] = [], enabled = true): PickerOption[] {
   return usePickerState(type, extra, enabled).options
