@@ -5,6 +5,10 @@ defmodule Letflow.Modules.AccessFilesBaselineTest do
   the ones the manifests carried on the trunk before the move (origin/main 6529b731d); the set of
   permissions, their kind (`ordinary`, as listed in a manifest) and the route policies, in order,
   are equal. No role's access changed. Pure: it reads the compiled catalog, no database.
+
+  A route a module adds later is appended to its list (the read route of the stored per-card
+  exceptions of the maintenance module, T-5504), so the lists are the modules' own route sets and
+  not only the state of the move.
   """
 
   use ExUnit.Case, async: true
@@ -91,7 +95,8 @@ defmodule Letflow.Modules.AccessFilesBaselineTest do
     {"POST", "/meters", :MaintenancePlanManage},
     {"GET", "/cards/:card_id/meters", :MaintenanceRead},
     {"POST", "/meters/:id/readings", :MaintenanceMeterReadingEnter},
-    {"GET", "/meters/:id/readings", :MaintenanceRead}
+    {"GET", "/meters/:id/readings", :MaintenanceRead},
+    {"GET", "/cards/:card_id/class", :MaintenanceRead}
   ]
   @stock_permissions ~w(StockPost StockReverse StockRead StockReconcile StockCountOrder StockCountRecord StockQuickCount StockWorkbookApply StockApprove StockWithdraw StockInspect)a
   @stock_routes [

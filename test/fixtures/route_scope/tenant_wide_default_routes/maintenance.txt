@@ -1,3 +1,4 @@
+GET /modules/maintenance/cards/:card_id/class MaintenanceRead
 GET /modules/maintenance/cards/:card_id/meters MaintenanceRead
 GET /modules/maintenance/cards/:card_id/plan MaintenanceRead
 GET /modules/maintenance/classes MaintenanceRead

@@ -22,6 +22,9 @@ defmodule Letflow.Modules.PrivateHelpersScanTest do
   # modules/mes_core/batch_movements_routes_test.exs (REQ-929): Idempotency-Key, as recipes above.
   # modules/mes_core/certificate_routes_test.exs (REQ-937): bodiless GETs, a bare OIDC bearer token without
   # a slug header and a request with no credential, none of which `ModuleConnCase.call/6` can send.
+  # modules/mes_core/certificate_print_routes_test.exs (T-5505): the same shapes as the certificate read
+  # route above -- a bodiless GET, a bare OIDC bearer token without a slug header, a request with no
+  # credential and a request with a wrong slug header.
   # modules/mes_core/mes_role_matrix_test.exs (REQ-936): Idempotency-Key, as recipes above.
   # modules/stock/conclusion_attachments_test.exs (T-4908): the same shape -- the files of a
   # conclusion are sent as multipart uploads (the part is a %Plug.Upload{}).
@@ -38,6 +41,7 @@ defmodule Letflow.Modules.PrivateHelpersScanTest do
     modules/mes_core/batch_movements_routes_test.exs
     modules/mes_core/batch_report_routes_test.exs
     modules/mes_core/certificate_routes_test.exs
+    modules/mes_core/certificate_print_routes_test.exs
     modules/mes_core/batch_report_print_routes_test.exs
     modules/mes_core/qc_routes_test.exs
     modules/mes_core/qc_decide_routes_test.exs
