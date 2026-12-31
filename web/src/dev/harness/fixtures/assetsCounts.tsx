@@ -4,6 +4,7 @@ import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { holdHarnessReady } from '../fixtureFetch'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { OpenPicker } from './assetsPickerOpen'
 import AssetCountsPage from '@/modules/assets/counts/AssetCountsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -20,15 +21,15 @@ const rec = (id: string, type: string, fields: Record<string, unknown>): EntityR
 const MASTERS: Record<string, EntityRecord[]> = {
   org_unit: [
     rec('u1', 'org_unit', { code: 'WH', name: 'Warehouse team' }),
-    rec('u2', 'org_unit', { code: 'IT', name: 'IT department' }),
+    rec('u2', 'org_unit', { code: 'IT', name: 'IT department', parent: 'u1' }),
   ],
   location_node: [
     rec('l1', 'location_node', { code: 'R-12', name: 'Almaty central warehouse' }),
     rec('l2', 'location_node', { code: 'R-14', name: 'Office floor 2' }),
   ],
   org_employee: [
-    rec('e1', 'org_employee', { full_name: 'Aigerim Sarsenova' }),
-    rec('e2', 'org_employee', { full_name: 'Marat Kenzhebekov' }),
+    rec('e1', 'org_employee', { code: 'E-014', full_name: 'Aigerim Sarsenova' }),
+    rec('e2', 'org_employee', { code: 'E-027', full_name: 'Marat Kenzhebekov' }),
     rec('e3', 'org_employee', { full_name: 'Dana Serikbayeva' }),
   ],
   assets_card: [rec('ac1', 'assets_card', { inventory_number: 'FA-9001', name: 'Hand cart', kind: 'intangible' })],
@@ -468,6 +469,9 @@ export const assetsCountsScreens: HarnessScreen[] = [
   { name: 'assets-counts-loading', routes: routesOf('default').map((r) => (r.match('/api/v1/modules/assets/counts', 'GET') ? { ...r, pending: true } : r)), render: () => withAuth(<AssetCountsPage />) },
   { name: 'assets-counts-error', routes: routesOf('default').map((r) => (r.match('/api/v1/modules/assets/counts', 'GET') ? { ...r, reply: () => ({ status: 500, body: { error: 'server_error' } }) } : r)), render: () => withAuth(<AssetCountsPage />) },
   screen('assets-counts-off', 'off'),
+  screen('assets-counts-picker-unit', 'default', { wrap: (e) => <OpenPicker testId="asset-count-field-org-unit" first='[data-testid="count-new"]'>{e}</OpenPicker> }),
+  screen('assets-counts-picker-chair', 'default', { wrap: (e) => <OpenPicker testId="asset-count-field-chair" first='[data-testid="count-new"]'>{e}</OpenPicker> }),
+  screen('assets-counts-picker-errors', 'default', { wait: '[data-testid="count-order-form"] .lf-error', wrap: click('[data-testid="count-new"]', '[data-testid="count-save"]') }),
   screen('assets-counts-new', 'default', { wrap: click('[data-testid="count-new"]') }),
   screen('assets-counts-invalid', 'default', { wrap: click('[data-testid="count-new"]', '[data-testid="count-save"]') }),
   screen('assets-counts-draft', 'default', { id: 'c-draft' }),
