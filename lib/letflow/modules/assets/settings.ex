@@ -14,6 +14,11 @@ defmodule Letflow.Modules.Assets.Settings do
 
   `currency/1` reads the directory tenant currency (C4 / REQ-826) with the legacy assets setting
   as fallback for tenants not yet migrated by the C3 release task.
+
+  REQ-754: the lead time of the expiry reminder is the module setting `expiry_reminder_days`
+  (1..3650) and 30 days when no setting says otherwise (the UAT assumption of
+  `docs/assets/asset-workflow-documents.md` section 10 question 2). The key the module setting had
+  before (`expiry_reminder_lead_days`) is still read, so a tenant that stored it keeps its value.
   """
 
   alias Letflow.Currencies
@@ -24,6 +29,7 @@ defmodule Letflow.Modules.Assets.Settings do
   @default_currency "KZT"
   @default_signer_role "accountant"
   @default_freeze_limit 120
+  @default_lead_days 30
 
   @doc """
   The tenant currency of `prefix` (C4 / REQ-826, D-097), in this order:
@@ -61,23 +67,40 @@ defmodule Letflow.Modules.Assets.Settings do
     end
   end
 
-  @doc "The reminder lead time in days (1..3650), `nil` when absent, invalid or the module is not installed."
-  @spec expiry_lead_days(prefix :: String.t()) :: pos_integer() | nil
+  @doc """
+  The reminder lead time in days (1..3650): the tenant setting, then the module setting
+  `expiry_reminder_days`, then the key it had before (`expiry_reminder_lead_days`), then 30 days
+  (REQ-754: the default of the requirement; a company that never set a lead time gets the UAT
+  assumption of 30 days).
+  """
+  @spec expiry_lead_days(prefix :: String.t()) :: pos_integer()
   def expiry_lead_days(prefix) when is_binary(prefix) do
     case TenantSettings.assets_expiry_lead_days(TenantSettings.of_prefix(prefix)) do
       d when is_integer(d) -> d
-      nil -> legacy_expiry_lead_days(prefix)
+      nil -> module_lead_days(prefix)
     end
   end
 
-  defp legacy_expiry_lead_days(prefix) do
+  defp module_lead_days(prefix) do
     case Repo.get_by(TenantModule, [module_id: "assets", status: :active], prefix: prefix) do
-      %TenantModule{settings: %{"expiry_reminder_lead_days" => d}}
-      when is_integer(d) and d >= 1 and d <= 3650 ->
-        d
+      %TenantModule{settings: settings} when is_map(settings) -> lead_of(settings)
+      _none -> @default_lead_days
+    end
+  end
 
-      _ ->
-        nil
+  defp lead_of(settings) do
+    case Map.get(settings, "expiry_reminder_days") do
+      d when is_integer(d) and d >= 1 and d <= 3650 -> d
+      _none -> legacy_lead_of(settings)
+    end
+  end
+
+  # The key the module setting had before REQ-754 renamed it: a tenant that stored it keeps its
+  # value (the settings screen echoes the stored map back).
+  defp legacy_lead_of(settings) do
+    case Map.get(settings, "expiry_reminder_lead_days") do
+      d when is_integer(d) and d >= 1 and d <= 3650 -> d
+      _none -> @default_lead_days
     end
   end
 
