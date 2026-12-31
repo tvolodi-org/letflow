@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:letflow/features/stock/documents/documents_providers.dart';
 import 'package:letflow/features/stock/stock.dart';
 import 'package:letflow/features/stock/voice/speech_out.dart';
+import 'package:letflow/features/stock/voice/voice_panel.dart';
 import 'package:letflow/features/stock/voice/voice_source.dart';
 import 'package:letflow/i18n/i18n.dart';
 
@@ -76,6 +77,7 @@ void main() {
       ProviderScope(
         overrides: [
           stockGatewayProvider.overrideWithValue(gw),
+          stockVoiceOptionsOpenProvider.overrideWith((ref) => true),
           voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
           speechPortProvider.overrideWithValue(speech),
         ],

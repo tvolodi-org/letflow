@@ -23,7 +23,7 @@
   "bootstrap.error.secureStorageUnavailable.title": "Қорғалған жадқа қол жеткізу мүмкін емес",
   "bootstrap.error.secureStorageUnavailable.body": "Бұл құрылғы кіруді қауіпсіз сақтай алмайды. Қайталап көріңіз.",
   "home.appBarTitle": "Letflow",
-  "home.emptyMessage": "Әзірге анықтамалар жоқ",
+  "home.emptyMessage": "Әзірге процестер жоқ",
   "renderer.unsupportedDefinitionType": "Қолдау көрсетілмейтін анықтама түрі",
   "renderer.state.fetchFailure": "Бұл экранды жүктеу кезінде қате пайда болды.",
   "renderer.state.permissionDenied": "Сізде мұған қол жеткізу құқығы жоқ.",
@@ -526,5 +526,12 @@
   "stock.counts.planned": "Жоспарлы",
   "stock.count.place.unknown": "Белгісіз орын",
   "renderer.state.validationError": "Мәндерді тексеріңіз",
-  "stock.count.unknown.department": "Белгісіз бөлімше"
+  "stock.count.unknown.department": "Белгісіз бөлімше",
+  "stock.practice.notice": "Жаттығу: ештеңе сақталмайды",
+  "stock.practice.off": "Өшіру",
+  "stock.voice.title": "Дауыспен",
+  "stock.count.line.numbers": "Есеп бойынша {book}, саналғаны {counted}",
+  "stock.count.line.counted": "Саналғаны {counted}",
+  "stock.voice.options": "Дауыс баптаулары",
+  "task.title.fallback": "Тапсырма"
 }

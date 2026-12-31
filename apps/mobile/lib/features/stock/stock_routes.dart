@@ -1,6 +1,5 @@
 import 'package:go_router/go_router.dart';
 
-import 'stock_bars.dart';
 import 'documents/document_form_screen.dart';
 import 'documents/document_kinds.dart';
 import 'documents/documents_list_screen.dart';
@@ -16,17 +15,16 @@ const String kStockHomePath = '/stock';
 List<RouteBase> stockRoutes() => [
   GoRoute(
     path: kStockHomePath,
-    builder: (context, state) => const StockPage(child: StockHomeScreen()),
+    builder: (context, state) => const StockHomeScreen(),
     routes: [
       GoRoute(
         path: 'counts',
-        builder: (context, state) => const StockPage(child: CountListScreen()),
+        builder: (context, state) => const CountListScreen(),
         routes: [
           GoRoute(
             path: ':id',
-            builder: (context, state) => StockPage(
-              child: CountDetailScreen(countId: state.pathParameters['id']!),
-            ),
+            builder: (context, state) =>
+                CountDetailScreen(countId: state.pathParameters['id']!),
           ),
         ],
       ),
@@ -34,25 +32,22 @@ List<RouteBase> stockRoutes() => [
   ),
   GoRoute(
     path: kStockDocumentsPath,
-    builder: (context, state) => const StockPage(child: DocumentsListScreen()),
+    builder: (context, state) => const DocumentsListScreen(),
   ),
   GoRoute(
     path: '$kStockDocumentsPath/new/:kind',
-    builder: (context, state) => StockPage(
-      child: DocumentFormScreen(
-        kind: DocKind.fromWire(state.pathParameters['kind']),
-      ),
+    builder: (context, state) => DocumentFormScreen(
+      kind: DocKind.fromWire(state.pathParameters['kind']),
     ),
   ),
   GoRoute(
     path: '$kStockDocumentsPath/queued/:localId',
-    builder: (context, state) => StockPage(
-      child: DocumentFormScreen(queuedId: state.pathParameters['localId']),
-    ),
+    builder: (context, state) =>
+        DocumentFormScreen(queuedId: state.pathParameters['localId']),
   ),
   GoRoute(
     path: '$kStockDocumentsPath/:id',
     builder: (context, state) =>
-        StockPage(child: DocumentFormScreen(id: state.pathParameters['id'])),
+        DocumentFormScreen(id: state.pathParameters['id']),
   ),
 ];
