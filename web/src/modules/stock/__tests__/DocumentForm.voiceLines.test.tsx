@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-/** T-3630: «добавь позицию ...» appends ONE new line in the web form; every send ends in one visible outcome. */
+/** T-3630: «добавь позицию ...» appends ONE new line in the web form; every send ends in one visible outcome.
+ * REQ-952 (AC12): the same line is added by the Kazakh and by the English lead-in of the closed list. */
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
@@ -28,9 +29,9 @@ function Host({ start }: { start?: FormState }) {
   current = form
   return <IntlProvider locale="ru" messages={voiceRu}><VoicePanel kind="receipt" form={form} onForm={setForm} catalog={catalog} /></IntlProvider>
 }
-const send = async () => {
+const send = async (phrase = 'добавь позицию краска-0364 15 штук') => {
   if (!screen.queryByTestId('voice-typed')) fireEvent.click(screen.getByTestId('voice-options'))
-  fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'добавь позицию краска-0364 15 штук' } })
+  fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: phrase } })
   fireEvent.click(screen.getByTestId('voice-typed-send'))
   await act(async () => {})
 }
@@ -51,6 +52,20 @@ describe('voice adds lines (web)', () => {
     clientMock.post.mockResolvedValue(answer('ok')); render(<Host />); await send(); await send()
     expect(current.lines.filter((l) => l.itemId === 'p1')).toHaveLength(2)
     expect(screen.getByTestId('voice-lines').querySelectorAll('li')).toHaveLength(2)
+  })
+  it('the Kazakh lead-in sends the phrase as typed and appends ONE line', async () => {
+    clientMock.post.mockResolvedValue(answer('ok')); render(<Host start={filled(1)} />); await send('жол қос краска-0364 15 дана')
+    expect(clientMock.post.mock.calls[0]![1]).toMatchObject({ text: 'жол қос краска-0364 15 дана' })
+    expect(current.lines).toHaveLength(2)
+    expect(current.lines[0]!.itemId).toBe('x')
+    expect(current.lines[1]).toMatchObject({ itemId: 'p1', quantity: '15', uomId: 'u1' })
+  })
+  it('the English lead-in sends the phrase as typed and appends ONE line', async () => {
+    clientMock.post.mockResolvedValue(answer('ok')); render(<Host start={filled(1)} />); await send('add line краска-0364 15 pcs')
+    expect(clientMock.post.mock.calls[0]![1]).toMatchObject({ text: 'add line краска-0364 15 pcs' })
+    expect(current.lines).toHaveLength(2)
+    expect(current.lines[0]!.itemId).toBe('x')
+    expect(current.lines[1]).toMatchObject({ itemId: 'p1', quantity: '15', uomId: 'u1' })
   })
   it('ambiguity shows candidates, choosing one appends the line', async () => {
     clientMock.post.mockResolvedValue(answer('choose', { items: [paint, { ...paint, id: 'p2', code: 'краска-0365' }] })); render(<Host start={filled(1)} />); await send()
