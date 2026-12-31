@@ -223,6 +223,12 @@ void main() {
       // it (no error text) and the Save button is on. It is a changed
       // surface, so it is shot in the whole matrix: the phone width and the
       // wide frame of the same layout.
+      //
+      // The names of these two states carry no "dialog" word: the trunk's
+      // own picture file (T-5508, phone_stock_shots_test.dart) writes
+      // `count-qty-dialog-*` for the same dialog, and two files writing one
+      // name means the last of them wins. These two names are this file's
+      // own.
       for (final width in [390, 1440]) {
         testWidgets(
           'quantity dialog with a decimal comma $lang $theme $width',
@@ -240,7 +246,7 @@ void main() {
             await t.pumpAndSettle();
             await _shot(
               t,
-              shotFileName('count-qty-dialog', lang, theme, width),
+              shotFileName('count-qty-comma', lang, theme, width),
             );
           },
         );
@@ -265,7 +271,7 @@ void main() {
             await t.pumpAndSettle();
             await _shot(
               t,
-              shotFileName('count-qty-dialog-open', lang, theme, width),
+              shotFileName('count-qty-counted', lang, theme, width),
             );
           },
         );
