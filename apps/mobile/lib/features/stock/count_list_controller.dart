@@ -7,13 +7,18 @@ import '../../api/api_error.dart';
 import '../../renderers/renderer_state.dart';
 import 'count_api.dart';
 import 'count_models.dart';
+import 'count_names.dart';
 
 const List<String> kCountListStatuses = ['counting', 'ordered'];
 
 class CountListController extends ChangeNotifier {
-  CountListController(this.api);
+  CountListController(this.api, this.names);
 
   final StockCountApi api;
+
+  /// The names of the places and of the department the counts of the page
+  /// point at (T-5456) — the list shows a place by name, never by id.
+  final CountNames names;
 
   String status = kCountListStatuses.first;
   RendererState<CountPage<CountOrder>> state = const RendererLoading();
@@ -31,8 +36,10 @@ class CountListController extends ChangeNotifier {
     _notify();
     RendererState<CountPage<CountOrder>> next;
     var missing = false;
+    CountPage<CountOrder>? page;
     try {
-      next = RendererContent(data: await api.listCounts(status: status));
+      page = await api.listCounts(status: status);
+      next = RendererContent(data: page);
     } on ApiError catch (e) {
       missing = e is NotFoundError || e is ModuleNotAvailableError;
       next = rendererStateForError(e);
@@ -43,6 +50,7 @@ class CountListController extends ChangeNotifier {
     notAvailable = missing;
     state = next;
     _notify();
+    if (page != null) await _readNames(page);
   }
 
   Future<void> selectStatus(String value) {
@@ -72,6 +80,8 @@ class CountListController extends ChangeNotifier {
           nextCursor: page.nextCursor,
         ),
       );
+      _notify();
+      await _readNames(page);
     } on ApiError catch (e) {
       if (_disposed || generation != _generation) return;
       notAvailable = e is NotFoundError || e is ModuleNotAvailableError;
@@ -87,6 +97,29 @@ class CountListController extends ChangeNotifier {
 
   void _notify() {
     if (!_disposed) notifyListeners();
+  }
+
+  /// Reads the names of the places and of the department the counts of the
+  /// page point at: one query per type of the page (the shape the count
+  /// sheet uses for its lines). A failed read leaves the ids without a
+  /// name — the list then shows the 'unknown' word, never the id.
+  Future<void> _readNames(CountPage<CountOrder> page) async {
+    if (_disposed) return;
+    final places = <String>[];
+    final departments = <String>[];
+    for (final o in page.rows) {
+      places.addAll(o.locationIds);
+      final department = o.orgUnitId;
+      if (department != null && department.isNotEmpty) {
+        departments.add(department);
+      }
+    }
+    if (places.isEmpty && departments.isEmpty) return;
+    await names.read({
+      if (places.isNotEmpty) kCountLocationType: places,
+      if (departments.isNotEmpty) kCountDepartmentType: departments,
+    });
+    _notify();
   }
 
   @override
