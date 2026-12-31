@@ -161,7 +161,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 7 shows the notice "No path was recorded for this instance (it ran before step recording started). The Live view shows the path inferred from task events." and, under it, the Live diagram; there is no step list and no slider.
+        Step 7 shows the notice "No path was recorded for this process (it ran before step recording started). The Live view shows the path inferred from task events." and, under it, the Live diagram; there is no step list and no slider.
         If the first recorded step of I-old is not Start, the notice "Steps before <time> were not recorded." is shown above a normal replay instead; the run notes which of the two it saw.
       evidence: Screenshot of step 7.
     on_fail:

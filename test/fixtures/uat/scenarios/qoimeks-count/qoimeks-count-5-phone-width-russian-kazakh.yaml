@@ -108,7 +108,7 @@ expected_outcomes:
   description: The Russian form uses Russian labels and fits the narrow window.
   verification:
     method: gui_screen
-    detail: Step 2 shows the title "Быстрый пересчёт", the labels "Позиция", "Местонахождение", "Подразделение",
+    detail: Step 2 shows the title "Быстрый пересчёт", the labels "Позиция", "Место хранения", "Подразделение",
       "Ответственный сотрудник", "Фактическое количество", "Причина" and the button "Отправить пересчёт"; no sideways
       scroll bar, no text cut at the right edge, the button is on the page.
     evidence: Screenshot of step 2.
@@ -142,7 +142,7 @@ expected_outcomes:
   description: The Kazakh form uses Kazakh labels, fits the window and refuses the negative quantity in Kazakh.
   verification:
     method: gui_screen
-    detail: Step 5 shows the title "Жылдам санақ" and the labels "Орналасу жері", "Бөлімше", "Жауапты қызметкер",
+    detail: Step 5 shows the title "Жылдам санақ" and the labels "Сақтау орны", "Бөлімше", "Жауапты қызметкер",
       "Нақты саны", "Себеп" and the button "Санақты жіберу", no sideways scroll; step 6 shows "Сан теріс болуы мүмкін
       емес." at the quantity field.
     evidence: Screenshots of steps 5 and 6.
