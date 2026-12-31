@@ -39,6 +39,14 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /employees/:id/print` (query `form`, `format` `pdf`/`docx`, `lang` `ru`/`kk`) | 200 the printed form; 404 for any id that is not a card of this tenant; 422 `invalid_form`, `invalid_format`, `invalid_lang` |
   | `GET /employees/print-empty` (query `form`, `format`, `lang`) | 200 the empty form of the card document; 422 `invalid_form`, `invalid_format`, `invalid_lang` |
 
+  T-5464 (the follow-up of T-5358) adds the read of the languages that come out of ONE file
+  (the labour contract is one Word file with a Kazakh and a Russian column), so the print asks
+  no language for it:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /employees/print-languages` | 200 `{"forms": {form: [language]}}`: the languages of every card document that share one file, an empty list for a form that prints a file per language |
+
   T-4425 (H2 B2) adds the draft order routes, all `:HrAccess` (the Chief HR Officer list):
 
   | Route | Ok |
@@ -215,6 +223,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Api.Response
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.PrintHeaders
+  alias Letflow.Documents.PrintLanguages
   alias Letflow.Modules.Hr.CalendarPrint
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Modules.Hr.ContractForm
@@ -268,6 +277,16 @@ defmodule Letflow.Modules.Hr.Router do
       :error ->
         Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
     end
+  end
+
+  # T-5464: which languages of a form come out of ONE file. The labour contract is one Word
+  # file with a Kazakh and a Russian column (T-5358), so its print asks no language; a form
+  # that prints a file per language keeps the language asked. The server says it, so the
+  # screen carries no list of form names.
+  authz_get "/employees/print-languages", :HrAccess, scope: :tenant_wide do
+    Response.ok(conn, %{
+      "forms" => PrintLanguages.capabilities(prefix(conn), CardPrint.forms(), ["ru", "kk"])
+    })
   end
 
   authz_get "/employees/print-empty", :HrAccess, scope: :tenant_wide do

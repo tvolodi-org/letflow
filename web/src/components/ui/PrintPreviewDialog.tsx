@@ -67,6 +67,12 @@ export interface PrintDocument {
   formats: PrintFormat[]
   /** The locales the document has; the select offers exactly these. */
   locales: string[]
+  /** The locales that come out of ONE and the same file (T-5464): the labour contract is one
+   *  Word file with a Kazakh and a Russian column, so whatever language the caller asks for,
+   *  the same paper comes out. When they cover every locale of the document, the dialog asks
+   *  no language and says in one line that the paper is in both. The server says which
+   *  locales share one file (`Letflow.Documents.PrintLanguages`); the dialog knows no form. */
+  sharedLocales?: string[]
   /** Reads the file: the module's own call of the print route (the getBlob of the API client).
    *  Declared as a property, not as a method: the guard of the tree (`raw-fetch-outside-client`)
    *  refuses a raw fetch call outside `web/src/api/client.ts`, and this component calls no
@@ -345,6 +351,13 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   const errorText =
     previewRefused || saveRefused ? (errorId ? intl.formatMessage({ id: errorId }) : msg('loadError')) : null
 
+  // T-5464: the language is asked only when it changes the paper. A document whose locales all
+  // come out of one file is the same paper in every language: no select, one line that says so.
+  const onePaper =
+    selected != null &&
+    selected.locales.length > 1 &&
+    selected.locales.every((l) => (selected.sharedLocales ?? []).includes(l))
+
   return (
     <div className="lf-lang lf-formmenu" ref={root} onKeyDown={onKeyDown}>
       <button
@@ -469,13 +482,17 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
                   </Banner>
                 </div>
               )}
-              <Select
-                label={msg('language')}
-                width="s"
-                options={selected.locales.map((l) => ({ value: l, label: UI_LOCALE_LABELS[l as UiLocale] ?? l }))}
-                value={locale}
-                onChange={setLocale}
-              />
+              {onePaper ? (
+                <p data-testid={`${testId}-one-paper`}>{msg('onePaper')}</p>
+              ) : (
+                <Select
+                  label={msg('language')}
+                  width="s"
+                  options={selected.locales.map((l) => ({ value: l, label: UI_LOCALE_LABELS[l as UiLocale] ?? l }))}
+                  value={locale}
+                  onChange={setLocale}
+                />
+              )}
               {previewNotices.map((text) => (
                 <div key={text} data-testid={`${testId}-notice`}>
                   <Banner tone="warning">{text}</Banner>
