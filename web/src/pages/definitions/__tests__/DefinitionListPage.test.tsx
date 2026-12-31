@@ -68,6 +68,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { useDefinitions, useCreateDefinition, useDefinitionSearch } from '@/hooks/useDefinitions'
 import DefinitionListPage from '@/pages/definitions/DefinitionListPage'
 import { renderWithAccess } from '@/auth/access/testing'
+import { phoneMedia } from '@/test-utils/phoneLayout'
 
 const ACTIVE_DEF = {
   id: 'def-active-1',
@@ -325,5 +326,23 @@ describe('T-2815 D5 runner residue and D8 archive refusal', () => {
     mockDefinitions([ACTIVE_DEF])
     renderWithAccess(<DefinitionListPage />, 'designer')
     expect(screen.getByTestId('archive-error')).toHaveTextContent('Only a deprecated version can be archived')
+  })
+})
+
+describe('T-5537 the search of the bar on a phone', () => {
+  it('stands on the page without opening "Filters"', () => {
+    mockAuth()
+    mockDefinitions([ACTIVE_DEF])
+    vi.stubGlobal('matchMedia', phoneMedia())
+    try {
+      renderWithAccess(<DefinitionListPage />, 'platformAdmin')
+      expect(screen.getByTestId('filter-bar-search')).toContainElement(screen.getByTestId('definition-search'))
+      // the button of the filters is there, the sheet is not open: the search is not behind it
+      expect(screen.getByTestId('filter-bar-filters')).toBeInTheDocument()
+      expect(screen.queryByTestId('filter-bar-sheet')).toBeNull()
+      expect(screen.queryByTestId('status-filter-select')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
