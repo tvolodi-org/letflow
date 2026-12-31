@@ -212,8 +212,9 @@ void main() {
             addTearDown(t.view.reset);
             source = FakeScanSource();
             final g = FakePutCapableHttpGateway((c) {
-              if (c.path == _query)
+              if (c.path == _query) {
                 return _answer(c.data as Map<String, dynamic>);
+              }
               if (c.path.endsWith('/lines')) {
                 return {
                   'rows': [_line()],
