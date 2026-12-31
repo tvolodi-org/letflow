@@ -425,6 +425,9 @@ function checkGlobCatalog(file: string, name: string, catalog: Record<string, un
  */
 const KK_SAME_AS_RU_OK: Record<string, string> = {
   'instances:definition': 'loanword, same spelling in Kazakh (a process is called процесс in Kazakh too)',
+  // T-5435: the label of the task detail names the process (the word of the list of the running
+  // processes, which is bless above): the Kazakh word for a process is the Russian one, written the same.
+  'reference:instanceLabel': 'loanword, same spelling in Kazakh (a process is called процесс in Kazakh too)',
   'nav:items./hr/timesheets': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
   'hr:hr.timesheet.eyebrow': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
   'hr:hr.timesheet.title': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
