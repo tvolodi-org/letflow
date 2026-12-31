@@ -33,10 +33,10 @@
     {"type": "text", "label": "mes_batch_report.section.qc_samples", "hide_if": "hide_qc_samples"},
     {"type": "table", "rows": "qc_samples", "hide_if": "hide_qc_samples", "columns": [
       {"key": "sample_no", "label": "mes_batch_report.c_sample_no", "width": 1},
-      {"key": "status", "label": "mes_batch_report.c_qc_status", "width": 1},
+      {"key": "status", "label": "mes_batch_report.c_qc_status", "width": 1.6},
       {"key": "decided_by", "label": "mes_batch_report.c_decided_by", "width": 2},
       {"key": "decided_at", "label": "mes_batch_report.c_decided_at", "width": 2},
-      {"key": "decision_note", "label": "mes_batch_report.c_decision_note", "width": 4}]},
+      {"key": "decision_note", "label": "mes_batch_report.c_decision_note", "width": 3.4}]},
     {"type": "text", "label": "mes_batch_report.section.qc_results", "hide_if": "hide_qc_results"},
     {"type": "table", "rows": "qc_results", "hide_if": "hide_qc_results", "columns": [
       {"key": "sample_no", "label": "mes_batch_report.c_sample_no", "width": 1},
