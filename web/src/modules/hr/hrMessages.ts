@@ -74,14 +74,14 @@ const en: Record<string, string> = {
     'The periods of the main signer may not overlap. Choose a date after the period that is open.',
   'hr.signers.refusal.company': 'That company does not belong to your company, or it is retired.',
   'hr.signers.refusal.fields': 'One of the fields is not valid. Check the name, the title and the date.',
-  'hr.signers.refusal.forbidden': 'You may not keep the company signer of this company.',
+  'hr.signers.refusal.forbidden': 'You may not keep the company signer of your company.',
   'hr.signers.refusal.failed': 'The signer could not be saved. Nothing was changed.',
   'hr.signers.edit.title': 'Change signer',
   'hr.signers.edit.save': 'Save the change',
   'hr.signers.edit.cancel': 'Cancel',
   'hr.signers.refusal.in_use':
     'That period is used by an order of this company. Nothing was changed.',
-  'hr.signers.refusal.notfound': 'That period is not a period of this company.',
+  'hr.signers.refusal.notfound': 'That period is not a period of your company.',
 
   // -- the employee cards (build row W2, BP-HR-03) --
   'hr.employees.eyebrow': 'HR',
@@ -1919,7 +1919,7 @@ const kk: Record<string, string> = {
     'Негізгі қол қоюшының кезеңдері қиылыспауы тиіс. Ашық кезеңнен кейінгі күнді таңдаңыз.',
   'hr.signers.refusal.company': 'Бұл компания сіздің компанияңызға тиесілі емес немесе ол жабылған.',
   'hr.signers.refusal.fields': 'Бір өріс дұрыс толтырылмаған. Атын, лауазымын және күнін тексеріңіз.',
-  'hr.signers.refusal.forbidden': 'Сіз осы компанияда компанияның қол қоюшысын жүргізе алмайсыз.',
+  'hr.signers.refusal.forbidden': 'Сіз сіздің компанияңызда компанияның қол қоюшысын жүргізе алмайсыз.',
   'hr.signers.refusal.failed': 'Қол қоюшыны сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
   'hr.signers.edit.title': 'Қол қоюшыны өзгерту',
   'hr.signers.edit.save': 'Өзгерісті сақтау',

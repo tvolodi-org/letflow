@@ -63,8 +63,8 @@ import { hrApi, type HrSignerExtras, type HrSignerPeriod } from './hr.api'
 import { HrIntlProvider } from './hrMessages'
 
 /** The refusal the server names in the problem detail (`signer_period_overlap`, `field_invalid`, ...).
- *  The 404 of the two calls is not the same word: the add refuses a company that is not a company of this
- *  tenant, the change refuses an id that is not a period of this tenant. */
+ *  The 404 of the two calls is not the same word: the add refuses a company that does not belong to your
+ *  company, the change refuses a period that is not a period of your company. */
 function refusalId(err: unknown, notFound: string): string {
   const e = err as { status?: number; details?: { detail?: string } } | null | undefined
   if (e?.status === 403) return 'hr.signers.refusal.forbidden'

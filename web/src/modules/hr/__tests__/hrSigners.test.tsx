@@ -235,11 +235,11 @@ describe('W3 the Company signer panel', () => {
     fireEvent.click(screen.getByTestId('hr-signer-save'))
 
     expect(
-      await screen.findByText('You may not keep the company signer of this tenant.'),
+      await screen.findByText('You may not keep the company signer of your company.'),
     ).toBeInTheDocument()
   })
 
-  it('shows the refusal of a company that is not a company of this tenant', async () => {
+  it('shows the refusal of a company that does not belong to your company', async () => {
     fakeServer([PERIOD], () => {
       throw problem(404, 'legal_entity_not_found')
     })
@@ -249,7 +249,7 @@ describe('W3 the Company signer panel', () => {
     fireEvent.click(screen.getByTestId('hr-signer-save'))
 
     expect(
-      await screen.findByText('That company is not a company of this tenant, or it is retired.'),
+      await screen.findByText('That company does not belong to your company, or it is retired.'),
     ).toBeInTheDocument()
   })
 
@@ -373,7 +373,7 @@ describe('W3 the change of a period (REQ-948)', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the refusal of an id that is not a period of this tenant', async () => {
+  it('shows the refusal of a period that is not a period of your company', async () => {
     fakeServer([CLOSED_PERIOD], undefined, {}, () => {
       throw problem(404, 'not_found')
     })
@@ -383,7 +383,7 @@ describe('W3 the change of a period (REQ-948)', () => {
     fireEvent.click(screen.getByTestId('hr-signer-save'))
 
     expect(
-      await screen.findByText('That period is not a period of this tenant.'),
+      await screen.findByText('That period is not a period of your company.'),
     ).toBeInTheDocument()
   })
 

@@ -182,6 +182,14 @@ describe('T-5435: the word "tenant" is gone from the company screens', () => {
     expect(diagram).toContain("'The platform function catalogue is not available in this company.',")
     expect(diagram).toContain("'No platform function is available in this company.',")
     expect(diagram).toContain("'The template catalogue is not available in this company.',")
+    // The refusals of the signer panel: the ru and the kk of these texts say "your company", so the
+    // English of the same texts says it too (one catalogue, one word for the organization).
+    const hr = catalogue(path.join('modules', 'hr', 'hrMessages.ts'))
+    expect(hr).toContain("'hr.signers.refusal.forbidden': 'You may not keep the company signer of your company.',")
+    expect(hr).toContain("'hr.signers.refusal.company': 'That company does not belong to your company, or it is retired.',")
+    expect(hr).toContain("'hr.signers.refusal.notfound': 'That period is not a period of your company.',")
+    expect(hr).toContain("'hr.signers.refusal.forbidden': 'Вы не можете вести подписанта компании в вашей компании.',")
+    expect(hr).toContain("'hr.signers.refusal.forbidden': 'Сіз сіздің компанияңызда компанияның қол қоюшысын жүргізе алмайсыз.',")
   })
 })
 
