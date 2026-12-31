@@ -33,6 +33,13 @@ beforeEach(() => {
 })
 afterEach(() => cleanup())
 
+/** A write whose answer never comes: the write runs and the Save is disabled while it runs. */
+function neverAnswers(): Promise<never> {
+  return new Promise<never>(() => {
+    // the server holds the answer; the test ends with the write still running
+  })
+}
+
 async function openPage() {
   fakeServer(clientMock, DATA)
   renderLocations('/admin/locations')
@@ -200,6 +207,23 @@ describe('REQ-961 required fields', () => {
     expect(document.activeElement).toBe(code)
     const describedBy = code.getAttribute('aria-describedby')
     expect(document.getElementById(describedBy ?? '')?.textContent).toContain('Code: enter a value')
+  })
+
+  it('disables the Save while the save runs', async () => {
+    // The server holds the answer: the write runs, and the Save is disabled while it runs.
+    fakeServer(clientMock, DATA, () => neverAnswers())
+    renderLocations('/admin/locations')
+    await screen.findByTitle('A')
+    fireEvent.click(screen.getByTestId('loc-create'))
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'N1' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New' } })
+    fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'zone' } })
+    expect(screen.getByTestId('loc-save')).not.toBeDisabled()
+    fireEvent.click(screen.getByTestId('loc-save'))
+    // the write is running: the Save is disabled and the button carries the spinner of the running save
+    await waitFor(() => expect(screen.getByTestId('loc-save')).toBeDisabled())
+    expect(within(screen.getByRole('form')).getByTestId('ds-button-spinner')).toBeInTheDocument()
+    expect(writeCalls(clientMock)).toHaveLength(1)
   })
 
   it('a field the server refused carries an error that names the field', async () => {
