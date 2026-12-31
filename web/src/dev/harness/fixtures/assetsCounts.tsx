@@ -2,6 +2,7 @@
  *  line): sibling style tasks all edit the registry. One screen name per state, so shots do not overwrite each other. */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
+import { holdHarnessReady } from '../fixtureFetch'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import AssetCountsPage from '@/modules/assets/counts/AssetCountsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
@@ -56,8 +57,17 @@ const ORDERS: Record<string, Record<string, unknown>> = {
     cut_off_at: '2026-11-16T05:00:00Z', sheet_document_id: 'sd1',
   },
   'c-cancelled': { id: 'c-cancelled', ...base, kinds: ['intangible'], status: 'cancelled', number: 'ACN-2026-000002', issued_at: '2026-11-05T08:00:00Z', cancelled_at: '2026-11-06T08:00:00Z' },
+  'c-sheet-signed': {
+    id: 'c-sheet-signed', ...base, kinds: ['fixed', 'low_value'], status: 'sheet_signed', number: 'ACN-2026-000006',
+    issued_at: '2026-11-10T08:00:00Z', cut_off_at: '2026-11-16T05:00:00Z', sheet_document_id: 'sd1', sheet_number: 'ACN-2026-000006',
+  },
+  'c-signed': {
+    id: 'c-signed', ...base, kinds: ['fixed', 'low_value'], status: 'signed', number: 'ACN-2026-000006',
+    issued_at: '2026-11-10T08:00:00Z', cut_off_at: '2026-11-16T05:00:00Z', sheet_document_id: 'sd1', sheet_number: 'ACN-2026-000006',
+    result_document_id: 'rd1', result_number: 'ACN-2026-000007', signed_at: '2026-11-20T09:00:00Z',
+  },
 }
-const ROWS = Object.values(ORDERS).filter((o) => o['id'] !== 'c-counted')
+const ROWS = Object.values(ORDERS).filter((o) => o['id'] !== 'c-counted' && o['id'] !== 'c-sheet-signed' && o['id'] !== 'c-signed')
 
 /** K7b: the lines of the sheet: not counted, found, not found, a low-value line, a surplus. */
 const line = (line_no: number, name: string, over: Record<string, unknown> = {}) => ({
@@ -95,7 +105,56 @@ function scanReply(body: unknown): { status: number; body: unknown } {
 }
 
 type Variant = 'default' | 'empty' | 'off' | 'refuse-cancel' | 'no-lines' | 'lines-error' | 'refuse-open' | 'refuse-close' | 'counting'
-  | 'found-noanswer' | 'found-cardgone'
+  | 'found-noanswer' | 'found-cardgone' | 'result' | 'result-empty' | 'result-role-not-set-up' | 'result-not-in-role'
+  | 'result-person' | 'result-signed' | 'result-refused'
+
+/** K7c: the lines of the count result: a shortage, a place that differs, a surplus without a card. */
+const resultLine = (line_no: number, over: Record<string, unknown> = {}) => ({
+  line_no, difference: 'shortage', proposed_decision: 'writeoff', decision: 'writeoff', reason_text: null,
+  decided_by: null, decided_at: null, asset_id: `a${line_no}`, asset_kind: 'fixed', inventory_number: `FA-000${line_no}`,
+  name: `Asset ${line_no}`, description: null, book_quantity: '1', counted_quantity: '0', condition: null, quantity: '1',
+  from: { org_unit_id: 'u1', location_id: 'l1', material_responsible_id: 'e2', actual_user_id: null },
+  to: null, document_kind: null, document_id: null, document_state: null, ...over,
+})
+const RESULT_LINES = [
+  resultLine(1, { name: 'Delivery van GAZelle, long wheelbase, refrigerated body' }),
+  resultLine(2, {
+    difference: 'location_mismatch', proposed_decision: 'handover', decision: 'handover', counted_quantity: '1',
+    name: 'Laptop', to: { org_unit_id: 'u1', location_id: 'l2', material_responsible_id: 'e3', actual_user_id: null },
+  }),
+  // A surplus has no book side: the line shows the counted value only.
+  resultLine(3, {
+    difference: 'surplus_no_card', proposed_decision: 'no_register_change', decision: 'no_register_change',
+    asset_id: null, inventory_number: null, name: null, description: 'Hand cart without a card', counted_quantity: '1',
+    book_quantity: null, from: null,
+  }),
+]
+/** The result read of the fixture: the signer role and the lines of the variant. */
+function resultView(variant: Variant) {
+  const signed = variant === 'result-signed'
+  const signer = {
+    name: variant === 'result-person' ? '' : 'accountant',
+    configured: variant !== 'result-role-not-set-up',
+    held: !['result-role-not-set-up', 'result-not-in-role', 'result-person'].includes(variant),
+  }
+  const lines = variant === 'result-empty' ? [] : signed
+    ? RESULT_LINES.map((l, i) => (i === 0 ? { ...l, document_kind: 'writeoff', document_id: 'd1', document_state: 'draft' } : l))
+    : RESULT_LINES
+  return {
+    count_id: 'c-sheet-signed',
+    status: signed ? 'signed' : 'sheet_signed',
+    sheet_document_id: 'sd1',
+    sheet_number: 'ACN-2026-000006',
+    signer_role: signer,
+    result_document_id: signed ? 'rd1' : null,
+    result_number: signed ? 'ACN-2026-000007' : null,
+    signed_at: signed ? '2026-11-20T09:00:00Z' : null,
+    signed_by: signed ? 'harness-user' : null,
+    line_count: lines.length,
+    too_large: false,
+    lines,
+  }
+}
 
 const reason = (code: string) => ({ status: 422, body: { error: 'unprocessable', reason: code } })
 
@@ -126,6 +185,18 @@ function sheetRoutes(variant: Variant): FixtureRoute[] {
 function routesOf(variant: Variant): FixtureRoute[] {
   return [
     ...sheetRoutes(variant),
+    // K7c: the result of the count. The route stands before the plain count read, which would answer an order.
+    {
+      match: (path, method) => method === 'GET' && path.endsWith('/result'),
+      reply: () => ({ status: 200, body: resultView(variant) }),
+    },
+    {
+      match: (path, method) => method === 'POST' && path.endsWith('/result/sign'),
+      reply: () =>
+        variant === 'result-refused'
+          ? { status: 422, body: { error: 'unprocessable', reason: 'field_required', line_no: 2 } }
+          : { status: 200, body: resultView('result-signed') },
+    },
     {
       match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
       reply: (_s, _p, body) => {
@@ -162,10 +233,18 @@ function routesOf(variant: Variant): FixtureRoute[] {
 }
 
 const AUTH = {
-  session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
+  session: {
+    token: 'harness',
+    tenant_id: 'harness-tenant',
+    user_id: 'harness-user',
+    display_name: 'Dana Serikbayeva',
+  } as unknown as UserSession,
   isAuthenticated: true,
 } as unknown as AuthContextValue
-const accessWith = (...permissions: string[]) => ({ status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions } })
+const accessWith = (...permissions: string[]) => ({
+  status: 'ready' as const,
+  info: { roles: [], platform_tenant: false, permissions, user_id: 'harness-user' },
+})
 const FULL = accessWith('AssetsRead', 'AssetsCountOrder', 'AssetsCountRecord')
 const READ_ONLY = accessWith('AssetsRead')
 
@@ -220,7 +299,7 @@ function ScanSequence({ texts, children }: { texts: string[]; children: ReactEle
 }
 
 /** Harness only: a form of the sheet is filled and sent: each step waits for its own control. */
-type FormStep = { click: string } | { type: [string, string] }
+type FormStep = { click: string } | { type: [string, string] } | { select: [string, string] }
 
 function FormSequence({ steps, children }: { steps: FormStep[]; children: ReactElement }): ReactElement {
   useEffect(() => {
@@ -236,6 +315,14 @@ function FormSequence({ steps, children }: { steps: FormStep[]; children: ReactE
         step += 1
         return
       }
+      if ('select' in s) {
+        const select = document.querySelector<HTMLSelectElement>(s.select[0])
+        if (!select) return
+        select.value = s.select[1]
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        step += 1
+        return
+      }
       const el = document.querySelector<HTMLElement>(s.click)
       if (el) {
         el.click()
@@ -248,11 +335,43 @@ function FormSequence({ steps, children }: { steps: FormStep[]; children: ReactE
   return children
 }
 
-const screen = (name: string, variant: Variant, opts: { id?: string; wrap?: (e: ReactElement) => ReactElement; access?: typeof FULL } = {}): HarnessScreen => ({
+/** The ready signal of the harness waits for the element the shot is of: a shot of the loading state is not a
+ *  shot of the screen. */
+function HoldReady({ until }: { until: string }) {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let tries = 0
+    const timer = window.setInterval(() => {
+      tries += 1
+      if (document.querySelector(until) || tries > 200) {
+        window.clearInterval(timer)
+        window.setTimeout(release, 300)
+      }
+    }, 20)
+    return () => {
+      window.clearInterval(timer)
+      release()
+    }
+  }, [until])
+  return null
+}
+
+const screen = (
+  name: string,
+  variant: Variant,
+  opts: { id?: string; wrap?: (e: ReactElement) => ReactElement; access?: typeof FULL; wait?: string } = {},
+): HarnessScreen => ({
   name,
   routes: routesOf(variant),
   ...(opts.id ? { initialPath: `/${opts.id}`, routePattern: '/:id' } : {}),
-  render: () => withAuth((opts.wrap ?? ((e) => e))(<AssetCountsPage />), opts.access),
+  render: () =>
+    withAuth(
+      <>
+        {opts.wait && <HoldReady until={opts.wait} />}
+        {(opts.wrap ?? ((e) => e))(<AssetCountsPage />)}
+      </>,
+      opts.access,
+    ),
 })
 
 const click = (...selectors: string[]) => (e: ReactElement) => <ClickSequence selectors={selectors}>{e}</ClickSequence>
@@ -260,6 +379,9 @@ const click = (...selectors: string[]) => (e: ReactElement) => <ClickSequence se
 const scan = (...texts: string[]) => (e: ReactElement) => <ScanSequence texts={texts}>{e}</ScanSequence>
 const fill = (...steps: FormStep[]) => (e: ReactElement) => <FormSequence steps={steps}>{e}</FormSequence>
 const sheet = (name: string, variant: Variant, opts: Parameters<typeof screen>[2] = {}) => screen(`assets-sheet-${name}`, variant, { id: 'c-counting', ...opts })
+/** The result screens wait for the panel of the result: the shot is of the loaded state. */
+const result = (name: string, variant: Variant, opts: Parameters<typeof screen>[2] = {}) =>
+  screen(`assets-result-${name}`, variant, { id: 'c-sheet-signed', wait: '[data-testid="count-result"]', ...opts })
 const DIALOG_OK = '[role="dialog"] .lf-btn--primary'
 
 /** K7b: the states of the count sheet. The harness frame (T-5426) is the real AppShell of the product with
@@ -304,6 +426,42 @@ const sheetScreens: HarnessScreen[] = [
   sheet('print', 'default', { id: 'c-counted', wrap: click('[data-testid="count-print"]') }),
 ]
 
+/** K7c: the states of the count result: the differences with their decisions, a decision with its reason, no
+ *  difference at all, the signing role that is not set up, a person outside the role, and the signed result. */
+const resultScreens: HarnessScreen[] = [
+  result('decisions', 'result'),
+  // The decision "no change in the register" with its reason: the reason is asked for and is filled in.
+  result('reason', 'result', {
+    wrap: fill(
+      { select: ['[data-testid="result-choice-select-1"]', 'no_register_change'] },
+      { type: ['[data-testid="result-reason-1"]', 'The van was lent to another branch'] },
+    ),
+  }),
+  result('empty', 'result-empty'),
+  result('role-not-set-up', 'result-role-not-set-up'),
+  result('not-in-role', 'result-not-in-role'),
+  result('person', 'result-person'),
+  result('signed', 'result-signed', { id: 'c-signed' }),
+  // The question before signing.
+  result('question', 'result', {
+    wait: '[role="dialog"]',
+    wrap: click('[data-testid="result-sign-button"]'),
+  }),
+  // The signing the server refuses: the line is marked and every decision is kept.
+  result('refused', 'result-refused', {
+    wait: '[data-testid="result-sign-error"]',
+    wrap: click('[data-testid="result-sign-button"]', '[role="dialog"] .lf-btn--primary'),
+  }),
+  // The decision that is changed and not saved: the signing stops and the line is marked.
+  result('unsaved', 'result', {
+    wait: '[data-testid="result-line-unsaved-1"]',
+    wrap: fill(
+      { select: ['[data-testid="result-choice-select-1"]', 'no_register_change'] },
+      { click: '[data-testid="result-sign-button"]' },
+    ),
+  }),
+]
+
 export const assetsCountsScreens: HarnessScreen[] = [
   screen('assets-counts-list', 'default'),
   screen('assets-counts-empty', 'empty'),
@@ -321,4 +479,5 @@ export const assetsCountsScreens: HarnessScreen[] = [
   }),
   screen('assets-counts-readonly', 'default', { id: 'c-ordered', access: READ_ONLY }),
   ...sheetScreens,
+  ...resultScreens,
 ]
