@@ -27,6 +27,9 @@ import { assetsQueryKeys } from '../assetsQueryKeys'
 
 type Confirm = 'issue' | 'cancel'
 
+/** The states whose panel comes before the facts of the order: the facts are folded under "Order details". */
+const FOLDED = ['counting', 'sheet_signed', 'signed']
+
 function Facts({ order }: { order: AssetCountOrder }) {
   const intl = useIntl()
   const locale = useUiLocale()
@@ -141,8 +144,9 @@ export function AssetCountDetail({ id, onClose }: { id: string; onClose: () => v
             }
           />
           <div className="lf-card__body">
-            {order.status === 'counting' ? (
-              // While counting, scanning comes first: the facts are one closed line (a phone has no room for both).
+            {FOLDED.includes(order.status) ? (
+              // While counting and in the result, the panel of the state comes first: the facts are one closed
+              // line (a phone has no room for both).
               <details className="lf-countfacts" data-testid="count-facts-fold">
                 <summary>{t('assets.sheet.orderDetails')}</summary>
                 <Facts order={order} />
