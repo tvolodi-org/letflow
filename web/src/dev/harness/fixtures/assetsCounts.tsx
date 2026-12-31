@@ -30,6 +30,7 @@ const MASTERS: Record<string, EntityRecord[]> = {
     rec('e2', 'org_employee', { full_name: 'Marat Kenzhebekov' }),
     rec('e3', 'org_employee', { full_name: 'Dana Serikbayeva' }),
   ],
+  assets_card: [rec('ac1', 'assets_card', { inventory_number: 'FA-9001', name: 'Hand cart', kind: 'intangible' })],
 }
 
 const base = {
@@ -50,14 +51,81 @@ const ORDERS: Record<string, Record<string, unknown>> = {
     freeze_locations: true, freeze_state: 'active', freeze_until: '2026-11-17T04:00:00Z',
   },
   'c-counting': { id: 'c-counting', ...base, kinds: ['fixed', 'low_value', 'intangible'], status: 'counting', number: 'ACN-2026-000003', issued_at: '2026-11-10T08:00:00Z', location_ids: [] },
+  'c-counted': {
+    id: 'c-counted', ...base, kinds: ['fixed', 'low_value'], status: 'counted', number: 'ACN-2026-000005', issued_at: '2026-11-10T08:00:00Z',
+    cut_off_at: '2026-11-16T05:00:00Z', sheet_document_id: 'sd1',
+  },
   'c-cancelled': { id: 'c-cancelled', ...base, kinds: ['intangible'], status: 'cancelled', number: 'ACN-2026-000002', issued_at: '2026-11-05T08:00:00Z', cancelled_at: '2026-11-06T08:00:00Z' },
 }
-const ROWS = Object.values(ORDERS)
+const ROWS = Object.values(ORDERS).filter((o) => o['id'] !== 'c-counted')
 
-type Variant = 'default' | 'empty' | 'off' | 'refuse-cancel'
+/** K7b: the lines of the sheet: not counted, found, not found, a low-value line, a surplus. */
+const line = (line_no: number, name: string, over: Record<string, unknown> = {}) => ({
+  line_no, kind: 'book', asset_id: `a${line_no}`, asset_kind: 'fixed', inventory_number: `FA-000${line_no}`, name, description: null,
+  book_location_id: 'l1', book_material_responsible_id: 'e2', book_actual_user_id: null, book_quantity: '1', counted_quantity: null,
+  observed_location_id: null, observed_material_responsible_id: null, observed_actual_user_id: null, condition: null,
+  ...over,
+})
+const LINES = [
+  line(1, 'Delivery van GAZelle, long wheelbase, refrigerated body'),
+  line(2, 'Laptop', { counted_quantity: '1', observed_location_id: 'l2', condition: 'damaged' }),
+  line(3, 'Forklift', { counted_quantity: '0' }),
+  line(4, 'Office chair', { asset_kind: 'low_value', book_quantity: '12', counted_quantity: '11' }),
+  line(5, 'Projector', { kind: 'surplus', book_location_id: null, book_material_responsible_id: null, book_quantity: '0', counted_quantity: '1', observed_location_id: 'l2' }),
+]
+const DONE_LINES = LINES.map((l) => (l.counted_quantity === null ? { ...l, counted_quantity: '1' } : l))
+const ENTRIES = [
+  { entry_no: 1, line_no: null, action: 'recorded', method: 'scan', scanned_text: 'R-12', scan_outcome: 'location_set', location_id: 'l1', entered_by: 'harness-user', entered_by_employee_id: 'e1', entered_at: '2026-11-16T05:10:00Z' },
+  { entry_no: 2, line_no: 2, action: 'recorded', method: 'typed', scanned_text: null, scan_outcome: null, location_id: null, entered_by: 'harness-user', entered_by_employee_id: 'e3', entered_at: '2026-11-16T05:14:00Z' },
+]
+
+/** The scan answer of the fixture follows the scanned text. */
+function scanReply(body: unknown): { status: number; body: unknown } {
+  const text = String((body as { text?: unknown } | null)?.text ?? '')
+  const ok = (outcome: string, n: number | null, extra: Record<string, unknown> = {}) => ({
+    status: 200,
+    body: { outcome, scanned_text: text, location_id: 'l1', location_code: null, location_name: null, line: n === null ? null : LINES[n - 1], ...extra },
+  })
+  if (text === 'R-12') return ok('location_set', null, { location_name: 'Almaty central warehouse' })
+  if (text === 'FA-0001') return ok('counted', 1)
+  if (text === 'FA-0002') return ok('already_counted', 2)
+  if (text === 'FA-0005') return ok('surplus_added', 5)
+  if (text === 'NO-ANSWER') return { status: 502, body: {} }
+  return { status: 422, body: { error: 'unprocessable', reason: 'unknown_code' } }
+}
+
+type Variant = 'default' | 'empty' | 'off' | 'refuse-cancel' | 'no-lines' | 'lines-error' | 'refuse-open' | 'refuse-close' | 'counting'
+  | 'found-noanswer' | 'found-cardgone'
+
+const reason = (code: string) => ({ status: 422, body: { error: 'unprocessable', reason: code } })
+
+function sheetRoutes(variant: Variant): FixtureRoute[] {
+  const at = (end: string) => (path: string, method: string) => method === 'GET' && path.startsWith('/api/v1/modules/assets/counts/') && path.endsWith(end)
+  const post = (end: string) => (path: string, method: string) => method === 'POST' && path.endsWith(end)
+  return [
+    {
+      match: at('/lines'),
+      reply: (_s, path) =>
+        variant === 'lines-error'
+          ? { status: 500, body: { error: 'server_error' } }
+          : { status: 200, body: { next_cursor: null, rows: variant === 'no-lines' ? [] : path.includes('c-counted') ? DONE_LINES : LINES } },
+    },
+    { match: at('/entries'), reply: () => ({ status: 200, body: { next_cursor: null, rows: variant === 'no-lines' ? [] : ENTRIES } }) },
+    { match: post('/scan'), reply: (_s, _p, body) => scanReply(body) },
+    // The add of a found item: no answer (the item may have been added) and a card that is gone.
+    { match: post('/surplus-lines'), reply: () => (variant === 'found-noanswer'
+      ? { status: 502, body: { error: 'server_error' } }
+      : variant === 'found-cardgone'
+        ? { status: 404, body: { error: 'not_found' } }
+        : { status: 200, body: { ...LINES[4], line_no: 6 } }) },
+    { match: post('/open'), reply: () => (variant === 'refuse-open' ? reason('count_not_due') : { status: 200, body: ORDERS['c-counting'] }) },
+    { match: post('/close'), reply: () => reason('lines_not_counted') },
+  ]
+}
 
 function routesOf(variant: Variant): FixtureRoute[] {
   return [
+    ...sheetRoutes(variant),
     {
       match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
       reply: (_s, _p, body) => {
@@ -132,6 +200,54 @@ function ClickSequence({ selectors, children }: { selectors: string[]; children:
   return children
 }
 
+/** Harness only: types each text into the scan field and presses Enter, once the field exists. */
+function ScanSequence({ texts, children }: { texts: string[]; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    let step = 0
+    const id = window.setInterval(() => {
+      const input = document.querySelector<HTMLInputElement>('[data-testid="scan-input"]')
+      if (!input) return
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, texts[step] ?? '')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      window.setTimeout(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })), 5)
+      step += 1
+      if (step >= texts.length) window.clearInterval(id)
+    }, 30)
+    return () => window.clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [texts.join('|')])
+  return children
+}
+
+/** Harness only: a form of the sheet is filled and sent: each step waits for its own control. */
+type FormStep = { click: string } | { type: [string, string] }
+
+function FormSequence({ steps, children }: { steps: FormStep[]; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    let step = 0
+    const id = window.setInterval(() => {
+      const s = steps[step]
+      if (!s) return
+      if ('type' in s) {
+        const input = document.querySelector<HTMLInputElement>(s.type[0])
+        if (!input) return
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, s.type[1])
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        step += 1
+        return
+      }
+      const el = document.querySelector<HTMLElement>(s.click)
+      if (el) {
+        el.click()
+        step += 1
+      }
+    }, 30)
+    return () => window.clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(steps)])
+  return children
+}
+
 const screen = (name: string, variant: Variant, opts: { id?: string; wrap?: (e: ReactElement) => ReactElement; access?: typeof FULL } = {}): HarnessScreen => ({
   name,
   routes: routesOf(variant),
@@ -140,6 +256,53 @@ const screen = (name: string, variant: Variant, opts: { id?: string; wrap?: (e: 
 })
 
 const click = (...selectors: string[]) => (e: ReactElement) => <ClickSequence selectors={selectors}>{e}</ClickSequence>
+
+const scan = (...texts: string[]) => (e: ReactElement) => <ScanSequence texts={texts}>{e}</ScanSequence>
+const fill = (...steps: FormStep[]) => (e: ReactElement) => <FormSequence steps={steps}>{e}</FormSequence>
+const sheet = (name: string, variant: Variant, opts: Parameters<typeof screen>[2] = {}) => screen(`assets-sheet-${name}`, variant, { id: 'c-counting', ...opts })
+const DIALOG_OK = '[role="dialog"] .lf-btn--primary'
+
+/** K7b: the states of the count sheet. The harness frame (T-5426) is the real AppShell of the product with
+ *  its side menu, so every screen of this list is shot in the real frame; a screen of its own shell would draw
+ *  a second frame inside the first. */
+const sheetScreens: HarnessScreen[] = [
+  sheet('open-confirm', 'default', { id: 'c-ordered', wrap: click('[data-testid="count-open"]') }),
+  sheet('open-refused', 'refuse-open', { id: 'c-ordered', wrap: click('[data-testid="count-open"]', DIALOG_OK) }),
+  sheet('counting', 'counting'),
+  sheet('differs', 'counting', { wrap: click('[data-testid="line-differs-1"]', '[data-testid="line-differs-2"]') }),
+  sheet('scan-place', 'counting', { wrap: scan('R-12') }),
+  sheet('scan-counted', 'counting', { wrap: scan('FA-0001') }),
+  sheet('scan-already', 'counting', { wrap: scan('FA-0002') }),
+  sheet('scan-surplus', 'counting', { wrap: scan('FA-0005') }),
+  sheet('scan-unknown', 'counting', { wrap: scan('XYZ-1') }),
+  sheet('scan-noanswer', 'counting', { wrap: scan('NO-ANSWER') }),
+  sheet('found', 'counting', { wrap: click('[data-testid="found-show"]', '[data-testid="found-add"]') }),
+  // The add of a found item with no answer from the server: the item may have been added.
+  sheet('found-noanswer', 'found-noanswer', {
+    wrap: fill(
+      { click: '[data-testid="found-show"]' },
+      { type: ['[data-testid="found-description"]', 'Hand cart'] },
+      { type: ['[data-testid="found-quantity"]', '1'] },
+      { click: '[data-testid="found-add"]' },
+    ),
+  }),
+  // The add of a found item whose card the server cannot read any more. The card of the fixture is an intangible
+  // one: no place is asked for, so the chain of the clicks is short enough for the capture.
+  sheet('found-cardgone', 'found-cardgone', {
+    wrap: fill(
+      { click: '[data-testid="found-show"]' },
+      { click: '[data-testid="found-card-input"]' },
+      { click: '[data-testid="found-card-option-ac1"]' },
+      { click: '[data-testid="found-add"]' },
+    ),
+  }),
+  sheet('close-refused', 'refuse-close', { wrap: click('[data-testid="count-close"]', DIALOG_OK) }),
+  sheet('empty', 'no-lines'),
+  sheet('lines-error', 'lines-error'),
+  sheet('readonly', 'counting', { access: READ_ONLY }),
+  sheet('counted', 'default', { id: 'c-counted' }),
+  sheet('print', 'default', { id: 'c-counted', wrap: click('[data-testid="count-print"]') }),
+]
 
 export const assetsCountsScreens: HarnessScreen[] = [
   screen('assets-counts-list', 'default'),
@@ -157,4 +320,5 @@ export const assetsCountsScreens: HarnessScreen[] = [
     wrap: click('[data-testid="count-cancel"]', '[role="dialog"] .lf-btn--danger'),
   }),
   screen('assets-counts-readonly', 'default', { id: 'c-ordered', access: READ_ONLY }),
+  ...sheetScreens,
 ]
