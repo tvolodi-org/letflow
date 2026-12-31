@@ -69,7 +69,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
   name) and the automatic renewal (`renewal_range`, the same term after the last day, clause 6.3.1)
   are derived from the dates of a fixed-term row. The `prolongation_range` slots of clauses 6.3.2 and
   6.3.3 name later periods and stay blank. A fact the platform does not hold prints blank: nothing is
-  invented.
+  invented. In this contract only, an empty company
+  country, post code, address or signer's preamble prints the line to fill in (T-5528).
 
   The FILLED print of the PERSONAL SHEET is the card itself (the personal sheet is not a
   document with a state: it is the employee card filled step by step, `docs/bp/hr/entities.md`
@@ -141,11 +142,14 @@ defmodule Letflow.Modules.Hr.CardPrint do
                         material_liability signer_name signer_position signer_preamble
                         signer_basis)
   # The labour contract is a shipped Word template (T-5358): the names that print an empty line
-  # when unset, and its two signature blocks.
+  # when unset, and its two signature blocks. The company's country, post code and address and the
+  # signer's preamble are among them (T-5528): empty, they would print ", , ," and "в лице ,".
+  # Only in this contract: every other form keeps printing them empty.
   @contract_fields ~w(org_name org_bin number contract_date place kind employee position unit
                       iin id_doc_kind id_doc_number id_doc_issuer id_doc_issue_date citizenship
                       registration_address start_date end_date salary salary_words probation
-                      work_place annual_leave_days)
+                      work_place annual_leave_days company_country company_post_code
+                      company_legal_address signer_preamble)
   @contract_signatures [
     %{"key" => "employee", "parts" => ["name", "position"]},
     %{"key" => "employer", "parts" => ["name", "position"]}

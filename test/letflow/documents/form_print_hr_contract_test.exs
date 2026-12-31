@@ -369,6 +369,43 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     assert ru =~ "английским"
   end
 
+  # T-5528 (page 1): the number brings its own "№", so no "N" stands before it; empty company
+  # details print the line to fill in, not ", , ,".
+  test "S16 the titles carry no N, and empty company details print a line to fill in" do
+    titles =
+      for p <-
+            paragraphs(
+              part(
+                fill(Map.put(data(%{fixed_term?: true, probation?: true}), "number", "№ 01")),
+                "word/document.xml"
+              )
+            ),
+          text = String.trim(text_of(p)),
+          text =~ ~r/ЕҢБЕК ШАРТЫ$|^ТРУДОВОЙ ДОГОВОР/u and text =~ "01",
+          do: String.replace(text, ~r/\s+/u, " ")
+
+    assert titles == ["№ 01 ЕҢБЕК ШАРТЫ", "ТРУДОВОЙ ДОГОВОР № 01"]
+
+    empty = ~w(company_country company_post_code company_legal_address signer_preamble)
+    blank = %{fixed_term?: true, probation?: true} |> data() |> Map.drop(empty)
+
+    blank =
+      Map.update!(blank, "localized", fn localized ->
+        Map.new(localized, fn {code, values} -> {code, Map.drop(values, empty)} end)
+      end)
+
+    line = "____________"
+
+    for data <- [blank, elem(CardPrint.empty_data(@form), 2)], lang <- ["ru", "kk"] do
+      text = text_of(part(fill(data, lang), "word/document.xml"))
+
+      assert text =~ "заңды тұлғаның мекен-жайы #{line}, #{line}, #{line}, #{line} бір тараптан"
+      assert text =~ "адрес юридического лица: #{line}, #{line}, #{line}, в лице #{line}, с одной"
+      assert text =~ "Заңды мекен-жайы: #{line}, #{line}, #{line}"
+      assert text =~ "Юридический  адрес: #{line}, #{line}, #{line}"
+    end
+  end
+
   defp tables(xml), do: ~r/<w:tbl>.*?<\/w:tbl>/s |> Regex.scan(xml) |> Enum.map(&hd/1)
   defp rows(table), do: ~r/<w:tr[ >].*?<\/w:tr>/s |> Regex.scan(table) |> Enum.map(&hd/1)
   defp cells(row), do: ~r/<w:tc>.*?<\/w:tc>/s |> Regex.scan(row) |> Enum.map(&hd/1)

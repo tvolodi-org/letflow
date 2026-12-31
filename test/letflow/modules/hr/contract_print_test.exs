@@ -1611,7 +1611,11 @@ defmodule Letflow.Modules.Hr.ContractPrintTest do
     conn = print(ctx, card, o, %{"lang" => "ru"})
     assert conn.status == 200, conn.resp_body
     facts = facts_by_name(conn)
-    assert Enum.all?(@fact_names, &(facts[&1] == ["", ""])), inspect(facts)
+    # T-5528: in this contract the company's empty address is a line to fill in, not nothing.
+    assert facts["company_legal_address"] == ["____________", "____________"]
+
+    assert Enum.all?(@fact_names -- ["company_legal_address"], &(facts[&1] == ["", ""])),
+           inspect(facts)
   end
 
   # The working calendar builds no company fact itself: they reach its own template by the one
