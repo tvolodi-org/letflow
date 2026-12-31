@@ -22,6 +22,13 @@ beforeEach(() => {
 })
 afterEach(() => cleanup())
 
+/** A write whose answer never comes: the write runs and the Save is disabled while it runs. */
+function neverAnswers(): Promise<never> {
+  return new Promise<never>(() => {
+    // the server holds the answer; the test ends with the write still running
+  })
+}
+
 describe('L1 list', () => {
   it('queries active, not deleted rows first and the retired ones after the switch', async () => {
     fakeServer(clientMock, { org_legal_entity: [ACTIVE, RETIRED] })
@@ -131,6 +138,22 @@ describe('REQ-961 required fields', () => {
     const summary = await screen.findByTestId('form-error-summary')
     expect(summary).toHaveTextContent('Fix 3 fields to save')
     expect(within(summary).getByText('Code: enter a value')).toBeInTheDocument()
+  })
+
+  it('disables the Save while the save runs', async () => {
+    // The server holds the answer: the write runs, and the Save is disabled while it runs.
+    fakeServer(clientMock, { org_legal_entity: [] }, () => neverAnswers())
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByTestId('org-create'))
+    fireEvent.change(screen.getByLabelText(/^Code/), { target: { value: 'LE9' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New LLP' } })
+    fireEvent.change(screen.getByLabelText(/^BIN/), { target: { value: '111111111111' } })
+    expect(screen.getByTestId('org-save')).not.toBeDisabled()
+    fireEvent.click(screen.getByTestId('org-save'))
+    // the write is running: the Save is disabled and the form says that it is saving
+    await waitFor(() => expect(screen.getByTestId('org-save')).toBeDisabled())
+    expect(within(screen.getByRole('form')).getByTestId('form-actions-hint')).toHaveTextContent('Saving…')
+    expect(writeCalls(clientMock)).toHaveLength(1)
   })
 
   it('a field the server refused carries an error that names the field', async () => {
