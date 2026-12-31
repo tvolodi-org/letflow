@@ -220,7 +220,8 @@ defmodule Letflow.Modules.Hr.OrderApprovalTest do
     conn =
       hr_call(t, :post, "/orders", o, %{
         "kind" => "bonus",
-        "order_date" => "2026-03-10",
+        # A year series refuses a date outside the current year of the tenant zone.
+        "order_date" => Date.to_iso8601(Letflow.TenantDate.default_today()),
         "basis" => "Quarter results",
         "employees" => [card],
         "body" => %{
