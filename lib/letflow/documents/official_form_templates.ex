@@ -315,6 +315,28 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   end
 
   @doc """
+  The active rows of the forms, by form and by locale: `%{form => %{locale => id}}` (T-5464).
+
+  One query in the tenant schema (INV-1); drafts and retired rows are never returned. The
+  print of a form reads the row of its language, else the row of `default` (the rule of
+  `active_for_print/3`); this list is what tells the two apart: a form whose copy is the
+  `default` row is ONE file for every language, a form with a row per language is a file
+  per language.
+  """
+  @spec active_rows(String.t(), [String.t()]) :: %{String.t() => %{String.t() => term()}}
+  def active_rows(prefix, forms) when is_binary(prefix) and is_list(forms) do
+    Repo.all(
+      from(t in OfficialFormTemplate,
+        where: t.form_id in ^forms and t.status == "active",
+        select: map(t, [:form_id, :locale, :id])
+      ),
+      prefix: prefix
+    )
+    |> Enum.group_by(& &1.form_id, fn row -> {row.locale, row.id} end)
+    |> Map.new(fn {form, pairs} -> {form, Map.new(pairs)} end)
+  end
+
+  @doc """
   The docx of `form` from the company template (0089 D5, S3, T-1985; fallback REQ-943).
   `:standard` when no template is active (the caller prints the platform form). Otherwise the
   stored bytes go through `FormTemplate.fill/5`, which runs the whole upload check again. A copy
