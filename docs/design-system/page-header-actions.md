@@ -41,7 +41,10 @@ width (`base.css`, `.lf-newmenu`) and its menu flips to start alignment when it 
 page** - a page that gives the header its main action and its further actions separately
 (`web/src/components/ui/PageHeader.tsx::PageHeader`) - shows one row on a phone: the title, the one main button and a
 "⋯" menu with everything else (the help link, the print and the export actions). The eyebrow and the lede are not
-shown there. An action that has no meaning on a phone (reset the layout) is not shown at all: the layout of the whole
+shown there. The "⋯" menu is a menu of **R5**: its trigger says `aria-haspopup="menu"`, its popup is a `role="menu"`
+list named by the trigger, every further action of the caller is one `role="menuitem"` of it, and the keyboard reaches
+them (the arrows, Home/End, Enter/Space, Escape back to the trigger). An action that has no meaning on a phone (reset
+the layout) is not shown at all: the layout of the whole
 screen is reset from the menu of the person (`web/src/components/layout/UserMenu.tsx::UserMenu`). While a record or a
 form is open, the page header gives way to the row of the record (its name and the way back).
 
