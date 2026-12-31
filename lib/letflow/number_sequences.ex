@@ -666,7 +666,7 @@ defmodule Letflow.NumberSequences do
   defp check_reason(reason) when is_binary(reason) and byte_size(reason) <= @reason_max_bytes do
     trimmed = String.trim(reason)
 
-    if String.valid?(trimmed) and trimmed != "",
+    if String.valid?(trimmed) and trimmed != "" and not String.contains?(trimmed, <<0>>),
       do: {:ok, trimmed},
       else: {:error, :invalid_reason}
   end
