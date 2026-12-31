@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "description": "The screens of the work requests (BP-MAINTENANCE-09, REQ-898) on a throw-away TEST-type company of the run (registered through the platform's own form, purged at the end; every name is invented and carries the run id). The walk covers: the empty list; the action Report a problem on the equipment card; the form in the pane of the list; the refusal of a save without equipment; a saved urgent request with one generated photo; the page of the request; the list with the status filter; the refusal of a rejection without a reason; the rejection with a reason. The equipment needs a department, and only a card that carries one is accepted by the server (lib/letflow/modules/maintenance/requests.ex::check_unit/1), so the setup makes the company (a legal entity, a site, a department) and imports the card through the core import route, which is the one channel that may carry a unit (lib/letflow/modules/assets/import.ex::import_card/3); the commissioning process is not walked here (its screens belong to the assets rows). NOT covered: Make work order (row BP-MAINTENANCE-10) and the refusal of a sixth photo. LIMIT (named, not hidden): the release flag :maintenance_enabled is false in config/config.exs, so the module is not registered and the install step of the run cannot succeed until the owner turns it on (M-3); the verdict of this file comes after that decision.",
+  "description": "The screens of the work requests (BP-MAINTENANCE-09, REQ-898) on a throw-away TEST-type company of the run (registered through the platform's own form, purged at the end; every name is invented and carries the run id). The walk covers: the empty list; the action Report a problem on the equipment card, which opens the form with the equipment set and saves a request of it; the form of a new request in the pane of the list; the refusal of a save without equipment; a saved urgent request with one generated photo; the page of the request; the list with the status filter; the refusal of a rejection without a reason; the rejection with a reason. The form of the card draws the equipment as the VALUE of a read-only field, and no verb of the format reads the value of a field (the text of an element is not the value of an input), so the walk reads the equipment of the card on the page of the request the card made. The walk made two requests (the one of the card and the one of the picker) and names the stored one by its text, never by its place in the list. The equipment needs a department, and only a card that carries one is accepted by the server (lib/letflow/modules/maintenance/requests.ex::check_unit/1), so the setup makes the company (a legal entity, a site, a department) and imports the card through the core import route, which is the one channel that may carry a unit (lib/letflow/modules/assets/import.ex::import_card/3); the commissioning process is not walked here (its screens belong to the assets rows). NOT covered: Make work order (row BP-MAINTENANCE-10) and the refusal of a sixth photo. LIMIT (named, not hidden): the release flag :maintenance_enabled is false in config/config.exs, so the maintenance module is not installable on QA (the install answers unknown_module) and the install step of the run cannot succeed until the owner turns it on (M-3); the verdict of this file comes after that decision.",
   "inputs": [
     "slug",
     "hostname_suffix",
@@ -217,7 +217,7 @@
     {
       "id": "U9",
       "actor": "tenant_admin",
-      "says": "Now that the module of the equipment is there, the administrator installs the maintenance module in the right order; the press succeeds the same way. The row of the maintenance module exists only where the release flag :maintenance_enabled is on (config/config.exs), so this step is where the walk stops in an environment that has not turned it on.",
+      "says": "Now that the module of the equipment is there, the administrator installs the maintenance module in the right order; the press succeeds the same way. The maintenance module is not installable while the release flag :maintenance_enabled is off (config/config.exs), so this step is where the walk stops in an environment that has not turned it on.",
       "ui": [
         {
           "click": {
@@ -365,7 +365,7 @@
     {
       "id": "W2",
       "actor": "tenant_admin",
-      "says": "The equipment card offers the action of the maintenance module: it opens the form of a new request with the equipment set. The action is named by its test id, because the top bar of every screen carries a button of its own with the same visible name.",
+      "says": "The equipment card offers the action of the maintenance module: it opens the form of a new request with the equipment set. The action is named by its test id, because the top bar of every screen carries a button of its own with the same visible name. The form draws the equipment of the card as the value of a read-only field, and no verb of the format reads the value of a field, so the administrator writes the fault and saves: the page of the request shows the equipment of the card as text, and that is where the walk reads it.",
       "ui": [
         {
           "open": "/admin/assets/cards"
@@ -390,24 +390,32 @@
           "expect_visible": "Name the equipment and describe the fault."
         },
         {
+          "fill": {
+            "What is wrong?": "UAT ${run_id}: reported from the equipment card"
+          }
+        },
+        {
+          "click": "Save"
+        },
+        {
           "expect_visible": "UAT-CARD-${run_id} · UAT requests pump ${run_id}"
         },
         {
-          "screenshot": "form-from-the-card"
+          "expect_visible": "UAT ${run_id}: reported from the equipment card"
+        },
+        {
+          "screenshot": "request-from-the-card"
         }
       ],
-      "wait_s": 60
+      "wait_s": 90
     },
     {
       "id": "W3",
       "actor": "tenant_admin",
-      "says": "The administrator closes that form and opens the form again from the list. It opens in the pane of the list, and the equipment is not set: the picker is empty now.",
+      "says": "The administrator opens the form of a new request from the list of the requests: it opens in the pane of the list, and the equipment is not set - the picker of the form is empty. The walk does not look for the absence of the text of the card: the option of the picker carries that text, so a check for its absence would count the option itself and could never pass. The refusal of the next step is the proof that the form carries no equipment, and the pick of the step after it is the proof that the picker holds the card of the run.",
       "ui": [
         {
-          "click": "Cancel"
-        },
-        {
-          "expect_not_text": "Name the equipment and describe the fault."
+          "open": "/admin/maintenance/requests"
         },
         {
           "click": {
@@ -419,9 +427,6 @@
         },
         {
           "expect_visible": "Equipment"
-        },
-        {
-          "expect_not_text": "UAT-CARD-${run_id} · UAT requests pump ${run_id}"
         }
       ],
       "wait_s": 60
@@ -429,7 +434,7 @@
     {
       "id": "W4",
       "actor": "tenant_admin",
-      "says": "Saving without the equipment is refused in words, under the field.",
+      "says": "Saving without the equipment is refused in words, under the field. The refusal is the proof that the picker of the form stood empty: the equipment was not set.",
       "ui": [
         {
           "fill": {
@@ -498,23 +503,36 @@
     {
       "id": "W6",
       "actor": "tenant_admin",
-      "says": "The stored request is read back: it is new and urgent.",
+      "says": "The list of the requests is read back and the request of the picker is named by its text: the walk made two requests (the one of the equipment card and the one of the picker), and the place of a request in the list is not a fact. The id of that request is kept for the steps after this one.",
       "do": {
         "api": "GET",
         "path": "/api/v1/modules/maintenance/requests"
       },
       "expect": {
-        "status": 200,
-        "json": {
-          "$.rows[?status=new].urgency": "urgent"
-        }
+        "status": 200
       },
       "save": {
-        "request_id": "$.rows[?status=new].id"
+        "request_id": "$.rows[?description=UAT ${run_id}: the pump does not start].id"
       }
     },
     {
       "id": "W7",
+      "actor": "tenant_admin",
+      "says": "The stored request is read back by its own id: it is new and urgent.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.urgency": "urgent",
+          "$.status": "new"
+        }
+      }
+    },
+    {
+      "id": "W8",
       "actor": "tenant_admin",
       "says": "The list shows the request with its equipment; the status filter keeps it under New.",
       "ui": [
@@ -536,7 +554,7 @@
       "wait_s": 60
     },
     {
-      "id": "W8",
+      "id": "W9",
       "actor": "tenant_admin",
       "says": "The page of the request opens by its own address. Rejecting without a reason is refused in the dialog.",
       "ui": [
@@ -569,7 +587,7 @@
       "wait_s": 60
     },
     {
-      "id": "W9",
+      "id": "W10",
       "actor": "tenant_admin",
       "says": "With a reason the request is rejected; the page shows the status and the reason, and the actions are gone.",
       "ui": [
