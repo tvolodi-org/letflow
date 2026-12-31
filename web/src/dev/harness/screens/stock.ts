@@ -17,6 +17,7 @@ import { stockDocumentsScreens } from '../fixtures/stockDocuments'
 import { stockDocumentsEditScreens } from '../fixtures/stockDocumentsEdit'
 import { stockDocumentsKeyReuseScreens } from '../fixtures/stockDocumentsKeyReuse'
 import { linesEditorScreens } from '../fixtures/linesEditor'
+import { phoneLayoutT5428Screens } from '../fixtures/phoneLayoutT5428'
 import { stockDocumentsLayoutScreens } from '../fixtures/stockDocumentsLayout'
 import { stockPrintButtonsScreens } from '../fixtures/stockPrintButtons'
 import { stockTwoSidesScreens } from '../fixtures/stockTwoSides'
@@ -77,4 +78,8 @@ export const moduleScreens: HarnessScreen[] = [
   ...conclusionScreens,
   ...stockEmptyPickersScreens,
   ...stockInspectionScreens,
+  // the phone layout of the stock pages (T-5428): the header menu open, the sheet of the filters and the
+  // lines of a document as cards. They are states of the screens of the documents and of the lines above,
+  // so they belong to this module.
+  ...phoneLayoutT5428Screens,
 ]

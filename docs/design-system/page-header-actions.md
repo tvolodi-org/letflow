@@ -24,7 +24,9 @@ default kind for an unknown `kind`, and the form keeps its kind select.
 
 **R4. Filters** sit directly under the header. On a `ListDetail` or `DocLayout` screen that is the **list pane head**
 (`tools` gives `lf-reg__tools`; `lf-doc__tools` on document screens), so the filters scroll and collapse with the
-list. On a single-column page (`PageLayout`) it is a `FilterBar` right below the header.
+list. On a single-column page (`PageLayout`) it is a `FilterBar` right below the header. On a phone (R6) the search
+stays visible and every other filter stands behind one button "Filters (2)" - the number of the active ones; the
+button opens a sheet with the filters, "Show" and "Clear filters".
 
 **R5. Keyboard and accessibility** (kept from the existing menus). The trigger is a `button` with `aria-haspopup="menu"`
 and `aria-expanded`. The list is `role="menu"` named by the trigger label; items are `role="menuitem"` links
@@ -35,7 +37,16 @@ visible text and chooses nothing. Visible focus comes from the global `:focus-vi
 caller's en/ru/kk catalog; the component has no text of its own.
 
 **R6. Phone (up to 640 px).** Header actions take the full width (`components.css`); the `NewMenu` wrapper takes the same
-width (`base.css`, `.lf-newmenu`) and its menu flips to start alignment when it would leave the screen.
+width (`base.css`, `.lf-newmenu`) and its menu flips to start alignment when it would leave the screen. A **converted
+page** - a page that gives the header its main action and its further actions separately
+(`web/src/components/ui/PageHeader.tsx::PageHeader`) - shows one row on a phone: the title, the one main button and a
+"⋯" menu with everything else (the help link, the print and the export actions). The eyebrow and the lede are not
+shown there. The "⋯" menu is a menu of **R5**: its trigger says `aria-haspopup="menu"`, its popup is a `role="menu"`
+list named by the trigger, every further action of the caller is one `role="menuitem"` of it, and the keyboard reaches
+them (the arrows, Home/End, Enter/Space, Escape back to the trigger). An action that has no meaning on a phone (reset
+the layout) is not shown at all: the layout of the whole
+screen is reset from the menu of the person (`web/src/components/layout/UserMenu.tsx::UserMenu`). While a record or a
+form is open, the page header gives way to the row of the record (its name and the way back).
 
 **R7. Guard.** `create-in-list-pane` in `web/tests/guards/forbidlist.ts`: a file that draws a list pane class
 (`lf-doc__list`, `lf-doc__tools`, `lf-reg__list`, `lf-reg__tools`, `lf-reg__listhead`) must not contain, after that
