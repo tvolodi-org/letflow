@@ -10,6 +10,7 @@ import { reasonOf } from './assetCountsModel'
 import { CountEntryLog } from './CountEntryLog'
 import { CountFoundItemForm } from './CountFoundItemForm'
 import { CountLinesPanel } from './CountLinesPanel'
+import { CountResultPanel } from './CountResultPanel'
 import { CountScanPanel } from './CountScanPanel'
 import { CountSheetPrintMenu } from './CountSheetPrintMenu'
 import { CountSheetSignPanel } from './CountSheetSignPanel'
@@ -94,6 +95,7 @@ export function AssetCountWork({ order }: { order: AssetCountOrder }) {
         </div>
       )}
       {opened && <Closed order={order} canRecord={canRecord} />}
+      {(order.status === 'sheet_signed' || order.status === 'signed') && <CountResultPanel order={order} />}
     </div>
   )
 }

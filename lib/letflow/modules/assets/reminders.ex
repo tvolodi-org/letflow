@@ -6,10 +6,12 @@ defmodule Letflow.Modules.Assets.Reminders do
   `send_reminders/3` writes one `asset_expiry_reminder` mail for every active intangible card whose
   `valid_until` lies in `today .. today + lead_days` (UTC dates, inclusive at both ends), to the
   Letflow user of the material responsible employee. The lead time is the module setting
-  `expiry_reminder_lead_days` (`Letflow.Modules.Assets.expiry_lead_days/1`); with no setting
-  nothing is sent. The responsible employee comes from `Letflow.Modules.Assets.Responsible`
-  (`responsible_fun:` option); no employee, an inactive one, or one without `user_id` sends nothing
-  and writes no log row.
+  `expiry_reminder_days` (`Letflow.Modules.Assets.expiry_lead_days/1`), 30 days when no setting says
+  otherwise (REQ-754). The responsible employee comes from `Letflow.Modules.Assets.Responsible`
+  (`responsible_fun:` option), which reads the register of the card: the to side of its latest
+  posted, not reversed commission, change or hand over. A card that is not in the register (never
+  commissioned, or written off) has no responsible employee. No employee, an inactive one, or one
+  without `user_id` sends nothing and writes no log row.
 
   Dedupe: the `trigger_ref` is a UUID derived from the card id and its `valid_until`; a delivery-log
   row with that `template_key` and `trigger_ref` (any status) stops a second mail for the same date,
