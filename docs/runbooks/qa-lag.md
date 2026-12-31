@@ -10,7 +10,8 @@ to do. Design: `lib/letflow/design/gh2622-ci-push-concurrency-and-cd-tip.md` (§
 
 - Every push to `main` gets its own CI concurrency group (ref + sha), so a burst of merges never
   cancels a pending push run any more.
-- `CD (QA)` fires when a CI run on `main` completes. Its `deploy` job runs only when that run
+- `CD (QA)` fires when a CI run on `main` completes, by hand, and after the nightly window (§9).
+  For a CI run its `deploy` job runs only when that run
   succeeded, was a `push` event and came from this repository. It then reads main's CURRENT tip
   and QA's `/health` sha and decides with `scripts/cd_qa_decide.sh`. It deploys the tip whenever
   QA differs and the tip's own push run is green (or is the run that fired CD). There is no path
@@ -58,6 +59,8 @@ gh run view <cd run id> --log | grep 'cd-qa:'
 
 | Reason (`cd-qa: ...`) | Result | Meaning |
 |---|---|---|
+| `held: nightly window 2230-2330 UTC, tip Y is deployed after it` | skip | The nightly run is on (§9). |
+| `<event> run, tip Y; tip run <status>` | skip | A manual or scheduled run found the tip's own push run not green (yet). |
 | `invalid run sha` | red | The triggering run's head sha is not 40 hex. Should never happen; report it. |
 | `tip unreadable` / `tip unstable (api Y, git Z)` | red | GitHub API or `git fetch` trouble, or main moved twice during the read. Rerun the CD run. |
 | `tip run unreadable (tip Y)` | red | The tip's CI run could not be listed. Rerun the CD run. |
@@ -123,3 +126,26 @@ deployed although its own run was not green; C is the last code commit and has a
 
 Production does not inherit this rule: it is for QA only, where a wrong deploy costs nothing. If a
 production CD is ever built it must wait for the tip's own green run.
+
+## 9. Nightly hold (T-5535, QA only)
+
+The nightly UAT run plays on QA from 03:30 local (UTC+5), and a redeploy answers 502 for about a
+minute. So a CI-triggered `CD (QA)` run that decides from 22:30 up to 23:30 UTC does not deploy
+(`held: nightly window`). The job ends green, and QA stays behind the tip for that time.
+
+What deploys the held tip:
+
+- the scheduled runs at 23:30, 23:45 and 00:15 UTC (GitHub may delay or drop a scheduled run, hence
+  three). One that finds QA at the tip does nothing;
+- a manual run, which the nightly may also start when it ends:
+  `gh workflow run cd.yml --ref main`;
+- the next CI run on `main` that completes after 23:30 UTC.
+
+**Deploy during the window (p1 fix):** `gh workflow run cd.yml --ref main`. A manual run is never
+held. It breaks a running nightly leg for about a minute. It follows the tip rule, so the tip's own
+push run must be green (or the docs-tail rule of §8 applies). If it shows `cancelled`, a newer queued
+run replaced it in the `cd-qa` group: start it again.
+
+The hold is a clock, not a lock: it ends at 23:30 UTC whether the nightly has finished, is still
+running or never started. To move the window, change `NIGHTLY_START`/`NIGHTLY_END` in
+`scripts/cd_qa_decide.sh` and the cron lines in `.github/workflows/cd.yml` together.
