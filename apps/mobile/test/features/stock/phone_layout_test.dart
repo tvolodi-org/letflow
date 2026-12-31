@@ -323,6 +323,49 @@ void main() {
     );
   });
 
+  // T-5541: the name of a field sits on the top edge of its box, so a heading
+  // right above the box runs into it.
+  for (final lang in ['ru', 'kk']) {
+    for (final kind in DocKind.values.where((k) => k.isTwoSide)) {
+      testWidgets('group headings of ${kind.wire} do not touch the field names '
+          'below, $lang', (t) async {
+        await pumpStock(
+          t,
+          '/stock/documents/new/${kind.wire}',
+          lang: lang,
+          size: const Size(390, 844),
+        );
+        t.view.physicalSize = const Size(390, 2400);
+        await t.pumpAndSettle();
+        final spec = documentKindSpecs[kind]!;
+        for (final side in [Side.from, Side.to]) {
+          final heading = find.text(tr('stock.doc.side.${side.name}'));
+          final key = spec.sideFields(side).first.key;
+          final field = find.byKey(Key('stock-doc-field-$key'));
+          final box = find.descendant(
+            of: field,
+            matching: find.byType(InputDecorator),
+          );
+          final name = find.descendant(
+            of: field,
+            matching: find.textContaining(tr('stock.doc.field.$key')),
+          );
+          expect(t.getTopLeft(box).dy - t.getBottomLeft(heading).dy, 12);
+          expect(
+            t.getRect(name.first).top,
+            greaterThan(t.getRect(heading).bottom),
+          );
+        }
+        final lines = find.text(tr('stock.doc.lines'));
+        final item = find.byKey(const Key('stock-doc-line-0-item'));
+        expect(
+          t.getTopLeft(item).dy - t.getBottomLeft(lines).dy,
+          greaterThanOrEqualTo(12),
+        );
+      });
+    }
+  }
+
   testWidgets('the count sheet keeps 12 px between Send and the voice block', (
     t,
   ) async {
