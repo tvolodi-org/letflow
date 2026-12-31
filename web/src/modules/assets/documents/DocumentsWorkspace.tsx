@@ -5,15 +5,13 @@
  *  the view, T-1469). */
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Button } from '@/components/ui/Button'
 import { NewMenu } from '@/components/ui/NewMenu'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 import { AssetsHelpLink } from '@/modules/assets/help/AssetsHelpLink'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
 import { useAccess } from '@/auth/access/useAccess'
 import { DocBlank, DocLayout } from '@/components/ui/doc/DocLayout'
-import { useLayoutPrefs } from '@/hooks/useLayoutPrefs'
-import { useLayoutMessages } from '@/components/ui/layout/layoutMessages'
 import { DOCUMENTS_PATH, DocumentList } from './DocumentList'
 import { DocumentForm } from './DocumentForm'
 import { DocumentFromCards } from './DocumentFromCards'
@@ -58,30 +56,27 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
   const navigate = useNavigate()
   const { can } = useAccess()
   const back = () => navigate(DOCUMENTS_PATH)
-  const store = useLayoutPrefs()
-  const lm = useLayoutMessages()
+  // T-5428 (rule 29b): on a phone the page header gives way to the row of the open record or form.
+  const phone = usePhoneLayout()
   return (
     <>
-      <PageHeader
-        eyebrow={t('assets.reg.eyebrow')}
-        title={t('assets.doc.title')}
-        lede={t('assets.doc.lede')}
-        actions={
-          <>
-          <AssetsHelpLink topic="documents" />
-          <Button variant="ghost" onClick={() => store.resetScreen(ASSET_DOCUMENTS_LAYOUT_SCREEN)} data-testid="reset-layout">
-            {lm.resetLayout}
-          </Button>
-          {can(ASSETS_POST) && (
-            <NewMenu
-              label={t('assets.doc.action.new')}
-              data-testid="document-new"
-              items={DOC_KINDS.map((k) => ({ id: k, label: t(`assets.doc.kind.${k}`), onSelect: () => navigate(`${DOCUMENTS_PATH}/new?kind=${k}`) }))}
-            />
-          )}
-          </>
-        }
-      />
+      {!(phone && mode !== 'list') && (
+        <PageHeader
+          eyebrow={t('assets.reg.eyebrow')}
+          title={t('assets.doc.title')}
+          lede={t('assets.doc.lede')}
+          primary={
+            can(ASSETS_POST) ? (
+              <NewMenu
+                label={t('assets.doc.action.new')}
+                data-testid="document-new"
+                items={DOC_KINDS.map((k) => ({ id: k, label: t(`assets.doc.kind.${k}`), onSelect: () => navigate(`${DOCUMENTS_PATH}/new?kind=${k}`) }))}
+              />
+            ) : undefined
+          }
+          more={<AssetsHelpLink topic="documents" />}
+        />
+      )}
       <DocLayout screen={ASSET_DOCUMENTS_LAYOUT_SCREEN} detailOpen={mode !== 'list'} docState={mode === 'view' ? 'existing' : mode === 'create' ? 'new' : 'none'} docKey={`${mode}:${id ?? ''}`} data-testid="document-workspace">
         <DocumentList selectedId={mode === 'view' ? id : undefined} />
         {mode === 'list' && <DocBlank title={t('assets.doc.blank.title')} text={t('assets.doc.blank.text')} />}
