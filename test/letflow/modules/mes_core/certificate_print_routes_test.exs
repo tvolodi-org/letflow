@@ -221,6 +221,14 @@ defmodule Letflow.Modules.MesCore.CertificatePrintRoutesTest do
     end
 
     test "the certificate names the only active company; with two the line stays empty", %{a: a} do
+      # the fixture company has a legal entity of its own: retire it, so LE1 is the only active one
+      {:ok, fixture_entities} =
+        Letflow.Modules.ReadApi.list_active(a.schema, "org_legal_entity")
+
+      for le <- fixture_entities do
+        {:ok, _} = Letflow.Modules.Org.retire_legal_entity(a.schema, le["record_id"], opts())
+      end
+
       {:ok, _} =
         Letflow.Modules.Org.create_legal_entity(
           a.schema,
