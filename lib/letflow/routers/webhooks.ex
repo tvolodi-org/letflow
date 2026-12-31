@@ -157,6 +157,7 @@ defmodule Letflow.Routers.Webhooks do
 
   defp handle_create(conn) do
     with {:ok, body} <- object_body(conn),
+         nil <- Letflow.Api.Validation.nul_field(body),
          {:ok, target_url} <- fetch_target_url(body) do
       attrs =
         %{target_url: target_url}
@@ -169,6 +170,12 @@ defmodule Letflow.Routers.Webhooks do
           body = subscription |> subscription_json() |> Map.put("hmac_secret_once", plaintext)
           Response.created(conn, body)
 
+        {:error, :target_url_not_allowed} ->
+          Response.unprocessable(conn, "target_url is not allowed")
+
+        {:error, {:secret_write_failed, _reason}} ->
+          Response.unprocessable(conn, "unable to create webhook subscription")
+
         {:error, %Ecto.Changeset{}} ->
           Response.unprocessable(conn, "unable to create webhook subscription")
       end
@@ -178,6 +185,9 @@ defmodule Letflow.Routers.Webhooks do
 
       {:error, :missing_target_url} ->
         Response.bad_request(conn, "target_url is required")
+
+      field when is_binary(field) ->
+        Response.unprocessable(conn, "a value must not contain a NUL byte")
     end
   end
 

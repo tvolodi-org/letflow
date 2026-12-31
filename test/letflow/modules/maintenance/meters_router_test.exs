@@ -311,6 +311,14 @@ defmodule Letflow.Modules.Maintenance.MetersRouterTest do
              "invalid_filter"
   end
 
+  test "T-5451 a cursor with a NUL byte is a 422, not a 500", ctx do
+    m = meter!(ctx, card!(ctx.a.schema_name, ctx.unit_a))
+    cursor = Base.url_encode64("a" <> <<0>> <> "|" <> Ecto.UUID.generate(), padding: false)
+
+    conn = mnt(ctx.tok_a, :get, "/meters/#{m["id"]}/readings?cursor=#{cursor}")
+    assert conn.status == 422, "#{conn.status} #{conn.resp_body}"
+  end
+
   test "MT-8 the reading route is held by the narrow atom only", ctx do
     alias Letflow.Modules.Maintenance, as: M
     policies = Letflow.Modules.Catalog.route_policies_of(M.manifest())

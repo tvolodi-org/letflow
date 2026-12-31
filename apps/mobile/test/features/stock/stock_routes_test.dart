@@ -120,7 +120,9 @@ void main() {
   });
 
   testWidgets('S1h: stock screen shows the empty state', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: StockHomeScreen()));
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: StockHomeScreen())),
+    );
     expect(find.byKey(const Key('stock-home-empty')), findsOneWidget);
     expect(
       find.text('Nothing here yet. Counts and movements will appear here.'),

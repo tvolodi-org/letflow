@@ -322,7 +322,9 @@ defmodule Letflow.Dictionaries do
 
   defp name_ok?(v) when is_binary(v) and byte_size(v) <= @name_max * 4 do
     t = String.trim(v)
-    String.valid?(t) and t != "" and String.length(t) <= @name_max
+    # A NUL byte cannot be stored (INV-8, T-5451).
+    String.valid?(t) and t != "" and not String.contains?(t, <<0>>) and
+      String.length(t) <= @name_max
   end
 
   defp name_ok?(_), do: false
