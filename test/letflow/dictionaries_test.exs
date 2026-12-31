@@ -235,4 +235,14 @@ defmodule Letflow.DictionariesTest do
     {:ok, _} = Dictionaries.update(p, "countries", "aud", %{"active" => false}, actor())
     assert count.() == 2
   end
+
+  test "T-5451 a NUL byte in a name is refused, not a 500" do
+    t = S.tenant!()
+    bad = %{"code" => "X1", "names" => Map.put(names("x"), "en", "a" <> <<0>>)}
+
+    assert {:error, {:value_names_invalid, "names"}} =
+             Dictionaries.create(t.schema_name, "countries", bad, actor())
+
+    assert Repo.all(Dictionaries.Row, prefix: t.schema_name) == []
+  end
 end

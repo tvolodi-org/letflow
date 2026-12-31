@@ -177,6 +177,7 @@ defmodule Letflow.Routers.SolutionPacks do
   alias Letflow.Definitions.SolutionPack
   alias Letflow.Definitions.SolutionPackOverrideActivation, as: OverrideActivation
   alias Letflow.Definitions.SolutionPackOverrides, as: Overrides
+  alias Letflow.Entities.DefinitionAccess
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Modules.Catalog
   alias Letflow.PlatformTenant
@@ -333,28 +334,53 @@ defmodule Letflow.Routers.SolutionPacks do
     pack_id = Map.get(document, "pack_id")
     module_pack_ids = Catalog.module_pack_ids()
 
-    if is_binary(pack_id) and MapSet.member?(module_pack_ids, pack_id) do
-      Response.module_owned_pack(conn)
-    else
-      case actor_id(conn) do
-        actor_id when is_binary(actor_id) ->
-          opts =
-            Keyword.put(
-              conn.assigns.scoped_opts,
-              :process_writable_authorized,
-              holds_permission?(conn, :EntitiesDefinitionsWrite)
-            )
+    cond do
+      is_binary(pack_id) and MapSet.member?(module_pack_ids, pack_id) ->
+        Response.module_owned_pack(conn)
 
-          render_install(conn, SolutionPack.install(document, actor_id, opts))
+      not may_install_entity_definitions?(conn, document) ->
+        Response.forbidden(conn, "insufficient permissions")
 
-        # No user id on the auth context -- not a caller error, it means this
-        # route was reached without `Letflow.Plugs.AuthPipeline` having done
-        # its job. Never falls through to an unscoped write.
-        nil ->
-          Response.internal_error(conn)
-      end
+      true ->
+        case actor_id(conn) do
+          actor_id when is_binary(actor_id) ->
+            opts =
+              Keyword.put(
+                conn.assigns.scoped_opts,
+                :process_writable_authorized,
+                holds_permission?(conn, :EntitiesDefinitionsWrite)
+              )
+
+            render_install(conn, SolutionPack.install(document, actor_id, opts))
+
+          # No user id on the auth context -- not a caller error, it means this
+          # route was reached without `Letflow.Plugs.AuthPipeline` having done
+          # its job. Never falls through to an unscoped write.
+          nil ->
+            Response.internal_error(conn)
+        end
     end
   end
+
+  # T-5451: a pack that carries entity definitions creates them, so the installer needs what
+  # `POST /entities/definitions` asks for: `:EntitiesDefinitionsWrite`, and TypeAccess for every
+  # name (`DefinitionAccess.create/3`). Anything that is not a list of named maps is left to the
+  # install's own document check.
+  defp may_install_entity_definitions?(conn, %{"entity_definitions" => [_ | _] = entries}) do
+    actor = actor_id(conn)
+    prefix = Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
+
+    holds_permission?(conn, :EntitiesDefinitionsWrite) and
+      Enum.all?(entries, fn
+        %{"name" => name} when is_binary(name) and is_binary(actor) ->
+          DefinitionAccess.create(actor, name, prefix) == :open
+
+        _not_named ->
+          true
+      end)
+  end
+
+  defp may_install_entity_definitions?(_conn, _document), do: true
 
   # GH #2619, decision 0054 D4a.2(a) amendment: a pack may declare
   # `writable_by_process` only when the installer holds

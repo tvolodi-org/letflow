@@ -473,4 +473,45 @@ defmodule Letflow.Routers.ScheduledJobsTest do
       assert json(conn)["items"] == []
     end
   end
+
+  describe "T-5451 an edit runs under the editor" do
+    test "another admin's edit moves the run actor to the editor", %{a: a, name_a: name} do
+      job = job!(a, name)
+      editor = Fx.actor!(a.schema_name)
+
+      conn =
+        call(:patch, "/#{job["id"]}", a, @admin, %{"variables" => %{"batch" => "mine"}},
+          user_id: editor.id
+        )
+
+      assert conn.status == 200, conn.resp_body
+      assert json(conn)["created_by"] == editor.id
+      assert [%Job{created_by: actor}] = rows(a)
+      assert actor == editor.id
+    end
+
+    test "an edit with an API token is refused and changes nothing", %{a: a, name_a: name} do
+      job = job!(a, name)
+
+      conn =
+        call(:patch, "/#{job["id"]}", a, @admin, %{"variables" => %{"batch" => "mine"}},
+          credential: :api_token
+        )
+
+      assert conn.status == 403, conn.resp_body
+      assert [%Job{variables: %{"batch" => "nightly"}, created_by: actor}] = rows(a)
+      assert actor == job["created_by"]
+    end
+
+    test "an edit to a scope node the editor may not start in is refused", %{a: a, name_a: name} do
+      job = job!(a, name)
+
+      conn =
+        call(:patch, "/#{job["id"]}", a, @admin, %{"scope_node_id" => Ecto.UUID.generate()})
+
+      assert conn.status == 422, conn.resp_body
+      assert [%Job{scope_node_id: nil, created_by: actor}] = rows(a)
+      assert actor == job["created_by"]
+    end
+  end
 end

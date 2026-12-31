@@ -219,4 +219,33 @@ defmodule Letflow.Routers.SolutionPacksManagedByTest do
       refute conn.resp_body =~ "entity-type-managed"
     end
   end
+
+  describe "T-5451 install respects TypeAccess for entity definitions" do
+    test "a pack defining a type the installer is denied is a 403 and writes nothing", ctx do
+      Repo.insert_all(
+        "entity_type_restrictions",
+        [
+          %{
+            id: Ecto.UUID.bingenerate(),
+            entity_type: "fxm_tenant_denied",
+            inserted_at: NaiveDateTime.utc_now(),
+            updated_at: NaiveDateTime.utc_now()
+          }
+        ],
+        prefix: ctx.schema
+      )
+
+      pack = tenant_pack([entity_entry("fxm_tenant_denied", "Denied")])
+      conn = call_packs(ctx, "/install", pack)
+
+      assert conn.status == 403, conn.resp_body
+      assert count_named(ctx.schema, "fxm_tenant_denied") == 0
+
+      refute Repo.exists?(
+               from(i in SolutionPackInstall,
+                 where: i.tenant_id == ^ctx.tenant_id and i.pack_id == ^pack["pack_id"]
+               )
+             )
+    end
+  end
 end

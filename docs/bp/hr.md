@@ -607,6 +607,7 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 **Tests.**
 
 - `test/uat/browser/BP-HR-52-leave-ui.json (written; not played on QA yet)`
+- `web/tests/unit/uatBrowserHr52LeaveAccrual.test.ts (the walk compares the accrual lines and their sum with the screen; T-5503)`
 
 **Runner scenario.**
 
@@ -615,7 +616,7 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 **Status.**
 
 - implementation: `partial` (requirement: REQ-954 (gh 6029, the display of the accrual lines and of the recalculated balance in the register of the card): docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276)
-- UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card with the accrual lines of the months of service and the recalculated balance, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts); the full walk is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
+- UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card with the accrual lines of the months of service and the recalculated balance, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts); the walk compares an accrual line and the sum of the lines with the screen (T-5503: the line of the first month of service with its date and its days as the row of the table, the earned days, which are the sum of the accrual lines, and the sum of the recorded movements, before and after the correction of the run; the number of the lines is read from the answer (the earned days tell whether the card has a full month of service), not from the calendar of the runner); the full walk is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
 - security: no
 
 **Gaps.**

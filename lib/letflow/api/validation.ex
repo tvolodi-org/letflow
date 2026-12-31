@@ -268,6 +268,25 @@ defmodule Letflow.Api.Validation do
      }}
   end
 
+  @doc """
+  T-5451: the top-level key of a decoded body under which a string (or a key) carries a NUL byte,
+  or `nil`. A body that is not a plain map (unfetched, an upload) answers `nil` (INV-8).
+  """
+  @spec nul_field(term()) :: String.t() | nil
+  def nul_field(%{} = body) when not is_struct(body) do
+    Enum.find_value(body, fn {key, value} ->
+      if nul?(key) or nul?(value), do: String.replace(to_string(key), <<0>>, "")
+    end)
+  end
+
+  def nul_field(_body), do: nil
+
+  defp nul?(s) when is_binary(s), do: String.contains?(s, <<0>>)
+  defp nul?(%_{}), do: false
+  defp nul?(m) when is_map(m), do: Enum.any?(m, fn {k, v} -> nul?(k) or nul?(v) end)
+  defp nul?(list) when is_list(list), do: Enum.any?(list, &nul?/1)
+  defp nul?(_other), do: false
+
   @spec check_no_null_bytes(term()) :: :ok | {:error, FieldError.t()}
   defp check_no_null_bytes(body) do
     case find_null_byte(body, "(root)") do
