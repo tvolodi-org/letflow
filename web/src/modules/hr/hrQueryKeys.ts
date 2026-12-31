@@ -45,6 +45,9 @@ export const hrQueryKeys = {
   /** T-4750: the kinds of the register the caller may create, with the start of each one. The
    *  "New order" menu of the register is built from this list (the registry of the server owns it). */
   orderKinds: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'order-kinds'] as const,
+  /** T-5464: which languages of a card document come out of ONE file (the labour contract is one
+   *  Word file with a Kazakh and a Russian column, so its print asks no language). */
+  printLanguages: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'print-languages'] as const,
   /** HR slice H2 (row W2): the numbering of the HR series (the counters and the gap log). */
   series: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'series'] as const,
   /** HR slice H6 (row H6-4): the month sheet and its history. */
@@ -73,6 +76,8 @@ export function useHrQueryKeys() {
     employees: (filter: string) => hrQueryKeys.employees(tenantId, filter),
     /** Every list of the employee cards, whatever its filter: a create or a change invalidates them all. */
     employeesAll: () => hrQueryKeys.employeesAll(tenantId),
+    /** T-5464: the languages that share one file, per card document. */
+    printLanguages: () => hrQueryKeys.printLanguages(tenantId),
     employee: (id: string) => hrQueryKeys.employee(tenantId, id),
     employeeHistory: (id: string) => hrQueryKeys.employeeHistory(tenantId, id),
     employeeDocuments: (id: string) => hrQueryKeys.employeeDocuments(tenantId, id),

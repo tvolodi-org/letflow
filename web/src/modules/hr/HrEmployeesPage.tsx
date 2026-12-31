@@ -24,6 +24,7 @@ import { X } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useHrQueryKeys } from './hrQueryKeys'
+import { useHrPrintLanguages } from '@/hooks/useHrPrintLanguages'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -41,6 +42,7 @@ import HrEmployeeCreatePage from './HrEmployeeCreatePage'
 import type { DismissalType } from './hrDismissal.api'
 import { pickerFilters } from './HrEmployeePicker'
 import { hrEmployeesApi, hrRefusal, type HrCard, type HrEmployeeFilter } from './hrEmployees.api'
+import { hrApi } from './hr.api'
 import { HrIntlProvider } from './hrMessages'
 import { printErrorId } from './hrPrint'
 import { cardPrintDocuments } from './hrPrintDocuments'
@@ -103,6 +105,11 @@ function HrEmployeesInner({
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const keys = useHrQueryKeys()
+  // T-5464: the card documents whose languages come out of ONE file (the labour contract).
+  const printLanguages = useHrPrintLanguages({
+    readKey: keys.printLanguages(),
+    read: hrApi.printLanguages,
+  })
   const navigate = useNavigate()
   const org = useHrOrgOptions(useHrQueryKeys())
   /** The language of the interface: the print dialog opens in it when the document has it (REQ-938). */
@@ -236,7 +243,7 @@ function HrEmployeesInner({
               <PrintAction
                 label={t('hr.print.emptyCardForms')}
                 testId="hr-employees-print-empty"
-                documents={cardPrintDocuments(t, 'empty')}
+                documents={cardPrintDocuments(t, 'empty', printLanguages)}
                 defaultLocale={uiLocale}
                 errorId={printError ?? undefined}
                 onError={err => setPrintError(printErrorId(err))}
