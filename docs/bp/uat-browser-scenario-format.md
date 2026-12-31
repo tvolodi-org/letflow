@@ -282,6 +282,10 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
   redacted from every line. If the tunnel is down the scenario is NOT RUN before any tenant is made.
 - An actor with `"login": "blank"` and `"base": "https://${slug}.${hostname_suffix}"` is a fresh browser on that address with no
   login; its `ui` steps do the sign-in and the first password change themselves (the labels are the identity provider's own).
+- A `do` step of a `blank` or `password` actor carries the token of THAT actor (T-5514): the driver waits for the actor's page to
+  make its first authorised request (so an API step may follow the sign-in click directly), takes a token only from a request to
+  the actor's own address, and, when there is none, opens that address and never the platform one. Proof:
+  `web/tests/unit/uatBrowserActorBearer.test.ts`.
 - The words of those identity pages are kept as text (section 4b): the sign-in page and the password-change page are
   recorded with `record_text` (after their fields are filled, before their button is pressed), so the run says what the
   person saw instead of showing a picture whose text cannot be read.
