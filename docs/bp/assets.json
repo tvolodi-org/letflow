@@ -1255,9 +1255,9 @@
         ],
         "code_refs": [
           "web/src/modules/assets/assetsRoutes.tsx::counts/:id -> AssetCountsPage",
-          "web/src/modules/assets/counts/CountResultPanel.tsx::CountResultPanel",
-          "web/src/modules/assets/counts/CountResultRow.tsx::CountResultRow",
-          "web/src/modules/assets/counts/CountResultSign.tsx::CountResultSign",
+          "web/src/modules/assets/counts/CountResultPanel.tsx",
+          "web/src/modules/assets/counts/CountResultRow.tsx",
+          "web/src/modules/assets/counts/CountResultSign.tsx",
           "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id/result",
           "lib/letflow/modules/assets/router.ex::PUT /api/v1/modules/assets/counts/:id/result/lines/:line_no",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/result/sign"
