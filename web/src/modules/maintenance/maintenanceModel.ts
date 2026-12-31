@@ -3,7 +3,6 @@
  *  the authority: a reason the list does not know gets the generic text, never the raw code. */
 import type { StatusGlyph, StatusTone } from '@/components/ui/StatusPill'
 import { formatDateTime, formatDateTimeInZone, localIsoInZone } from '@/i18n/format'
-import type { ClassException, PlanWork, WorkType } from './maintenance.api'
 import { MAX_PHOTOS, MAX_DESCRIPTION } from './maintenanceLimits'
 
 export { MAX_PHOTOS, MAX_DESCRIPTION }
@@ -126,30 +125,6 @@ export function photoErrorId(err: unknown): string {
   if (info.status === 403) return 'maintenance.photos.error.forbidden'
   if (info.status === 429) return 'maintenance.photos.error.upload_rate_exceeded'
   return 'maintenance.photos.error.generic'
-}
-
-/**
- * The exceptions of a card, derived from the work types of its class and the works of its plan. The server
- * has no read route for the stored exceptions, and the plan carries the works AFTER the exceptions are applied
- * (`Combine.effective_works/2`): a class work that is missing from the plan is excluded, and a work whose
- * period differs from the period of the class is an own period. The empty works list of a LINKED card means
- * that every work type of its class is excluded.
- */
-export function deriveExceptions(
-  classWorkTypes: WorkType[],
-  planWorks: PlanWork[],
-): Record<string, ClassException> {
-  const plan = new Map(planWorks.map((w) => [w.key, w]))
-  const out: Record<string, ClassException> = {}
-  for (const wt of classWorkTypes) {
-    const work = plan.get(wt.key)
-    if (work == null) {
-      out[wt.key] = { excluded: true }
-    } else if (work.period_value !== wt.period_value || work.period_unit !== wt.period_unit) {
-      out[wt.key] = { period_value: work.period_value, period_unit: work.period_unit }
-    }
-  }
-  return out
 }
 
 /** Characters as the server counts them (code points), not UTF-16 units. */

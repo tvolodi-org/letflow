@@ -148,6 +148,27 @@ void main() {
     c.dispose();
   });
 
+  test(
+    'the silence in the window ends the dialogue: nothing heard, nothing sent',
+    () async {
+      // REQ-955 AC12 check 3: the window closes itself. The recorder answers
+      // with no bytes (the contract of VoiceSource.stop: null = there is no
+      // recording), so nothing was heard: the dialogue cancels and the token
+      // is dropped.
+      src.recorded = null; // the room was silent
+      final c = make();
+      await c.start(audio);
+      await settle(c, PostVoiceState.cancelled);
+      expect(c.state, PostVoiceState.cancelled);
+      expect(c.messageKey, 'stock.voice.post.nothing');
+      expect(gw.paths.where((p) => p.endsWith('post-confirm')), isEmpty);
+      expect(gw.paths.length, 1); // the intent only
+      await c.confirmByButton(); // a late tap does nothing: the token is gone
+      expect(gw.paths.length, 1);
+      c.dispose();
+    },
+  );
+
   test('a save error stops before the server is called', () async {
     final c = PostVoiceController(
       api: StockVoiceApi(gw),
