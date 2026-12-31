@@ -882,9 +882,11 @@ A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once
    Result: 200 with the classes sorted by code, or one class with the number of linked cards
 3. **TENANT_ADMIN (planner)**: screen `admin/maintenance/plan/:cardId (the class section of the plan page: the link of the card to a class, the exception of every work type of the class and the unlink; web/src/modules/maintenance/maintenanceRoutes.tsx::plan/:cardId -> MaintenancePlanPage; the section is web/src/modules/maintenance/MaintenanceCardClassSection.tsx)`, call `PUT /api/v1/modules/maintenance/cards/:card_id/class`, function `Letflow.Modules.Maintenance.Classes.link_card`
    Result: the card is linked to one class with its exceptions (excluded, or its own period); a second class is 409 card_has_class; class_id null unlinks
-4. **TENANT_ADMIN (planner)**: call `GET /api/v1/modules/maintenance/cards/:card_id/plan`, function `Letflow.Modules.Maintenance.Classes.card_plan`, `Letflow.Modules.Maintenance.Combine.due`
+4. **TENANT_ADMIN (planner)**: call `GET /api/v1/modules/maintenance/cards/:card_id/class`, function `Letflow.Modules.Maintenance.Classes.card_class`
+   Result: the stored link of the card: the class, the exceptions of the card (a work it excludes, or its own period) and the date of the link; a card of another tenant answers 404
+5. **TENANT_ADMIN (planner)**: call `GET /api/v1/modules/maintenance/cards/:card_id/plan`, function `Letflow.Modules.Maintenance.Classes.card_plan`, `Letflow.Modules.Maintenance.Combine.due`
    Result: the effective works of the card and the due dates combined by the company mode (derived on read, not stored; stored plan items are M-7)
-5. **TENANT_ADMIN (planner)**: screen `admin/maintenance/orders (the list of the work orders with the columns Type, Planned date and Class and the filter of the type; the page is web/src/modules/maintenance/MaintenanceOrdersPage.tsx)`, call `POST /api/v1/modules/maintenance/orders`, function `Letflow.Modules.Maintenance.Orders.create`
+6. **TENANT_ADMIN (planner)**: screen `admin/maintenance/orders (the list of the work orders with the columns Type, Planned date and Class and the filter of the type; the page is web/src/modules/maintenance/MaintenanceOrdersPage.tsx)`, call `POST /api/v1/modules/maintenance/orders`, function `Letflow.Modules.Maintenance.Orders.create`
    Result: the order carries type (corrective default, preventive), planned_date and plan_id (null; written by the later sweep)
 
 **Refusals.**
@@ -905,7 +907,7 @@ A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens of part 2 are built too: the list of the classes with the form of a new class and of a change (PR 5938 and 5957), the class section of the plan page (PR 5960), the columns Type, Planned date and Class of the work order list (PR 5951) and the two menu entries of the module (T-4953). Not built: the read route of the stored per-card exceptions, so the section derives them from the plan of the card and the work types of the class)
+- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens of part 2 are built too: the list of the classes with the form of a new class and of a change (PR 5938 and 5957), the class section of the plan page (PR 5960), the columns Type, Planned date and Class of the work order list (PR 5951) and the two menu entries of the module (T-4953). Built now (task T-5504): the read route of the stored per-card exceptions (GET /api/v1/modules/maintenance/cards/:card_id/class, the permission of the sibling read routes, a card of another tenant answers 404). Not built: the class section of the plan page still derives the exceptions from the plan of the card and the work types of the class instead of reading that route)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

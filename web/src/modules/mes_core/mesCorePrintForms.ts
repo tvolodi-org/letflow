@@ -12,5 +12,10 @@ export const mesCorePrintForms: ModulePrintForms = {
       code: { en: 'MES-BATCH-REPORT', ru: 'MES-BATCH-REPORT', kk: 'MES-BATCH-REPORT' },
       name: { en: 'Batch report', ru: 'Отчёт о партии', kk: 'Партия бойынша есеп' },
     },
+    {
+      id: 'mes_certificate',
+      code: { en: 'MES-CERTIFICATE', ru: 'MES-CERTIFICATE', kk: 'MES-CERTIFICATE' },
+      name: { en: 'Certificate of quality', ru: 'Сертификат качества партии', kk: 'Партия сапасының сертификаты' },
+    },
   ],
 }

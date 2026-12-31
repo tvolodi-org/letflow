@@ -69,5 +69,36 @@ export function registerStockPickerHarness(): void {
       await chooseInPicker(row.getByLabel(/^Location/), 'Shelf 4')
       await expect(row.getByLabel(/^Location/)).toHaveValue(`Shelf 4 ${SEP} P-4`)
     })
+
+    /**
+     * REQ-968 (slice 2): the filters of the balances screen that hold a record are the shared picker
+     * (a combobox whose list stands in a portal at the end of the body). On a phone the filters stand
+     * behind the button "Filters" (T-5428), so the picker stands INSIDE the sheet - a dialog.
+     *
+     * The rule of the design page for a picker in a dialog: the open list lies above the dialog and
+     * its shade, and a record is chosen there with the MOUSE (the list of the picker is a portal, so a
+     * click on a row that stands below the scrim of the dialog would never reach it).
+     *
+     * The case drives the REAL screen (`web/src/modules/stock/register/BalancesPage.tsx`) through the
+     * harness (the fixture records, no backend and no IdP) at the width of a phone: it opens the
+     * sheet, opens the list of the item filter and clicks the row with the mouse.
+     */
+    test('the balances screen on a phone: the picker of a filter stands in the sheet and the record is chosen with the mouse', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto('/__harness/stock-balances-picker-phone')
+      // The filters of a phone stand behind one button.
+      await page.getByTestId('filter-bar-filters').click()
+      const sheet = page.getByTestId('filter-bar-sheet')
+      await expect(sheet).toBeVisible()
+      // The picker of the item filter stands inside the sheet.
+      const field = sheet.getByTestId('balance-filter-item-input')
+      await expect(field).toBeVisible()
+      await field.click()
+      // The list of the picker lies above the dialog and its shade: the row is visible and clickable.
+      const option = page.getByTestId('balance-filter-item-option-i1')
+      await expect(option).toBeVisible()
+      await option.click()
+      await expect(field).toHaveValue(`ITM-0001 ${SEP} Laptop 14 inch, aluminium case, 16 GB`)
+    })
   })
 }
