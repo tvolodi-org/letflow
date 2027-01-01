@@ -39,9 +39,11 @@ const DOCS: Record<string, Record<string, unknown>> = {
     id: 'op-posted', state: 'posted', number: 'AOP-2026-000001', issued_at: '2026-11-03T09:30:00Z', posted_at: '2026-11-03T10:00:00Z',
     posted_by: '5c1f0d2e-7a3b-4c4d-8e9f-0a1b2c3d4e5f', ...head, lines: LINES,
   },
-  // REQ-970: a draft without the material responsible on its first line, and one that holds retired records
+  // REQ-970: a draft without the material responsible on its first line, one that holds retired records and
+  // one whose line holds no place (the list of the places of the company is empty)
   'op-missing': { id: 'op-missing', state: 'draft', number: null, ...head, lines: [ln(1, { material_responsible_id: '' })] },
   'op-retired': { id: 'op-retired', state: 'draft', number: null, ...head, lines: [ln(1, { location_id: 'l9', material_responsible_id: 'e9' })] },
+  'op-noplace': { id: 'op-noplace', state: 'draft', number: null, ...head, lines: [ln(1, { location_id: '' })] },
   'op-empty': { id: 'op-empty', state: 'draft', number: null, ...head, external_ref_system: null, external_ref_id: null, lines: [] },
 }
 const CHECK = {
@@ -172,18 +174,22 @@ export function OpenCellPicker({ field, term, children }: { field: string; term?
   return children
 }
 
-/** REQ-970: the open list of a record cell (a shot cannot click): Edit first, then the cell is focused. */
-const cellPicker = (name: string, field: string, term?: string, r: FixtureRoute[] = routes) =>
-  view(name, 'op-draft', (e) => (
-    <OpenCellPicker field={field} term={term}>
+/** REQ-970: the open list of a record cell (a shot cannot click): Edit first, then the cell is focused.
+ *  `doc` is the document the cell stands in, `routes` the server of the screen, `term` the typed search. */
+const cellPicker = (name: string, field: string, over: { term?: string; doc?: string; routes?: FixtureRoute[] } = {}) =>
+  view(name, over.doc ?? 'op-draft', (e) => (
+    <OpenCellPicker field={field} term={over.term}>
       <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>
     </OpenCellPicker>
-  ), r)
+  ), over.routes ?? routes)
 
 export const assetsOpeningScreens: HarnessScreen[] = [
   cellPicker('asset-document-op-picker', 'responsible'),
-  cellPicker('asset-document-op-picker-nomatch', 'location', 'zzz'),
-  cellPicker('asset-document-op-picker-empty', 'location', undefined, routesNoPlaces),
+  // The search that matched nothing: the required person cell of a line that holds no person. The list closes
+  // (the cell has no empty choice and no value to keep), so the line "nothing found" stands alone under the field.
+  cellPicker('asset-document-op-picker-nomatch', 'responsible', { term: 'zzz', doc: 'op-missing' }),
+  // The empty list: the place cell of a company that has no places. The line "nothing to choose" stands under it.
+  cellPicker('asset-document-op-picker-empty', 'location', { doc: 'op-noplace', routes: routesNoPlaces }),
   view('asset-document-op-retired', 'op-retired', (e) => <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>),
   view('asset-document-op-missing', 'op-missing', (e) => (
     <ClickButton labels={SAVE_LABELS}>
