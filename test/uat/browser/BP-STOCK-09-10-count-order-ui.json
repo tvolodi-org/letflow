@@ -525,7 +525,7 @@
         { "click": "New count" },
         { "expect_visible": "New count order" },
         { "expect_visible": "Chair of the commission" },
-        { "expect_visible": "Location roots" },
+        { "expect_visible": "Storage place roots" },
         { "record_text": "the form of a new count order" }
       ],
       "wait_s": 60

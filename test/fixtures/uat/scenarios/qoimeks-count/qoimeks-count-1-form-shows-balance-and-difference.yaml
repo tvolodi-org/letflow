@@ -92,7 +92,7 @@ expected_outcomes:
     1).
   verification:
     method: gui_screen
-    detail: Step 2 shows the title "Quick count" and the labels "Item", "Location", "Department", "Responsible employee",
+    detail: Step 2 shows the title "Quick count" and the labels "Item", "Storage place", "Department", "Responsible employee",
       "Counted quantity", "Reason", the button "Submit count", and no book quantity line.
     evidence: Screenshot of step 2.
   on_fail:

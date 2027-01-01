@@ -1,7 +1,7 @@
 # T-2335 (issue 4838, audit of T-2304) rewrite: the independent approver exists (actor-qoimeks-qa2-admin2, TENANT_ADMIN, added to actors.yaml by T-2334), so this walk now posts and reverses the load on the screens.
 # 1. Scope: every scenario of the group is scope qoimeks-qa2, the synthetic QA tenant and realm of the roster; the directory name qoimeks-import is the run title UAT qoimeks-import, not the scope.
 # 2. Actors: actor-qoimeks-qa2-admin (TENANT_ADMIN) loads the workbook and starts the reversal; actor-qoimeks-qa2-admin2 (TENANT_ADMIN, a different person, same tenant and realm, roster entry of T-2334) approves the load and completes the reversal task; actor-qoimeks-qa2-storekeeper is used only in qoimeks-import-6. The login of admin2 in the acceptance credential source is a precondition (UAT assumption, to be confirmed by the process owner): without it every step of admin2 and EO-005 to EO-007 are BLOCKED-by-environment and admin1 is never used in its place. No credentials are written here.
-# 3. Host and screens: https://qoimeks-qa2.letflow.qa.bizdala.com/?realm=qoimeks-qa2 answered HTTP 200 on 2026-11-19 (T-2190, not repeated). Read on main: stockRoutes.tsx (Balances page admin/stock/balances; import page), register/BalancesPage.tsx (Select filters Item, Location, Department, Responsible; table columns item, location, org unit, responsible, lot, unit, quantity), workbook/WorkbookImportPage.tsx (Previous loads: Cancel shown while the state is not cancelled, not reversed and no reversal pending, so it is shown for a posted load), pages/tasks/taskMessages.ts (Claim, Complete, done texts, self-approval hint and refusal).
+# 3. Host and screens: https://qoimeks-qa2.letflow.qa.bizdala.com/?realm=qoimeks-qa2 answered HTTP 200 on 2026-11-19 (T-2190, not repeated). Read on main: stockRoutes.tsx (Balances page admin/stock/balances; import page), register/BalancesPage.tsx (Select filters Item, Storage place, Department, Responsible; table columns item, location, org unit, responsible, lot, unit, quantity), workbook/WorkbookImportPage.tsx (Previous loads: Cancel shown while the state is not cancelled, not reversed and no reversal pending, so it is shown for a posted load), pages/tasks/taskMessages.ts (Claim, Complete, done texts, self-approval hint and refusal).
 # 4. Data: one existing article without any non-zero stock in the tenant and one existing shelf place (as in qoimeks-import-4), org unit QOI-OU-1, effective quick-count four-eyes rule ON (read at the start, never switched here), no count order over the key, admin2 login. All read at run time; a missing fixture is BLOCKED-by-environment before any write; no generator task is needed because nothing is seeded.
 # 5. Executable: a runner with a browser (two separate sessions, one per administrator) at 390 px in Kazakh; the workbook is prepared by the runner (bytes kept). Every named control exists on the screens listed in point 3.
 # 6. Dry run: live uat.sh preflight not run in this writing step (authenticated QA belongs to acceptance; run title UAT qoimeks-import); static check run on the group, result in the task summary.
@@ -104,7 +104,7 @@ steps:
 - step: 2
   actor: admin
   action: >-
-    Before any load, the administrator opens Balances, filters by the Item and the Location of the prepared workbook
+    Before any load, the administrator opens Balances, filters by the Item and the Storage place of the prepared workbook
     and the Department QOI-OU-1 (Responsible left on all) and records the reading of the row with an empty responsible
     slot: no row, or quantity 0, as B0 (screenshot kept). Then the administrator selects QOI-OU-1, uploads
     uat-wb-one-change.xlsx, checks that book is 0, file is 1, difference is 1 and remarks are 0, then loads the file.
@@ -222,7 +222,7 @@ expected_outcomes:
   verification:
     method: gui_screen
     detail: >-
-      B1 on the Balances screen (filter Item, Location, Department; empty responsible slot) equals B0 plus the file
+      B1 on the Balances screen (filter Item, Storage place, Department; empty responsible slot) equals B0 plus the file
       quantity 1 (B0 is 0 when there was no row). Compare only this key; other balances changed by other sessions are
       not part of this check. The values come from the screen readings, not from fixed numbers.
     evidence: >-

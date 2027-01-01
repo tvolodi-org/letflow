@@ -19,7 +19,7 @@
 # 2. Actors (T-2222, PM 2026-11-19): actor-qoimeks-qa2-storekeeper / STOREKEEPER reads the item card and its usual place and cannot change it; actor-qoimeks-qa2-admin / TENANT_ADMIN appears only as the cross-check reader in qoimeks-defloc-1 step 5. Both exist in actors.yaml for tenant/realm qoimeks-qa2 (T-2219 PM decision); the live login was not exercised in this writing step (acceptance verifies it; credentials come from the acceptance credential source, never from files); missing credentials block the affected outcomes.
 # 3. Host and screens: the Items screen and card sections exist in web/src/modules/catalog_items/items/ItemDetails.tsx;
 #   section titles follow catalogItemsItemsMessages.ts (sec.overview: Обзор / Шолу; sec.related: Остатки по местам
-#   хранения / Сақтау орындары бойынша қалдық; field.defaultLocation: Обычное место / Әдеттегі орын). The English
+#   хранения / Сақтау орындары бойынша қалдық; field.defaultLocation: Обычное место хранения / Әдеттегі сақтау орны). The English
 #   word "Related" is not shown on the screen in ru/kk and is no longer used in the steps.
 # 4. Data: after the seed a few hundred items have a usual place (never hard-coded; the Items screen shows no such count: open cards, starting with the demo items, until one with a place is found); if none is found the scenario is BLOCKED-by-environment, not PASS.
 #   T-2206 (P13): the storekeeper cannot read the Storage places admin screen (it needs the locations write permission), so the place
@@ -144,7 +144,7 @@ expected_outcomes:
       method: gui_screen
       detail: >
         The administrator's card shows the same place code and name as the storekeeper's card
-        (Обычное место in Russian, Әдеттегі орын in Kazakh), with no access-denied page.
+        (Обычное место хранения in Russian, Әдеттегі сақтау орны in Kazakh), with no access-denied page.
       evidence: Storekeeper card screenshots in Russian and Kazakh (steps 2 to 4) and the administrator's in step 5.
     on_fail:
       severity: MAJOR
@@ -179,7 +179,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Russian labels the field Обычное место; Kazakh labels it Әдеттегі орын. The stored
+        Russian labels the field Обычное место хранения; Kazakh labels it Әдеттегі сақтау орны. The stored
         place code and name stay the same when language changes; master names need not be
         translated. At 390 px the card opens in the narrow layout and the whole label and
         value can be read without horizontal page scrolling. Light and dark remain legible.
