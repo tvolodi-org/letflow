@@ -6,7 +6,8 @@
  *
  * The check reads the tree: every `<FilterBar>` of a `.tsx` file of web/src is looked at, and a search
  * input among its children is a failure. The pages that are still written down are listed below with the
- * task that carries them; the list only goes down (the codes page, T-5413).
+ * task that carries them; the list only goes down (the codes page left the list on 31 Dec 2026, T-5413:
+ * its exact-value field is the `search` of the bar).
  *
  * Not scanned: the tests and the dev harness. The `search` of the bar is an attribute of the element, not
  * a child, so it is never counted.
@@ -19,9 +20,7 @@ import ts from 'typescript'
 const SRC_ROOT = path.resolve(__dirname, '..')
 
 /** The pages whose search still stands among the children of the bar, and the task that moves it. */
-const KNOWN: Record<string, string> = {
-  'modules/codes/CodesPage.tsx': 'T-5413 moves the search of the codes page to the `search` of the bar',
-}
+const KNOWN: Record<string, string> = {}
 
 /** The attributes that say what an input is; a value that mentions the search makes it a search field.
  *  `label` and `hint` belong to the `Field` around it: a field labelled "Search" holds a search field. */
