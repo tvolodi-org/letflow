@@ -687,6 +687,17 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
   end
 
+  test "B4-1b: a cancellation with no order_date is dated by the day of the tenant", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+    day = Date.to_iso8601(Letflow.OtherDayZone.set!(a.tenant_id))
+    refute day == Date.to_iso8601(Date.utc_today())
+
+    conn = hr_call(a, :post, "/orders/#{id}/cancel", o, %{"reason" => "Entered in error", "basis" => "Memo 5"})
+    assert conn.status == 201, conn.resp_body
+    assert body_of(conn)["order_date"] == day
+  end
+
   test "B4-2: approving the cancelling order cancels the old one and logs a gap", ctx do
     %{a: a, o: o, c1: c1} = ctx
     id = approved!(a, o, [c1])
