@@ -77,6 +77,10 @@ only, and the H5 design already names the consequence — "the working calendar 
 the 2026 calendar file, `working_calendar_2026`); with the default `excluded`, every leave that touches 2027 is refused at approval
 until the yearly calendar is entered" (`docs/bp/hr/h5-vacation.md`). This slice is the screen that enters it.
 
+Update of 1 Jan 2027 (T-5635): the KZ pack now holds the 2027 country default too
+(`priv/country_pack/KZ/working_calendar_2027.json`), so the take-over of 2027 copies it. The rows above describe the trunk
+that this page read.
+
 ## 3. The screen
 
 ### 3.1 The ONE ListDetail
