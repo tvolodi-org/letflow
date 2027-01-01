@@ -109,7 +109,7 @@ defmodule Letflow.Modules.Locations do
         order: 10,
         route: "/admin/locations",
         permission: :LocationsWrite,
-        label: %{"en" => "Locations", "ru" => "Места хранения", "kk" => "Орындар"}
+        label: %{"en" => "Storage places", "ru" => "Места хранения", "kk" => "Сақтау орындары"}
       },
       %{
         key: "locations.links",
@@ -117,7 +117,11 @@ defmodule Letflow.Modules.Locations do
         order: 20,
         route: "/admin/locations/links",
         permission: :LocationsWrite,
-        label: %{"en" => "Location links", "ru" => "Связи мест", "kk" => "Орын байланыстары"}
+        label: %{
+          "en" => "Storage place links",
+          "ru" => "Связи мест хранения",
+          "kk" => "Сақтау орындарының байланыстары"
+        }
       }
     ]
   )
