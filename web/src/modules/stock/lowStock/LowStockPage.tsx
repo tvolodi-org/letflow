@@ -248,7 +248,7 @@ function LowStockInner({ initialSelectedId = null, initialCreating = false }: { 
         eyebrow={t('stock.low.eyebrow')}
         title={t('stock.low.title')}
         lede={t('stock.low.lede')}
-        actions={canPost ? <Button variant="primary" onClick={() => sel.startCreate()}>{t('stock.low.new')}</Button> : undefined}
+        primary={canPost ? <Button variant="primary" onClick={() => sel.startCreate()}>{t('stock.low.new')}</Button> : null}
       />
       <Checkbox label={t('stock.low.filter.below')} checked={belowOnly} onChange={(v) => { sel.close(); setBelowOnly(v) }} data-testid="low-below-only" />
       {cutoff != null && <p className="caption" data-testid="low-read-at">{t('stock.low.readAt', { seq: cutoff })}</p>}

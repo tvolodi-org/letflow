@@ -18,6 +18,7 @@ import { stockDocumentsEditScreens } from '../fixtures/stockDocumentsEdit'
 import { stockDocumentsKeyReuseScreens } from '../fixtures/stockDocumentsKeyReuse'
 import { linesEditorScreens } from '../fixtures/linesEditor'
 import { phoneLayoutT5428Screens } from '../fixtures/phoneLayoutT5428'
+import { phoneGoodsT5636Screens } from '../fixtures/phoneGoodsT5636'
 import { stockDocumentsLayoutScreens } from '../fixtures/stockDocumentsLayout'
 import { stockPrintButtonsScreens } from '../fixtures/stockPrintButtons'
 import { stockTwoSidesScreens } from '../fixtures/stockTwoSides'
@@ -84,4 +85,5 @@ export const moduleScreens: HarnessScreen[] = [
   // so they belong to this module.
   ...phoneLayoutT5428Screens,
   ...stockBalancesPickerScreens,
+  ...phoneGoodsT5636Screens,
 ]

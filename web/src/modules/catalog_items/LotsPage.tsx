@@ -496,7 +496,7 @@ function LotsInner({ locale }: { locale: CatalogItemsUiLocale }) {
         eyebrow={t('catalog_items.eyebrow')}
         title={t('catalog_items.title')}
         lede={t('catalog_items.lede')}
-        actions={createAction}
+        primary={createAction ?? null}
       />
       <CatalogItemsBoundary queries={[itemsQuery, lotsQuery]}>
         <ListDetail

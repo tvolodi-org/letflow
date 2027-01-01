@@ -227,9 +227,9 @@ function PurchaseRequestsScreen({ newRequest }: { newRequest: boolean }) {
         eyebrow={t('procurement.eyebrow')}
         title={t('procurement.title')}
         lede={t('procurement.lede')}
-        actions={can(PROCUREMENT_REQUEST_WRITE) ? (
+        primary={can(PROCUREMENT_REQUEST_WRITE) ? (
           <Button variant="primary" size="sm" onClick={startNew}>{t('procurement.form.title')}</Button>
-        ) : undefined}
+        ) : null}
       />
       <QueryStateBoundary state={list.isError ? classifyError(list.error) : 'success'} onRetry={() => void list.refetch()}>
         <ListDetail

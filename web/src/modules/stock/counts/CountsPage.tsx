@@ -138,16 +138,14 @@ function CountsInner() {
         eyebrow={t('stock.eyebrow')}
         title={t('counts.title')}
         lede={t('counts.lede')}
-        actions={
-          <>
-            <StockHelpLink topic="counts" />
-            {canOrder ? (
-              <Button variant="primary" size="md" onClick={() => setCreating(true)} data-testid="count-new">
-                {t('counts.new')}
-              </Button>
-            ) : null}
-          </>
+        primary={
+          canOrder ? (
+            <Button variant="primary" size="md" onClick={() => setCreating(true)} data-testid="count-new">
+              {t('counts.new')}
+            </Button>
+          ) : null
         }
+        more={<StockHelpLink topic="counts" />}
       />
       <DocumentWorkspace
         screen="stock.counts"

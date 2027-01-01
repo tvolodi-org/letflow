@@ -140,7 +140,7 @@ function CountsInner() {
         eyebrow={t('assets.page.eyebrow')}
         title={t('assets.count.title')}
         lede={t('assets.count.lede')}
-        actions={
+        primary={
           canOrder ? (
             <Button variant="primary" size="md" onClick={() => setCreating(true)} data-testid="count-new">
               {t('assets.count.new')}
