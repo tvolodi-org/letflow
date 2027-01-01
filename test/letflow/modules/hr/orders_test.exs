@@ -706,22 +706,6 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
   end
 
-  test "B4-1b: a cancellation with no order_date is dated by the day of the tenant", ctx do
-    %{a: a, o: o, c1: c1} = ctx
-    id = approved!(a, o, [c1])
-    day = Date.to_iso8601(Letflow.OtherDayZone.set!(a.tenant_id))
-    refute day == Date.to_iso8601(Date.utc_today())
-
-    conn =
-      hr_call(a, :post, "/orders/#{id}/cancel", o, %{
-        "reason" => "Entered in error",
-        "basis" => "Memo 5"
-      })
-
-    assert conn.status == 201, conn.resp_body
-    assert body_of(conn)["order_date"] == day
-  end
-
   test "B4-2: approving the cancelling order cancels the old one and logs a gap", ctx do
     %{a: a, o: o, c1: c1} = ctx
     id = approved!(a, o, [c1])
@@ -774,6 +758,21 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
     {:ok, %{items: items}} = Letflow.Modules.Hr.Orders.list(a.schema_name, %{"state" => "draft"})
     assert items == []
+  end
+
+  # T-5590: the default date of the cancelling draft is today in the TENANT zone (Asia/Almaty, UTC+5),
+  # by the clock the year rule reads: in the last UTC hours of a year the draft is of the NEW year.
+  test "B4-9: the default date of a cancelling draft is today in the tenant zone", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+
+    Application.put_env(:letflow, :number_sequences_clock, fn -> ~U[2030-12-31 20:00:00Z] end)
+
+    # not through `cancel/4`: that helper names an order_date, and this is about the default
+    body = %{"reason" => "Entered in error", "basis" => "Memo 5"}
+    d = body_of(hr_call(a, :post, "/orders/#{id}/cancel", o, body))
+    assert d["order_date"] == "2031-01-01"
+    assert approve(a, o, d["record_id"]).status == 200
   end
 
   test "B4-6: a cancelling draft is edited without employees; create refuses the kind", ctx do

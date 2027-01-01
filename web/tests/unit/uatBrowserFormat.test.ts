@@ -201,13 +201,10 @@ describe('templating, failure line, secrets', () => {
       expect(text).not.toContain('"order_date": "${previous_month_year}')
     }
   })
-  it('dates a hiring order and a calendar day in the year of the run, also in January (T-5571)', () => {
+  it('dates no order in the year of the month before, in any file (T-5571)', () => {
     for (const name of readdirSync(DIR).filter((f) => f.endsWith('.json'))) {
-      const text = readFileSync(join(DIR, name), 'utf8')
       // An order is numbered in the year of its approval: a year of the month before is last year in January.
-      expect(text, name).not.toContain('"order_date": "${previous_month_year}')
-      // The working calendar screen opens the current year.
-      if (text.includes('menu:Рабочий календарь')) expect(text, name).not.toContain('${previous_month_year}')
+      expect(readFileSync(join(DIR, name), 'utf8'), name).not.toContain('"order_date": "${previous_month_year}')
     }
   })
   it('reads a path of an answer', () => expect(readPath({ a: { b: 'v' } }, '$.a.b')).toBe('v'))
@@ -800,5 +797,27 @@ describe('the leave scenarios prove the balance through the register (T-4462)', 
     const path = pathOf(file, step, name)
     expect(readPath({ movements: [{ ...row, id: 'm1' }] }, path)).toBe('m1')
     expect(readPath({ movements: [{ ...row, ...wrong, id: 'm1' }] }, path)).toBeUndefined()
+  })
+})
+
+describe('guard: a scenario chooses the year of its days on the working calendar (T-5595)', () => {
+  // HrCalendarPage opens on the CURRENT year, and the buttons of a new day and of a swap exist only in a
+  // year the company has opened. The scenarios open the year of the month before the run
+  // (`previous_month_year`), which in January is not the current year, so the walk has to choose it.
+  type Ui = { open?: string; click?: unknown; fill?: Record<string, string> }
+  const files = readdirSync(DIR).filter(
+    (f) => f.endsWith('.json') && readFileSync(join(DIR, f), 'utf8').includes('menu:Рабочий календарь'),
+  )
+  it('finds the walks of the calendar screen', () =>
+    expect(files).toEqual(expect.arrayContaining(['BP-HR-92-holiday-ui.json', 'BP-HR-93-transfer-ui.json'])))
+  it.each(files)('%s fills the year and shows it before any other click', (f) => {
+    const s = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as { steps: { ui?: Ui[] }[] }
+    const ui = s.steps.flatMap((st) => st.ui ?? [])
+    const after = ui.slice(ui.findIndex((el) => el.open === 'menu:Рабочий календарь') + 1)
+    expect(after.slice(0, 3)).toEqual([
+      { fill: { Год: '${previous_month_year}' } },
+      { click: 'Показать год' },
+      { expect_visible: 'Дни ${previous_month_year} года' },
+    ])
   })
 })
