@@ -214,6 +214,12 @@ export function localIsoInZone(value: Date | string | number | null | undefined,
   }
 }
 
+/** The day of the browser's own clock as `YYYY-MM-DD`: the stand-in until the day of the tenant is known. */
+export function localDayIso(now: Date = new Date()): string {
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 /** The day of `value` in a fixed zone as `YYYY-MM-DD` — the VALUE of a date input, not a display: the day of
  *  the tenant (the zone of the settings) and not the day of the browser, so that a document dated today is
  *  dated today on the server too. Empty for a blank value, an unparsable value or a zone the browser does not

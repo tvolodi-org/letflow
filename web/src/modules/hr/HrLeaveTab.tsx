@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
+import { useQueryKeyTenantId } from '@/api/useTenantScopedQueryKeys'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
@@ -18,9 +19,10 @@ import { DateField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { useToast } from '@/hooks/useToast'
-import { formatDate } from '@/i18n/format'
+import { formatDate, localDayIso } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { hrApi } from './hr.api'
+import { hrCalendarApi, hrCalendarQueryKeys } from './hrCalendar.api'
 import { EMPTY_LEAVE, LeaveFields, LeavePreviewLines, leaveAttrs, type LeaveValues } from './HrLeaveForms'
 import {
   addDays,
@@ -32,10 +34,18 @@ import {
   type LeaveMovement,
 } from './hrLeave.api'
 
-function today(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+/** The day of the tenant, as the working calendar of the server names it (the tenant settings are not
+ *  readable by an HR officer). The day of the browser stands in until it has answered. */
+function useTenantToday(): string {
+  const tenantId = useQueryKeyTenantId()
+  const [local] = useState(localDayIso)
+  const year = Number(local.slice(0, 4))
+  const calendar = useQuery({
+    queryKey: hrCalendarQueryKeys.year(tenantId, year),
+    queryFn: () => hrCalendarApi.year(year),
+    retry: false,
+  })
+  return calendar.data?.today ?? local
 }
 
 /** The application of one leave: draft, then approved (or not needed), then the order. */
@@ -48,7 +58,9 @@ function LeaveApplicationForm({ cardId, onClose }: { cardId: string; onClose: ()
   const queryClient = useQueryClient()
   const keys = useHrQueryKeys()
 
-  const [applicationDate, setApplicationDate] = useState(today)
+  const today = useTenantToday()
+  const [typedDate, setApplicationDate] = useState<string | null>(null)
+  const applicationDate = typedDate ?? today
   const [values, setValues] = useState<LeaveValues>(EMPTY_LEAVE)
   const [notNeeded, setNotNeeded] = useState(false)
   const [reason, setReason] = useState('')
@@ -108,7 +120,7 @@ function LeaveApplicationForm({ cardId, onClose }: { cardId: string; onClose: ()
       } else if (what === 'order' && application) {
         const order = await hrApi.createOrder({
           kind: 'leave',
-          order_date: today(),
+          order_date: today,
           basis: t('hr.leave.orderBasis', { date: formatDate(applicationDate, undefined, locale) }),
           employees: [cardId],
           // An application that is not needed holds no dates: the order gets the typed ones.

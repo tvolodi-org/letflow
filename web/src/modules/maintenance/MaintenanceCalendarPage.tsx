@@ -9,7 +9,7 @@
  *  live in the URL as well (`type`, `class_id`), so a filtered calendar can be shared as a link; the filters stay in
  *  the address when the view or the week changes. "Plan" and "class" are ONE filter: the class of the plan that made
  *  the order (`plan_id`) and the class of the due row (`class_id`) are the same class. */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -27,7 +27,7 @@ import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, type ClassPage, type DueView, type MaintenanceOrder } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_READ } from './maintenancePermissions'
-import { formatPeriod } from '@/i18n/format'
+import { formatPeriod, localDayIso } from '@/i18n/format'
 import { classText, useClassLoader } from './maintenancePickers'
 
 const WEEKDAY_IDS = [0, 1, 2, 3, 4, 5, 6].map((n) => `maintenance.calendar.wd${n}`)
@@ -61,7 +61,12 @@ function MaintenanceCalendarScreen() {
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''
   const [search, setSearch] = useSearchParams()
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
+  // The month the reader moved to wins; else the month of the tenant day (the server's `today`); the browser's
+  // own day stands in until the server has answered.
+  const [pickedMonth, setMonth] = useState<string | null>(null)
+  const [tenantMonth, setTenantMonth] = useState<string | null>(null)
+  const [localMonth] = useState(() => localDayIso().slice(0, 7))
+  const month = pickedMonth ?? tenantMonth ?? localMonth
 
   // The URL carries the view and the week: `view=week&date=YYYY-MM-DD`. The month view has no parameter of its own.
   const weekView = search.get('view') === 'week'
@@ -104,13 +109,21 @@ function MaintenanceCalendarScreen() {
     retry: false,
   })
 
+  // The first day the server names fixes the month the screen opens on.
+  const serverToday = data.data?.due.today ?? null
+  useEffect(() => {
+    if (serverToday) setTenantMonth((known) => known ?? serverToday.slice(0, 7))
+  }, [serverToday])
+
   // The pick of the class filter (REQ-970): the shared search-and-choose picker. The list of the classes is not
   // loaded by the screen, so the picker asks the server as the user types, through the route of the module, and
-  // says that the list it shows is partial.
+  // says that the list it shows is partial. A class of the address that the list does not offer is read by its id
+  // and stays visible by its name: the pick always shows the filter that is in force and never an empty control.
   const classLoader = useClassLoader(t('maintenance.calendar.classAll'), classFilter, t('maintenance.calendar.classUnknown'))
   // The classes of the tenant (the list of the module, M-6): the chip of the filter names the chosen class the
   // way the picker shows it. Its own cache key: the list of the classes reads the same rows with a paged shape,
-  // and one entry holds one shape. The picker reads the same key, so the list is read once.
+  // and one entry holds one shape. The picker reads the same key, so the list is read once. A list that does not
+  // come leaves the calendar working with no class filter (the screen does not fail on it).
   const classes = useQuery<ClassPage>({
     queryKey: maintenanceQueryKeys.calendarClasses(tenantId),
     queryFn: () => maintenanceApi.listClasses(true),
