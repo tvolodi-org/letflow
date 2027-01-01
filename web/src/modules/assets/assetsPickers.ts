@@ -51,20 +51,27 @@ export function refText(option: PickerOption, display: RefPickerDisplay): string
   return (display === 'codeName' ? [code, name] : [name, code]).filter((p) => p !== '').join(' – ') || option.label
 }
 
-/** The options, and the record the field holds when the list does not hold it (retired, or past the cap): a
- *  stored value stays visible by its name. It is read by its id, only once the list is there without it. */
+/** The options, and the records the field holds when the list does not hold them (retired, or past the cap): a
+ *  stored value stays visible by its name. They are read by id, only once the list is there without them. */
 export function useWithCurrent(type: MasterType, state: { options: PickerOption[]; status: PickerStatus }, id: string): PickerOption[] {
+  return useWithCurrents(type, state, [id])
+}
+
+/** `useWithCurrent` for many values at once (the column of a line grid): one read for all the missing records. */
+export function useWithCurrents(type: MasterType, state: { options: PickerOption[]; status: PickerStatus }, ids: readonly string[]): PickerOption[] {
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''
-  const missing = state.status === 'ready' && id !== '' && !state.options.some((o) => o.value === id)
+  const missing = state.status === 'ready' ? [...new Set(ids)].filter((id) => id !== '' && !state.options.some((o) => o.value === id)).sort() : []
   const [q] = useQueries({ queries: [{
-    queryKey: assetsQueryKeys.options(tenantId, type, `current:${id}`),
-    queryFn: () => entitiesApi.queryRecords(type, { filters: [{ field: 'record_id', op: 'in' as const, value: [id] }], page_size: 1 }),
-    enabled: missing,
+    queryKey: assetsQueryKeys.options(tenantId, type, `current:${missing.join(',')}`),
+    queryFn: () => entitiesApi.queryRecords(type, { filters: [{ field: 'record_id', op: 'in' as const, value: missing }], page_size: missing.length }),
+    enabled: missing.length > 0,
     retry: false,
   }] })
-  const record = missing ? q.data?.items.find((r) => r.record_id === id) : undefined
-  if (!record) return state.options
-  const { name, code } = partsOfRecord(type, record)
-  return [...state.options, { value: id, label: labelOfRecord(type, record) ?? '', name, code: code || undefined }]
+  const records = (q.data?.items ?? []).filter((r) => missing.includes(r.record_id))
+  const extra = records.map((record): PickerOption => {
+    const { name, code } = partsOfRecord(type, record)
+    return { value: record.record_id, label: labelOfRecord(type, record) ?? '', name, code: code || undefined }
+  })
+  return extra.length === 0 ? state.options : [...state.options, ...extra]
 }

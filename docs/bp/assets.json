@@ -1021,7 +1021,7 @@
     "id": "BP-ASSETS-10",
     "area": "assets",
     "title": "Find, correct and discard a draft asset document",
-    "description": "Before issue the draft can be listed, read, replaced as a whole or discarded; an issued document prints as an act. The department filter of the document list and the department, place, responsible and user fields of a side of the draft form show the name and the code of the record they pick, never its id, and the search of the picker is in the field itself.",
+    "description": "Before issue the draft can be listed, read, replaced as a whole or discarded; an issued document prints as an act. The department filter of the document list and the department, place, responsible and user fields of a side of the draft form and of the line grids of an opening and of a change of kind show the name and the code of the record they pick, never its id, and the search of the picker is in the field itself.",
     "actors": [
       {
         "role": "STOREKEEPER",
