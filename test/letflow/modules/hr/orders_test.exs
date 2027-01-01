@@ -749,7 +749,9 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
     Application.put_env(:letflow, :number_sequences_clock, fn -> ~U[2026-12-31 20:00:00Z] end)
 
-    d = body_of(cancel(a, o, id))
+    # not through `cancel/4`: that helper names an order_date, and this is about the default
+    body = %{"reason" => "Entered in error", "basis" => "Memo 5"}
+    d = body_of(hr_call(a, :post, "/orders/#{id}/cancel", o, body))
     assert d["order_date"] == "2027-01-01"
     assert approve(a, o, d["record_id"]).status == 200
   end
