@@ -120,6 +120,9 @@ export default function TenantDashboardPage(): JSX.Element {
                   <span
                     className="lf-count"
                     data-testid="tile-instances-count"
+                    /* T-5435: a screen reader does not announce an aria-label on a plain span, so the
+                       *  count carries a role that takes one (the finding of the GUI review of 31 Dec). */
+                    role="status"
                     aria-label={runningMore ? fillFeedback(t.runningProcessesAtLeast, { n: runningCount }) : undefined}
                   >
                     {runningCount}

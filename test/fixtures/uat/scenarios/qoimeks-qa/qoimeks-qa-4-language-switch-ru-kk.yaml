@@ -2,7 +2,7 @@
 # Data: SYNTHETIC, Qoimeks-shaped dataset of scripts/pilot/qoimeks_gen.py, seed 42 (fictitious).
 # Sources: web/src/components/ui/LanguageSwitcher.tsx (globe with the current code; the choice is saved per user in the browser localStorage by saveLocale), web/src/i18n/uiLocaleStore.ts;
 # AppShell.tsx (UI_LOCALES, UI_LOCALE_LABELS); screen titles in three languages, copied from the catalogs:
-# locations/locationsMessages.ts 'locations.tree.title': Locations / Локации / Орындар;
+# locations/locationsMessages.ts 'locations.tree.title': Storage places / Места хранения / Сақтау орындары;
 # stock/documents/documentsMessages.ts 'stock.doc.title': Stock documents / Складские документы / Қойма құжаттары;
 # stock/stockMessages.ts 'stock.balances.title': Balances / Остатки / Қалдықтар.
 # The language choice stays in the browser for the account, so the last step puts it back to English to leave the account as found.
@@ -81,7 +81,7 @@ expected_outcomes:
     description: In Russian the screen titles are Russian and rows are still shown.
     verification:
       method: gui_screen
-      detail: Step 2 shows the title "Локации" with places in the tree; step 3 shows "Складские документы" with at least one row and then "Остатки" with balance rows; the language code in the top bar reads RU; no raw message key and no English screen title left.
+      detail: Step 2 shows the title "Места хранения" with places in the tree; step 3 shows "Складские документы" with at least one row and then "Остатки" with balance rows; the language code in the top bar reads RU; no raw message key and no English screen title left.
       evidence: Screenshots of steps 2 and 3.
     on_fail:
       severity: MAJOR

@@ -147,7 +147,6 @@ export function CountOrderForm({ order, onSaved, onDiscard }: { order?: CountOrd
           onChange={set('planned_end')}
           onProblem={onProblem('planned_end')}
         />
-        <span className="lf-hint">{t('counts.form.timeHint')}</span>
         <RefPicker
           name="chair_employee_id"
           data-testid="count-field-chair"

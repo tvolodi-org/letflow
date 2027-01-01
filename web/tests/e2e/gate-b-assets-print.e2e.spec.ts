@@ -133,6 +133,8 @@ test('E1b the commission task row shows its number and named people', async () =
   await expect(row.first().getByTestId('task-instance-id')).toContainText(`${number} - `)
   await expect(row.first().getByTestId('task-created-at')).toBeVisible()
   await expect(row.first().getByTestId('task-issuer')).toContainText(/^\S/)
+  // T-5435: the issuer is named without a label; the old "Issued by: ..." may not come back
+  await expect(row.first()).not.toContainText('Issued by')
   await expect(row.first()).not.toContainText('Another user')
   // Serial spec: E2 prints from the document screen, so leave the page where E1 left it.
   await reopen()

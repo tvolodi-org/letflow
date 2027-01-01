@@ -267,7 +267,7 @@ const kk: Record<string, string> = {
   'codes.kind.qr': 'QR-код',
   'codes.kind.epc': 'EPC',
   'codes.kind.tid': 'TID',
-  'codes.target.location_node': 'Сақтау орыны',
+  'codes.target.location_node': 'Сақтау орны',
   'codes.target.catalog_item': 'Позиция',
   'codes.target.catalog_lot': 'Партия',
   'codes.receive.title': 'Кодтарды қабылдау',

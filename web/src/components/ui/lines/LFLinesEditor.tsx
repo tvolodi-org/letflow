@@ -896,8 +896,10 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   const stateReady = !props.noPermission && state === 'ready'
   const showTools = stateReady
   /* T-5435: the number of the lines is the number of all the lines, the saved ones and the new one, so the
-   *  count and the badge of the tab (the same array of the lines) show one number. */
-  const countText = search.trim() !== '' ? t('countView', { a: view.length, n: lines.length }) : t('count', { n: lines.length, max })
+   *  count and the badge of the tab (the same array of the lines) show one number. A document that was not
+   *  touched has no line yet (the empty state stands there): its count is 0, not the empty row of the array. */
+  const lineCount = emptyDoc ? 0 : lines.length
+  const countText = search.trim() !== '' ? t('countView', { a: view.length, n: lineCount }) : t('count', { n: lineCount, max })
   const gridDisabledWhy = narrow ? t('gridOff') : undefined
 
   return (

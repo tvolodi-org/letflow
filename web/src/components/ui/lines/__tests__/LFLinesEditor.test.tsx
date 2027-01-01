@@ -76,11 +76,10 @@ function Host(p: Partial<LFLinesEditorProps<Ln>> & { initial?: Ln[]; start?: LeM
   )
 }
 describe('T-5435: the count of the lines', () => {
-  it('names all the lines: the saved ones and the new one', () => {
+  it('counts no line of a document that was not touched (the empty state stands there)', () => {
     render(<Host initial={[blank()]} />)
     const count = document.querySelector('.lf-le__count')
-    expect(count?.textContent).toMatch(/1/)
-    expect(count?.textContent).not.toMatch(/\b0\b/)
+    expect(count?.textContent).toMatch(/\b0\b/)
   })
 
   it('names the saved lines and the new one together', () => {

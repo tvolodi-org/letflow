@@ -201,7 +201,7 @@ export const wbKk: Record<string, string> = {
   'stock.wb.col.row': 'Жол',
   'stock.wb.col.article': 'Артикул',
   'stock.wb.col.name': 'Атауы',
-  'stock.wb.col.place': 'Сақтау орыны',
+  'stock.wb.col.place': 'Сақтау орны',
   'stock.wb.col.book': 'Кітап',
   'stock.wb.col.file': 'Файл',
   'stock.wb.col.difference': 'Айырмашылық',

@@ -308,9 +308,29 @@ describe('T-5435: the word "tenant" is gone from the company screens', () => {
 })
 
 describe('T-5435: one name for a place and an error that says what is allowed', () => {
-  it('no catalogue calls a storage place a "location" in Russian', () => {
+  it('no catalogue of a company screen names a place with the old words', () => {
+    // The owner decided on 1 Jan 2027: the Russian of "location" is gone from the company screens.
+    // The stems are matched WITHOUT regard to case («Местонахождение» stood in a sentence, in lower
+    // case) and the key of an entry (an id, not a word) is not read.
     const files = companyCatalogues()
-    expect(findText(files, 'Местонахождение')).toEqual([])
+    const stems = ['местонахождени', 'локаци']
+    const findings = stems.flatMap((stem) => findWordInEntryTexts(files, stem))
+    expect(
+      findings.map((f) => `${f.word} in ${f.file}:${f.line} — ${f.text}`),
+      'the old words of a place are gone from the company screens; the stems are matched without regard to case',
+    ).toEqual([])
+  })
+
+  it('the count order form names the time zone once (the field names it, the form does not)', () => {
+    // The design of 29 Dec 2026: the time zone stands under the time field once per form. The form had
+    // the sentence of the field and its own hint below the two date-time fields, so it read it twice.
+    const counts = catalogue(path.join('modules', 'stock', 'counts', 'countsMessages.ts'))
+    expect(counts).not.toContain('counts.form.timeHint')
+    const form = readFileSync(path.join(SRC, 'modules', 'stock', 'counts', 'CountOrderForm.tsx'), 'utf8')
+    expect(form).not.toContain('counts.form.timeHint')
+    // the shared field of the date-time names it once per form (the first one of the form)
+    const field = readFileSync(path.join(SRC, 'components', 'ui', 'DateField.tsx'), 'utf8')
+    expect(field).toContain('data-lf-tz-hint')
   })
 
   it('the count of the quick count calls the place a storage place', () => {
@@ -318,6 +338,63 @@ describe('T-5435: one name for a place and an error that says what is allowed', 
     expect(quick).toContain("'stock.qc.location': 'Место хранения',")
     expect(quick).toContain("'stock.qc.location': 'Storage place',")
     expect(quick).toContain("'stock.qc.location': 'Сақтау орны',")
+  })
+
+  it('the stock screens call the place a storage place', () => {
+    const stock = catalogue(path.join('modules', 'stock', 'stockMessages.ts'))
+    expect(stock).toContain("'stock.col.location': 'Storage place',")
+    expect(stock).toContain("'stock.col.location': 'Место хранения',")
+    expect(stock).toContain("'stock.col.location': 'Сақтау орны',")
+    expect(stock).toContain("'stock.filter.location': 'Место хранения',")
+    const counts = catalogue(path.join('modules', 'stock', 'counts', 'countsMessages.ts'))
+    expect(counts).toContain("'counts.form.locations': 'Storage place roots',")
+    expect(counts).toContain("'counts.form.locations': 'Корневые места хранения',")
+    expect(counts).toContain("'counts.form.locations': 'Сақтау орындарының түбірлері',")
+    const codes = catalogue(path.join('modules', 'codes', 'codesMessages.ts'))
+    expect(codes).toContain("'codes.target.location_node': 'Storage place',")
+    expect(codes).toContain("'codes.target.location_node': 'Место хранения',")
+    expect(codes).toContain("'codes.target.location_node': 'Сақтау орны',")
+  })
+
+  it('the asset screens call the place a place (an asset also stands in an office)', () => {
+    // The owner decided on 1 Jan 2027: an asset stands in an office or a hall too, which is no
+    // storage place, so the asset screens keep the plain word.
+    const register = catalogue(path.join('modules', 'assets', 'register', 'registerMessages.ts'))
+    expect(register).toContain("'assets.reg.col.location': 'Place',")
+    expect(register).toContain("'assets.reg.col.location': 'Место',")
+    expect(register).toContain("'assets.reg.col.location': 'Орын',")
+    expect(register).toContain("'assets.reg.filter.location': 'Место',")
+    const documents = catalogue(path.join('modules', 'assets', 'documents', 'documentsMessages.ts'))
+    expect(documents).toContain("'assets.doc.opening.col.location': 'Место',")
+    expect(documents).toContain("'assets.doc.opening.col.location': 'Орын',")
+    const sheet = catalogue(path.join('modules', 'assets', 'counts', 'assetCountSheetMessages.ts'))
+    expect(sheet).toContain("'assets.sheet.field.place': 'Место',")
+    expect(sheet).toContain("'assets.sheet.field.place': 'Орны',")
+    const counts = catalogue(path.join('modules', 'assets', 'counts', 'assetCountsMessages.ts'))
+    expect(counts).toContain("'assets.count.form.locations': 'Корневые места',")
+    expect(counts).toContain("'assets.count.form.locations': 'Түбірлік орындар',")
+  })
+
+  it('the module of places is called what its menu entry says', () => {
+    const locations = catalogue(path.join('modules', 'locations', 'locationsMessages.ts'))
+    expect(locations).toContain("'locations.tree.title': 'Storage places',")
+    expect(locations).toContain("'locations.tree.title': 'Места хранения',")
+    expect(locations).toContain("'locations.tree.title': 'Сақтау орындары',")
+    expect(locations).toContain("'import.type.location_node': 'Storage places',")
+    expect(locations).toContain("'import.type.location_node': 'Места хранения',")
+    expect(locations).toContain("'import.type.location_node': 'Сақтау орындары',")
+    const nav = catalogue(path.join('modules', 'locations', 'locationsNavLabels.ts'))
+    expect(nav).toContain("'/admin/locations': 'Storage places',")
+    expect(nav).toContain("'/admin/locations': 'Места хранения',")
+    expect(nav).toContain("'/admin/locations': 'Сақтау орындары',")
+    const lifecycle = catalogue(path.join('pages', 'admin', 'moduleLifecycle', 'moduleInstallInfo.ts'))
+    expect(lifecycle).toContain("locations: 'Storage places',")
+    expect(lifecycle).toContain("locations: 'Места хранения',")
+    expect(lifecycle).toContain("locations: 'Сақтау орындары',")
+    const routes = catalogue(path.join('pages', 'admin', 'approval-routes', 'approvalRoutesMessages.ts'))
+    expect(routes).toContain(
+      "'approvalRoutes.module.locations': ['Storage places', 'Места хранения', 'Сақтау орындары']",
+    )
   })
 
   it('the error of a field of the org screens says that the value is not accepted', () => {
