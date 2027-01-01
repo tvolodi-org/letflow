@@ -154,7 +154,7 @@ export const refPickerScreens: HarnessScreen[] = [
               emptyState={{
                 text: 'No place is registered',
                 reason: 'A document needs a place',
-                link: <Button variant="ghost" size="sm">Create a place</Button>,
+                link: <Button variant="ghost" size="sm">Create a storage place</Button>,
               }}
             />
           </div>

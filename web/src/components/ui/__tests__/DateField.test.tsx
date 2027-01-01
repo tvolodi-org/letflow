@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, render, screen } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
-import { DateField } from '../DateField'
+import { DateField, DateTimeField } from '../DateField'
 
 expect.extend(jestDomMatchers)
 
@@ -14,6 +14,20 @@ afterEach(() => {
 })
 
 describe('DateField', () => {
+  it('the sentence about the time zone stands once per form (T-5435)', () => {
+    render(
+      <form>
+        <DateTimeField label="From" value="" onChange={() => {}} />
+        <DateTimeField label="To" value="" onChange={() => {}} />
+      </form>,
+    )
+    const hints = Array.from(document.querySelectorAll<HTMLElement>('[data-lf-tz-hint]'))
+    expect(hints.length).toBe(2)
+    const shown = hints.filter((h) => !h.hidden)
+    expect(shown.length).toBe(1)
+    expect(shown[0]!.textContent).toContain('Asia/Almaty')
+  })
+
   it('the control is described by the hint the screen names', () => {
     render(
       <>

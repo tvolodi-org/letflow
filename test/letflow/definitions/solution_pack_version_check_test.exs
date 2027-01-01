@@ -4,6 +4,11 @@ defmodule Letflow.Definitions.SolutionPackVersionCheckTest do
   and its call in `apply_pack_update/6`. Router-level cases are in
   `test/letflow/routers/solution_packs_version_test.exs`.
 
+  T-5666 (after-merge review T-5649, finding F-562-2): a successful apply records the applied
+  version in the tenant's ACTIVE install row, so the next comparison is against the version the
+  tenant last applied and not against the install-time one. The apply locks that row and checks
+  the target against the locked row inside its transaction (V11).
+
   Installs are inserted directly (global table, no FK from the base/resolution tables).
   """
 
@@ -202,7 +207,7 @@ defmodule Letflow.Definitions.SolutionPackVersionCheckTest do
     assert {:ok, _} = apply!(tenant, never, "1.0.0", fx)
   end
 
-  test "V8: documents install-time comparison: apply 1.0.0 -> 2.0.0 leaves installed_version at 1.0.0 and a second 2.0.0 is not refused" do
+  test "V8: apply 1.0.0 -> 2.0.0 records 2.0.0 and a second 2.0.0 is refused as version_not_newer" do
     tenant = new_tenant!("req573-v8")
     pack_id = unique("req573-v8-pack")
     insert_install!(tenant.tenant_id, pack_id, "1.0.0")
@@ -215,10 +220,163 @@ defmodule Letflow.Definitions.SolutionPackVersionCheckTest do
                where: i.tenant_id == ^tenant.tenant_id and i.pack_id == ^pack_id,
                select: i.installed_version
              )
-           ) == "1.0.0"
+           ) == "2.0.0"
 
-    assert :ok = SolutionPack.check_target_version(tenant.tenant_id, pack_id, "2.0.0")
+    assert {:error, :version_not_newer} =
+             SolutionPack.check_target_version(tenant.tenant_id, pack_id, "2.0.0")
+
+    assert {:error, :version_not_newer} = apply!(tenant, pack_id, "2.0.0", fx)
+  end
+
+  test "V10: after an update to 2.0.0 a target of 1.5.0 is refused as version_downgrade" do
+    tenant = new_tenant!("req573-v10")
+    pack_id = unique("req573-v10-pack")
+    insert_install!(tenant.tenant_id, pack_id, "1.0.0")
+    fx = fixture!(tenant.tenant_id, pack_id)
+
     assert {:ok, _} = apply!(tenant, pack_id, "2.0.0", fx)
+
+    assert {:error, :version_downgrade} =
+             SolutionPack.check_target_version(tenant.tenant_id, pack_id, "1.5.0")
+
+    assert {:error, :version_downgrade} = apply!(tenant, pack_id, "1.5.0", fx)
+
+    # The refused apply writes nothing: the recorded version stays at the applied one.
+    assert Repo.one(
+             from(i in SolutionPackInstall,
+               where: i.tenant_id == ^tenant.tenant_id and i.pack_id == ^pack_id,
+               select: i.installed_version
+             )
+           ) == "2.0.0"
+  end
+
+  # T-5666: the lock and the re-check inside the apply's transaction, proven
+  # separately.
+  #
+  # Two applies of the same target run at the same time. The first one is
+  # paused at its own `SELECT ... FOR UPDATE` on the install row, so it holds
+  # the row lock while it has not committed; the second one then runs, passes
+  # its pre-transaction check (the recorded version is still the old one, the
+  # first has not committed) and blocks on the same row lock.
+  #
+  # The lock is proven by ABSENCE: the second apply's row-lock query does not
+  # complete while the first one holds the row. The re-check is proven by the
+  # refusal: the second apply is refused with the version the first one
+  # recorded. Without the in-transaction re-check both applies would succeed;
+  # without the lock the second apply would not block at all.
+  @install_lock_event [:letflow, :repo, :query]
+
+  defp attach_install_lock_watch(handler_id, paused_pid, tracked_pids, test_pid) do
+    :telemetry.attach(
+      handler_id,
+      @install_lock_event,
+      fn _event, _measurements, metadata, _config ->
+        if install_lock_query?(metadata) and MapSet.member?(tracked_pids, self()) do
+          count = Process.get(:t5666_install_lock_count, 0) + 1
+          Process.put(:t5666_install_lock_count, count)
+          send(test_pid, {:t5666_install_lock, self(), count})
+
+          if self() == paused_pid and count == 1 do
+            send(test_pid, {:t5666_paused, self()})
+
+            receive do
+              :t5666_go -> :ok
+            end
+          end
+        end
+      end,
+      nil
+    )
+  end
+
+  # The `SELECT ... FOR UPDATE` on the install row. The plain SELECT of the
+  # pre-check and the UPDATE that records the version are both excluded: only
+  # the row lock carries "FOR UPDATE".
+  defp install_lock_query?(metadata) do
+    query = metadata[:query]
+
+    is_binary(query) and String.contains?(query, "FOR UPDATE") and
+      String.contains?(query, "solution_pack_installs")
+  end
+
+  test "V11: two concurrent applies of the same target serialize on the install row: one applies, the other is refused" do
+    tenant = new_tenant!("req573-v11")
+    pack_id = unique("req573-v11-pack")
+    insert_install!(tenant.tenant_id, pack_id, "1.0.0")
+    fx = fixture!(tenant.tenant_id, pack_id)
+
+    test_pid = self()
+
+    task1 =
+      Task.async(fn ->
+        send(test_pid, {:v11_started, :task1, self()})
+
+        receive do
+          :v11_run -> :ok
+        end
+
+        apply!(tenant, pack_id, "2.0.0", fx)
+      end)
+
+    task2 =
+      Task.async(fn ->
+        send(test_pid, {:v11_started, :task2, self()})
+
+        receive do
+          :v11_run -> :ok
+        end
+
+        apply!(tenant, pack_id, "2.0.0", fx)
+      end)
+
+    assert_receive {:v11_started, :task1, task1_pid}, 5_000
+    assert_receive {:v11_started, :task2, task2_pid}, 5_000
+
+    handler_id = "t5666-install-lock-#{System.unique_integer([:positive, :monotonic])}"
+    on_exit(fn -> :telemetry.detach(handler_id) end)
+
+    :ok =
+      attach_install_lock_watch(
+        handler_id,
+        task1_pid,
+        MapSet.new([task1_pid, task2_pid]),
+        test_pid
+      )
+
+    # Task 1 runs to its row lock and is paused there, holding the lock.
+    send(task1_pid, :v11_run)
+    assert_receive {:t5666_paused, ^task1_pid}, 5_000
+
+    # Task 2 runs: its pre-transaction check passes (the recorded version is
+    # still 1.0.0, task 1 has not committed) and its own row lock blocks.
+    send(task2_pid, :v11_run)
+
+    refute_receive {:t5666_install_lock, ^task2_pid, 1},
+                   1_500,
+                   "the second apply completed its install-row lock while the first one still " <>
+                     "held it -- the two applies did not serialize on the row lock"
+
+    # Task 1 commits: it records 2.0.0 and releases the row lock.
+    send(task1_pid, :t5666_go)
+
+    assert_receive {:t5666_install_lock, ^task2_pid, 1},
+                   10_000,
+                   "the second apply never completed its install-row lock after the first one " <>
+                     "committed and released it"
+
+    [result1, result2] = Task.await_many([task1, task2], 15_000)
+
+    assert {:ok, _} = result1
+    assert {:error, :version_not_newer} = result2
+
+    # The recorded version is the one the first apply recorded; the refused
+    # apply wrote nothing.
+    assert Repo.one(
+             from(i in SolutionPackInstall,
+               where: i.tenant_id == ^tenant.tenant_id and i.pack_id == ^pack_id,
+               select: i.installed_version
+             )
+           ) == "2.0.0"
   end
 
   test "V9: INV-1/INV-10 lookup is by the caller's own tenant_id, not another tenant's install" do

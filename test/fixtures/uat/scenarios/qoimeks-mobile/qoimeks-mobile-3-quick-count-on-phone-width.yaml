@@ -146,7 +146,7 @@ expected_outcomes:
     description: The Quick count screen can be reached and used at a phone width.
     verification:
       method: gui_screen
-      detail: At 390 px step 2 shows the title "Quick count" with the line "Count a single item at a location and record the actual quantity.", and the fields Item, Location, Department, Responsible employee, Counted quantity, Reason and the button "Submit count"; the text is inside the 390 px width, there is no horizontal scroll bar, no two controls overlap, and each field and button can be tapped.
+      detail: At 390 px step 2 shows the title "Quick count" with the line "Count a single item at a storage place and record the actual quantity.", and the fields Item, Storage place, Department, Responsible employee, Counted quantity, Reason and the button "Submit count"; the text is inside the 390 px width, there is no horizontal scroll bar, no two controls overlap, and each field and button can be tapped.
       evidence: Screenshots of steps 2, 3, 4 and 5 at 390 px.
     on_fail:
       severity: MAJOR

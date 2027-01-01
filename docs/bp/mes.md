@@ -544,11 +544,11 @@ Engine process, reached through the BP-MES-14 routes (decision 0087 D1a, decisio
 
 ## BP-MES-14 -- Consume and produce of a batch: ingredients leave stock and the output lot enters it in quarantine (MES M4b)
 
-On a work order in_progress with an APPROVED recipe version, consume posts recipe ingredients out of stock (cause batch_consume) and produce creates the output lot of the product in quality status quarantine and posts it into stock (cause batch_produce). Both carry the order's latest batch record as related_document_id and the order id as correlation id. The posting is the one task of the pack process mes_batch_movement (mes_core event line and stock batch line on one node, decision 0082), completed as the calling user, so the permissions, the count freeze, the lot hold and the balance check apply. One call is one transaction: all lines or nothing. Extends BP-MES-04 (negatives) and BP-MES-06 (the stock causes). Deviation from REQ-929 criterion 7: the movement read admits MesWorkOrderRead only (not also MesRecipeRead), because a route carries one policy key. Status: IMPLEMENTED (REQ-929, mes_core 0.9.0).
+On a work order in_progress with an APPROVED recipe version, consume posts recipe ingredients out of stock (cause batch_consume) and produce creates the output lot of the product in quality status quarantine and posts it into stock (cause batch_produce). Both carry the order's latest batch record as related_document_id and the order id as correlation id. The posting is the one task of the pack process mes_batch_movement (mes_core event line and stock batch line on one node, decision 0082), completed as the calling user, so the permissions, the count freeze, the lot hold and the balance check apply. One call is one transaction: all lines or nothing. Extends BP-MES-04 (negatives) and BP-MES-06 (the stock causes). The movement read admits MesWorkOrderRead or MesRecipeRead (REQ-929 criterion 7), and needs StockRead. Status: IMPLEMENTED (REQ-929, mes_core 0.9.0).
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- MesBatchPost and StockPost (write routes); MesWorkOrderRead and StockRead (read route)
+- `TENANT_ADMIN` -- MesBatchPost and StockPost (write routes); MesWorkOrderRead or MesRecipeRead, and StockRead (read route)
 
 **Steps.**
 
@@ -570,6 +570,7 @@ On a work order in_progress with an APPROVED recipe version, consume posts recip
 **Tests.**
 
 - `test/letflow/modules/mes_core/batch_movements_routes_test.exs`
+- `test/letflow/plugs/authorize_either_key_test.exs`
 
 **Runner scenario.**
 

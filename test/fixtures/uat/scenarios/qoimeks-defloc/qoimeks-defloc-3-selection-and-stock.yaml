@@ -94,7 +94,7 @@ expected_outcomes:
       detail: >
         The first item shows its recorded place code - name; the second shows an em dash,
         with its own article code visible. Reopening and reloading the first restores its
-        assigned place. Labels are Обычное место in Russian and Әдеттегі орын in Kazakh.
+        assigned place. Labels are Обычное место хранения in Russian and Әдеттегі сақтау орны in Kazakh.
         All values remain readable at phone width and in light and dark appearance.
       evidence: First, second and reopened first card screenshots for every width/language/appearance combination.
     on_fail:

@@ -332,7 +332,7 @@
       "actor": "tenant_admin",
       "says": "The storekeeper fills the header of the receipt (the place and the responsible) and the line of the run (the item and the quantity). The ORG UNIT is left to the form: the driver takes the first control of the page that carries the label, and the list of the documents (which stands before the form) carries a filter with the very same label 'Department', so a select of that label would set the filter of the list and not the field of the form; the form proposes the org unit itself (the first active unit of the company). The drop-downs are named the way the person sees them (code - title of the record); the item is typed by its code, which resolves it without the list, and its unit of measure comes with it (the line takes the unit of the item). The event time is the one the form proposes (the current one), so the receipt is inside the window of the issue check. The line of the receipt is added with the Add line button of the empty lines card (a new document carries no line yet).",
       "ui": [
-        { "select": { "Location": "UAT-STK01-LOC-${run_id} - UAT stock zone ${run_id}" } },
+        { "select": { "Storage place": "UAT-STK01-LOC-${run_id} - UAT stock zone ${run_id}" } },
         { "select": { "Responsible": "UAT-STK01-EMP-${run_id} - UAT stock keeper ${run_id}" } },
         { "click": "Add line" },
         { "fill": { "Item": "UAT-STK01-SKU-${run_id}" } },
@@ -397,7 +397,7 @@
         { "open": "/admin/stock/balances" },
         { "expect_visible": "Balances" },
         { "select": { "Item": "UAT-STK01-SKU-${run_id} - UAT stock item ${run_id}" } },
-        { "select": { "Location": "UAT-STK01-LOC-${run_id} - UAT stock zone ${run_id}" } },
+        { "select": { "Storage place": "UAT-STK01-LOC-${run_id} - UAT stock zone ${run_id}" } },
         { "expect_row": "UAT stock item ${run_id}" },
         { "expect_row": "42.5" },
         { "record_text": "the balance of the item of the run at the place of the run" }

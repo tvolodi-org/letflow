@@ -75,8 +75,8 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        The section «Обзор» (Russian) or «Шолу» (Kazakh) shows the matching item's code and name and an em dash under Обычное место
-        in Russian or Әдеттегі орын in Kazakh. No place is invented, no internal identifier
+        The section «Обзор» (Russian) or «Шолу» (Kazakh) shows the matching item's code and name and an em dash under Обычное место хранения
+        in Russian or Әдеттегі сақтау орны in Kazakh. No place is invented, no internal identifier
         appears, and no whole-card error replaces the item. Reload and reopen preserve the dash.
       evidence: Empty-assignment evidence and initial/reopened card screenshots in every display combination.
     on_fail:

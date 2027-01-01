@@ -192,14 +192,20 @@ Criteria 1 to 8 are present. Security evidence for the built override slices:
 
 - **F-562-1 (major): D1 and D7 contradict each other for a version that is not semver.**
   D1(3) says apply refuses; D7 says the refusals apply only when both versions are semver.
-  The code follows D7 (`lib/letflow/definitions/solution_pack.ex::check_target_version`, line 844; record lines
+  The code follows D7 (`lib/letflow/definitions/solution_pack.ex::check_target_version`; record lines
   53 and 124).
   REQ-573 names this and leaves it to the owner; the record was not updated.
 - **F-562-2 (major): the downgrade refusal of D1 does not hold after an update.**
   `installed_version` is written only at install, so after an update from 1.0.0 to 2.0.0,
-  version 1.5.0 is accepted (`lib/letflow/definitions/solution_pack.ex`, lines 838 to 857;
-  the only write is line 1908). Stated as a known limit in `check_target_version` and in
+  version 1.5.0 is accepted (`lib/letflow/definitions/solution_pack.ex::check_target_version`;
+  the only writer was `lib/letflow/definitions/solution_pack.ex::insert_install_row`). Stated as a
+  known limit in `check_target_version` and in
   REQ-573 (its open question on where to record the version).
+  **Fixed by T-5666 (2027-01-01):** a successful apply now advances the `installed_version` of the
+  tenant's ACTIVE install row to the applied version (between semver versions), so version 1.5.0 after
+  an update to 2.0.0 is refused as `version_downgrade`. The answer to REQ-573's open question is the
+  section "Amended by T-5666" of
+  `docs/migration/decisions/0069-solution-versioning-and-per-tenant-overrides.md`.
 - **F-562-3 (minor): D6 (record line 116) and criterion 6 say each override row carries `tenant_id`;** the
   built table has none, citing decision 0006 D2
   (`priv/repo/migrations/20261029100001_create_solution_pack_overrides.exs`, line 7). Isolation by

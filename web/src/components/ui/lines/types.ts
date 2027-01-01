@@ -114,6 +114,9 @@ export interface LFLinesEditorProps<L> {
   showErrors?: boolean
   /** Text a search matches against. */
   searchText: (line: L) => string
+  /** T-5435: the number of lines the editor shows, reported to the caller, so the badge of the card and
+   *  the count of the toolbar show one number (a document that was not touched has no line yet). */
+  onLineCount?: (n: number) => void
   /** Scan: add or increment. Absent = no scan field. */
   scan?: (code: string, lines: L[]) => LeScanResult<L>
   /** Import entry; absent = no button. The caller adds rows through `controller.importRows`. */

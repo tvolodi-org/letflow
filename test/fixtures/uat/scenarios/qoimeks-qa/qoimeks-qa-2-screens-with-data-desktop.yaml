@@ -3,7 +3,7 @@
 # The data is SYNTHETIC: the Qoimeks-shaped dataset of scripts/pilot/qoimeks_gen.py, seed 42 (666 items, 134 rack places plus 8 hierarchy nodes, 600 positive balance rows;
 # all fictitious, see that script's docstring). The size reported by the owner for qoimeks-qa2 is about 142 places, 666 items, 603 balances, 6-7 posted opening documents:
 # counts are NOT asserted exactly (the tenant may have gained or lost a few rows since); the scenario asserts "rows are shown".
-# Sources: web/src/modules/locations/locationsMessages.ts ('locations.tree.title': Locations), web/src/modules/catalog_items/catalogItemsItemsMessages.ts ('catalog_items.items.title': Items),
+# Sources: web/src/modules/locations/locationsMessages.ts ('locations.tree.title': Storage places), web/src/modules/catalog_items/catalogItemsItemsMessages.ts ('catalog_items.items.title': Items),
 # web/src/modules/stock/documents/documentsMessages.ts ('stock.doc.title': Stock documents), web/src/modules/stock/stockMessages.ts ('stock.balances.title': Balances),
 # web/src/modules/locations/locationsRoutes.tsx, catalog_items/catalogItemsRoutes.tsx, stock/stockRoutes.tsx (the screen paths).
 # T-2292: the top bar shows the tenant's display name (the administrator's own membership entry, read at run time), not the slug; a bare slug is a defect.
@@ -79,7 +79,7 @@ expected_outcomes:
     description: The locations screen opens by the menu and shows places of the synthetic dataset.
     verification:
       method: gui_screen
-      detail: Step 2 shows the screen titled "Locations", with places listed in the tree (the warehouse, its zones and rack places of the dataset); no "No locations yet" message, no error banner, no permanent "Loading" mark.
+      detail: Step 2 shows the screen titled "Storage places", with places listed in the tree (the warehouse, its zones and rack places of the dataset); no "No storage places yet" message, no error banner, no permanent "Loading" mark.
       evidence: Screenshot of step 2.
     on_fail:
       severity: MAJOR

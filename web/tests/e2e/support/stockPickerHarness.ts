@@ -33,8 +33,8 @@ export function registerStockPickerHarness(): void {
       await chooseInPicker(form.getByLabel(/^Department/), 'Unit 3')
       await expect(form.getByLabel(/^Department/)).toHaveValue(`U-3 ${SEP} Unit 3`)
       // The place shows the translated name first and the code small.
-      await chooseInPicker(form.getByLabel(/^Location/), 'Shelf 2')
-      await expect(form.getByLabel(/^Location/)).toHaveValue(`Shelf 2 ${SEP} S-2`)
+      await chooseInPicker(form.getByLabel(/^Storage place/), 'Shelf 2')
+      await expect(form.getByLabel(/^Storage place/)).toHaveValue(`Shelf 2 ${SEP} S-2`)
     })
 
     test('a term that names the whole option is found in either order (the way a walk names a record)', async ({ page }) => {
@@ -44,8 +44,8 @@ export function registerStockPickerHarness(): void {
       // The place is drawn name first ("Shelf 2 – P-2"), while a walk of the family names the record the
       // way the plain list of the day showed it ("P-2 - Shelf 2"): the helper finds the option in either
       // order (the parts of the display are matched, not the whole text).
-      await chooseInPicker(side.getByLabel(/^Location/), 'P-2 - Shelf 2')
-      await expect(side.getByLabel(/^Location/)).toHaveValue(`Shelf 2 ${SEP} P-2`)
+      await chooseInPicker(side.getByLabel(/^Storage place/), 'P-2 - Shelf 2')
+      await expect(side.getByLabel(/^Storage place/)).toHaveValue(`Shelf 2 ${SEP} P-2`)
     })
 
     test('the side group: the responsible by name and the first place of the list', async ({ page }) => {
@@ -55,8 +55,8 @@ export function registerStockPickerHarness(): void {
       await chooseInPicker(side.getByLabel(/^Responsible/), 'Shelf 2')
       await expect(side.getByLabel(/^Responsible/)).toHaveValue(`Shelf 2 ${SEP} P-2`)
       // No text: the first record of the list is chosen (the helper of the native list did the same).
-      await chooseInPicker(side.getByLabel(/^Location/))
-      await expect(side.getByLabel(/^Location/)).toHaveValue(`Shelf 1 ${SEP} P-1`)
+      await chooseInPicker(side.getByLabel(/^Storage place/))
+      await expect(side.getByLabel(/^Storage place/)).toHaveValue(`Shelf 1 ${SEP} P-1`)
     })
 
     test('the lines grid: the place of a line is chosen from the list of the picker', async ({ page }) => {
@@ -66,8 +66,8 @@ export function registerStockPickerHarness(): void {
       await expect(editor).toBeVisible()
       // The second line of the fixture carries no place: the picker of the cell is empty.
       const row = editor.locator('[data-testid="line-editor-row"]').nth(1)
-      await chooseInPicker(row.getByLabel(/^Location/), 'Shelf 4')
-      await expect(row.getByLabel(/^Location/)).toHaveValue(`Shelf 4 ${SEP} P-4`)
+      await chooseInPicker(row.getByLabel(/^Storage place/), 'Shelf 4')
+      await expect(row.getByLabel(/^Storage place/)).toHaveValue(`Shelf 4 ${SEP} P-4`)
     })
 
     /**

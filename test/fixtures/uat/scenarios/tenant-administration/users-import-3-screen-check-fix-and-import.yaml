@@ -170,7 +170,7 @@ expected_outcomes:
       method: gui_screen
       detail: >
         Step 8 shows, in Russian, the title "Импорт пользователей", the button "Скачать шаблон", the button "Проверить файл" and the heading "Результат проверки"; in Kazakh,
-        the title "Пайдаланушыларды импорттау", the button "Үлгіні жүктеу", the button "Файлды тексеру" and the heading "Тексеру нәтижесі". None of the texts in
+        the title "Пайдаланушыларды импорттау", the button "Үлгіні жүктеп алу", the button "Файлды тексеру" and the heading "Тексеру нәтижесі". None of the texts in
         those languages is the English text and none shows a message key (such as usersImport.title). The Kazakh texts are machine drafts: a wording remark is a MINOR note, not a failure.
       evidence: Screenshots in the two languages.
     on_fail:

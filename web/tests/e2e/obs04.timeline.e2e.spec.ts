@@ -118,7 +118,7 @@ test.describe('OBS-04 timeline browser flow', () => {
     await mockMeAccess(page, 'operator')
     await loginWithToken(page, TOKEN_PROCESS_OPERATOR)
 
-    const instancesHeading = page.getByRole('heading', { name: 'Instances' })
+    const instancesHeading = page.getByRole('heading', { name: 'Running processes' })
     await expect(instancesHeading).toBeVisible()
     await page.screenshot({ path: 'test-results/obs04-01-instances.png', fullPage: true })
 
@@ -130,7 +130,7 @@ test.describe('OBS-04 timeline browser flow', () => {
       await firstInstanceLink.click()
     }
 
-    await expect(page.getByRole('heading', { name: 'Instance' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Running process', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Timeline' }).click()
     await expect(page.getByRole('heading', { name: 'Timeline' })).toBeVisible()
 

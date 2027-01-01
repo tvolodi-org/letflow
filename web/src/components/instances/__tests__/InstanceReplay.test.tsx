@@ -153,7 +153,7 @@ describe('T-1635 InstanceReplay', () => {
     vi.mocked(instancesApi.timeline).mockResolvedValue({ items: [], next_cursor: null, count: 0 } as never)
     renderReplay()
     await waitFor(() => expect(screen.getByTestId('instance-replay')).toHaveAttribute('data-coverage', 'none'))
-    expect(screen.getByText(/No path was recorded for this instance/)).toBeInTheDocument()
+    expect(screen.getByText(/No path was recorded for this process/)).toBeInTheDocument()
     expect(screen.getByTestId('instance-process-diagram')).toBeInTheDocument()
     expect(screen.queryByTestId('replay-range')).toBeNull()
   })

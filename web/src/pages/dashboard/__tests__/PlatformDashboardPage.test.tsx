@@ -7,7 +7,8 @@
  *
  * TC-REQ369-01/02: AC1 — fixed "Platform Overview" heading, never any
  *   tenant-branded copy (tenantDisplayName / "your workspace" /
- *   "Tenant name could not be loaded" / "Unknown workspace"), and the
+ *   "Tenant name could not be loaded" / "Company name could not be loaded" /
+ *   "Unknown workspace"), and the
  *   component never calls useTenantContext() (static import-scan, since the
  *   module itself is never imported by this file — see below).
  * TC-REQ369-03: AC2 — tenant-count tile renders the mocked
@@ -116,6 +117,7 @@ describe('REQ-369 — PlatformDashboardPage', () => {
     const rendered = document.body.textContent ?? ''
     expect(rendered).not.toMatch(/your workspace/i)
     expect(rendered).not.toMatch(/Tenant name could not be loaded/i)
+    expect(rendered).not.toMatch(/Company name could not be loaded/i)
     expect(rendered).not.toMatch(/Unknown workspace/i)
   })
 

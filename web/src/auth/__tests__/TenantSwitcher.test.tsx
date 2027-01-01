@@ -149,7 +149,7 @@ describe('TenantSwitcher — REQ-384 §6.1 (AC1 render-gate + outcome wiring)', 
     fireEvent.click(screen.getByTestId('tenant-switcher-option-tenant-b'))
 
     await waitFor(() => expect(screen.getByTestId('tenant-switcher-error')).toBeInTheDocument())
-    expect(screen.getByTestId('tenant-switcher-error')).toHaveTextContent('Could not switch tenant.')
+    expect(screen.getByTestId('tenant-switcher-error')).toHaveTextContent('Could not switch company.')
     expect(screen.getByTestId('tenant-switcher-retry')).toBeInTheDocument()
   })
 })

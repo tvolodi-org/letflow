@@ -50,7 +50,7 @@ actors:
 preconditions:
 - description: >-
     The Qoimeks QA tenant has the stock module active, and its synthetic data is loaded; record the item, place
-    and balance counts at the start of the run (Items screen total, Locations total, Balances rows), and some
+    and balance counts at the start of the run (Items screen total, Storage places total, Balances rows), and some
     opening balances are negative.
   check: system_seeded
   detail: >-
@@ -65,7 +65,7 @@ preconditions:
 - description: >-
     Sign in as actor-qoimeks-qa2-storekeeper (username qoimeks-qa2-storekeeper), the roster STOREKEEPER, a tenant-wide reader holding StockRead (not restricted to one org unit), at https://qoimeks-qa2.letflow.qa.bizdala.com/?realm=qoimeks-qa2.
     Confirm the tenant before any action. Record the item, place and balance counts at the start of the run
-    (Items screen total, Locations total, Balances rows) and compare to those; every seeded
+    (Items screen total, Storage places total, Balances rows) and compare to those; every seeded
     balance with a responsible employee, one org unit QOI-OU-1. Approval rules (explicit state, owner D-165, set by the operator before the walk and read at the start, never the default): stock_opening / approve OFF and stock_quick_count / approve ON; another state or an unreadable rule is BLOCKED-by-environment.
   check: runner_prepared
   detail: >-

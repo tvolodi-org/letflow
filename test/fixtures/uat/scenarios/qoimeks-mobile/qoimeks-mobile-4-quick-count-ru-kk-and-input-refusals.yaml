@@ -122,7 +122,7 @@ expected_outcomes:
     description: The Quick count screen is fully in Russian and fits a phone width.
     verification:
       method: gui_screen
-      detail: Step 2 shows the navigation entry and the title "Быстрый пересчёт", the line "Пересчитайте одну позицию на складе и зафиксируйте фактическое количество.", the labels "Позиция", "Местонахождение", "Подразделение", "Фактическое количество", "Причина", and the reasons "Пересчёт", "Найдено", "Недостача", "Повреждено", "Другое"; no English words, no raw keys such as "stock.qc.title"; the text is inside the 390 px width, with no horizontal scroll bar and no overlapping controls.
+      detail: Step 2 shows the navigation entry and the title "Быстрый пересчёт", the line "Пересчитайте одну позицию в месте хранения и зафиксируйте фактическое количество.", the labels "Позиция", "Место хранения", "Подразделение", "Фактическое количество", "Причина", and the reasons "Пересчёт", "Найдено", "Недостача", "Повреждено", "Другое"; no English words, no raw keys such as "stock.qc.title"; the text is inside the 390 px width, with no horizontal scroll bar and no overlapping controls.
       evidence: Screenshots of step 2 at 390 px.
     on_fail:
       severity: MAJOR
@@ -153,7 +153,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 7 shows the title "Жылдам санақ" and the labels "Позиция", "Орналасу жері", "Бөлімше", "Нақты саны", "Себеп"; the reasons "Қайта санақ", "Табылды", "Жетіспейді", "Зақымдалған", "Басқа";
+        Step 7 shows the title "Жылдам санақ" and the labels "Позиция", "Сақтау орны", "Бөлімше", "Нақты саны", "Себеп"; the reasons "Қайта санақ", "Табылды", "Жетіспейді", "Зақымдалған", "Басқа";
         steps 8 to 11 show the refusals "Міндетті өріс", "Нақты санды енгізіңіз.", "Сан теріс болуы мүмкін емес.", "9-дан артық ондық таңба болмауы керек.", "«Басқа» үшін ескертпе енгізіңіз."; no English words and no raw keys (the Kazakh file itself uses the words "Позиция" and "Партия" as they are in Russian); nothing is recorded.
       evidence: Screenshots of steps 7 to 11 at 390 px.
     on_fail:
@@ -164,7 +164,7 @@ expected_outcomes:
     description: At 1440 px both languages read correctly and the language returns to English.
     verification:
       method: gui_screen
-      detail: Step 12 shows the same texts as EO-001 and EO-004 in the wider layout without cut-off text; after switching back, the title reads "Quick count" and the line "Count a single item at a location and record the actual quantity.".
+      detail: Step 12 shows the same texts as EO-001 and EO-004 in the wider layout without cut-off text; after switching back, the title reads "Quick count" and the line "Count a single item at a storage place and record the actual quantity.".
       evidence: Screenshots of step 12 in the three languages.
     on_fail:
       severity: MINOR

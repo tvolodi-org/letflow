@@ -67,9 +67,9 @@ describe('L1 row actions', () => {
     renderCodes('/admin/codes')
     fireEvent.click(within(await row('FREE-1')).getByRole('button', { name: 'Assign' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('radio', { name: 'Location' })).toBeChecked()
+    expect(within(dialog).getByRole('radio', { name: 'Storage place' })).toBeChecked()
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Item' }))
-    fireEvent.click(within(dialog).getByRole('radio', { name: 'Location' }))
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Storage place' }))
     await within(dialog).findByRole('option', { name: 'A-01 - Aisle' })
     fireEvent.change(within(dialog).getByLabelText('Target'), { target: { value: 'l1' } })
     const before = queryBodies(clientMock, 'code_tag').length
@@ -121,7 +121,7 @@ describe('L2 history', () => {
     await waitFor(() => expect(within(detail).getAllByTestId('datatable-row')).toHaveLength(2))
     const rows = within(detail).getAllByTestId('datatable-row')
     expect(rows[0]).toHaveTextContent('A-01')
-    expect(rows[0]).toHaveTextContent('Location')
+    expect(rows[0]).toHaveTextContent('Storage place')
     expect(rows[1]).toHaveTextContent('ITEM-1')
     expect(rows[1]).toHaveTextContent('open')
     const q = queryBodies(clientMock, 'code_assignment').find((b) =>
