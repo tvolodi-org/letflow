@@ -327,6 +327,7 @@
   "stock.voice.post.cancel": "Cancel",
   "stock.voice.post.close": "Close",
   "stock.voice.post.heard": "Command heard: opening the confirmation",
+  "stock.voice.post.typed": "Nothing posted: a typed phrase does not post the document. Say the command into the microphone",
   "stock.voice.post.noVoice": "No voice on this device: read the screen",
   "stock.voice.post.practiceSummary": "Post the document: issue, 5 pieces, place R D 4. (Training: nothing is posted)",
   "stock.voice.post.practiceDone": "Training finished: nothing was posted",

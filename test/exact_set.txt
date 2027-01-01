@@ -152,6 +152,7 @@ test/letflow/plugs/auth_pipeline_configurable_verifier_test.exs  # access: who m
 test/letflow/plugs/auth_pipeline_scope_on_test.exs  # access: who may read or write
 test/letflow/plugs/auth_pipeline_scope_test.exs  # access: who may read or write
 test/letflow/plugs/auth_pipeline_test.exs  # access: who may read or write
+test/letflow/plugs/authorize_either_key_test.exs  # access: who may read or write
 test/letflow/plugs/authorize_scope_on_test.exs  # access: who may read or write
 test/letflow/plugs/authorize_test.exs  # access: who may read or write
 test/letflow/plugs/client_ip_config_test.exs  # access: who may read or write

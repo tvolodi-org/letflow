@@ -799,7 +799,11 @@ the code that holds it; paths are cited without line numbers.
    and the `ledger.posted` audit entries carry the actor) and the `Cards` rules beyond field validation are not run
    (the org unit is checked at issue); the posting stores `asset_card_id` on each line record (assets 0.38.0) for a document
    of at most 23 lines (a handler call has 49 writes); the document read derives it from the asset entry for every
-   length, and the stored field stays empty for a longer document and for one posted before 0.38.0; `posting_check` needs `StockRead` (else `null`) and detects a forged `posting` variable as
+   length, and the stored field stays empty for a document of 24 to 47 lines and for one posted before 0.38.0. The issue
+   takes at most 47 lines (422 `too_many_lines_to_post`, the draft stays a draft; a draft holds up to 100): a longer
+   document cannot be posted within the 49 writes. One of more than 47 lines issued before this refusal cannot be
+   posted either: its author withdraws it (`POST /documents/:id/withdraw`; `POST /documents/:id/cancel` if its posting
+   never started) and it is drafted again in parts; `posting_check` needs `StockRead` (else `null`) and detects a forged `posting` variable as
    `mismatch`. `POST /documents/:id/reverse` of a posted change of kind (`AssetsReverse`) starts
    `assets_kind_change_reversal` (modules `assets` 0.36.0 and `stock` 0.35.0); completing its task runs both
    `reverse_document` handlers in ONE transaction: both entries are reversed, both marks become `reversed` and the
