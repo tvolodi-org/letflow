@@ -414,14 +414,14 @@ defmodule Letflow.Modules.Hr.LeaveTest do
     o: o,
     emp: emp
   } do
-    app = apply!(a, o, emp, %{"date_from" => "2026-12-28", "date_to" => "2027-01-05"})
+    app = apply!(a, o, emp, %{"date_from" => "2027-12-28", "date_to" => "2028-01-05"})
     assert app["count"] == nil
-    assert [%{"code" => "calendar_missing", "year" => 2027}] = app["warnings"]
+    assert [%{"code" => "calendar_missing", "year" => 2028}] = app["warnings"]
 
     path = "/leave-applications/#{app["record_id"]}"
     no_calendar = hr_call(a, :post, path <> "/approve", o)
     refused(no_calendar, "calendar_missing")
-    assert body_of(no_calendar)["year"] == 2027
+    assert body_of(no_calendar)["year"] == 2028
     assert body_of(hr_call(a, :get, path, o))["state"] == "draft"
 
     # the order of an application "not needed" is refused at its approval too, with no number
@@ -435,8 +435,8 @@ defmodule Letflow.Modules.Hr.LeaveTest do
     order =
       order!(a, o, emp, body_of(skipped)["record_id"], %{
         "leave_type" => "annual_leave",
-        "date_from" => "2026-12-28",
-        "date_to" => "2027-01-05"
+        "date_from" => "2027-12-28",
+        "date_to" => "2028-01-05"
       })
 
     refused(approve(a, o, order), "calendar_missing")

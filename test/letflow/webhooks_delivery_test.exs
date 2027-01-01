@@ -249,6 +249,25 @@ defmodule Letflow.WebhooksDeliveryTest do
       assert first.last_error == "transport error: response too large"
     end
 
+    for {name, slug, status_line} <- [
+          {"404", "t5638-cap-404", "404 Not Found"},
+          {"302", "t5638-cap-302", "302 Found"},
+          # `:httpc` retries a 503 with `Retry-After` by itself unless told not to, and drops
+          # the first answer: the cap must see that answer too.
+          {"503 with Retry-After", "t5638-cap-retry", "503 Busy\r\nretry-after: 0"}
+        ] do
+      test "a complete #{name} answer over the cap is refused" do
+        head =
+          "HTTP/1.1 #{unquote(status_line)}\r\nconnection: close\r\n" <>
+            "content-length: #{byte_size(@over_cap)}\r\n\r\n"
+
+        first = first_attempt_for(unquote(slug), {:raw, [head, @over_cap]})
+
+        assert first.status == :FAILED
+        assert first.last_error == "transport error: response too large"
+      end
+    end
+
     # The answers below never complete: without a watch on the connection they end in
     # "timeout" after everything sent has been kept in memory.
     for {name, slug, head} <- [

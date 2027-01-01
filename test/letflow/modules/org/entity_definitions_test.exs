@@ -41,6 +41,8 @@ defmodule Letflow.Modules.Org.EntityDefinitionsTest do
         {"post_code", "string", false, false},
         {"legal_address_kk", "string", false, false},
         {"legal_address_ru", "string", false, false},
+        {"contract_place_kk", "string", false, false},
+        {"contract_place_ru", "string", false, false},
         {"bank_bik", "string", false, false},
         @active
       ] ++ @external_ref,
