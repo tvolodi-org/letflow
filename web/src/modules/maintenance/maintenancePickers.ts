@@ -10,11 +10,11 @@
  *  The display of each kind (rule 17 of the design system, the display of the family of REQ-970):
  *  - the EQUIPMENT is `CODE – Title`: its inventory number is what people type and read aloud;
  *  - the CLASS, the METER and the PERSON are the translated name first and the code small;
- *  - the METER keeps its unit in the extra text of the option: it is searched and never shown (the picker shows
- *    the name and the code only).
+ *  - the METER names its unit next to the name ('Run hours (h)'): a person types the value into the field beside
+ *    it and must know the unit before typing it.
  *  Never an id and never a UUID: the name and the code are the only two things a picker shows. */
 import { useCallback } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { usersApi } from '@/api/identity'
 import { entitiesApi } from '@/api/entities'
@@ -80,38 +80,6 @@ export function userOption(u: Pick<User, 'id' | 'username' | 'display_name'>): R
   return { value: u.id, name: u.display_name !== '' ? u.display_name : u.username, code: u.username }
 }
 
-/** The one equipment of the address: the form that opens with an equipment reads it by its id, so the field
- *  shows its number and its name and never the id. */
-export function useEquipmentCard(id: string): {
-  card: EntityRecord | null
-  error: unknown
-  isError: boolean
-  isPending: boolean
-  refetch: () => void
-} {
-  const { session } = useAuth()
-  const tenantId = session?.tenant_id ?? ''
-  const query = useQuery({
-    queryKey: ['maintenance', 'equipment', tenantId, id],
-    queryFn: async () => {
-      const res = await entitiesApi.queryRecords(ASSET_CARD, {
-        filters: [{ field: 'record_id', op: 'in' as const, value: [id] }],
-        page_size: 1,
-      })
-      return res.items.find((r) => r.record_id === id) ?? null
-    },
-    enabled: id !== '',
-    retry: false,
-  })
-  return {
-    card: query.data ?? null,
-    error: query.error,
-    isError: query.isError,
-    isPending: query.isPending,
-    refetch: () => void query.refetch(),
-  }
-}
-
 /** The loader of the equipment picker: the server is asked as the user types, through the query route the
  *  screen already reads (the number of the card and its name are two searches there). The list it shows is
  *  partial, and the picker says so.
@@ -137,7 +105,7 @@ export function useEquipmentLoader(currentId = '', emptyChoice = ''): RefPickerL
         // The equipment of the field is not in the list: it is read by its id, so it stays visible by its name.
         current = await queryClient
           .fetchQuery({
-            queryKey: ['maintenance', 'equipment', tenantId, currentId],
+            queryKey: maintenanceQueryKeys.equipment(tenantId, currentId),
             queryFn: async () => {
               const res = await entitiesApi.queryRecords(ASSET_CARD, {
                 filters: [{ field: 'record_id', op: 'in' as const, value: [currentId] }],
@@ -177,7 +145,7 @@ export function useClassLoader(emptyChoice: string, currentId = '', unknownWord 
         // class the server does not know any more keeps the word of the screen (never its id).
         current = await queryClient
           .fetchQuery({
-            queryKey: ['maintenance', 'class', tenantId, currentId],
+            queryKey: maintenanceQueryKeys.class(tenantId, currentId),
             queryFn: () => maintenanceApi.getClass(currentId),
             retry: false,
           })
@@ -208,7 +176,7 @@ export function usePeopleLoader(): RefPickerLoader {
     async (term: string) => {
       const search = term.trim()
       const page = await queryClient.fetchQuery({
-        queryKey: ['maintenance', 'people', tenantId, search],
+        queryKey: maintenanceQueryKeys.people(tenantId, search),
         queryFn: () => usersApi.list({ search: search === '' ? undefined : search, status: 'active', page_size: PEOPLE_PAGE_SIZE }),
         retry: false,
       })

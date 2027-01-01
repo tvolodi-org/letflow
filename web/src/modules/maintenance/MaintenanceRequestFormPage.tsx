@@ -8,10 +8,11 @@
  *  written in the pane of the list, never on a page of its own). The address `admin/maintenance/requests/new`
  *  opens it in that pane; the list stays on the screen while it is open. */
 import { useEffect, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
+import { entitiesApi } from '@/api/entities'
 import { useToast } from '@/hooks/useToast'
 import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { Button } from '@/components/ui/Button'
@@ -27,12 +28,46 @@ import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, URGENCIES, type Urgency } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAX_DESCRIPTION, MAX_PHOTOS, codePoints, errorMessageId, photoErrorId } from './maintenanceModel'
-import { cardText, useEquipmentCard, useEquipmentLoader } from './maintenancePickers'
+import type { EntityRecord } from '@/types/api'
+import { ASSET_CARD, cardText, useEquipmentLoader } from './maintenancePickers'
 
 interface StagedPhoto {
   key: string
   name: string
   blob: Blob
+}
+
+/** The one equipment of the address: the form that opens with an equipment reads it by its id, so the field
+ *  shows its number and its name and never the id. The hook lives here, in the screen that draws the state of
+ *  the query (the `QueryStateBoundary` below), not in the file of the pickers. */
+function useEquipmentCard(id: string): {
+  card: EntityRecord | null
+  error: unknown
+  isError: boolean
+  isPending: boolean
+  refetch: () => void
+} {
+  const { session } = useAuth()
+  const tenantId = session?.tenant_id ?? ''
+  const query = useQuery({
+    queryKey: maintenanceQueryKeys.equipment(tenantId, id),
+    queryFn: async () => {
+      const res = await entitiesApi.queryRecords(ASSET_CARD, {
+        filters: [{ field: 'record_id', op: 'in' as const, value: [id] }],
+        page_size: 1,
+      })
+      return res.items.find((r) => r.record_id === id) ?? null
+    },
+    enabled: id !== '',
+    retry: false,
+  })
+  return {
+    card: query.data ?? null,
+    error: query.error,
+    isError: query.isError,
+    isPending: query.isPending,
+    refetch: () => void query.refetch(),
+  }
 }
 
 function newKey(): string {
