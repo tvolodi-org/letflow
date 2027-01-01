@@ -390,8 +390,9 @@ acceptance criterion 2**:
   so option (b) is R-Co's own model and not Letflow's. D2 dropped the `tenant_id`
   column from the ten tables it shipped; the tenant-schema tables built since
   are split, some carrying the column and some not, and the records disagree about a
-  new one (0053 D1 and 0076 D6 say no column; 0066 D5, 0067, 0068 D3, 0074 and 0086
-  D2 keep the column in the tenant table).
+  new one (0053 D1 and 0076 R3 rule 6 say no column; 0066 D5 (the generic saved views
+  record), 0067 D2 (the tenant `x_` layer record), 0068 D3, 0074 P2 and 0086 D2 keep
+  the column in the tenant table).
 - Whichever of the three options (tenant_id column / schema-per-tenant /
   database-per-tenant) is chosen, state how it interacts with Ecto/Postgres
   concretely: a plain `tenant_id` column is a normal Ecto field plus a

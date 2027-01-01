@@ -31,8 +31,9 @@ column from the ten tables it shipped — the eight schema-isolated business tab
 plus `users` and `groups` — while D3 keeps it on the four structurally-global tables
 where it is a real foreign key; the tenant-schema tables built since are split, some
 carrying the column and some not, and the records disagree on the point (0053 D1 and
-0076 D6 say no column; 0066 D5, 0067, 0068 D3, 0074 and 0086 D2 keep the column in
-the tenant table). S1 (identity/tenancy) is done and S2 migrations exist (REQ-022's
+0076 R3 rule 6 say no column; 0066 D5 (the generic saved views record), 0067 D2 (the
+tenant `x_` layer record), 0068 D3, 0074 P2 and 0086 D2 keep the column in the tenant
+table). S1 (identity/tenancy) is done and S2 migrations exist (REQ-022's
 `Letflow.TenantProvisioning`, REQ-023's event-store tables, REQ-027's
 `process_definitions`) — INV-1's preconditions are met and it is checkable today. This
 paragraph previously described 0003 as pending and left the mechanism unnamed; both
