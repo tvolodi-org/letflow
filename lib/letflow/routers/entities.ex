@@ -242,6 +242,15 @@ defmodule Letflow.Routers.Entities do
   `redact_page/2` again — same redaction outcome on both shapes, one
   policy owner.
 
+  ## Scope class of `GET /definitions/active/:name` (IMPL-526-A, SEC-526-R01)
+
+  The route is `:self_service`, so `Letflow.Api.Scope.Enforce` does not refuse a scoped caller
+  and the handler narrows instead, BEFORE any row is read: a name the caller may not query
+  (`Letflow.Entities.Query.Compiler.type_queryable?/3` over the `:EntitiesQuery` scope set, plus
+  `Letflow.Entities.ModuleReadGate` for a scoped caller) answers the same 404 as a name with no
+  definition; `TypeAccess` then applies as on every definition read. Not `on`, or a tenant-wide
+  caller, is unshaped. The other three definition reads stay `:tenant_wide`.
+
   ## INV-5 — not-found and cross-tenant are the same bytes
 
   `{:error, :not_found}` from the three definition getters and
@@ -331,7 +340,7 @@ defmodule Letflow.Routers.Entities do
   # Moving either below the bare :id route silently breaks it with no compile
   # error and no warning.
 
-  authz_get "/definitions/active/:name", :EntitiesDefinitionsRead, scope: :tenant_wide do
+  authz_get "/definitions/active/:name", :EntitiesDefinitionsRead, scope: :self_service do
     handle_get_active_definition_by_name(conn, conn.params["name"])
   end
 
@@ -989,13 +998,28 @@ defmodule Letflow.Routers.Entities do
 
   # ══ GET /entities/definitions/active/:name ════════════════════════════
 
+  # IMPL-526-A (SEC-526-R01): the route is `:self_service`, so the scope shaping is here and it
+  # runs BEFORE any row is read. The set is the one of `:EntitiesQuery` (SEC-526-Q1 = Q1-a); a
+  # name the caller may not query answers the same 404 as a name with no definition. "May not
+  # query" includes the types a module's read permission refuses (`ModuleReadGate`, T-1864), as
+  # on the query path; a tenant-wide caller (`:all`) is not shaped at all.
   defp handle_get_active_definition_by_name(conn, name) do
-    render_get_definition(
-      conn,
-      conn.assigns.auth_context.user_id,
-      Definitions.get_active_definition_by_name(name, prefix!(conn))
-    )
+    {conn, scope_set} = ScopeGate.scope_set(conn, :EntitiesQuery)
+
+    if Compiler.type_queryable?(scope_set, name, prefix!(conn)) and
+         not module_refused?(conn, scope_set, name) do
+      render_get_definition(
+        conn,
+        conn.assigns.auth_context.user_id,
+        Definitions.get_active_definition_by_name(name, prefix!(conn))
+      )
+    else
+      Response.not_found(conn)
+    end
   end
+
+  defp module_refused?(_conn, :all, _name), do: false
+  defp module_refused?(conn, _scope_set, name), do: name in ModuleReadGate.denied(conn)
 
   # ══ GET /entities/definitions/by-name/:name ═══════════════════════════
 

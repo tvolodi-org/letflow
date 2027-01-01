@@ -80,6 +80,8 @@ defmodule Letflow.Api.RouteScopeSelfServiceEntryTest do
     rejects(route: "GET /entities/records/:entity_type")
     rejects(route: "GET /definitionsx/list")
     rejects(route: "GET /labelsx")
+    rejects(route: "GET /entities/definitionsx")
+    rejects(route: "GET /entities")
   end
 
   test "a route under /definitions is accepted, a path-segment match" do
@@ -94,6 +96,17 @@ defmodule Letflow.Api.RouteScopeSelfServiceEntryTest do
       accepted = entry(route: "GET " <> path, key: :MyAccessRead, ruling: "SEC-551-labels")
       assert SelfServiceEntry.validate!(accepted) == accepted
     end
+  end
+
+  test "a route under /entities/definitions is accepted (IMPL-526-A)" do
+    accepted =
+      entry(
+        route: "GET /entities/definitions/active/:name",
+        key: :EntitiesDefinitionsRead,
+        ruling: "SEC-526-R01"
+      )
+
+    assert SelfServiceEntry.validate!(accepted) == accepted
   end
 
   test "a key that is not an atom is rejected" do

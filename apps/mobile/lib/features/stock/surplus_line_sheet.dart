@@ -36,6 +36,7 @@ class SurplusLineSheet extends StatefulWidget {
     super.key,
     required this.draft,
     required this.pickers,
+    this.refusalKey,
   });
 
   final SurplusDraft draft;
@@ -43,6 +44,12 @@ class SurplusLineSheet extends StatefulWidget {
   /// The master data: the active items, the active units and the lots of
   /// the chosen item.
   final PickerLoader pickers;
+
+  /// The key of the refusal that opened the form (REQ-745 AC4). Its sentence
+  /// is the first line under the title: the sentence of the screen is hidden
+  /// behind the form. Null when the form was opened in another way: the form
+  /// says then what it always said.
+  final String? refusalKey;
 
   @override
   State<SurplusLineSheet> createState() => _SurplusLineSheetState();
@@ -186,6 +193,13 @@ class _SurplusLineSheetState extends State<SurplusLineSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // The refusal that opened the form is on the screen behind it:
+            // the form carries the sentence as its first line (REQ-745 AC4).
+            if (widget.refusalKey != null)
+              Text(
+                key: const Key('stock-surplus-refusal'),
+                tr(widget.refusalKey!),
+              ),
             if (widget.draft.codeNotUsable)
               Text(
                 key: const Key('stock-surplus-code-not-usable'),
