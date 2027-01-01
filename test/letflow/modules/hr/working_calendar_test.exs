@@ -364,6 +364,41 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
       assert row["date"] == "2026-12-02"
     end
 
+    # The form of the screen (web/src/modules/hr/HrCalendarDayForm.tsx) sends the date, the kind
+    # and the name on every save, also when only the name was typed: the date the day already has
+    # is no clash with the day itself (lib/letflow/modules/hr/working_calendar.ex).
+    test "a correction that carries the day's own date is not refused as a taken date", %{
+      a: a,
+      o: o
+    } do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+      {one, partner} = swap!(a.schema_name, "2026-12-07", "2026-12-12", o)
+
+      for {id, date} <- [
+            {day["id"], "2026-12-01"},
+            {one["id"], "2026-12-07"},
+            {partner, "2026-12-12"}
+          ] do
+        assert {:ok, renamed} =
+                 WorkingCalendar.update(
+                   a.schema_name,
+                   id,
+                   %{"date" => date, "name" => "Corrected"},
+                   %{actor_id: o}
+                 )
+
+        assert renamed["name"] == "Corrected"
+        assert renamed["date"] == date
+      end
+
+      # a date another row holds is still refused
+      assert {:error, :calendar_day_exists} =
+               WorkingCalendar.update(a.schema_name, day["id"], %{"date" => "2026-12-07"}, %{
+                 actor_id: o
+               })
+    end
+
     test "a refused correction leaves the row unchanged and writes no change-log line", %{
       a: a,
       o: o
