@@ -89,7 +89,7 @@ describe('REQ-965 the pickers of the stock family', () => {
     fakeMasters(clientMock, { ...DATA, location_node: [] })
     renderStock(NEW, withPost)
     const state = await screen.findByTestId('stock-picker-location-empty')
-    expect(state).toHaveTextContent('There is no active place to choose.')
+    expect(state).toHaveTextContent('There is no active storage place to choose.')
   })
 
   it('SP-5 the keyboard of the department picker: ArrowDown opens the list and moves the row, Enter picks, Escape closes the list first', async () => {

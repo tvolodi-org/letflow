@@ -255,7 +255,8 @@ function findPlaceWords(files: string[], assets: boolean): Finding[] {
       const lang = languages.get(i + 1)
       if (!lang) return
       const { key, texts } = valueTextsOf(text)
-      if (key !== null && (PLACE_WORD_EXCEPTIONS[rel] ?? []).includes(key)) return
+      const relSrc = path.relative(SRC, file)
+      if (key !== null && (PLACE_WORD_EXCEPTIONS[relSrc] ?? []).includes(key)) return
       for (const value of texts) {
         if (!value || isIdentifier(value)) continue
         // a placeholder ({item}, {location}) is the name of a parameter, not a word a person reads
@@ -418,6 +419,28 @@ describe('T-5435: the word "tenant" is gone from the company screens', () => {
 })
 
 describe('T-5435: one name for a place and an error that says what is allowed', () => {
+
+  it('the sentences of the stock, the codes, the catalogue and the tasks call a place a storage place', () => {
+    // The design of 1 Jan 2027 ("One word for a place") is not a rule about the labels only: the
+    // sentences of the same screens carry the word too, so one screen shows one name.
+    const storage = walk(SRC).filter((f) => STORAGE_PLACE_AREAS.some((a) => f.includes(a)))
+    const findings = findPlaceWords(storage, false)
+    expect(
+      findings.map((f) => `${f.word} in ${f.file}:${f.line} — ${f.text}`),
+      'the stock, the codes, the catalogue, the tasks and the module of the places say storage place / место хранения / сақтау орыны in every sentence',
+    ).toEqual([])
+  })
+
+  it('the screens of the assets call the place a place (an asset also stands in an office)', () => {
+    // The assets keep "place" (the design of 1 Jan 2027): the word "location" is not it, the word
+    // "place" is. The Russian and the Kazakh of the assets keep "Место" and "орын".
+    const assets = walk(SRC).filter((f) => f.includes(ASSET_AREA))
+    const findings = findPlaceWords(assets, true)
+    expect(
+      findings.map((f) => `${f.word} in ${f.file}:${f.line} — ${f.text}`),
+      'the screens of the assets say place, and their Russian and Kazakh keep Место and орын',
+    ).toEqual([])
+  })
   it('no catalogue of a company screen names a place with the old words', () => {
     // The owner decided on 1 Jan 2027: the Russian of "location" is gone from the company screens.
     // The stems are matched WITHOUT regard to case («Местонахождение» stood in a sentence, in lower

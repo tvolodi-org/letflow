@@ -113,7 +113,7 @@ describe('W-3 Z-3 buttons on the balances screen', () => {
     await userEvent.click(await screen.findByTestId('official-form-menu'))
     expect(screen.getByTestId('form-z3-pdf')).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByTestId('form-z3-docx')).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByTestId('stock-card-hint')).toHaveTextContent('Choose an item and a place to print the stock card.')
+    expect(screen.getByTestId('stock-card-hint')).toHaveTextContent('Choose an item and a storage place to print the stock card.')
     await userEvent.click(screen.getByTestId('form-z3-pdf'))
     expect(clientMock.getBlob).not.toHaveBeenCalled()
     await pick('Item', 'Bolt M8')

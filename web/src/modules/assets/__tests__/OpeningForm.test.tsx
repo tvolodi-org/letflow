@@ -208,7 +208,7 @@ describe('O-CH check, O-I1 issue, O-V views', () => {
     expect(items).toHaveLength(5)
     expect(items[0]).toHaveTextContent('Document: The department is not active.')
     expect(items[1]).toHaveTextContent('Line 1: The asset is already in the register')
-    expect(items[2]).toHaveTextContent('Line 1: The location is not active or not linked')
+    expect(items[2]).toHaveTextContent('Line 1: The place is not active or not linked')
     expect(items[3]).toHaveTextContent('Line 2: The material responsible is not an active employee.')
     expect(items[4]).toHaveTextContent('Line 2: The actual user is not an active employee.')
     expect(postsTo(clientMock, 'd1/check')).toHaveLength(1)

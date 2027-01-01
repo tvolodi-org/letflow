@@ -138,7 +138,7 @@ describe('T-2008 not_linked text', () => {
     const en = assetsMessages.en[id] as string
     const ru = assetsMessages.ru[id] as string
     const kk = assetsMessages.kk[id] as string
-    expect(en).toMatch(/location/i)
+    expect(en).toMatch(/place/i)
     expect(en).not.toMatch(/person/i)
     expect(en).toMatch(/link/i)
     expect(ru).toMatch(/Место/)

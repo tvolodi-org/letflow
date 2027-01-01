@@ -169,7 +169,7 @@ describe('W7-5 refusals', () => {
     vi.setSystemTime(new Date('2026-11-14T10:00:00Z'))
     const dialog = await openDialog('pdf')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Print' }))
-    expect(await screen.findByText('No stock that you may see at this location from 2026-11-01 to 2026-11-14.')).toBeInTheDocument()
+    expect(await screen.findByText('No stock that you may see at this storage place from 2026-11-01 to 2026-11-14.')).toBeInTheDocument()
   })
 
   it('422 sheet_too_long shows its reason', async () => {

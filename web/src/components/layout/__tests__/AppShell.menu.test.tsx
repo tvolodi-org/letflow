@@ -150,7 +150,7 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
   const GROUPED: [string, string, string][] = [
     ['exam', 'Экзамены', 'Емтихандар'],
     ['org', 'Организация', 'Ұйым'],
-    ['locations', 'Места хранения', 'Орындар'],
+    ['locations', 'Места хранения', 'Сақтау орындары'],
     ['catalog_items', 'Каталог', 'Каталог'],
     ['stock', 'Склад', 'Қойма'],
     ['assets', 'Активы', 'Активтер'],

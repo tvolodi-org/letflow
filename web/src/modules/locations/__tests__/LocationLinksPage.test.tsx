@@ -137,9 +137,9 @@ describe('L5 the departments and the places come first (REQ-959)', () => {
     fakeServer(clientMock, { org_unit: [], location_node: DATA.location_node, location_org_unit_link: [] })
     renderLocations('/admin/locations/links', both)
     const box = await screen.findByTestId('links-prerequisite')
-    expect(within(box).getByText('The departments and the places come first.')).toBeInTheDocument()
+    expect(within(box).getByText('The departments and the storage places come first.')).toBeInTheDocument()
     expect(within(box).getByRole('link', { name: 'Create a department' })).toHaveAttribute('href', '/admin/org/units')
-    expect(within(box).getByRole('link', { name: 'Create a place' })).toHaveAttribute('href', '/admin/locations')
+    expect(within(box).getByRole('link', { name: 'Create a storage place' })).toHaveAttribute('href', '/admin/locations')
     // the tools row (the mode tabs) stays drawn
     expect(screen.getAllByRole('tab').length).toBe(2)
   })
@@ -148,9 +148,9 @@ describe('L5 the departments and the places come first (REQ-959)', () => {
     fakeServer(clientMock, { org_unit: DATA.org_unit, location_node: [], location_org_unit_link: [] })
     renderLocations('/admin/locations/links') // LocationsWrite only
     const box = await screen.findByTestId('links-prerequisite')
-    expect(within(box).getByText('The departments and the places come first.')).toBeInTheDocument() // the text never changes with the role
+    expect(within(box).getByText('The departments and the storage places come first.')).toBeInTheDocument() // the text never changes with the role
     expect(within(box).queryByRole('link', { name: 'Create a department' })).toBeNull()
-    expect(within(box).getByRole('link', { name: 'Create a place' })).toBeInTheDocument()
+    expect(within(box).getByRole('link', { name: 'Create a storage place' })).toBeInTheDocument()
   })
 
   it('draws one empty state only: the right pane keeps its choose hint out of the prerequisite state', async () => {

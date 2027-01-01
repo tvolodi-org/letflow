@@ -181,7 +181,7 @@ describe('T1 create per kind', () => {
 })
 
 describe('T2 equal sides', () => {
-  const SAME = 'The From and To sides are the same. Change the department, the location or the responsible.'
+  const SAME = 'The From and To sides are the same. Change the department, the storage place or the responsible.'
   it('T2a equal sides are not sent and say why', async () => {
     renderStock(`${NEW}?kind=transfer`, withPost)
     await ready()

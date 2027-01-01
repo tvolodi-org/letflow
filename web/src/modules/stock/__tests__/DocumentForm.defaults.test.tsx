@@ -122,7 +122,7 @@ describe('T-3577 remembered values and messages', () => {
     if (kind === 'hand_over') expect(input('Storage place', side('to')).value).toBe('Shelf B')
     fireEvent.click(screen.getByTestId(kind === 'receipt' ? 'stock-picker-location-clear' : 'stock-picker-location-from-clear'))
     expect(input('Storage place', scope()).value).toBe('')
-    expect(scope().getByText('Choose the location.')).toBeInTheDocument()
+    expect(scope().getByText('Choose the storage place.')).toBeInTheDocument()
   })
 
   it('no linked employee, no location used, no department: each field says why it is empty', async () => {
@@ -130,7 +130,7 @@ describe('T-3577 remembered values and messages', () => {
     renderStock(`${NEW}?kind=receipt`, asUser)
     expect(await screen.findByText('Your account is not linked to an employee: choose one.')).toBeInTheDocument()
     expect(await screen.findByText('There is no active department to choose.')).toBeInTheDocument()
-    expect(await screen.findByText('Choose the location.')).toBeInTheDocument()
+    expect(await screen.findByText('Choose the storage place.')).toBeInTheDocument()
   })
 
   it.each([[new Error('server is down'), 'server is down'], [{ status: 500, message: '' }, '500']])('a list that cannot be read shows the error (%#)', async (failure, text) => {
@@ -147,7 +147,7 @@ describe('T-3577 remembered values and messages', () => {
 describe('REQ-959 the Save is blocked when a required reference is missing', () => {
   it.each([
     ['org_unit', 'There is no active department to choose.'],
-    ['location_node', 'There is no active place to choose.'],
+    ['location_node', 'There is no active storage place to choose.'],
     ['org_employee', 'There is no active employee to choose.'],
   ])('the %s list is empty: the Save is blocked and the picker says why', async (type, text) => {
     fakeMasters(clientMock, { ...MASTERS, [type]: [] })

@@ -136,7 +136,7 @@ describe('L9 refusals', () => {
     fireEvent.click(await screen.findByText('B-8 — Bolt M8'))
     fireEvent.change(await screen.findByLabelText('Minimum'), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Item or place not found. It may have been deleted, or the link is old.')).toBeInTheDocument()
+    expect(await screen.findByText('Item or storage place not found. It may have been deleted, or the link is old.')).toBeInTheDocument()
   })
   it('L10 a 422 minimum_invalid shows next to the field; master_inactive in a banner; a bad number sends nothing', async () => {
     clientMock.put.mockRejectedValueOnce(refusal(422, 'minimum_invalid')).mockRejectedValueOnce(refusal(422, 'master_inactive'))
@@ -151,7 +151,7 @@ describe('L9 refusals', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Enter a number, zero or more, up to 6 decimals.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('The item or the place is not active.')).toBeInTheDocument()
+    expect(await screen.findByText('The item or the storage place is not active.')).toBeInTheDocument()
   })
 })
 
