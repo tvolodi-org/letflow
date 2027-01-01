@@ -1,7 +1,9 @@
 /** Harness fixtures of the lines editor (T-1448, state list of the design repo NOTES.md "Lines editor"). The REAL stock document
  *  screens with invented data: new draft (empty state), 1, 20 and 100 lines (the maximum), validation, read-only posted view of
  *  150 lines, no permission, line by line, and the scan, paste and import results reached by a script that fires the events on
- *  mount. The loading and error states belong to the component, so they render `LFLinesEditor` directly. */
+ *  mount. The loading and error states belong to the component, so they render `LFLinesEditor` directly.
+ *  REQ-775 AC6 adds the picture set of a 1000-line transfer: the editor and the view, each at the top and at the bottom of
+ *  the virtual window (the rows in view of a document of 1000 lines). */
 import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -14,6 +16,7 @@ import DocumentNewPage from '@/modules/stock/documents/DocumentNewPage'
 import DocumentPage from '@/modules/stock/documents/DocumentPage'
 import { LinesEditor } from '@/modules/stock/documents/LinesEditor'
 import { StockIntlProvider } from '@/modules/stock/StockIntlProvider'
+import { holdHarnessReady } from '../fixtureFetch'
 import type { LineForm } from '@/modules/stock/documents/documentsModel'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -40,9 +43,18 @@ const ITEMS: [string, string, string][] = [
 ]
 const MASTERS: Record<string, EntityRecord[]> = {
   catalog_item: ITEMS.map(([code, name, policy], i) => rec(`i${i}`, 'catalog_item', { code, name, base_uom_id: 'm1', tracking_policy: policy, barcode: `46000${i}` })),
-  location_node: [rec('l1', 'location_node', { code: 'WH-1', name: 'Central warehouse' })],
-  org_unit: [rec('u1', 'org_unit', { code: 'GATEA', name: 'Gatea bakery' })],
-  org_employee: [rec('e1', 'org_employee', { code: 'E-1', full_name: 'Aigerim Sarsenova' })],
+  location_node: [
+    rec('l1', 'location_node', { code: 'WH-1', name: 'Central warehouse' }),
+    rec('l2', 'location_node', { code: 'WH-2', name: 'Trading warehouse' }),
+  ],
+  org_unit: [
+    rec('u1', 'org_unit', { code: 'GATEA', name: 'Gatea bakery' }),
+    rec('u2', 'org_unit', { code: 'GATEA-TR', name: 'Gatea trading' }),
+  ],
+  org_employee: [
+    rec('e1', 'org_employee', { code: 'E-1', full_name: 'Aigerim Sarsenova' }),
+    rec('e2', 'org_employee', { code: 'E-2', full_name: 'Daniyar Kassenov' }),
+  ],
   catalog_lot: [rec('t1', 'catalog_lot', { code: 'LOT-2026-001', item_id: 'i1' })],
   catalog_uom: [rec('m1', 'catalog_uom', { name: 'pcs' })],
 }
@@ -85,6 +97,16 @@ const DOCS: Record<string, Record<string, unknown>> = {
   'lines-100': doc('lines-100', 100),
   'lines-150': doc('lines-150', 150),
   'lines-1000': doc('lines-1000', 1000),
+  // REQ-775 AC6: the 1000-line transfer of the picture set. A transfer has two sides (REQ-721/723): the
+  // document's own department is the "from" side, the "to" side names its own department, place and man.
+  'lines-transfer-1000': doc('lines-transfer-1000', 1000, {
+    kind: 'transfer',
+    from_location_id: 'l1',
+    from_responsible_id: 'e1',
+    to_org_unit_id: 'u2',
+    to_location_id: 'l2',
+    to_responsible_id: 'e2',
+  }),
   'lines-posted-150': doc('lines-posted-150', 150, { state: 'posted', number: 'RC-000150', posted_at: '2026-11-03T10:00:00Z' }),
   'lines-bad': doc('lines-bad', 3, {
     lines: mkLines(3).map((l, i) => (i === 1 ? { ...l, quantity: '0' } : i === 2 ? { ...l, catalog_item_id: '' } : l)),
@@ -140,6 +162,46 @@ function Script({ step, children }: { step: () => boolean; children: ReactElemen
   return children
 }
 const button = (labels: string[]) => Array.from(document.querySelectorAll('button')).find((b) => labels.includes(b.textContent?.trim() ?? ''))
+/** The cap of the wait of a screen of the picture set: the safety net of a screen that never settles.
+ *  It is long enough for the screen on a loaded host: the render of the 1000 lines of the document (a
+ *  phone draws the whole list as cards of the page) starves the timers of the screen, and a poll of the
+ *  screen can come seconds late - a short cap gave the screen up before it had scrolled, and the picture
+ *  was then of the top of the document. The browser is not bound by it: the gate of the dev server
+ *  releases the load event of the page after 10 s (vite.config.ts, harnessGatePlugin). */
+const SETTLE_CAP_MS = 30000
+/** The polls the screen gets before the cap can end it: a screen whose first poll comes late (the timers
+ *  of the screen are starved by the render of the 1000 lines of the document) has to work at least a few
+ *  times, else it gives up before it has scrolled and the picture is of the top of the document. */
+const SETTLE_MIN_POLLS = 3
+/** REQ-775 AC6: a screen of the picture set drives itself (it scrolls to the window of the rows), so it holds
+ *  the ready signal of the harness until the scroll has settled: the picture is taken of the visible window
+ *  after the scroll, not of the page from its origin. */
+function Scrolled({ step, release: releaseEarly, children }: { step: () => boolean; release?: () => void; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    const started = Date.now()
+    let polls = 0
+    const id = window.setInterval(() => {
+      polls += 1
+      const settled = step()
+      if (settled || (polls >= SETTLE_MIN_POLLS && Date.now() - started > SETTLE_CAP_MS)) {
+        window.clearInterval(id)
+        // a moment, so the page has drawn the rows of that end before the picture is taken
+        window.setTimeout(() => {
+          release()
+          releaseEarly?.()
+        }, 500)
+      }
+    }, 60)
+    return () => {
+      window.clearInterval(id)
+      release()
+      releaseEarly?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return children
+}
 const setValue = (el: HTMLInputElement, v: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(el, v)
   el.dispatchEvent(new Event('input', { bubbles: true }))
@@ -207,6 +269,110 @@ const scrollLines = (at: number) => {
   if (!el || !document.querySelector('[data-testid="line-editor-row"]')) return false
   el.scrollTop = el.scrollHeight * at
   return true
+}
+const LAST_LINE = '1000' // the document of the picture set has 1000 lines
+const FIRST_LINE = '1'
+/** The ready signal of the harness is held from the moment the screen is CREATED, not from its mount: the
+ *  harness watches for the quiet from its first render, and a screen that drives itself (it scrolls to the
+ *  window of the rows) has to hold the signal before that watch begins, else the picture is taken of the
+ *  screen before it has settled. The hold is released when the screen has settled. */
+const readyHolds = new Map<string, () => void>()
+const holdReady = (name: string): (() => void) => {
+  const held = readyHolds.get(name)
+  if (held) return held
+  const release = holdHarnessReady()
+  const done = () => {
+    release()
+    readyHolds.delete(name)
+  }
+  readyHolds.set(name, done)
+  return done
+}
+/** How long the scroll of the page must hold before the picture is taken: the browser scrolls the page
+ *  again when the editor takes the focus, and the scroll is put back. The wait is a TIME and not a number
+ *  of polls: the render of a document of 1000 lines (a phone draws the whole list as cards of the page)
+ *  starves the timers of the screen - a poll of the screen can come seconds late on a loaded host - and a
+ *  count of polls would settle the screen before the scroll has held. */
+const SETTLED_MS = 900
+/** The number of a row of the document (the number of the line, 1..1000), read from the cell of the index. */
+const numberOfRow = (row: Element | undefined): string | undefined =>
+  row?.querySelector('td.is-idx')?.textContent?.trim()
+/** The element that scrolls on this screen: the page itself (a phone draws the whole list as cards of the page). */
+const pageScroller = (): HTMLElement => (document.scrollingElement as HTMLElement | null) ?? document.documentElement
+/** The phone of the design system (T-5428, the rule of the product itself): under 640 px the lines are
+ *  cards of the page, the panel of the rows has no scroll bar of its own and the page scrolls. */
+const isPhone = (): boolean =>
+  typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 640px)').matches
+    : window.innerWidth > 0 && window.innerWidth <= 640
+/** REQ-775 AC6: the window of the rows of the document at `at` (0 = the top of the virtual window, 1 = the
+ *  bottom of the last line).
+ *
+ *  At a wide window the rows live in a panel that holds the virtual window of the rows: the panel scrolls
+ *  inside itself, to its top or to its end, and only the rows that are in view are mounted. The page is NOT
+ *  scrolled there: the window of the rows is shot in a taller window of the browser, so the whole of the panel
+ *  stands in the picture (with the last line of the document) and the shell of the product stands as it is.
+ *
+ *  On a phone (T-5428) the panel has no scroll bar of its own (the whole list is drawn as cards of the
+ *  page) and the page scrolls: there the page goes to the lines of the document (the top state, so the
+ *  picture shows the lines and not the header of the document alone) or to its end (the bottom state, so
+ *  the last line of the document stands in the picture).
+ *
+ *  The scroll is repeated until the window has settled - the row of the first line of the document is mounted
+ *  at the top, the row of the last line at the bottom - so the picture is taken of the settled window and not
+ *  of the rows that were in view before. The wait is bounded by the cap of `Scrolled`. */
+const scrollWindow = (at: number) => {
+  let heldSince = 0
+  return () => {
+    const first = document.querySelector<HTMLElement>('[data-testid="line-saved-row"], [data-testid="line-row"], [data-testid="line-editor-row"]')
+    if (!first) return false
+    const panel = first.closest<HTMLElement>('[data-testid="lines-saved"], [data-testid="lines-scroll"]')
+    if (!panel) return false
+    const rows = panel.querySelectorAll<HTMLElement>('[data-testid="line-saved-row"], [data-testid="line-row"], [data-testid="line-editor-row"]')
+    if (rows.length === 0) return false
+    if (!isPhone()) {
+      // the panel holds the virtual window of the rows: it scrolls inside itself
+      panel.scrollTop = at === 0 ? 0 : panel.scrollHeight
+      // the rows of that end are drawn again after the panel has been scrolled: wait for the row of the
+      // first line of the document at the top, for the row of the last line at the bottom
+      const reached = at === 0 ? numberOfRow(rows[0]) === FIRST_LINE : numberOfRow(rows[rows.length - 1]) === LAST_LINE
+      return reached
+    }
+    // a phone (T-5428): the lines are cards of the page, the panel of the rows has no scroll bar of its
+    // own and the page scrolls
+    const page = pageScroller()
+    let want = 0
+    if (at === 0) {
+      const lines = document.querySelector<HTMLElement>('.lf-le__saved')
+      if (!lines) return false
+      want = Math.max(0, lines.getBoundingClientRect().top + page.scrollTop - 8)
+    } else {
+      want = page.scrollHeight
+    }
+    page.scrollTop = want
+    // the browser scrolls the page again when the editor takes the focus: the scroll is put back and the
+    // picture is taken only when it holds for a moment
+    const ok = Math.abs(page.scrollTop - (at === 0 ? want : page.scrollHeight - page.clientHeight)) <= 2
+    const now = Date.now()
+    if (!ok) heldSince = 0
+    else if (heldSince === 0) heldSince = now
+    return now - heldSince >= SETTLED_MS
+  }
+}
+/** REQ-775 AC6: the editor of the document (the draft in edit mode) with the rows at `at`. */
+const editorWindow = (at: number) => {
+  let opened = false
+  const scroll = scrollWindow(at)
+  return () => {
+    if (!opened) {
+      const edit = button(EDIT_LABELS)
+      if (!edit) return false
+      edit.click()
+      opened = true
+      return false
+    }
+    return scroll()
+  }
 }
 const searchFor = (q: string) => {
   const input = document.querySelector<HTMLInputElement>('.lf-le__searchf input')
@@ -478,6 +644,16 @@ export const linesEditorScreens: HarnessScreen[] = [
     <Script step={editThen(() => searchFor('zzz-no-such-line'))}><Page /></Script>))),
   screen('lines-view-draft', '/lines-20', () => (mode('grid'), withAuth(<Page />))),
   screen('lines-grid-readonly', '/lines-posted-150', () => (mode('grid'), withAuth(<Page />))),
+  // REQ-775 AC6: the picture set of a 1000-line transfer - the editor and the view, each at the top
+  // and at the bottom of the virtual window (the rows in view of a document of 1000 lines).
+  screen('lines-transfer-grid-top', '/lines-transfer-1000', () => (mode('grid'), withAuth(
+    <Scrolled step={editorWindow(0)} release={holdReady('lines-transfer-grid-top')}><Page /></Scrolled>))),
+  screen('lines-transfer-grid-bottom', '/lines-transfer-1000', () => (mode('grid'), withAuth(
+    <Scrolled step={editorWindow(1)} release={holdReady('lines-transfer-grid-bottom')}><Page /></Scrolled>))),
+  screen('lines-transfer-view-top', '/lines-transfer-1000', () => (mode('grid'), withAuth(
+    <Scrolled step={scrollWindow(0)} release={holdReady('lines-transfer-view-top')}><Page /></Scrolled>))),
+  screen('lines-transfer-view-bottom', '/lines-transfer-1000', () => (mode('grid'), withAuth(
+    <Scrolled step={scrollWindow(1)} release={holdReady('lines-transfer-view-bottom')}><Page /></Scrolled>))),
   screen('lines-form-editing', '/lines-20', () => (mode('form'), withAuth(
     <Script step={editThen(() => {
       const add = button(ADD)
