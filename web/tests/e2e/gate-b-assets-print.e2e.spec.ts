@@ -111,7 +111,7 @@ test('E1 a card, a commission started from it, issued', async ({}, testInfo) => 
   await expect(form).toBeVisible()
   await choose(form.getByLabel(/^Department/).first(), 'Warehouse team')
   // A commission of a non-intangible card needs a location linked to the department (location_rule/3, `not_linked`).
-  await choose(form.getByLabel(/^Location/).first(), 'Central warehouse')
+  await choose(form.getByLabel(/^Place/).first(), 'Central warehouse')
   await choose(form.getByLabel(/^Material responsible/).first(), 'Saule Zhumabek')
   await fillDateTime(form, 'Time', localDateTime(-1))
   await page.getByRole('button', { name: 'Save', exact: true }).click()

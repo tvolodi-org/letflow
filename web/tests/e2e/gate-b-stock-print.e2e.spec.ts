@@ -180,7 +180,7 @@ test('P7 count order xlsx and pdf', async () => {
   await fillDateTime(form, 'Planned start', localDateTime(-30))
   await fillDateTime(form, 'Planned end', localDateTime(30))
   await choose(form.getByLabel('Chair of the commission'), 'Saule')
-  await form.locator('fieldset', { hasText: 'Location roots' }).getByRole('checkbox', { name: /Central warehouse/ }).check()
+  await form.locator('fieldset', { hasText: 'Storage place roots' }).getByRole('checkbox', { name: /Central warehouse/ }).check()
   await form.getByLabel(/^Note/).fill(`print count ${ENV.runTag}`)
   await form.getByTestId('count-save').click()
   await expect(page.getByTestId('count-facts')).toBeVisible()
@@ -241,7 +241,7 @@ test('P10 balances sheet Z-7', async () => {
   const balances = page.waitForResponse(r => r.url().includes('/modules/stock/balances') && r.status() === 200)
   await openRoute(page, '/admin/stock/balances')
   const zone: string = (await (await balances).json()).timezone ?? 'Asia/Almaty'
-  await choose(page.getByLabel('Location', { exact: true }), 'Central')
+  await choose(page.getByLabel('Storage place', { exact: true }), 'Central')
   await expect(page.getByTestId('ledger-seq')).toBeVisible()
   const day = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
   const tenantToday = day(new Date())

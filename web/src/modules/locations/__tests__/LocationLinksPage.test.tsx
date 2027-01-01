@@ -73,7 +73,7 @@ describe('L1 by unit', () => {
 describe('L2 by location', () => {
   it('lists the units of the chosen location, querying by location_id', async () => {
     await openPage()
-    fireEvent.click(screen.getByRole('tab', { name: 'By location' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'By storage place' }))
     await screen.findByText('Loc two')
     pick('Loc one')
     await screen.findByTestId('links-panel')
@@ -92,7 +92,7 @@ describe('L3 link and unlink', () => {
     // the end of the link is the shared search-and-choose picker: l-1 is linked already and l-3 is retired
     expect(await optionIds('add')).toEqual(['l-2'])
     await choose('add', 'l-2')
-    expect(screen.getByLabelText('Location to link')).toHaveValue('Loc two – L2')
+    expect(screen.getByLabelText('Storage place to link')).toHaveValue('Loc two – L2')
     fireEvent.click(screen.getByTestId('link-add'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     expect(writeCalls(clientMock)[0].path).toBe(`${BASE}/links`)
@@ -118,11 +118,11 @@ describe('L4 selection, list and the dirty-form guard', () => {
     pick('Unit two')
     expect(await screen.findByTestId('links-discard')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.getByLabelText('Location to link')).toHaveValue('Loc two – L2')
+    expect(screen.getByLabelText('Storage place to link')).toHaveValue('Loc two – L2')
     // Leave drops the choice and opens the next record with a fresh form
     pick('Unit two')
     fireEvent.click(await screen.findByRole('button', { name: 'Leave' }))
-    await waitFor(() => expect(screen.getByLabelText('Location to link')).toHaveValue(''))
+    await waitFor(() => expect(screen.getByLabelText('Storage place to link')).toHaveValue(''))
     expect(screen.getByText('Unit one')).toBeInTheDocument()
   })
 })

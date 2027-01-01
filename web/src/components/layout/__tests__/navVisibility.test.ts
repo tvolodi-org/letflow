@@ -92,7 +92,7 @@ describe('role-based sidebar (golden-backed)', () => {
     expect(v.groupLabels).toEqual(['Work', 'Company administration'])
     expect(v.labels).toEqual([
       'Running processes', 'My Tasks', 'Business processes', 'Reports', 'Exams', 'Question Bank', 'Grading', 'Exam builder',
-      'Legal companies', 'Sites', 'Departments', 'Positions', 'Employees', 'Locations', 'Location links',
+      'Legal companies', 'Sites', 'Departments', 'Positions', 'Employees', 'Storage places', 'Storage place links',
       'Codes', 'Items', 'Lots', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Low stock', 'Conclusions', 'Quick count',
       'Asset cards', 'Asset documents', 'Asset balances', 'Asset movements', 'Asset counts', 'Asset settings',
       'Maintenance requests', 'Maintenance orders', 'Maintenance calendar', 'My maintenance orders',

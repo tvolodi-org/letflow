@@ -22,12 +22,12 @@
 #   хранения / Сақтау орындары бойынша қалдық; field.defaultLocation: Обычное место / Әдеттегі орын). The English
 #   word "Related" is not shown on the screen in ru/kk and is no longer used in the steps.
 # 4. Data: after the seed a few hundred items have a usual place (never hard-coded; the Items screen shows no such count: open cards, starting with the demo items, until one with a place is found); if none is found the scenario is BLOCKED-by-environment, not PASS.
-#   T-2206 (P13): the storekeeper cannot read the Locations admin screen (it needs the locations write permission), so the place
-#   is compared with the card's own stock-by-place table, not with Locations.
+#   T-2206 (P13): the storekeeper cannot read the Storage places admin screen (it needs the locations write permission), so the place
+#   is compared with the card's own stock-by-place table, not with Storage places.
 # 5. Executable: every step is a browser step; the data check is read-only.
 # 6. Dry run: uat.sh preflight was not run by the writer (no QA credentials in the writer session).
 # T-2263 code-reading pass. EXPECTATION CORRECTIONS: 13. defloc-1: (1) the fixed count of items with a usual place is gone (read at the run; the Items
-#   screen shows no such count, so the run picks items by opening cards); (2) description, step 3 and EO-001 no longer compare with the Locations screen (the
+#   screen shows no such count, so the run picks items by opening cards); (2) description, step 3 and EO-001 no longer compare with the Storage places screen (the
 #   storekeeper cannot open it; the card's stock-by-place table and the administrator's card are the cross-checks); (3) the "recorded assignment from import
 #   evidence or a read-only item query" source is gone (no such screen for the storekeeper); (4) step 6 is an absence check, no longer expect_refusal (the group's
 #   one refusal step is defloc-3 step 4); (5) a sign-in-return step is added (the card address typed while signed out shows the same card after sign-in, T-2241 merged);
@@ -94,7 +94,7 @@ steps:
       On the card, open the section «Остатки по местам хранения» (Russian) or «Сақтау орындары бойынша қалдық»
       (Kazakh) and compare it with the usual place: where the table has a row for the same place, its code and name
       must be written the same way as the usual place; if the item has no stock there, there is nothing to compare here and step 5 is the cross-check.
-      Do not open Locations (the storekeeper cannot). Close the card, search for the same article and open it again.
+      Do not open Storage places (the storekeeper cannot). Close the card, search for the same article and open it again.
     via: ui
   - step: 4
     actor: storekeeper

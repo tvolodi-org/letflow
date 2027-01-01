@@ -80,7 +80,7 @@ preconditions:
 - description: >-
     Sign in as actor-qoimeks-qa2-admin (QOIMEKS_QA2_ADMIN), the roster TENANT_ADMIN, at https://qoimeks-qa2.letflow.qa.bizdala.com/?realm=qoimeks-qa2.
     Confirm the tenant before any action. Record the item, place and balance counts at the start of the run
-    (Items screen total, Locations total, Balances rows) and compare to those. Read the open tasks in My Tasks of both
+    (Items screen total, Storage places total, Balances rows) and compare to those. Read the open tasks in My Tasks of both
     administrators at the start and note them as the baseline of foreign tasks.
   check: runner_prepared
   detail: >-

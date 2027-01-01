@@ -395,6 +395,15 @@ describe('T-5435: one name for a place and an error that says what is allowed', 
     expect(routes).toContain(
       "'approvalRoutes.module.locations': ['Storage places', 'Места хранения', 'Сақтау орындары']",
     )
+    // The checklist of the first steps names the module the way its menu entry names it (the words of
+    // the steps carry the words of the screens they link to).
+    const firstSteps = catalogue(path.join('pages', 'dashboard', 'firstStepsMessages.ts'))
+    expect(firstSteps).toContain("stepLocation: 'Storage places',")
+    expect(firstSteps).toContain("stepLink: 'Storage place links',")
+    expect(firstSteps).toContain("stepLocation: 'Места хранения',")
+    expect(firstSteps).toContain("stepLink: 'Связи мест хранения',")
+    expect(firstSteps).toContain("stepLocation: 'Сақтау орындары',")
+    expect(firstSteps).toContain("stepLink: 'Сақтау орындарының байланыстары',")
   })
 
   it('the error of a field of the org screens says that the value is not accepted', () => {

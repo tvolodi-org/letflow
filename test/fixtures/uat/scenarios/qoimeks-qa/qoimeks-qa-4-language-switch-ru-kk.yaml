@@ -101,7 +101,7 @@ expected_outcomes:
     description: The language choice persists across screens and a page reload, and switching back to English restores the English titles.
     verification:
       method: gui_screen
-      detail: Steps 3 and 5 show that the chosen language stayed after moving to another screen (no jump back to English). Step 6, after the reload, still shows Kazakh titles and the code KK (the choice is saved in the browser for the account). Step 7 shows "Locations" with places and the code EN.
+      detail: Steps 3 and 5 show that the chosen language stayed after moving to another screen (no jump back to English). Step 6, after the reload, still shows Kazakh titles and the code KK (the choice is saved in the browser for the account). Step 7 shows "Storage places" with places and the code EN.
       evidence: Screenshots of steps 3, 5, 6 and 7.
     on_fail:
       severity: MINOR

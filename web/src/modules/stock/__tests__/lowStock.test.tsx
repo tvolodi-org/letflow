@@ -74,7 +74,7 @@ describe('L3 set or replace', () => {
       fireEvent.change(select, { target: { value: (within(select).getByRole('option', { name: text }) as HTMLOptionElement).value } })
     }
     await pick('Item', 'Bolt M8')
-    await pick('Place', 'Shelf A')
+    await pick('Storage place', 'Shelf A')
     fireEvent.change(screen.getByLabelText('Minimum'), { target: { value: '5' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(clientMock.put).toHaveBeenCalledWith(URL, { sku: 'i1', location: 'l1', minimum: '5' }))
