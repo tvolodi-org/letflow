@@ -87,6 +87,8 @@ export function KindChangeLinesEditor(props: {
       paste: (line: Line, text: string) => ({ line, reason: text.trim() === '' ? undefined : formatLines(locale, 'r.lotPaste', { x: text }) }),
     })
     const text = (label: string, field: 'inventoryNumber' | 'assetName') => ({
+      // T-5604: the name of the asset is a name (the inventory number is a code).
+      name: field === 'assetName',
       cell: (ctx: Ctx) => (
         <div className="lf-control">
           <input
@@ -106,6 +108,8 @@ export function KindChangeLinesEditor(props: {
       paste: (line: Line, value: string) => ({ line: { ...line, [field]: value.trim() } }),
     })
     const record = (key: string, field: keyof Line, choices: PickerOption[], extra: { display?: RefPickerDisplay; none?: string; placeholder?: string } = {}) => ({
+      // T-5604: the places and the people are names: their columns of the saved lines keep 160 px.
+      name: true,
       cell: (ctx: Ctx) => (
         <LineRecordCell ctx={ctx} testId={`asset-kc-${key}`} label={label(key)} value={ctx.line[field]} onChange={(v) => ctx.patch({ [field]: v } as Partial<Line>)} options={refOptions(choices)} {...extra} />
       ),
@@ -119,6 +123,8 @@ export function KindChangeLinesEditor(props: {
     const byKey: Record<string, Partial<LeColumn<Line>>> = {
       item: {
         grow: true,
+        // T-5604: the item is the name of the line: its column of the saved lines keeps 160 px.
+        name: true,
         cell: (ctx: Ctx) => (
           <ItemPicker
             id={ctx.id}

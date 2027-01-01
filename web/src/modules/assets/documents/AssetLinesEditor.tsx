@@ -93,6 +93,8 @@ export function AssetLinesEditor(props: {
     const byKey: Record<string, Partial<LeColumn<LineForm>>> = {
       asset: {
         grow: true,
+        // T-5604: the card is the name of the line: its column of the saved lines keeps 160 px.
+        name: true,
         empty: (l) => l.assetId === '',
         cell: (ctx: LeCellCtx<LineForm>) => (
           <ItemPicker

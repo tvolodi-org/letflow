@@ -106,6 +106,8 @@ export function OpeningLinesEditor(props: {
   const columns = useMemo<LeColumn<Line>[]>(() => {
     const base = openingLineColumns((id) => intl.formatMessage({ id }))
     const record = (field: 'locationId' | 'responsibleId' | 'userId', key: string, choices: typeof locationChoices, extra: { none?: string; placeholder?: string }) => ({
+      // T-5604: the place and the people are names: their columns of the saved lines keep 160 px.
+      name: true,
       cell: (ctx: LeCellCtx<Line>) => (
         <LineRecordCell ctx={ctx} testId={`asset-opening-${key}`} label={label(key)} value={ctx.line[field]} onChange={(v) => ctx.patch({ [field]: v } as Partial<Line>)} options={refOptions(choices)} {...extra} />
       ),
@@ -119,6 +121,8 @@ export function OpeningLinesEditor(props: {
     const byKey: Record<string, Partial<LeColumn<Line>>> = {
       asset: {
         grow: true,
+        // T-5604: the card is the name of the line: its column of the saved lines keeps 160 px.
+        name: true,
         cell: (ctx: LeCellCtx<Line>) => (
           <ItemPicker
             id={ctx.id}

@@ -151,6 +151,26 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   }, [lines, props.errors, props.validateLine, props.showErrors, touched])
   const errLines = useMemo(() => [...errorsByLine.keys()], [errorsByLine])
 
+  // ---- the saved lines: a line nobody has filled is not a saved line ----
+  // T-5604 (the GUI audit of 29 Dec 2026, "Saved lines of a document: readable columns"): the list of the
+  // saved lines shows the lines that have something in them. The blank line of an empty document is not
+  // one of them (the counter says 0 too), so the list says "No lines yet" instead of drawing "1 - - -".
+  const filled = useCallback((l: L) => !isBlank(l), [isBlank])
+  const savedCount = useMemo(() => lines.filter(filled).length, [lines, filled])
+  const savedView = useMemo(() => view.filter((i) => filled(lines[i]!)), [view, lines, filled])
+  // T-5604: the value of a text column of the saved lines is cut with an ellipsis (the column is 160 px
+  // wide), so the cell carries the whole text as its tooltip. The editor knows no module words: the text
+  // is the text the cell draws, read from the DOM after the render.
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    for (const cell of Array.from(root.querySelectorAll<HTMLElement>('[data-testid="lines-saved-table"] td.is-name'))) {
+      const text = (cell.querySelector('.lf-le__cut')?.textContent ?? '').trim()
+      if (text) cell.setAttribute('title', text)
+      else cell.removeAttribute('title')
+    }
+  })
+
   // ---- flash, live region, notices ----
   const [flash, setFlash] = useState<number | null>(null)
   useEffect(() => {
@@ -165,7 +185,7 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
 
   // ---- virtual rows (grid and saved table) ----
   const gridV = useVirtualRows(view.length, '--lines-row-h', 40)
-  const savedV = useVirtualRows(view.length, '--lines-row-h-compact', 36)
+  const savedV = useVirtualRows(savedView.length, '--lines-row-h-compact', 36)
   // The scroll of the hook is a stable function, but the object the hook returns is new on every render; it is
   // taken out of the object so the hooks that scroll do not depend on a new object on every render.
   const scrollGridToRow = gridV.scrollToRow
@@ -376,7 +396,14 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
       touch(lineId)
       setFlash(lineId)
       const pos = view.indexOf(at)
-      if (pos >= 0 || search.trim() === '') (effMode === 'grid' ? gridV : savedV).scrollToRow(pos >= 0 ? pos : at)
+      // T-5604: the saved list skips the lines nobody has filled, so its own place of the line is the place
+      // in that list (the window of the saved rows counts the saved lines, not the lines of the document).
+      const savedPos = savedView.indexOf(at)
+      if (effMode === 'grid') {
+        if (pos >= 0 || search.trim() === '') gridV.scrollToRow(pos >= 0 ? pos : at)
+      } else if (savedPos >= 0) {
+        savedV.scrollToRow(savedPos)
+      }
       msg =
         res.status === 'new'
           ? { text: t('scannedNew', { code, n: at + 1 }), err: false }
@@ -706,25 +733,38 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
     const rank = (c: LeColumn<L>) => (c.grow ? 0 : c.num ? 1 : 2)
     return [...cols].sort((a, b) => rank(a) - rank(b))
   }, [columns, phone])
+  // T-5604 (the GUI audit of 29 Dec 2026, "Saved lines of a document: readable columns"): the saved lines
+  // are read in a narrow panel (the lines card of a document beside its list), so the table does not squeeze
+  // its columns: every column is as wide as its heading, a name column (an item, an asset, a place, a
+  // person) is at least 160 px and cuts its value with an ellipsis (the tooltip of the cell carries the whole
+  // text), and the table that does not fit scrolls sideways INSIDE its frame. The number of the line and the
+  // first name stay in place while the table scrolls.
+  const stickyName = useMemo(() => columns.filter((c) => !c.savedHidden).find((c) => c.name)?.key, [columns])
   const savedTable = () => {
     const w = savedV.win
     const span = savedCols.length + 1
     // T-5428 (the second look of the chief designer, 31 Dec 02:10): on a phone the lines are cards of the
     // page. The cards have their own height, so the fixed-height window would leave holes in the list: the
     // whole list is drawn there, and the page scrolls (the panel has no scroll bar of its own).
-    const rows = phone ? view : view.slice(w.first, w.last)
+    const rows = phone ? savedView : savedView.slice(w.first, w.last)
     return (
       <div className="lf-le__saved">
         <h3 className="lf-le__formtitle">{t('savedLines')}</h3>
+        {/* T-5604: a line nobody has filled is not a saved line, so an empty document says so here. */}
+        {savedView.length === 0 && search.trim() === '' ? (
+          <p className="lf-le__savedempty" data-testid="lines-saved-empty">
+            {t('empty')}
+          </p>
+        ) : (
         <div className="lf-le__scroll lf-le__scroll--saved" ref={savedV.ref} onScroll={savedV.onScroll} tabIndex={0} data-testid="lines-saved">
-          <table className="lf-le__table lf-le__table--saved" role="presentation">
+          <table className="lf-le__table lf-le__table--saved" role="presentation" data-testid="lines-saved-table">
             <thead>
               <tr>
-                <th className="is-idx" scope="col">
+                <th className="is-idx is-sticky" scope="col">
                   #
                 </th>
                 {savedCols.map((c) => (
-                  <th key={c.key} scope="col" className={[c.num ? 'is-num' : '', `is-col-${c.key}`].filter(Boolean).join(' ')}>
+                  <th key={c.key} scope="col" className={[c.num ? 'is-num' : '', c.name ? 'is-name' : '', c.key === stickyName ? 'is-sticky2' : '', `is-col-${c.key}`].filter(Boolean).join(' ')}>
                     {c.label}
                   </th>
                 ))}
@@ -757,14 +797,14 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
                           },
                         })}
                   >
-                    <td className="is-idx">
+                    <td className="is-idx is-sticky">
                       {rowErrorMark(i)}
                       {i + 1}
                     </td>
                     {savedCols.map((c) => (
                       <td
                         key={c.key}
-                        className={c.num ? 'is-num' : undefined}
+                        className={[c.num ? 'is-num' : '', c.name ? 'is-name' : '', c.key === stickyName ? 'is-sticky2' : ''].filter(Boolean).join(' ')}
                         data-col={c.key}
                         data-card={c.grow ? 'main' : c.num ? 'num' : undefined}
                         data-empty={c.empty?.(lines[i]!) ? 'true' : undefined}
@@ -783,6 +823,7 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
             </tbody>
           </table>
         </div>
+        )}
       </div>
     )
   }
@@ -895,7 +936,9 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
 
   const stateReady = !props.noPermission && state === 'ready'
   const showTools = stateReady
-  const countText = search.trim() !== '' ? t('countView', { a: view.length, n: lines.length }) : t('count', { n: emptyDoc ? 0 : lines.length, max })
+  // T-5604: the counter counts the saved lines (the ones with something in them), so it says the same
+  // number as the list under it.
+  const countText = search.trim() !== '' ? t('countView', { a: savedView.length, n: savedCount }) : t('count', { n: savedCount, max })
   const gridDisabledWhy = narrow ? t('gridOff') : undefined
 
   return (

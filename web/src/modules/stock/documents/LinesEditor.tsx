@@ -163,6 +163,8 @@ export function LinesEditor(props: {
     const byKey: Record<string, Partial<LeColumn<LineForm>>> = {
       item: {
         grow: true,
+        // T-5604: the item is the name of the line: its column of the saved lines keeps 160 px.
+        name: true,
         empty: (l) => !l.itemId,
         cell: (ctx) => (
           <ItemPicker
