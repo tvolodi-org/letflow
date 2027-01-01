@@ -3505,9 +3505,11 @@
         "route": null,
         "code_refs": [
           "lib/letflow/country_pack/working_calendar.ex",
-          "priv/country_pack/KZ/working_calendar_2026.json"
+          "priv/country_pack/KZ/working_calendar_2026.json",
+          "priv/country_pack/KZ/working_calendar_2027.json",
+          "scripts/check_working_calendar.sh"
         ],
-        "result": "BUILT (T-4217, function level): the Kazakhstan 2026 table is read by date and kind through rows/2; no route yet"
+        "result": "BUILT (T-4217, function level): the Kazakhstan 2026 table is read by date and kind through rows/2; no route yet. T-5635: the 2027 table is in the pack with its sources, and a scheduled check reports from 1 December when next year's file is missing"
       },
       {
         "actor": "CHIEF_HR_OFFICER",

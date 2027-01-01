@@ -100,9 +100,9 @@ defmodule Letflow.CountryPack.WorkingCalendarTest do
     end
 
     test "a span into an uncovered year answers calendar_missing unless counted" do
-      assert {:error, :calendar_missing} = WC.leave_days("KZ", ~D[2026-12-30], ~D[2027-01-02])
+      assert {:error, :calendar_missing} = WC.leave_days("KZ", ~D[2027-12-30], ~D[2028-01-02])
       assert {:error, :calendar_missing} = WC.leave_days("XX", ~D[2026-01-01], ~D[2026-01-04])
-      assert {:ok, %{days: 4}} = WC.leave_days("KZ", ~D[2026-12-30], ~D[2027-01-02], "counted")
+      assert {:ok, %{days: 4}} = WC.leave_days("KZ", ~D[2027-12-30], ~D[2028-01-02], "counted")
     end
 
     test "a reversed span is refused" do

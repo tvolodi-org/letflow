@@ -72,7 +72,9 @@ const harnessAuth = {
   switchTenant: async () => 'ok',
   switchingToTenantSlug: null,
 } as unknown as AuthContextValue
-const withWrite: AccessState = { status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CodesWrite'] } }
+/** The codes screens of the harness: the writer of the codes (REQ-780: the screen and its label button are
+ *  opened by CodesRead, so a screen that shows the ticks and the label button holds CodesRead too). */
+const withWrite: AccessState = { status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['CodesWrite', 'CodesRead'] } }
 
 function codesScreen(name: string, initial?: CodesInitial): HarnessScreen {
   return {

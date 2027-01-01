@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
-/** E3b — label printing on the codes screen: L1-L13 of the T-1355 design. */
+/** E3b — label printing on the codes screen: L1-L13 of the T-1355 design; G1-G3 the CodesRead gate (REQ-780
+ *  criterion 3, web/src/modules/codes/CodesPage.tsx, codesRoutes.tsx). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import CodesPage from '../CodesPage'
+import type { AccessState } from '@/auth/access/types'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { fakeServer, problem, rec, renderCodes, withAtom, withoutAtom } from './codesTestKit'
+import { fakeServer, problem, rec, renderCodes, readOnly, withAtom, writeOnly } from './codesTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -177,21 +179,57 @@ describe('L9-L11 failures', () => {
   })
 })
 
-describe('L12-L13 access and states', () => {
-  it('L12 a user without CodesWrite can print; Receive is absent', async () => {
-    // The route itself needs CodesWrite today; the page is rendered directly to prove the button does not.
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <AccessStateProvider state={withoutAtom}>
-          <CodesPage locale="en" />
-        </AccessStateProvider>
-      </QueryClientProvider>,
-    )
+const renderPage = (access: AccessState) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <AccessStateProvider state={access}>
+        <CodesPage locale="en" />
+      </AccessStateProvider>
+    </QueryClientProvider>,
+  )
+
+describe('G1-G3 the CodesRead gate', () => {
+  it('G1 a CodesRead holder without CodesWrite opens the screen, ticks and prints, and writes nothing', async () => {
+    renderCodes('/admin/codes', readOnly)
     await tick('c1')
     expect(printBtn()).not.toBeDisabled()
+    fireEvent.click(printBtn())
+    await waitFor(() => expect(clientMock.postBlob).toHaveBeenCalledWith(LABELS, { code_ids: ['c1'] }))
     expect(screen.queryByTestId('receive-open')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Assign' })).toBeNull()
+    expect(screen.queryByText('Actions')).toBeNull()
+    fireEvent.click((await screen.findAllByText('FREE-1'))[0].closest('tr') as HTMLElement)
+    await screen.findByTestId('codes-detail')
+    expect(screen.getByTestId('label-print-one')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retire' })).toBeNull()
+    expect(screen.queryByTestId('value-confirm')).toBeNull()
   })
 
+  it('G2 without CodesRead there is no print button, tick box or tick-all, on the list or the panel', async () => {
+    renderPage(writeOnly)
+    fireEvent.click((await screen.findAllByText('FREE-1'))[0].closest('tr') as HTMLElement)
+    await screen.findByTestId('codes-detail')
+    for (const id of ['label-print', 'label-print-one', 'label-tick-all', 'label-tick-c1', 'label-clear']) {
+      expect(screen.queryByTestId(id), id).toBeNull()
+    }
+    expect(screen.queryByText(/Only barcode and QR codes/)).toBeNull()
+    expect(screen.getByTestId('receive-open')).toBeInTheDocument()
+  })
+
+  it('G3 the route refuses a caller without CodesRead, even with CodesWrite, and reads nothing', async () => {
+    renderCodes('/admin/codes', writeOnly)
+    expect(await screen.findByText(/do not have access/i)).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalled()
+  })
+
+  it('G4 the empty panel does not tell a reader to receive codes', async () => {
+    renderCodes('/admin/codes', readOnly)
+    expect(await screen.findByTestId('codes-pick-hint')).toHaveTextContent('Pick a code in the list to see it.')
+    expect(screen.getByTestId('codes-pick-hint')).not.toHaveTextContent(/receive/i)
+  })
+})
+
+describe('L13 empty states', () => {
   it('L13 empty list: print disabled, select all disabled, no tick boxes', async () => {
     fakeServer(clientMock, { ...DATA(), code_tag: [] })
     renderCodes('/admin/codes', withAtom)
