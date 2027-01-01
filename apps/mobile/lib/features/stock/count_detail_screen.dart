@@ -43,6 +43,10 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
   final TextEditingController _typed = TextEditingController();
   bool _showEntries = false;
 
+  /// The refusal the screen has answered already: a refusal opens its step
+  /// once, not on every notification of the controller.
+  CountRefusal? _answered;
+
   @override
   void initState() {
     super.initState();
@@ -67,7 +71,30 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
   }
 
   void _onChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final refusal = _c.refusal;
+    if (refusal != _answered) {
+      _answered = refusal;
+      _answerRefusal(refusal);
+    }
+    setState(() {});
+  }
+
+  /// A refusal that leads to a step opens that step by itself (REQ-745 AC4):
+  /// the surplus line form after `scan_no_line` (with the place and the
+  /// scanned item filled), the line list with the typed quantity after
+  /// `scan_ambiguous`. The form is not behind a button.
+  void _answerRefusal(CountRefusal? refusal) {
+    if (refusal == CountRefusal.scanNoLine) {
+      // The sheet opens after the frame: the dialog is not built while the
+      // screen builds.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_openSurplus(context));
+      });
+    } else if (refusal == CountRefusal.scanAmbiguous) {
+      // The quantity of a line is typed on the line list: the list opens.
+      _showEntries = false;
+    }
   }
 
   @override
@@ -213,18 +240,6 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
     return [
       if (refusal != null)
         Text(key: const Key('stock-refusal'), tr(refusal.messageKey)),
-      if (refusal == CountRefusal.scanNoLine)
-        TextButton(
-          key: const Key('stock-surplus-open'),
-          onPressed: () => unawaited(_openSurplus(context)),
-          child: Text(tr('stock.surplus.title')),
-        ),
-      if (refusal == CountRefusal.scanAmbiguous)
-        TextButton(
-          key: const Key('stock-type-quantity'),
-          onPressed: () => setState(() => _showEntries = false),
-          child: Text(tr('stock.qty.title')),
-        ),
       if (c.noticeKey != null)
         Text(key: const Key('stock-notice'), tr(c.noticeKey!)),
       if (c.lastDuplicate)

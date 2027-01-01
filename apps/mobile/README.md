@@ -222,6 +222,21 @@ install), iOS `NSMicrophoneUsageDescription` (English only). The recording is a
 temporary file that is deleted as soon as it is read; audio and transcript are
 kept in memory only and the feature is online only.
 
+## Counting on the phone
+
+The `stock` module (REQ-745, `lib/features/stock/`) counts on the phone: the
+count is picked from the list and opened, the place is set by scanning a
+location code, an item or lot code is scanned with the camera or typed, the
+quantity of a line is typed, a surplus line is added and the count is closed.
+Every step is online only; nothing is stored on the device.
+
+A refusal that leads to a step opens that step by itself (REQ-745 AC4): the
+surplus line form opens after `scan_no_line`, with the place and the scanned
+item filled, and the line list, where the quantity of a line is typed, opens
+after `scan_ambiguous`. Neither of them waits for a button. A scan that fits
+no line is the way to a surplus line, so the way back to the form is another
+scan of the same code.
+
 ## Web / PWA (M1)
 
 `web/` makes the same Flutter code build as an installable PWA (plan D-112), for iPhone

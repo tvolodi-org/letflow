@@ -191,10 +191,10 @@ void main() {
       await tester.tap(find.byKey(const Key('stock-send')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('stock-refusal')), findsOneWidget);
+      // REQ-745 AC4: the surplus form opens by itself, not behind a button.
+      expect(find.byKey(const Key('stock-surplus-sheet')), findsOneWidget);
+      expect(find.byKey(const Key('stock-surplus-open')), findsNothing);
 
-      await tester.ensureVisible(find.byKey(const Key('stock-surplus-open')));
-      await tester.tap(find.byKey(const Key('stock-surplus-open')));
-      await tester.pumpAndSettle();
       // The item and the unit are pre-filled from the resolve answer and the
       // line, and shown by name: the ids are never on the sheet.
       final sheet = find.byKey(const Key('stock-surplus-sheet'));
@@ -228,6 +228,143 @@ void main() {
       expect(find.byKey(const Key('stock-line-2')), findsOneWidget);
     },
   );
+
+  // REQ-745 AC4: a refusal that leads to a step opens that step by itself.
+  // The surplus line form opens after scan_no_line, with the place and the
+  // scanned item filled; the line list with the typed quantity opens after
+  // scan_ambiguous. Neither of them waits for a button.
+  testWidgets('AC4: the surplus form opens by itself after scan_no_line', (
+    tester,
+  ) async {
+    var resolves = 0;
+    final g = FakePutCapableHttpGateway((c) {
+      if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
+      if (c.path.endsWith('/codes/resolve')) {
+        resolves++;
+        return resolves == 1
+            ? {
+                'status': 'assigned',
+                'value': 'L',
+                'target_type': 'location_node',
+                'target_id': _loc,
+              }
+            : {
+                'status': 'assigned',
+                'value': 'I',
+                'target_type': 'catalog_item',
+                'target_id': _item,
+              };
+      }
+      if (c.path.endsWith('/scan')) {
+        throw ValidationError(fieldErrors: const [], reason: 'scan_no_line');
+      }
+      if (c.path.endsWith('/surplus-lines')) {
+        return {..._line(), 'line_no': 2, 'counted_quantity': '4'};
+      }
+      if (c.path.endsWith('/lines')) {
+        return {
+          'rows': [_line()],
+          'next_cursor': null,
+        };
+      }
+      return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+    });
+    await tester.pumpWidget(_app(g, const CountDetailScreen(countId: 'c1')));
+    await tester.pumpAndSettle();
+    // The place first, then a code of an item that is on no line.
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'L');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'I');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    // The form is open: nothing was tapped to open it.
+    final sheet = find.byKey(const Key('stock-surplus-sheet'));
+    expect(sheet, findsOneWidget);
+    expect(find.byKey(const Key('stock-surplus-open')), findsNothing);
+    // The scanned item and its unit are filled, and shown by name.
+    expect(
+      find.descendant(of: sheet, matching: find.textContaining('IT-1')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.textContaining('PCS')),
+      findsOneWidget,
+    );
+    // The saved line carries the place of the count and the scanned item.
+    await tester.enterText(find.byKey(const Key('stock-surplus-qty')), '4');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('stock-surplus-save')));
+    await tester.pumpAndSettle();
+    final body = g.where('POST', '/surplus-lines').single.data as Map;
+    expect(body['location_id'], _loc);
+    expect(body['catalog_item_id'], _item);
+    expect(body['unit_ref'], _unit);
+    expect(body['counted_quantity'], '4');
+  });
+
+  testWidgets('AC4b: the line list opens by itself after scan_ambiguous', (
+    tester,
+  ) async {
+    final g = FakePutCapableHttpGateway((c) {
+      if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
+      if (c.path.endsWith('/codes/resolve')) {
+        return {
+          'status': 'assigned',
+          'value': 'L',
+          'target_type': 'location_node',
+          'target_id': _loc,
+        };
+      }
+      if (c.path.endsWith('/scan')) {
+        throw ValidationError(fieldErrors: const [], reason: 'scan_ambiguous');
+      }
+      if (c.path.endsWith('/lines')) {
+        return {
+          'rows': [_line()],
+          'next_cursor': null,
+        };
+      }
+      if (c.path.endsWith('/entries')) {
+        return {
+          'rows': [
+            {
+              'entry_no': 1,
+              'line_no': 1,
+              'method': 'scan',
+              'quantity_before': '5.000',
+              'quantity_after': '2.500',
+            },
+          ],
+          'next_cursor': null,
+        };
+      }
+      return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+    });
+    await tester.pumpWidget(_app(g, const CountDetailScreen(countId: 'c1')));
+    await tester.pumpAndSettle();
+    // The place first.
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'L');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    // The entry log is open when the scan is refused.
+    await tester.tap(find.byKey(const Key('stock-tab-entries')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-entry-1')), findsOneWidget);
+    // A code that fits more than one line.
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'I');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-refusal')), findsOneWidget);
+    // The line list is open: the quantity of a line is typed there, and no
+    // button was tapped to open it.
+    expect(
+      tester.widget<ChoiceChip>(find.byKey(const Key('stock-tab-lines'))).selected,
+      isTrue,
+    );
+    expect(find.byKey(const Key('stock-entry-1')), findsNothing);
+    expect(find.byKey(const Key('stock-type-quantity')), findsNothing);
+  });
 
   // REQ-745 AC5: the names of the masters a page of lines points at, one
   // entities query per type of the page.
@@ -353,9 +490,8 @@ void main() {
       await tester.enterText(find.byKey(const Key('stock-typed')), 'I ');
       await tester.tap(find.byKey(const Key('stock-send')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('stock-surplus-open')));
-      await tester.tap(find.byKey(const Key('stock-surplus-open')));
-      await tester.pumpAndSettle();
+      // REQ-745 AC4: the surplus form opens by itself.
+      expect(find.byKey(const Key('stock-surplus-sheet')), findsOneWidget);
       // The unit is chosen from the active list of the units.
       await tester.tap(find.byKey(const Key('stock-surplus-unit-choose')));
       await tester.pumpAndSettle();
