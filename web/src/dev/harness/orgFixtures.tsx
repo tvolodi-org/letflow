@@ -24,7 +24,7 @@ const rec = (id: string, type: string, fields: Record<string, unknown>): EntityR
 })
 
 const LEGAL = [
-  rec('le-1', 'org_legal_entity', { code: 'GATEA-LE1', name: 'Demo Holding LLP', bin: '163956876601', legal_address: 'Inventedland, Almaty, Invented street 1', name_kk: 'Demo Holding ЖШС', name_ru: 'ТОО Demo Holding', country: 'KZ', post_code: '050000', legal_address_kk: 'Алматы қ., Ойдан шығарылған көшесі, 1', legal_address_ru: 'г. Алматы, ул. Вымышленная, 1', bank_name: 'Invented Bank', bank_bik: 'INVNKZKA', bank_account: 'KZ000000000000000000', contact_email: 'office@example.test' }),
+  rec('le-1', 'org_legal_entity', { code: 'GATEA-LE1', name: 'Demo Holding LLP', bin: '163956876601', legal_address: 'Inventedland, Almaty, Invented street 1', name_kk: 'Demo Holding ЖШС', name_ru: 'ТОО Demo Holding', country: 'KZ', post_code: '050000', legal_address_kk: 'Алматы қ., Ойдан шығарылған көшесі, 1', legal_address_ru: 'г. Алматы, ул. Вымышленная, 1', contract_place_kk: 'Ойдан алынған қала', contract_place_ru: 'Выдуманный город', bank_name: 'Invented Bank', bank_bik: 'INVNKZKA', bank_account: 'KZ000000000000000000', contact_email: 'office@example.test' }),
   rec('le-2', 'org_legal_entity', { code: 'GATEA-LE2', name: 'Demo Service LLP', bin: '210940012345' }),
   rec('le-3', 'org_legal_entity', { code: 'GATEA-LE0', name: 'Old Trading LLP', bin: '050140001234', active: false }),
 ]

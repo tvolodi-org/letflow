@@ -72,6 +72,8 @@ function legalValues(record: EntityRecord | null): LegalValues {
     legal_address: of('legal_address'),
     legal_address_kk: of('legal_address_kk'),
     legal_address_ru: of('legal_address_ru'),
+    contract_place_kk: of('contract_place_kk'),
+    contract_place_ru: of('contract_place_ru'),
     bank_bik: of('bank_bik'),
     bank_name: of('bank_name'),
     bank_account: of('bank_account'),
@@ -342,6 +344,15 @@ function LegalForm(props: {
     props.onSubmit(form)
   }
 
+  /** The hint of a requisite: the language fields say what prints when they are empty; the
+   *  city of the contracts has no single value, so it says what a contract that names no place
+   *  prints (T-5528). */
+  function hintOf(key: string): string | undefined {
+    if (key.startsWith('contract_place')) return t('org.legal.contractPlaceHint')
+    if (LANGUAGE_FIELD.test(key)) return t('org.legal.languageHint')
+    return undefined
+  }
+
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
@@ -420,7 +431,7 @@ function LegalForm(props: {
                 mono={key === 'bank_account' || key === 'bank_bik'}
                 width={key.startsWith('legal_address') || key.startsWith('name_') ? 'l' : 'm'}
                 rule={rule}
-                hint={LANGUAGE_FIELD.test(key) ? t('org.legal.languageHint') : undefined}
+                hint={hintOf(key)}
                 error={key === 'contact_email' && props.emailError ? t('org.error.emailFormat') : undefined}
                 invalid={fieldMarked(props.writeError, key)}
                 onChange={(v) => setForm({ ...form, [key]: v })}
