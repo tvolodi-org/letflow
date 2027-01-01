@@ -49,7 +49,6 @@ defmodule Letflow.Modules.Hr.Orders do
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.RecordHistory
   alias Letflow.Entities.Records
-  alias Letflow.Identity.TenantTimezone
   alias Letflow.Instances
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.DocumentSigner
@@ -392,14 +391,12 @@ defmodule Letflow.Modules.Hr.Orders do
     if Repo.one(q, prefix: prefix), do: :ok, else: {:error, :not_found}
   end
 
-  # Today on a wall clock of the tenant (the zone of the number definition of the series), not of
-  # UTC: around New Year the UTC date is still in the year before, and the approval refuses it.
+  # Today on a wall clock of the tenant, not of UTC: around New Year the UTC date is still in the
+  # year before, and the approval refuses it.
   defp tenant_today(prefix, series) do
     with {:ok, type} <- OrderKinds.register_type(series),
-         {:ok, definition} <- NumberSequences.fetch_binding(type, prefix),
-         {:ok, date} <-
-           TenantTimezone.today(TenantTimezone.of_tenant_id(definition.tenant_id)) do
-      Date.to_iso8601(date)
+         {:ok, definition} <- NumberSequences.fetch_binding(type, prefix) do
+      Date.to_iso8601(NumberSequences.current_date(definition))
     else
       _ -> Date.to_iso8601(Date.utc_today())
     end
