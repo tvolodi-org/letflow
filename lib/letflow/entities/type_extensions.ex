@@ -14,7 +14,11 @@ defmodule Letflow.Entities.TypeExtensions do
   2. The key is `x_` plus a valid identifier (`Letflow.Entities.Definition.DDL.valid_identifier?/1`).
   3. The key is not a field name of the module definition.
   4. The key is not taken for the type (active or retired).
-  5. The spec is one of the six simple types with the allowed keys (`validate_spec/1`).
+  5. The spec is one of the six simple types with the allowed keys, is at most
+     `max_spec_bytes/0` large and holds only strings PostgreSQL can store (`validate_spec/1`).
+
+  A type name or a spec string with a zero byte or invalid UTF-8 never reaches PostgreSQL
+  (INV-8): the name answers `:not_found`, the spec `:invalid_extension_spec`.
 
   A type holds at most `max_per_type/0` rows; retired rows count, so retiring does not free a
   slot. The cap is counted under a transaction advisory lock keyed by schema and type, so two
@@ -52,6 +56,9 @@ defmodule Letflow.Entities.TypeExtensions do
   alias Letflow.TenantProvisioning
 
   @max_per_type 50
+  @max_spec_bytes 8_192
+  # A byte bound ahead of the string checks; extensible type names are identifiers (63 bytes).
+  @max_type_name_bytes 255
   @spec_keys ~w(type required default enum_values min max non_negative)
   @spec_types ~w(string integer boolean date datetime enum)
 
@@ -64,6 +71,13 @@ defmodule Letflow.Entities.TypeExtensions do
   @doc "The most extensions one entity type can hold, retired ones included."
   @spec max_per_type() :: pos_integer()
   def max_per_type, do: @max_per_type
+
+  @doc """
+  The largest spec accepted, enum values included, measured as `:erlang.external_size/1` of the
+  submitted term (about the byte length of its strings plus a few bytes per value).
+  """
+  @spec max_spec_bytes() :: pos_integer()
+  def max_spec_bytes, do: @max_spec_bytes
 
   @doc """
   Creates an extension of `attrs["entity_type"]` named `attrs["name"]` with `attrs["spec"]` and
@@ -167,11 +181,14 @@ defmodule Letflow.Entities.TypeExtensions do
   """
   @spec validate_spec(term()) :: {:ok, map()} | {:error, :invalid_extension_spec}
   def validate_spec(spec) when is_map(spec) and not is_struct(spec) do
-    with {:ok, spec} <- stringify_keys(spec),
+    # The size is checked first: nothing below walks or parses an oversized spec.
+    with true <- :erlang.external_size(spec) <= @max_spec_bytes,
+         {:ok, spec} <- stringify_keys(spec),
          true <- Map.keys(spec) -- @spec_keys == [],
          {:ok, type} <- spec_type(spec),
          true <- spec_flags_ok?(spec),
          true <- spec_enum_ok?(spec, type),
+         true <- spec_strings_ok?(spec),
          true <- spec_default_ok?(spec, type) do
       {:ok, Map.put(spec, "type", type)}
     else
@@ -184,7 +201,18 @@ defmodule Letflow.Entities.TypeExtensions do
   # --- D4 refusal 1 ---------------------------------------------------------------------
 
   defp check_extensible(entity_type, actor_id, prefix)
-       when is_binary(entity_type) and is_binary(actor_id) do
+       when is_binary(entity_type) and byte_size(entity_type) <= @max_type_name_bytes and
+              is_binary(actor_id) do
+    if storable_string?(entity_type) do
+      check_active_type(entity_type, actor_id, prefix)
+    else
+      {:error, :not_found}
+    end
+  end
+
+  defp check_extensible(_entity_type, _actor_id, _prefix), do: {:error, :not_found}
+
+  defp check_active_type(entity_type, actor_id, prefix) do
     case Definitions.get_active_definition_by_name(entity_type, prefix) do
       {:ok, %EntityDefinition{managed_by: nil}} ->
         {:error, :not_found}
@@ -204,7 +232,8 @@ defmodule Letflow.Entities.TypeExtensions do
     end
   end
 
-  defp check_extensible(_entity_type, _actor_id, _prefix), do: {:error, :not_found}
+  # PostgreSQL text and jsonb refuse a zero byte and invalid UTF-8.
+  defp storable_string?(value), do: String.valid?(value) and not String.contains?(value, <<0>>)
 
   # --- D4 refusals 2..4 -----------------------------------------------------------------
 
@@ -282,6 +311,13 @@ defmodule Letflow.Entities.TypeExtensions do
   end
 
   defp spec_enum_ok?(spec, _type), do: not Map.has_key?(spec, "enum_values")
+
+  # Runs after spec_enum_ok?/2, so enum_values is a list of binaries or absent.
+  defp spec_strings_ok?(spec) do
+    [spec["default"] | Map.get(spec, "enum_values", [])]
+    |> Enum.filter(&is_binary/1)
+    |> Enum.all?(&storable_string?/1)
+  end
 
   defp spec_default_ok?(%{"default" => default} = spec, type) when not is_nil(default),
     do: default_matches?(type, default, spec)
