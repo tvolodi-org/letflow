@@ -159,7 +159,7 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   'common.company': { en: 'company', ru: 'компания', kk: 'компания' },
   /** The processes that are running: the entry of the menu and the title of the list of the processes. */
   'nav.runningProcesses': { en: 'Running processes', ru: 'Запущенные процессы', kk: 'Іске қосылған процестер' },
-  /** The place where things are kept: storage place / место хранения / сақтау орыны (the owner, 1 Jan 2027).
+  /** The place where things are kept: storage place / место хранения / сақтау орны (the owner, 1 Jan 2027).
    *  The stock, the codes, the catalogue and the tasks say it; the asset screens say "place" (an asset stands
    *  in an office or a hall too), and the module of the places is called "Storage places" after its entry in
    *  the menu. */

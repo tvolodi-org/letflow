@@ -600,7 +600,7 @@
       "ui": [
         {
           "select": {
-            "Location": "UAT-T5463-LOC-${run_id} - UAT print zone ${run_id}"
+            "Storage place": "UAT-T5463-LOC-${run_id} - UAT print zone ${run_id}"
           }
         },
         {
@@ -699,7 +699,7 @@
       "ui": [
         {
           "select": {
-            "Location": "UAT-T5463-LOC-${run_id} - UAT print zone ${run_id}"
+            "Storage place": "UAT-T5463-LOC-${run_id} - UAT print zone ${run_id}"
           }
         },
         {

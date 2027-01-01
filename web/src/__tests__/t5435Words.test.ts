@@ -172,6 +172,116 @@ function findEnglishTenant(files: string[]): Finding[] {
 
 const catalogue = (rel: string): string => readFileSync(path.join(SRC, rel), 'utf8')
 
+/** The areas whose place is a storage place (the design of 1 Jan 2027, "One word for a place").
+ *  The assets keep "place": an asset also stands in an office or a hall, which is no storage place. */
+const STORAGE_PLACE_AREAS = [
+  path.join('modules', 'stock'),
+  path.join('modules', 'codes'),
+  path.join('modules', 'catalog_items'),
+  path.join('pages', 'tasks'),
+  path.join('modules', 'locations'),
+]
+
+/** The area of the assets: the word of its place is "place" / Место / орын. */
+const ASSET_AREA = path.join('modules', 'assets')
+
+/** The values that keep a word the rule does not reach, named one by one (the key of the entry).
+ *  The key is code (an id of a message), the value is the word a person reads. */
+const PLACE_WORD_EXCEPTIONS: Record<string, string[]> = {
+  // the position of the place in the tree: the section names the place, not the tree
+  [path.join('modules', 'locations', 'locationsMessages.ts')]: ['locations.tree.sectionPlace'],
+  // the name of the transfer: the document kind and the cause of the movement of a goods
+  [path.join('modules', 'stock', 'documents', 'documentsMessages.ts')]: ['stock.doc.kind.transfer'],
+  [path.join('modules', 'catalog_items', 'catalogItemsItemsMessages.ts')]: ['catalog_items.items.cause.transfer'],
+}
+
+/** The language of every line of a catalogue. The catalogues open their blocks in two shapes:
+ *  `const countsEn: Record<string, string> = {` and `  en: {`. */
+function languageOfLines(file: string): Map<number, string> {
+  const lines = readFileSync(file, 'utf8').split('\n')
+  const blocks: { lang: string; indent: number; first: number; last: number }[] = []
+  lines.forEach((line, i) => {
+    const flat = /^(?:export\s+)?const\s+(\w+)\b.*=\s*\{\s*$/.exec(line)
+    const nested = /^(\s*)(en|ru|kk):\s*\{\s*$/.exec(line)
+    if (!flat && !nested) return
+    let lang: string
+    let indent = 0
+    if (flat) {
+      const name = flat[1]
+      if (/En$/.test(name)) lang = 'en'
+      else if (/Ru$/.test(name)) lang = 'ru'
+      else if (/Kk$/.test(name)) lang = 'kk'
+      else if (/^(en|ru|kk)$/i.test(name)) lang = name.toLowerCase()
+      else return
+    } else if (nested) {
+      lang = nested[2]
+      indent = nested[1].length
+    } else {
+      return
+    }
+    let last = lines.length
+    for (let j = i + 1; j < lines.length; j++) {
+      const stripped = lines[j].trim()
+      const cur = lines[j].length - lines[j].trimStart().length
+      if ((stripped === '}' || stripped === '},') && cur <= indent) {
+        last = j
+        break
+      }
+    }
+    blocks.push({ lang, indent, first: i + 1, last })
+  })
+  const map = new Map<number, string>()
+  for (const b of blocks) {
+    for (let n = b.first; n <= b.last; n++) map.set(n, b.lang)
+  }
+  return map
+}
+
+/** The texts of a line of a catalogue: the key of the entry is code, not a word a person reads. */
+function valueTextsOf(line: string): { key: string | null; texts: string[] } {
+  const m = /^\s*(?:'([^']*)'|"([^"]*)"|([A-Za-z_][\w]*))\s*:\s*(.*)$/.exec(line)
+  if (!m) return { key: null, texts: literalsOf(line) }
+  return { key: m[1] ?? m[2] ?? m[3] ?? null, texts: literalsOf(m[4]) }
+}
+
+/** The word of a place in a value of a catalogue: the word of the area, the language and the value. */
+function findPlaceWords(files: string[], assets: boolean): Finding[] {
+  const found: Finding[] = []
+  for (const file of files) {
+    const rel = path.relative(REPO_ROOT, file)
+    const languages = languageOfLines(file)
+    const lines = readFileSync(file, 'utf8').split('\n')
+    lines.forEach((text, i) => {
+      const lang = languages.get(i + 1)
+      if (!lang) return
+      const { key, texts } = valueTextsOf(text)
+      if (key !== null && (PLACE_WORD_EXCEPTIONS[rel] ?? []).includes(key)) return
+      for (const value of texts) {
+        if (!value || isIdentifier(value)) continue
+        // a placeholder ({item}, {location}) is the name of a parameter, not a word a person reads
+        const word = value.replace(/\{[^}]*\}/g, ' ')
+        let why = ''
+        if (lang === 'en') {
+          if (/\blocations?\b/i.test(word)) why = "the English 'location'"
+          else if (!assets && /(?<!storage )\bplaces?\b/i.test(word) && !/\bdecimal places?\b/i.test(word)) {
+            why = "the English 'place' alone"
+          }
+        } else if (lang === 'ru') {
+          if (!assets && /\bмест\w*/i.test(word) && !/хранения/i.test(word)) why = "the Russian 'место' alone"
+        } else if (lang === 'kk') {
+          // the verb "to carry out" (орындау, орындалды) is another word; "Орнына" is "instead"
+          if (!assets && /\bорын(?!дау|даң|дал|дарып)\w*/i.test(word) && !/сақтау/i.test(word)) {
+            why = "the Kazakh 'орын' alone"
+          }
+        }
+        if (why) found.push({ word: why, file: rel, line: i + 1, text: text.trim() })
+      }
+    })
+  }
+  return found
+}
+
+
 describe('T-5435: the decided words hold', () => {
   it('the glossary holds the words the owner decided (29 Dec 2026)', () => {
     expect(GLOSSARY['common.company']).toEqual({ en: 'company', ru: 'компания', kk: 'компания' })

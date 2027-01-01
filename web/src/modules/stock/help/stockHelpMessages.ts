@@ -28,9 +28,9 @@ const en: Topics = {
   },
   balances: {
     title: 'Help: stock balances',
-    purpose: 'How much of each item lies at each department, location, responsible employee and lot now. Information only; nothing is changed here.',
+    purpose: 'How much of each item lies at each department, storage place, responsible employee and lot now. Information only; nothing is changed here.',
     tasks: [
-      'Use the filters to find an item, department, location or lot.',
+      'Use the filters to find an item, department, storage place or lot.',
       'Pick "Show the history of this balance" on a row to see the movements behind it.',
       'Choose an earlier date to see the balances as they were then; export the table to Excel if needed.',
     ],
@@ -44,7 +44,7 @@ const en: Topics = {
     title: 'Help: stock movements',
     purpose: 'The journal of all posted stock changes, one row per entry. It shows what moved, where, when and with which document.',
     tasks: [
-      'Narrow the journal with the filters: item, department, location, period.',
+      'Narrow the journal with the filters: item, department, storage place, period.',
       'Pick a row to see its details and the document behind it.',
       'Remove a filter chip, or press "Clear filters", to see the whole journal.',
     ],
@@ -63,7 +63,7 @@ const en: Topics = {
       'Mark the sheet and the differences sheet as signed, then post the count.',
     ],
     refusals: [
-      { title: 'Stock movements during a count: blocked only on request', body: 'By default, stock movements during counting are not blocked. A count ordered with the option "freeze locations" refuses postings into its places until the count is posted or cancelled, or its time limit ends. Each difference is posted as a change: counted minus book quantity at the cut-off.' },
+      { title: 'Stock movements during a count: blocked only on request', body: 'By default, stock movements during counting are not blocked. A count ordered with the option "freeze storage places" refuses postings into its storage places until the count is posted or cancelled, or its time limit ends. Each difference is posted as a change: counted minus book quantity at the cut-off.' },
       { title: 'A reversed count cannot be posted again', body: 'Order a new count instead.' },
       { title: 'A closed sheet cannot be edited', body: 'After "Close sheet" the quantities are fixed. A signed count cannot be cancelled: post it and reverse it, or order a new count.' },
     ],
@@ -103,7 +103,7 @@ const ru: Topics = {
     title: 'Справка: складские остатки',
     purpose: 'Сколько каждого товара лежит сейчас в каждом подразделении, месте хранения, у ответственного и в каждой партии. Только просмотр, здесь ничего не меняется.',
     tasks: [
-      'Найдите товар, подразделение, место или партию фильтрами.',
+      'Найдите товар, подразделение, место хранения или партию фильтрами.',
       'Выберите в строке «Показать историю остатка», чтобы увидеть движения за ним.',
       'Выберите более раннюю дату, чтобы увидеть остатки на тот день; при необходимости выгрузите таблицу в Excel.',
     ],
@@ -117,7 +117,7 @@ const ru: Topics = {
     title: 'Справка: движения товара',
     purpose: 'Журнал всех проведённых изменений остатков: одна строка на запись. Показывает, что, куда, когда и каким документом двигалось.',
     tasks: [
-      'Сузьте журнал фильтрами: товар, подразделение, место, период.',
+      'Сузьте журнал фильтрами: товар, подразделение, место хранения, период.',
       'Выберите строку, чтобы увидеть подробности и документ-основание.',
       'Уберите фильтр или нажмите «Сбросить фильтры», чтобы увидеть весь журнал.',
     ],
@@ -136,7 +136,7 @@ const ru: Topics = {
       'Отметьте ведомость и ведомость расхождений подписанными, затем проведите инвентаризацию.',
     ],
     refusals: [
-      { title: 'Движения во время подсчёта: блокируются только по заказу', body: 'По умолчанию движения товара во время подсчёта не блокируются. Подсчёт, заказанный с опцией «заморозить места», отклоняет проводки в его места, пока подсчёт не проведён, не отменён и не истёк срок. Каждое расхождение проводится как изменение: факт минус учёт на момент отсечки.' },
+      { title: 'Движения во время подсчёта: блокируются только по заказу', body: 'По умолчанию движения товара во время подсчёта не блокируются. Подсчёт, заказанный с опцией «заморозить места хранения», отклоняет проводки в его места хранения, пока подсчёт не проведён, не отменён и не истёк срок. Каждое расхождение проводится как изменение: факт минус учёт на момент отсечки.' },
       { title: 'Сторнированную инвентаризацию нельзя провести повторно', body: 'Назначьте новую инвентаризацию.' },
       { title: 'Закрытую ведомость нельзя изменить', body: 'После «Закрыть ведомость» количества зафиксированы. Подписанную инвентаризацию нельзя отменить: проведите и сторнируйте её или назначьте новую.' },
     ],
@@ -177,7 +177,7 @@ const kk: Topics = {
     title: 'Анықтама: қойма қалдықтары',
     purpose: 'Әр тауардың әр бөлімшеде, сақтау орнында, жауапты адамда және партияда қазір қанша екені. Тек қарау үшін, мұнда ештеңе өзгермейді.',
     tasks: [
-      'Тауарды, бөлімшені, орынды немесе партияны сүзгілермен табыңыз.',
+      'Тауарды, бөлімшені, сақтау орынын немесе партияны сүзгілермен табыңыз.',
       'Қалдықтың артындағы қозғалыстарды көру үшін жолда «Қалдық тарихын көрсету» таңдаңыз.',
       'Сол күнгі қалдықты көру үшін ертерек күнді таңдаңыз; қажет болса, кестені Excel-ге жүктеңіз.',
     ],
@@ -191,7 +191,7 @@ const kk: Topics = {
     title: 'Анықтама: тауар қозғалыстары',
     purpose: 'Қалдықтардың барлық өткізілген өзгерістері журналы: әр жазбаға бір жол. Не, қайда, қашан және қай құжатпен қозғалғанын көрсетеді.',
     tasks: [
-      'Журналды сүзгілермен тарылтыңыз: тауар, бөлімше, орын, кезең.',
+      'Журналды сүзгілермен тарылтыңыз: тауар, бөлімше, сақтау орыны, кезең.',
       'Егжей-тегжейін және негіздеме құжатын көру үшін жолды таңдаңыз.',
       'Бүкіл журналды көру үшін сүзгіні алыңыз немесе «Сүзгілерді тазалау» батырмасын басыңыз.',
     ],
@@ -210,7 +210,7 @@ const kk: Topics = {
       'Тізімдемені және айырмашылықтар тізімдемесін қол қойылған деп белгілеп, түгендеуді өткізіңіз.',
     ],
     refusals: [
-      { title: 'Санау кезіндегі қозғалыс: тек сұраныс бойынша бұғатталады', body: 'Әдепкіде санау кезіндегі тауар қозғалыстары бұғатталмайды. «орындарды мұздату» опциясымен тапсырылған санау өз орындарына проводкаларды қабылдамайды, санау өткізілгенше, бас тартылғанша немесе мерзім біткенше. Әр айырмашылық өзгеріс ретінде өткізіледі: үзу сәтіндегі нақты мөлшер минус есеп.' },
+      { title: 'Санау кезіндегі қозғалыс: тек сұраныс бойынша бұғатталады', body: 'Әдепкіде санау кезіндегі тауар қозғалыстары бұғатталмайды. «сақтау орындарын мұздату» опциясымен тапсырылған санау өз сақтау орындарына проводкаларды қабылдамайды, санау өткізілгенше, бас тартылғанша немесе мерзім біткенше. Әр айырмашылық өзгеріс ретінде өткізіледі: үзу сәтіндегі нақты мөлшер минус есеп.' },
       { title: 'Сторнолған түгендеуді қайта өткізуге болмайды', body: 'Жаңа түгендеу тағайындаңыз.' },
       { title: 'Жабылған тізімдемені өзгертуге болмайды', body: '«Тізімдемені жабу» басылғаннан кейін мөлшерлер бекітіледі. Қол қойылған түгендеуден бас тартуға болмайды: оны өткізіп, сторнолаңыз немесе жаңасын тағайындаңыз.' },
     ],

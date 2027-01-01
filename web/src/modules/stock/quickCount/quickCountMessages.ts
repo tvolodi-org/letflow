@@ -37,7 +37,7 @@ export const qcEn: Record<string, string> = {
   'stock.qc.error.count_in_progress': 'A count is already in progress for this item ({held_by}). Complete or discard it first.',
   'stock.qc.error.location_frozen': 'This storage place is frozen by count {held_by}. The count must be completed first.',
   'stock.qc.error.quick_count_stale': 'The balance changed since the count started. Count again.',
-  'stock.qc.error.balance_in_other_rows': 'This item at this place is also held under another responsible person or lot. Count the row that holds the stock, or use the count sheet.',
+  'stock.qc.error.balance_in_other_rows': 'This item at this storage place is also held under another responsible person or lot. Count the row that holds the stock, or use the count sheet.',
   'stock.qc.error.unknown_kind': 'The server did not accept this as a quick count. Reload the page and enter the count again. If this repeats, tell your administrator.',
   'stock.qc.error.reason_invalid': 'Choose a reason. For "Other", enter a note (up to 500 characters).',
   'stock.qc.error.quantity_invalid': 'Enter a valid quantity (0 or more, up to 9 decimal places).',
@@ -64,7 +64,7 @@ export const qcEn: Record<string, string> = {
 
 export const qcRu: Record<string, string> = {
   'stock.qc.title': 'Быстрый пересчёт',
-  'stock.qc.lede': 'Пересчитайте одну позицию на складе и зафиксируйте фактическое количество.',
+  'stock.qc.lede': 'Пересчитайте одну позицию в месте хранения и зафиксируйте фактическое количество.',
   'stock.qc.form.section': 'Данные пересчёта',
   'stock.qc.item': 'Позиция',
   'stock.qc.item_hint': 'Введите код или название либо отсканируйте код.',
@@ -99,7 +99,7 @@ export const qcRu: Record<string, string> = {
   'stock.qc.error.count_in_progress': 'По этой позиции уже ведётся пересчёт ({held_by}). Сначала завершите или отмените его.',
   'stock.qc.error.location_frozen': 'Это место хранения заморожено пересчётом {held_by}. Сначала завершите пересчёт.',
   'stock.qc.error.quick_count_stale': 'Баланс изменился с начала пересчёта. Пересчитайте снова.',
-  'stock.qc.error.balance_in_other_rows': 'Эта позиция в этом месте также числится за другим ответственным или в другой партии. Пересчитайте строку, где лежит остаток, или используйте ведомость пересчёта.',
+  'stock.qc.error.balance_in_other_rows': 'Эта позиция в этом месте хранения также числится за другим ответственным или в другой партии. Пересчитайте строку, где лежит остаток, или используйте ведомость пересчёта.',
   'stock.qc.error.unknown_kind': 'Сервер не принял этот документ как быстрый пересчёт. Обновите страницу и введите пересчёт заново. Если ошибка повторится, сообщите администратору.',
   'stock.qc.error.reason_invalid': 'Выберите причину. Для «Другое» требуется примечание (не более 500 символов).',
   'stock.qc.error.quantity_invalid': 'Введите корректное количество (0 и более, до 9 знаков после запятой).',
@@ -126,7 +126,7 @@ export const qcRu: Record<string, string> = {
 
 export const qcKk: Record<string, string> = {
   'stock.qc.title': 'Жылдам санақ',
-  'stock.qc.lede': 'Қоймадағы бір позицияны санап, нақты санды тіркеңіз.',
+  'stock.qc.lede': 'Сақтау орнындағы бір позицияны санап, нақты санды тіркеңіз.',
   'stock.qc.form.section': 'Санақ мәліметтері',
   'stock.qc.item': 'Позиция',
   'stock.qc.item_hint': 'Кодты немесе атауды теріңіз не кодты сканерлеңіз.',
@@ -161,7 +161,7 @@ export const qcKk: Record<string, string> = {
   'stock.qc.error.count_in_progress': 'Бұл позиция бойынша санақ жүріп жатыр ({held_by}). Алдымен оны аяқтаңыз немесе бас тартыңыз.',
   'stock.qc.error.location_frozen': 'Бұл сақтау орны {held_by} санағымен бекітілген. Алдымен санақты аяқтаңыз.',
   'stock.qc.error.quick_count_stale': 'Санақ басталғаннан бері баланс өзгерді. Қайта саналыңыз.',
-  'stock.qc.error.balance_in_other_rows': 'Бұл позиция осы орында басқа жауапты тұлғаның атында немесе басқа партияда да бар. Қалдық тұрған жолды санаңыз немесе санақ ведомосын пайдаланыңыз.',
+  'stock.qc.error.balance_in_other_rows': 'Бұл позиция осы сақтау орнында басқа жауапты тұлғаның атында немесе басқа партияда да бар. Қалдық тұрған жолды санаңыз немесе санақ ведомосын пайдаланыңыз.',
   'stock.qc.error.unknown_kind': 'Сервер бұл құжатты жылдам санақ ретінде қабылдамады. Бетті жаңартып, санақты қайта енгізіңіз. Қате қайталанса, әкімшіге хабарлаңыз.',
   'stock.qc.error.reason_invalid': 'Себепті таңдаңыз. «Басқа» үшін ескертпе қажет (500 таңбаға дейін).',
   'stock.qc.error.quantity_invalid': 'Дұрыс санды енгізіңіз (0 немесе одан көп, 9 ондық белгіге дейін).',

@@ -164,7 +164,7 @@ expected_outcomes:
     description: At 1440 px both languages read correctly and the language returns to English.
     verification:
       method: gui_screen
-      detail: Step 12 shows the same texts as EO-001 and EO-004 in the wider layout without cut-off text; after switching back, the title reads "Quick count" and the line "Count a single item at a location and record the actual quantity.".
+      detail: Step 12 shows the same texts as EO-001 and EO-004 in the wider layout without cut-off text; after switching back, the title reads "Quick count" and the line "Count a single item at a storage place and record the actual quantity.".
       evidence: Screenshots of step 12 in the three languages.
     on_fail:
       severity: MINOR

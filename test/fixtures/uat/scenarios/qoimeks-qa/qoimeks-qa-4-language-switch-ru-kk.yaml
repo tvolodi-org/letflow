@@ -91,7 +91,7 @@ expected_outcomes:
     description: In Kazakh the screen titles are Kazakh and rows are still shown.
     verification:
       method: gui_screen
-      detail: Step 4 shows the title "Қалдықтар" with balance rows; step 5 shows "Орындар" with places and then "Қойма құжаттары" with at least one row; the language code reads KK; no raw message key.
+      detail: Step 4 shows the title "Қалдықтар" with balance rows; step 5 shows "Сақтау орындары" with places and then "Қойма құжаттары" with at least one row; the language code reads KK; no raw message key.
       evidence: Screenshots of steps 4 and 5.
     on_fail:
       severity: MAJOR
