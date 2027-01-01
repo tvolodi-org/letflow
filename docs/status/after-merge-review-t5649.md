@@ -25,7 +25,9 @@ carry no verdict line at all.
 
 ## Tests run for this review
 
-Through `project/scripts/lf.sh test`, on the reviewed tree:
+Through `project/scripts/lf.sh test`. The first group ran on the reviewed tree, the later
+runs after merging the trunk. Line numbers in this file are those of `22ca27ae4`; the files
+cited did not change in the merge.
 
 - `test/letflow/routers/entity_type_extensions_test.exs`: 15 passed.
 - `test/letflow/entities/type_extensions_test.exs`: 17 passed.
@@ -36,10 +38,22 @@ Through `project/scripts/lf.sh test`, on the reviewed tree:
 - One run of seven files, 95 passed: `route_scope_resolver`, `route_scope_self_service`,
   `route_scope_on_flip_blocker`, `tasks_route_classes`, `entity_type_extension`,
   `type_extensions_race`, `entities_managed_by`.
+- One run of seven files of the built 0069 and 0070 slices, 86 passed: `write_access`,
+  `scope_declaration`, `entity_scope_declarations` (routes), `reference_check`,
+  `solution_pack_overrides`, `solution_pack_version_check`, `solution_pack_overrides_routes`.
+- `test/letflow/routers/entities_write_permission_test.exs` with
+  `test/letflow/entities/record_access_test.exs`: 31 passed.
+- The four other files of REQ-546 criterion 10: `scope_shadow` 6 passed, `authz_deny_log`
+  36 passed, `tenant_auditor_routes` 31 passed, `gh2747_cursor_tail_http` 31 passed.
 
-Not run: the tests of the built slices of 0069 and 0070 (their run was cut off with no
-result), and `scope_shadow`, `authz_deny_log`, `tenant_auditor_routes`,
-`gh2747_cursor_tail_http`. The code of those slices was read only where a finding names it.
+Static checks, `project/scripts/lf.sh lint`, which runs `mix letflow.check.static`
+(`format --check-formatted` and `compile --warnings-as-errors` are two of its steps,
+`mix.exs`, `@check_static_steps`):
+
+```
+mix letflow.check_boundaries: OK -- 5641 edges checked, 0 violations
+lf.sh lint: PASS (exit 0)
+```
 
 ## REQ-509: decision 0074 (document purge)
 
@@ -91,11 +105,11 @@ backups, and the findings below.
 
 - **F-509-1 (major): the shared-bytes list of P5 is out of date.** The table
   `procurement_attachments`
-  (`priv/repo/migrations/20261104400001_create_procurement_attachments.exs`) references
-  `repository_artifacts` and is not among the three tables P5 counts. Its foreign key is
+  (`priv/repo/migrations/20261104400001_create_procurement_attachments.exs`, line 33) references
+  `repository_artifacts` and is not among the three tables P5 counts (record 0074, lines 219 to 235). Its foreign key is
   `ON DELETE RESTRICT`, so no bytes would be lost, but where such a row uses the same bytes,
   a purge built from the record would fail with a database error instead of keeping the file. The guard test the record asks for
-  (P-S4) searches for `references(:repository_artifacts`; this migration is raw SQL
+  (P-S4, line 381 of the record) searches for `references(:repository_artifacts`; this migration is raw SQL
   (`REFERENCES "#{schema}".repository_artifacts`), so that search would miss it. Its rows
   also carry a `version_no` with no foreign key to the version, so after a purge they would
   point at a version that is gone (read from the migration, not demonstrated).
@@ -110,13 +124,18 @@ backups, and the findings below.
 Verdict: PASS. No finding.
 
 - The two entries with rulings SEC-525-R02 and SEC-525-R03 are in
-  `lib/letflow/api/route_scope.ex`; the two declarations are in
-  `lib/letflow/routers/definitions.ex`; export, validate, delta and writes keep their class.
+  `lib/letflow/api/route_scope.ex` (lines 354 and 360); the two declarations are in
+  `lib/letflow/routers/definitions.ex` (lines 303 and 331); export, validate, delta and writes keep their class.
 - INV-1: both reads go through the tenant prefix of the authenticated caller
-  (`lib/letflow/definitions.ex::get_by_id`, `::get_active_by_name`).
+  (`lib/letflow/definitions.ex::get_by_id`, line 600, `::get_active_by_name`, line 619).
 - INV-5, INV-10: `test/letflow/scope_enforcement_on_e2e_test.exs` compares an absent id
   with another tenant's id and the 403 of a role without `DefinitionsRead`.
 - INV-2: definitions carry no entity, task or instance data.
+- AC13: the tests of the files of criteria 3 to 10 and the static checks pass (counts under
+  "Tests run"). Criterion 10: #3193 edited `test/letflow/scope_enforcement_on_e2e_test.exs` and none of
+  the other four files it names, so no expectation in those four changed.
+- One part of AC13 is not met and cannot be: the merged #3193 says `Closes #3169`, not
+  `Refs #2535`, and cites no verdict in its body.
 - History that cannot be rewritten: #3193 says `Closes #3169` and carries no verdict. This
   file and the pull request that adds it (`Refs #2535`) are the record of the verdicts.
 - Note: the by-id read later gained `variable_schemas` (declared variable names and
@@ -125,51 +144,90 @@ Verdict: PASS. No finding.
 
 ## REQ-550: decision 0067 (tenant `x_` layer)
 
-The isolation rules (own tenant-schema table, uniform 404, own permission, redaction by key
-name) hold. The record cannot be built as written:
+SECURITY-REVIEWER PASS rests on the record's text and on the one built part, the write path
+(slice I2):
+
+- Own tenant-schema table: record line 69;
+  `priv/repo/migrations/20261027300001_create_entity_type_extensions.exs`, and the queries of
+  `lib/letflow/entities/type_extensions.ex` carry the tenant prefix (for example lines 101
+  and 157). Cross-tenant tests X1, X3, X4, X5 in
+  `test/letflow/routers/entity_type_extensions_test.exs` (lines 211 to 256).
+- Uniform 404: record line 127; test V1..V4 (line 78 of the same router test).
+- Own permission: record line 133; `:EntitiesExtensionsManage` on the three routes
+  (`lib/letflow/routers/entity_type_extensions.ex`, lines 32, 41, 54); test P3 (line 205).
+- Redaction by key name: record lines 84 and 135 only. The read side (slice I4) was not
+  checked, so this one rests on the record's text, not on code or a test.
+
+The record cannot be built as written (REVIEWER FAIL):
 
 - **F-550-1 (major): tenants cannot write the values the layer adds.** D1 makes only
   module-managed types extensible. Under "Consistency with earlier records" the record says
   the values are written through the ordinary record write path under the tenant's own
   permissions. That path refuses a module-managed type as a whole:
-  `lib/letflow/entities/managed_types.ex::check_record_write` and
-  `lib/letflow/entities/record_access.ex` (`:managed`). Only module code or a managed import
+  `lib/letflow/entities/managed_types.ex::check_record_write` (line 212) and
+  `lib/letflow/entities/record_access.ex` (`:managed`, lines 77 and 134). The record's
+  sentence is at its line 188. Only module code or a managed import
   can write such a record. The owner or the next record must say how an `x_` value gets in.
-- **F-550-2 (major): D1 step 1 excludes every extensible type.** It always excludes a type
+- **F-550-2 (major): D1 step 1 (record line 54) excludes every extensible type.** It always excludes a type
   whose write class is not tenant-writable, and a module-stamped type gets class `managed`
-  (`lib/letflow/entities/process_writable.ex`, "Type classification"). REQ-609 noticed this
+  (`lib/letflow/entities/process_writable.ex`, "Type classification", lines 18 to 26). REQ-609 noticed this
   and left the rule out (its first open question).
 
 Criteria 1 to 9 are present in the record. Criterion 10 (verdicts in Sign-off) stays open.
 
 ## REQ-562: decision 0069 (solution overrides)
 
-Criteria 1 to 8 are present. Override routes take the tenant from the caller's session and
-writes need `SolutionOverridesManage`.
+Criteria 1 to 8 are present. Security evidence for the built override slices:
+
+- Routes in `lib/letflow/routers/solution_packs.ex`: the four writes need
+  `:SolutionOverridesManage` (lines 229 to 242), the list needs `:DefinitionsRead` (line
+  225), and the tenant is `tenant_id(conn)` and `prefix(conn)` (lines 1071 to 1117). An
+  update-apply that meets an override conflict needs the same permission (lines 726 to 763).
+- `test/letflow/routers/solution_pack_overrides_routes_test.exs`: C1 another tenant gets the
+  absent-id reply (line 457), C2 a tenant id in path, query or body is ignored (line 499),
+  C3 PLATFORM_ADMIN sees only its own tenant (line 530), P1 only TENANT_ADMIN writes (line
+  553). Passed, in the 86 above.
+- `test/letflow/definitions/solution_pack_overrides_test.exs`: S2-6a every Repo call carries
+  `:prefix` (line 834), S2-6b tenant A's row is invisible to tenant B (line 855). Passed.
 
 - **F-562-1 (major): D1 and D7 contradict each other for a version that is not semver.**
   D1(3) says apply refuses; D7 says the refusals apply only when both versions are semver.
-  The code follows D7 (`lib/letflow/definitions/solution_pack.ex::check_target_version`).
+  The code follows D7 (`lib/letflow/definitions/solution_pack.ex::check_target_version`, line 844; record lines
+  53 and 124).
   REQ-573 names this and leaves it to the owner; the record was not updated.
 - **F-562-2 (major): the downgrade refusal of D1 does not hold after an update.**
   `installed_version` is written only at install, so after an update from 1.0.0 to 2.0.0,
-  version 1.5.0 is accepted. Stated as a known limit in `check_target_version` and in
+  version 1.5.0 is accepted (`lib/letflow/definitions/solution_pack.ex`, lines 838 to 857;
+  the only write is line 1908). Stated as a known limit in `check_target_version` and in
   REQ-573 (its open question on where to record the version).
-- **F-562-3 (minor): D6 and criterion 6 say each override row carries `tenant_id`;** the
+- **F-562-3 (minor): D6 (record line 116) and criterion 6 say each override row carries `tenant_id`;** the
   built table has none, citing decision 0006 D2
-  (`priv/repo/migrations/20261029100001_create_solution_pack_overrides.exs`). Isolation by
+  (`priv/repo/migrations/20261029100001_create_solution_pack_overrides.exs`, line 7). Isolation by
   schema holds; the record's sentence is wrong.
 
 ## REQ-566: decision 0070 (tenant-owned types)
 
-Criteria 1 to 8 are present (D6 gives no separate reasons and sources lines).
+Criteria 1 to 8 are present (D6 gives no separate reasons and sources lines). Security
+evidence for slices A (write lists) and B (scope declarations):
 
-- **F-566-1 (minor): D1 says every new table carries `tenant_id` in each row;** the tables
+- Isolation is by tenant schema: the two migrations named in F-566-1.
+  `test/letflow/routers/entity_scope_declarations_test.exs`: X1 tenant A's row is not read
+  for tenant B (line 160), X1b another tenant's type answers 404 like an unknown one (line
+  176). No test of a cross-tenant read of the two write-list tables was looked for.
+- Permission: the declaration routes need `:EntitiesRestrictionsManage`
+  (`lib/letflow/routers/entity_scope_declarations.ex`, lines 29 and 44); test A1 (line 186);
+  a module-managed type answers 403 (test M1, line 86).
+- Write denial: `lib/letflow/entities/record_access.ex`, line 78 (`:write_denied`); tests
+  W1a to W1h in `test/letflow/routers/entities_write_permission_test.exs` (lines 244 to 328).
+- All named tests passed (the runs of 86 and 31 above).
+
+- **F-566-1 (minor): D1 (record line 48) says every new table carries `tenant_id` in each row;** the tables
   of slices A and B have none, as decision 0006 D2 rules
   (`priv/repo/migrations/20261105100001_create_entity_type_write_access_tables.exs`,
-  `priv/repo/migrations/20261105200001_create_entity_scope_declarations.exs`), and the
-  record's own "Slice A built" note says so. D1 and criterion 2 must be corrected before a
-  signature. `docs/agents/instructions/security-invariants.md` (INV-1 history paragraph)
+  `priv/repo/migrations/20261105200001_create_entity_scope_declarations.exs`, lines 6 and 5
+  in that order), and the
+  record's own "Slice A built" note (line 142) says so. D1 and criterion 2 must be corrected before a
+  signature. `docs/agents/instructions/security-invariants.md` (INV-1 history paragraph, line 25)
   still says the column is kept and is the likely source of the sentence.
 - Note: the record's question Q4 was built on its recommended default with no written owner
   answer.
@@ -188,9 +246,10 @@ holder of `:EntitiesExtensionsManage` reaches them, in their own tenant.
   `GET /entity-type-extensions?entity_type=%00` raises out of the router, and `POST /` with
   a spec `default` of one zero byte answers 500. Neither string is checked before it reaches
   PostgreSQL (`lib/letflow/entities/type_extensions.ex::list_extensions`,
-  `::validate_spec`).
+  line 148, `::validate_spec`, line 169).
 - **F-609-2 (major): the spec has no size bound.** An enum with 100,000 values is accepted
   (201, about 2 MB answered), stored, and copied into the audit entry. The cap of 50 rows
-  bounds the number of rows, not their size (`::validate_spec`).
+  bounds the number of rows, not their size
+  (`lib/letflow/entities/type_extensions.ex::validate_spec`, line 169).
 - Note for slice I3: `min` 10 with `max` 1 and a required `default` of 0 is accepted; once
   defaults are applied, such a field would make every write fail.
