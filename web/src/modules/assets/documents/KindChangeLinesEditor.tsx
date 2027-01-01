@@ -23,7 +23,7 @@ import { LineRecordCell } from './LineRecordCell'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { buildItemCatalog } from './assetLinesCatalog'
-import { MAX_LINES } from './documentForm'
+import { MAX_KIND_CHANGE_LINES } from './documentForm'
 import { TARGET_KINDS, emptyKindChangeLine, validateKindChangeLine, type KindChangeLine } from './kindChangeForm'
 import { ASSET_DOCUMENTS_LAYOUT_SCREEN, kindChangeColumnSpecs, kindChangeLineColumns } from './lineColumns'
 
@@ -211,11 +211,11 @@ export function KindChangeLinesEditor(props: {
         blank={emptyKindChangeLine}
         duplicate={(l) => ({ ...l, inventoryNumber: '' })}
         isBlank={isBlank}
-        max={MAX_LINES}
+        max={MAX_KIND_CHANGE_LINES}
         mode={mode}
         onModeChange={setMode}
         errors={errors}
-        listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
+        listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_KIND_CHANGE_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
         searchText={(l) => `${catalog.byId(l.itemId)?.title ?? ''} ${l.inventoryNumber} ${l.assetName} ${l.quantity}`}

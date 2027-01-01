@@ -40,6 +40,18 @@ describe('K2 checks', () => {
   })
 })
 
+describe('T-5640 the line cap of a change of kind', () => {
+  const lines = (n: number) => Array.from({ length: n }, (_, i) => full({ inventoryNumber: `LV-${i}` }))
+  it('47 lines save, 48 are refused at the lines; an older draft keeps all its lines', () => {
+    const f = { ...emptyForm('kind_change', '2026-11-04T10:00'), kcLines: lines(47) }
+    f.from.orgUnitId = 'u1'
+    expect(validateForm(f).errors).toEqual({})
+    const long = { ...f, kcLines: lines(48) }
+    expect(validateForm(long).errors['lines']).toBe('assets.doc.error.lines_count')
+    expect(buildBody(long)['lines']).toHaveLength(48)
+  })
+})
+
 describe('K3 body', () => {
   it('sends the 13 keys trimmed, leaves out empty optional ones and never sends asset_card_id', () => {
     const [a, b] = buildKindChangeLines([full(), full({ lotId: '', assetOrgUnitId: '', actualUserId: '', inventoryNumber: 'LV-2' })])

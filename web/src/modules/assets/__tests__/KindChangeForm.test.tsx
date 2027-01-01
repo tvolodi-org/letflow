@@ -126,6 +126,23 @@ describe('K6 edit', () => {
   })
 })
 
+describe('T-5640 an older draft with more than 47 lines', () => {
+  it('opens with all its lines, counts to 47, refuses Save and lets a line be deleted', async () => {
+    const line = (SAVED.lines as Record<string, unknown>[])[0]!
+    serve({ ...SAVED, lines: Array.from({ length: 48 }, (_, i) => ({ ...line, line_id: `x${i}`, line_no: i + 1, inventory_number: `LV-${i}` })) })
+    renderAssets(`${LIST}/d1`, withAll)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    await formReady()
+    expect(await screen.findByText('48 of 47 lines')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add line' })).toBeDisabled()
+    save()
+    expect(await screen.findByText(assetsMessages.en['assets.doc.error.lines_count'])).toBeInTheDocument()
+    expect(replaced()).toHaveLength(0)
+    fireEvent.click(screen.getAllByRole('button', { name: /^Delete line/ })[0]!)
+    expect(await screen.findByText('47 of 47 lines')).toBeInTheDocument()
+  }, 60000)
+})
+
 describe('K7 refusal on a line', () => {
   it('inventory_number_taken shows its message on the line (en); the message exists in ru and kk', async () => {
     serve(SAVED)
