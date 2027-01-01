@@ -8,11 +8,46 @@ defmodule Letflow.CountryPack.WorkingCalendarTest do
     assert WC.covers?("KZ", 2026)
     assert "KZ" in WC.countries()
     assert length(rows) > 15
-    assert rows == Enum.sort_by(rows, & &1.date)
+    assert rows == Enum.sort_by(rows, & &1.date, Date)
     assert Enum.all?(rows, &(&1.kind in WC.kinds() and &1.date.year == 2026 and &1.name != ""))
     assert length(Enum.uniq_by(rows, &{&1.date, &1.kind})) == length(rows)
     refute WC.covers?("KZ", 2019)
     assert WC.rows("XX", 2026) == []
+  end
+
+  test "the rows of a year come in the order of the calendar, not in the order of the fields of a date" do
+    dates = Enum.map(WC.rows("KZ", 2026), & &1.date)
+
+    # the months of the year are mixed, and the order of the fields of a date is another order
+    # (the day of the month comes before the month)
+    assert dates == Enum.sort(dates, Date)
+    assert dates != Enum.sort(dates)
+    assert List.first(dates) == ~D[2026-01-01]
+    assert List.last(dates) == ~D[2026-12-17]
+  end
+
+  test "the order of the rows is the order of the calendar, with the months and the years mixed" do
+    rows = [
+      %{country: "KZ", date: ~D[2026-03-21], kind: :public_holiday, name: "Nauryz"},
+      %{country: "KZ", date: ~D[2025-12-31], kind: :public_holiday, name: "New Year"},
+      %{country: "KZ", date: ~D[2026-01-07], kind: :public_holiday, name: "Orthodox Christmas"},
+      %{
+        country: "KZ",
+        date: ~D[2026-03-08],
+        kind: :public_holiday,
+        name: "International Women's Day"
+      }
+    ]
+
+    assert Enum.map(WC.sort_rows(rows), & &1.date) == [
+             ~D[2025-12-31],
+             ~D[2026-01-07],
+             ~D[2026-03-08],
+             ~D[2026-03-21]
+           ]
+
+    # the term order of the dates is another order: the day of the month comes before the month
+    assert Enum.map(rows, & &1.date) != Enum.map(WC.sort_rows(rows), & &1.date)
   end
 
   test "a holiday on a weekday and a moved day off are not working days" do
@@ -72,6 +107,17 @@ defmodule Letflow.CountryPack.WorkingCalendarTest do
 
     test "a reversed span is refused" do
       assert {:error, :bad_span} = WC.leave_days("KZ", ~D[2026-01-05], ~D[2026-01-04])
+    end
+
+    test "the excluded days come in the order of the calendar" do
+      assert {:ok, %{excluded: excluded}} =
+               WC.leave_days("KZ", ~D[2026-01-01], ~D[2026-12-31])
+
+      dates = Enum.map(excluded, & &1.date)
+
+      assert dates == Enum.sort(dates, Date)
+      assert List.first(dates) == ~D[2026-01-01]
+      assert List.last(dates) == ~D[2026-12-17]
     end
   end
 end
