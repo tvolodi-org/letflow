@@ -122,12 +122,24 @@ defmodule Letflow.WebhookTestServer do
   defp handle_connection(socket, responder, owner) do
     with {:ok, request} <- read_request(socket) do
       send(owner, {:webhook_test_server_request, request})
-      {status, body} = responder.(request)
-      :ok = :gen_tcp.send(socket, response_bytes(status, body))
+      answer(socket, responder.(request))
     end
 
     :gen_tcp.close(socket)
   end
+
+  # `{:raw, bytes}` is sent as it is and the connection closed. `{:stall, bytes}` is sent and
+  # the connection then left open until the client closes it. A client that gives up may close
+  # before everything is sent, so these two sends may fail.
+  defp answer(socket, {:raw, bytes}), do: :gen_tcp.send(socket, bytes)
+
+  defp answer(socket, {:stall, bytes}) do
+    _sent = :gen_tcp.send(socket, bytes)
+    :gen_tcp.recv(socket, 0, 15_000)
+  end
+
+  defp answer(socket, {status, body}),
+    do: :ok = :gen_tcp.send(socket, response_bytes(status, body))
 
   defp read_request(socket) do
     with {:ok, head, leftover} <- read_until_headers_end(socket, ""),

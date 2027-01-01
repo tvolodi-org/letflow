@@ -28,15 +28,12 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
   """
 
   alias Elixlsx.{Sheet, Workbook}
+  alias Letflow.Documents.PrintValues
   alias Letflow.Documents.XlsxStyle
 
   @type kind :: :order | :sheet | :differences
 
   @type lang :: :ru | :kk | :en | nil
-
-  # Kazakh is a machine draft.
-  @unknown_unit %{ru: "неизвестная единица", kk: "белгісіз өлшем бірлігі", en: "unknown unit"}
-  @record_id ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i
 
   # xlsx-only keys (the others are read from `CountPrint.labels/0`, see `@shared`).
   @own %{
@@ -209,16 +206,11 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
 
   def unit_text(_), do: ""
 
-  @doc "The words printed for a unit whose record cannot be read (`nil`, the old layout, is `:en`)."
-  def unknown_unit(lang), do: Map.get(@unknown_unit, unit_lang(lang), @unknown_unit.en)
+  @doc false
+  defdelegate unknown_unit(lang), to: PrintValues
 
-  defp unit_lang(lang) when lang in [:ru, :kk, :en], do: lang
-  defp unit_lang("ru"), do: :ru
-  defp unit_lang("kk"), do: :kk
-  defp unit_lang(_), do: :en
-
-  @doc "True when `ref` has the shape of a record id: such a value is never shown."
-  def record_id?(ref), do: is_binary(ref) and Regex.match?(@record_id, ref)
+  @doc false
+  defdelegate record_id?(ref), to: PrintValues
 
   @doc false
   def unit_cell(unit, ref, lang) do
@@ -234,11 +226,14 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
   def time(nil, _names, _key, _lang), do: ""
 
   def time(value, names, key, lang) do
-    case to_utc(value) do
+    case PrintValues.to_utc(value) do
       {:ok, dt} ->
         offset = names |> Map.get(:offsets, %{}) |> Map.get(key, 0)
         shifted = DateTime.add(dt, offset, :second)
-        if lang, do: format_local(shifted, lang), else: format(shifted, offset)
+
+        if lang,
+          do: PrintValues.format_local(shifted, lang),
+          else: format(shifted, offset)
 
       :error ->
         text(value)
@@ -246,68 +241,12 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
   end
 
   @doc false
-  # T-1555: the time of a printed act, localized like the UI plus the zone offset the stored
-  # instant was shifted by: `04-11-2026 10:00 (UTC+05:00)` (ru/kk), `2026-11-04 10:00 (UTC+05:00)` (en).
-  # A text that is not a time prints as stored.
-  def print_time(nil, _names, _key, _lang), do: ""
-
-  def print_time(value, names, key, lang) do
-    case to_utc(value) do
-      {:ok, dt} ->
-        offset = names |> Map.get(:offsets, %{}) |> Map.get(key, 0)
-        shifted = DateTime.add(dt, offset, :second)
-        "#{format_local(shifted, lang)} (UTC#{offset_text(offset)})"
-
-      :error ->
-        text(value)
-    end
-  end
-
-  defp offset_text(offset) do
-    sign = if offset < 0, do: "-", else: "+"
-    abs_off = abs(offset)
-    "#{sign}#{abs_off |> div(3600) |> pad()}:#{abs_off |> rem(3600) |> div(60) |> pad()}"
-  end
+  # T-1555: the time of a printed act (`PrintValues.print_time/4`, shared since T-5536).
+  defdelegate print_time(value, names, key, lang), to: PrintValues
 
   @doc false
-  # T-1555: a stored plain decimal text regrouped for print. ru/kk `49 360,500` (no-break space,
-  # comma), en `49,360.5`. T-1868: trailing zeros of the fraction are dropped (`1.000000000` prints `1`,
-  # `49360.500` prints `49 360,5`), a value is never rounded; anything else is returned as stored.
-  def number(value, lang) do
-    str = text(value)
-
-    case Regex.run(~r/\A(-?)(\d+)(?:\.(\d+))?\z/, str) do
-      [_, sign, int, frac] -> group_number(sign, int, String.trim_trailing(frac, "0"), lang)
-      [_, sign, int] -> group_number(sign, int, "", lang)
-      _ -> str
-    end
-  end
-
-  defp group_number(sign, int, frac, lang) do
-    {group, point} = if lang == :en, do: {",", "."}, else: {"\u00A0", ","}
-
-    grouped =
-      int
-      |> String.graphemes()
-      |> Enum.reverse()
-      |> Enum.chunk_every(3)
-      |> Enum.map(&(&1 |> Enum.reverse() |> Enum.join()))
-      |> Enum.reverse()
-      |> Enum.join(group)
-
-    sign <> grouped <> if(frac == "", do: "", else: point <> frac)
-  end
-
-  defp to_utc(%DateTime{} = dt), do: {:ok, dt}
-
-  defp to_utc(value) when is_binary(value) do
-    case DateTime.from_iso8601(value) do
-      {:ok, dt, _} -> {:ok, dt}
-      _ -> :error
-    end
-  end
-
-  defp to_utc(_), do: :error
+  # T-1555 / T-1868: a stored plain decimal text regrouped for print (`PrintValues.number/2`).
+  defdelegate number(value, lang), to: PrintValues
 
   defp format(%DateTime{} = shifted, offset) do
     sign = if offset < 0, do: "-", else: "+"
@@ -319,12 +258,6 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
     |> DateTime.truncate(:second)
     |> Calendar.strftime("%Y-%m-%dT%H:%M:%S")
     |> Kernel.<>("#{sign}#{hh}:#{mm}")
-  end
-
-  # T-1435: the localized form, like the UI: ru/kk `DD-MM-YYYY HH:MM`, en `YYYY-MM-DD HH:MM`.
-  defp format_local(%DateTime{} = shifted, lang) do
-    pattern = if lang == :en, do: "%Y-%m-%d %H:%M", else: "%d-%m-%Y %H:%M"
-    Calendar.strftime(shifted, pattern)
   end
 
   defp pad(n), do: n |> Integer.to_string() |> String.pad_leading(2, "0")
