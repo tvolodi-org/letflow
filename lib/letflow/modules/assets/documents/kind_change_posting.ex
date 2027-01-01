@@ -11,8 +11,8 @@ defmodule Letflow.Modules.Assets.Documents.KindChangePosting do
       (`inventory_number`, `asset_name`, `target_kind`) and NO `asset`: the handler derives the card ids.
     * `check/5` is the `posting_check` of the document (`"ok"` / `"mismatch"`). The binding of the
       task variables to the issued content is detected here, not enforced (decision 0078 D5).
-    * `card_ids/1` maps each line record id to the card its asset leg names (the stored
-      `asset_card_id` stays empty; it is derived on read).
+    * `card_ids/1` maps each line record id to the card its asset leg names (`asset_card_id` of the
+      read; the handler `post_kind_change` also stores it on the line record).
 
   Pure apart from the reads of `check/5` (the tenant `prefix` is always passed, INV-1).
   """

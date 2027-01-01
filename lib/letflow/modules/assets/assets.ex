@@ -42,7 +42,9 @@ defmodule Letflow.Modules.Assets do
   process definition `assets_kind_change`; completing its task runs two write handlers in ONE transaction:
   `post_kind_change` (this module: the mark, one `assets_card` per line, the asset entry with cause `kind_change_in`)
   and `post_kind_change_out` (module `stock`: the mark and the stock entry with cause `kind_change_out`), both with the
-  same `correlation_id`. The card ids are derived by the platform (`HandlerWrites.next_record_id/1`). 
+  same `correlation_id`. The card ids are derived by the platform (`HandlerWrites.next_record_id/1`).
+  Since version 0.38.0 the handler also writes each card id to its line record (`asset_card_id`, up to 23 lines).
+
   **The pair reversal** (C15 part 3B, version 0.36.0, REQ-760): `POST /documents/:id/reverse` of a posted change of kind
   starts `assets_kind_change_reversal`; completing its task runs `reverse_document` of this module and then of module
   `stock` in ONE transaction: both entries are reversed, both marks become `reversed` and the cards the posting created
@@ -337,7 +339,7 @@ defmodule Letflow.Modules.Assets do
   @impl true
   defmanifest(
     id: "assets",
-    version: "0.37.0",
+    version: "0.38.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "codes", "locations", "org", "stock"],
@@ -450,7 +452,8 @@ defmodule Letflow.Modules.Assets do
       %Letflow.Modules.WriteHandlerSpec{
         name: "post_kind_change",
         function: {Letflow.Modules.Assets.Handlers, :post_kind_change},
-        targets: ["assets_posting_mark", "assets_card"],
+        targets: ["assets_posting_mark", "assets_card", "assets_kind_change_line"],
+        updates: %{"assets_kind_change_line" => ["asset_card_id"]},
         args: %{
           "document_id" => %{required: true},
           "document_type" => %{required: true},
