@@ -165,7 +165,7 @@ const button = (labels: string[]) => Array.from(document.querySelectorAll('butto
 /** REQ-775 AC6: a screen of the picture set drives itself (it scrolls to the window of the rows), so it holds
  *  the ready signal of the harness until the scroll has settled: the picture is taken of the visible window
  *  after the scroll, not of the page from its origin. */
-function Scrolled({ step, children }: { step: () => boolean; children: ReactElement }): ReactElement {
+function Scrolled({ step, release: releaseEarly, children }: { step: () => boolean; release?: () => void; children: ReactElement }): ReactElement {
   useEffect(() => {
     const release = holdHarnessReady()
     const started = Date.now()
@@ -173,12 +173,16 @@ function Scrolled({ step, children }: { step: () => boolean; children: ReactElem
       if (Date.now() - started > 6000 || step()) {
         window.clearInterval(id)
         // a moment, so the page has drawn the rows of that end before the picture is taken
-        window.setTimeout(release, 500)
+        window.setTimeout(() => {
+          release()
+          releaseEarly?.()
+        }, 500)
       }
     }, 60)
     return () => {
       window.clearInterval(id)
       release()
+      releaseEarly?.()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -254,6 +258,22 @@ const scrollLines = (at: number) => {
 }
 const LAST_LINE = '1000' // the document of the picture set has 1000 lines
 const FIRST_LINE = '1'
+/** The ready signal of the harness is held from the moment the screen is CREATED, not from its mount: the
+ *  harness watches for the quiet from its first render, and a screen that drives itself (it scrolls to the
+ *  window of the rows) has to hold the signal before that watch begins, else the picture is taken of the
+ *  screen before it has settled. The hold is released when the screen has settled. */
+const readyHolds = new Map<string, () => void>()
+const holdReady = (name: string): (() => void) => {
+  const held = readyHolds.get(name)
+  if (held) return held
+  const release = holdHarnessReady()
+  const done = () => {
+    release()
+    readyHolds.delete(name)
+  }
+  readyHolds.set(name, done)
+  return done
+}
 /** The polls (60 ms each) the scroll of the page must hold before the picture is taken: the browser
  *  scrolls the page again when the editor takes the focus, and the scroll is put back. */
 const SETTLED_TICKS = 15
@@ -287,16 +307,6 @@ const isPhone = (): boolean =>
 const scrollWindow = (at: number) => {
   let held = 0
   return () => {
-    const dbg = (text: string) => {
-      let el = document.getElementById('__dbg')
-      if (!el) {
-        el = document.createElement('div')
-        el.id = '__dbg'
-        el.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;background:#c00;color:#fff;font:11px monospace;padding:1px;max-width:380px'
-        document.body.appendChild(el)
-      }
-      el.textContent = text
-    }
     const first = document.querySelector<HTMLElement>('[data-testid="line-saved-row"], [data-testid="line-row"], [data-testid="line-editor-row"]')
     if (!first) return false
     const panel = first.closest<HTMLElement>('[data-testid="lines-saved"], [data-testid="lines-scroll"]')
@@ -327,7 +337,6 @@ const scrollWindow = (at: number) => {
     // picture is taken only when it holds for a moment
     const ok = Math.abs(page.scrollTop - (at === 0 ? want : page.scrollHeight - page.clientHeight)) <= 2
     held = ok ? held + 1 : 0
-    dbg(`st=${page.scrollTop} want=${want} sh=${page.scrollHeight} ch=${page.clientHeight} held=${held}`)
     return held >= SETTLED_TICKS
   }
 }
@@ -619,13 +628,13 @@ export const linesEditorScreens: HarnessScreen[] = [
   // REQ-775 AC6: the picture set of a 1000-line transfer - the editor and the view, each at the top
   // and at the bottom of the virtual window (the rows in view of a document of 1000 lines).
   screen('lines-transfer-grid-top', '/lines-transfer-1000', () => (mode('grid'), withAuth(
-    <Scrolled step={editorWindow(0)}><Page /></Scrolled>))),
+    <Scrolled step={editorWindow(0)} release={holdReady('lines-transfer-grid-top')}><Page /></Scrolled>))),
   screen('lines-transfer-grid-bottom', '/lines-transfer-1000', () => (mode('grid'), withAuth(
-    <Scrolled step={editorWindow(1)}><Page /></Scrolled>))),
+    <Scrolled step={editorWindow(1)} release={holdReady('lines-transfer-grid-bottom')}><Page /></Scrolled>))),
   screen('lines-transfer-view-top', '/lines-transfer-1000', () => (mode('grid'), withAuth(
-    <Scrolled step={scrollWindow(0)}><Page /></Scrolled>))),
+    <Scrolled step={scrollWindow(0)} release={holdReady('lines-transfer-view-top')}><Page /></Scrolled>))),
   screen('lines-transfer-view-bottom', '/lines-transfer-1000', () => (mode('grid'), withAuth(
-    <Scrolled step={scrollWindow(1)}><Page /></Scrolled>))),
+    <Scrolled step={scrollWindow(1)} release={holdReady('lines-transfer-view-bottom')}><Page /></Scrolled>))),
   screen('lines-form-editing', '/lines-20', () => (mode('form'), withAuth(
     <Script step={editThen(() => {
       const add = button(ADD)

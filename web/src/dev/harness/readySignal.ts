@@ -3,8 +3,12 @@
  *  fetch: the fixture seam replaces window.fetch while a screen is mounted. */
 export const HARNESS_READY_URL = '/__harness-ready'
 
-/** Waits until `pending()` has been 0 for three polls (or `maxMs` passed), then signals. Returns a cancel function. */
-export function signalWhenSettled(pending: () => number, maxMs = 3000, pollMs = 50): () => void {
+/** Waits until `pending()` has been 0 for three polls (or `maxMs` passed), then signals. Returns a cancel function.
+ *  The cap is the safety net of a screen that never settles (the loading state). It is long enough for a
+ *  screen that drives itself - it scrolls to the window of the rows and waits for the rows of that end to
+ *  be mounted - to hold the ready signal until it has settled: else the picture is taken of the screen
+ *  before it has settled. */
+export function signalWhenSettled(pending: () => number, maxMs = 12000, pollMs = 50): () => void {
   const started = Date.now()
   let quiet = 0
   const timer = window.setInterval(() => {
