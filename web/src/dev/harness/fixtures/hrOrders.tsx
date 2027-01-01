@@ -336,6 +336,24 @@ function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement
   return children
 }
 
+/** Harness only: as `ClickTestIds`, with no wait between the clicks. A menu opens no request, so a shot is
+ *  taken before a second click that waits (T-5637: the menu of the documents, then one document). */
+function ClickAtOnce({ ids, children }: { ids: string[]; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    let next = 0
+    const t = window.setInterval(() => {
+      const el = document.querySelector<HTMLElement>(`[data-testid="${ids[next]}"]`)
+      if (!el) return
+      el.click()
+      next += 1
+      if (next >= ids.length) window.clearInterval(t)
+    }, 5)
+    return () => window.clearInterval(t)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return children
+}
+
 /** The three drafts of the working time (HR slice H6, row H6-6): the address names the kind of the draft,
  *  so the form of that kind opens in the detail pane of the register. Invented data only (D-261). */
 const timeDraft = (kind: string): HarnessScreen => ({
@@ -835,9 +853,9 @@ export const hrOrdersScreens: HarnessScreen[] = [
     routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
     render: () =>
       page(
-        <ClickTestIds ids={['hr-orders-print-empty', 'hr-orders-print-empty-bonus']}>
+        <ClickAtOnce ids={['hr-orders-print-empty', 'hr-orders-print-empty-bonus']}>
           <HrOrdersPage />
-        </ClickTestIds>,
+        </ClickAtOnce>,
       ),
   },  {
     name: 'hr-orders-print-empty',
