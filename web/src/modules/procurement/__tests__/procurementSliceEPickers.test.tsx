@@ -143,6 +143,22 @@ describe('the pickers of the purchase request form', () => {
     expect(body.lines[0].unit_id).toBe('u-1')
   })
 
+  it('says "Choose" in the empty field of a unit (a short list) and keeps the hint of the search in the department', async () => {
+    renderForm()
+    await ready(DEPARTMENT, 2)
+    // the department has a long list: its field says what the search looks for
+    expect(pickerInput(DEPARTMENT)).toHaveAttribute('placeholder', 'Search by name or code')
+    await ready(UNIT, 2)
+    // the unit is chosen from a short list: its narrow field says only that one chooses
+    expect(pickerInput(UNIT)).toHaveAttribute('placeholder', 'Choose')
+  })
+
+  it('hangs the class the shared style of the form needs (the width on a phone and the gap of the sections)', async () => {
+    const view = renderForm()
+    await ready(DEPARTMENT, 2)
+    expect(view.container.querySelector('form.lf-procurement')).not.toBeNull()
+  })
+
   it('says that the list was cut when the loader reached the cap', async () => {
     let page = 0
     client.post.mockImplementation(async (path: string, body: unknown) => {

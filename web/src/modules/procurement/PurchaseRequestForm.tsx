@@ -162,6 +162,10 @@ function RequestForm({ onCancel, onDirtyChange }: { onCancel?: () => void; onDir
           value={value === '' ? null : value}
           options={isDepartment ? departmentOptions : unitOptions}
           display={isDepartment ? DEPARTMENT_DISPLAY : UNIT_DISPLAY}
+          // A unit is chosen from a short list, so its narrow field does not carry the long hint of a
+          // search ("Search by name or code"): it says "Choose", as the stock form says (the design of
+          // 1 Jan 2027). The department has a long list and keeps the hint of the search.
+          placeholder={isDepartment ? undefined : t('procurement.pickers.choose')}
           required
           error={error}
           disabled={locked}
@@ -247,7 +251,7 @@ function RequestForm({ onCancel, onDirtyChange }: { onCancel?: () => void; onDir
     <>
       <DetailHeader title={t('procurement.form.title')} />
       <QueryStateBoundary state={optionsState} onRetry={() => { void departments.refetch(); void units.refetch() }}>
-        <form className="lf-card__body" onSubmit={(e) => { e.preventDefault(); void onRaise() }}>
+        <form className="lf-card__body lf-procurement" onSubmit={(e) => { e.preventDefault(); void onRaise() }}>
           {/* The header of the form is a section of its own: the lede and the fields of the header get the room
               the design system gives a section (the same section the lines of the request are in). */}
           <section className="lf-form__section">

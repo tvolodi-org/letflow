@@ -77,13 +77,20 @@ const decideRoutes = (post: { status: number; body: object }): FixtureRoute[] =>
 const loadingRoutes: FixtureRoute[] = [routes[0], { ...routes[1], pending: true }]
 /** The pickers of the form: the active org units and the active units of measure. */
 const UNIT = { record_id: 'u-1', entity_type: 'org_unit', deleted: false, field_values: { code: 'WH', name: 'Warehouse' } }
-const UOM = { record_id: 'm-1', entity_type: 'catalog_uom', deleted: false, field_values: { code: 'pcs', name: 'pieces' } }
+/** The units of measure of the picker of a line: a short list (the design of 1 Jan 2027: a unit is chosen
+ *  from a short list, so its field says "Choose" and not the long hint of a search). */
+const UOMS = [
+  { record_id: 'm-1', entity_type: 'catalog_uom', deleted: false, field_values: { code: 'pcs', name: 'pieces' } },
+  { record_id: 'm-2', entity_type: 'catalog_uom', deleted: false, field_values: { code: 'kg', name: 'kilogram' } },
+  { record_id: 'm-3', entity_type: 'catalog_uom', deleted: false, field_values: { code: 'm', name: 'metre' } },
+  { record_id: 'm-4', entity_type: 'catalog_uom', deleted: false, field_values: { code: 'l', name: 'litre' } },
+]
 const formRoutes: FixtureRoute[] = [...routes,
   {
     match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
     reply: (_state, _path, body) => {
       const type = (body as { entity_type?: string } | undefined)?.entity_type
-      return { status: 200, body: { items: type === 'catalog_uom' ? [UOM] : [UNIT], next_cursor: null } }
+      return { status: 200, body: { items: type === 'catalog_uom' ? UOMS : [UNIT], next_cursor: null } }
     },
   },
 ]
@@ -221,6 +228,16 @@ export const procurementScreens: HarnessScreen[] = [
     routePattern: '/new',
     routes: formRoutes,
     render: () => formPage(<OpenPicker picker="pr-department_id"><PurchaseRequestsPage newRequest /></OpenPicker>),
+  },
+  {
+    // REQ-970 slice E (the design of 1 Jan 2027): the form of a request with the list of the units of measure
+    // of a line open (a shot cannot click). The list of a line stands low in the form, so the shot of this
+    // screen takes a taller window (the field and its list are both in the picture).
+    name: 'procurement-request-form-unit-picker',
+    initialPath: '/new',
+    routePattern: '/new',
+    routes: formRoutes,
+    render: () => formPage(<OpenPicker picker="pr-line-0-unit_id"><PurchaseRequestsPage newRequest /></OpenPicker>),
   },
   formScreen('procurement-request-form-refused', refusedRoutes, REFUSED_FORM),
   formScreen('procurement-request-form-raised', raisedRoutes, RAISED_FORM),
