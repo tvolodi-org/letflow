@@ -3,13 +3,14 @@
  *  opening balance, plus location, responsible and the real receipt date for an opening balance) and hands the editor its
  *  catalog, validation, scan, totals and the remembered mode. The editor owns grid, line by line, keyboard, paste, search.
  *  The form state keeps >= 1 line (a PUT replaces the whole list); a sole empty line is shown as the empty state. */
-import { useCallback, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useMemo, useRef, type ChangeEvent, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { formatMoney } from '@/lib/formatDecimal'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { DocCard } from '@/components/ui/doc/DocLayout'
 import { Banner } from '@/components/ui/Banner'
-import { LFLinesEditor, countOfLines } from '@/components/ui/lines/LFLinesEditor'
+import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { countSavedLines } from '@/components/ui/lines/savedLines'
 import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { normalizeDecimal } from '@/components/ui/lines/pasteRows'
 import { formatLines } from '@/components/ui/lines/linesMessages'
@@ -36,6 +37,14 @@ export const LINES_SCREEN_ID = 'stock-documents.lines'
 
 /** Field key of a line error -> the key of its column. */
 const FIELD_COL: Record<string, string> = { itemId: 'item', lotId: 'lot', quantity: 'quantity', unitPrice: 'unitPrice', lineValue: 'lineValue', locationId: 'location', responsibleId: 'responsible', receivedOn: 'receivedOn' }
+
+/** T-5604: a line nobody has filled is not a saved line: a line with nothing in any of its fields is
+ *  the blank line of an empty document. */
+export const isStockLineBlank = (l: LineForm): boolean => Object.values(l).every((v) => v === '' || v === undefined)
+
+/** T-5604: the number of the saved lines (the badge of the card and of the tab counts them, so it says
+ *  the same as the counter of the editor). */
+export const stockSavedLineCount = (lines: LineForm[]): number => countSavedLines(lines, isStockLineBlank)
 
 /** Lots of one item (only mounted rows ask; a row with no item asks nothing). */
 /** T-3809: picking an item proposes its default place on a line that has none, when the kind has a place column and the
@@ -82,8 +91,6 @@ export function scanLines(code: string, lines: LineForm[], resolve: (c: string) 
   return { status: 'new', lines: [...lines, { ...emptyLine(), itemId: item.id, uomId: item.unitId ?? '', quantity: '1', ...(place ? place(item) : {}) }], index: lines.length, qty: '1' }
 }
 
-/** A line of the stock document with nothing entered in it (the editor shows the empty state for it). */
-const isBlankLine = (l: LineForm) => Object.values(l).every((v) => v === '' || v === undefined)
 
 export function LinesEditor(props: {
   kind: DocKind | 'quick_count'
@@ -168,6 +175,8 @@ export function LinesEditor(props: {
     const byKey: Record<string, Partial<LeColumn<LineForm>>> = {
       item: {
         grow: true,
+        // T-5604: the item is the name of the line: its column of the saved lines keeps 160 px.
+        name: true,
         empty: (l) => !l.itemId,
         cell: (ctx) => (
           <ItemPicker
@@ -277,17 +286,9 @@ export function LinesEditor(props: {
   /* T-5435: the badge of the card shows the number of the lines the editor shows (a document that was not
    *  touched has no line yet), so the badge and the count of the toolbar are one number. The editor owns
    *  the rule and reports its number; the number below is what the badge shows before that report. */
-  const [lineCount, setLineCount] = useState(() => (props.showErrors ? lines.length : countOfLines(lines, isBlankLine)))
-  const reportLineCount = useCallback(
-    (n: number) => {
-      setLineCount(n)
-      onLineCount?.(n)
-    },
-    [onLineCount],
-  )
 
   return (
-    <DocCard area="lines" title={t('stock.doc.lines')} count={lineCount} data-testid="lines-card">
+    <DocCard area="lines" title={t('stock.doc.lines')} count={stockSavedLineCount(lines)} data-testid="lines-card">
       {anyPickerTruncated(itemOpts, uoms, locations, employees) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
       {[...(props.negativeBalanceLines ?? [])].map((index) => (
         <div key={index} data-testid="negative-balance-warning" data-line={index + 1}>
@@ -304,7 +305,7 @@ export function LinesEditor(props: {
         columns={columns}
         blank={emptyLine}
         duplicate={(l) => ({ ...l, externalRefSystem: '', externalRefId: '' })}
-        isBlank={isBlankLine}
+        isBlank={isStockLineBlank}
         max={MAX_LINES}
         mode={mode}
         onModeChange={setMode}
@@ -315,7 +316,7 @@ export function LinesEditor(props: {
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
-        onLineCount={reportLineCount}
+        onLineCount={onLineCount}
         searchText={(l) => `${itemLabel(catalog.byId(l.itemId) ?? { id: '', code: '', title: '' })} ${l.quantity}`}
         scan={(code, ls) => scanLines(code, ls, catalog.resolve, (it) => itemPlace(it, '', opening, locations))}
         onImport={imp ? (ctl) => { ctlRef.current = ctl; fileRef.current?.click() } : undefined}

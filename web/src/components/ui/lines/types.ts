@@ -56,6 +56,10 @@ export interface LeColumn<L> {
   num?: boolean
   /** The column takes the free width (an item name); the others keep a fixed share. */
   grow?: boolean
+  /** The column shows a name (an item, an asset, a place, a person): its column of the saved lines is at
+   *  least 160 px wide and the value is cut with an ellipsis (the tooltip of the cell carries the whole
+   *  text). T-5604: the saved lines are read in a narrow panel, so a name needs its own room. */
+  name?: boolean
   /** Editable cell; omitted for display-only columns. */
   cell?: (ctx: LeCellCtx<L>) => ReactNode
   /** Display text/node for read-only grid, the saved table and the posted view. */

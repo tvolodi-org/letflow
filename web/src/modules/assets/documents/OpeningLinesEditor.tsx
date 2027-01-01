@@ -4,7 +4,7 @@
  *  are shown read-only from the picked card. Import from Excel (the route writes the lines of the saved draft, found by
  *  the header's external pair) and the template download are the stock opening's pattern. The assets module does not
  *  import modules/stock, so the import helpers are a small copy (`openingImport.ts`). */
-import { useCallback, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useIntl } from 'react-intl'
 import { Link } from 'react-router-dom'
 import { useAccess } from '@/auth/access/useAccess'
@@ -13,7 +13,8 @@ import { formatMoney } from '@/lib/formatDecimal'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { saveBlob } from '@/lib/saveBlob'
 import { DocCard } from '@/components/ui/doc/DocLayout'
-import { LFLinesEditor, countOfLines } from '@/components/ui/lines/LFLinesEditor'
+import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { countSavedLines } from '@/components/ui/lines/savedLines'
 import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { normalizeDecimal } from '@/components/ui/lines/pasteRows'
 import { formatLines } from '@/components/ui/lines/linesMessages'
@@ -42,6 +43,15 @@ export const ENTITIES_RECORDS_IMPORT = 'EntitiesRecordsImport'
 export const ENTITIES_RECORDS_EXPORT = 'EntitiesRecordsExport'
 
 type Line = OpeningLine
+
+/** T-5604: a line nobody has filled is not a saved line. A line without an asset, a place and people
+ *  and with the default quantity is the blank line of an empty document. */
+export const isOpeningLineBlank = (l: Line): boolean =>
+  l.assetId === '' && l.locationId === '' && l.responsibleId === '' && l.userId === '' && (l.quantity === '' || l.quantity === '1')
+
+/** T-5604: the number of the saved lines (the badge of the card and of the tab counts them, so it says
+ *  the same as the counter of the editor). */
+export const openingSavedLineCount = (lines: Line[]): number => countSavedLines(lines, isOpeningLineBlank)
 
 /** Field of a line error -> the key of its column. */
 export const OPENING_FIELD_COL: Record<string, string> = {
@@ -108,6 +118,8 @@ export function OpeningLinesEditor(props: {
   const columns = useMemo<LeColumn<Line>[]>(() => {
     const base = openingLineColumns((id) => intl.formatMessage({ id }))
     const record = (field: 'locationId' | 'responsibleId' | 'userId', key: string, choices: typeof locationChoices, extra: { none?: string; placeholder?: string }) => ({
+      // T-5604: the place and the people are names: their columns of the saved lines keep 160 px.
+      name: true,
       cell: (ctx: LeCellCtx<Line>) => (
         <LineRecordCell ctx={ctx} testId={`asset-opening-${key}`} label={label(key)} value={ctx.line[field]} onChange={(v) => ctx.patch({ [field]: v } as Partial<Line>)} options={refOptions(choices)} {...extra} />
       ),
@@ -121,6 +133,8 @@ export function OpeningLinesEditor(props: {
     const byKey: Record<string, Partial<LeColumn<Line>>> = {
       asset: {
         grow: true,
+        // T-5604: the card is the name of the line: its column of the saved lines keeps 160 px.
+        name: true,
         cell: (ctx: LeCellCtx<Line>) => (
           <ItemPicker
             id={ctx.id}
@@ -228,21 +242,8 @@ export function OpeningLinesEditor(props: {
     }
   }
 
-  const isBlank = (l: Line) => l.assetId === '' && l.locationId === '' && l.responsibleId === '' && l.userId === '' && (l.quantity === '' || l.quantity === '1')
-
-  /* T-5435: the badge of the card shows the number of the lines the editor shows (a document that was not
-   *  touched has no line yet), so the badge and the count of the toolbar are one number. */
-  const [lineCount, setLineCount] = useState(() => (props.showErrors ? lines.length : countOfLines(lines, isBlank)))
-  const reportLineCount = useCallback(
-    (n: number) => {
-      setLineCount(n)
-      onLineCount?.(n)
-    },
-    [onLineCount],
-  )
-
   return (
-    <DocCard area="lines" title={t('assets.doc.lines')} count={lineCount} data-testid="lines-card">
+    <DocCard area="lines" title={t('assets.doc.lines')} count={openingSavedLineCount(lines)} data-testid="lines-card">
       {anyPickerTruncated(options, locations, employees) && <TruncatedNotice messageId="assets.pickers.truncated" count={MAX_ROWS} />}
       {status === 'ready' && options.length === 0 && (
         <div className="lf-empty" role="status" data-testid="no-cards">
@@ -263,7 +264,7 @@ export function OpeningLinesEditor(props: {
         columns={columns}
         blank={emptyOpeningLine}
         duplicate={(l) => ({ ...l, extRefSystem: '', extRefId: '' })}
-        isBlank={isBlank}
+        isBlank={isOpeningLineBlank}
         max={MAX_LINES}
         mode={mode}
         onModeChange={setMode}
@@ -271,7 +272,7 @@ export function OpeningLinesEditor(props: {
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
-        onLineCount={reportLineCount}
+        onLineCount={onLineCount}
         searchText={(l) => `${assetLabel(catalog.byId(l.assetId) ?? { id: '', code: '', title: '' })} ${l.quantity}`}
         scan={(code, ls) => scanOpeningLines(code, ls, catalog.resolve)}
         onImport={imp ? (ctl) => { ctlRef.current = ctl; fileRef.current?.click() } : undefined}

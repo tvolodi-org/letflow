@@ -82,10 +82,10 @@ describe('T-5435: the count of the lines', () => {
     expect(count?.textContent).toMatch(/\b0\b/)
   })
 
-  it('names the saved lines and the new one together', () => {
+  it('counts the saved lines: a line nobody has filled is not one (T-5604)', () => {
     render(<Host initial={[...mk(2), blank()]} />)
     const count = document.querySelector('.lf-le__count')
-    expect(count?.textContent).toMatch(/3/)
+    expect(count?.textContent).toMatch(/\b2 of\b/)
   })
 })
 

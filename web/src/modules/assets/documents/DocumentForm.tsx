@@ -28,10 +28,10 @@ import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { assetsQueryKeys } from '../assetsQueryKeys'
 import { assetDocumentsApi, type AssetDocument } from './assetDocuments.api'
-import { AssetLinesEditor } from './AssetLinesEditor'
+import { AssetLinesEditor, assetSavedLineCount } from './AssetLinesEditor'
 import { AssetSideGroup } from './AssetSideGroup'
-import { KindChangeLinesEditor } from './KindChangeLinesEditor'
-import { ENTITIES_RECORDS_IMPORT, OpeningLinesEditor, type OpeningImporter } from './OpeningLinesEditor'
+import { KindChangeLinesEditor, kindChangeSavedLineCount } from './KindChangeLinesEditor'
+import { ENTITIES_RECORDS_IMPORT, OpeningLinesEditor, openingSavedLineCount, type OpeningImporter } from './OpeningLinesEditor'
 import { sameOpeningLines } from './openingForm'
 import { DocumentTabs } from './DocumentTabs'
 import { DOCUMENTS_PATH } from './DocumentList'
@@ -60,6 +60,14 @@ export interface DocumentFormProps {
   /** Create: the found cards from the pre-fill read; their data feeds the line catalog so the Asset cell shows
    *  the card before the picker list loads. */
   prefillCards?: EntityRecord[]
+}
+
+/** T-5604: the badge of the tab counts the saved lines (a blank line nobody has filled is not
+ *  one), so it says the same as the counter of the editor. */
+function savedLineCount(form: FormState): number {
+  if (form.kind === 'kind_change') return kindChangeSavedLineCount(form.kcLines)
+  if (form.kind === 'opening') return openingSavedLineCount(form.opLines)
+  return assetSavedLineCount(form.lines)
 }
 
 export function DocumentForm({ kind = 'commission', doc, onDone, onCancel, title, onBack, onKindChange, initial, notice, prefillCards }: DocumentFormProps) {
@@ -209,7 +217,7 @@ export function DocumentForm({ kind = 'commission', doc, onDone, onCancel, title
         {banner && <Banner tone="danger">{banner}</Banner>}
         {anyPickerTruncated(orgUnits, locations, employees, cards) && <TruncatedNotice messageId="assets.pickers.truncated" count={MAX_ROWS} />}
       </DocBar>
-      <DocumentTabs lineCount={lineCount ?? (form.kind === 'kind_change' ? form.kcLines.length : form.kind === 'opening' ? form.opLines.length : form.lines.length)} problems={problemsByPane(errors)} />
+      <DocumentTabs lineCount={lineCount ?? savedLineCount(form)} problems={problemsByPane(errors)} />
       <DocCard area="header" title={t('assets.doc.header')} data-testid="document-form">
         <DocFields editing>
           {onKindChange ? (
