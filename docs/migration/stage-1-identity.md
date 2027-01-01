@@ -38,12 +38,12 @@ table, not a tenant-column-only model (flagged by REVIEWER during REQ-014's
 cross-decision review, `docs/issues/ISS-0007.yaml`). The `tenant_id` column of that
 model was dropped from `users` and `groups` when they moved behind the tenant schema
 (`priv/repo/migrations/20260820000009_drop_tenant_id_users.exs` and
-`priv/repo/migrations/20260820000010_drop_tenant_id_groups.exs`): decision
+`priv/repo/migrations/20260820000010_drop_tenant_id_groups.exs`; the binding table
+never had one): decision
 `docs/migration/decisions/0006-identity-tables-schema-per-tenant.md` D2 supersedes
-0003's Dimension B clause, and the tenant schema is the isolation boundary, so the
-`tenant_id` column is gone from every table whose boundary is that schema (corrected
-2027-01-01). Add a stage-specific decision file here only if S1 surfaces a genuinely
-new choice neither 0002 nor 0003 covered.
+0003's Dimension B clause on that point, and the tenant schema is the isolation
+boundary (corrected 2027-01-01). Add a stage-specific decision file here only if S1
+surfaces a genuinely new choice neither 0002 nor 0003 covered.
 
 ## REVIEWER sign-off
 
@@ -164,6 +164,12 @@ explicitly in their header comments — this is a documented deferral 0003
 itself anticipates ("a `tenant_schemas`-equivalent registry and a
 provisioning path... are needed at S2/S3 execution time"), not a silent
 divergence from Decision B.
+
+Correction, 2027-01-01 (T-5664): the "Decisions" section above no longer reads
+0003 that way — decision 0006 D2 superseded its Dimension B clause on the
+`tenant_id` column and the drop migrations removed that column from `users` and
+`groups` — so the sign-off above is history and is left as it was written on
+2026-08-16.
 
 **`docs/issues/ISS-0007.yaml` disposition:** was open as of this stage gate
 (S1-scoped concern satisfied — confirmed above — but the issue's close

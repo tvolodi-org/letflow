@@ -42233,7 +42233,7 @@ requirements:
       NEW STORAGE. A tenant-schema table tenant_logos (one migration, registered in
       @tenant_scoped_migration_manifest of lib/letflow/tenant_provisioning.ex, with the mandatory `if prefix()`
       guard like the script_policy migration). It has NO tenant_id column: decision 0006 D2 drops tenant_id from
-      every table whose isolation boundary is the schema, and the tenant is the :prefix. One row per tenant is
+      the schema-isolated tables it shipped, and the tenant is the :prefix. One row per tenant is
       enforced the way script_policy does it: id smallint primary key plus a CHECK constraint named
       tenant_logos_singleton with check "id = 1", created with the schema prefix. Other columns: content_type,
       byte_size, content_hash (sha256 hex), data (the image bytes), updated_at, updated_by. Every read and write
@@ -42350,7 +42350,7 @@ requirements:
       and the update machinery diffs it against the base row (solution_pack_artefact_bases, GLOBAL, no :prefix).
       There is no stored override layer, no permission for one and no route to manage one.
       What this slice builds, and nothing else. (1) STORAGE. A new table solution_pack_overrides in the TENANT
-      schema (Ecto :prefix, INV-1; no tenant_id column, the tenant comes from the :prefix only (decision 0006 D2: tenant_id is dropped where the schema is the isolation boundary; decision 0069 D6 says tenant_id is kept in each row, see open question 4),
+      schema (Ecto :prefix, INV-1; no tenant_id column, the tenant comes from the :prefix only (decision 0006 D2: tenant_id is dropped where the schema is the isolation boundary; decision 0069 D6, amended 2027-01-01, now says the same),
       added to the ordered migration list in lib/letflow/tenant_provisioning.ex so new tenants
       get it. One row per override VERSION, append-only: columns override_id (stable across versions of one
       override), override_version (monotone per override_id), pack_id, artefact_type (process_definition or

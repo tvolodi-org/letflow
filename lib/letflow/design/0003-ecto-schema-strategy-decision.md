@@ -384,10 +384,14 @@ acceptance criterion 2**:
   finding would not satisfy acceptance criterion 2's "states whether Letflow adopts or
   diverges from it, with reasoning" — the "it" being cited must be R-Co's actual
   approach, not an incomplete slice of it. **Letflow's own answer, settled 2027-01-01
-  (T-5664):** the tenant schema is the isolation boundary and a tenant-schema table
-  carries no `tenant_id` column — decision
-  `0006-identity-tables-schema-per-tenant.md` D2 supersedes 0003's Dimension B clause —
-  so option (b) is R-Co's own model and not Letflow's.
+  (T-5664):** the tenant schema is the isolation boundary — decision
+  `docs/migration/decisions/0006-identity-tables-schema-per-tenant.md` D2 supersedes
+  0003's Dimension B clause —
+  so option (b) is R-Co's own model and not Letflow's. D2 dropped the `tenant_id`
+  column from the ten tables it shipped; the tenant-schema tables built since
+  are split, some carrying the column and some not, and the records disagree about a
+  new one (0053 D1 and 0076 D6 say no column; 0066 D5, 0067, 0068 D3, 0074 and 0086
+  D2 keep the column in the tenant table).
 - Whichever of the three options (tenant_id column / schema-per-tenant /
   database-per-tenant) is chosen, state how it interacts with Ecto/Postgres
   concretely: a plain `tenant_id` column is a normal Ecto field plus a
