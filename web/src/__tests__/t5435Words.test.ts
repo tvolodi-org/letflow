@@ -269,6 +269,8 @@ function findPlaceWords(files: string[], assets: boolean): Finding[] {
           }
         } else if (lang === 'ru') {
           if (!assets && /\bмест\w*/i.test(word) && !/хранения/i.test(word)) why = "the Russian 'место' alone"
+          // a word repeated by a replacement run twice ('Разделы места хранения хранения')
+          else if (/\b(\w{3,})\s+\1\b/i.test(word)) why = `the Russian '${word.match(/\b(\w{3,})\s+\1\b/i)?.[1]}' twice`
         } else if (lang === 'kk') {
           // the verb "to carry out" (орындау, орындалды) is another word; "Орнына" is "instead"
           if (!assets && /\bорын(?!дау|даң|дал|дарып)\w*/i.test(word) && !/сақтау/i.test(word)) {
@@ -516,6 +518,10 @@ describe('T-5435: one name for a place and an error that says what is allowed', 
     expect(locations).toContain("'import.type.location_node': 'Storage places',")
     expect(locations).toContain("'import.type.location_node': 'Места хранения',")
     expect(locations).toContain("'import.type.location_node': 'Сақтау орындары',")
+    // the tab group of the tree: the word of the place, once (a replacement run twice doubled it)
+    expect(locations).toContain("'locations.tree.tabsLabel': 'Storage place sections',")
+    expect(locations).toContain("'locations.tree.tabsLabel': 'Разделы места хранения',")
+    expect(locations).toContain("'locations.tree.tabsLabel': 'Сақтау орнының бөлімдері',")
     const nav = catalogue(path.join('modules', 'locations', 'locationsNavLabels.ts'))
     expect(nav).toContain("'/admin/locations': 'Storage places',")
     expect(nav).toContain("'/admin/locations': 'Места хранения',")
