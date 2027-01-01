@@ -346,6 +346,7 @@ defmodule Letflow.Definitions.SolutionPack do
           | {:error, :empty_artefact_set}
           | {:error, :version_not_newer}
           | {:error, :version_downgrade}
+          | {:error, :installed_version_not_recorded}
           | {:error, :override_permission_required}
           | {:error, {:override_merge_unsupported, String.t(), String.t()}}
           | {:error, :override_version_taken}
@@ -724,8 +725,8 @@ defmodule Letflow.Definitions.SolutionPack do
     0. `check_target_version/3` before any write: an equal target is refused
        `{:error, :version_not_newer}`, a lower one `{:error, :version_downgrade}`
        (only against an active install with semver on both sides; see its
-       `@doc`, including the known limit that apply does not advance
-       `installed_version`).
+       `@doc`). Inside the transaction the same row is locked and checked
+       again, so two concurrent applies cannot both pass this check (step 7a).
     1. `TenantProvisioning.tenant_id_for_schema_name/1` on `opts[:prefix]`.
     2. Defensive structural guard on `resolutions` (`resolved_content`
        present iff `resolution == :merged`) -- the router's own validation
@@ -762,6 +763,12 @@ defmodule Letflow.Definitions.SolutionPack do
        override (advanced, retired, orphaned or property_gone) with one audit entry each; the
        applied entry gets `override_action`. Entries with no override are untouched.
     7. Commit; return `{:ok, apply_result()}`.
+    7a. T-5666: the tenant's ACTIVE install row records the version the tenant
+       last applied: `installed_version` is advanced to `target_version` when
+       the recorded version and the target are both semver (decision 0069 D1
+       and D7, REQ-573 open question 3). A version that is not semver is left
+       as it is: an opaque string is never rewritten and a non-semver target
+       is never recorded.
 
   `theirs_artefacts`/`incoming_artefacts` are caller-supplied, same
   contract as `compute_pack_update_plan/5` (§2 of the design doc) --
@@ -802,18 +809,29 @@ defmodule Letflow.Definitions.SolutionPack do
       now = DateTime.truncate(DateTime.utc_now(), :microsecond)
 
       Repo.transaction(fn ->
-        case run_apply_update(
-               pack_id,
-               target_version,
-               theirs_artefacts,
-               incoming_artefacts,
-               resolutions,
-               tenant_id,
-               actor_id,
-               now,
-               opts
-             ) do
-          {:ok, result} -> result
+        # The version row is locked and checked again inside the transaction:
+        # two concurrent applies must not both pass the check that ran before
+        # it (T-5666).
+        with {:ok, install} <- lock_and_check_target_version(tenant_id, pack_id, target_version) do
+          case run_apply_update(
+                 pack_id,
+                 target_version,
+                 theirs_artefacts,
+                 incoming_artefacts,
+                 resolutions,
+                 tenant_id,
+                 actor_id,
+                 now,
+                 opts
+               ) do
+            {:ok, result} ->
+              record_applied_version(install, target_version)
+              result
+
+            {:error, reason} ->
+              Repo.rollback(reason)
+          end
+        else
           {:error, reason} -> Repo.rollback(reason)
         end
       end)
@@ -821,8 +839,8 @@ defmodule Letflow.Definitions.SolutionPack do
   end
 
   @doc """
-  Compares `target_version` with the version recorded at install time in the
-  tenant's ACTIVE `solution_pack_installs` row for `pack_id` (REQ-573,
+  Compares `target_version` with the version the tenant last applied, recorded
+  in the tenant's ACTIVE `solution_pack_installs` row for `pack_id` (REQ-573,
   decision 0069 D1/D7).
 
   Returns `{:error, :version_not_newer}` when the two compare equal,
@@ -832,12 +850,13 @@ defmodule Letflow.Definitions.SolutionPack do
   is no active install, or either string is not semver, the answer is `:ok`
   and callers behave exactly as before (D7).
 
+  The recorded version is written at install and advanced by every successful
+  `apply_pack_update/6` (T-5666, decision 0069 D1, REQ-573 open question 3),
+  so the comparison is against the version the tenant last applied and not
+  against the install-time one.
+
   Read-only. `tenant_id` must come from
   `TenantProvisioning.tenant_id_for_schema_name/1`, never from a request value.
-
-  Known limit: `installed_version` is written only by `install`; a successful
-  `apply_pack_update/6` does not advance it, so the comparison is always
-  against the install-time version.
   """
   @spec check_target_version(Ecto.UUID.t(), String.t(), String.t()) ::
           :ok | {:error, :version_not_newer} | {:error, :version_downgrade}
@@ -851,20 +870,81 @@ defmodule Letflow.Definitions.SolutionPack do
         )
       )
 
-    with installed when is_binary(installed) <- installed_version,
-         {:ok, installed_v} <- Version.parse(installed),
-         {:ok, target_v} <- Version.parse(target_version) do
-      case Version.compare(target_v, installed_v) do
-        :gt -> :ok
-        :eq -> {:error, :version_not_newer}
-        :lt -> {:error, :version_downgrade}
-      end
-    else
-      _no_check -> :ok
+    case compare_versions(installed_version, target_version) do
+      {:comparable, :gt} -> :ok
+      {:comparable, :eq} -> {:error, :version_not_newer}
+      {:comparable, :lt} -> {:error, :version_downgrade}
+      :not_comparable -> :ok
     end
   end
 
   # ── apply_pack_update/6 helpers (REQ-380 design §4.3) ─────────────────────
+
+  # Two pack versions are compared only when both are semver (decision 0069
+  # D1/D7): a version that is not semver is an opaque string, and an opaque
+  # string is neither compared nor rewritten.
+  defp compare_versions(installed, target) when is_binary(installed) and is_binary(target) do
+    with {:ok, installed_v} <- Version.parse(installed),
+         {:ok, target_v} <- Version.parse(target) do
+      {:comparable, Version.compare(target_v, installed_v)}
+    else
+      _not_semver -> :not_comparable
+    end
+  end
+
+  defp compare_versions(_installed, _target), do: :not_comparable
+
+  # T-5666: the row is locked for the rest of the apply's transaction, so the
+  # version that was checked cannot change under the apply, and a second apply
+  # waits for it and checks the version the first one recorded.
+  defp lock_and_check_target_version(tenant_id, pack_id, target_version) do
+    case lock_active_install(tenant_id, pack_id) do
+      nil ->
+        {:ok, nil}
+
+      %SolutionPackInstall{installed_version: installed} = install ->
+        case compare_versions(installed, target_version) do
+          {:comparable, :gt} -> {:ok, install}
+          {:comparable, :eq} -> {:error, :version_not_newer}
+          {:comparable, :lt} -> {:error, :version_downgrade}
+          :not_comparable -> {:ok, install}
+        end
+    end
+  end
+
+  defp lock_active_install(tenant_id, pack_id) do
+    Repo.one(
+      from(i in SolutionPackInstall,
+        where: i.tenant_id == ^tenant_id and i.pack_id == ^pack_id and i.status == :active,
+        lock: "FOR UPDATE"
+      )
+    )
+  end
+
+  # T-5666: the applied version is recorded between semver versions only
+  # (REQ-573 open question 3): a pack installed under a version that is not
+  # semver keeps that opaque string, and a target that is not semver is not
+  # recorded.
+  defp record_applied_version(nil, _target_version), do: :ok
+
+  defp record_applied_version(
+         %SolutionPackInstall{installed_version: installed} = install,
+         target_version
+       ) do
+    case compare_versions(installed, target_version) do
+      {:comparable, :gt} -> advance_installed_version(install, target_version)
+      _not_recorded -> :ok
+    end
+  end
+
+  defp advance_installed_version(install, target_version) do
+    case install
+         |> SolutionPackInstall.advance_version_changeset(target_version)
+         |> Repo.update() do
+      {:ok, _install} -> :ok
+      {:error, _changeset} -> Repo.rollback(:installed_version_not_recorded)
+    end
+  end
 
   # Defensive, programmer-error-only guard (design §4.3 step 2): the router's
   # own `@update_apply_schema`/`validate_resolution_input/1` already reject a

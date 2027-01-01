@@ -4,6 +4,10 @@ defmodule Letflow.Definitions.SolutionPackVersionCheckTest do
   and its call in `apply_pack_update/6`. Router-level cases are in
   `test/letflow/routers/solution_packs_version_test.exs`.
 
+  T-5666 (after-merge review T-5649, finding F-562-2): a successful apply records the applied
+  version in the tenant's ACTIVE install row, so the next comparison is against the version the
+  tenant last applied and not against the install-time one.
+
   Installs are inserted directly (global table, no FK from the base/resolution tables).
   """
 
@@ -202,7 +206,7 @@ defmodule Letflow.Definitions.SolutionPackVersionCheckTest do
     assert {:ok, _} = apply!(tenant, never, "1.0.0", fx)
   end
 
-  test "V8: documents install-time comparison: apply 1.0.0 -> 2.0.0 leaves installed_version at 1.0.0 and a second 2.0.0 is not refused" do
+  test "V8: apply 1.0.0 -> 2.0.0 records 2.0.0 and a second 2.0.0 is refused as version_not_newer" do
     tenant = new_tenant!("req573-v8")
     pack_id = unique("req573-v8-pack")
     insert_install!(tenant.tenant_id, pack_id, "1.0.0")
@@ -215,10 +219,34 @@ defmodule Letflow.Definitions.SolutionPackVersionCheckTest do
                where: i.tenant_id == ^tenant.tenant_id and i.pack_id == ^pack_id,
                select: i.installed_version
              )
-           ) == "1.0.0"
+           ) == "2.0.0"
 
-    assert :ok = SolutionPack.check_target_version(tenant.tenant_id, pack_id, "2.0.0")
+    assert {:error, :version_not_newer} =
+             SolutionPack.check_target_version(tenant.tenant_id, pack_id, "2.0.0")
+
+    assert {:error, :version_not_newer} = apply!(tenant, pack_id, "2.0.0", fx)
+  end
+
+  test "V10: after an update to 2.0.0 a target of 1.5.0 is refused as version_downgrade" do
+    tenant = new_tenant!("req573-v10")
+    pack_id = unique("req573-v10-pack")
+    insert_install!(tenant.tenant_id, pack_id, "1.0.0")
+    fx = fixture!(tenant.tenant_id, pack_id)
+
     assert {:ok, _} = apply!(tenant, pack_id, "2.0.0", fx)
+
+    assert {:error, :version_downgrade} =
+             SolutionPack.check_target_version(tenant.tenant_id, pack_id, "1.5.0")
+
+    assert {:error, :version_downgrade} = apply!(tenant, pack_id, "1.5.0", fx)
+
+    # The refused apply writes nothing: the recorded version stays at the applied one.
+    assert Repo.one(
+             from(i in SolutionPackInstall,
+               where: i.tenant_id == ^tenant.tenant_id and i.pack_id == ^pack_id,
+               select: i.installed_version
+             )
+           ) == "2.0.0"
   end
 
   test "V9: INV-1/INV-10 lookup is by the caller's own tenant_id, not another tenant's install" do

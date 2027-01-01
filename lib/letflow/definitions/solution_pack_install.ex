@@ -76,8 +76,8 @@ defmodule Letflow.Definitions.SolutionPackInstall do
   no I/O.
 
   `status` and `uninstalled_at` are deliberately NOT castable here — a
-  newly-inserted install is always `:active` (the column default); there is no
-  `update_changeset/2` on this module (see moduledoc's scope note).
+  newly-inserted install is always `:active` (the column default); no changeset
+  on this module moves `status`/`uninstalled_at` (see moduledoc's scope note).
   """
   @spec insert_changeset(t(), attrs :: map()) :: Ecto.Changeset.t()
   def insert_changeset(install, attrs) do
@@ -87,5 +87,22 @@ defmodule Letflow.Definitions.SolutionPackInstall do
     |> validate_length(:pack_id, max: 255)
     |> validate_length(:installed_version, max: 255)
     |> unique_constraint([:tenant_id, :pack_id], name: :uq_solution_pack_install_active)
+  end
+
+  @doc """
+  Structural changeset for recording the version a tenant last applied.
+
+  The ACTIVE install row of a tenant carries the version its pack is at:
+  `install/4` writes it, and every successful update apply advances it
+  (T-5666, decision 0069 D1, REQ-573 open question 3). Only the version
+  changes here: `installed_at` stays the time the pack was installed, and
+  `status` is not castable (see moduledoc's scope note).
+  """
+  @spec advance_version_changeset(t(), version :: String.t()) :: Ecto.Changeset.t()
+  def advance_version_changeset(install, version) when is_binary(version) do
+    install
+    |> change(installed_version: version)
+    |> validate_required([:installed_version])
+    |> validate_length(:installed_version, max: 255)
   end
 end
