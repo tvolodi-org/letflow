@@ -386,12 +386,13 @@ defmodule Letflow.Routers.SolutionPacksUpdateOverridesTest do
                  state["target_version"] == "1.1.0" and is_binary(state["patch_hash"])
              end)
 
-      # a second identical apply writes nothing
+      # a second identical apply writes nothing: T-5666 records the applied version, so the
+      # same target is no longer newer and the apply is refused before any override is read.
       again = override_rows(ctx.a)
       audits = length(audit_entries(ctx.a))
       conn = apply_update(token, ctx.a, pack_id, theirs, incoming)
-      assert conn.status == 200
-      assert entry(json(conn), "a1")["override_action"] == "left_unchanged"
+      assert conn.status == 422
+      assert conn.resp_body =~ "version_not_newer"
       assert override_rows(ctx.a) == again
       assert length(audit_entries(ctx.a)) == audits
     end

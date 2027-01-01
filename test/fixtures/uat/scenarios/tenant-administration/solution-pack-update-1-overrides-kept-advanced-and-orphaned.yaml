@@ -17,9 +17,10 @@
 #   the shape the earlier scenarios (solution-pack-version-2) record, not by a recorded body.
 # Sensitive actions: change process definitions (the apply) is done by the administrator here; steps 1 to 3 are refusals of it. who may apply: scenario 3.
 #   approve, pay or release, see sensitive data (values in replies: EO-008), change users: not part of this flow.
-# Steps 1 to 3 are expected to be REFUSED (one request each). Every other step is an accepted case.
-# Known limit (as in solution-pack-version-2): the product compares the target with the version recorded when the pack was INSTALLED, so the second apply of the
-#   same target in step 9 is not refused as "not newer"; it is answered as a success that leaves every stored change as it is.
+# Steps 1 to 3 and step 9 are expected to be REFUSED (one request each). Every other step is an accepted case.
+# Note on comparison basis (as in solution-pack-version-2): the product compares the target with the version the company last applied -- the version
+#   recorded when the pack was installed and advanced by every successful apply (T-5666, after-merge review F-562-2). The apply of step 7 therefore
+#   records 2.1.0, and the second apply of the same target in step 9 is refused as "not newer" and leaves every stored change as it is.
 ---
 id: tenant-administration-solution-pack-update-overrides-kept-advanced-and-orphaned
 scope: tenant-administration
@@ -152,8 +153,7 @@ steps:
     via: api
     input:
       target_version: "2.1.0"
-    produces:
-      update_result: no further change to any stored change
+    expect_refusal: true
     sla_context:
       expected_within_hours: null
   - step: 10
@@ -235,11 +235,13 @@ expected_outcomes:
       suggested_action: route_to_wf03
   - id: EO-006
     description: >
-      The second apply in step 9 does not write another version row for A, B or C and no further audit entry; its applied entries for A and B carry override_action left_unchanged, and the entry for C has no key named override_action and no key named override (C's newest stored change is orphaned, which counts as none, as in EO-009). The list read afterwards equals the list of step 8.
+      The second apply in step 9 is refused as version_not_newer (the apply of step 7 recorded the version 2.1.0, T-5666,
+      after-merge review F-562-2) and writes no version row for A, B or C and no further audit entry. The list read afterwards
+      equals the list of step 8.
       (REQ-617 criterion 2: "a second identical apply writes no further row and no entry".)
     verification:
       method: system_state
-      detail: Version rows and audit entries counted before and after step 9; the apply answer's override_action values.
+      detail: Version rows and audit entries counted before and after step 9; the answer of step 9 is a refusal whose detail is version_not_newer.
       evidence: The two counts and the answer.
     on_fail:
       severity: MAJOR

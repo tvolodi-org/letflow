@@ -938,9 +938,7 @@ defmodule Letflow.Definitions.SolutionPack do
   end
 
   defp advance_installed_version(install, target_version) do
-    case install
-         |> SolutionPackInstall.advance_version_changeset(target_version)
-         |> Repo.update() do
+    case SolutionPackInstall.advance_version(install, target_version) do
       {:ok, _install} -> :ok
       {:error, _changeset} -> Repo.rollback(:installed_version_not_recorded)
     end
