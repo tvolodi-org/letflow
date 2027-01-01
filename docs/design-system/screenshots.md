@@ -83,3 +83,18 @@ The script starts `vite` on a free port, waits (60 s) until it answers, runs Fir
 `timeout 90`, then stops the dev server (its whole process group) and removes the temp profile, also on failure or
 interrupt. One Firefox at a time. It installs nothing; `npm ci` in `web/` must have been run. Read the PNGs with the
 file-reading tool and compare with the style guide before review.
+
+## Where a picture set lives
+
+A picture set is the evidence of a screen change: the frames of the screens that changed, taken with the tool above.
+The pictures are run output, not a source of this repository: they are kept in the task folder of the task that took
+them (`$TEAM_TASKDIR/shots/`, the folder the tool writes into) and are NOT committed here. That is the rule of
+`.gitignore` ("test evidence ... is run output, not a baseline") and of `docs/design-system/gate-a-style-check.md`
+("they are kept in the task folder, not in the repo"), and the requirements ask for a picture set the same way (REQ-866
+criterion 4: the matrix of the design-system rules "is in the task folder with its STATE-TABLE.md").
+
+What the repository keeps is the record of the set: the screens, the frames and where the set lies.
+
+| Set | The screens | The frames | Where the set lies |
+|---|---|---|---|
+| The reworded screens of T-5435 (the words and the errors) and the screens of the module of the places, of the register of the assets and of the balances of the stock (T-5670, 2 Jan 2027) | the 25 harness screens of the state table of the task | 12 each: 1440 and 390 px, light and dark, en, ru and kk; a list screen takes the 2133 px frame of the real frame with the side menu in the place of the dark Russian 1440 frame | the task folder of the team instance, `state/tasks/T-5670/shots/`: 300 PNG and the index `shots/STATE-TABLE.md` |
