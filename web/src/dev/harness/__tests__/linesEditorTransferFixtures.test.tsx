@@ -4,9 +4,15 @@
  *  task folder show: a transfer of 1000 lines, the virtual window of the rows (only a window of them
  *  is mounted) and the line numbers that run on across the whole document.
  *
- *  The screens live in web/src/dev/harness/fixtures/linesEditor.tsx; the pictures are taken of them
- *  with the screenshot tool of the repository. */
-import { afterEach, describe, expect, it } from 'vitest'
+ *  The screens live in web/src/dev/harness/fixtures/linesEditor.tsx and the ready signal of the harness
+ *  in web/src/dev/harness/readySignal.ts; the pictures are taken of them with the screenshot tool of the
+ *  repository.
+ *
+ *  The budgets of the waits are the ones of a loaded host: the render of the 1000 lines of the document
+ *  (a phone draws the whole list as cards of the page) starves the timers of the screen, and a poll of
+ *  the screen can come seconds late. A wait of five seconds is not enough there, and the red of such a
+ *  test lands in the checks step of the machine and in no file of the diff of the task that ran it. */
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -17,6 +23,10 @@ import { HARNESS_SCREENS } from '../registry'
 expect.extend(jestDomMatchers)
 
 const WAIT = { timeout: 5000 }
+/** The wait of a screen that has to render the 1000 lines of the document first. */
+const WAIT_SLOW = { timeout: 15000 }
+/** The budget of a test of such a screen: the render of the document takes seconds on a loaded host. */
+const TEST_TIMEOUT = 40000
 
 function renderHarness(screenName: string) {
   return render(
@@ -138,7 +148,7 @@ describe('the harness screens of the 1000-line transfer (REQ-775 AC6)', () => {
     try {
       renderHarness('lines-transfer-grid-bottom')
       await screen.findAllByTestId('line-editor-row')
-      await waitFor(() => expect(fake.scrolls.panel.length).toBeGreaterThan(0), WAIT)
+      await waitFor(() => expect(fake.scrolls.panel.length).toBeGreaterThan(0), WAIT_SLOW)
       // the end of the virtual window, not the top of it
       expect(fake.scrolls.panel.at(-1)).toBe(50000)
       // the page is not scrolled there: the page scroll would displace the shell of the product
@@ -146,14 +156,14 @@ describe('the harness screens of the 1000-line transfer (REQ-775 AC6)', () => {
     } finally {
       fake.restore()
     }
-  })
+  }, TEST_TIMEOUT)
 
   it('the bottom state waits for the last line of the document before the picture is taken', async () => {
     const fake = fakeLayout(50000, 400, 50000)
     try {
       renderHarness('lines-transfer-grid-bottom')
       const rows = await screen.findAllByTestId('line-editor-row')
-      await waitFor(() => expect(fake.scrolls.panel.length).toBeGreaterThan(0), WAIT)
+      await waitFor(() => expect(fake.scrolls.panel.length).toBeGreaterThan(0), WAIT_SLOW)
       // the rows of the end are drawn again after the panel has been scrolled: until the row of the last
       // line of the document is mounted, the picture would be of the rows that were in view before, so the
       // screen holds the ready signal of the harness
@@ -162,11 +172,11 @@ describe('the harness screens of the 1000-line transfer (REQ-775 AC6)', () => {
       expect(pendingFixtureRequests()).toBeGreaterThan(0)
       // the last line of the document is mounted: the window has settled and the picture may be taken
       last.querySelector('td.is-idx')!.textContent = '1000'
-      await waitFor(() => expect(pendingFixtureRequests()).toBe(0), { timeout: 3000 })
+      await waitFor(() => expect(pendingFixtureRequests()).toBe(0), { timeout: 10000 })
     } finally {
       fake.restore()
     }
-  })
+  }, TEST_TIMEOUT)
 
   it('the bottom state of a phone scrolls the page to the end of the list', async () => {
     // a phone (T-5428): the panel has no scroll bar of its own (the whole list is drawn as cards of the page)
@@ -175,7 +185,7 @@ describe('the harness screens of the 1000-line transfer (REQ-775 AC6)', () => {
       renderHarness('lines-transfer-grid-bottom')
       // on a phone the lines are cards of the page, not the rows of the grid
       await screen.findAllByTestId('line-saved-row')
-      await waitFor(() => expect(fake.scrolls.page.length).toBeGreaterThan(0), WAIT)
+      await waitFor(() => expect(fake.scrolls.page.length).toBeGreaterThan(0), WAIT_SLOW)
       // the end of the list, so the last line of the document stands in the picture
       expect(fake.scrolls.page.at(-1)).toBe(50000)
       // the panel of the rows does not scroll there
@@ -183,5 +193,27 @@ describe('the harness screens of the 1000-line transfer (REQ-775 AC6)', () => {
     } finally {
       fake.restore()
     }
-  })
+  }, TEST_TIMEOUT)
+
+  it('the screen of the picture set does not give up before it has scrolled', async () => {
+    // The timers of the screen are starved by the render of the 1000 lines of the document: a poll of the
+    // screen can come seconds late (on a loaded host the polls of the screen came 2 s and 4 s apart). The
+    // screen has to work at least a few times before it may give up, else it gives up before it has
+    // scrolled and the picture is of the top of the document. The clock is the only thing faked here (the
+    // polls keep their real timers): the poll of the screen finds a clock that jumped over the cap.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const fake = fakeLayout(0, 0, 50000, true)
+    try {
+      renderHarness('lines-transfer-grid-bottom')
+      // the clock jumps before the first poll of the screen: that poll comes long after the cap
+      vi.setSystemTime(Date.now() + 7000)
+      await screen.findAllByTestId('line-saved-row')
+      await waitFor(() => expect(fake.scrolls.page.length).toBeGreaterThan(0), WAIT_SLOW)
+      // the end of the list: the last line of the document stands in the picture
+      expect(fake.scrolls.page.at(-1)).toBe(50000)
+    } finally {
+      vi.useRealTimers()
+      fake.restore()
+    }
+  }, TEST_TIMEOUT)
 })

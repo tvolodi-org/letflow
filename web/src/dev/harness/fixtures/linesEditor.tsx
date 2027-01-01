@@ -162,6 +162,17 @@ function Script({ step, children }: { step: () => boolean; children: ReactElemen
   return children
 }
 const button = (labels: string[]) => Array.from(document.querySelectorAll('button')).find((b) => labels.includes(b.textContent?.trim() ?? ''))
+/** The cap of the wait of a screen of the picture set: the safety net of a screen that never settles.
+ *  It is long enough for the screen on a loaded host: the render of the 1000 lines of the document (a
+ *  phone draws the whole list as cards of the page) starves the timers of the screen, and a poll of the
+ *  screen can come seconds late - a short cap gave the screen up before it had scrolled, and the picture
+ *  was then of the top of the document. The browser is not bound by it: the gate of the dev server
+ *  releases the load event of the page after 10 s (vite.config.ts, harnessGatePlugin). */
+const SETTLE_CAP_MS = 30000
+/** The polls the screen gets before the cap can end it: a screen whose first poll comes late (the timers
+ *  of the screen are starved by the render of the 1000 lines of the document) has to work at least a few
+ *  times, else it gives up before it has scrolled and the picture is of the top of the document. */
+const SETTLE_MIN_POLLS = 3
 /** REQ-775 AC6: a screen of the picture set drives itself (it scrolls to the window of the rows), so it holds
  *  the ready signal of the harness until the scroll has settled: the picture is taken of the visible window
  *  after the scroll, not of the page from its origin. */
@@ -169,8 +180,11 @@ function Scrolled({ step, release: releaseEarly, children }: { step: () => boole
   useEffect(() => {
     const release = holdHarnessReady()
     const started = Date.now()
+    let polls = 0
     const id = window.setInterval(() => {
-      if (Date.now() - started > 6000 || step()) {
+      polls += 1
+      const settled = step()
+      if (settled || (polls >= SETTLE_MIN_POLLS && Date.now() - started > SETTLE_CAP_MS)) {
         window.clearInterval(id)
         // a moment, so the page has drawn the rows of that end before the picture is taken
         window.setTimeout(() => {
@@ -274,9 +288,12 @@ const holdReady = (name: string): (() => void) => {
   readyHolds.set(name, done)
   return done
 }
-/** The polls (60 ms each) the scroll of the page must hold before the picture is taken: the browser
- *  scrolls the page again when the editor takes the focus, and the scroll is put back. */
-const SETTLED_TICKS = 15
+/** How long the scroll of the page must hold before the picture is taken: the browser scrolls the page
+ *  again when the editor takes the focus, and the scroll is put back. The wait is a TIME and not a number
+ *  of polls: the render of a document of 1000 lines (a phone draws the whole list as cards of the page)
+ *  starves the timers of the screen - a poll of the screen can come seconds late on a loaded host - and a
+ *  count of polls would settle the screen before the scroll has held. */
+const SETTLED_MS = 900
 /** The number of a row of the document (the number of the line, 1..1000), read from the cell of the index. */
 const numberOfRow = (row: Element | undefined): string | undefined =>
   row?.querySelector('td.is-idx')?.textContent?.trim()
@@ -305,7 +322,7 @@ const isPhone = (): boolean =>
  *  at the top, the row of the last line at the bottom - so the picture is taken of the settled window and not
  *  of the rows that were in view before. The wait is bounded by the cap of `Scrolled`. */
 const scrollWindow = (at: number) => {
-  let held = 0
+  let heldSince = 0
   return () => {
     const first = document.querySelector<HTMLElement>('[data-testid="line-saved-row"], [data-testid="line-row"], [data-testid="line-editor-row"]')
     if (!first) return false
@@ -336,8 +353,10 @@ const scrollWindow = (at: number) => {
     // the browser scrolls the page again when the editor takes the focus: the scroll is put back and the
     // picture is taken only when it holds for a moment
     const ok = Math.abs(page.scrollTop - (at === 0 ? want : page.scrollHeight - page.clientHeight)) <= 2
-    held = ok ? held + 1 : 0
-    return held >= SETTLED_TICKS
+    const now = Date.now()
+    if (!ok) heldSince = 0
+    else if (heldSince === 0) heldSince = now
+    return now - heldSince >= SETTLED_MS
   }
 }
 /** REQ-775 AC6: the editor of the document (the draft in edit mode) with the rows at `at`. */
