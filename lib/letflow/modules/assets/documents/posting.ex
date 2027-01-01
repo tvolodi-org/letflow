@@ -783,7 +783,8 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
   end
 
   # REQ-760 part A: the card of each line of a posted change of kind, derived from the asset entry
-  # (the stored `asset_card_id` is empty; a later part stores it). Other kinds and unposted documents: no change.
+  # (the posting also stores `asset_card_id`, but not for a long document or one posted before that; the
+  # derived value covers all). Other kinds and unposted documents: no change.
   defp card_lines(%{kind: "kind_change", lines: lines}, %{} = posted) do
     ids = KindChangePosting.card_ids(posted)
     %{lines: Enum.map(lines, &Map.put(&1, :asset_card_id, Map.get(ids, &1.line_id)))}

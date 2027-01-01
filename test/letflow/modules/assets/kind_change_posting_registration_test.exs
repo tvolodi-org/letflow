@@ -27,7 +27,8 @@ defmodule Letflow.Modules.Assets.KindChangePostingRegistrationTest do
              %{sign_rule: :negative, reason_required: false}
 
     handler = Enum.find(assets.write_handlers, &(&1.name == "post_kind_change"))
-    assert handler.targets == ["assets_posting_mark", "assets_card"]
+    assert handler.targets == ["assets_posting_mark", "assets_card", "assets_kind_change_line"]
+    assert handler.updates == %{"assets_kind_change_line" => ["asset_card_id"]}
     assert handler.posts_ledger == "assets"
     out = Enum.find(stock.write_handlers, &(&1.name == "post_kind_change_out"))
     assert out.targets == ["stock_posting_mark"] and out.posts_ledger == "stock"
@@ -64,6 +65,25 @@ defmodule Letflow.Modules.Assets.KindChangePostingRegistrationTest do
 
     handler = Enum.find(assets.write_handlers, &(&1.name == "reverse_document"))
     assert "active" in handler.updates["assets_card"]
+  end
+
+  # REQ-760 AC3 names a completer with AssetsPost but not StockPost. No role is one: `AssetsPost` is
+  # held by the administrators and by a STOREKEEPER with the assets grant, and all hold StockPost, so
+  # no completion can reach that refusal (the opposite direction is B2 of kind_change_posting_test).
+  # The stock posting is authorized by its own permission; this pin fails when a role appears that
+  # splits the two, and the completion test of that role is then owed.
+  test "AC3 every role that can hold AssetsPost also holds StockPost" do
+    alias Letflow.Api.Authorization
+
+    assert Letflow.Modules.Stock.manifest().ledger["stock"].permissions.post == :StockPost
+
+    holders =
+      Enum.filter(Authorization.roles(), fn role ->
+        Authorization.role_allows?(role, :AssetsPost, Authorization.grantable())
+      end)
+
+    assert :STOREKEEPER in holders and :TENANT_ADMIN in holders
+    assert Enum.reject(holders, &Authorization.role_allows?(&1, :StockPost)) == []
   end
 
   defp side(extra), do: Map.merge(%{org_unit: @org, location: @loc}, extra)
