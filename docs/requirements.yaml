@@ -36440,6 +36440,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: 31c5aae15; built; only missing: ratification of decision 0074 by the owner or REVIEWER (AC1), its Sign-off and status still read pending/PROPOSED. REVIEWER and CODE-DESIGN-VALIDATOR verdicts for AC13 are in the PR #3451 Gates block. REQ-603 part A was merged despite this.
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: ratification of 0074 (AC1) and its P5 shared-bytes list (F-509-1).
     stage: S7
     gh: 2677
     # Source: GH #2677 (filed by letflow-2). Blocked on GH #2675; NOT validated by REQ-VALIDATOR (failed twice 2026-10-16; a design stub that must be split). Id allocated by letflow-2.
@@ -39136,6 +39137,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: cc1630ece; built; only missing: SECURITY-REVIEWER verdict on decision 0067 x_ layer (AC10); PR #3213 Gates says N/A and the Sign-off reads pending. REVIEWER PASS_WITH_FINDINGS is recorded.
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): REVIEWER FAIL, SECURITY-REVIEWER PASS, not closed; left: F-550-1, F-550-2 and the Sign-off (AC10).
     stage: S7
     gh: 3174
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "tenant extensions to module entities": an x_ tenant layer that module upgrades never overwrite; "its own follow-up record (0055 D4 keeps only the constraints an upgrade imposes)"); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D4 (DIRECTION only) and open point 9; docs/migration/decisions/0053-tenant-scripted-rules.md "Requirement candidates", candidate (b). Written by the business analyst (T-0464) 2026-10-25. Not yet validated.
@@ -39429,8 +39431,9 @@ requirements:
   - id: REQ-546
     title: "GET /definitions/:id and GET /definitions/active/:name become :self_service reads (IMPL-525-B of REQ-525; SEC-525-R02 and SEC-525-R03)"
     owner: ELIXIR-DEV
-    status: in_progress
+    status: done
     # synced 2026-12-29: merged: 7ee14a1a4; built; only missing: recorded SECURITY-REVIEWER code verdict and REVIEWER verdict (AC13); PR #3193 body is a stray file path with no Gates block (and says Closes #3169, not Refs #2535). AC1-12 found on main.
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): REVIEWER PASS and SECURITY-REVIEWER PASS (AC13); all criteria met; PR #3193 said Closes and cannot be rewritten.
     stage: S7
     gh: 3169
     # Source: GH #2535; lib/letflow/design/req525-definitions-services-self-service.md section 6 row IMPL-525-B, section 4 rulings SEC-525-R02 and SEC-525-R03 (RECORDED by SECURITY-REVIEWER, T-0427), section 5 acceptance criteria 1 to 8, section 7 documentation table row IMPL-525-B; code read: lib/letflow/routers/definitions.ex (authz_get "/active/:name" and authz_get "/:id") and test/fixtures/route_scope/tenant_wide_default_routes.txt (the lines "GET /definitions/:id DefinitionsRead" and "GET /definitions/active/:name DefinitionsRead"). Written by the business analyst (T-0439) 2026-10-25. Not yet validated.
@@ -39542,6 +39545,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: 150745923; built; only missing: SECURITY-REVIEWER verdict on decision 0069 (AC9); PR #3234 Gates says N/A and the Sign-off reads pending. REVIEWER PASS is recorded (caveat: D8 slice plan has no separate reasons/sources lines).
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: F-562-1 to F-562-3 and the Sign-off (AC9).
     stage: S7
     gh: 3197
     # Source: docs/migration/core-roadmap-20261014.md section "Wave 3: breadth of configuration", row "Solution versioning and per-tenant overrides" (decision record needed: yes, amends 0039 D7); docs/migration/decisions/0039-platform-module-solution-layering.md D7 ("Tenant configuration is additive only": the 3-way pack-update machinery "remains the fallback, not the normal path"); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D1 (the unit of upgrade is the module version; per-artefact versions stay); code read: lib/letflow/definitions/solution_pack.ex (@default_pack_version "1.0.0", pack_version/1, export/4, install/3, apply_pack_update/6), lib/letflow/definitions.ex (compute_pack_update_plan/5), lib/letflow/definitions/solution_pack_install.ex (table solution_pack_installs: pack_id, installed_version, status), lib/letflow/definitions/solution_pack_artefact_base.ex (table solution_pack_artefact_bases), lib/letflow/definitions/pack_update_resolution.ex (table pack_update_resolutions), lib/letflow/routers/solution_packs.ex (POST /:pack_id/update-review, POST /:pack_id/update-apply). Written by the business analyst (T-0465) 2026-10-25. Not yet validated.
@@ -40040,6 +40044,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: 943d1d95d; built; only missing: SECURITY-REVIEWER verdict on decision 0070 (AC9); PR #3235 Gates says N/A and the Sign-off reads pending. REVIEWER PASS_WITH_FINDINGS is recorded (caveat: D6 slice list has no separate reasons/sources lines).
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: F-566-1 and the Sign-off (AC9).
     stage: S7
     gh: 3205
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "tenant-owned entity types"); docs/migration/decisions/0053-tenant-scripted-rules.md "Requirement candidates" (a); decisions 0050 (D3 reference contract, D6, D8) and 0051 (D1, D5, D6, D7, D11, D12); code read: lib/letflow/entities/type_access.ex (moduledoc: restriction rows govern access to a type and carry no read/write distinction; authorized?/3), lib/letflow/entities/definition_access.ex (create/3, activate/3), lib/letflow/entities/step_writes.ex (check_type_access/2), lib/letflow/entities/scope_declaration.ex (moduledoc: a declaration is owned by a module, "never read from a tenant definition"; a type no manifest names is :undeclared and returns no data to a scoped caller), lib/letflow/entities/managed_types.ex. Written by the business analyst (T-0493) 2026-10-25. Not yet validated.
@@ -43518,6 +43523,7 @@ requirements:
     owner: ELIXIR-DEV
     status: in_progress
     # synced 2026-12-29: merged: ba0627bb5; built; only missing: a SECURITY-REVIEWER and a REVIEWER verdict recorded in the repository or the merged PR body (AC10); that body carries no Gates block. Caveat: the PR body says Closes where AC10 wants Refs while later slices remain.
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): SECURITY-REVIEWER FAIL, REVIEWER PASS_WITH_FINDINGS, not closed; left: F-609-1, F-609-2 and AC10.
     stage: S7
     gh: 3417
     # Source: docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md section D4 (the two refusals, the DB check and identifier format, INV-5 uniform 404), D5 (permission, TENANT_ADMIN, audit entry with actor, type, name, before and after), D3 ("Remove": retire keeps the row and reserves the key; "Retype": not allowed in place), D1 (which types), "Expected implementation requirements" I2 ("security review mandatory; INV-10 cross-tenant negative test"), "Threat cases for SECURITY-REVIEWER" 1, 2, 3, 6, 7, open points OP-4 and OP-5; the note of REQ-576 (open_questions: the cap per type is stated at the write path of I2); the delivered I1 files lib/letflow/entities/entity_type_extension.ex, priv/repo/migrations/20261027300001_create_entity_type_extensions.exs and test/letflow/entities/entity_type_extension_test.exs; the neighbouring permission and route slice REQ-575 (lib/letflow/routers/number_sequences.ex, lib/letflow/number_sequences.ex create_definition_audited/3, test/letflow/api/number_sequences_route_classes_test.exs); lib/letflow/api/authorization.ex (endpoint_policy_key/2, required_permission/1); lib/letflow/entities/definitions.ex get_active_definition_by_name/2; lib/letflow/entities/type_access.ex authorized?/3; lib/letflow/entities/definition/ddl.ex valid_identifier?/1; docs/migration/decisions/0006 D2; docs/agents/instructions/security-invariants.md INV-1, INV-2, INV-5, INV-7, INV-10. Written by the business analyst (T-0814) 2026-10-28. Not yet validated.
