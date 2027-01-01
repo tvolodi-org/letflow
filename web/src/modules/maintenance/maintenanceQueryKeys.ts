@@ -31,6 +31,8 @@ export const maintenanceQueryKeys = {
   equipment: (tenantId: string, id: string) => ['maintenance', tenantId, 'equipment', id] as const,
   /** The people of the tenant, read by the search term (the picker of the person who does the work). */
   people: (tenantId: string, search: string) => ['maintenance', tenantId, 'people', search] as const,
+  /** ONE person, read by its id (a person the list of the screen does not hold: retired, or past the page). */
+  person: (tenantId: string, id: string) => ['maintenance', tenantId, 'person', id] as const,
   /** The prefix of every list of the classes: a change of the status of a plan invalidates the list whatever its
    *  filter is (the classes screen shows the status of the plan in every filter). */
   classesAll: (tenantId: string) => ['maintenance', tenantId, 'classes'] as const,

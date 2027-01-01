@@ -29,20 +29,29 @@ const CLASS_ROWS = [
   { id: 'k-2', code: 'PRS', name: 'Presses', active: true, plan_status: 'active', work_types: [] },
 ]
 
-/** The fake server of the calendar. `classes` is the answer of GET /classes; the string 'fail' is a broken list. */
-function serve(due: unknown[] = [], orders: unknown[] = [], truncated = false, classes: unknown[] | 'fail' = CLASS_ROWS) {
+/** The fake server of the calendar. `classes` is the answer of GET /classes; the string 'fail' is a broken list.
+ *  `oneClass` is the answer of the read of ONE class (the class of the filter in force): it can answer while
+ *  the list is broken. */
+function serve(
+  due: unknown[] = [],
+  orders: unknown[] = [],
+  truncated = false,
+  classes: unknown[] | 'fail' = CLASS_ROWS,
+  oneClass: unknown[] | 'fail' = CLASS_ROWS,
+) {
   client.get.mockImplementation(async (path: string) => {
     if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
     if (path.startsWith(`${API}/plans/due`)) return { today: day(10), truncated, rows: due }
     if (path.startsWith(`${API}/orders`)) return { rows: orders, next_cursor: null }
     if (path.startsWith(`${API}/classes`)) {
-      if (classes === 'fail') throw { status: 500, details: { reason: 'unknown' } }
-      // The read of one class (the pane of the record) is not the list.
+      // The read of one class (the class of the filter in force) is not the list.
       const one = /\/classes\/([^?]+)$/.exec(path)
       if (one) {
-        const found = classes.find((c) => (c as { id: string }).id === one[1])
+        if (oneClass === 'fail') throw { status: 500, details: { reason: 'unknown' } }
+        const found = oneClass.find((c) => (c as { id: string }).id === one[1])
         return found ?? { status: 404, details: { reason: 'not_found' } }
       }
+      if (classes === 'fail') throw { status: 500, details: { reason: 'unknown' } }
       return { rows: classes, next_cursor: null }
     }
     return { rows: [], next_cursor: null }
@@ -308,6 +317,23 @@ describe('maintenance calendar filters', () => {
     expect(await screen.findByTestId('calendar-filtered-empty')).toBeInTheDocument()
     // The pick shows the filter that is in force, never an empty control.
     await waitFor(() => expect(pickerInput('calendar-filter-class').value).toBe('Class not in the list'))
+  })
+
+  it('names the class of the address even when the list of the classes does not come', async () => {
+    serve([], [], false, 'fail', CLASS_ROWS)
+    renderCalendarWithAddress('/admin/maintenance/calendar?class_id=k-1')
+    // The pick names the filter that is in force, never an empty control: the class is read by its id.
+    await waitFor(() => expect(pickerInput('calendar-filter-class').value).toBe('Delivery vans – VAN'))
+    // and the chip of the filter names it the same way
+    await waitFor(() => expect(screen.getByTestId('filter-bar-chip')).toHaveTextContent('Delivery vans – VAN'))
+  })
+
+  it('the chip of the class filter names the class the way the pick shows it', async () => {
+    // the list of the classes does not hold the class of the address; the read of it by its id does
+    serve([], [], false, CLASS_ROWS, [{ id: 'k-9', code: 'PRS', name: 'Presses' }])
+    renderCalendarWithAddress('/admin/maintenance/calendar?class_id=k-9')
+    await waitFor(() => expect(pickerInput('calendar-filter-class').value).toBe('Presses – PRS'))
+    await waitFor(() => expect(screen.getByTestId('filter-bar-chip')).toHaveTextContent('Presses – PRS'))
   })
 
   it('keeps its class list out of the cache of the classes screen: one key, one shape', async () => {

@@ -282,6 +282,10 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                   width="m"
                   value={chosen}
                   options={options}
+                  // A reading always needs a meter: the field is a required one, so it has no cross and
+                  // another meter replaces the old one (a cross would put the FIRST meter back, and the
+                  // reading would go to a meter the technician did not choose).
+                  required
                   onChange={(next) => {
                     setMeterId(next ?? '')
                     // The refusal of the last entry is about the meter and the value that were sent: it does not

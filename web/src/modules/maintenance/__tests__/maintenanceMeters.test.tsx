@@ -165,6 +165,18 @@ describe('the meters of an equipment card', () => {
     await waitFor(() => expect(shownRows('meters-picker')).toContain('Run hours (h)–HOURS'))
   })
 
+  it('the meter of the reading is required: the field has no cross and carries the mark', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    await choose('meters-picker', 'm-2')
+    // A required field has no cross: another meter replaces the old one. A cross would put the FIRST meter
+    // back, and the reading would go to a meter the technician did not choose.
+    expect(screen.queryByTestId('meters-picker-clear')).toBeNull()
+    // the mark of a required field stands on the label and in the tree of the screen reader
+    expect(screen.getByTestId('meters-picker-input')).toHaveAttribute('aria-required', 'true')
+  })
+
   it('shows the placeholder of a meter without a reading in the normal style', async () => {
     serve()
     renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)

@@ -6,13 +6,14 @@
  *  The form of a new work order is the pane of this list as well (the rule 2a: a record is written in the pane
  *  of the list, never on a page of its own): the address `admin/maintenance/orders/new` opens it in the pane and
  *  the list stays on the screen while it is open. */
-import { useEffect, useState } from 'react'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useAccess } from '@/auth/access'
 import { useAuth } from '@/auth/AuthContext'
+import { usersApi } from '@/api/identity'
 import { useToast } from '@/hooks/useToast'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
@@ -89,11 +90,6 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
   const canRead = can(MAINTENANCE_READ)
   const canManage = can(MAINTENANCE_ORDER_MANAGE)
   const assignees = useAssignees()
-  const nameOf = (id: string | null) => {
-    if (id == null) return null
-    const u = assignees.users.find((x) => x.id === id)
-    return u ? userLabel(u) : null
-  }
 
   const list = useInfiniteQuery({
     queryKey: maintenanceQueryKeys.orders(tenantId, status, card, type),
@@ -108,6 +104,29 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
     retry: false,
   })
   const rows: MaintenanceOrder[] = list.data?.pages.flatMap((p) => p.rows) ?? []
+
+  // The name of a person the list of the screen does not hold: one found by a search of the picker, or one
+  // that is retired (the list of the screen holds the first 200 active accounts). Such a person is read by
+  // its id, so the screen names the person and not the word of an unknown one (the design of the pick: a
+  // value that is no longer in the list stays visible by its name).
+  const unknownPeople = useMemo(() => {
+    const ids = new Set<string>()
+    for (const r of rows) if (r.assignee_user_id != null && r.assignee_user_id !== '') ids.add(r.assignee_user_id)
+    if (assignee !== '') ids.add(assignee)
+    return [...ids].filter((id) => !assignees.users.some((u) => u.id === id))
+  }, [rows, assignee, assignees.users])
+  const people = useQueries({
+    queries: unknownPeople.map((id) => ({
+      queryKey: maintenanceQueryKeys.person(tenantId, id),
+      queryFn: () => usersApi.get(id),
+      retry: false,
+    })),
+  })
+  const nameOf = (id: string | null) => {
+    if (id == null) return null
+    const u = assignees.users.find((x) => x.id === id) ?? people.map((q) => q.data).find((x) => x?.id === id)
+    return u ? userLabel(u) : null
+  }
 
   // M-6: the code of the equipment class an order was made by (the plan). The classes are read by their own
   // key: the list of the orders needs only the codes, and the class list of its own screen is a paged list.

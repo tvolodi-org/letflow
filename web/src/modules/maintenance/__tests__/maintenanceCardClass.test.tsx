@@ -8,7 +8,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { API, READ_ONLY, renderMaintenance } from './maintenanceTestKit'
 import type { AccessState } from '@/auth/access/types'
 import type { ClassException, PlanWork, WorkType } from '../maintenance.api'
-import { choose, openPicker, shownRows } from './maintenancePickerDriver'
+import { choose, openPicker, pickerInput, shownRows } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -162,6 +162,19 @@ describe('maintenance card class section', () => {
     await waitFor(() =>
       expect(shownRows('card-class-select')).toEqual(['Not linked', 'Presses–PRESS', 'Trucks–TRUCK']),
     )
+  })
+
+  it('the empty choice of the class empties the value of the field', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
+    await screen.findByTestId('card-class-select')
+    await choose('card-class-select', 'k-1')
+    expect(pickerInput('card-class-select').value).toBe('Presses – PRESS')
+    // the empty choice stands in the list and empties the value of the field
+    await choose('card-class-select', '')
+    expect(pickerInput('card-class-select').value).toBe('Not linked')
+    // and the Save waits: a card without a class is not saved
+    expect(screen.getByTestId('card-class-save')).toBeDisabled()
   })
 
   it('links the card: the body carries exactly the keys of the route', async () => {

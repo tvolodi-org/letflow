@@ -38,12 +38,30 @@ interface ServerOptions {
   noCards?: boolean
 }
 
+/** A card the page of the list does not hold: the read of one card by its id answers it. */
+const FAR_CARD = {
+  record_id: 'c-9',
+  entity_type: 'assets_card',
+  field_values: { active: true, inventory_number: 'FA-9', name: 'Other press' },
+  deleted: false,
+  entity_def_version: '1',
+  last_event_global_seq: 1,
+}
+
 function server(options: ServerOptions = {}) {
   // The cursor of a page that is not the last one: the picker says that its list is partial.
   const cursor = options.partial === true ? 'more' : null
-  client.get.mockImplementation(async (path: string) => {
+  client.get.mockImplementation(async (path: string, params?: Record<string, unknown>) => {
     if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
-    if (path === '/api/v1/identity/users') return { items: USERS, next_cursor: cursor }
+    if (path === '/api/v1/identity/users') {
+      // the search of the picker narrows the list on the server (the field promises a search by name or login)
+      const search = typeof params?.search === 'string' ? (params.search as string).toLowerCase() : ''
+      const items =
+        search === ''
+          ? USERS
+          : USERS.filter((u) => u.username.toLowerCase().includes(search) || u.display_name.toLowerCase().includes(search))
+      return { items, next_cursor: cursor }
+    }
     if (path.startsWith(`${API}/classes`)) return { rows: CLASSES, next_cursor: cursor }
     return { rows: [], next_cursor: null }
   })
@@ -53,6 +71,12 @@ function server(options: ServerOptions = {}) {
       const b = body as { entity_type: string; filters?: { field: string; op: string; value?: unknown }[] }
       if (b.entity_type !== 'assets_card') return { items: [], next_cursor: null }
       if (options.noCards === true) return { items: [], next_cursor: null }
+      // the read of ONE card by its id (the equipment of the field, which the page of the list does not hold)
+      const inFilter = (b.filters ?? []).find((f) => f.op === 'in')
+      if (inFilter !== undefined) {
+        const ids = (inFilter.value ?? []) as string[]
+        return { items: [...CARDS, FAR_CARD].filter((c) => ids.includes(c.record_id)), next_cursor: null }
+      }
       const contains = (b.filters ?? []).find((f) => f.op === 'contains')
       if (contains === undefined) return { items: CARDS, next_cursor: cursor }
       const term = String(contains.value ?? '').toLowerCase()
@@ -174,6 +198,38 @@ describe('the pickers of the maintenance screens (REQ-970 slice D)', () => {
     await waitFor(() => expect(shownRows('maintenance-assignee')).toEqual(['Ann Planner–ann', 'Cy Tech–cy']))
     // the inactive account is not offered
     expect(shownRows('maintenance-assignee')).not.toContain('Bob Gone–bob')
+  })
+
+  it('the equipment of the filter of the orders is named even when the page of the list does not hold it', async () => {
+    renderMaintenance('/admin/maintenance/orders?card=c-9', WITH_ALL)
+    // The card is not in the page of the list: the picker reads it by its id and names it (never an id).
+    await waitFor(() => expect(pickerInput('orders-filter-equipment').value).toBe('FA-9 – Other press'))
+  })
+
+  it('the class list narrows by the name and by the code', async () => {
+    renderMaintenance('/admin/maintenance/calendar', WITH_ALL)
+    const input = await openPicker('calendar-filter-class')
+    await waitFor(() =>
+      expect(shownRows('calendar-filter-class')).toEqual(['All classes', 'Press equipment–EQ-PUMP', 'Vans–EQ-VAN']),
+    )
+    // the name of the class
+    fireEvent.change(input, { target: { value: 'van' } })
+    await waitFor(() => expect(shownRows('calendar-filter-class')).toEqual(['All classes', 'Vans–EQ-VAN']))
+    // and its code
+    fireEvent.change(input, { target: { value: 'eq-pump' } })
+    await waitFor(() => expect(shownRows('calendar-filter-class')).toEqual(['All classes', 'Press equipment–EQ-PUMP']))
+  })
+
+  it('the search of the person is asked of the server, and the list it answers narrows', async () => {
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    const input = await openPicker('maintenance-assignee')
+    await waitFor(() => expect(shownRows('maintenance-assignee')).toEqual(['Ann Planner–ann', 'Cy Tech–cy']))
+    fireEvent.change(input, { target: { value: 'cy' } })
+    await waitFor(() => expect(shownRows('maintenance-assignee')).toEqual(['Cy Tech–cy']))
+    const asked = clientMock.get.mock.calls
+      .filter(([p]) => String(p) === '/api/v1/identity/users')
+      .map(([, params]) => (params as { search?: string } | undefined)?.search)
+    expect(asked).toContain('cy')
   })
 
   it('the field of the person says what it searches: a name or a login (the person is an account)', async () => {

@@ -53,6 +53,10 @@ const USERS = [
   { id: 'u-3', username: 'cy', display_name: 'Cy Tech', email: 'c@x', status: 'active' },
 ]
 
+/** A person the list of the screen does not hold: the page of the list holds the first 200 active accounts,
+ *  and this one is beyond the page. The read of one person answers them all the same. */
+const FAR_PERSON = { id: 'u-9', username: 'dee', display_name: 'Dee Retired', email: 'd@x', status: 'active' }
+
 const CLASSES = [
   {
     id: 'cl-1',
@@ -80,8 +84,21 @@ function server(options: Options = {}) {
     if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
     if (path === '/api/v1/identity/users') {
       if (options.usersFail) throw { status: 403, details: {} }
-      void params
-      return { items: USERS, next_cursor: null }
+      // the search of the picker narrows the list on the server (the search reaches the whole tenant, the
+      // page of the list holds the first 200)
+      const search = typeof params?.search === 'string' ? (params.search as string).toLowerCase() : ''
+      const items =
+        search === ''
+          ? USERS
+          : [...USERS, FAR_PERSON].filter(
+              (u) => u.username.toLowerCase().includes(search) || u.display_name.toLowerCase().includes(search),
+            )
+      return { items, next_cursor: null }
+    }
+    // the read of ONE person (the person of the field, which the list does not hold)
+    if (path.startsWith('/api/v1/identity/users/')) {
+      const id = path.slice('/api/v1/identity/users/'.length)
+      return [...USERS, FAR_PERSON].find((u) => u.id === id) ?? { status: 404, details: { reason: 'not_found' } }
     }
     if (path === `${API}/classes`) return { rows: options.classes ?? CLASSES, next_cursor: null }
     if (path.startsWith(`${API}/orders?`) || path === `${API}/orders`) return { rows: orders, next_cursor: null }
@@ -345,6 +362,38 @@ describe('AC2 the list and the page', () => {
     await choose('maintenance-assignee', 'u-3')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }))
     await waitFor(() => expect(bodiesOf(client, `${API}/orders/o-1/assign`)).toEqual([{ user_id: 'u-3' }]))
+  })
+
+  it('the person of the assign dialog is named even when the list of the screen does not hold them', async () => {
+    server({ orders: [order({ assignee_user_id: 'u-9' })] })
+    renderMaintenance('/admin/maintenance/orders/o-1', WITH_MANAGE)
+    fireEvent.click(await screen.findByTestId('order-assign'))
+    const dialog = await screen.findByTestId('assign-dialog')
+    // The person of the order is not in the list of the screen (the page of the list holds the first 200):
+    // the field reads them by their id and names them, never shows an id. The field has the focus, so the
+    // value stays visible in grey until the person types (the design of the pick).
+    const field = within(dialog).getByTestId('maintenance-assignee-input')
+    await waitFor(() => expect(field).toHaveAttribute('placeholder', 'Dee Retired – dee'))
+    // and the value of the field is the name of the person
+    fireEvent.blur(field)
+    expect(field).toHaveValue('Dee Retired – dee')
+    // the cell of the list names the same person
+    await waitFor(() => expect(screen.getByTestId('order-row-asset-o-1').closest('tr')).toHaveTextContent('Dee Retired'))
+  })
+
+  it('a person found by a search is named in the cell and in the toast of the assignment', async () => {
+    renderMaintenance('/admin/maintenance/orders/o-1', WITH_MANAGE)
+    fireEvent.click(await screen.findByTestId('order-assign'))
+    const dialog = await screen.findByTestId('assign-dialog')
+    // the search of the picker asks the server, and the person it finds is not in the list of the screen
+    const input = await openPicker('maintenance-assignee')
+    fireEvent.change(input, { target: { value: 'dee' } })
+    await choose('maintenance-assignee', 'u-9')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }))
+    // the toast names the person, not the word of an unknown one
+    expect(await screen.findByTestId('toast-container')).toHaveTextContent('Dee Retired')
+    // and the cell of the list names the same person
+    await waitFor(() => expect(screen.getByTestId('order-row-asset-o-1').closest('tr')).toHaveTextContent('Dee Retired'))
   })
 
   it('the person of the assign dialog is required: the field has no cross and carries the mark', async () => {

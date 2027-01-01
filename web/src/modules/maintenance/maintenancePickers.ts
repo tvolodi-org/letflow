@@ -126,22 +126,33 @@ export function useEquipmentLoader(currentId = '', emptyChoice = ''): RefPickerL
 
 /** The loader of the class picker: the route of the module has no search of its own, so the list it answers is
  *  narrowed by the term on the screen. The list is partial (the route answers one page), and the picker says
- *  so. The empty choice of a filter stands first in the list. */
+ *  so. The empty choice of a filter stands first in the list.
+ *
+ *  A list that does not come must not take the filter in force away: the class of the address is read by its
+ *  id, so the pick always names the filter that is in force and is never an empty control. The shared picker
+ *  shows the load error OR the value of a field, not both at once, so the value wins here; the load error with
+ *  its retry stays with the case where no filter is in force (there is then no value to keep). */
 export function useClassLoader(emptyChoice: string, currentId = '', unknownWord = ''): RefPickerLoader {
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''
   const queryClient = useQueryClient()
   return useCallback(
     async (term: string) => {
-      const page = await queryClient.fetchQuery({
-        queryKey: maintenanceQueryKeys.calendarClasses(tenantId),
-        queryFn: () => maintenanceApi.listClasses(true),
-        retry: false,
-      })
-      const rows = page.rows.filter((c) => matchReference({ name: c.name, code: c.code }, term))
+      const listed = await queryClient
+        .fetchQuery({
+          queryKey: maintenanceQueryKeys.calendarClasses(tenantId),
+          queryFn: () => maintenanceApi.listClasses(true),
+          retry: false,
+        })
+        .then(
+          (page) => ({ page, error: null as unknown }),
+          (error: unknown) => ({ page: null, error }),
+        )
+      const all = listed.page?.rows ?? []
+      const rows = all.filter((c) => matchReference({ name: c.name, code: c.code }, term))
       const options = [{ value: '', name: emptyChoice }, ...rows.map(classOption)]
       let current: RefPickerOption | undefined
-      if (currentId !== '' && !page.rows.some((c) => c.id === currentId)) {
+      if (currentId !== '' && !all.some((c) => c.id === currentId)) {
         // The class of the filter is not in the list: it is read by its id, so it stays visible by its name. A
         // class the server does not know any more keeps the word of the screen (never its id).
         current = await queryClient
@@ -160,7 +171,11 @@ export function useClassLoader(emptyChoice: string, currentId = '', unknownWord 
             () => (unknownWord === '' ? undefined : { value: currentId, name: unknownWord }),
           )
       }
-      return { options, truncated: page.next_cursor !== null, current }
+      if (listed.error !== null && current === undefined) {
+        // No filter is in force: the pick says that the list did not come, and the person asks again.
+        throw listed.error
+      }
+      return { options, truncated: listed.page !== null && listed.page.next_cursor !== null, current }
     },
     [currentId, emptyChoice, queryClient, tenantId, unknownWord],
   )
@@ -168,8 +183,12 @@ export function useClassLoader(emptyChoice: string, currentId = '', unknownWord 
 
 /** The loader of the person picker: the server matches the user name, the display name and the e-mail of the
  *  active accounts of the tenant (the route the screen already reads). The list is partial, and the picker
- *  says so. */
-export function usePeopleLoader(): RefPickerLoader {
+ *  says so.
+ *
+ *  `currentId` is the person the field holds: a person the list does not hold (retired, or past the page) is
+ *  read by its id and stays visible by its name, never as an id. A person the server does not know any more
+ *  keeps the word of the screen (`unknownWord`). */
+export function usePeopleLoader(currentId = '', unknownWord = ''): RefPickerLoader {
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''
   const queryClient = useQueryClient()
@@ -181,11 +200,29 @@ export function usePeopleLoader(): RefPickerLoader {
         queryFn: () => usersApi.list({ search: search === '' ? undefined : search, status: 'active', page_size: PEOPLE_PAGE_SIZE }),
         retry: false,
       })
-      return {
-        options: page.items.filter((u) => u.status === 'active').map(userOption),
-        truncated: page.next_cursor != null,
+      const options = page.items.filter((u) => u.status === 'active').map(userOption)
+      let current: RefPickerOption | undefined
+      if (currentId !== '' && !options.some((o) => o.value === currentId)) {
+        // The person of the field is not in the list: it is read by its id, so it stays visible by its name.
+        // A person the server does not know any more keeps the word of the screen (never its id).
+        current = await queryClient
+          .fetchQuery({
+            queryKey: maintenanceQueryKeys.person(tenantId, currentId),
+            queryFn: () => usersApi.get(currentId),
+            retry: false,
+          })
+          .then(
+            (u) =>
+              u != null && typeof u.id === 'string'
+                ? userOption(u)
+                : unknownWord === ''
+                  ? undefined
+                  : { value: currentId, name: unknownWord },
+            () => (unknownWord === '' ? undefined : { value: currentId, name: unknownWord }),
+          )
       }
+      return { options, truncated: page.next_cursor != null, current }
     },
-    [queryClient, tenantId],
+    [currentId, queryClient, tenantId, unknownWord],
   )
 }

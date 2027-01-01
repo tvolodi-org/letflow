@@ -131,6 +131,19 @@ function MaintenanceCalendarScreen() {
     retry: false,
   })
   const classRows = classes.data?.rows ?? []
+  // The class of the filter in force, when the list of the screen does not hold it (retired, or past the page):
+  // it is read by its id, the same read the pick of the class makes, so the chip of the filter and the field
+  // name the class the same way (the design of the pick: a filter's chip shows the same text as its field).
+  const classInForce = useQuery({
+    queryKey: maintenanceQueryKeys.class(tenantId, classFilter),
+    queryFn: () => maintenanceApi.getClass(classFilter),
+    enabled: classFilter !== '' && (classes.isSuccess || classes.isError) && !classRows.some((c) => c.id === classFilter),
+    retry: false,
+  })
+  const classById = classInForce.data
+  const pickedClass =
+    classRows.find((c) => c.id === classFilter) ??
+    (classById != null && typeof classById.id === 'string' ? classById : undefined)
 
   const orders = data.data?.orders ?? []
   const due = data.data?.due.rows ?? []
@@ -171,8 +184,7 @@ function MaintenanceCalendarScreen() {
     })
   }
   if (classFilter !== '') {
-    const picked = classRows.find((c) => c.id === classFilter)
-    chips.push({ id: 'class', label: picked ? classText(picked) : t('maintenance.calendar.classUnknown') })
+    chips.push({ id: 'class', label: pickedClass ? classText(pickedClass) : t('maintenance.calendar.classUnknown') })
   }
 
   return (

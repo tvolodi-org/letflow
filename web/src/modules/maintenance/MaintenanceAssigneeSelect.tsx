@@ -43,7 +43,10 @@ export function MaintenanceAssigneeSelect(props: {
 }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
-  const loader = usePeopleLoader()
+  // The person the field holds is read by its id when the list does not hold them (retired, or past the page
+  // of 200): the field names the person, never an id (the design of the pick: a value that is no longer in
+  // the list stays visible by its name).
+  const loader = usePeopleLoader(props.value, t('maintenance.orders.userUnknown'))
   return (
     <RefPicker
       name="assignee_user_id"
