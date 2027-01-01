@@ -76,6 +76,14 @@
       "type": "string"
     },
     {
+      "name": "contract_place_kk",
+      "type": "string"
+    },
+    {
+      "name": "contract_place_ru",
+      "type": "string"
+    },
+    {
       "name": "bank_bik",
       "type": "string"
     }

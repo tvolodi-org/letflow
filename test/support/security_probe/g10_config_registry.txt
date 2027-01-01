@@ -305,6 +305,7 @@ app_env|:letflow:timer_fire_lock_timeout_ms|engine|platform|runtime|plain|none|n
 app_env|:letflow:voice|voice|module|runtime|plain|none|yes|none|Settings of the voice providers, their models, their addresses and their keys.
 app_env|:letflow:voice_clients|voice|module|runtime|plain|none|no|none|Settings of the voice clients, their addresses and their timeouts.
 app_env|:letflow:voice_url_validation_enabled|voice|platform|runtime|guard|true|no|Letflow.Webhooks.UrlValidator|Switch of the address validation of a voice provider call, on unless a test turns it off.
+app_env|:letflow:webhook_dns_resolver|webhooks|platform|runtime|plain|default_resolver|no|Letflow.Webhooks.UrlValidator|Name resolver of a webhook delivery, the system one unless a test answers a name itself.
 app_env|:letflow:webhook_ssrf_validation_enabled|webhooks|platform|runtime|guard|true|no|Letflow.Webhooks.UrlValidator|Switch of the address validation of a webhook delivery, on unless a test turns it off.
 app_env|:logger:backends|operations|platform|runtime|plain|none|no|none|The logger backends the application writes through.
 app_env|:logger:default_handler|operations|platform|runtime|plain|none|no|none|Level the default logger handler writes at.

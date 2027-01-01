@@ -97,6 +97,14 @@
             "type": "string"
           },
           {
+            "name": "contract_place_kk",
+            "type": "string"
+          },
+          {
+            "name": "contract_place_ru",
+            "type": "string"
+          },
+          {
             "name": "bank_bik",
             "type": "string"
           }
@@ -105,7 +113,7 @@
       },
       "display_name": "Org Legal Entity",
       "entity_definition_id": "bf6b91c9-b34a-5734-5ef7-9af4b725fccd",
-      "logical_shape_version": "42bc87572d91bda95e09ad9bb131d46b0f123e2701fdd1fb5be109d1fcd06de9",
+      "logical_shape_version": "1026b3c661b0ad0a3a5175e547ec540883384c11f2739cab1d26a27f59b08b8b",
       "name": "org_legal_entity"
     },
     {
@@ -492,5 +500,5 @@
   "pack_id": "letflow-org",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.6.0"
+  "version": "0.7.0"
 }

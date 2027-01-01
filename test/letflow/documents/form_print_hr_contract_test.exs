@@ -59,7 +59,14 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
       })
 
     localized =
-      Map.new(["ru", "kk"], &{&1, ContractClauses.sentences(&1, base, shape)})
+      Map.new(["ru", "kk"], fn code ->
+        # the city of the contract in the language of the column (T-5528): the plain name keeps
+        # the single value, the per-language names carry the value of their language
+        {code,
+         code
+         |> ContractClauses.sentences(base, shape)
+         |> Map.put("place", "Invented City " <> code)}
+      end)
 
     base
     |> Map.merge(Map.take(localized["ru"], ["notice_clause_number"]))
@@ -267,9 +274,9 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
 
     # Row 2: in each language column two cells, the place and then the date.
     assert [kk_place, kk_date, ru_place, ru_date] = cells(header)
-    assert text_of(kk_place) == "{{place}}"
+    assert text_of(kk_place) == "{{place.kk}}"
     assert text_of(kk_date) == "{{contract_date.kk}}"
-    assert text_of(ru_place) == "{{place}}"
+    assert text_of(ru_place) == "{{place.ru}}"
     assert text_of(ru_date) == "{{contract_date.ru}}"
 
     # The place is on the left of its cell, the date on the right of its own.
@@ -302,10 +309,101 @@ defmodule Letflow.Documents.FormPrintHrContractTest do
     assert [_titles, header] = rows(table)
     assert [kk_place, kk_date, ru_place, ru_date] = cells(header)
 
-    assert text_of(kk_place) == "Invented City"
+    assert text_of(kk_place) == "Invented City kk"
     assert text_of(kk_date) == "1 March 2026"
-    assert text_of(ru_place) == "Invented City"
+    assert text_of(ru_place) == "Invented City ru"
     assert text_of(ru_date) == "1 March 2026"
+  end
+
+  # T-5528: the two names of the city (`place.kk` and `place.ru`) are known to the check of a
+  # template, so the file of the platform carries them without a warning.
+  test "S14 the two names of the city are known to the check" do
+    {:ok, keys} = Keys.for_form(@form)
+    known = Keys.known(keys)
+
+    assert MapSet.member?(known, "place")
+    assert MapSet.member?(known, "place.kk")
+    assert MapSet.member?(known, "place.ru")
+
+    assert {:ok, result} = FormTemplate.check(@form, bytes(), @clean)
+    assert result.summary.warnings == []
+  end
+
+  # T-5528: the five misspelled Kazakh words of the file are corrected, and the two places the
+  # design names as "a person must decide" keep their wording.
+  test "S15 the five misspelled Kazakh words are corrected" do
+    text = text_of(part(bytes(), "word/document.xml"))
+
+    # the corrected words stand in the file
+    for word <- [
+          "Еңбекақы айына екі рет төленеді",
+          "еңбек қауіпсіздігі мен еңбек қорғау бойынша ішкі бақылау жүргізу",
+          "Жұмыскердің дербес деректерін жинау",
+          "мезеттен бастап 5 (бес) жұмыс күні ішінде"
+        ] do
+      assert text =~ word, "the corrected word is not in the file: #{word}"
+    end
+
+    # and the misspellings are gone
+    for word <- [
+          "Ебекақы",
+          "еқі рет",
+          "ебек қауіпсіздігі",
+          "Жұмыскедің",
+          "мезттен"
+        ] do
+      refute text =~ word, "the misspelling is still in the file: #{word}"
+    end
+
+    # the two places a person must decide keep their wording (the design of 31 Dec 2026):
+    # the first paragraph of the file, and clause 10.4, which names an English text the file
+    # does not have.
+    assert text =~ "Қазақстан Республикасында арқылы әрекет ететін"
+
+    xml = part(bytes(), "word/document.xml")
+
+    assert {"10.4", kk} = Enum.find(numbered(xml, "4"), &(elem(&1, 0) == "10.4"))
+    assert kk =~ "ағылшын"
+
+    assert {"10.4", ru} = Enum.find(numbered(xml, "5"), &(elem(&1, 0) == "10.4"))
+    assert ru =~ "английским"
+  end
+
+  # T-5528 (page 1): the number brings its own "№", so no "N" stands before it; empty company
+  # details print the line to fill in, not ", , ,".
+  test "S16 the titles carry no N, and empty company details print a line to fill in" do
+    titles =
+      for p <-
+            paragraphs(
+              part(
+                fill(Map.put(data(%{fixed_term?: true, probation?: true}), "number", "№ 01")),
+                "word/document.xml"
+              )
+            ),
+          text = String.trim(text_of(p)),
+          text =~ ~r/ЕҢБЕК ШАРТЫ$|^ТРУДОВОЙ ДОГОВОР/u and text =~ "01",
+          do: String.replace(text, ~r/\s+/u, " ")
+
+    assert titles == ["№ 01 ЕҢБЕК ШАРТЫ", "ТРУДОВОЙ ДОГОВОР № 01"]
+
+    empty = ~w(company_country company_post_code company_legal_address signer_preamble)
+    blank = %{fixed_term?: true, probation?: true} |> data() |> Map.drop(empty)
+
+    blank =
+      Map.update!(blank, "localized", fn localized ->
+        Map.new(localized, fn {code, values} -> {code, Map.drop(values, empty)} end)
+      end)
+
+    line = "____________"
+
+    for data <- [blank, elem(CardPrint.empty_data(@form), 2)], lang <- ["ru", "kk"] do
+      text = text_of(part(fill(data, lang), "word/document.xml"))
+
+      assert text =~ "заңды тұлғаның мекен-жайы #{line}, #{line}, #{line}, #{line} бір тараптан"
+      assert text =~ "адрес юридического лица: #{line}, #{line}, #{line}, в лице #{line}, с одной"
+      assert text =~ "Заңды мекен-жайы: #{line}, #{line}, #{line}"
+      assert text =~ "Юридический  адрес: #{line}, #{line}, #{line}"
+    end
   end
 
   defp tables(xml), do: ~r/<w:tbl>.*?<\/w:tbl>/s |> Regex.scan(xml) |> Enum.map(&hd/1)
