@@ -63,6 +63,14 @@ defmodule Letflow.Modules.Org do
   the file's system, every write through the functions above. Legal entities and sites are not
   imported.
 
+  ## The city of the contracts (T-5528, version 0.7.0)
+
+  A legal entity also holds the optional `contract_place_kk` and `contract_place_ru`: the city the
+  contracts of the company are concluded in, in each language. The labour contract prints it in
+  the column of its language when the contract names no place of its own. Additive, class A: no
+  data step and no `min_data_version`, so a tenant on 0.6.0 works as before and a save that
+  carries one of them is refused until the tenant is upgraded.
+
   ## Full names, country and BIK (T-5364, version 0.6.0)
 
   A legal entity also holds the optional `name_kk`, `name_ru` (the full name with the legal form),
@@ -122,7 +130,7 @@ defmodule Letflow.Modules.Org do
   @impl true
   defmanifest(
     id: "org",
-    version: "0.6.0",
+    version: "0.7.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: [],
