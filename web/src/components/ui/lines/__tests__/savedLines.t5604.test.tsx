@@ -70,9 +70,6 @@ const ruleIn = (text: string, selector: string): Rule => {
 /** The declarations of the rule of `selector`, read out of `text`. */
 const declarationsIn = (text: string, selector: string): Record<string, string> => parse(ruleIn(text, selector).body)
 
-/** The declarations of the rule of `selector`, read out of the stylesheet. */
-const declarations = (selector: string): Record<string, string> => declarationsIn(base, selector)
-
 /** The ranges of the desktop blocks of the stylesheet (the rules that hold only above a phone). */
 const desktopRanges = (): Array<[number, number]> => {
   const out: Array<[number, number]> = []
