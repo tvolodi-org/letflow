@@ -1,7 +1,9 @@
 /** Harness fixtures of the lines editor (T-1448, state list of the design repo NOTES.md "Lines editor"). The REAL stock document
  *  screens with invented data: new draft (empty state), 1, 20 and 100 lines (the maximum), validation, read-only posted view of
  *  150 lines, no permission, line by line, and the scan, paste and import results reached by a script that fires the events on
- *  mount. The loading and error states belong to the component, so they render `LFLinesEditor` directly. */
+ *  mount. The loading and error states belong to the component, so they render `LFLinesEditor` directly.
+ *  REQ-775 AC6 adds the picture set of a 1000-line transfer: the editor and the view, each at the top and at the bottom of
+ *  the virtual window (the rows in view of a document of 1000 lines). */
 import { useEffect, useState, type ReactElement } from 'react'
 import { AuthContext } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -30,9 +32,18 @@ const ITEMS: [string, string, string][] = [
 ]
 const MASTERS: Record<string, EntityRecord[]> = {
   catalog_item: ITEMS.map(([code, name, policy], i) => rec(`i${i}`, 'catalog_item', { code, name, base_uom_id: 'm1', tracking_policy: policy, barcode: `46000${i}` })),
-  location_node: [rec('l1', 'location_node', { code: 'WH-1', name: 'Central warehouse' })],
-  org_unit: [rec('u1', 'org_unit', { code: 'GATEA', name: 'Gatea bakery' })],
-  org_employee: [rec('e1', 'org_employee', { code: 'E-1', full_name: 'Aigerim Sarsenova' })],
+  location_node: [
+    rec('l1', 'location_node', { code: 'WH-1', name: 'Central warehouse' }),
+    rec('l2', 'location_node', { code: 'WH-2', name: 'Trading warehouse' }),
+  ],
+  org_unit: [
+    rec('u1', 'org_unit', { code: 'GATEA', name: 'Gatea bakery' }),
+    rec('u2', 'org_unit', { code: 'GATEA-TR', name: 'Gatea trading' }),
+  ],
+  org_employee: [
+    rec('e1', 'org_employee', { code: 'E-1', full_name: 'Aigerim Sarsenova' }),
+    rec('e2', 'org_employee', { code: 'E-2', full_name: 'Daniyar Kassenov' }),
+  ],
   catalog_lot: [rec('t1', 'catalog_lot', { code: 'LOT-2026-001', item_id: 'i1' })],
   catalog_uom: [rec('m1', 'catalog_uom', { name: 'pcs' })],
 }
@@ -75,6 +86,16 @@ const DOCS: Record<string, Record<string, unknown>> = {
   'lines-100': doc('lines-100', 100),
   'lines-150': doc('lines-150', 150),
   'lines-1000': doc('lines-1000', 1000),
+  // REQ-775 AC6: the 1000-line transfer of the picture set. A transfer has two sides (REQ-721/723): the
+  // document's own department is the "from" side, the "to" side names its own department, place and man.
+  'lines-transfer-1000': doc('lines-transfer-1000', 1000, {
+    kind: 'transfer',
+    from_location_id: 'l1',
+    from_responsible_id: 'e1',
+    to_org_unit_id: 'u2',
+    to_location_id: 'l2',
+    to_responsible_id: 'e2',
+  }),
   'lines-posted-150': doc('lines-posted-150', 150, { state: 'posted', number: 'RC-000150', posted_at: '2026-11-03T10:00:00Z' }),
   'lines-bad': doc('lines-bad', 3, {
     lines: mkLines(3).map((l, i) => (i === 1 ? { ...l, quantity: '0' } : i === 2 ? { ...l, catalog_item_id: '' } : l)),
@@ -197,6 +218,59 @@ const scrollLines = (at: number) => {
   if (!el || !document.querySelector('[data-testid="line-editor-row"]')) return false
   el.scrollTop = el.scrollHeight * at
   return true
+}
+/** Brings the card of the lines into the window of the page. A host without the method (a unit
+ *  test) shows the top of the page. */
+const scrollCardIntoView = (card: HTMLElement | null) => {
+  if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'start' })
+}
+/** REQ-775 AC6: the panel that holds the rows of the document at `at` (0..1) of its height - 0 is
+ *  the top of the virtual window, 1 the bottom of the last line. The panel is the grid of the lines
+ *  when the card is wide enough for it (`lines-scroll`) and the table of the saved lines in the line
+ *  by line mode (`lines-saved`), which is what the narrow card of the document screen shows. On a
+ *  phone the whole list is drawn and the page scrolls, so the page is what moves there. The scroll is
+ *  held for a second, so the picture is taken after the virtual window has drawn the rows of that end. */
+const scrollWindow = (at: number) => {
+  let ticks = 0
+  return () => {
+    const el = document.querySelector<HTMLElement>('[data-testid="lines-scroll"], [data-testid="lines-saved"]')
+    const row = el?.querySelector('[data-testid="line-editor-row"], [data-testid="line-row"], [data-testid="line-saved-row"]')
+    if (!el || !row) return false
+    const card = document.querySelector<HTMLElement>('.lf-doc__lines')
+    if (el.scrollHeight > el.clientHeight + 4) {
+      // the panel scrolls inside itself (the virtual window of the rows)
+      el.scrollTop = el.scrollHeight * at
+      // the card stands under the header card: bring it into the window of the page
+      if (ticks === 0) scrollCardIntoView(card)
+    } else if (at === 0) {
+      // a phone draws the whole list: the top of the lines is the top of the card
+      scrollCardIntoView(card)
+    } else {
+      // a phone draws the whole list: the page scrolls to the end of it
+      try {
+        window.scrollTo(0, (document.documentElement.scrollHeight - window.innerHeight) * at)
+      } catch {
+        /* a host without a page scroll (a unit test) shows the top */
+      }
+    }
+    ticks += 1
+    return ticks > 12
+  }
+}
+/** REQ-775 AC6: the editor of the document (the draft in edit mode) with the rows at `at`. */
+const editorWindow = (at: number) => {
+  let opened = false
+  const scroll = scrollWindow(at)
+  return () => {
+    if (!opened) {
+      const edit = button(EDIT_LABELS)
+      if (!edit) return false
+      edit.click()
+      opened = true
+      return false
+    }
+    return scroll()
+  }
 }
 const searchFor = (q: string) => {
   const input = document.querySelector<HTMLInputElement>('.lf-le__searchf input')
@@ -367,6 +441,16 @@ export const linesEditorScreens: HarnessScreen[] = [
     <Script step={editThen(() => searchFor('zzz-no-such-line'))}><Page /></Script>))),
   screen('lines-view-draft', '/lines-20', () => (mode('grid'), withAuth(<Page />))),
   screen('lines-grid-readonly', '/lines-posted-150', () => (mode('grid'), withAuth(<Page />))),
+  // REQ-775 AC6: the picture set of a 1000-line transfer - the editor and the view, each at the top
+  // and at the bottom of the virtual window (the rows in view of a document of 1000 lines).
+  screen('lines-transfer-grid-top', '/lines-transfer-1000', () => (mode('grid'), withAuth(
+    <Script step={editorWindow(0)}><Page /></Script>))),
+  screen('lines-transfer-grid-bottom', '/lines-transfer-1000', () => (mode('grid'), withAuth(
+    <Script step={editorWindow(1)}><Page /></Script>))),
+  screen('lines-transfer-view-top', '/lines-transfer-1000', () => (mode('grid'), withAuth(
+    <Script step={scrollWindow(0)}><Page /></Script>))),
+  screen('lines-transfer-view-bottom', '/lines-transfer-1000', () => (mode('grid'), withAuth(
+    <Script step={scrollWindow(1)}><Page /></Script>))),
   screen('lines-form-editing', '/lines-20', () => (mode('form'), withAuth(
     <Script step={editThen(() => {
       const add = button(ADD)
