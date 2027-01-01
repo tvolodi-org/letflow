@@ -41830,6 +41830,7 @@ requirements:
     owner: ELIXIR-DEV
     status: in_progress
     # synced 2026-12-22: merged: abd8ca495, d6fa948e9; not built: the web consumer components, the admin-screen field and the mobile half of REQ-585 (the remainder the web half names)
+    # PM decision 2027-01-01: the web half of REQ-585 is DROPPED, not to be built - the web consumer components and the admin-screen field. The reason is the design system's own: the secondary brand colour is an unused promise (the design repo's platform/NOTES.md 3.4: "Drop `secondary` or give it one defined use; right now it is an unused promise"; web/src/styles/legacy-bridge.css carries the platform default with the note "unused promise (NOTES.md 3.4)"; docs/design-system/README.md: "`secondary` stays in the allowlist but is unused"). What is still open after this decision is the mobile half alone: the Flutter client under apps/mobile/ does not read branding.secondary_color (TenantBranding.fromJson in apps/mobile/lib/api/api_client.dart parses app_name, logo_url and primary_color only, and the mobile theme applies no tenant colour at all - apps/mobile/lib/design_system/letflow_theme.dart). The mobile half is left as it is and is not built here; the status stays in_progress for it.
     stage: S8
     gh: 3313
     # Source: docs/migration/bilimbaga-retirement-status.md section 9 ("Branding, missing" items 1 and 4); docs/migration/decisions/0020-frontend-architecture.md (branding row: "a small fixed set of brand colours", allowlist stays closed); lib/letflow/identity/tenant.ex (@brand_colors_allowed_keys, validate_brand_colors/2, brand_colors_allowed_keys/0); lib/letflow/identity/color_contrast.ex (meets_wcag_aa_normal_text?/2); lib/letflow/routers/tenant_settings.ex (partition_brand_colors/1); lib/letflow/routers/tenant_config.ex (branding_from_settings/1); lib/letflow/routers/mobile_tenant_config.ex (branding_from_settings/1, primary_color_from_settings/1); lib/letflow/tenant_config_bundle.ex (reads Tenant.brand_colors_allowed_keys/0); web/src/theming/brandingDefaults.ts (BRAND_COLOR_CSS_PROPERTY) and applyBranding.ts; web/src/auth/tenantConfig.ts; web/src/styles/tokens.css. Written by the business analyst (T-0671) 2026-10-26. Not yet validated.
@@ -41872,8 +41873,16 @@ requirements:
       secondary_color (INV-5). The mobile moduledoc rule "no absent field" is about the six top-level keys of
       the response; an optional sub-key inside branding that is absent for some tenants does not conflict
       with it, and the moduledoc is updated to say so.
-      NO CONSUMER YET. No web component reads --color-brand-secondary after this requirement: the property
-      is set and available, and a later slice (a UI theming slice, not written yet) will use it.
+      NO WEB CONSUMER, AND NONE PLANNED. No web component reads --color-brand-secondary after this
+      requirement: the property is set and available, and nothing uses it. PM decision 2027-01-01: the
+      web half of this requirement - the web consumer components and the secondary field on the admin
+      screen - is DROPPED, not to be built, because the design system marks the secondary brand colour
+      an unused promise (the design repo's platform/NOTES.md 3.4: "Drop `secondary` or give it one
+      defined use; right now it is an unused promise"; web/src/styles/legacy-bridge.css carries the
+      platform default with the note "unused promise (NOTES.md 3.4)"; docs/design-system/README.md:
+      "`secondary` stays in the allowlist but is unused"). What is already built - the server
+      allowlist, both tenant-config responses, the web allowlist entry and the CSS property - stays as
+      it is.
       WEB. BRAND_COLOR_CSS_PROPERTY gains the entry secondary -> --color-brand-secondary (its type
       Record<'primary', string> widens to the two keys). web/src/styles/tokens.css declares
       --color-brand-secondary with a platform default, so a tenant without a secondary colour renders
@@ -41883,12 +41892,17 @@ requirements:
       brand_colors in web/src/auth/tenantConfig.ts already carries the new key. The admin screen
       web/src/pages/admin/AppearanceSettingsPage.tsx and web/src/api/tenantSettings.ts submit only
       primary today and are not changed in this requirement; the secondary colour is set through
-      PATCH /api/v1/tenant/settings.
+      PATCH /api/v1/tenant/settings. A secondary field on that admin screen is not a later slice any
+      more: the PM decision of 2027-01-01 drops it with the web consumer components, so the secondary
+      colour is set through the API only.
       OUT OF SCOPE, SEPARATE LATER SLICES. Logo upload (item 4 of the retirement status section 9: an
       upload path replacing the logo_url string) is NOT built here and gets its own requirement;
       logo_url stays an absolute http(s) URL string. Also not here: further colour keys (background,
-      font), login-page and e-mail branding, custom domains, the Flutter client reading
-      secondary_color, and a secondary field on the admin screen.
+      font), login-page and e-mail branding, custom domains, and the Flutter client reading
+      secondary_color - the mobile half, which stays open after the PM decision of 2027-01-01 and is
+      left as it is (the Flutter client parses app_name, logo_url and primary_color only). A secondary
+      field on the admin screen is not a later slice any more: the PM decision of 2027-01-01 drops it
+      with the web consumer components.
     acceptance_criteria:
       - "Letflow.Identity.Tenant.brand_colors_allowed_keys/0 returns exactly [\"primary\", \"secondary\"]; a unit test in test/letflow/identity/tenant_test.exs pins the list"
       - "settings_changeset/2 accepts brand_colors %{\"secondary\" => \"#1971C2\"} (a 6-digit hex meeting 4.5:1 against both #F8F9FA and #FFFFFF) with no error, and accepts primary and secondary together"
@@ -52242,6 +52256,7 @@ requirements:
     owner: FRONTEND-DEV
     status: pending
     # synced 2026-12-29: merged: 6912c4c69; not built: AC1 fixed-line quantity not read-only, header org unit not sent as asset_org_unit_id; AC3 no assets messages for tracking_policy_not_supported, insufficient_stock, posting_is_paired; AC2 Reverse still hidden for kind_change (REVERSE_KINDS_CLOSED).
+    # 2027-01-01 (the change of the change of kind, GH #3900): the three gaps of the sync note of 29 Dec are closed - the quantity of a fixed line is 1 and read-only, the line sends the department of the document as asset_org_unit_id, the three refusals have their own texts in en, ru and kk, and the Reverse of a change of kind is open (the pair reversal of REQ-760 part 3B). Left: the REVIEWER verdict of AC4 and the closure of the issue.
     stage: S7
     gh: 3900
     # Source: docs/assets/change-of-kind.md sections 2, 3, 6 (REQ-691); entries REQ-759 and REQ-760 (this task), REQ-756 (asset document screens, pending on origin/team/T-1325, GH #3886: place web/src/modules/assets/documents/, paths admin/assets/documents, the refusal messages), REQ-722 and REQ-723 (stock document screens precedent); the rules of project skill letflow-design-system (screenshot matrix 1440 and 390, light and dark, en, ru and kk). Written by the business analyst (T-1326) 2026-11-05.
