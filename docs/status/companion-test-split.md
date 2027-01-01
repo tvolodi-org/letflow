@@ -5,30 +5,22 @@ D-115 of 2026-11-10): it decides the `:companion` tag rule per test family, how 
 in each of the three runners, the two CI modes, the canary tests and the order of the tagging
 PRs. It tags nothing. No test, no helper, no setting, no CI job, no script and no exclusion is
 added by it, and no file other than this one changes. Every count in it is re-measured with the
-command it quotes, at the revision named in the Inputs section.
+command it quotes, at the revision named in the Inputs section; the reader counts are measured
+with the method the Inputs section states.
 
 ## Inputs
 
-The revision this note was measured on: `origin/main` at
-`30f50396e12e69198d76e2d1898f875dd0941fc7` (2027-01-01), the revision this branch carries (the
-merge commit `aabdbcc9d`). The counts below are the counts of the tree of that commit; this note
-is the only file the branch adds to it, and a note is not a test file, so it moves no count.
+The revision the counts below were measured at: `origin/main` at
+`be9f0a1c6` (2027-01-01), the revision this branch carries (the merge commit `c86301f42`). The
+note was first measured at `30f50396e` and the counts were re-read at every head the trunk took
+since; the block below is the output at `be9f0a1c6`. The counts are the counts of the tree of
+that commit; this note is the only file the branch adds to it, and a note is not a test file, so
+it moves no count.
 
-The trunk moved on while the note was written, and the counts were re-read at the new head
-before this revision was finalised. The two commits after the revision this note was first
-measured on (`bc245ed3e6949c3640548362b68aef4e99a2f8c2`) are
-`180ea2e93d37de35643101b743aa293e7966470c` and `30f50396e12e69198d76e2d1898f875dd0941fc7`
-(2027-01-01); they add one design page each (`docs/design/process-designer-slice-3c.md` and
-`docs/design/req-528-unit-master.md`) and change no test file
-(`git diff --name-only bc245ed3e origin/main -- test/ web/tests/ web/src/ apps/mobile/test/`
-prints nothing), so the file counts are the same on both revisions. The trunk moved on again
-after that: the three commits up to `be9f0a1c6` (2027-01-01) add the assets kind-change feature
-and one test file with them (3230 -> 3231 executable test files); no family count, no union and
-no docs-only count moves (the same `git grep` returns the same 425 files of the `docs` family),
-and none of the changed files names a companion path, so every per-file call and every reader
-count below is the same on that revision too. Measured at
-`be9f0a1c6`: 3231 executable test files, the families 425, 31, 5, 30, 36, 49 and 39, the union
-472 and the docs-only 299.
+The trunk has moved on since that revision: `630840035` and `096e16890` (2027-01-01) add two
+test files and change eleven others, and none of the thirteen names a companion path, so the
+executable-test-file total is 3233 at the head and every family count, the union (472), the
+docs-only count (299) and every per-file call below are the same as at `be9f0a1c6`.
 
 The command that produces the counts, read-only, `git grep` over tracked files only:
 
@@ -36,7 +28,7 @@ The command that produces the counts, read-only, `git grep` over tracked files o
 bash scripts/companion/test_inventory.sh
 ```
 
-Its full output at that revision:
+Its full output at `be9f0a1c6`:
 
 ```
 test inventory (git grep, tracked files only)
@@ -62,7 +54,7 @@ one line per differing count:
 
 | Count | Inventory note (2026-11-11) | This note (2027-01-01) |
 |---|---:|---:|
-| executable test files | 2063 | 3231 |
+| executable test files | 2063 | 3231 (3233 at `096e16890`) |
 | docs | 254 | 425 |
 | docs in `test/` | 214 | 352 |
 | docs in `web/tests/` | 22 | 27 |
@@ -109,6 +101,16 @@ The `handoffs` row has exactly one reader: the test of the lint that reads `hand
 (`mix letflow.lint_handoffs`, retired with `handoffs/`, T-1599 6.2) - that test goes with the
 lint. The `decisions` row has none: the files that name a decision record name it in prose.
 
+A reader is not always a tagged file. Two cases are not, and both are named in the per-file table
+below. The `runbooks` row: 40 files read a runbook and 39 of them are tagged. The 40th
+(`test/letflow/login_directory/no_secret_in_repo_test.exs`) reads every runbook because
+`docs/runbooks/` is one of the roots of its secret scan, and its subject is the scan, not the
+runbook, so it stays a source test. The other 9 files of that family name a runbook without
+reading one and stay source as well: 10 of the 49 stay source, 39 are tagged. The `docs` row:
+`test/letflow/platform_processes/definition_v6_test.exs` reads `docs/bp/platform.json` and stays
+a source test, because the business-process map stays in the public tree (the subtree table
+below).
+
 ## Tag rule per family
 
 The rule of thumb is the inventory note's, kept unchanged: a test is `@tag :companion` (runs
@@ -119,13 +121,13 @@ a source test.
 
 | Family | Files | Tag rule | Stays a source test when | Per-file read needed |
 |---|---:|---|---|---|
-| handoffs | 31 | Tag the one file that reads a handoff path - the test of the lint that is retired with `handoffs/`. The other 30 stay source: the inventory note's "tag all" was provisional, and it says so itself ("the path may be a fixture string, not an input"). | always, today: no test reads a handoff path | yes (1 file reads a handoff registry) |
-| claude | 5 | Tag the one file that reads an agent role file. The other four stay source: two of them - `test/letflow/ci_backend_path_filter_test.exs` and `test/letflow/risk_tier/risk_tier_test.exs` - are path-rule tests whose subject is a filter that lists `.claude/` patterns among many, so they stay source and get a literal fixture; the other two (`test/letflow/simulation/runner_template_and_outcomes_test.exs` and `test/mix/tasks/letflow_check_uat_scenario_schema_test.exs`) name the role file in a moduledoc. | the file names `.claude/` as one pattern among many in a path-rule test, or names it in prose | yes (1 file reads a role file) |
-| requirements_yaml | 30 | Tag when the test opens `docs/requirements.yaml`; keep when the literal is only an id or a message. Kept from the inventory note. The register lints that read it (`mix letflow.check_requirements_registration`, `letflow.check_req_id_collision`, `letflow.check_deferral_staleness`, `letflow.check_issue_refs`) move with it; where they run after the move is not decided here. | the file mentions a `REQ-nnn` id, not the file | yes (6 files read it) |
+| handoffs | 31 | Narrowed from the inventory note's "Tag all", which was provisional and says so itself ("the path may be a fixture string, not an input"): tag the one file that reads a handoff path - the test of the lint that is retired with `handoffs/`. The other 30 stay source. | only the lint's own test reads a handoff path, and it goes with the lint that is retired with `handoffs/`; every other file of the family stays source today | yes (1 file reads a handoff registry) |
+| claude | 5 | Narrowed from the inventory note's "Tag all except the path-rule tests": tag the one file that reads an agent role file. The other four stay source - two of them, `test/letflow/ci_backend_path_filter_test.exs` and `test/letflow/risk_tier/risk_tier_test.exs`, are path-rule tests whose subject is a filter that lists `.claude/` patterns among many, so they stay source and get a literal fixture, and the other two, `test/letflow/simulation/runner_template_and_outcomes_test.exs` and `test/mix/tasks/letflow_check_uat_scenario_schema_test.exs`, name the role file in a moduledoc, which the reader measurement of the Inputs section shows is not a read. | the file names `.claude/` as one pattern among many in a path-rule test, or names it in prose | yes (1 file reads a role file) |
+| requirements_yaml | 30 | Tag when the test opens `docs/requirements.yaml`; keep when the literal is only an id or a message. Kept from the inventory note, unchanged. The register lints that read it (`mix letflow.check_requirements_registration`, `letflow.check_req_id_collision`, `letflow.check_deferral_staleness`) move with it; where they run after the move is not decided here. `letflow.check_issue_refs` is not one of them: it reads `docs/issues/`, so it belongs to the `docs` family, not to this one. | the file mentions a `REQ-nnn` id, not the file | yes (6 files read it) |
 | decisions | 36 | Tag when a test greps a decision record's text; keep when it only cites a record number in a moduledoc or a comment. Kept from the inventory note, unchanged. | always, today: no test reads a record | no |
-| runbooks | 49 | Tag the 40 files that read a runbook: the runbook is their subject, they match its exact lines (CRLF sensitive) and they are pure documentation checks. The other 9 stay source - they name a runbook in a failure message, in a fixture or in a directory listing of a secret scan. The inventory note's "tag all" was provisional. | the file names a runbook but reads no runbook | yes (40 files read one) |
+| runbooks | 49 | Narrowed from the inventory note's "Tag all": tag the 39 files that read a runbook and whose subject is the runbook - they match its exact lines (CRLF sensitive) and they are pure documentation checks. 40 files read a runbook; the 40th, `test/letflow/login_directory/no_secret_in_repo_test.exs`, reads them all as one root of its secret scan and its subject is the scan, not the runbook, so it stays source. The other 9 stay source as well: they name a runbook in a failure message, in a fixture or in an existence check, without reading one. 10 of the 49 stay source, 39 are tagged. | the file names a runbook but reads no runbook, or reads one without the runbook being its subject (the secret scan) | yes (40 files read one; 39 of them are tagged) |
 | uat_fixtures | 39 | Tag when the test loads files from `test/fixtures/uat` or `docs/uat`; the UAT scenario schema lint and the simulation runner tests follow the fixtures. Kept from the inventory note, unchanged. | the file names a fixture path but reads its own copy | yes (10 files read one) |
-| docs | 425 | Two steps, kept from the inventory note. (1) The files that also hit a narrower family take that family's rule. (2) The 299 files that hit no other family are classified by subtree (the table below). The generic `docs/` match is the noisiest and is never tagged wholesale. | always, unless the subtree rule below says tag | yes (62 files read one) |
+| docs | 425 | Two steps, kept from the inventory note. (1) The files that also hit a narrower family take that family's rule. (2) The 299 files that hit no other family are classified by subtree (the table below). The generic `docs/` match is the noisiest and is never tagged wholesale. Changed from the inventory note: its rule (2) named seven subtrees (`docs/issues`, `docs/status`, `docs/guides`, `docs/anti-patterns`, `docs/agents`, `docs/roles`, `docs/migration`) as "read companion content: tag" wholesale, and this note narrows that to "tag the files that actually read a document", because the reader measurement of the Inputs section shows that most files of those subtrees only cite the path in prose and the rule of thumb says a mention is not a read. The five subtrees the inventory note left to a per-file call stay per-file calls, and the table below gives the call for every subtree. | always, unless the subtree rule below says tag | yes (62 files read one) |
 
 ### Which table governs
 
@@ -134,6 +136,14 @@ differently, the per-file row wins; the family rule is the rule the per-file row
 the order-of-the-PRs table counts the per-file calls, not the family rules. A family rule that
 no per-file row contradicts is the rule for the files of that family that the per-file table
 does not name.
+
+A per-file row names one carrier: the PR of the narrowest family, so a file that reads several
+companion documents is tagged once and only once. `test/letflow/docs/name_citations_test.exs` reads
+a guide, the roles page, an agent instruction and a runbook; the narrowest of those families is
+the runbook, so row 2 of the order table carries it and no other row tags it. The one row of the
+order table that the per-file table cannot back is the UAT-fixture row: the ten files that read
+a UAT fixture name no path of `BACKEND_PATHS_RE`, so they are out of the scope of the per-file
+table, and that row is counted from the reader measurement of the Inputs section.
 
 ### A file that matches several families
 
@@ -154,11 +164,11 @@ name two), so the rows do not add up to 299.
 
 | `docs/` subtree | Files naming it | Of which read one | Tag call |
 |---|---:|---:|---|
-| `docs/guides/` | 92 | 1 | tag only the reader (`web/src/components/layout/__tests__/navGuardParity.test.tsx`); the other 91 stay source (a prose citation of the guide) |
+| `docs/guides/` | 92 | 1 | tag only the reader of this subtree (`web/src/components/layout/__tests__/navGuardParity.test.tsx`); the other 91 stay source (a prose citation of the guide). `test/letflow/docs/name_citations_test.exs` reads the guides as well, but it is not one of these 92: it also reads a runbook, so the narrowest family makes it a runbook test and the runbook PR carries it (row 2) |
 | `docs/issues/` | 26 | 2 | tag the files that read the issue records (`test/mix/tasks/letflow.audit_issue_closures_test.exs`, `test/mix/tasks/letflow_check_issue_refs_test.exs`); the rest stay source |
 | `docs/status/` | 8 | 1 | tag the reader (`test/docs/requirement_status_invariants_test.exs`, which opens the index through the status-history helper); the rest stay source |
 | `docs/migration/` | 6 | 0 | tag when the file reads a decision record (none today); the rest stay source |
-| `docs/agents/` | 5 | 0 | stays source (a citation): the file that reads an agent instruction (`test/letflow/docs/name_citations_test.exs`) also names a runbook, so it is a runbook test and the runbook PR carries it |
+| `docs/agents/` | 5 | 0 | stays source (a citation): none of these five reads an agent instruction. The file that reads one (`test/letflow/docs/name_citations_test.exs`) is not one of them - it also reads a runbook, so the narrowest family makes it a runbook test and the runbook PR carries it (row 2) |
 | `docs/bp/` | 58 | 1 | stays source: the business-process map stays in the public tree (the product's own tooling reads it), so `test/letflow/platform_processes/definition_v6_test.exs` keeps reading it in the checkout |
 | `docs/design/` | 14 | 1 | tag when the file reads a design page (`web/src/components/diagram/__tests__/processDesignerNote.test.ts`); the rest stay source |
 | `docs/security-probes/` | 15 | 2 | stays source with a literal fixture: the probe must keep running where the tree has no companion, so the class statement it asserts is copied into a fixture beside it (the two readers are `test/letflow/security_probe/g02_writer_start_inventory_test.exs` and `test/letflow/security_probe/g09_migration_impact_test.exs`) |
@@ -200,7 +210,8 @@ git grep -lIE -e 'docs/open-source/audit-report\.md|\.claude/agents/uat-runner\.
 ```
 
 The call of each file: `tag` (the file becomes a `@moduletag :companion` test that reads the
-companion through `LetflowCase.companion_path/1`), `stays source` (the file changes nothing), or
+companion through `Letflow.LetflowCase.companion_path/1`, with the `alias Letflow.LetflowCase`
+the canary test uses), `stays source` (the file changes nothing), or
 `stays source with a literal fixture` (the file keeps asserting on the text, and the text it
 needs is copied into a fixture under `test/fixtures/`, so the assertion survives the move).
 
@@ -238,7 +249,7 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 | `test/letflow/definitions/solution_pack_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/definitions/store_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/dlq_test.exs` | docs/guides/**, docs/issues/*.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/letflow/docs/name_citations_test.exs` | docs/guides/adding-an-application-module.md | tag | the test asserts the text of a guide page; guides are companion material, so the test follows the guide |
+| `test/letflow/docs/name_citations_test.exs` | docs/guides/adding-an-application-module.md, docs/guides/**, docs/roles.md, docs/runbooks/wms-foundation.md, docs/agents/instructions/security-invariants.md | tag | the test reads four companion documents: every guide (`Path.wildcard/2` over `docs/guides/`), `docs/roles.md`, `docs/runbooks/wms-foundation.md` and `docs/agents/instructions/security-invariants.md`. The narrowest family decides, so the runbook PR carries it (row 2) and the guides slice does not count it |
 | `test/letflow/docs/roles_on_flip_docs_test.exs` | docs/roles.md, docs/runbooks/scope-enforcement-on.md | tag | the test asserts a section of `docs/roles.md` and a runbook line; both are companion material, so the test follows both |
 | `test/letflow/engine/lua/platform_test.exs` | handoffs/**/step* | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/engine/migrations_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
@@ -465,16 +476,21 @@ partition of `scripts/test_parallel.sh`, and each subprocess that
 `Mix.Tasks.Letflow.Check.Test` spawns), so one edit covers all of them; no runner script and no
 mix task changes.
 
-**vitest (`npm run test` and `npm run guards` in `web/package.json`).** The exclusion is
-configured in `web/vitest.config.ts`, in the `test` block of the config: the config reads
+**vitest (`npm run test` and `npm run guards` in `web/package.json`).** The exclusion is what the
+stage-2 task adds to `web/vitest.config.ts`, in the `test` block of the config: the file holds no
+`exclude` list today (it holds `setupFiles`, `testTimeout` and `hookTimeout`), the config reads
 `process.env.LETFLOW_COMPANION_DIR`, and when it is unset the `test.exclude` list gains the
 companion test files. The list of those files is a constant in the same file, appended by each
-tagging PR, so there is one place to look and one place to change. `npm run test` names no file
-on the command line (`vitest run --passWithNoTests --exclude "tests/e2e/**" --exclude
-"tests/guards/**"`), so the exclusion applies to it. `npm run guards` names its seven guard
-spec files explicitly; none of the seven reads a companion path today, so the exclusion changes
-nothing there, and the stage-2 task must keep it that way (a guard that stops running is worse
-than a guard that never existed).
+tagging PR, so there is one place to look and one place to change. One thing the stage-2 task
+settles before it relies on the config: `npm run test` names no file on the command line
+(`vitest run --passWithNoTests --exclude "tests/e2e/**" --exclude "tests/guards/**"`), and
+whether a `test.exclude` in the config survives those command-line `--exclude` flags is a
+property of the installed vitest version (vitest 5 in `web/package.json`) that this note does
+not settle; if the flags replace the config's list, the companion web tests would still run in
+the source mode, and the exclusion has to go into the npm script instead. `npm run guards` names
+its seven guard spec files explicitly; none of the seven reads a companion path today, so the
+exclusion changes nothing there, and the stage-2 task must keep it that way (a guard that stops
+running is worse than a guard that never existed).
 
 **flutter test (`apps/mobile/test/`).** The 13 files of the `docs` family in this runner name no
 companion path (9 of them name the Dart variable `_docs`, a URL prefix, and 4 cite a guide page
@@ -520,9 +536,10 @@ git grep -h "LETFLOW_COMPANION" -- test/support/letflow_case.ex
 
 What is there today, and what the stage-2 task still owes:
 
-* The module is `LetflowCase`, in `test/support/letflow_case.ex`, next to
+* The module is `Letflow.LetflowCase`, in `test/support/letflow_case.ex`, next to
   `test/support/data_case.ex` in `test/support/` — the place a helper of the test suite belongs,
-  because it is loaded by `test/test_helper.exs` for every test that uses it. It is not
+  because `mix.exs` compiles `test/support` into the test build (`elixirc_paths(:test)` is
+  `["lib", "test/support"]`), so every test can call it without requiring it. It is not
   "(planned, not yet on main)": it landed with S1-prep B.
 * Its functions are `resolve/1` (pure: a raw env value to an absolute root), `companion/0` (the
   effective root), `companion_set?/0`, `companion_path/1` (a relative path under the root) and
@@ -587,7 +604,7 @@ Two canaries, plus a third check that belongs to stage 2 as well.
 **(a) The companion is set but unreadable.** Mode: companion mode. Planned file:
 `test/letflow/letflow_case_test.exs` — it is already on `main` (S1-prep B) and already carries
 `@moduletag :companion`; its test "C1 the effective companion root is readable" asserts
-`LetflowCase.check(dir) == :ok`. What it asserts in the stage-2 version: with
+`Letflow.LetflowCase.check(dir) == :ok`. What it asserts in the stage-2 version: with
 `LETFLOW_COMPANION_DIR` set to a directory that is missing, unreadable or empty of its marker,
 the run fails with a message naming the variable. The failure it catches: a companion mode that
 silently ran the source tests, which is the failure T-1599 stage 2 names as its gate
@@ -620,21 +637,23 @@ The largest number of test files per PR is **120**, the analyst's estimate (a ta
 one family, its tag and its tests; a larger PR mixes families and cannot be reviewed against one
 rule). One family is above it — `docs`, 425 files — and is split into four slices below; the
 other families are one PR each. Every row carries two numbers: how many files name the family or
-the slice, and how many of them read a document. The second number is what the PR tags; the
-first is the blast radius of the family, because a file that only names a path still has to keep
-working when the path leaves the tree. The slices overlap (a file may name two subtrees), so
+the slice, and how many of them read a document. The first is the blast radius of the family,
+because a file that only names a path still has to keep working when the path leaves the tree;
+the second is the work of the row, and the row's own text says how many of them the PR tags -
+a reader is not always tagged (the secret scan of row 2 and the business-process map of row 9
+stay source). The slices overlap (a file may name two subtrees), so
 their counts do not add up to 425.
 
 | Order | Content | Families and file count | Depends on | Gate to proceed | Rollback |
 |---|---|---|---|---|---|
 | 1 | the exclusion and the canaries; **no test is tagged** | none (0 files tagged) | S1-prep B, already merged (`test/support/letflow_case.ex`) | the backend gate green in both modes on one PR; the canary (a) fails when the variable is set and the directory is unreadable; the source mode's job summary names the skipped count | revert the PR |
-| 2 | tag the runbook tests | `runbooks`: 49 files name a runbook, 40 read one; the 40 are tagged and the other 9 stay source | row 1 | full CI green in both modes; the canary (b) sees at least one companion test in the companion mode | revert the PR |
+| 2 | tag the runbook tests | `runbooks`: 49 files name a runbook, 40 read one; 39 are tagged (the 40th reader, the secret scan, stays source) and the other 10 stay source | row 1 | full CI green in both modes; the canary (b) sees at least one companion test in the companion mode | revert the PR |
 | 3 | tag the register tests | `requirements_yaml`: 30 files name `docs/requirements.yaml`, 6 read it; the 6 are tagged | row 1 | as row 2 | revert the PR |
 | 4 | tag the agent-instruction tests | `claude`: 5 files name `.claude/`, 1 reads one; the reader is tagged, the two path-rule tests stay source with a literal fixture and the two that name it in prose stay source | row 1 | as row 2 | revert the PR |
 | 5 | tag the retired handoff lint's own test | `handoffs`: 31 files name `handoffs/`, 1 reads one; that test goes with the lint that is retired with `handoffs/`, the other 30 stay source | row 1 | as row 2 | revert the PR |
-| 6 | tag the UAT-fixture tests | `uat_fixtures`: 39 files name a UAT fixture, 10 read one; the 10 are tagged | row 1 | as row 2 | revert the PR |
+| 6 | tag the UAT-fixture tests | `uat_fixtures`: 39 files name a UAT fixture, 10 read one; the 10 are tagged. This row is counted from the reader measurement, not from per-file calls: the ten readers name no path of `BACKEND_PATHS_RE`, so they are out of the scope of the per-file table above | row 1 | as row 2 | revert the PR |
 | 7 | the decision-record tests | `decisions`: 36 files name a decision record, 0 read one; no test is tagged today, so this row has no content - it is kept so that a test that starts to read a record is tagged | row 1 | as row 2 | revert the PR |
-| 8 | the `docs` family, slice 1: the guides, the frontend, the mobile and the testing pages | `docs` (425 in the family), 105 files name this slice, 1 of them reads a guide; that one is tagged | rows 2 to 7 | as row 2 | revert the PR |
+| 8 | the `docs` family, slice 1: the guides, the frontend, the mobile and the testing pages | `docs` (425 in the family), 105 files name this slice, 1 of them reads a guide; that one is tagged. `test/letflow/docs/name_citations_test.exs` reads the guides too, but it is not one of these 105 - it also reads a runbook, so row 2 carries it | rows 2 to 7 | as row 2 | revert the PR |
 | 9 | the `docs` family, slice 2: the business-process map, the design pages, the security-probe documents, the open-source report | `docs`, 88 files name this slice, 5 of them read a document; the design page is tagged, the business-process map stays source and the other three stay source with a literal fixture | row 8 | as row 2 | revert the PR |
 | 10 | the `docs` family, slice 3: the agent instructions, the migration pages, the issue and status records | `docs`, 45 files name this slice, 3 of them read a document; the 3 are tagged | row 9 | as row 2 | revert the PR |
 | 11 | the `docs` family, slice 4: the roles page, the anti-patterns, the assets pages, the platform steps and the remaining pages | `docs`, 84 files name this slice, 7 of them read a document; the 7 are tagged | row 10 | as row 2 | revert the PR |
@@ -657,10 +676,12 @@ the order of the queue.
   prejudge it.
 * Where the register lints that read `docs/requirements.yaml`
   (`mix letflow.check_requirements_registration`, `letflow.check_req_id_collision`,
-  `letflow.check_deferral_staleness`, `letflow.check_issue_refs`) run after the move: T-1599
+  `letflow.check_deferral_staleness`) run after the move: T-1599
   section 6.2 leaves them in the public static gate until stage 5 and then moves them into the
   companion's own lint. The tests of those lints are tagged by row 3 above; where the lint
   itself lives afterwards is the owner's decision and is not this note's.
+  `mix letflow.check_issue_refs` is not one of them: it reads `docs/issues/`, so it belongs to
+  the `docs` family, and its test is tagged by the slice that carries the issue records (row 10).
 * The per-file calls the writer could not make, each with its reason:
   * The 181 of the 242 files in the table that name no document in a way that reads one have no
     per-file call to make: the rule of thumb (a mention is not a read) decides all of them at
@@ -691,23 +712,23 @@ the order of the queue.
 
 ## Sources
 
-Every file this note cites, and the check that it exists on `origin/main` at
-`bc245ed3e6949c3640548362b68aef4e99a2f8c2` (`git cat-file -e origin/main:<path>` succeeds for
-each):
+Every file this note cites, and the check that it exists on `origin/main` at `be9f0a1c6` and
+again at `096e16890` (`git cat-file -e origin/main:<path>` succeeds for each of the 23 paths at
+both revisions):
 
 | Path | What it holds here |
 |---|---|
-| `docs/uat/ba-decisions/T-1599.md` | the decision D-115 design: section 6.2 (the `:companion` tag, `LetflowCase.companion/0`), section 6.3 (the two CI modes, the merge queue always in full mode, the read-only deploy key), section 10 (the staged plan, the hold rules), section 4.3 (the grey zones, `docs/roles.md`) |
+| `docs/uat/ba-decisions/T-1599.md` | the decision D-115 design: section 6.2 (the `:companion` tag, `LetflowCase.companion/0` - the record's own spelling; the module that landed on `main` is `Letflow.LetflowCase`), section 6.3 (the two CI modes, the merge queue always in full mode, the read-only deploy key), section 10 (the staged plan, the hold rules), section 4.3 (the grey zones, `docs/roles.md`) |
 | `docs/status/companion-test-inventory.md` | the measurement this note builds on: the counts by family, the "Proposed `:companion` tag rule per family" table, the caveats |
 | `docs/requirements.yaml` | the REQ-805 entry (the specification of this note) |
 | `scripts/companion/test_inventory.sh` | the read-only inventory: the seven families, `--list`, `--files FAMILY` |
 | `test/test_helper.exs` | the single `ExUnit.start/1` call that holds the exclude list every invocation shape loads |
-| `test/support/letflow_case.ex` | `LetflowCase`: `resolve/1`, `companion/0`, `companion_set?/0`, `companion_path/1`, `check/1` |
+| `test/support/letflow_case.ex` | `Letflow.LetflowCase`: `resolve/1`, `companion/0`, `companion_set?/0`, `companion_path/1`, `check/1` |
 | `test/support/data_case.ex` | the neighbouring test-support module the helper sits next to |
 | `test/letflow/letflow_case_test.exs` | the canary (a): `C1 the effective companion root is readable` and the failure cases |
 | `test/letflow/ci_backend_path_filter_test.exs` | the guard that keeps `BACKEND_PATHS_RE` complete, and its `@not_read_allowlist` for paths that are only quoted as text |
 | `scripts/ci_changed_paths.sh` | `BACKEND_PATHS_RE`, the doc-path part of it |
-| `scripts/ci_docs_only.sh` | the docs-only decision (`docs_only=true|false`) and the docs test file list (`docs_tests`, `docs_select`) |
+| `scripts/ci_docs_only.sh` | the docs-only decision (`docs_only` is `true` or `false`) and the docs test file list (`docs_tests`, `docs_select`) |
 | `scripts/ci_select_tests.py` | the selective selection that calls `scripts/ci_docs_only.sh files` |
 | `scripts/test_parallel.sh` | the N-way runner whose partitions each call `mix test` and load `test/test_helper.exs` |
 | `lib/mix/tasks/letflow.check.test.ex` | `Mix.Tasks.Letflow.Check.Test`: the backend gate's test runner, whose subprocesses load `test/test_helper.exs` |
@@ -718,7 +739,7 @@ each):
 | `lib/mix/tasks/letflow.lint_handoffs.ex` | the lint that reads `handoffs/`, retired with it |
 | `.github/workflows/ci.yml` | the `changes` job (`mode` = `selective` or `full`, `docs_only`), the job names `Backend gate (mix letflow.check)` and `Frontend gate (npm run check)` |
 | `web/package.json` | the `test` and `guards` scripts of the web runner |
-| `web/vitest.config.ts` | the vitest config, where the exclusion of the companion test files is configured |
+| `web/vitest.config.ts` | the vitest config: it holds `setupFiles`, `testTimeout` and `hookTimeout` today; the exclusion of the companion test files is what the stage-2 task adds to it |
 | `apps/mobile/test/` | the flutter test root (13 files of the `docs` family, none of them a reader) |
 
 Files and modules that do not exist on `origin/main` and are marked "(planned, not yet on main)"
