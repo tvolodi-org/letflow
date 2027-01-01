@@ -7,6 +7,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { API, READ_ONLY, bodiesOf, renderMaintenance, type ClientMock } from './maintenanceTestKit'
 import type { AccessState } from '@/auth/access/types'
+import { choose, openPicker, shownRows } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -153,6 +154,27 @@ describe('the meters of an equipment card', () => {
     // the name of the counter is not in the mono style: only the code is
     expect(code?.textContent).not.toContain('Run hours')
     expect(cell).toHaveTextContent('Run hours')
+  })
+
+  it('names the unit of the meter in the picker, so a person knows it before typing the value', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    await openPicker('meters-picker')
+    // the option of the meter carries its unit next to its name ('Run hours (h)'); the code stays small
+    await waitFor(() => expect(shownRows('meters-picker')).toContain('Run hours (h)–HOURS'))
+  })
+
+  it('the meter of the reading is required: the field has no cross and carries the mark', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    await choose('meters-picker', 'm-2')
+    // A required field has no cross: another meter replaces the old one. A cross would put the FIRST meter
+    // back, and the reading would go to a meter the technician did not choose.
+    expect(screen.queryByTestId('meters-picker-clear')).toBeNull()
+    // the mark of a required field stands on the label and in the tree of the screen reader
+    expect(screen.getByTestId('meters-picker-input')).toHaveAttribute('aria-required', 'true')
   })
 
   it('shows the placeholder of a meter without a reading in the normal style', async () => {
@@ -417,7 +439,7 @@ describe('the meters of an equipment card', () => {
     await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(1))
     // the same body on another meter of the same card: the key of one meter is not the key of another
     // (the server scopes an idempotency key to the tenant, not to the meter)
-    fireEvent.change(document.querySelector('select[name="meter"]') as HTMLSelectElement, { target: { value: 'm-2' } })
+    await choose('meters-picker', 'm-2')
     fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
     fireEvent.click(screen.getByTestId('meters-submit'))
     await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-2/readings`)).toHaveLength(1))
@@ -426,7 +448,7 @@ describe('the meters of an equipment card', () => {
     expect(first['idempotency_key']).not.toBe(second['idempotency_key'])
 
     // the entry is done: the next entry of the same meter starts with a new key
-    fireEvent.change(document.querySelector('select[name="meter"]') as HTMLSelectElement, { target: { value: 'm-1' } })
+    await choose('meters-picker', 'm-1')
     fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
     fireEvent.click(screen.getByTestId('meters-submit'))
     await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(2))

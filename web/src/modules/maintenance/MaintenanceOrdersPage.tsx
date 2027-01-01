@@ -6,15 +6,15 @@
  *  The form of a new work order is the pane of this list as well (the rule 2a: a record is written in the pane
  *  of the list, never on a page of its own): the address `admin/maintenance/orders/new` opens it in the pane and
  *  the list stays on the screen while it is open. */
-import { useEffect, useState } from 'react'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useAccess } from '@/auth/access'
 import { useAuth } from '@/auth/AuthContext'
+import { usersApi } from '@/api/identity'
 import { useToast } from '@/hooks/useToast'
-import { ACTIVE_TRUE, DELETED_FALSE, fetchCardsPage } from '@/modules/assets/assets.api'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Dialog } from '@/components/ui/Dialog'
@@ -23,6 +23,7 @@ import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { ProcessBindingStrip } from '@/components/processBindings/ProcessBindingStrip'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { classifyError } from '@/utils/classifyError'
@@ -34,6 +35,7 @@ import { maintenanceApi, ORDER_STATUSES, ORDER_TYPES, type MaintenanceOrder } fr
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
 import { formatDate } from '@/i18n/format'
+import { useEquipmentLoader } from './maintenancePickers'
 import {
   errorMessageId,
   formatWhen,
@@ -88,11 +90,6 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
   const canRead = can(MAINTENANCE_READ)
   const canManage = can(MAINTENANCE_ORDER_MANAGE)
   const assignees = useAssignees()
-  const nameOf = (id: string | null) => {
-    if (id == null) return null
-    const u = assignees.users.find((x) => x.id === id)
-    return u ? userLabel(u) : null
-  }
 
   const list = useInfiniteQuery({
     queryKey: maintenanceQueryKeys.orders(tenantId, status, card, type),
@@ -106,7 +103,49 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
     enabled: canRead,
     retry: false,
   })
-  const rows: MaintenanceOrder[] = list.data?.pages.flatMap((p) => p.rows) ?? []
+  const rows: MaintenanceOrder[] = useMemo(
+    () => list.data?.pages.flatMap((p) => p.rows) ?? [],
+    [list.data],
+  )
+
+  // The name of a person the list of the screen does not hold: one found by a search of the picker, or one
+  // that is retired (the list of the screen holds the first 200 active accounts). Such a person is read by
+  // its id, so the screen names the person and not the word of an unknown one (the design of the pick: a
+  // value that is no longer in the list stays visible by its name).
+  const unknownPeople = useMemo(() => {
+    const ids = new Set<string>()
+    for (const r of rows) if (r.assignee_user_id != null && r.assignee_user_id !== '') ids.add(r.assignee_user_id)
+    if (assignee !== '') ids.add(assignee)
+    return [...ids].filter((id) => !assignees.users.some((u) => u.id === id))
+  }, [rows, assignee, assignees.users])
+  const people = useQueries({
+    queries: unknownPeople.map((id) => ({
+      queryKey: maintenanceQueryKeys.person(tenantId, id),
+      queryFn: () => usersApi.get(id),
+      retry: false,
+    })),
+  })
+  const nameOf = (id: string | null) => {
+    if (id == null) return null
+    const u = assignees.users.find((x) => x.id === id) ?? people.map((q) => q.data).find((x) => x?.id === id)
+    return u ? userLabel(u) : null
+  }
+
+  /** The name of a person for a text that is written ONCE (the toast of the assignment): the person is read
+   *  by its id when the list of the screen does not hold them, and the text waits for the answer, so the
+   *  toast names the person and not the word of an unknown one. */
+  const nameOfUser = async (id: string): Promise<string | null> => {
+    const known = assignees.users.find((x) => x.id === id)
+    if (known) return userLabel(known)
+    const u = await queryClient
+      .fetchQuery({
+        queryKey: maintenanceQueryKeys.person(tenantId, id),
+        queryFn: () => usersApi.get(id),
+        retry: false,
+      })
+      .catch(() => null)
+    return u != null && typeof u.id === 'string' ? userLabel(u) : null
+  }
 
   // M-6: the code of the equipment class an order was made by (the plan). The classes are read by their own
   // key: the list of the orders needs only the codes, and the class list of its own screen is a paged list.
@@ -121,12 +160,9 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
     return (classes.data?.rows ?? []).find((c) => c.id === planId)?.code ?? null
   }
 
-  const cards = useQuery({
-    queryKey: maintenanceQueryKeys.list(tenantId, 'cards|orders-filter'),
-    queryFn: async () => (await fetchCardsPage('assets_card', [DELETED_FALSE, ACTIVE_TRUE], undefined, 200)).items,
-    enabled: canRead,
-    retry: false,
-  })
+  // The filter of the equipment (REQ-970): the shared search-and-choose picker. The list of the equipment is
+  // not loaded by the screen, so the picker asks the server as the user types and says that the list is partial.
+  const equipmentLoader = useEquipmentLoader(card, t('maintenance.orders.filterAll'))
 
   const order = useQuery({
     queryKey: maintenanceQueryKeys.order(tenantId, selectedId ?? ''),
@@ -144,7 +180,7 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
       toast.success(
         t('maintenance.orders.assigned', {
           number: after.number ?? after.id,
-          name: nameOf(userId) ?? t('maintenance.orders.userUnknown'),
+          name: (await nameOfUser(userId)) ?? t('maintenance.orders.userUnknown'),
         }),
       )
     },
@@ -347,18 +383,15 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
                 placeholder={t('maintenance.orders.type.all')}
                 onChange={(v) => setFilter('type', v)}
               />
-              <Select
+              <RefPicker
                 name="card"
+                data-testid="orders-filter-equipment"
                 label={t('maintenance.orders.filterCard')}
                 width="m"
                 value={card}
-                options={(cards.data ?? []).map((c) => {
-                  const number = String(c.field_values['inventory_number'] ?? '')
-                  const name = String(c.field_values['name'] ?? '')
-                  return { value: c.record_id, label: name === '' ? number : `${number} · ${name}` }
-                })}
-                placeholder={t('maintenance.orders.filterAll')}
-                onChange={(v) => setFilter('card', v)}
+                loadOptions={equipmentLoader}
+                display="codeName"
+                onChange={(v) => setFilter('card', v ?? '')}
               />
             </div>
           }
@@ -396,9 +429,9 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
         <MaintenanceAssigneeSelect
           value={assignee}
           onChange={setAssignee}
-          users={assignees.users}
-          isError={assignees.isError}
           error={assigneeError ?? undefined}
+          // The dialog refuses an order without a person: the field is a required one.
+          required
         />
       </Dialog>
     </>

@@ -287,6 +287,21 @@ describe('P6 retire', () => {
     expect(screen.queryByTestId('asset-save')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: en['assets.common.retire'] })).not.toBeInTheDocument()
   })
+
+  it('a refused retire shows the reason in the dialog and the card stays', async () => {
+    fakeServer(clientMock, DATA, () => {
+      throw problem(422, { reason: 'asset_in_register' })
+    })
+    renderAssets(PATH)
+    await open('FA-1')
+    fireEvent.click(screen.getByRole('button', { name: en['assets.common.retire'] }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: en['assets.common.retire'] }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(en['assets.error.asset_in_register'])
+    // the dialog stays open: the card was not retired
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByText(en['assets.toast.retired'])).not.toBeInTheDocument()
+  })
 })
 
 describe('P7 write errors', () => {

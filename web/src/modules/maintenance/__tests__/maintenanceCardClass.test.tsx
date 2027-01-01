@@ -8,6 +8,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { API, READ_ONLY, renderMaintenance } from './maintenanceTestKit'
 import type { AccessState } from '@/auth/access/types'
 import type { ClassException, PlanWork, WorkType } from '../maintenance.api'
+import { choose, openPicker, pickerInput, shownRows } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -152,12 +153,35 @@ describe('maintenance card class section', () => {
   })
   afterEach(() => cleanup())
 
+  it('the class picker shows the empty choice of the screen and the name of the class with its code small', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
+    await screen.findByTestId('card-class-select')
+    await openPicker('card-class-select')
+    // the empty choice of the screen stands first: the card is not linked to a class
+    await waitFor(() =>
+      expect(shownRows('card-class-select')).toEqual(['Not linked', 'Presses–PRESS', 'Trucks–TRUCK']),
+    )
+  })
+
+  it('the empty choice of the class empties the value of the field', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
+    await screen.findByTestId('card-class-select')
+    await choose('card-class-select', 'k-1')
+    expect(pickerInput('card-class-select').value).toBe('Presses – PRESS')
+    // the empty choice stands in the list and empties the value of the field
+    await choose('card-class-select', '')
+    expect(pickerInput('card-class-select').value).toBe('Not linked')
+    // and the Save waits: a card without a class is not saved
+    expect(screen.getByTestId('card-class-save')).toBeDisabled()
+  })
+
   it('links the card: the body carries exactly the keys of the route', async () => {
     serve(UNLINKED, { link: NOT_LINKED })
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-select')
-    await screen.findByRole('option', { name: 'PRESS · Presses' })
-    fireEvent.change(selectOf('card-class-select'), { target: { value: 'k-1' } })
+    await choose('card-class-select', 'k-1')
     fireEvent.click(screen.getByTestId('card-class-save'))
     await waitFor(() => expect(linkBodies()).toHaveLength(1))
     expect(linkBodies()[0]).toEqual({ class_id: 'k-1', exceptions: {} })
@@ -193,8 +217,7 @@ describe('maintenance card class section', () => {
     serve(UNLINKED, { link: NOT_LINKED, put: () => ({ status: 409, details: { reason: 'card_has_class' } }) })
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-select')
-    await screen.findByRole('option', { name: 'PRESS · Presses' })
-    fireEvent.change(selectOf('card-class-select'), { target: { value: 'k-1' } })
+    await choose('card-class-select', 'k-1')
     fireEvent.click(screen.getByTestId('card-class-save'))
     const error = await screen.findByTestId('card-class-error')
     expect(error).toHaveTextContent('This equipment already has another class.')
@@ -253,10 +276,10 @@ describe('maintenance card class section', () => {
     serve()
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-work-oil')
-    fireEvent.change(selectOf('card-class-select'), { target: { value: 'k-2' } })
+    await choose('card-class-select', 'k-2')
     await screen.findByTestId('card-class-work-tyre')
     fireEvent.change(selectOf('card-class-work-tyre'), { target: { value: 'excluded' } })
-    fireEvent.change(selectOf('card-class-select'), { target: { value: 'k-1' } })
+    await choose('card-class-select', 'k-1')
     fireEvent.click(screen.getByTestId('card-class-save'))
     await waitFor(() => expect(linkBodies()).toHaveLength(1))
     expect(linkBodies()[0]).toEqual({ class_id: 'k-1', exceptions: {} })

@@ -911,6 +911,14 @@ samp {
 @media (max-width: 640px) {
   .lf-refpicker__anchor { flex: 1 1 auto; }
 }
+/* REQ-970 slice D (the design of 1 Jan 2027): a picker that stands in a ROW of a form takes the whole width
+   of the row on a phone, like the pickers that stand alone in a form section do. The picker keeps the width of
+   its content inside a row (the row is a flex row), so the meter of a reading and the class of the card were
+   narrower than the fields beside them. */
+@media (max-width: 640px) {
+  .lf-meters .lf-form__row > .lf-refpicker,
+  .lf-cardclass .lf-form__row > .lf-refpicker { width: 100%; }
+}
 
 /* T-5364: the how-to steps of the official forms are a sequence, so they show their numbers. */
 .lf-of-howto { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); }
@@ -1127,3 +1135,14 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
 /* T-5433: the ticked roles of the issue form of a token, and the line of the revoke question. */
 .lf-tokens__checks { display: grid; gap: var(--space-2); }
 .lf-tokens__target { margin: 0; font-weight: 600; }
+
+/* T-5636: on a phone the filters of a journal stand in the shared FilterBar inside the head of the list card:
+   one frame, not a card in a card. */
+@media (max-width: 640px) {
+  .lf-jrn__list .lf-toolbar { background: none; border: 0; border-radius: 0; padding: 0; }
+}
+/* T-5636: the switch of the low stock list, the text under it and the list. Wider windows look as before. */
+.lf-low-head { display: contents; }
+@media (max-width: 640px) {
+  .lf-low-head { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-3); }
+}

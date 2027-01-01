@@ -8,6 +8,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import MaintenancePlanPage from '@/modules/maintenance/MaintenancePlanPage'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { OpenPicker } from '../fixtureFocus'
 
 /** The class of the card (M-6): the code, the name and the work types it repeats. */
 const CLASS_ROW = {
@@ -207,6 +208,13 @@ const emptyRoutes: FixtureRoute[] = [
 const base = { initialPath: '/plan/c-1', routePattern: '/plan/:cardId', routes }
 
 export const maintenancePlanScreens: HarnessScreen[] = [
+  {
+    // REQ-970: the class of the card, the list of the picker open (a shot cannot click).
+    name: 'maintenance-plan-class',
+    ...base,
+    routes: [unlinkedPlanRoute, classLinkRoute(NO_CLASS), ...classReads, linkRoute],
+    render: () => withAuth(<OpenPicker picker="card-class-select"><MaintenancePlanPage /></OpenPicker>),
+  },
   { name: 'maintenance-plan', ...base, render: () => withAuth(<MaintenancePlanPage />) },
   {
     name: 'maintenance-plan-readonly',

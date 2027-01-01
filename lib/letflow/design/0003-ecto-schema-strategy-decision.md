@@ -371,16 +371,28 @@ acceptance criterion 2**:
 - **Explicit reconciliation of §2.2's finding**: the adp-0x docs alone describe
   tenant-column-only, but R-Co's actual migration history (migration 060 onward) layers
   schema-per-tenant on top, with `tenant_id` columns retained inside each schema. The
-  Reasoning section must state whether Letflow adopts (a) R-Co's original
-  tenant-column-only model as the adp-0x docs describe it in isolation, (b) R-Co's
-  *current*, actual two-layer model (schema-per-tenant + intra-schema `tenant_id`), or
-  (c) diverges from both (e.g. tenant-column-only permanently, accepting that R-Co
-  later found this insufficient and added schema-per-tenant — if so, the Reasoning
-  should address *why* R-Co added the second layer, per §2.2's evidence, and whether
-  that same motivation applies to Letflow or not). Silently citing only the adp-0x docs
-  without addressing §2.2's migration-history finding would not satisfy acceptance
-  criterion 2's "states whether Letflow adopts or diverges from it, with reasoning" —
-  the "it" being cited must be R-Co's actual approach, not an incomplete slice of it.
+  Reasoning section must state which of the three options Letflow adopts:
+  - (a) R-Co's original tenant-column-only model as the adp-0x docs describe it in
+    isolation
+  - (b) R-Co's *current*, actual two-layer model (schema-per-tenant + intra-schema
+    `tenant_id`)
+  - (c) diverges from both (e.g. tenant-column-only permanently, accepting that R-Co
+    later found this insufficient and added schema-per-tenant — if so, the Reasoning
+    should address *why* R-Co added the second layer, per §2.2's evidence, and whether
+    that same motivation applies to Letflow or not)
+  Silently citing only the adp-0x docs without addressing §2.2's migration-history
+  finding would not satisfy acceptance criterion 2's "states whether Letflow adopts or
+  diverges from it, with reasoning" — the "it" being cited must be R-Co's actual
+  approach, not an incomplete slice of it. **Letflow's own answer, settled 2027-01-01
+  (T-5664):** the tenant schema is the isolation boundary — decision
+  `docs/migration/decisions/0006-identity-tables-schema-per-tenant.md` D2 supersedes
+  0003's Dimension B clause —
+  so option (b) is R-Co's own model and not Letflow's. D2 dropped the `tenant_id`
+  column from the ten tables it shipped; the tenant-schema tables built since
+  are split, some carrying the column and some not, and the records disagree about a
+  new one (0053 D1 and 0076 R3 rule 6 say no column; 0066 D5 (the generic saved views
+  record), 0067 D2 (the tenant `x_` layer record), 0068 D3, 0074 P2 and 0086 D2 keep
+  the column in the tenant table).
 - Whichever of the three options (tenant_id column / schema-per-tenant /
   database-per-tenant) is chosen, state how it interacts with Ecto/Postgres
   concretely: a plain `tenant_id` column is a normal Ecto field plus a

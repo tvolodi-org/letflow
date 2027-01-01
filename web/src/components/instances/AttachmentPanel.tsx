@@ -227,8 +227,10 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
           <span>{t('instances.attachments.file')}</span>
           <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             {/* The native field of the browser speaks the language of the browser ("Browse… No file
-                selected."), so the panel has its own button. The native field stays for the keyboard
-                and the screen reader: it is the only way to open the file dialog without a mouse. */}
+                selected."), so the panel has its own button. The native field stays, but it leaves
+                the tab order: an invisible control that takes the focus has no visible focus ring
+                (design rule 6). The visible button opens it, so the file dialog is still one
+                keystroke away — as PhotoUploadPicker does it. */}
             <Button
               variant="secondary"
               size="sm"
@@ -243,18 +245,11 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
             <input
               ref={fileInputRef}
               type="file"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
               data-testid="attachment-file-input"
-              aria-label={t('instances.attachments.file')}
               onChange={(event) => setChosenFileName(event.target.files?.[0]?.name ?? null)}
-              style={{
-                position: 'absolute',
-                width: 1,
-                height: 1,
-                padding: 0,
-                border: 0,
-                opacity: 0,
-                overflow: 'hidden',
-              }}
             />
           </div>
         </div>

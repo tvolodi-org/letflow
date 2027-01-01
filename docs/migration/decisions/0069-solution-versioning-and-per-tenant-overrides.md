@@ -113,11 +113,13 @@ An update **never overwrites or deletes an override**: the only transitions are 
 
 ### D6. Tenant isolation
 
-**Decision.** Override rows live in a **new table in the tenant schema** under the Ecto `:prefix` (0003, INV-1), with `tenant_id` kept in each row. This differs deliberately from the three existing pack tables, which are global (see "What main already has"): this record does not move them and does not decide the general global-versus-tenant rule their moduledocs leave open. A join between an override row and a global base/install row is made by `(tenant_id, pack_id)` taken from the auth context. Every route of the code slices takes the tenant from the auth context and never from the path, query or body. The migration is added to the tenant-provisioning list so new tenants get the table (as 0055 D1 requires of its tables). The first code slice carries the cross-tenant negative test (INV-10): a user of tenant B cannot read, create or change tenant A's override and gets the same not-found as for an absent id (INV-5), same status, headers and body. SECURITY-REVIEWER verdict is mandatory for that slice and every other (D8).
+**Decision.** Override rows live in a **new table in the tenant schema** under the Ecto `:prefix` (0003, INV-1); the row carries **no `tenant_id` column**, because the tenant schema is the isolation boundary (0006 D2). This differs deliberately from the three existing pack tables, which are global (see "What main already has"): this record does not move them and does not decide the general global-versus-tenant rule their moduledocs leave open. A join between an override row and a global base/install row is made by the `tenant_id` of the auth context, matched against the `tenant_id` column of the global row, together with `pack_id`; the override row itself names no tenant. Every route of the code slices takes the tenant from the auth context and never from the path, query or body. The migration is added to the tenant-provisioning list so new tenants get the table (as 0055 D1 requires of its tables). The first code slice carries the cross-tenant negative test (INV-10): a user of tenant B cannot read, create or change tenant A's override and gets the same not-found as for an absent id (INV-5), same status, headers and body. SECURITY-REVIEWER verdict is mandatory for that slice and every other (D8).
 
 **Reasons.** A tenant's deviation is tenant data; putting it in a global table would rely on a `tenant_id` filter alone.
 
-**Source.** INV-1, INV-5, INV-10; 0003; `solution_pack_install.ex` moduledoc.
+**Source.** INV-1, INV-5, INV-10; 0003; 0006 D2; `solution_pack_install.ex` moduledoc.
+
+**As built (S2).** The override table is `solution_pack_overrides` in the tenant schema (`priv/repo/migrations/20261029100001_create_solution_pack_overrides.exs`), with no `tenant_id` column: the tenant is the schema (0006 D2), as `Letflow.Definitions.SolutionPackOverrides` states. The sentence above was corrected to that on 2027-01-01 (finding F-562-3 of `docs/status/after-merge-review-t5649.md`).
 
 ### D7. Existing tenants
 

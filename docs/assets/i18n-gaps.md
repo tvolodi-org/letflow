@@ -267,7 +267,9 @@ The English wording the code carried is gone from all of them; the walk that pro
 - the two dialogs: `Процесті болдырмау?`, `Процесс ID:`, `Процесті тоқтату`, `Мақсатты нұсқа`,
   `Нұсқаны өзгерту`, `Нұсқаны өзгерту: {ref}`, `Тәуелділікті қайта байланыстыру мүмкін болмады.`;
 - the release check of the designer: `Барлық ережелер қайта тексерілуде…`, `Жариялау тоқталды`, `мәселе`;
-- the sentence of the asset card: `assets.error.asset_in_register` — `Актив әлі есепте тұр. Алдымен «Есептен шығару» құжатын өткізіңіз немесе оны есепке қойған құжатты сторнолаңыз, содан кейін карточканы шығарыңыз.`
+- the sentence of the asset card: `assets.error.asset_in_register` — `Актив әлі есепте тұр. Алдымен «Есептен шығару» құжатын өткізіңіз немесе оны есепке қойған құжатты сторнелеңіз, содан кейін карточканы шығарыңыз.`
+  (the wording of T-5658, which built the sentence on the trunk; the draft of the design record said
+  «сторнолаңыз», the word the assets and the stock messages already use — a speaker reads both.)
 
 **The words of the one look at the screens (1 Jan 2027), the same section.** The list of that look is in
 `docs/design-gui-audit-tasks.md` ("After the one look at the screens of T-5459"). The words that came out of it:

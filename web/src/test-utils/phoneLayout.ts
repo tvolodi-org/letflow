@@ -17,3 +17,13 @@ export function phoneMedia(phone = true) {
     dispatchEvent: () => {},
   })
 }
+
+/** T-5636 — what the header of a converted page (PageHeader `primary`/`more`) is on a phone: one row,
+ *  without eyebrow and lede. Returns what is wrong (an empty list when the header is the phone row). */
+export function phoneHeaderFaults(header: HTMLElement): string[] {
+  const faults: string[] = []
+  if (!header.classList.contains('lf-pagehead--row')) faults.push('not one row')
+  if (header.querySelector('.lf-pagehead__lede')) faults.push('the lede is shown')
+  if (header.querySelector('.eyebrow')) faults.push('the eyebrow is shown')
+  return faults
+}

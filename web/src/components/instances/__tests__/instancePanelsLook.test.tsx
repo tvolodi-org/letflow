@@ -167,8 +167,25 @@ describe('T-5459 — the attachments have their own file button (point 2)', () =
 
     expect(screen.getByRole('button', { name: 'Выбрать файл' })).toBeInTheDocument()
     expect(screen.getByTestId('attachment-file-name')).toHaveTextContent('Файл не выбран')
-    // The native field stays: it is the way to open the file dialog with the keyboard.
+    // The native field stays: the button opens it.
     expect(screen.getByTestId('attachment-file-input')).toBeInTheDocument()
+  })
+
+  it('the native field leaves the tab order, and the visible button opens it', () => {
+    // The gui_review of 2 Jan 2027: the native field is invisible (opacity 0, one pixel), but it
+    // was in the tab order — a keyboard user tabbed to a control with no visible focus ring
+    // (design rule 6). It leaves the tab order; the visible button opens the file dialog.
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    renderPanel(<AttachmentPanel instanceId="inst-1" />)
+
+    const input = screen.getByTestId('attachment-file-input') as HTMLInputElement
+    expect(input.tabIndex).toBe(-1)
+    expect(input).toHaveAttribute('aria-hidden', 'true')
+
+    const open = vi.fn()
+    input.click = open
+    fireEvent.click(screen.getByRole('button', { name: 'Выбрать файл' }))
+    expect(open).toHaveBeenCalledTimes(1)
   })
 
   it('the name of the chosen file stands beside the button', () => {

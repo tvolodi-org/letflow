@@ -1,11 +1,15 @@
 /** JournalList — the list pane of the journal: head (title, Filters toggle, Export), the filters slot, the operations
  *  table (roving-tabindex rows, V1 expand button with the legs inline and a Details button) and its states: loading,
- *  error, empty, no match, no permission. Every string comes in through props. */
+ *  error, empty, no match, no permission. Every string comes in through props (the words of the phone's filter sheet
+ *  are the shared FilterBar's). On a phone the filters stand in the shared FilterBar, behind one button "Filters (n)"
+ *  (platform rule 29c), instead of the toggle of the head. */
 import { Fragment, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { ChevronDown, Download, Inbox, Lock, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '../Button'
 import { EmptyState } from '../EmptyState'
+import { FilterBar } from '../FilterBar'
+import { usePhoneLayout } from '../layout/usePhoneLayout'
 import { JournalLegs, JournalRef, JournalSigned, JournalStatusPill, type JournalLegsLabels } from './JournalDetails'
 import { useColResize, type ColSpec } from '../layout/ColumnResize'
 import { useLayoutMessages } from '../layout/layoutMessages'
@@ -82,6 +86,7 @@ export function JournalList(p: JournalListProps) {
   const bodyRef = useRef<HTMLTableSectionElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const word = useLayoutMessages().resizeColumn
+  const phone = usePhoneLayout()
   useColResize(tableRef, {
     id: 'ops',
     screen: p.layoutScreen,
@@ -269,16 +274,18 @@ export function JournalList(p: JournalListProps) {
         <div className="lf-reg__listhead">
           <h2 className="lf-reg__sectitle" id={p.titleId}>{L.title}</h2>
           <div className="lf-btn-row">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="lf-jrn__filters-toggle"
-              icon={<Search className="lf-icon" aria-hidden="true" />}
-              onClick={p.onToggleFilters}
-              data-testid="journal-filters-toggle"
-            >
-              {p.filterCount > 0 ? `${L.filters} (${p.filterCount})` : L.filters}
-            </Button>
+            {!phone && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="lf-jrn__filters-toggle"
+                icon={<Search className="lf-icon" aria-hidden="true" />}
+                onClick={p.onToggleFilters}
+                data-testid="journal-filters-toggle"
+              >
+                {p.filterCount > 0 ? `${L.filters} (${p.filterCount})` : L.filters}
+              </Button>
+            )}
             {p.onExport && p.state !== 'noperm' && (
               <Button
                 variant="secondary"
@@ -294,7 +301,12 @@ export function JournalList(p: JournalListProps) {
             )}
           </div>
         </div>
-        {p.state !== 'noperm' && (
+        {p.state !== 'noperm' && phone && (
+          <FilterBar activeCount={p.filterCount} onClear={p.onClearFilters} labels={{ clear: L.clearFilters }}>
+            {p.filtersNode}
+          </FilterBar>
+        )}
+        {p.state !== 'noperm' && !phone && (
           <div className="lf-jrn__filters" data-testid="journal-filters">
             {p.filtersNode}
             {p.filterCount > 0 && (

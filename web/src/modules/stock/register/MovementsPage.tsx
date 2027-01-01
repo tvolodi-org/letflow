@@ -355,7 +355,7 @@ function MovementsInner({ initialOpenId, initialSelectedId, variant, initialDeta
 
   return (
     <>
-      <PageHeader eyebrow={t('stock.eyebrow')} title={t('stock.movements.title')} lede={t('stock.movements.lede')} actions={<StockHelpLink topic="movements" />} />
+      <PageHeader eyebrow={t('stock.eyebrow')} title={t('stock.movements.title')} lede={t('stock.movements.lede')} more={<StockHelpLink topic="movements" />} />
       <Journal
         variant={variant}
         list={list}
