@@ -225,4 +225,7 @@ export const assetsOpeningScreens: HarnessScreen[] = [
   view('asset-document-op-issued', 'op-issued'),
   view('asset-document-op-posted', 'op-posted'),
   view('asset-document-op-empty-lines', 'op-empty'),
+  // T-5604: the draft with no line at all, in edit: the saved lines of the panel are narrow, so the
+  // editor draws them one by one and the list says "No lines yet" (the blank line is not a saved line).
+  view('asset-document-op-empty-edit', 'op-empty', (e) => <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>),
 ]
