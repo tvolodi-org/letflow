@@ -2,7 +2,7 @@
   "id": "BP-STOCK-18",
   "bp_entry": "BP-STOCK-18",
   "title": "Change of kind, stock side: a stock item becomes an asset (two-sided posting)",
-  "description": "Follows the international practice of a double-sided reclassification posting (stock out, fixed-asset or low-value asset in, one document, one transaction, one correlation id; IFRS/IAS 2 and IAS 16 treat the item as leaving inventory when it is put to asset use). Customization points: the tenant's posting rules (negative balance allowed or not), the target kind of each line, the tenant's asset inventory number format. Steps: the storekeeper reads the start balance of the item at the place; an administrator receives `quantity` units (default 2) so the place holds stock; the administrator creates and issues a kind-change document for the same quantity (target kind: low-value asset, location and responsible equal to the stock side), claims and completes its Post task; the scenario then checks the STOCK side (a movement with cause kind_change_out for the document, the balance back at its start value, so the quantity left the stock) and the ASSET side (a movement with cause kind_change_in, the same correlation id, the document posted with a card for its line). Refusals: a posted change of kind cannot be reversed (409 posting_inconsistent, nothing changes); an anonymous caller is refused the stock movements. The scenario is design only (D-194): it is not run on QA by this task. PRECONDITIONS on the tenant: the stock and assets modules are both installed and their process definitions ACTIVE; the item is active, has the place as a linked location of the org unit; the responsible is an active employee; the inventory number is taken from the run id so it is free. UNDO: the receipt and the kind change net to zero in the stock ledger (the posting cannot be reversed by design), so the stock balance returns to its start value without a reversal; the new asset card is retired in the cleanup (the card register keeps a retired card and its inventory number, a documented residue of the area).",
+  "description": "Follows the international practice of a double-sided reclassification posting (stock out, fixed-asset or low-value asset in, one document, one transaction, one correlation id; IFRS/IAS 2 and IAS 16 treat the item as leaving inventory when it is put to asset use). Customization points: the tenant's posting rules (negative balance allowed or not), the target kind of each line, the tenant's asset inventory number format. Steps: the storekeeper reads the start balance of the item at the place; an administrator receives `quantity` units (default 2) so the place holds stock; the administrator creates and issues a kind-change document for the same quantity (target kind: low-value asset, location and responsible equal to the stock side), claims and completes its Post task; the scenario then checks the STOCK side (a movement with cause kind_change_out for the document, the balance back at its start value, so the quantity left the stock) and the ASSET side (a movement with cause kind_change_in, the same correlation id, the document posted with a card for its line). Refusals: a posted change of kind cannot be reversed (409 posting_inconsistent, nothing changes); an anonymous caller is refused the stock movements. The scenario is design only (D-194): it is not run on QA by this task. PRECONDITIONS on the tenant: the stock and assets modules are both installed and their process definitions ACTIVE; the item is active, has the place as a linked location of the org unit; the responsible is an active employee; the inventory number is taken from the run id so it is free. UNDO: the receipt and the kind change net to zero in the stock ledger (the posting cannot be reversed by design), so the stock balance returns to its start value without a reversal; the new asset card is written off and retired in the cleanup (the change of kind cannot be reversed, so the write-off is the way out of the register; the card register keeps a retired card and its inventory number, a documented residue of the area).",
   "tenant": "${tenant}",
   "inputs": ["item", "place", "org_unit", "responsible"],
   "defaults": {"quantity": "2"},
@@ -213,6 +213,53 @@
       "id": "c1",
       "actor": "admin",
       "requires": ["card_id"],
+      "says": "Cleanup: the card is still in the register (the reversal of the change of kind is refused by design), so it is written off first; the retire of a card in the register is refused 422 asset_in_register.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "writeoff",
+          "org_unit_id": "${org_unit}",
+          "location_id": "${place}",
+          "material_responsible_id": "${responsible}",
+          "reason_code": "lost",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id} write off before the retire",
+          "lines": [{"asset_id": "${card_id}", "quantity": "${quantity}"}]
+        }
+      },
+      "expect": {"status": 201, "json": {"state": "draft"}},
+      "save": {"wo_doc_id": "$.id"}
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "requires": ["wo_doc_id"],
+      "says": "Cleanup: the administrator issues the write-off (this only starts its posting task).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${wo_doc_id}/issue",
+        "body": {}
+      },
+      "expect": {"status": 200}
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "requires": ["wo_doc_id"],
+      "says": "Cleanup: in My Tasks the administrator claims and completes the posting task of the write-off.",
+      "do": {
+        "wait_task": {"for_document": "${wo_doc_id}", "step": "post", "within_s": 60},
+        "claim": true,
+        "complete": {"body": {}}
+      },
+      "expect": {"status": 200}
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "requires": ["card_id"],
+      "says": "Cleanup: the balance of the card is zero now, so the card is retired.",
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/assets/cards/${card_id}/retire",
@@ -221,7 +268,7 @@
       "expect": {"status": 200}
     },
     {
-      "id": "c2",
+      "id": "c5",
       "actor": "admin",
       "requires": ["posted_kc_doc_id"],
       "do": {"api": "GET", "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"},

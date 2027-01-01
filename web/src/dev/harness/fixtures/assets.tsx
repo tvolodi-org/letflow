@@ -96,6 +96,15 @@ const moreRoutes: FixtureRoute[] = [
   ...routes,
 ]
 
+// T-5658: the retire of a card that is still in the register is refused 422 `asset_in_register`.
+const refusedRoutes: FixtureRoute[] = [
+  {
+    match: (path, method) => path.startsWith('/api/v1/modules/assets/cards/') && path.endsWith('/retire') && method === 'POST',
+    reply: () => ({ status: 422, body: { reason: 'asset_in_register' } }),
+  },
+  ...routes,
+]
+
 // T-1488: the holder section reads GET balances?asset=<id> and needs AssetsRead.
 const BALANCE_ROW = { asset: 'c-1', org_unit: 'u-wh', location: 'l-1', material_responsible: 'e-1', actual_user: 'e-2', unit_ref: 'pcs', quantity: '1' }
 const balancesRoute = (reply: () => { status: number; body: unknown }): FixtureRoute => ({
@@ -179,12 +188,56 @@ function OpenRetireDialog({ children }: { children: ReactElement }): ReactElemen
   return children
 }
 
+/** Harness only (T-5658): the retire of a card that is still in the register is refused 422
+ *  `asset_in_register`; this presses Retire and then the confirm button of the dialog, so the refusal and
+ *  its message stand on the screen. */
+function OpenRetireRefused({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let tries = 0
+    const id = window.setInterval(() => {
+      tries += 1
+      const button = document.querySelector<HTMLElement>('[data-testid="card-retire"]')
+      if (button) {
+        window.clearInterval(id)
+        button.click()
+        let confirmTries = 0
+        const confirmId = window.setInterval(() => {
+          confirmTries += 1
+          const confirm = document.querySelector<HTMLElement>('[data-testid="confirm-dialog-confirm"]')
+          if (confirm) {
+            window.clearInterval(confirmId)
+            confirm.click()
+            window.setTimeout(release, 600)
+            return
+          }
+          if (confirmTries > 100) {
+            window.clearInterval(confirmId)
+            window.setTimeout(release, 100)
+          }
+        }, 20)
+        return
+      }
+      if (tries > 250) {
+        window.clearInterval(id)
+        window.setTimeout(release, 100)
+      }
+    }, 20)
+    return () => {
+      window.clearInterval(id)
+      release()
+    }
+  }, [])
+  return children
+}
+
 export const assetsScreens: HarnessScreen[] = [
   { name: 'asset-cards', routes, render: () => withAuth(<AssetCardsPage />) },
   { name: 'asset-cards-filter-open', routes, render: () => withAuth(<OpenPicker testId="asset-filter-org-unit"><AssetCardsPage /></OpenPicker>) },
   { name: 'asset-cards-more', routes: moreRoutes, render: () => withAuth(<AssetCardsPage />) },
   { name: 'asset-cards-detail', routes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />) },
   { name: 'asset-cards-retire', routes, render: () => withAuth(<OpenRetireDialog><AssetCardsPage initialSelectedId="c-1" /></OpenRetireDialog>) },
+  { name: 'asset-cards-retire-refused', routes: refusedRoutes, render: () => withAuth(<OpenRetireRefused><AssetCardsPage initialSelectedId="c-1" /></OpenRetireRefused>) },
   { name: 'asset-cards-dep-single', routes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-9" />) },
   { name: 'asset-cards-dep-legacy', routes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-5" />) },
   { name: 'asset-cards-dep-none', routes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-2" />) },

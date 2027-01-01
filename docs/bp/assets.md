@@ -34,7 +34,7 @@ The area `assets` has 20 process(es): 20 implemented. Executed by: 20 direct, 0 
 
 ## BP-ASSETS-01 -- Register, correct and retire an asset card
 
-The administrator creates an asset card (inventory number, kind fixed / low value / intangible, name, optional ДА-2 attributes), changes it, retires it and prints the official card form ДА-2. A card that has a posted document is locked: its inventory number and kind cannot change. The department filter of the card list shows the name and the code of the record it picks, never its id, and the search of the picker is in the field itself.
+The administrator creates an asset card (inventory number, kind fixed / low value / intangible, name, optional ДА-2 attributes), changes it, retires it and prints the official card form ДА-2. A card that has a posted document is locked: its inventory number and kind cannot change. A card whose balance rows on the assets ledger sum above zero is still in the register and cannot be retired: the retire is refused 422 asset_in_register until the asset is written off or the document that put it there is reversed. The department filter of the card list shows the name and the code of the record it picks, never its id, and the search of the picker is in the field itself.
 
 **Actors and their permissions.**
 
@@ -47,15 +47,15 @@ The administrator creates an asset card (inventory number, kind fixed / low valu
    Result: the card is created or changed (a managed type: generic record routes answer 403 entity_type_managed)
 2. **TENANT_ADMIN**: screen `cards -> AssetCardsPage`, call `GET /api/v1/modules/assets/cards/:id/lock`, function `Letflow.Modules.Assets.Documents.Checks.held?`
    Result: whether the card has a posted document (held)
-3. **TENANT_ADMIN**: screen `cards -> AssetCardsPage`, call `POST /api/v1/modules/assets/cards/:id/retire`
-   Result: the card is retired (inactive); it can no longer be used on documents
+3. **TENANT_ADMIN**: screen `cards -> AssetCardsPage`, call `POST /api/v1/modules/assets/cards/:id/retire`, function `Letflow.Modules.Assets.CardLocks.check_register`
+   Result: the card is retired (inactive); it can no longer be used on documents; a card whose register balance sums above zero is refused 422 asset_in_register until it is written off or reversed
 4. **TENANT_ADMIN**: screen `cards -> AssetCardsPage`, call `GET /api/v1/modules/assets/cards/:id/print`
    Result: the official form ДА-2 (pdf or docx, ru or kk)
 
 **Refusals.**
 
 - a role without AssetsCardWrite (never grantable) is 403
-- a changed inventory_number or kind on a locked card is refused
+- a changed inventory_number or kind on a locked card is refused; a retire of a card whose register balance sums above zero is refused 422 asset_in_register until it is written off or reversed
 - a currency that is not the tenant currency is refused
 
 **Runner scenario.**

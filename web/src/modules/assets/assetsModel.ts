@@ -21,6 +21,7 @@ export const ASSET_REASONS = [
   'currency_mismatch',
   'currency_unknown',
   'card_inactive',
+  'asset_in_register',
   'idempotency_key_reuse',
   'request_refused',
 ] as const
