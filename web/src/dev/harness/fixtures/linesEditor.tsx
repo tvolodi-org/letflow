@@ -252,49 +252,83 @@ const scrollLines = (at: number) => {
   el.scrollTop = el.scrollHeight * at
   return true
 }
-/** REQ-775 AC6: the window of the rows of the document at `at` (0 = the top of the virtual window, 1 = the
- *  bottom of the last line). The rows live in a panel that holds the virtual window of the rows: the panel
- *  scrolls inside itself (its top or its end), and the card of the lines is brought to the top of the window,
- *  so the window of the rows stands in the visible window of the browser and not below the fold. On a phone the
- *  whole list is drawn and the page scrolls: there the page goes to the top of the list or to its end.
- *  The scroll is repeated for a moment, so the picture is taken of the settled window. */
 const LAST_LINE = '1000' // the document of the picture set has 1000 lines
+const FIRST_LINE = '1'
+/** The polls (60 ms each) the scroll of the page must hold before the picture is taken: the browser
+ *  scrolls the page again when the editor takes the focus, and the scroll is put back. */
+const SETTLED_TICKS = 15
+/** The number of a row of the document (the number of the line, 1..1000), read from the cell of the index. */
+const numberOfRow = (row: Element | undefined): string | undefined =>
+  row?.querySelector('td.is-idx')?.textContent?.trim()
+/** The element that scrolls on this screen: the page itself (a phone draws the whole list as cards of the page). */
+const pageScroller = (): HTMLElement => (document.scrollingElement as HTMLElement | null) ?? document.documentElement
+/** The phone of the design system (T-5428, the rule of the product itself): under 640 px the lines are
+ *  cards of the page, the panel of the rows has no scroll bar of its own and the page scrolls. */
+const isPhone = (): boolean =>
+  typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 640px)').matches
+    : window.innerWidth > 0 && window.innerWidth <= 640
 /** REQ-775 AC6: the window of the rows of the document at `at` (0 = the top of the virtual window, 1 = the
- *  bottom of the last line). The rows live in a panel that holds the virtual window of the rows: the panel
- *  scrolls inside itself, to its top or to its end, and only the rows that are in view are mounted. The page
- *  is NOT scrolled: the window of the rows is shot in a taller window of the browser, so the whole of it
+ *  bottom of the last line).
+ *
+ *  At a wide window the rows live in a panel that holds the virtual window of the rows: the panel scrolls
+ *  inside itself, to its top or to its end, and only the rows that are in view are mounted. The page is NOT
+ *  scrolled there: the window of the rows is shot in a taller window of the browser, so the whole of the panel
  *  stands in the picture (with the last line of the document) and the shell of the product stands as it is.
- *  The scroll is repeated for a moment, so the picture is taken of the settled window. */
+ *
+ *  On a phone (T-5428) the panel has no scroll bar of its own (the whole list is drawn as cards of the
+ *  page) and the page scrolls: there the page goes to the lines of the document (the top state, so the
+ *  picture shows the lines and not the header of the document alone) or to its end (the bottom state, so
+ *  the last line of the document stands in the picture).
+ *
+ *  The scroll is repeated until the window has settled - the row of the first line of the document is mounted
+ *  at the top, the row of the last line at the bottom - so the picture is taken of the settled window and not
+ *  of the rows that were in view before. The wait is bounded by the cap of `Scrolled`. */
 const scrollWindow = (at: number) => {
-  let ticks = 0
-  let settled = false
+  let held = 0
   return () => {
-    const rows = document.querySelectorAll<HTMLElement>('[data-testid="line-saved-row"], [data-testid="line-row"], [data-testid="line-editor-row"]')
-    if (rows.length === 0) return false
-    const panel = rows[0]?.closest<HTMLElement>('[data-testid="lines-saved"], [data-testid="lines-scroll"]')
+    const dbg = (text: string) => {
+      let el = document.getElementById('__dbg')
+      if (!el) {
+        el = document.createElement('div')
+        el.id = '__dbg'
+        el.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;background:#c00;color:#fff;font:11px monospace;padding:1px;max-width:380px'
+        document.body.appendChild(el)
+      }
+      el.textContent = text
+    }
+    const first = document.querySelector<HTMLElement>('[data-testid="line-saved-row"], [data-testid="line-row"], [data-testid="line-editor-row"]')
+    if (!first) return false
+    const panel = first.closest<HTMLElement>('[data-testid="lines-saved"], [data-testid="lines-scroll"]')
     if (!panel) return false
-    if (panel.scrollHeight > panel.clientHeight + 4) {
+    const rows = panel.querySelectorAll<HTMLElement>('[data-testid="line-saved-row"], [data-testid="line-row"], [data-testid="line-editor-row"]')
+    if (rows.length === 0) return false
+    if (!isPhone()) {
       // the panel holds the virtual window of the rows: it scrolls inside itself
       panel.scrollTop = at === 0 ? 0 : panel.scrollHeight
-      // the rows of that end are drawn again after the panel has been scrolled: wait for the last line of
-      // the document, else the picture is taken of the rows that were in view before
-      const number = rows[rows.length - 1]?.querySelector('td.is-idx')?.textContent?.trim()
-      if (at === 1 && number && number !== LAST_LINE) {
-        ticks += 1
-        return ticks > 6
-      }
-      settled = true
+      // the rows of that end are drawn again after the panel has been scrolled: wait for the row of the
+      // first line of the document at the top, for the row of the last line at the bottom
+      const reached = at === 0 ? numberOfRow(rows[0]) === FIRST_LINE : numberOfRow(rows[rows.length - 1]) === LAST_LINE
+      return reached
     }
-    if (settled && at === 0) {
-      // the top of the virtual window: the first line of the document
-      const first = rows[0]
-      if (first && first.getBoundingClientRect().height === 0) {
-        ticks += 1
-        return ticks > 6
-      }
+    // a phone (T-5428): the lines are cards of the page, the panel of the rows has no scroll bar of its
+    // own and the page scrolls
+    const page = pageScroller()
+    let want = 0
+    if (at === 0) {
+      const lines = document.querySelector<HTMLElement>('.lf-le__saved')
+      if (!lines) return false
+      want = Math.max(0, lines.getBoundingClientRect().top + page.scrollTop - 8)
+    } else {
+      want = page.scrollHeight
     }
-    ticks += 1
-    return ticks > 6
+    page.scrollTop = want
+    // the browser scrolls the page again when the editor takes the focus: the scroll is put back and the
+    // picture is taken only when it holds for a moment
+    const ok = Math.abs(page.scrollTop - (at === 0 ? want : page.scrollHeight - page.clientHeight)) <= 2
+    held = ok ? held + 1 : 0
+    dbg(`st=${page.scrollTop} want=${want} sh=${page.scrollHeight} ch=${page.clientHeight} held=${held}`)
+    return held >= SETTLED_TICKS
   }
 }
 /** REQ-775 AC6: the editor of the document (the draft in edit mode) with the rows at `at`. */
