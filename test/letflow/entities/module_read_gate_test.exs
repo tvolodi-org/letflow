@@ -15,6 +15,8 @@ defmodule Letflow.Entities.ModuleReadGateTest do
   alias Letflow.Entities.Views
   alias Letflow.Modules.Assets.Cards
   alias Letflow.Modules.TenantModule
+  alias Letflow.Support.RoleScopeGrantsFixture, as: RSG
+  alias Letflow.Support.ScopeEnforcementFixture
 
   setup do
     ctx = S.setup_oidc!([:a, :b])
@@ -100,6 +102,30 @@ defmodule Letflow.Entities.ModuleReadGateTest do
     assert api(:get, "/entity-views/#{ctx.view.id}", ctx.sk).status == 404
     all = items(api(:get, "/entity-views", ctx.sk))
     refute Enum.any?(all, &(&1["entity_type"] == "assets_card"))
+  end
+
+  # IMPL-526-A: GET /entities/definitions/active/:name of a SCOPED storekeeper under `on`.
+  test "M8 scoped storekeeper: the definition of assets_card follows the switch", ctx do
+    schema = ctx.a.schema_name
+    first = api(:get, "/instances", ctx.sk)
+    user_id = first.assigns.auth_context.user_id
+    group = RSG.group_of!(schema, "STOREKEEPER")
+    _removed = RSG.raw_delete_rows!(schema, group, "STOREKEEPER")
+    :ok = RSG.raw_user_row!(schema, user_id, "STOREKEEPER", RSG.node!(schema))
+    :ok = ScopeEnforcementFixture.set_stored_mode!(ctx.a.tenant_id, :on)
+
+    definition = fn name -> api(:get, "/entities/definitions/active/" <> name, ctx.sk) end
+
+    assert definition.("assets_card").status == 200
+
+    off!(schema)
+    refused = definition.("assets_card")
+    absent = definition.("no_such_type")
+
+    assert refused.status == 404
+
+    assert Map.delete(Jason.decode!(refused.resp_body), "trace_id") ==
+             Map.delete(Jason.decode!(absent.resp_body), "trace_id")
   end
 
   test "M4 switch ON (default install): the storekeeper reads the card and the view", ctx do
