@@ -30,7 +30,7 @@ export const DOC_REASONS = [
   'unknown_kind', 'field_not_allowed', 'field_required', 'field_invalid', 'lines_count', 'reason_required',
   'event_time_invalid',
   // Change of kind (REQ-759): the reasons of kind_change_checks.ex and of the stock tracking check (`tracking_reason`).
-  'item_not_active', 'unit_not_valid', 'lot_not_valid', 'lot_required', 'lot_not_allowed', 'lot_expiry_missing',
+  'too_many_lines_to_post', 'item_not_active', 'unit_not_valid', 'lot_not_valid', 'lot_required', 'lot_not_allowed', 'lot_expiry_missing',
   'tracking_invalid', 'location_not_active', 'inventory_number_taken',
   // Opening (decision 0083): the issue-time refusals that are not line checks, and the external reference pair.
   'register_unreadable', 'external_ref_taken', 'external_ref_pair',

@@ -5,6 +5,7 @@ import DocumentNewPage from '@/modules/assets/documents/DocumentNewPage'
 import DocumentPage from '@/modules/assets/documents/DocumentPage'
 import type { FixtureRoute, HarnessScreen } from '../types'
 import { OpenCellPicker } from './assetsDocumentsOpening'
+import { ClickIssueTwice } from './assetsDocumentsIssueRefused'
 import { ClickButton, EDIT_LABELS, SAVE_LABELS, routes as baseRoutes, withAuth } from './assetsDocuments'
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
@@ -76,6 +77,15 @@ const cellPicker = (name: string, field: string, term?: string) =>
     </OpenCellPicker>
   ))
 
+/** T-5640: the issue of a document with too many lines is refused; the shot clicks Issue and the confirm button. */
+const refusedIssueRoutes: FixtureRoute[] = [
+  {
+    match: (path, method) => path.endsWith('/kc-draft/issue') && method === 'POST',
+    reply: () => ({ status: 422, body: { title: 'Unprocessable', reason: 'too_many_lines_to_post' } }),
+  },
+  ...routes,
+]
+
 export const assetsKindChangeScreens: HarnessScreen[] = [
   cellPicker('asset-document-kc-picker', 'assetOrgUnit'),
   cellPicker('asset-document-kc-picker-person', 'actualUser'),
@@ -86,4 +96,5 @@ export const assetsKindChangeScreens: HarnessScreen[] = [
   view('asset-document-kc-issued', 'kc-issued'),
   view('asset-document-kc-posted', 'kc-posted'),
   view('asset-document-kc-empty-lines', 'kc-empty'),
+  { ...view('asset-document-kc-issue-too-long', 'kc-draft', (e) => <ClickIssueTwice>{e}</ClickIssueTwice>), routes: refusedIssueRoutes },
 ]
