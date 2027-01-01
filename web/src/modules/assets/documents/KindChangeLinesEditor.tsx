@@ -17,7 +17,9 @@ import type { LeCellCtx, LeColumn, LeError } from '@/components/ui/lines/types'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useLinesMode } from '@/hooks/useLinesMode'
 import { useNames } from '../assetsNames'
-import { usePickerOptions, anyPickerTruncated } from '../assetsPickers'
+import { usePickerOptions, usePickerState, useWithCurrents, anyPickerTruncated, refOptions, refText, type PickerOption } from '../assetsPickers'
+import type { RefPickerDisplay } from '@/components/ui/RefPicker'
+import { LineRecordCell } from './LineRecordCell'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { buildItemCatalog } from './assetLinesCatalog'
@@ -58,9 +60,16 @@ export function KindChangeLinesEditor(props: {
   const [mode, setMode] = useLinesMode(KIND_CHANGE_LINES_SCREEN_ID)
   const { lines, onLineCount } = props
   const items = usePickerOptions('catalog_item')
-  const locations = usePickerOptions('location_node')
-  const employees = usePickerOptions('org_employee')
-  const orgUnits = usePickerOptions('org_unit')
+  const locationState = usePickerState('location_node')
+  const employeeState = usePickerState('org_employee')
+  const orgUnitState = usePickerState('org_unit')
+  const locations = locationState.options
+  const employees = employeeState.options
+  const orgUnits = orgUnitState.options
+  // a stored value the list does not hold (retired since) stays visible by its name (REQ-970)
+  const locationChoices = useWithCurrents('location_node', locationState, lines.flatMap((l) => [l.stockLocationId, l.assetLocationId]))
+  const employeeChoices = useWithCurrents('org_employee', employeeState, lines.flatMap((l) => [l.stockResponsibleId, l.materialResponsibleId, l.actualUserId]))
+  const orgUnitChoices = useWithCurrents('org_unit', orgUnitState, lines.map((l) => l.assetOrgUnitId))
   const catalog = useMemo(() => buildItemCatalog(items), [items])
   const uomIds = lines.map((l) => l.uomId).filter((x) => x !== '')
   const lotIds = lines.map((l) => l.lotId).filter((x) => x !== '')
@@ -68,6 +77,7 @@ export function KindChangeLinesEditor(props: {
   const dash = t('assets.common.dash')
   const pick = t('assets.doc.pick')
   const none = t('assets.doc.pickNone')
+  const person = t('assets.doc.personPlaceholder')
 
   const columns = useMemo<LeColumn<Line>[]>(() => {
     const base = kindChangeLineColumns((id) => intl.formatMessage({ id }))
@@ -97,7 +107,16 @@ export function KindChangeLinesEditor(props: {
       view: (l: Line) => l[field] || dash,
       paste: (line: Line, value: string) => ({ line: { ...line, [field]: value.trim() } }),
     })
-    const labelOf = (opts: SelectOption[], id: string) => (id === '' ? dash : opts.find((o) => o.value === id)?.label ?? id)
+    const record = (key: string, field: keyof Line, choices: PickerOption[], extra: { display?: RefPickerDisplay; none?: string; placeholder?: string } = {}) => ({
+      cell: (ctx: Ctx) => (
+        <LineRecordCell ctx={ctx} testId={`asset-kc-${key}`} label={label(key)} value={ctx.line[field]} onChange={(v) => ctx.patch({ [field]: v } as Partial<Line>)} options={refOptions(choices)} {...extra} />
+      ),
+      view: (l: Line) => {
+        const chosen = choices.find((o) => o.value === l[field])
+        return chosen ? refText(chosen, extra.display ?? 'name') : dash
+      },
+      paste: (line: Line, value: string) => ({ line, reason: value.trim() === '' ? undefined : formatLines(locale, 'r.lotPaste', { x: value }) }),
+    })
     const label = (key: string) => t(`assets.doc.kc.col.${key}`)
     const byKey: Record<string, Partial<LeColumn<Line>>> = {
       item: {
@@ -151,22 +170,22 @@ export function KindChangeLinesEditor(props: {
         view: (l) => (l.quantity === '' ? dash : formatQuantity(l.quantity, intl.locale)),
         paste: (line, value) => ({ line: { ...line, quantity: normalizeDecimal(value) } }),
       },
-      stockLocation: select(label('stockLocation'), 'stockLocationId', locations, pick, (l) => labelOf(locations, l.stockLocationId)),
-      stockResponsible: select(label('stockResponsible'), 'stockResponsibleId', employees, pick, (l) => labelOf(employees, l.stockResponsibleId)),
+      stockLocation: record('stockLocation', 'stockLocationId', locationChoices),
+      stockResponsible: record('stockResponsible', 'stockResponsibleId', employeeChoices, { placeholder: person }),
       targetKind: select(
         label('targetKind'), 'targetKind', TARGET_KINDS.map((k) => ({ value: k, label: t(`assets.doc.kc.target.${k}`) })), pick,
         (l) => (l.targetKind === '' ? dash : t(`assets.doc.kc.target.${l.targetKind}`)),
       ),
       inventoryNumber: text(label('inventoryNumber'), 'inventoryNumber'),
       assetName: text(label('assetName'), 'assetName'),
-      assetOrgUnit: select(label('assetOrgUnit'), 'assetOrgUnitId', orgUnits, t('assets.doc.kc.orgUnitDefault'), (l) => labelOf(orgUnits, l.assetOrgUnitId)),
-      assetLocation: select(label('assetLocation'), 'assetLocationId', locations, pick, (l) => labelOf(locations, l.assetLocationId)),
-      materialResponsible: select(label('materialResponsible'), 'materialResponsibleId', employees, pick, (l) => labelOf(employees, l.materialResponsibleId)),
-      actualUser: select(label('actualUser'), 'actualUserId', employees, none, (l) => labelOf(employees, l.actualUserId)),
+      assetOrgUnit: record('assetOrgUnit', 'assetOrgUnitId', orgUnitChoices, { display: 'codeName', none: t('assets.doc.kc.orgUnitDefault') }),
+      assetLocation: record('assetLocation', 'assetLocationId', locationChoices),
+      materialResponsible: record('materialResponsible', 'materialResponsibleId', employeeChoices, { placeholder: person }),
+      actualUser: record('actualUser', 'actualUserId', employeeChoices, { none, placeholder: person }),
     }
     return base.map((c) => ({ key: c.key, colId: c.colId, label: c.label, num: c.num, view: () => dash, ...byKey[c.key] }) as LeColumn<Line>)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, locations, employees, orgUnits, name, locale, intl])
+  }, [catalog, locationChoices, employeeChoices, orgUnitChoices, name, locale, intl])
 
   const errors = useMemo(() => {
     const out: Record<number, LeError[]> = {}

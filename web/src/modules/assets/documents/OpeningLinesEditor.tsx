@@ -18,7 +18,6 @@ import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { normalizeDecimal } from '@/components/ui/lines/pasteRows'
 import { formatLines } from '@/components/ui/lines/linesMessages'
 import { Button } from '@/components/ui/Button'
-import { Select, type SelectOption } from '@/components/ui/Select'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import type { LeCellCtx, LeColumn, LeError, LeImportController, LeScanResult } from '@/components/ui/lines/types'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
@@ -27,7 +26,8 @@ import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { MAX_FILE_BYTES } from '@/pages/admin/import/importModel'
 import { downloadTemplate, runImport } from '@/pages/admin/import/importApi'
 import { useNames } from '../assetsNames'
-import { anyPickerTruncated, usePickerOptions, usePickerState } from '../assetsPickers'
+import { anyPickerTruncated, refOptions, refText, usePickerState, useWithCurrents } from '../assetsPickers'
+import { LineRecordCell } from './LineRecordCell'
 import { ASSETS_CARD_WRITE } from '../assetsPermissions'
 import { assetDocumentsApi, type AssetDocument } from './assetDocuments.api'
 import { assetLabel, buildAssetCatalog } from './assetLinesCatalog'
@@ -84,13 +84,18 @@ export function OpeningLinesEditor(props: {
   const { lines, onLineCount } = props
   const { can } = useAccess()
   const { options, status } = usePickerState('assets_card')
-  const locations = usePickerOptions('location_node')
-  const employees = usePickerOptions('org_employee')
+  const locationState = usePickerState('location_node')
+  const employeeState = usePickerState('org_employee')
+  const locations = locationState.options
+  const employees = employeeState.options
+  // a stored value the list does not hold (retired since) stays visible by its name (REQ-970)
+  const locationChoices = useWithCurrents('location_node', locationState, lines.map((l) => l.locationId))
+  const employeeChoices = useWithCurrents('org_employee', employeeState, lines.flatMap((l) => [l.responsibleId, l.userId]))
   const catalog = useMemo(() => buildAssetCatalog(options), [options])
   const name = useNames(lines.some((l) => l.assetId !== '') ? [{ assets_card: lines.filter((l) => l.assetId !== '').map((l) => l.assetId) }] : [])
   const dash = t('assets.common.dash')
-  const pick = t('assets.doc.pick')
   const none = t('assets.doc.pickNone')
+  const person = t('assets.doc.personPlaceholder')
   const cardOf = (id: string) => {
     const c = catalog.byId(id)
     return c && c.cardKind !== '' ? { kind: c.cardKind } : undefined
@@ -102,12 +107,14 @@ export function OpeningLinesEditor(props: {
 
   const columns = useMemo<LeColumn<Line>[]>(() => {
     const base = openingLineColumns((id) => intl.formatMessage({ id }))
-    const labelOf = (opts: SelectOption[], id: string) => (id === '' ? dash : opts.find((o) => o.value === id)?.label ?? id)
-    const select = (label: string, field: 'locationId' | 'responsibleId' | 'userId', opts: SelectOption[], placeholder: string) => ({
+    const record = (field: 'locationId' | 'responsibleId' | 'userId', key: string, choices: typeof locationChoices, extra: { none?: string; placeholder?: string }) => ({
       cell: (ctx: LeCellCtx<Line>) => (
-        <Select label={label} hideLabel value={ctx.line[field]} onChange={(v) => ctx.patch({ [field]: v } as Partial<Line>)} options={opts} placeholder={placeholder} />
+        <LineRecordCell ctx={ctx} testId={`asset-opening-${key}`} label={label(key)} value={ctx.line[field]} onChange={(v) => ctx.patch({ [field]: v } as Partial<Line>)} options={refOptions(choices)} {...extra} />
       ),
-      view: (l: Line) => labelOf(opts, l[field]),
+      view: (l: Line) => {
+        const chosen = choices.find((o) => o.value === l[field])
+        return chosen ? refText(chosen, 'name') : dash
+      },
       paste: (line: Line, text: string) => ({ line, reason: text.trim() === '' ? undefined : formatLines(locale, 'r.lotPaste', { x: text }) }),
     })
     const label = (key: string) => intl.formatMessage({ id: `assets.doc.opening.col.${key}` })
@@ -157,9 +164,9 @@ export function OpeningLinesEditor(props: {
         view: (l) => (l.quantity === '' ? dash : formatQuantity(l.quantity, intl.locale)),
         paste: (line, text) => ({ line: { ...line, quantity: normalizeDecimal(text) } }),
       },
-      location: select(label('location'), 'locationId', locations, none),
-      responsible: select(label('responsible'), 'responsibleId', employees, pick),
-      user: select(label('user'), 'userId', employees, none),
+      location: record('locationId', 'location', locationChoices, { none }),
+      responsible: record('responsibleId', 'responsible', employeeChoices, { placeholder: person }),
+      user: record('userId', 'user', employeeChoices, { none, placeholder: person }),
       // Read-only: the card's own values (no cell, so no input; a paste is ignored).
       cost: { view: (l) => formatMoney(fieldOf(l.assetId, 'acquisition_cost'), intl.locale) || dash, paste: (line) => ({ line }) },
       depreciation: { view: (l) => formatMoney(fieldOf(l.assetId, 'accumulated_depreciation'), intl.locale) || dash, paste: (line) => ({ line }) },
@@ -167,7 +174,7 @@ export function OpeningLinesEditor(props: {
     }
     return base.map((c) => ({ key: c.key, colId: c.colId, label: c.label, num: c.num, view: () => dash, ...byKey[c.key] }) as LeColumn<Line>)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, options, locations, employees, locale, intl])
+  }, [catalog, options, locationChoices, employeeChoices, locale, intl])
 
   const errors = useMemo(() => {
     const out: Record<number, LeError[]> = {}
