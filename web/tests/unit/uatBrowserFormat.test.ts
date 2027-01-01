@@ -793,3 +793,25 @@ describe('the leave scenarios prove the balance through the register (T-4462)', 
     expect(readPath({ movements: [{ ...row, ...wrong, id: 'm1' }] }, path)).toBeUndefined()
   })
 })
+
+describe('guard: a scenario chooses the year of its days on the working calendar (T-5595)', () => {
+  // HrCalendarPage opens on the CURRENT year, and the buttons of a new day and of a swap exist only in a
+  // year the company has opened. The scenarios open the year of the month before the run
+  // (`previous_month_year`), which in January is not the current year, so the walk has to choose it.
+  type Ui = { open?: string; click?: unknown; fill?: Record<string, string> }
+  const files = readdirSync(DIR).filter(
+    (f) => f.endsWith('.json') && readFileSync(join(DIR, f), 'utf8').includes('menu:Рабочий календарь'),
+  )
+  it('finds the walks of the calendar screen', () =>
+    expect(files).toEqual(expect.arrayContaining(['BP-HR-92-holiday-ui.json', 'BP-HR-93-transfer-ui.json'])))
+  it.each(files)('%s fills the year and shows it before any other click', (f) => {
+    const s = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as { steps: { ui?: Ui[] }[] }
+    const ui = s.steps.flatMap((st) => st.ui ?? [])
+    const after = ui.slice(ui.findIndex((el) => el.open === 'menu:Рабочий календарь') + 1)
+    expect(after.slice(0, 3)).toEqual([
+      { fill: { Год: '${previous_month_year}' } },
+      { click: 'Показать год' },
+      { expect_visible: 'Дни ${previous_month_year} года' },
+    ])
+  })
+})
