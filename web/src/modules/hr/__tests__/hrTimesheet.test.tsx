@@ -222,46 +222,37 @@ describe('H6-4 the month timesheet of the officer', () => {
     const { container } = renderPage()
     await screen.findByText('Invented Person One')
 
-    // The screen replaces its toolbar while the month it shows is loading, so a select is read again
-    // before every change: a change on a node that is no longer on the page changes nothing, and the
-    // grid would then show the year the screen opened with instead of the year that was picked.
-    const select = async (name: string): Promise<HTMLSelectElement> => {
-      const found = await waitFor(() => {
-        const el = container.querySelector(`select[name="${name}"]`) as HTMLSelectElement | null
-        expect(el).not.toBeNull()
-        return el
-      })
-      return found as HTMLSelectElement
-    }
-    const monthName = (): string | null => {
-      const el = container.querySelector('select[name="hr-timesheet-month"]') as HTMLSelectElement | null
-      return el === null ? null : el.selectedOptions[0].textContent
+    // The page draws its toolbar again while a sheet loads, so a select is read anew for every change,
+    // after the sheet of the change before is on screen (T-5570: a held element was a detached one, and
+    // the change of the year did nothing)
+    const pick = async (name: 'year' | 'month', value: string) => {
+      await screen.findByText('Invented Person One')
+      const select = () => container.querySelector(`select[name="hr-timesheet-${name}"]`) as HTMLSelectElement
+      fireEvent.change(select(), { target: { value } })
+      await screen.findByText('Invented Person One')
+      return select()
     }
 
     // the month select shows the NAME of the month, never its number
-    fireEvent.change(await select('hr-timesheet-month'), { target: { value: '2' } })
-    await waitFor(() => expect(monthName()).toBe('February'))
-    fireEvent.change(await select('hr-timesheet-month'), { target: { value: '6' } })
-    await waitFor(() => expect(monthName()).toBe('June'))
+    expect((await pick('month', '2')).selectedOptions[0].textContent).toBe('February')
+    expect((await pick('month', '6')).selectedOptions[0].textContent).toBe('June')
 
     // February of the year the screen offers (the last of its years): the header of every day carries
     // the number of the day and the letter of its weekday, never the name of a weekday
-    const year = await select('hr-timesheet-year')
+    await screen.findByText('Invented Person One')
+    const year = container.querySelector('select[name="hr-timesheet-year"]') as HTMLSelectElement
     const thisYear = year.options[year.options.length - 1].value
-    fireEvent.change(year, { target: { value: thisYear } })
-    fireEvent.change(await select('hr-timesheet-month'), { target: { value: '2' } })
-    // the screen is asked for the year and the month that were picked: the header belongs to them
-    await waitFor(() =>
-      expect(
-        clientMock.get.mock.calls.map((call) => String(call[0] as string)),
-      ).toContain(`${SHEET_PATH}/${thisYear}/2`),
-    )
-    const headers = await screen.findAllByText(/^\d{1,2} [A-ZА-Я]$/)
-    expect(headers.length).toBeGreaterThan(20)
-    expect(headers.every((h) => /^\d{1,2} [SMTWFS]$/.test(h.textContent ?? ''))).toBe(true)
+    await pick('year', thisYear)
+    await pick('month', '2')
     // the first day of the month carries the letter of ITS weekday
     const first = new Date(Date.UTC(Number(thisYear), 1, 1)).getUTCDay()
-    expect(headers[0].textContent).toBe(`1 ${['S', 'M', 'T', 'W', 'T', 'F', 'S'][first]}`)
+    await waitFor(() => {
+      const headers = screen.getAllByText(/^\d{1,2} [A-ZА-Я]$/)
+      expect(headers.length).toBeGreaterThan(20)
+      expect(headers.every((h) => /^\d{1,2} [SMTWFS]$/.test(h.textContent ?? ''))).toBe(true)
+      expect(headers[0].textContent).toBe(`1 ${['S', 'M', 'T', 'W', 'T', 'F', 'S'][first]}`)
+    })
+    expect(clientMock.get.mock.calls.map((c) => c[0])).toContain(`${SHEET_PATH}/${thisYear}/2`)
   })
 
   it('names the month and the weekday of a day in Russian too', async () => {
