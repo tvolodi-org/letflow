@@ -114,7 +114,7 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "${previous_month_year}-01-01",
+          "order_date": "${run_year}-01-01",
           "basis": "UAT: план на квартал ${run_id}",
           "body": { "reason": "UAT: квартальная премия ${run_id}", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
           "employees": ["${employee_card_id}"]
