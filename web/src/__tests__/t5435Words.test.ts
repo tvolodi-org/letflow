@@ -268,12 +268,18 @@ function findPlaceWords(files: string[], assets: boolean): Finding[] {
             why = "the English 'place' alone"
           }
         } else if (lang === 'ru') {
-          if (!assets && /\bмест\w*/i.test(word) && !/хранения/i.test(word)) why = "the Russian 'место' alone"
+          // The letters of the Russian are not `\w` in JavaScript, so a word boundary is named
+          // with the letters of every script: the old `\b` never stood before a Russian word.
+          if (!assets && /(?<![\p{L}])мест\p{L}*(?![\p{L}])/iu.test(word) && !/хранения/iu.test(word)) {
+            why = "the Russian 'место' alone"
+          }
           // a word repeated by a replacement run twice ('Разделы места хранения хранения')
-          else if (/\b(\w{3,})\s+\1\b/i.test(word)) why = `the Russian '${word.match(/\b(\w{3,})\s+\1\b/i)?.[1]}' twice`
+          else if (/(?<![\p{L}])(\p{L}{3,})\s+\1(?![\p{L}])/iu.test(word)) {
+            why = `the Russian '${word.match(/(?<![\p{L}])(\p{L}{3,})\s+\1(?![\p{L}])/iu)?.[1]}' twice`
+          }
         } else if (lang === 'kk') {
           // the verb "to carry out" (орындау, орындалды) is another word; "Орнына" is "instead"
-          if (!assets && /\bорын(?!дау|даң|дал|дарып)\w*/i.test(word) && !/сақтау/i.test(word)) {
+          if (!assets && /(?<![\p{L}])орын(?!дау|даң|дал|дарып)\p{L}*(?![\p{L}])/iu.test(word) && !/сақтау/iu.test(word)) {
             why = "the Kazakh 'орын' alone"
           }
         }

@@ -126,7 +126,7 @@ const en: Record<string, string> = {
 const ru: Record<string, string> = {
   'locations.tree.tabDetails': 'Сведения',
   'locations.tree.tabCodes': 'Коды',
-  'locations.tree.tabsLabel': 'Разделы места хранения',
+  'locations.tree.tabsLabel': 'Разделы места хранения хранения',
   'locations.common.code': 'Код',
   'locations.common.name': 'Наименование',
   'locations.common.kind': 'Вид',
