@@ -130,7 +130,7 @@ test.describe('OBS-04 timeline browser flow', () => {
       await firstInstanceLink.click()
     }
 
-    await expect(page.getByRole('heading', { name: 'Instance' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Running process', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Timeline' }).click()
     await expect(page.getByRole('heading', { name: 'Timeline' })).toBeVisible()
 

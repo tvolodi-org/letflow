@@ -226,7 +226,7 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
 
     await expect(page.getByTestId('instance-board-table')).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Process number' })).toBeVisible()
-    await expect(page.getByRole('columnheader', { name: 'Process' })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Process', exact: true })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Correlation Key' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Started' })).toBeVisible()
@@ -261,7 +261,7 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
     await page.getByTestId('submit-start-instance').click()
 
     await page.waitForURL(/\/instances\//, { timeout: 12_000 })
-    await expect(page.getByRole('heading', { name: 'Instance' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Running process', exact: true })).toBeVisible()
     await shot(page, '04-start-navigate-detail')
     // VERDICT: Screen shows instance detail page after submitting Start Instance.
   })
@@ -272,7 +272,7 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
     await navigateSpa(page, `/instances/${seededInstanceId}`)
     await assertNoErrorBoundary(page)
 
-    await expect(page.getByRole('heading', { name: 'Instance' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Running process', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Definition Snapshot' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Variables' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Active Tasks' })).toBeVisible()
@@ -364,7 +364,7 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
 
     await navigateSpa(page, `/instances/${cancellableInstanceId}`)
     await assertNoErrorBoundary(page)
-    await expect(page.getByRole('heading', { name: 'Instance' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Running process', exact: true })).toBeVisible()
     await expect(page.getByText('ACTIVE').first()).toBeVisible()
 
     await page.getByRole('button', { name: 'Cancel' }).click()
