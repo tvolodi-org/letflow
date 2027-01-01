@@ -131,9 +131,10 @@ defmodule Letflow.CountryPack.WorkingCalendar do
   weekend holiday too. Moved days off, weekends, short days and worked-instead days always count
   (the BA decision D2 of the H5 design, UNVERIFIED against the Labour Code).
 
-  Answers `{:ok, %{days, excluded: [%{date, name}], setting}}`, or `{:error, :calendar_missing}`
-  when holidays are to be excluded and some year of the span has no rows for the country (the
-  count would silently include holidays), or `{:error, :bad_span}` when `to` is before `from`.
+  Answers `{:ok, %{days, excluded: [%{date, name}], setting}}` (the excluded days in the order of
+  the calendar), or `{:error, :calendar_missing}` when holidays are to be excluded and some year
+  of the span has no rows for the country (the count would silently include holidays), or
+  `{:error, :bad_span}` when `to` is before `from`.
   """
   @spec leave_days(String.t(), Date.t(), Date.t(), String.t() | nil) ::
           {:ok,
