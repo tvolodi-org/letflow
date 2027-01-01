@@ -278,7 +278,7 @@ class VoiceController extends ChangeNotifier {
       _show(VoiceStatus.problem, 'stock.voice.mic.unavailable');
       return;
     }
-    await _send(() => api.draftAudio(bytes, l, kind: _formKind));
+    await _send(() => api.draftAudio(bytes, l, kind: _formKind), spoken: true);
     if (!_disposed && _lastDraft?.isPostCommand == true && !training) {
       onPostCommand?.call(bytes, l);
     }
@@ -461,7 +461,10 @@ class VoiceController extends ChangeNotifier {
     );
   }
 
-  Future<void> _send(Future<VoiceDraft> Function() call) async {
+  Future<void> _send(
+    Future<VoiceDraft> Function() call, {
+    bool spoken = false,
+  }) async {
     _lastDraft = null;
     _show(VoiceStatus.sending, 'stock.voice.sending');
     _cap = Timer(
@@ -506,7 +509,13 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     if (draft.isPostCommand && !training && onPostCommand != null) {
-      _show(VoiceStatus.ready, 'stock.voice.post.heard');
+      // T-5645: only the SPOKEN command opens the confirmation (the server
+      // needs the audio of the command). A typed one is recognised and posts
+      // nothing, so the answer must not promise a confirmation.
+      _show(
+        VoiceStatus.ready,
+        spoken ? 'stock.voice.post.heard' : 'stock.voice.post.typed',
+      );
       return;
     }
     if (training &&
