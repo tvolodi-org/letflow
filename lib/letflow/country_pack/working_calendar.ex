@@ -53,7 +53,7 @@ defmodule Letflow.CountryPack.WorkingCalendar do
             }
           end
         end)
-        |> Enum.sort_by(&{&1.country, &1.date, &1.kind})
+        |> Enum.sort_by(& &1.country)
 
   dups = Enum.frequencies_by(@rows, &{&1.country, &1.date, &1.kind})
 
@@ -74,7 +74,7 @@ defmodule Letflow.CountryPack.WorkingCalendar do
   @doc "Rows of one country and year, ordered by date."
   @spec rows(String.t(), integer()) :: [row()]
   def rows(country, year),
-    do: Enum.filter(@rows, &(&1.country == country and &1.date.year == year))
+    do: @rows |> Enum.filter(&(&1.country == country and &1.date.year == year)) |> sort_rows()
 
   @doc "True when the country has rows for the year."
   @spec covers?(String.t(), integer()) :: boolean()
@@ -166,7 +166,38 @@ defmodule Letflow.CountryPack.WorkingCalendar do
               Date.compare(r.date, to) != :gt,
               do: %{date: r.date, name: r.name}
 
-        {:ok, %{days: total - length(excluded), excluded: excluded, setting: "excluded"}}
+        {:ok,
+         %{
+           days: total - length(excluded),
+           excluded: Enum.sort_by(excluded, & &1.date, Date),
+           setting: "excluded"
+         }}
     end
+  end
+
+  @doc """
+  The rows in the order of the calendar: the country, then the date compared with
+  `Date.compare/2`, then the kind.
+
+  A `Date` is a struct, and the term order of two structs is the order of their fields (the day
+  of the month before the month), NOT the order of the calendar: in the term order the 21st of
+  March comes before the 8th of March, and the 1st of January 2026 before the 31st of December
+  2025. The rows of the pack and the rows a caller brings are sorted with this one function, so
+  the order of the calendar is one rule and not two.
+
+  The rows of the pack are grouped by the country when the module is compiled (a module
+  attribute cannot call a function of its own module); the dates are ordered by the reads that
+  return them (`rows/2`).
+  """
+  @spec sort_rows([row()]) :: [row()]
+  def sort_rows(rows) when is_list(rows) do
+    Enum.sort_by(rows, &{&1.country, &1.date, &1.kind}, fn {country1, date1, kind1},
+                                                           {country2, date2, kind2} ->
+      cond do
+        country1 != country2 -> country1 < country2
+        date1 != date2 -> Date.compare(date1, date2) == :lt
+        true -> kind1 <= kind2
+      end
+    end)
   end
 end
