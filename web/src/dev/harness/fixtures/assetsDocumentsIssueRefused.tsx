@@ -28,7 +28,7 @@ const refusedRoutes: FixtureRoute[] = [
 ]
 
 /** Harness only: clicks Issue on the page, then the Issue button of the confirm dialog (a shot cannot click). */
-function ClickIssueTwice({ children }: { children: ReactElement }): ReactElement {
+export function ClickIssueTwice({ children }: { children: ReactElement }): ReactElement {
   useEffect(() => {
     let step = 0
     const id = window.setInterval(() => {
