@@ -138,22 +138,33 @@ const view = (name: string, id: string, extra?: (el: ReactElement) => ReactEleme
 
 /** REQ-970: a shot cannot click. This opens the line editor of the first line (the lines panel of a document is
  *  narrow on a desktop, so the line by line editor carries the cells) and focuses the field of the cell, so the
- *  list of the picker stands open. */
+ *  list of the picker stands open. Shared by the two line grids of the slice (the opening and the change of kind).
+ *
+ *  The drive repeats while the field stands: the line editor mounts its cells again when the data of the
+ *  document arrives, and a field that is mounted anew shows no list until it is focused again. The click on the
+ *  row of the saved lines is slow (every 200 ms): a click per tick keeps the editor flickering between open and
+ *  closed, and the shot then finds no editor at all.
+ *
+ *  The ready signal goes out when the STATE of the picker stands on the screen (the open list, the line
+ *  "nothing found" or the line "there is nothing to choose yet."), and the drive goes on for two seconds more:
+ *  the tool waits 650 ms after the signal, and the state must stand in the shot. */
 export function OpenCellPicker({ field, term, children }: { field: string; term?: string; children: ReactElement }): ReactElement {
   useEffect(() => {
     const release = holdHarnessReady()
     let tries = 0
-    let driven = false
+    let drives = 0
+    let held = 0
+    let out = false
     const id = window.setInterval(() => {
       tries += 1
       const input = document.querySelector<HTMLInputElement>(`[data-testid$="-${field}-input"]`)
       if (!input) {
         // the line editor of the first line: the row of the saved lines opens it
-        document.querySelector<HTMLElement>('[data-testid="line-saved-row"]')?.click()
-      } else if (!driven) {
-        driven = true
+        if (tries % 10 === 0) document.querySelector<HTMLElement>('[data-testid="line-saved-row"]')?.click()
+      } else {
+        drives += 1
         // the cell is scrolled into the view of the panel (a late column of the grid stands below the fold)
-        input.scrollIntoView({ block: 'center' })
+        if (drives === 1 || drives % 10 === 0) input.scrollIntoView({ block: 'center' })
         input.focus()
         input.click()
         if (term !== undefined) {
@@ -161,9 +172,18 @@ export function OpenCellPicker({ field, term, children }: { field: string; term?
           input.dispatchEvent(new Event('input', { bubbles: true }))
         }
       }
-      if ((driven && tries > 40) || tries > 250) {
-        window.clearInterval(id)
+      // the state of the picker: the open list, the line "nothing found", the line "nothing to choose yet."
+      const root = (input?.getAttribute('data-testid') ?? '').replace(/-input$/, '')
+      const shown = root !== '' && ['pop', 'no-match', 'empty'].some((s) => document.querySelector(`[data-testid="${root}-${s}"]`) !== null)
+      if (shown && !out) {
+        out = true
         window.setTimeout(release, 300)
+      }
+      // the drive goes on for two seconds after the signal (the shot is taken 650 ms later)
+      if (out) held += 1
+      if ((out && held > 100) || tries > 750) {
+        window.clearInterval(id)
+        release()
       }
     }, 20)
     return () => {
