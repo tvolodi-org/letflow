@@ -2,10 +2,11 @@
 /**
  * T-5604 (the GUI audit of 29 Dec 2026, "Saved lines of a document: readable columns"): the saved lines
  * are read in a narrow panel - the lines card of a document beside its list - so the table must not
- * squeeze its columns: every column is as wide as its heading, a text column (a name, a place, a
- * person) is at least 160 px and cuts its value with an ellipsis, the table that does not fit scrolls
- * sideways inside its own frame (the page does not get wider) and the number of the line and the first
- * name stay in place. A line nobody has filled is not a saved line: the list says "No lines yet".
+ * squeeze its columns: a heading that does not fit wraps onto two lines instead of being cut, a text
+ * column (a name, a place, a person) is at least 160 px and cuts its value with an ellipsis, the table
+ * that does not fit scrolls sideways inside its own frame (the page does not get wider) and the number
+ * of the line and the first name stay in place. A line nobody has filled is not a saved line: the list
+ * says "No lines yet".
  *
  * jsdom does not run the cascade, so the size half reads the CSS text (the pattern of
  * rowMenuStyle.test.tsx); the screenshots carry the proof of the pixels.
@@ -101,13 +102,24 @@ function Host(props: { lines: Ln[]; mode?: LeMode }) {
 }
 
 describe('T-5604 the saved lines of a document in a narrow panel', () => {
-  it('the table does not squeeze its columns: every column is as wide as its heading, so the heading is never cut', () => {
-    // The table of the saved lines is laid out by its content (a heading is one line and is never cut),
-    // so it is wider than the panel and scrolls inside its own frame.
+  it('the table does not squeeze its columns, and a heading that does not fit wraps instead of being cut', () => {
+    // The table of the saved lines is laid out by its content, so the table is as wide as its frame
+    // and the page does not get wider.
     expect(desktopDeclarations('.lf-le__table--saved')['table-layout']).toBe('auto')
-    // A heading of the table is one line (the released rule of the shared table).
+    // A heading of the saved lines wraps onto two lines when its column is narrower than the text:
+    // a ru or kk heading (the quantity of the receipt) is longer than the narrow panel of the lines
+    // card, and a heading that is cut at the edge of the frame cannot be read (the GUI review of
+    // 01 Jan 2027).
+    const heading = desktopDeclarations('.lf-le__table--saved th')
+    expect(heading['white-space']).toBe('normal')
+    expect(heading['height']).toBe('auto')
+    expect(heading['min-height']).toBe('var(--row-h-compact)')
+    // The released rule of the shared table keeps a heading on one line; the saved table overrides it.
     expect(components).toContain('.lf-le__table th { position: sticky; top: 0;')
-    expect(/white-space: nowrap; \}/.test(components)).toBe(true)
+    // The whole heading is in the markup (the cut of a long text is a matter of CSS, not of the DOM).
+    render(<Host lines={[line('Bolt M8', '3')]} />)
+    const heads = screen.getByTestId('lines-saved-table').querySelectorAll('thead th')
+    expect([...heads].map((th) => th.textContent?.trim())).toEqual(['#', 'Item', 'Quantity'])
   })
 
   it('the table that does not fit scrolls inside its own frame; the page does not get wider', () => {

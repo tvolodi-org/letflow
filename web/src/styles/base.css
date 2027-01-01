@@ -184,12 +184,17 @@ samp {
 /* T-5604 (the GUI audit of 29 Dec 2026, "Saved lines of a document: readable columns"): the saved lines are
    read in a narrow panel (the lines card of a document beside its list), so the table does not squeeze its
    columns - it is as wide as its content and scrolls sideways inside its own frame, and the page does not
-   get wider. Every column is at least as wide as its heading (the heading is one line and is never cut), a
-   text column (a name, a place, a person) is at least 160 px and cuts its value with an ellipsis (the
+   get wider. A heading of the table is never cut: it is as wide as its text, or it wraps (the rule below).
+   A text column (a name, a place, a person) is at least 160 px and cuts its value with an ellipsis (the
    tooltip of the cell carries the whole text). The number of the line and the first text column (the name)
    stay in place while the table scrolls. A phone keeps its cards (the rules of the phone are below). */
 @media (min-width: 641px) {
   .lf-le__table--saved { table-layout: auto; }
+  /* T-5604 (the rework of the GUI review of 01 Jan 2027): a heading of the saved lines is never cut.
+     A ru or kk heading is longer than the narrow panel of the lines card (the heading of the quantity of
+     the receipt is 157 px and the panel is 440 px wide), so the heading wraps onto two lines when its
+     column is narrower than the text, and the table stays as wide as its frame. */
+  .lf-le__table--saved th { white-space: normal; height: auto; min-height: var(--row-h-compact); padding-top: var(--space-1); padding-bottom: var(--space-1); vertical-align: bottom; }
   .lf-le__table--saved th.is-name, .lf-le__table--saved td.is-name { min-width: var(--field-w-s); }
   .lf-le__table--saved td.is-name .lf-le__cut { max-width: var(--field-w-s); }
   .lf-le__table--saved th.is-idx, .lf-le__table--saved td.is-idx { min-width: calc(var(--space-8) + var(--space-4)); }
