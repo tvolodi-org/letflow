@@ -177,12 +177,11 @@ schema-isolated business tables plus `users` and `groups` — while D3 keeps it 
 four structurally-global tables where it is a real foreign key. The tenant-schema
 tables built since are split, some carrying the column and some not, and the records
 disagree on the point (0053 D1 and 0076 D6 say no column; 0066 D5, 0067, 0068 D3,
-0074 and 0086 D2 keep the column in the tenant table), so the columns of a new tenant
-table come
-from the decision record that introduces it, not from this guide. Read both decision
-records in full before writing anything tenant-scoped — 0003 also covers Decision A
-(Ecto-idiomatic redesign, not a 1:1 SQL port) and Decision C (event-store
-insert-only, composite PK, idempotency sidecar table). S1's
+0074 and 0086 D2 keep the column in the tenant table), so the columns of a new
+tenant table come from the decision record that introduces it, not from this guide.
+Read both decision records in full before writing anything tenant-scoped — 0003 also
+covers Decision A (Ecto-idiomatic redesign, not a 1:1 SQL port) and Decision C
+(event-store insert-only, composite PK, idempotency sidecar table). S1's
 own `users`/`tenant`/tenant-binding tables (`docs/migration/stage-1-identity.md`) follow
 Decision B like every other business table.
 
