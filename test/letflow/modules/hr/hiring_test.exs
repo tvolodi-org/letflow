@@ -11,6 +11,8 @@ defmodule Letflow.Modules.Hr.HiringTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -226,7 +228,7 @@ defmodule Letflow.Modules.Hr.HiringTest do
     Map.merge(
       %{
         "kind" => "hiring",
-        "order_date" => Date.to_iso8601(Date.utc_today()),
+        "order_date" => Date.to_iso8601(Letflow.HrYearClock.today()),
         "basis" => "Labour contract",
         "employees" => [emp],
         "body" => %{"contract_id" => contract}
@@ -496,7 +498,11 @@ defmodule Letflow.Modules.Hr.HiringTest do
     assert hr_call(a, :post, "/orders/#{id}/approve", o).status == 200
 
     conn =
-      hr_call(a, :post, "/orders/#{id}/cancel", o, %{"reason" => "Mistake", "basis" => "Note"})
+      hr_call(a, :post, "/orders/#{id}/cancel", o, %{
+        "order_date" => "2026-06-15",
+        "reason" => "Mistake",
+        "basis" => "Note"
+      })
 
     assert conn.status == 201, conn.resp_body
     cid = body_of(conn)["record_id"]
@@ -533,7 +539,13 @@ defmodule Letflow.Modules.Hr.HiringTest do
     {:ok, _} = Records.update_record(attrs, a.schema_name, ManagedTypes.owner_for!(Hr))
 
     cid =
-      body_of(hr_call(a, :post, "/orders/#{id}/cancel", o, %{"reason" => "x", "basis" => "y"}))[
+      body_of(
+        hr_call(a, :post, "/orders/#{id}/cancel", o, %{
+          "order_date" => "2026-06-15",
+          "reason" => "x",
+          "basis" => "y"
+        })
+      )[
         "record_id"
       ]
 

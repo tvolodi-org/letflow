@@ -22,6 +22,8 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -134,7 +136,7 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
     # today in the K and P series (they restart every year)
     %{
       "kind" => kind,
-      "order_date" => Date.to_iso8601(Date.utc_today()),
+      "order_date" => Date.to_iso8601(Letflow.HrYearClock.today()),
       "basis" => "Invented basis",
       "employees" => ids,
       "body" => body
@@ -275,6 +277,7 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
 
       cancel =
         hr_call(ctx, :post, "/orders/#{id}/cancel", %{
+          "order_date" => "2026-06-15",
           "reason" => "Invented",
           "basis" => "Invented"
         })
@@ -304,7 +307,11 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
 
   defp cancel_draft!(ctx, id) do
     cancel =
-      hr_call(ctx, :post, "/orders/#{id}/cancel", %{"reason" => "Invented", "basis" => "Invented"})
+      hr_call(ctx, :post, "/orders/#{id}/cancel", %{
+        "order_date" => "2026-06-15",
+        "reason" => "Invented",
+        "basis" => "Invented"
+      })
 
     assert cancel.status == 201
     Jason.decode!(cancel.resp_body)["record_id"]
