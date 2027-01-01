@@ -7,6 +7,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import MaintenanceCalendarPage from '@/modules/maintenance/MaintenanceCalendarPage'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { OpenPicker } from '../fixtureFocus'
 
 const MONTH = new Date().toISOString().slice(0, 7)
 const day = (n: number) => `${MONTH}-${String(n).padStart(2, '0')}`
@@ -104,6 +105,21 @@ const FILTERED_DUE = [
 ]
 
 export const maintenanceCalendarScreens: HarnessScreen[] = [
+  {
+    // REQ-970: the class filter of the calendar, the list of the picker open (a shot cannot click). On a
+    // phone the filters stand behind the button of the bar, so the sheet opens first and the list of the
+    // class opens in it (the design of 1 Jan 2027: the calendar at 390 px with the filters open and the
+    // list of the classes open).
+    name: 'maintenance-calendar-class',
+    initialPath: '/calendar',
+    routePattern: '/calendar',
+    routes: routes(ORDERS, DUE, false),
+    render: () => (
+      <OpenPicker picker="calendar-filter-class" click="filter-bar-filters">
+        {page()}
+      </OpenPicker>
+    ),
+  },
   { name: 'maintenance-calendar', ...base, routes: routes(ORDERS, DUE, false) },
   { name: 'maintenance-calendar-empty', ...base, routes: routes([], [], false) },
   { name: 'maintenance-calendar-truncated', ...base, routes: routes(ORDERS, DUE, true) },

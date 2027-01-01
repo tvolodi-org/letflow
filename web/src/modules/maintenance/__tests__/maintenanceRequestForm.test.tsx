@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { API, WITH_ALL, fakeServer, renderMaintenance, type ClientMock } from './maintenanceTestKit'
+import { choose } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -37,7 +38,7 @@ const uploadCalls = () => clientMock.post.mock.calls.filter(([p]) => String(p).e
 describe('AC2 the form of a request', () => {
   it('shows the photo picker of the design system, not a raw file control', async () => {
     renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
-    await screen.findByLabelText('Equipment')
+    await screen.findByTestId('request-equipment-input')
     // the shared picker: the file button, the camera button and the drop target
     expect(screen.getByTestId('photo-choose')).toBeInTheDocument()
     expect(screen.getByTestId('photo-take')).toBeInTheDocument()
@@ -50,9 +51,7 @@ describe('AC2 the form of a request', () => {
 
   it('takes at most five photos and says why the picker is closed', async () => {
     renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment')
-    await screen.findByRole('option', { name: /FA-1/ })
-    fireEvent.change(card, { target: { value: 'c-1' } })
+    await choose('request-equipment', 'c-1')
     const input = screen.getByTestId('request-photos-input') as HTMLInputElement
     const many = ['a', 'b', 'c', 'd', 'e', 'f'].map((n) => photoFile(`${n}.jpg`))
     fireEvent.change(input, { target: { files: many } })
@@ -65,9 +64,7 @@ describe('AC2 the form of a request', () => {
 
   it('refuses Save with an empty description and sends nothing', async () => {
     renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment')
-    await screen.findByRole('option', { name: /FA-1/ })
-    fireEvent.change(card, { target: { value: 'c-1' } })
+    await choose('request-equipment', 'c-1')
     fireEvent.click(screen.getByTestId('request-save'))
     await waitFor(() => expect(screen.getByText('Describe the fault.')).toBeInTheDocument())
     expect(createCalls()).toHaveLength(0)
@@ -75,9 +72,7 @@ describe('AC2 the form of a request', () => {
 
   it('refuses Save with 2001 characters and sends nothing', async () => {
     renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment')
-    await screen.findByRole('option', { name: /FA-1/ })
-    fireEvent.change(card, { target: { value: 'c-1' } })
+    await choose('request-equipment', 'c-1')
     fireEvent.change(screen.getByTestId('request-description'), { target: { value: 'x'.repeat(2001) } })
     fireEvent.click(screen.getByTestId('request-save'))
     await waitFor(() => expect(screen.getByText(/too long/i)).toBeInTheDocument())
@@ -86,9 +81,7 @@ describe('AC2 the form of a request', () => {
 
   it('sends one POST /requests with an idempotency key and one upload per photo', async () => {
     renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment')
-    await screen.findByRole('option', { name: /FA-1/ })
-    fireEvent.change(card, { target: { value: 'c-1' } })
+    await choose('request-equipment', 'c-1')
     fireEvent.change(screen.getByTestId('request-description'), { target: { value: 'The press does not start.' } })
     const input = screen.getByTestId('request-photos-input') as HTMLInputElement
     fireEvent.change(input, { target: { files: [photoFile('one.jpg'), photoFile('two.jpg')] } })
@@ -107,9 +100,7 @@ describe('AC2 the form of a request', () => {
       create: () => ({ status: 422, details: { reason: 'asset_card_inactive' } }),
     })
     renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment')
-    await screen.findByRole('option', { name: /FA-1/ })
-    fireEvent.change(card, { target: { value: 'c-1' } })
+    await choose('request-equipment', 'c-1')
     fireEvent.change(screen.getByTestId('request-description'), { target: { value: 'The press does not start.' } })
     fireEvent.click(screen.getByTestId('request-save'))
     await waitFor(() => expect(screen.getByTestId('request-form-error')).toBeInTheDocument())
@@ -128,9 +119,7 @@ describe('AC3 a refused photo', () => {
           : { id: `p-${index + 1}`, position: index + 1, caption: null, has_thumbnail: false, inserted_at: '2026-11-21T09:10:00Z' },
     })
     renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment')
-    await screen.findByRole('option', { name: /FA-1/ })
-    fireEvent.change(card, { target: { value: 'c-1' } })
+    await choose('request-equipment', 'c-1')
     fireEvent.change(screen.getByTestId('request-description'), { target: { value: 'The press does not start.' } })
     const input = screen.getByTestId('request-photos-input') as HTMLInputElement
     fireEvent.change(input, { target: { files: [photoFile('one.jpg'), photoFile('two.jpg'), photoFile('three.jpg')] } })

@@ -460,7 +460,7 @@
       "ui": [
         {
           "select": {
-            "Equipment": "UAT-CARD-${run_id} · UAT requests pump ${run_id}"
+            "Equipment": "UAT-CARD-${run_id} – UAT requests pump ${run_id}"
           }
         },
         {

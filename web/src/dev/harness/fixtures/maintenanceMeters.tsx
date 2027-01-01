@@ -10,6 +10,7 @@ import MaintenancePlanPage from '@/modules/maintenance/MaintenancePlanPage'
 import type { UserSession } from '@/types/api'
 import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { OpenPicker } from '../fixtureFocus'
 
 const CARD = { id: 'c-1', inventory_number: 'FA-1', name: 'Press machine' }
 
@@ -392,6 +393,12 @@ function HoldPlanReady({ children }: { children: ReactElement }): ReactElement {
 const base = { initialPath: '/plan/c-1', routePattern: '/plan/:cardId', routes }
 
 export const maintenanceMetersScreens: HarnessScreen[] = [
+  {
+    // REQ-970: the meter of a reading, the list of the picker open (a shot cannot click).
+    name: 'maintenance-meters-meter',
+    ...base,
+    render: () => withAuth(<OpenMetersTab><OpenPicker picker="meters-picker"><MaintenancePlanPage /></OpenPicker></OpenMetersTab>),
+  },
   { name: 'maintenance-meters', ...base, render: () => withAuth(<OpenMetersTab><MaintenancePlanPage /></OpenMetersTab>) },
   {
     name: 'maintenance-meters-refused',
