@@ -52,7 +52,6 @@ async function fillHeader() {
 async function fillLine() {
   fireEvent.click(await screen.findByRole('button', { name: 'Add line' }))
   const row = (await screen.findAllByTestId('line-editor-row'))[0]
-  await within(row).findAllByRole('option', { name: 'R1 - Room 1' })
   await waitFor(() => {
     const input = within(row).getByLabelText('Stock: item')
     fireEvent.change(input, { target: { value: 'CH' } })
@@ -61,12 +60,12 @@ async function fillLine() {
   })
   const set = (label: string, value: string) => fireEvent.change(within(row).getByLabelText(label), { target: { value } })
   set('Stock: quantity', '5')
-  set('Stock: location', 'l1')
-  set('Stock: responsible', 'e1')
+  await choose('asset-kc-stockLocation-ln-0-stockLocation', 'l1')
+  await choose('asset-kc-stockResponsible-ln-0-stockResponsible', 'e1')
   set('Asset: inventory number', ' LV-1 ')
   set('Asset: name', 'Chair on desks')
-  set('Asset: location', 'l1')
-  set('Asset: holder', 'e2')
+  await choose('asset-kc-assetLocation-ln-0-assetLocation', 'l1')
+  await choose('asset-kc-materialResponsible-ln-0-materialResponsible', 'e2')
   return row
 }
 
