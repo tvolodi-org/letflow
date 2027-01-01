@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
 import { playScenario, realOpener, countedLabelRe, driverCases, type Session } from '../e2e/uat-browser/driver'
-import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, previousMonthVars, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
+import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, previousMonthVars, readPath, runYearVars, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
 const DIR = join(ROOT, 'test', 'uat', 'browser')
@@ -192,6 +192,14 @@ describe('templating, failure line, secrets', () => {
   it('names the month before the day of the run, over the turn of the year too (T-4414)', () => {
     expect(previousMonthVars(new Date(2026, 11, 16))).toEqual({ previous_month_year: '2026', previous_month: '11' })
     expect(previousMonthVars(new Date(2027, 0, 1))).toEqual({ previous_month_year: '2026', previous_month: '12' })
+  })
+  it('dates an HR bonus order in the year of the run, also in January (T-5570)', () => {
+    expect(runYearVars(new Date(2027, 0, 1))).toEqual({ run_year: '2027' })
+    for (const name of ['22-cancel-order', '24-order-numbering', '71-card-documents', '72-director-orders']) {
+      const text = readFileSync(join(DIR, `BP-HR-${name}-ui.json`), 'utf8')
+      expect(text).toContain('"order_date": "${run_year}-01-01"')
+      expect(text).not.toContain('"order_date": "${previous_month_year}')
+    }
   })
   it('reads a path of an answer', () => expect(readPath({ a: { b: 'v' } }, '$.a.b')).toBe('v'))
   it('a path of a save names a list item by its key, never by its position (T-4482)', () => {

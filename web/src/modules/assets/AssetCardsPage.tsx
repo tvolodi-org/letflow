@@ -314,7 +314,7 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
                 />
               )}
               {active && (
-                <Button variant="danger" size="sm" onClick={() => { write.clearError(); setRetiring(selected) }}>
+                <Button variant="danger" size="sm" onClick={() => { write.clearError(); setRetiring(selected) }} data-testid="card-retire">
                   {t('assets.common.retire')}
                 </Button>
               )}
