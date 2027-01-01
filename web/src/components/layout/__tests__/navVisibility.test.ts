@@ -129,7 +129,8 @@ describe('role-based sidebar (golden-backed)', () => {
     const v = view(setFor('storekeeper'))
     expect(v.groups).toEqual(['work', 'tenantAdmin'])
     // T-2239: Quick count is a storekeeper entry (StockQuickCount), the Excel load is not (StockWorkbookApply)
-    expect(v.labels).toEqual(['My Tasks', 'Reports', 'Items', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Low stock', 'Conclusions', 'Quick count', 'My maintenance orders', 'Import data'])
+    // REQ-780: the codes entry follows CodesRead, which the storekeeper holds
+    expect(v.labels).toEqual(['My Tasks', 'Reports', 'Codes', 'Items', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Low stock', 'Conclusions', 'Quick count', 'My maintenance orders', 'Import data'])
     expect(v.importTypes).toEqual(['stock_opening_line'])
   })
 

@@ -1,5 +1,6 @@
 Code.require_file("codes_fixture.exs", __DIR__)
 Code.require_file("../locations/locations_fixture.exs", __DIR__)
+Code.require_file("../catalog_items/catalog_items_fixture.exs", __DIR__)
 
 defmodule Letflow.Modules.Codes.ResolveRouterTest do
   @moduledoc """
@@ -11,6 +12,7 @@ defmodule Letflow.Modules.Codes.ResolveRouterTest do
   use Letflow.DataCase, async: false
 
   alias Letflow.CodesFixture, as: Fx
+  alias Letflow.CatalogItemsFixture, as: CIx
   alias Letflow.Identity
   alias Letflow.Identity.User
   alias Letflow.LocationsFixture, as: Loc
@@ -139,6 +141,31 @@ defmodule Letflow.Modules.Codes.ResolveRouterTest do
             "/#{Ecto.UUID.generate()}/retire"
           ] do
         assert call(path, keeper, %{"idempotency_key" => "k"}).status == 403, path
+      end
+    end
+  end
+
+  describe "the web codes screen (REQ-780, lib/letflow/modules/codes/codes.ex)" do
+    test "H5 a STOREKEEPER token reads the code list, its history and the targets the screen reads",
+         ctx do
+      tag = Fx.tag!(ctx.a.schema, "H5", %{"status" => "assigned"})
+      Fx.assign!(ctx.a.schema, tag, "location_node", ctx.node.record_id)
+      uom = CIx.uom!(ctx.a.schema, "H5-EA")
+      item = CIx.item!(ctx.a.schema, "H5-IT", uom.record_id)
+      CIx.lot!(ctx.a.schema, item.record_id, "H5-LOT")
+      keeper = user!(ctx.a, ["STOREKEEPER"])
+
+      for type <- [
+            "code_tag",
+            "code_assignment",
+            "location_node",
+            "catalog_item",
+            "catalog_lot"
+          ] do
+        conn =
+          M.call(:post, "/api/v1", "/entities/query", keeper, %{"entity_type" => type}, "t-5413")
+
+        assert %{"items" => [_ | _]} = ok!(conn, 200), type
       end
     end
   end

@@ -28,6 +28,10 @@ defmodule Letflow.Modules.Assets.Handlers do
 
   @type result :: {:ok, Ecto.Multi.t()} | {:error, :invalid_arguments | :not_permitted}
 
+  # The most lines of a change of kind whose `asset_card_id` is stored: one handler call has 49 writes
+  # (`HandlerWrites`), and the mark, a card and a line update per line, and the ledger entry must fit.
+  @max_stored_card_ids 23
+
   @spec post_document(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) :: result()
   def post_document(multi, ctx, %{"posting" => %{"cause" => cause}} = args)
       when cause in ["commission", "change", "handover", "writeoff", "opening"],
@@ -37,8 +41,9 @@ defmodule Letflow.Modules.Assets.Handlers do
 
   # REQ-760: posts a change of kind. In ONE transaction: the mark, one `assets_card` per line (its
   # id derived by the platform, `HandlerWrites.next_record_id/1`, never taken from the arguments) and
-  # the asset entry (cause `kind_change_in`) whose legs name those cards. `asset` of a posting line in
-  # the arguments is ignored. Created through `HandlerWrites.create/3` only: the `assets_card.created`
+  # the asset entry (cause `kind_change_in`) whose legs name those cards. Each line record named by
+  # `line_id` gets its card as `asset_card_id` (up to `@max_stored_card_ids` lines; the document read
+  # derives it from the entry for all of them). `asset` of a posting line in the arguments is ignored. Created through `HandlerWrites.create/3` only: the `assets_card.created`
   # audit entry and the `Cards` rules beyond field validation are not run (runbook).
   @spec post_kind_change(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) :: result()
   def post_kind_change(
@@ -52,6 +57,7 @@ defmodule Letflow.Modules.Assets.Handlers do
          :ok <- check_instance(ctx, args, []),
          {:ok, multi} <- create_mark(multi, ctx, args, []),
          {:ok, multi, card_ids} <- create_cards(multi, ctx, lines),
+         {:ok, multi} <- store_card_ids(multi, ctx, lines, card_ids),
          {:ok, command} <- kind_change_command(posting, lines, card_ids) do
       case HandlerWrites.post(multi, ctx, command) do
         {:ok, multi} -> {:ok, multi}
@@ -90,6 +96,32 @@ defmodule Letflow.Modules.Assets.Handlers do
       {:ok, multi, ids} -> {:ok, multi, Enum.reverse(ids)}
       error -> error
     end
+  end
+
+  # A longer document stores none rather than some, and still posts (as it did before the ids were stored).
+  defp store_card_ids(multi, _ctx, lines, _card_ids) when length(lines) > @max_stored_card_ids,
+    do: {:ok, multi}
+
+  # Only an empty `asset_card_id` is written: a line that already names a card refuses the completion.
+  defp store_card_ids(multi, ctx, lines, card_ids) do
+    lines
+    |> Enum.zip(card_ids)
+    |> Enum.reduce_while({:ok, multi}, fn {line, card_id}, {:ok, multi} ->
+      command = %{
+        entity_type: "assets_kind_change_line",
+        record_id: Map.get(line, "line_id"),
+        expect: %{"asset_card_id" => nil},
+        set: %{"asset_card_id" => card_id}
+      }
+
+      with true <- uuid?(command.record_id),
+           {:ok, multi} <- HandlerWrites.update(multi, ctx, command) do
+        {:cont, {:ok, multi}}
+      else
+        false -> {:halt, {:error, :invalid_arguments}}
+        {:error, _contract_error} -> {:halt, {:error, :not_permitted}}
+      end
+    end)
   end
 
   defp kind_change_command(posting, lines, card_ids) do
