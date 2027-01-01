@@ -55,28 +55,29 @@ import { Select } from '@/components/ui/Select'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { todayIn } from './HrDismissal'
 import { HrEmployeePicker } from './HrEmployeePicker'
-import { hrEmployeesApi } from './hrEmployees.api'
+import { hrEmployeesApi, hrRefusal } from './hrEmployees.api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { useToast } from '@/hooks/useToast'
 import type { RendererState } from '@/utils/classifyError'
 import { hrApi, type HrSignerExtras, type HrSignerPeriod } from './hr.api'
 import { HrIntlProvider } from './hrMessages'
 
-/** The refusal the server names in the problem detail (`signer_period_overlap`, `field_invalid`, ...).
+/** The refusal the server names in the `reason` member of the problem (`signer_period_overlap`,
+ *  `field_invalid`, ...; `Letflow.Modules.RouterKit.unprocessable/3` sends the same `detail` for every one).
  *  The 404 of the two calls is not the same word: the add refuses a company that does not belong to your
- *  company, the change refuses a period that is not a period of your company. */
-function refusalId(err: unknown, notFound: string): string {
-  const e = err as { status?: number; details?: { detail?: string } } | null | undefined
-  if (e?.status === 403) return 'hr.signers.refusal.forbidden'
-  if (e?.status === 404) return notFound
-  const detail = e?.details?.detail
-  if (detail === 'signer_period_overlap') return 'hr.signers.refusal.overlap'
-  if (detail === 'signer_start_taken') return 'hr.signers.refusal.start_taken'
-  if (detail === 'signer_period_in_use') return 'hr.signers.refusal.in_use'
-  if (detail === 'legal_entity_not_found' || detail === 'legal_entity_inactive') {
+ *  company, the change refuses a period that is not a period of your company. The overlap has its own words
+ *  for a change: there the start of the period is locked, so the way out is the end date or the main mark. */
+function refusalId(err: unknown, notFound: string, overlap = 'hr.signers.refusal.overlap'): string {
+  const { status, reason } = hrRefusal(err)
+  if (status === 403) return 'hr.signers.refusal.forbidden'
+  if (status === 404) return notFound
+  if (reason === 'signer_period_overlap') return overlap
+  if (reason === 'signer_start_taken') return 'hr.signers.refusal.start_taken'
+  if (reason === 'signer_period_in_use') return 'hr.signers.refusal.in_use'
+  if (reason === 'legal_entity_not_found' || reason === 'legal_entity_inactive') {
     return 'hr.signers.refusal.company'
   }
-  if (detail === 'field_invalid' || detail === 'field_not_allowed') return 'hr.signers.refusal.fields'
+  if (reason === 'field_invalid' || reason === 'field_not_allowed') return 'hr.signers.refusal.fields'
   return 'hr.signers.refusal.failed'
 }
 
@@ -386,7 +387,9 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
             <Banner tone="danger">{t(refusalId(save.error, 'hr.signers.refusal.company'))}</Banner>
           )}
           {change.isError && (
-            <Banner tone="danger">{t(refusalId(change.error, 'hr.signers.refusal.notfound'))}</Banner>
+            <Banner tone="danger">
+              {t(refusalId(change.error, 'hr.signers.refusal.notfound', 'hr.signers.refusal.overlapChange'))}
+            </Banner>
           )}
           <HrEmployeePicker
             name="hr-signer-person"

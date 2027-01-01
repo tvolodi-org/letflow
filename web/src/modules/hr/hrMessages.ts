@@ -72,6 +72,8 @@ const en: Record<string, string> = {
   'hr.signers.retry': 'Try again',
   'hr.signers.refusal.overlap':
     'The periods of the main signer may not overlap. Choose a date after the period that is open.',
+  'hr.signers.refusal.overlapChange':
+    'The periods of the main signer may not overlap. Change the date in "Valid to" or untick "Main signer".',
   'hr.signers.refusal.company': 'That company does not belong to your company, or it is retired.',
   'hr.signers.refusal.fields': 'One of the fields is not valid. Check the name, the title and the date.',
   'hr.signers.refusal.forbidden': 'You may not keep the company signer of your company.',
@@ -1000,6 +1002,8 @@ const ru: Record<string, string> = {
   'hr.signers.retry': 'Повторить',
   'hr.signers.refusal.overlap':
     'Периоды основного подписанта не могут пересекаться. Выберите дату позже открытого периода.',
+  'hr.signers.refusal.overlapChange':
+    'Периоды основного подписанта не могут пересекаться. Измените дату «Действует по» или снимите отметку «Основной подписант».',
   'hr.signers.refusal.company': 'Эта компания не входит в состав вашей компании или она закрыта.',
   'hr.signers.refusal.fields': 'Одно из полей заполнено неверно. Проверьте имя, должность и дату.',
   'hr.signers.refusal.forbidden': 'Вы не можете вести подписанта компании в вашей компании.',
@@ -1917,6 +1921,8 @@ const kk: Record<string, string> = {
   'hr.signers.retry': 'Қайталау',
   'hr.signers.refusal.overlap':
     'Негізгі қол қоюшының кезеңдері қиылыспауы тиіс. Ашық кезеңнен кейінгі күнді таңдаңыз.',
+  'hr.signers.refusal.overlapChange':
+    'Негізгі қол қоюшының кезеңдері қиылыспауы тиіс. «Күші біткен күні» өрісіндегі күнді өзгертіңіз немесе «Негізгі қол қоюшы» белгісін алып тастаңыз.',
   'hr.signers.refusal.company': 'Бұл компания сіздің компанияңызға тиесілі емес немесе ол жабылған.',
   'hr.signers.refusal.fields': 'Бір өріс дұрыс толтырылмаған. Атын, лауазымын және күнін тексеріңіз.',
   'hr.signers.refusal.forbidden': 'Сіз өз компанияңыздың қол қоюшысын жүргізе алмайсыз.',
