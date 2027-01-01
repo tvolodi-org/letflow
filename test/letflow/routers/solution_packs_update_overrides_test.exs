@@ -940,6 +940,47 @@ defmodule Letflow.Routers.SolutionPacksUpdateOverridesTest do
     end
   end
 
+  # T-5666: the recorded version is the version the tenant last applied, so an
+  # override created (or edited) after an update is pinned to the applied
+  # version and not to the install-time one.
+  describe "T-5666-made-against" do
+    test "an override created after an update is made against the applied version", ctx do
+      pack_id = unique("t5666made")
+      base = graph("A")
+      install!(ctx.a, pack_id, [{"a1", base}])
+      token = Fixture.mint_token!(ctx.a, [@admin])
+
+      conn =
+        apply_update(
+          token,
+          ctx.a,
+          pack_id,
+          [art("a1", base)],
+          [art("a1", graph("B"))],
+          [],
+          "2.0.0"
+        )
+
+      assert conn.status == 200, conn.resp_body
+
+      created = create_override!(ctx.a, token, pack_id, "a1")
+      assert created["made_against"] == "2.0.0"
+
+      # The next version of that override is pinned to the same version.
+      conn =
+        call(
+          :post,
+          pack_path(pack_id, "overrides/#{created["override_id"]}/versions"),
+          token,
+          ctx.a,
+          %{"patch" => %{"nodes.n1.label" => "Tier 987654.321 again"}, "reason" => "wording"}
+        )
+
+      assert conn.status == 200, conn.resp_body
+      assert json(conn)["made_against"] == "2.0.0"
+    end
+  end
+
   describe "F-1" do
     test "an audit failure answers 503 and leaves no override row", ctx do
       pack_id = unique("s4audit")

@@ -1,7 +1,7 @@
 defmodule Letflow.Routers.SolutionPacksVersionTest do
   @moduledoc """
   REQ-573 part 2 (decision 0069 D1/D7), router level: `update-review` and `update-apply`
-  against the tenant's install-time version. Same dispatch convention as
+  against the version the tenant last applied. Same dispatch convention as
   `solution_packs_update_test.exs`. Context-level cases are in
   `test/letflow/definitions/solution_pack_version_check_test.exs`.
 

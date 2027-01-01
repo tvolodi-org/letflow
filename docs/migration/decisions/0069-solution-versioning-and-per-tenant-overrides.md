@@ -191,6 +191,13 @@ rewrites the install row's `version` in place (`Letflow.Modules.TenantModule.upg
 2. **The row is locked for the apply.** The apply locks the ACTIVE row inside its transaction
    and checks the target against the locked row, so two concurrent applies cannot both pass
    the check that ran before the transaction.
+3. **An override written after an update is pinned to the applied version.** An override
+   carries `made_against`: the pack version it was made against. That version is read from the
+   same ACTIVE install row, so it now names the version the tenant last applied. An override
+   created (or edited) after an update is therefore pinned to the applied version and not to
+   the install-time one -- which is the version the tenant's pack is actually at. The overrides
+   that the update itself advances are pinned to the target version already, so both paths now
+   name the same version.
 
 **What this changes in D1 and D7.** D1(3) reads "an incoming version equal to
 `installed_version`" and "an incoming lower version"; with the recorded version now meaning
