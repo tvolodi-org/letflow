@@ -20,6 +20,8 @@ import {
 
 /** `Shape.max_lines`. */
 export const MAX_LINES = 100
+/** A change of kind: the most lines the server can post in one call (T-5640). */
+export const MAX_KIND_CHANGE_LINES = 47
 
 export interface LineForm {
   assetId: string
@@ -173,7 +175,7 @@ export function validateForm(f: FormState, cardOf?: (id: string) => LineCard | u
     if (f.from.orgUnitId === '') errors['side.from.orgUnitId'] = required
     if (f.reasonText.length > TEXT_MAX) errors['header.reasonText'] = 'assets.doc.error.textTooLong'
     if (f.note.length > TEXT_MAX) errors['header.note'] = 'assets.doc.error.textTooLong'
-    if (f.kcLines.length < 1 || f.kcLines.length > MAX_LINES) errors['lines'] = 'assets.doc.error.lines_count'
+    if (f.kcLines.length < 1 || f.kcLines.length > MAX_KIND_CHANGE_LINES) errors['lines'] = 'assets.doc.error.lines_count'
     return { errors: { ...errors, ...validateKindChangeLines(f.kcLines) } }
   }
   if (f.from.orgUnitId === '') errors['side.from.orgUnitId'] = required

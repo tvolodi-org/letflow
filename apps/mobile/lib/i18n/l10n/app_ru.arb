@@ -327,6 +327,7 @@
   "stock.voice.post.cancel": "Отмена",
   "stock.voice.post.close": "Закрыть",
   "stock.voice.post.heard": "Команда принята: открываю подтверждение",
+  "stock.voice.post.typed": "Ничего не проведено: написанная фраза не проводит документ. Скажите команду микрофоном",
   "stock.voice.post.noVoice": "Нет голоса на этом устройстве: прочитайте экран",
   "stock.voice.post.practiceSummary": "Провести документ: расход, 5 штук, место R D 4. (Тренировка: ничего не проводится)",
   "stock.voice.post.practiceDone": "Тренировка завершена: ничего не проведено",

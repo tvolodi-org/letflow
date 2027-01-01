@@ -234,12 +234,13 @@ defmodule Letflow.Modules.Assets.KindChangePostingTest do
     end
   end
 
-  # A handler call has 49 writes: the mark, a card and a line update per line and the entry fit 23 lines.
-  for {count, stored?} <- [{23, true}, {24, false}] do
+  # A handler call has 49 writes: the mark, a card and a line update per line and the entry fit 23 lines;
+  # without the line updates, 47 lines still post.
+  for {count, stored?} <- [{23, true}, {24, false}, {47, false}] do
     @tag timeout: @tag_timeout
     test "P4 #{count} lines post; the line records store their cards: #{stored?}", ctx do
       m = ctx.ka
-      receive_stock!(ctx.schema, ctx.tok_a, m, "25")
+      receive_stock!(ctx.schema, ctx.tok_a, m, "60")
       lines = for _ <- 1..unquote(count), do: K.line(m, %{"quantity" => "1"})
 
       posted = D.run_task!(ctx, issue!(ctx, m, lines)["id"])
@@ -252,6 +253,32 @@ defmodule Letflow.Modules.Assets.KindChangePostingTest do
         expected = if unquote(stored?), do: line["asset_card_id"]
         assert stored_card_id(ctx, line["line_id"]) == expected
       end
+    end
+  end
+
+  # 49 writes minus the mark and the entry leave 47 cards: a longer document could never be posted.
+  for count <- [48, 100] do
+    @tag timeout: @tag_timeout
+    test "P5 #{count} lines are refused at issue: the draft stays, nothing is posted", ctx do
+      m = ctx.ka
+      lines = for _ <- 1..unquote(count), do: K.line(m, %{"quantity" => "1"})
+      id = D.save!(ctx, K.body(m, %{}, lines))["id"]
+      before = snapshot(ctx, id)
+
+      conn = D.request(:post, "/documents/#{id}/issue", ctx.tok_a)
+      assert status!(conn, 422)["reason"] == "too_many_lines_to_post"
+
+      after_refusal = D.get!(ctx, id)
+      assert after_refusal["state"] == "draft"
+      assert after_refusal["number"] == nil
+      assert snapshot(ctx, id) == before
+
+      instances =
+        from(p in InstanceProjection,
+          where: fragment("?->>'document_id' = ?", p.variables, ^id)
+        )
+
+      assert Repo.aggregate(instances, :count, prefix: ctx.schema) == 0
     end
   end
 
