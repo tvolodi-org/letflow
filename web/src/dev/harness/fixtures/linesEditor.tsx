@@ -4,15 +4,25 @@
  *  mount. The loading and error states belong to the component, so they render `LFLinesEditor` directly.
  *  REQ-775 AC6 adds the picture set of a 1000-line transfer: the editor and the view, each at the top and at the bottom of
  *  the virtual window (the rows in view of a document of 1000 lines). */
-import { useEffect, useState, type ReactElement } from 'react'
-import { AuthContext } from '@/auth/AuthContext'
+import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react'
+import { Route, Routes } from 'react-router-dom'
+import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { DocLayout } from '@/components/ui/doc/DocLayout'
 import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { BrandingProvider } from '@/theming/BrandingProvider'
+import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
 import DocumentNewPage from '@/modules/stock/documents/DocumentNewPage'
 import DocumentPage from '@/modules/stock/documents/DocumentPage'
-import type { EntityRecord } from '@/types/api'
+import { LinesEditor } from '@/modules/stock/documents/LinesEditor'
+import { StockIntlProvider } from '@/modules/stock/StockIntlProvider'
+import type { LineForm } from '@/modules/stock/documents/documentsModel'
+import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
 import { ACCESS, AUTH, EDIT_LABELS, OpenInEdit, SAVE_LABELS, withAuth } from './stockDocuments'
+
+// Lazy: the real shell reads `window` at import (the node-environment harness tests import the registry).
+const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
   record_id: id,
@@ -219,10 +229,14 @@ const scrollLines = (at: number) => {
   el.scrollTop = el.scrollHeight * at
   return true
 }
-/** Brings the card of the lines into the window of the page. A host without the method (a unit
- *  test) shows the top of the page. */
-const scrollCardIntoView = (card: HTMLElement | null) => {
-  if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'start' })
+/** Scrolls the page so the card of the lines stands at `at` (0..1): 0 is the top of the card, 1 the
+ *  end of the list below it. Used on a phone, where the whole list is drawn and the page scrolls. */
+const scrollPageTo = (card: HTMLElement | null, at: number) => {
+  const scroller = document.scrollingElement
+  if (!scroller || !card) return false
+  if (at === 0) scroller.scrollTop = card.getBoundingClientRect().top + scroller.scrollTop
+  else scroller.scrollTop = scroller.scrollHeight
+  return true
 }
 /** REQ-775 AC6: the panel that holds the rows of the document at `at` (0..1) of its height - 0 is
  *  the top of the virtual window, 1 the bottom of the last line. The panel is the grid of the lines
@@ -240,18 +254,9 @@ const scrollWindow = (at: number) => {
     if (el.scrollHeight > el.clientHeight + 4) {
       // the panel scrolls inside itself (the virtual window of the rows)
       el.scrollTop = el.scrollHeight * at
-      // the card stands under the header card: bring it into the window of the page
-      if (ticks === 0) scrollCardIntoView(card)
-    } else if (at === 0) {
-      // a phone draws the whole list: the top of the lines is the top of the card
-      scrollCardIntoView(card)
     } else {
-      // a phone draws the whole list: the page scrolls to the end of it
-      try {
-        window.scrollTo(0, (document.documentElement.scrollHeight - window.innerHeight) * at)
-      } catch {
-        /* a host without a page scroll (a unit test) shows the top */
-      }
+      // a phone draws the whole list: the page scrolls to the top of the card or to the end of the list
+      scrollPageTo(card, at)
     }
     ticks += 1
     return ticks > 12
@@ -359,6 +364,107 @@ function EmptyImportDemo(): ReactElement {
         onImport={() => undefined}
       />
     </section>,
+  )
+}
+
+/** The lines of the 20-line draft, in the shape the editor of the stock document takes. */
+const CARD_LINES: LineForm[] = Array.from({ length: 20 }, (_, i) => ({
+  itemId: `i${i % ITEMS.length}`,
+  uomId: 'm1',
+  lotId: '',
+  quantity: `${1 + (i % 9)}.000`,
+  unitPrice: `${100 + i}.00`,
+  lineValue: `${((1 + (i % 9)) * (100 + i)).toFixed(2)}`,
+  locationId: '',
+  responsibleId: '',
+  receivedOn: '',
+  externalRefSystem: '',
+  externalRefId: '',
+}))
+
+/** T-5470: the lines card of a stock draft alone, without the header form of the document above it.
+ *  A shot of the browser takes the page from the top - it cannot scroll the window - so on a phone
+ *  the lines of the draft would stay below the fold of the header form. Here the lines are the
+ *  window, which is what a phone shows once the user has scrolled down to them.
+ *
+ *  The card stands in the lines panel of the document layout (the grid the product gives it): the
+ *  panel takes the width of the column, so the editor draws its narrow layout on a phone. Without
+ *  the grid the card would take the width of its own content - the two columns of the line form -
+ *  and the panel would be cut at the edge of the screen. The list and the header of the document
+ *  are empty here: the picture is the lines alone.
+ *
+ *  The grid is the document layout of the platform (`DocLayout`, the component that owns the
+ *  `lf-doc` class - a screen must not write the shell class itself, the guard of
+ *  `web/tests/guards/forbidlist.ts` says so). The card stands in the lines pane: the third row of
+ *  the grid, over the whole width of the column (the list and the header of the document are empty
+ *  in this showcase). */
+function LinesCards({ open = false }: { open?: boolean }): ReactElement {
+  const [lines, setLines] = useState<LineForm[]>(CARD_LINES)
+  const card = (
+    <DocLayout detailOpen>
+      <div style={{ gridColumn: '1 / -1', gridRow: '3 / 4' }}>
+        <StockIntlProvider>
+          <LinesEditor kind="receipt" lines={lines} errors={{}} onChange={setLines} />
+        </StockIntlProvider>
+      </div>
+    </DocLayout>
+  )
+  if (!open) return withAuth(card)
+  return withAuth(
+    <Script step={() => {
+      const add = button(ADD)
+      if (!add) return false
+      add.click()
+      return true
+    }}>
+      {card}
+    </Script>,
+  )
+}
+
+/** The persona of the frame around a showcase: the same one the harness frame draws (the frame of the
+ *  product is a signed-in tenant administrator). */
+const SHELL_SESSION = {
+  session: {
+    token: 'harness',
+    tenant_id: 'harness-tenant',
+    display_name: 'Aigerim Sarsenova',
+    tenant_slug: 'demo',
+    tenant_display_name: 'Demo Holding',
+    tenant_type: 'production',
+  } as unknown as UserSession,
+  isAuthenticated: true,
+  isLoading: false,
+  loginSource: null,
+  login: async () => undefined,
+  logout: () => undefined,
+  setSession: () => undefined,
+  switchTenant: async () => 'ok',
+  switchingToTenantSlug: null,
+} as unknown as AuthContextValue
+
+/** T-5470: the real frame of the product around the showcase. The screen mounts AppShell itself
+ *  (`frame: 'own'`), so a shot shows what a user sees: the top bar of the shell and the column of
+ *  the page the lines stand in. A harness screen is drawn inside the real frame unless the real
+ *  page has none (the public pages) or the showcase draws its own chrome - the guard of
+ *  `web/src/dev/harness/__tests__/harnessFrame.test.tsx` refuses any other screen without a frame. */
+function inShell(page: ReactElement): ReactElement {
+  return (
+    <AuthContext.Provider value={SHELL_SESSION}>
+      <BrandingProvider>
+        <AccessStateProvider state={ACCESS}>
+          <LayoutPrefsProvider>
+            <Suspense fallback={null}>
+              <Routes>
+                <Route element={<AppShell />}>
+                  <Route path="/*" element={page} />
+                </Route>
+              </Routes>
+            </Suspense>
+          </LayoutPrefsProvider>
+        </AccessStateProvider>
+      </BrandingProvider>
+    </AuthContext.Provider>
   )
 }
 
@@ -487,6 +593,12 @@ export const linesEditorScreens: HarnessScreen[] = [
   { name: 'lines-grid-import', routes, render: () => <ImportDemo /> },
   { name: 'lines-import-result', routes, render: () => <ImportDemo server /> },
   { name: 'lines-empty-import', routes, render: () => <EmptyImportDemo /> },
+  // T-5470: the lines of a stock draft as the window of a phone shows them (the cards of the saved
+  // lines), and the same card with the small line form open. The screen mounts the real shell
+  // itself (`frame: 'own'`), so the picture shows the top bar and the column of the page the lines
+  // stand in - what the phone shows once the user has scrolled down to them.
+  { name: 'lines-cards', frame: 'own', routes, render: () => (mode('form'), inShell(<LinesCards />)) },
+  { name: 'lines-cards-open', frame: 'own', routes, render: () => (mode('form'), inShell(<LinesCards open />)) },
   { name: 'lines-loading', routes, render: () => <Direct state="loading" /> },
   { name: 'lines-error', routes, render: () => <Direct state="error" /> },
   { name: 'lines-noperm', routes, render: () => <Direct state="noperm" /> },

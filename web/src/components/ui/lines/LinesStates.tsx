@@ -57,7 +57,9 @@ export function EmptyState({ readOnly, onAdd, addDisabled, onImport, importDisab
         <p className="lf-empty__text">{readOnly ? t('readOnly') : t('emptyText')}</p>
         {!readOnly && onAdd && (
           <div className="lf-btn-row">
-            <Button variant="primary" onClick={onAdd} disabled={addDisabled}>
+            {/* T-5470 (design rule 28): the empty list of the lines editor keeps no filled button either -
+                the create action of the page above stays the filled one. */}
+            <Button variant="secondary" onClick={onAdd} disabled={addDisabled}>
               {t('add')}
             </Button>
             {onImport && (
