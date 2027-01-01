@@ -37278,8 +37278,8 @@ requirements:
   - id: REQ-526
     title: "Follow-up to REQ-519 (SEC RA-6): rule the type-definition catalogue reads (GET .../definitions*) into :self_service (design and SEC ruling first)"
     owner: CODE-DESIGNER
-    status: in_progress
-    # synced 2026-12-29: merged: 74f807d7b; not built: AC4 the implementation requirement IMPL-526-A (ruled by SEC-526-R01) is not filed in docs/requirements.yaml, so AC3 and AC5 are not carried either; the route still is not :self_service. Design record and rulings R01-R04 exist.
+    status: done
+    # 2027-01-01: the design record and rulings R01-R04 (section 4 of the record, where this team records them) exist; IMPL-526-A is filed as REQ-973 and built in the same change.
     stage: S7
     gh: 2535
     # Source: GH #2535; SEC ruling RA-6 of the REQ-519 design (verbatim text in the REQ-525 header); route census lib/letflow/design/req519-enforced-writers-and-flag-on.md section 5, row EntitiesDefinitionsRead. Part of the RA-6 follow-up that 2f-b may not merge before (see the REQ-525 header). Split from REQ-525 because the entity-definition routes have a different permission and a different leak surface (the column catalogue of a type).
@@ -53110,7 +53110,7 @@ requirements:
     title: "Assets D3a: mobile count screens: pick a count, open it, set the place by scanning, record by camera scan with one unit per scan, type a counted quantity, add a surplus line and close counting, online only, in English, Russian and Kazakh"
     owner: MOBILE-DEV
     status: pending
-    # synced 2026-12-31: merged: 8fb7723a8, 1693a9a2b; then AC5 by the task T-5501: a quantity typed as 12,5 is sent as 12.5 (the decimal comma of the keyboard is a decimal separator; the counted quantity of a line and the quantity of the surplus line; apps/mobile/lib/features/stock/count_detail_controller.dart::normalizeQuantityText; tests D8 of apps/mobile/test/features/stock/count_flow_test.dart and AC5c of apps/mobile/test/features/stock/count_screens_test.dart) and the quantity dialog opens with the counted quantity as people write it (2,5 in ru and kk, 2.5 in en, no trailing zeros; apps/mobile/lib/i18n/screen_text.dart::screenQuantityText; tests AC5d and AC5e of apps/mobile/test/features/stock/count_screens_test.dart). not built: AC4 the surplus form and the quantity are offered by a button, not opened. The entry stays pending.
+    # synced 2027-01-01: merged: 8fb7723a8, 1693a9a2b; then AC5 by the task T-5501 (a quantity typed as 12,5 is sent as 12.5; apps/mobile/lib/features/stock/count_detail_controller.dart::normalizeQuantityText; the quantity dialog opens with the counted quantity as people write it; apps/mobile/lib/i18n/screen_text.dart::screenQuantityText); then AC4 by the task T-5644: the surplus form and the quantity open by themselves (the surplus line form after scan_no_line with the place and the scanned item filled, the line list where the quantity of a line is typed after scan_ambiguous; apps/mobile/lib/features/stock/count_detail_screen.dart; tests AC4 and AC4b of apps/mobile/test/features/stock/count_screens_test.dart); the sentence of the refusal is the first line of the form (the text of scan_no_line itself, no new text; apps/mobile/lib/features/stock/surplus_line_sheet.dart::SurplusLineSheet; test AC4c of apps/mobile/test/features/stock/count_screens_test.dart), after Cancel the next unlisted scan opens the form again (also for the same item) and a scan that comes while the form is open puts no code into the quantity and opens no second form (tests AC4d and AC4e of apps/mobile/test/features/stock/count_screens_test.dart). not built: AC6 the close of the count is sent on the first tap; the criterion names a confirmation and the phone has none (the web asks first: web/src/modules/stock/counts/CountDetail.tsx; the source doc docs/assets/phone-flows.md section 2 row 9 names none). The entry stays pending.
     stage: S7
     gh: 3875
     # Source: docs/assets/phone-flows.md (T-1284, delivered by REQ-733) sections 2 (count flow), 3 (one scan, one unit; the scan refusal table), 6 (online only and failures), 7 (languages and texts) and 8 (part a); entries REQ-700, REQ-701, REQ-716, REQ-730 and REQ-732 on origin/main; decision 0079 section 6 (a typed number replaces the value); owner decisions D-058 point 8 (codes sent unchanged), D-062, D-063, D-085. Code read on origin/main 8e8658e3a: the route table of lib/letflow/modules/stock/router.ex moduledoc and the manifest route_policies of lib/letflow/modules/stock/stock.ex (counts routes, permissions StockRead and StockCountRecord), lib/letflow/modules/stock/counts.ex (@list_keys status, org_unit_id, limit, cursor; status one value), lib/letflow/modules/stock/count_sheet.ex (@surplus_keys location_id, catalog_item_id, unit_ref, counted_quantity, catalog_lot_id, responsible_employee_id; unit_ref required; line_view/1 and entry_view/1 carry ids, not names; reasons not_chair, count_not_due, count_state_invalid, not_commission_member, line_not_found), web/src/modules/stock/counts/CountSheet.tsx (the web surplus form picks the unit from catalog_uom), web/src/modules/stock/register/stockPickers.ts and stockNames.ts (POST /api/v1/entities/query with filters active, deleted and record_id in), apps/mobile/lib/renderers/list/list.dart (the mobile already calls POST /api/v1/entities/query), apps/mobile/lib/features/codes/codes_resolve.dart (CodesResolver.resolve/1), apps/mobile/lib/features/codes/scan_source.dart, apps/mobile/lib/renderers/renderer_state_view.dart, apps/mobile/lib/api/api_error.dart (ModuleNotAvailableError for a 404 on a module path).
@@ -63693,3 +63693,31 @@ requirements:
       - "13. Nothing else: the diff of this slice shows no file under lib/ or priv/ (no route, no permission, no setting, no store, no migration), no change of the server, no change of the value a picker stores (the id of the record stays the id of the record), no change of the lists that hold a fixed word, no change of the employee picker of the order line, no change of the rules of the module (the positions offered are still the positions of the chosen unit, a retired unit or position is still not offered, the save of the create form is still blocked while the units or the positions could not be read), no change of the words of a failed read and of a cut list, no new prop on the shared picker (REQ-964 owns its contract), no change of the required-field rule (REQ-961 owns the mark), no date field, no multi-select, no inline style and no colour that is not a token; the checks of the web application (npm run check) are green."
       - "14. The gates: cd web && npm run check passes with its real output quoted (the type check, the lint, the unit tests and the guards), the tests of the family pass (the five page test files named above), the REVIEWER verdict is recorded, the state table of the task carries a row for every changed rendering surface (the four screens are already in the harness), and the Kazakh words touched by this slice are listed in the summary as a machine draft for the native check."
     depends_on: [REQ-964]
+
+  - id: REQ-973
+    title: "GET /entities/definitions/active/:name becomes a :self_service read for scoped readers, shaped before the fetch (IMPL-526-A of REQ-526; SEC-526-R01)"
+    owner: ELIXIR-DEV
+    status: done
+    stage: S7
+    gh: 2535
+    # Source: GH #2535; lib/letflow/design/req526-entity-definitions-self-service.md section 4 (ruling SEC-526-R01), section 5 (the criteria below, items 1-12) and section 6. The prefix edit the design calls IMPL-526-0 is part of this entry.
+    description: >
+      Route E1 only. The route is classed :self_service and its handler shapes by the caller's
+      EntitiesQuery scope set before any row is read (SEC-526-Q1 = Q1-a, SEC-526-Q2 = Q2-a): a
+      name the caller may not query answers the same 404 as a name with no definition. The three
+      other entity-definition reads stay :tenant_wide (SEC-526-R02 to R04). No new permission, no
+      response field, no seed, no migration.
+    acceptance_criteria:
+      - "1. SelfServiceEntry admits the prefix /entities/definitions (/entities/records stays rejected; the walk's @self_service_prefixes stays /me, /help), and @self_service_routes gains exactly {route: \"GET /entities/definitions/active/:name\", key: :EntitiesDefinitionsRead, class: :self_service, ruling: \"SEC-526-R01\"}."
+      - "2. The authz_get declaration of that route changes scope: :tenant_wide to scope: :self_service; no other declaration changes."
+      - "3. The route walk and RouteScope.audit_routes/3 are green and the tenant-wide default snapshot is byte-unchanged (the route is declared, so it never had a line)."
+      - "4. Under on, a scoped holder of EntitiesDefinitionsRead gets 200 with the body shape of a tenant-wide holder for a type it may query (declared, EntitiesQuery set not :none, not hidden by TypeAccess or a module read gate)."
+      - "5. Under on, for a type the scoped caller may not query the response is byte-identical to that of a nonexistent name: existing undeclared type, EntitiesQuery set :none, TypeAccess-hidden type, absent name; a principal without the coarse permission still gets the uniform 403."
+      - "6. An existing undeclared type and a nonexistent name run the same database statements, and the definition row is not read."
+      - "7. Under off and shadow, and for tenant-wide holders, the answer is unchanged and no scope declaration is read; shadow produces no denial evidence."
+      - "8. Another tenant's definition name answers the same 404 as an absent one (INV-1)."
+      - "9. The response gains no field derived from a record, task, instance or attachment."
+      - "10. Own SECURITY-REVIEWER code verdict (INV-1, INV-2, INV-5, INV-6) cited in the PR body; the PR says Refs #2535, never Closes."
+      - "11. docs/roles.md and the scope-enforcement runbook are updated (item 5 of the on list and a LIMIT- line saying which types a scoped user gets 404 for), with the router moduledoc and the route list."
+      - "12. A {:column, c} declaration with a missing column or a :latest source answers 404, matching the compiler's binding_scope_kind, and a test pins it."
+    depends_on: [REQ-526]
