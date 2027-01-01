@@ -2,18 +2,24 @@
  *  screens with invented data: new draft (empty state), 1, 20 and 100 lines (the maximum), validation, read-only posted view of
  *  150 lines, no permission, line by line, and the scan, paste and import results reached by a script that fires the events on
  *  mount. The loading and error states belong to the component, so they render `LFLinesEditor` directly. */
-import { useEffect, useState, type ReactElement } from 'react'
-import { AuthContext } from '@/auth/AuthContext'
+import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react'
+import { Route, Routes } from 'react-router-dom'
+import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { BrandingProvider } from '@/theming/BrandingProvider'
+import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
 import DocumentNewPage from '@/modules/stock/documents/DocumentNewPage'
 import DocumentPage from '@/modules/stock/documents/DocumentPage'
 import { LinesEditor } from '@/modules/stock/documents/LinesEditor'
 import { StockIntlProvider } from '@/modules/stock/StockIntlProvider'
 import type { LineForm } from '@/modules/stock/documents/documentsModel'
-import type { EntityRecord } from '@/types/api'
+import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
 import { ACCESS, AUTH, EDIT_LABELS, OpenInEdit, SAVE_LABELS, withAuth } from './stockDocuments'
+
+// Lazy: the real shell reads `window` at import (the node-environment harness tests import the registry).
+const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
   record_id: id,
@@ -330,6 +336,52 @@ function LinesCards({ open = false }: { open?: boolean }): ReactElement {
   )
 }
 
+/** The persona of the frame around a showcase: the same one the harness frame draws (the frame of the
+ *  product is a signed-in tenant administrator). */
+const SHELL_SESSION = {
+  session: {
+    token: 'harness',
+    tenant_id: 'harness-tenant',
+    display_name: 'Aigerim Sarsenova',
+    tenant_slug: 'demo',
+    tenant_display_name: 'Demo Holding',
+    tenant_type: 'production',
+  } as unknown as UserSession,
+  isAuthenticated: true,
+  isLoading: false,
+  loginSource: null,
+  login: async () => undefined,
+  logout: () => undefined,
+  setSession: () => undefined,
+  switchTenant: async () => 'ok',
+  switchingToTenantSlug: null,
+} as unknown as AuthContextValue
+
+/** T-5470: the real frame of the product around the showcase. The screen mounts AppShell itself
+ *  (`frame: 'own'`), so a shot shows what a user sees: the top bar of the shell and the column of
+ *  the page the lines stand in. A harness screen is drawn inside the real frame unless the real
+ *  page has none (the public pages) or the showcase draws its own chrome - the guard of
+ *  `web/src/dev/harness/__tests__/harnessFrame.test.tsx` refuses any other screen without a frame. */
+function inShell(page: ReactElement): ReactElement {
+  return (
+    <AuthContext.Provider value={SHELL_SESSION}>
+      <BrandingProvider>
+        <AccessStateProvider state={ACCESS}>
+          <LayoutPrefsProvider>
+            <Suspense fallback={null}>
+              <Routes>
+                <Route element={<AppShell />}>
+                  <Route path="/*" element={page} />
+                </Route>
+              </Routes>
+            </Suspense>
+          </LayoutPrefsProvider>
+        </AccessStateProvider>
+      </BrandingProvider>
+    </AuthContext.Provider>
+  )
+}
+
 type Demo = { a: string; q: string }
 /** The import result, rendered on the component itself: the stock document screen ships no Import entry (the button is
  *  hidden by the owner's decision of the Gate B rework), so the design state is shown with a caller that does. */
@@ -446,10 +498,11 @@ export const linesEditorScreens: HarnessScreen[] = [
   { name: 'lines-import-result', routes, render: () => <ImportDemo server /> },
   { name: 'lines-empty-import', routes, render: () => <EmptyImportDemo /> },
   // T-5470: the lines of a stock draft as the window of a phone shows them (the cards of the saved
-  // lines), and the same card with the small line form open. The frame is left out: the lines are
-  // the window of the picture, as they are once the user has scrolled down to them.
-  { name: 'lines-cards', frame: 'none', routes, render: () => (mode('form'), withAuth(<LinesCards />)) },
-  { name: 'lines-cards-open', frame: 'none', routes, render: () => (mode('form'), withAuth(<LinesCards open />)) },
+  // lines), and the same card with the small line form open. The screen mounts the real shell
+  // itself (`frame: 'own'`), so the picture shows the top bar and the column of the page the lines
+  // stand in - what the phone shows once the user has scrolled down to them.
+  { name: 'lines-cards', frame: 'own', routes, render: () => (mode('form'), inShell(<LinesCards />)) },
+  { name: 'lines-cards-open', frame: 'own', routes, render: () => (mode('form'), inShell(<LinesCards open />)) },
   { name: 'lines-loading', routes, render: () => <Direct state="loading" /> },
   { name: 'lines-error', routes, render: () => <Direct state="error" /> },
   { name: 'lines-noperm', routes, render: () => <Direct state="noperm" /> },
