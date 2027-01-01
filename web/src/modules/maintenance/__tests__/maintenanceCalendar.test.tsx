@@ -325,3 +325,38 @@ describe('maintenance calendar filters', () => {
     expect(await screen.findByTestId('class-row-active-k-1')).toBeInTheDocument()
   })
 })
+
+// T-5634: the month the screen opens on is the month of the tenant day (the server's `today`); before
+// the server has answered, the browser's own day stands in, never the UTC one.
+describe('the month the screen opens on (T-5634)', () => {
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('opens on the month of the server day, and a month the reader moved to stays', async () => {
+    serve()
+    const fake = client.get.getMockImplementation() as (path: string) => Promise<unknown>
+    client.get.mockImplementation(async (path: string) =>
+      path.startsWith(`${API}/plans/due`) ? { today: '2031-03-10', truncated: false, rows: [] } : fake(path),
+    )
+    renderMaintenance('/admin/maintenance/calendar', READ_ONLY)
+    await waitFor(() => expect(screen.getByTestId('calendar-month')).toHaveTextContent('March 2031'))
+    expect(client.get.mock.calls.some((c) => String(c[0]).startsWith(`${API}/plans/due?from=2031-03-01&until=2031-03-31`))).toBe(true)
+    fireEvent.click(screen.getByTestId('calendar-next'))
+    await waitFor(() => expect(screen.getByTestId('calendar-month')).toHaveTextContent('April 2031'))
+  })
+
+  it('asks first for the month of the local day at a year change, not the UTC month', async () => {
+    vi.stubEnv('TZ', 'Pacific/Kiritimati')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T20:00:00Z'))
+    serve()
+    renderMaintenance('/admin/maintenance/calendar', READ_ONLY)
+    await waitFor(() =>
+      expect(client.get.mock.calls.some((c) => String(c[0]).startsWith(`${API}/orders?planned_from=2027-01-01&`))).toBe(true),
+    )
+  })
+})

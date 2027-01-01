@@ -258,4 +258,40 @@ defmodule Letflow.Modules.Hr.TimesheetsTest do
     assert "hr_time_record" in types
     assert "hr_timesheet_month" in types
   end
+
+  # T-5634: the month is closed on the day of the tenant. The database clock is faked for one
+  # connection (a `now()` found before `pg_catalog`), so the run day does not decide: at 20:00 UTC on
+  # 27 February it is already the 28th, the last day of the month, in Almaty and not in Pago Pago.
+  test "T-5634: a month is closed on the day of the tenant, not on the UTC day", ctx do
+    actor = %{actor_id: Ecto.UUID.generate()}
+
+    Repo.checkout(fn ->
+      Repo.query!("CREATE SCHEMA t5634_clock")
+
+      try do
+        Repo.query!("""
+        CREATE FUNCTION t5634_clock.now() RETURNS timestamptz LANGUAGE sql STABLE
+        AS $$ SELECT timestamptz '2026-02-27 20:00:00+00' $$
+        """)
+
+        Repo.query!("SET search_path = t5634_clock, pg_catalog, public")
+
+        timezone!(ctx.a.tenant_id, "Pacific/Pago_Pago")
+        assert {:error, :month_not_ended} = Timesheets.close(ctx.a.schema_name, 2026, 2, actor)
+
+        timezone!(ctx.a.tenant_id, "Asia/Almaty")
+        assert {:ok, %{"state" => "closed"}} = Timesheets.close(ctx.a.schema_name, 2026, 2, actor)
+      after
+        Repo.query!("RESET search_path")
+        Repo.query!("DROP SCHEMA t5634_clock CASCADE")
+      end
+    end)
+  end
+
+  defp timezone!(tenant_id, zone) do
+    Repo.query!(
+      "UPDATE tenants SET settings = coalesce(settings, '{}'::jsonb) || $1 WHERE id = $2",
+      [%{"timezone" => zone}, Ecto.UUID.dump!(tenant_id)]
+    )
+  end
 end

@@ -327,4 +327,16 @@ defmodule Letflow.Modules.Stock.ConclusionReadsTest do
       send!(:get, "/#{Ecto.UUID.generate()}", tok, nil, 404)
     end
   end
+
+  # T-5634: the routes judge the validity on the day of the tenant. `OtherDayZone` makes that day
+  # differ from the UTC day at every hour, so a one-day conclusion of the tenant's today reads as
+  # `not_yet_valid` or `expired` to a UTC comparison.
+  test "the list and the card judge the validity on the day of the tenant (T-5634)", ctx do
+    {:ok, tenant_id} = TenantProvisioning.tenant_id_for_schema_name(ctx.schema)
+    today = tenant_id |> Letflow.OtherDayZone.set!() |> Date.to_iso8601()
+    id = registered!(ctx, "TZ-1", %{"valid_from" => today, "valid_to" => today})
+
+    assert %{"validity" => "ending"} = read!(ctx, "/#{id}")
+    assert numbers(ctx, validity: "ending") == ["TZ-1"]
+  end
 end

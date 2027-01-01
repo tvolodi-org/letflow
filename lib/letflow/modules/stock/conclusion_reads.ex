@@ -6,7 +6,7 @@ defmodule Letflow.Modules.Stock.ConclusionReads do
   `Letflow.Modules.Stock.Conclusions` leave).
 
   Validity is computed, never stored (`validity/3`): only a registered conclusion has one. `today` is
-  the caller's argument (the route passes the UTC date), so the borders are testable.
+  the caller's argument (the route passes the day of the tenant), so the borders are testable.
 
   `prefix` comes from the token on the server (INV-1). All values are bound parameters (INV-7); an
   unknown query value is `{:error, :invalid_filter}`, an unknown or other-company conclusion
