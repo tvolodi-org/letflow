@@ -96,7 +96,7 @@ defmodule Letflow.Documents.FormPrint do
     "text" => ["type", "label", "hide_if"],
     "title" => ["type", "label"],
     "field" => ["type", "label", "key", "hide_if"],
-    "table" => ["type", "rows", "totals", "columns"],
+    "table" => ["type", "rows", "totals", "columns", "hide_if"],
     "signature" => ["type", "label", "key", "parts", "stamp"],
     "signature_table" => ["type", "label", "key", "parts", "stamp"],
     "boxed_pairs" => ["type", "cells"],
@@ -106,7 +106,7 @@ defmodule Letflow.Documents.FormPrint do
     "grid" => ["type", "grid_rows", "grid_columns", "grid_days", "grid_totals"]
   }
   @parts ["position", "signature", "name"]
-  @layout_keys ["form_layout_version", "form", "annex", "page", "blocks"]
+  @layout_keys ["form_layout_version", "form", "annex", "page", "blocks", "template_only"]
   @page_keys ["orientation", "margins_mm", "font_pt", "table_font_pt"]
   # The page a layout without a "page" key gets: the Ministry templates are A4 portrait.
   @default_page %{
@@ -196,19 +196,33 @@ defmodule Letflow.Documents.FormPrint do
          :ok <- check(layout["form_layout_version"] == 1, :bad_version, []),
          :ok <- check(is_binary(layout["form"]), :bad_form, []),
          :ok <- check(is_list(layout["blocks"]) and layout["blocks"] != [], :bad_blocks, []),
-         :ok <- page_rules(layout["page"]) do
-      layout["blocks"]
-      |> Enum.with_index()
-      |> Enum.reduce_while(:ok, fn {b, i}, :ok ->
-        case block(b, catalog, ["blocks", i]) do
-          :ok -> {:cont, :ok}
-          err -> {:halt, err}
-        end
-      end)
+         :ok <- page_rules(layout["page"]),
+         :ok <- blocks_rules(layout["blocks"], catalog, "blocks"),
+         :ok <- check(is_list(Map.get(layout, "template_only", [])), :bad_blocks, []) do
+      blocks_rules(Map.get(layout, "template_only", []), catalog, "template_only")
     end
   end
 
   def validate_layout(_, _), do: {:error, {:bad_layout, []}}
+
+  defp blocks_rules(blocks, catalog, root) do
+    blocks
+    |> Enum.with_index()
+    |> Enum.reduce_while(:ok, fn {b, i}, :ok ->
+      case block(b, catalog, [root, i]) do
+        :ok -> {:cont, :ok}
+        err -> {:halt, err}
+      end
+    end)
+  end
+
+  @doc """
+  Every block of a layout: the printed ones (`blocks`) and then the `template_only` ones, which the
+  standard print leaves out and a company's own template may still use (their names stay published,
+  T-5536). The printed blocks come first, so their positions are those of `blocks`.
+  """
+  @spec all_blocks(map()) :: [map()]
+  def all_blocks(layout), do: layout["blocks"] ++ Map.get(layout, "template_only", [])
 
   defp page_rules(nil), do: :ok
 
@@ -306,6 +320,7 @@ defmodule Letflow.Documents.FormPrint do
              path
            ),
          :ok <- check(is_binary(b["rows"]), :bad_rows, path),
+         :ok <- check(is_nil(b["hide_if"]) or is_binary(b["hide_if"]), :bad_hide_if, path),
          :ok <- column_rules(cols, c, path) do
       totals_rules(b["totals"], c, path)
     end
@@ -341,11 +356,12 @@ defmodule Letflow.Documents.FormPrint do
       with :ok <-
              known_keys(
                col,
-               ["key", "label", "group", "groups", "no", "decimals", "width", "span"],
+               ["key", "label", "group", "groups", "no", "decimals", "width", "span", "hide_if"],
                p
              ),
            :ok <- groups_rule(col, catalog, p),
            :ok <- check(is_binary(col["key"]), :bad_key, p),
+           :ok <- check(is_nil(col["hide_if"]) or is_binary(col["hide_if"]), :bad_hide_if, p),
            :ok <-
              check(
                is_nil(col["width"]) or (is_number(col["width"]) and col["width"] > 0),
@@ -518,19 +534,32 @@ defmodule Letflow.Documents.FormPrint do
   # A block with `hide_if` is left out, label and all, when the data holds `true` under that key
   # (a clause that applies to some documents of the form only: a field block of the leave forms,
   # a clause of the labour contract that states a term or a probation, REQ-960 slice 1).
+  # A table without rows and its heading carry the key too (T-5536), and so may a COLUMN of a table.
   # Missing data keeps it, so the empty print shows the whole form.
-  defp visible(layout, data),
-    do: Enum.reject(layout["blocks"], &(is_binary(&1["hide_if"]) and data[&1["hide_if"]] == true))
+  defp visible(layout, data), do: Enum.reject(layout["blocks"], &hidden?(&1, data))
+
+  defp hidden?(spec, data), do: is_binary(spec["hide_if"]) and data[spec["hide_if"]] == true
 
   @doc "Clean field values, repeated rows, totals and draft notice shared with company templates."
   @spec template_data(map(), map(), String.t(), map()) :: map()
   def template_data(layout, data, lang, catalog) when lang in @langs do
-    model = resolve(layout, data, lang, catalog)
-    shown = visible(layout, data)
+    all = all_blocks(layout)
+    shown = Enum.reject(all, &hidden?(&1, data))
+
+    # A company's own template places what it wants, so a table keeps every column, and every table
+    # block of the layout is kept, in order, whatever the standard print leaves out.
+    model = Enum.map(shown, &item(all_columns(&1), data, lang, catalog))
+
+    tables =
+      for %{"type" => "table"} = b <- all do
+        {:table, table} = item(all_columns(b), data, lang, catalog)
+        table
+      end
+
     # a hidden field still fills its placeholder of a company template, with a blank; a hidden
     # block that owns no key (a clause of a form) fills no placeholder of the copy
     hidden =
-      layout["blocks"]
+      all
       |> Enum.reject(&(&1 in shown))
       |> Enum.filter(&is_binary(&1["key"]))
       |> Map.new(&{&1["key"], ""})
@@ -556,14 +585,19 @@ defmodule Letflow.Documents.FormPrint do
 
     %{
       fields: fields,
-      tables: for({:table, t} <- model, do: t),
+      tables: tables,
       notice:
-        Enum.find_value(model, fn
+        Enum.find_value(resolve(layout, data, lang, catalog), fn
           {:notice, s} -> s
           _ -> nil
         end)
     }
   end
+
+  defp all_columns(%{"type" => "table"} = b),
+    do: %{b | "columns" => Enum.map(b["columns"], &Map.delete(&1, "hide_if"))}
+
+  defp all_columns(b), do: b
 
   defp item(%{"type" => "text"} = b, d, lang, c), do: {:text, fill(text(c, b["label"], lang), d)}
   defp item(%{"type" => "page_break"}, _d, _lang, _c), do: {:page_break}
@@ -598,14 +632,16 @@ defmodule Letflow.Documents.FormPrint do
   end
 
   defp item(%{"type" => "table"} = b, d, lang, c) do
+    shown = Enum.reject(b["columns"], &hidden?(&1, d))
+
     rows =
       case d[b["rows"]] do
-        l when is_list(l) -> l |> Enum.filter(&is_map/1) |> Enum.map(&clean_row(&1, b["columns"]))
+        l when is_list(l) -> l |> Enum.filter(&is_map/1) |> Enum.map(&clean_row(&1, shown))
         _ -> []
       end
 
     columns =
-      b["columns"]
+      shown
       |> Enum.with_index(1)
       |> Enum.map(fn {col, i} ->
         %{
@@ -619,8 +655,7 @@ defmodule Letflow.Documents.FormPrint do
         }
       end)
 
-    {:table,
-     %{columns: columns, rows: rows, total: total(b["totals"], b["columns"], rows, lang, c)}}
+    {:table, %{columns: columns, rows: rows, total: total(b["totals"], shown, rows, lang, c)}}
   end
 
   # The GRID block (T-4415): the columns of the grid are data. `columns` holds the leading columns
