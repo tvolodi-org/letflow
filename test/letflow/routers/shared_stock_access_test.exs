@@ -292,7 +292,7 @@ defmodule Letflow.Routers.SharedStockAccessTest do
       assert [%{"value" => v1}, %{"value" => v2}] = [json(created), json(rotated)]
       assert revoked.status == 204
 
-      entries = audits(a) |> Enum.sort_by(& &1.timestamp)
+      entries = audits(a) |> Enum.sort_by(& &1.timestamp, DateTime)
 
       assert Enum.map(entries, & &1.action) == [
                "shared_stock_access.created",

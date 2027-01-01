@@ -15,6 +15,8 @@ defmodule Letflow.Modules.Hr.MountInstalledTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query
   import Plug.Conn
   import Plug.Test

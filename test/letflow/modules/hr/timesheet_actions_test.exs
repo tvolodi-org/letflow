@@ -19,6 +19,8 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test

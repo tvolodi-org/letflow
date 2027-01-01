@@ -17,6 +17,8 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -578,6 +580,25 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert body_of(approve(a, o, id2))["number"] == "HR-2026-02-К"
   end
 
+  # T-5589: the register, the card's document list and the order's own read carry the number of an
+  # approved order (the web screens show it and the cancel dialog searches by it).
+  test "B3-7: an approved order carries its number in every read, a draft carries none", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = create!(a, o, [c1])["record_id"]
+    draft_id = create!(a, o, [c1])["record_id"]
+    assert approve(a, o, id).status == 200
+
+    for path <- ["/orders", "/employees/#{c1}/documents"] do
+      items = body_of(hr_call(a, :get, path, o))["items"]
+      by_id = Map.new(items, &{&1["record_id"], &1})
+      assert by_id[id]["number"] == "HR-2026-01-К"
+      refute Map.has_key?(by_id[draft_id], "number")
+    end
+
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["number"] == "HR-2026-01-К"
+    refute Map.has_key?(body_of(hr_call(a, :get, "/orders/#{draft_id}", o)), "number")
+  end
+
   test "B3-2: two separate history facts, executed then approved, by the actor", ctx do
     %{a: a, o: o, c1: c1} = ctx
     id = create!(a, o, [c1])["record_id"]
@@ -655,7 +676,14 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   # --- T-4427 (B4): cancel by a cancelling order ---------------------------------------------------
 
   defp cancel(t, user, id, body \\ %{"reason" => "Entered in error", "basis" => "Memo 5"}),
-    do: hr_call(t, :post, "/orders/#{id}/cancel", user, body)
+    do:
+      hr_call(
+        t,
+        :post,
+        "/orders/#{id}/cancel",
+        user,
+        Map.put_new(body, "order_date", "2026-06-15")
+      )
 
   defp approved!(t, o, ids) do
     id = create!(t, o, ids)["record_id"]
@@ -747,6 +775,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     id = approved!(a, o, [c1])
 
     assert hr_call_as(a, :post, "/orders/#{id}/cancel", other, @other_roles, %{
+             "order_date" => "2026-06-15",
              "reason" => "Entered in error",
              "basis" => "Memo 5"
            }).status == 403
