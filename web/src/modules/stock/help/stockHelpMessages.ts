@@ -1,7 +1,7 @@
 /** stockHelpMessages — T-1560. Static help texts of the stock screens, en/ru/kk, flattened into catalogue ids
  *  `stock.help.<topic>.<part>`. Plain description only: no accounting or legal advice (the accountant confirms the
  *  money terms before pilot use). Stock is not frozen by default during a count (only a count ordered with the option
- *  "freeze locations" blocks postings, D-094); `counts.posting.noFreeze` and the counts help say so. The ru and kk texts are written by the developer and need a native-speaker check. */
+ *  "freeze storage places" blocks postings, D-094); `counts.posting.noFreeze` and the counts help say so. The ru and kk texts are written by the developer and need a native-speaker check. */
 import { flattenHelp, type HelpCommonText, type HelpTopicText } from '@/components/help/helpTopicText'
 import type { StockHelpTopic } from './stockHelpTopics'
 

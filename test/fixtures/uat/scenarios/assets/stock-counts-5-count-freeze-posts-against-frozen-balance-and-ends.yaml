@@ -13,7 +13,7 @@ version: "1.0"
 tags: [assets, stock, counts, freeze, d-094, posting]
 
 description: >
-  SwiftRoute holds Bolt M8 10 pieces in "Shelf 1" (responsible R1). The administrator issues a count of "Shelf 1" with "freeze locations" switched on, opens it, and the receipt of 5 Bolt M8 into "Shelf 1" that the administrator prepared is
+  SwiftRoute holds Bolt M8 10 pieces in "Shelf 1" (responsible R1). The administrator issues a count of "Shelf 1" with "freeze storage places" switched on, opens it, and the receipt of 5 Bolt M8 into "Shelf 1" that the administrator prepared is
   refused as "location_frozen" when its posting task is completed. The chair counts 8 Bolts (two missing), closes the count, marks the sheet signed (chair and R1), issues the differences, marks them signed and starts the posting. The posting task
   is completed although the place is frozen, because it is the count's own posting: the books show exactly 8 Bolts. The count then reads freeze state "ended" with the reason "posted". The held receipt is completed again and now posts: the books show
   13 Bolts. A task worker cannot complete a posting task.
@@ -34,7 +34,7 @@ steps:
   - step: 1
     actor: admin
     action: >
-      The administrator drafts a selective count order for "Main warehouse" with the root "Shelf 1", itself as chair, "freeze locations" switched on, a planned start ten minutes ago and a planned end four hours after the start, issues it and opens the count.
+      The administrator drafts a selective count order for "Main warehouse" with the root "Shelf 1", itself as chair, "freeze storage places" switched on, a planned start ten minutes ago and a planned end four hours after the start, issues it and opens the count.
       The order is read as O1 (freeze state active).
     via: api
   - step: 2
