@@ -61,7 +61,7 @@ defmodule Letflow.Documents.FormTemplate.Keys do
   defp layout_keys(form) do
     with {:ok, layout} <- FormPrint.layout(form) do
       {keys, _seen} =
-        Enum.reduce(layout["blocks"], {%__MODULE__{}, %{}}, fn b, {before, seen} ->
+        Enum.reduce(FormPrint.all_blocks(layout), {%__MODULE__{}, %{}}, fn b, {before, seen} ->
           {after_keys, seen} = block(b, {before, seen})
           legal = after_keys.legal -- before.legal
           data = after_keys.data -- before.data

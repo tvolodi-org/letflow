@@ -80,6 +80,10 @@ defmodule Letflow.Modules.MesCore do
   `Letflow.Modules.MesCore.FormCertificate`), same permission (`MesCertificateRead`, no new one). No write, no
   migration, no screen.
 
+  T-5536 (no version bump, no pack change): both printed papers show names, words and local dates, never an inner
+  id, a code word or a server time (`Letflow.Modules.MesCore.PrintNames`, `PrintWords`); the certificate names the
+  company and follows the order of the paper for a customer (team design "printed papers of production").
+
   M9 part 4 (REQ-935, version 0.20.0): the pack description of `mes_signature` names the four closed values
   (prepared, verified, approved, released) instead of free text. A description is not part of the logical shape
   of an entity definition, so an installed tenant keeps the definition it stores and the upgrade stays class A.

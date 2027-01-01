@@ -20,7 +20,15 @@ defmodule Letflow.Documents.FormTemplate.StarterTest do
       assert {:ok, checked} = FormTemplate.check(form, bytes), form
       assert checked.bytes == bytes
       {:ok, k} = Keys.for_form(form)
-      assert checked.summary.placeholders == %{legal: length(k.legal), data: length(k.data)}
+
+      # the starter is the standard paper: the names of `template_only` blocks are published, not in it
+      {:ok, layout} = FormPrint.layout(form)
+      printed = Enum.take(k.blocks, length(layout["blocks"]))
+
+      assert checked.summary.placeholders == %{
+               legal: length(Enum.flat_map(printed, & &1.legal)),
+               data: length(Enum.flat_map(printed, & &1.data))
+             }
     end
 
     assert {:error, [%{code: :unknown_form}]} = FormTemplate.starter("unknown")

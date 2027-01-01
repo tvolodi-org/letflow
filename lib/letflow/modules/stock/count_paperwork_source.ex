@@ -10,8 +10,7 @@ defmodule Letflow.Modules.Stock.CountPaperworkSource do
   out-of-scope count is `{:error, :not_found}` (INV-5). An employee's name and code are given only
   when `Letflow.Api.Scope.allowed?/3` allows `:StockRead` on the employee's org unit (decision 0076
   owner answer 7, INV-2); otherwise the cells stay empty and the signer line stays. The time zone
-  offsets are one bound-parameter statement per instant (INV-7); a failing statement gives offset 0
-  (INV-8).
+  offsets come from `Letflow.Documents.PrintZone`.
 
   Name reads are one indexed read per distinct id (no line cap in REQ-701); a batch read is a
   follow-up if the speed test needs it. Assumption, owner may change at GATE B.
@@ -23,8 +22,7 @@ defmodule Letflow.Modules.Stock.CountPaperworkSource do
   alias Letflow.Documents
   alias Letflow.Documents.Document
   alias Letflow.Documents.DocumentVersion
-  alias Letflow.Identity
-  alias Letflow.Identity.TenantTimezone
+  alias Letflow.Documents.PrintZone
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Locations
   alias Letflow.Modules.Org
@@ -350,16 +348,12 @@ defmodule Letflow.Modules.Stock.CountPaperworkSource do
 
   # -- time zone ------------------------------------------------------------------------------
 
+  # Shared since T-5536 (`Letflow.Documents.PrintZone`).
   @doc false
-  def zone(tenant_id) do
-    with {:ok, tenant} <- Identity.get_tenant(tenant_id),
-         name = TenantTimezone.of(tenant),
-         true <- TenantTimezone.known_zone?(name) do
-      name
-    else
-      _ -> TenantTimezone.default()
-    end
-  end
+  defdelegate zone(tenant_id), to: PrintZone
+
+  @doc false
+  defdelegate offset(zone, value), to: PrintZone
 
   defp offsets(zone, issued, content) do
     for {key, value} <- [
@@ -372,31 +366,4 @@ defmodule Letflow.Modules.Stock.CountPaperworkSource do
       {key, offset(zone, value)}
     end
   end
-
-  @doc false
-  def offset(zone, value) do
-    with {:ok, at} <- instant(value),
-         {:ok, %{rows: [[seconds]]}} when is_integer(seconds) <-
-           Repo.query(
-             "SELECT EXTRACT(EPOCH FROM ($1::timestamptz AT TIME ZONE $2) - ($1::timestamptz AT TIME ZONE 'UTC'))::int",
-             [at, zone]
-           ) do
-      seconds
-    else
-      _ -> 0
-    end
-  rescue
-    _ -> 0
-  end
-
-  defp instant(%DateTime{} = dt), do: {:ok, dt}
-
-  defp instant(value) when is_binary(value) do
-    case DateTime.from_iso8601(value) do
-      {:ok, dt, _} -> {:ok, dt}
-      _ -> :error
-    end
-  end
-
-  defp instant(_), do: :error
 end
