@@ -354,3 +354,35 @@ describe('the leave order', () => {
     expect(await screen.findByTestId('hr-leave-order-stored')).toHaveTextContent('Days counted: 11. Public holidays not counted: 1.')
   })
 })
+
+// T-5634: the dates of the leave tab are the day of the tenant (the server's `today`), not the browser's.
+describe('the day of the tenant (T-5634)', () => {
+  /** A day no browser clock can show. */
+  const TENANT_TODAY = '2031-01-01'
+
+  it('dates the application and its leave order on the day of the tenant', async () => {
+    clientMock.get.mockImplementation(async (path: string) =>
+      path.startsWith(`${BASE}/working-calendar`)
+        ? { items: [], year: 2031, source: 'company', schedule: { hours_per_day: 8 }, today: TENANT_TODAY }
+        : BALANCE,
+    )
+    await openForm()
+    await waitFor(() => expect(screen.getByLabelText('Application date')).toHaveValue(TENANT_TODAY))
+    fillDates()
+    clientMock.post.mockResolvedValueOnce(draft(10))
+    fireEvent.click(screen.getByTestId('hr-leave-save'))
+    await screen.findByTestId('hr-leave-approve')
+    clientMock.post.mockResolvedValueOnce({ record_id: 'app-1', state: 'approved', counted_days: 10 })
+    fireEvent.click(screen.getByTestId('hr-leave-approve'))
+    await screen.findByTestId('hr-leave-approved')
+    clientMock.post.mockResolvedValueOnce({ record_id: 'order-9' })
+    fireEvent.click(screen.getByTestId('hr-leave-create-order'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenLastCalledWith(`${BASE}/orders`, expect.objectContaining({ order_date: TENANT_TODAY })),
+    )
+    expect(clientMock.post).toHaveBeenCalledWith(
+      `${BASE}/leave-applications`,
+      expect.objectContaining({ application_date: TENANT_TODAY }),
+    )
+  })
+})

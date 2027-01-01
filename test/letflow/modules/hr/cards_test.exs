@@ -1010,4 +1010,42 @@ defmodule Letflow.Modules.Hr.CardsTest do
     ids = json(as_officer(ctx, :get, "/employees"))["items"] |> Enum.map(& &1["record_id"])
     assert id in ids
   end
+
+  # --- T-5634: the dates are judged on the day of the tenant, not on the UTC day ------------------
+
+  # `OtherDayZone` gives the tenant a day that differs from the UTC day at every hour: ahead of it,
+  # the tenant's today is refused by a UTC comparison; behind it, the tenant's tomorrow is taken.
+  test "T-5634: a birth date is judged on the day of the tenant", ctx do
+    day = Letflow.OtherDayZone.set!(ctx.a.tenant_id)
+    create = &as_officer(ctx, :post, "/employees", attrs(ctx, %{"birth_date" => &1}))
+
+    assert create.(Date.to_iso8601(Date.add(day, 1))).status == 422
+    assert create.(Date.to_iso8601(day)).status == 201
+  end
+
+  test "T-5634: a deduction statement date is judged on the day of the tenant", ctx do
+    id = card(ctx)
+    day = Letflow.OtherDayZone.set!(ctx.a.tenant_id)
+
+    put = fn date ->
+      as_officer(ctx, :put, "/employees/#{id}/deductions", %{
+        "tax_deduction_1" => true,
+        "tax_deduction_statement_date" => Date.to_iso8601(date)
+      })
+    end
+
+    assert put.(Date.add(day, 1)).status == 422
+    assert put.(day).status == 200
+  end
+
+  test "T-5634: archived_at is the day of the tenant", ctx do
+    id = card(ctx)
+    day = Letflow.OtherDayZone.set!(ctx.a.tenant_id)
+
+    conn =
+      as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => "Invented reason"})
+
+    assert conn.status == 200, conn.resp_body
+    assert json(conn)["archived_at"] == Date.to_iso8601(day)
+  end
 end
