@@ -180,6 +180,7 @@ defmodule Letflow.Support.MockOidcProvider do
       "aud" => Keyword.get(opts, :aud, "letflow-web"),
       "exp" => Keyword.get(opts, :exp, now + 300),
       "iat" => now,
+      "typ" => Keyword.get(opts, :typ, "Bearer"),
       "preferred_username" => Keyword.get(opts, :sub, default_sub),
       "email" => "#{Keyword.get(opts, :sub, default_sub)}@example.invalid",
       "realm_access" => %{"roles" => Keyword.get(opts, :roles, ["VIEWER"])}

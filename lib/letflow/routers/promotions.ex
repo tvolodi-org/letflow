@@ -22,7 +22,7 @@ defmodule Letflow.Routers.Promotions do
   | R5 | POST | `/:id/approve` | `handle_approve/2` | `PromotionReviewStore.approve_review/4` | 200 |
   | R6 | POST | `/:id/reject` | `handle_reject/2` | `PromotionReviewStore.reject_review/3` | 200 |
   | R7 | POST | `/:id/apply` | `handle_apply/2` | `Promotion.apply_review/4` | 200 |
-  | R8 | POST | `/:review_id/run-assertions` | `handle_run_assertions/2` | `PromotionArtifact.from_json/1` -> `Definitions.apply_promotion_assertion_rerun/6` | 200/422 |
+  | R8 | POST | `/:review_id/run-assertions` | `handle_run_assertions/2` | `PromotionArtifact.from_plan/2` (from the stored review) -> `Definitions.apply_promotion_assertion_rerun/6` | 200/422 |
   | R11 | GET | `/platform-events` | `handle_platform_events/1` | `Letflow.EventStore.list_platform_events/1` | 200 |
   | R12 | GET | `/` | `handle_list_reviews/1` | `PromotionReviewStore.list_reviews/2` | 200 |
 
@@ -986,8 +986,7 @@ defmodule Letflow.Routers.Promotions do
       reject_empty_string: true,
       min_length: 64,
       max_length: 64
-    },
-    %FieldConstraint{name: "artifact", required: true, type: :object}
+    }
   ]
 
   defp handle_run_assertions(conn, raw_review_id) do
@@ -1012,31 +1011,41 @@ defmodule Letflow.Routers.Promotions do
     end
   end
 
+  # T-5450: the artifact is built from the stored review, never read from the body (an
+  # `artifact` field a caller still sends is ignored).
   defp run_assertions(conn, review_id, attrs, opts) do
-    case PromotionArtifact.from_json(attrs["artifact"]) do
+    with {:ok, %PromotionReview{} = review} <- PromotionReviewStore.get_review(review_id, opts),
+         {:ok, artifact} <-
+           PromotionArtifact.from_plan(review.plan_digest, review.serialised_plan) do
+      rehearse(conn, review_id, attrs, artifact, opts)
+    else
+      {:error, :review_not_found} ->
+        Response.not_found(conn)
+
       {:error, {:invalid_artifact, _field}} ->
-        Response.unprocessable(conn, "artifact is not a well-formed promotion artifact")
-
-      {:ok, artifact} ->
-        sandbox_pool =
-          Application.get_env(:letflow, :promotion_assertion_pool, Letflow.SandboxPool)
-
-        max_wait_ms = Application.get_env(:letflow, :promotion_assertion_max_wait_ms, 5_000)
-
-        result =
-          Definitions.apply_promotion_assertion_rerun(
-            review_id,
-            attrs["plan_digest"],
-            artifact,
-            sandbox_pool,
-            max_wait_ms,
-            Keyword.merge(opts,
-              event_appender: &PlatformEvents.append_promotion_assertion_teardown_failed/2
-            )
-          )
-
-        render_run_assertions(conn, result)
+        Response.unprocessable(conn, "the review holds no plan to rehearse")
     end
+  end
+
+  defp rehearse(conn, review_id, attrs, artifact, opts) do
+    sandbox_pool =
+      Application.get_env(:letflow, :promotion_assertion_pool, Letflow.SandboxPool)
+
+    max_wait_ms = Application.get_env(:letflow, :promotion_assertion_max_wait_ms, 5_000)
+
+    result =
+      Definitions.apply_promotion_assertion_rerun(
+        review_id,
+        attrs["plan_digest"],
+        artifact,
+        sandbox_pool,
+        max_wait_ms,
+        Keyword.merge(opts,
+          event_appender: &PlatformEvents.append_promotion_assertion_teardown_failed/2
+        )
+      )
+
+    render_run_assertions(conn, result)
   end
 
   defp render_run_assertions(conn, {:ok, %{assertions_failed: 0} = r}),

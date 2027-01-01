@@ -537,3 +537,8 @@ test/letflow/scripts/validation_restricted_inputs_test.exs  # access: restricted
 test/letflow/webhooks_mapping_test.exs  # access: outbound destinations and webhooks (SSRF)
 test/letflow/webhooks_test.exs  # access: outbound destinations and webhooks (SSRF)
 test/mix/tasks/letflow.login_directory_tasks_test.exs  # access: identity, sign-in and login discovery
+
+# --- added: access (T-5450) ---
+test/letflow/api/tenant_grants_atomic_test.exs  # access: a role grant and its audit commit together
+test/letflow/routers/public_read_abuse_test.exs  # access: public read links expire, are revocable and are rate limited per address
+test/letflow/webhooks/pinned_target_test.exs  # access: outbound destinations and webhooks (SSRF)

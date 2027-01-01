@@ -147,7 +147,7 @@ defmodule Letflow.WebhooksDeliveryTest do
             {200, ~s({"ok":true})}
           else
             Process.put(:req183_ac2_attempt_seen, true)
-            {500, "internal error"}
+            {500, "internal error SECRET-BODY-5450"}
           end
         end)
 
@@ -171,7 +171,8 @@ defmodule Letflow.WebhooksDeliveryTest do
       assert first_attempt.status == :FAILED
       assert first_attempt.http_status_code == 500
       assert is_binary(first_attempt.last_error)
-      assert first_attempt.last_error =~ "500"
+      # T-5450: the target's response body is not kept in the delivery record.
+      assert first_attempt.last_error == "HTTP 500"
 
       assert second_attempt.status == :SUCCESS
 
@@ -183,6 +184,87 @@ defmodule Letflow.WebhooksDeliveryTest do
       # it back to 0 on an eventual success (no acceptance criterion asks for that; the
       # only place consecutive_failures is zeroed is create/2's initial insert).
       assert reloaded_subscription.consecutive_failures == 1
+    end
+
+    test "an answer over the size cap is refused and not kept" do
+      %{schema_name: schema_name} = provisioned_tenant("t5450-cap")
+
+      server =
+        WebhookTestServer.start_with_responder(fn _request ->
+          if Process.get(:t5450_big_answer_sent) do
+            {200, "{}"}
+          else
+            Process.put(:t5450_big_answer_sent, true)
+            {200, String.duplicate("A", 1024 * 1024 + 1)}
+          end
+        end)
+
+      subscription = create_subscription!(schema_name, server.url)
+
+      assert {:ok, delivery} = Webhooks.deliver(subscription, unique_event_type(), %{"x" => 1})
+
+      assert [first, _second] = attempts_for(schema_name, delivery.delivery_id)
+      assert first.status == :FAILED
+      assert first.last_error == "transport error: response too large"
+    end
+
+    # The first attempt gets `answer`, the retry a small 200.
+    defp first_attempt_for(slug, answer) do
+      %{schema_name: schema_name} = provisioned_tenant(slug)
+
+      server =
+        WebhookTestServer.start_with_responder(fn _request ->
+          if Process.get(:t5450_sent) do
+            {200, "{}"}
+          else
+            Process.put(:t5450_sent, true)
+            answer
+          end
+        end)
+
+      subscription = create_subscription!(schema_name, server.url)
+      assert {:ok, delivery} = Webhooks.deliver(subscription, unique_event_type(), %{"x" => 1})
+      assert [first, _second] = attempts_for(schema_name, delivery.delivery_id)
+      first
+    end
+
+    @over_cap String.duplicate("A", 1024 * 1024 + 1)
+    @far_over_cap String.duplicate("A", 8 * 1024 * 1024)
+
+    test "a 200 over the cap with no content-length is refused while it streams" do
+      first =
+        first_attempt_for(
+          "t5450-cap-nolen",
+          {:raw, ["HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n", @over_cap]}
+        )
+
+      assert first.status == :FAILED
+      assert first.last_error == "transport error: response too large"
+    end
+
+    test "a 500 over the cap is refused and not recorded as a plain HTTP 500" do
+      first = first_attempt_for("t5450-cap-500", {500, @over_cap})
+
+      assert first.status == :FAILED
+      assert first.last_error == "transport error: response too large"
+    end
+
+    # The answers below never complete: without a watch on the connection they end in
+    # "timeout" after everything sent has been kept in memory.
+    for {name, slug, head} <- [
+          {"with a content-length", "t5450-stall-len",
+           "HTTP/1.1 500 Oops\r\ncontent-length: 99999999\r\n\r\n"},
+          {"chunked", "t5450-stall-chunk",
+           "HTTP/1.1 302 Found\r\ntransfer-encoding: chunked\r\n\r\nffffff\r\n"},
+          {"with no length", "t5450-stall-nolen", "HTTP/1.1 503 Busy\r\n\r\n"}
+        ] do
+      test "an unfinished non-200 answer #{name} is cut off above the cap" do
+        first =
+          first_attempt_for(unquote(slug), {:stall, [unquote(head), @far_over_cap]})
+
+        assert first.status == :FAILED
+        assert first.last_error == "transport error: response too large"
+      end
     end
 
     test "connection refused" do
@@ -205,7 +287,8 @@ defmodule Letflow.WebhooksDeliveryTest do
       assert first_attempt.status == :FAILED
       assert is_nil(first_attempt.http_status_code)
       assert is_binary(first_attempt.last_error)
-      assert first_attempt.last_error != ""
+      # T-5450: the class of the failure only, no inspected transport term.
+      assert first_attempt.last_error == "transport error: connection failed"
 
       assert Enum.all?(rows, &(&1.status == :FAILED))
       assert Enum.all?(rows, &is_nil(&1.http_status_code))
