@@ -17,7 +17,9 @@ defmodule Letflow.Modules.Assets.CardLocks do
   whose balance rows on ledger `assets` sum above zero is still in the register, and
   `POST /cards/:id/retire` is refused until the asset is written off or reversed (the sum is zero
   again). It is read through the caller's own ledger read authorization, so the caller that may not
-  read the register never gets here (the route answers the 404 of the read routes).
+  read the register never gets here (the route answers the 404 of the read routes). The sum itself
+  is `register_balance/2` (every row of every page of the read), the value `check_register/2`
+  decides on.
 
   Isolation by `prefix` alone on every query (INV-1); every value is bound (INV-7). The register
   read takes its prefix from the authorized value of the caller, never from a caller argument.

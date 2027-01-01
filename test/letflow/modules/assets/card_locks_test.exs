@@ -428,6 +428,7 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
     # one leave the card in two places with one each: the sum of the rows (two) differs from
     # every single row (one) whatever their order is
     id = ctx.ma.low
+
     doc =
       D.commission!(
         ctx,
@@ -456,6 +457,7 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
 
     assert length(report.rows) == 2
     assert report.rows |> Enum.map(& &1.quantity) |> Enum.sort() == ["1.000000000", "1.000000000"]
+
     assert D.balances(ctx, id) |> Enum.map(& &1["quantity"]) |> Enum.sort() ==
              ["1.000000000", "1.000000000"]
 

@@ -73,12 +73,11 @@
           "cards -> AssetCardsPage"
         ],
         "functions": [
-          "Letflow.Modules.Assets.CardLocks.check_register/2"
+          "Letflow.Modules.Assets.CardLocks.check_register"
         ],
         "route": "POST /api/v1/modules/assets/cards/:id/retire",
         "code_refs": [
           "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
-          "lib/letflow/modules/assets/card_locks.ex::Letflow.Modules.Assets.CardLocks.check_register/2",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/cards/:id/retire"
         ],
         "result": "the card is retired (inactive); it can no longer be used on documents; a card whose register balance sums above zero is refused 422 asset_in_register until it is written off or reversed"

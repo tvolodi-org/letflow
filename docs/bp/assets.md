@@ -47,7 +47,7 @@ The administrator creates an asset card (inventory number, kind fixed / low valu
    Result: the card is created or changed (a managed type: generic record routes answer 403 entity_type_managed)
 2. **TENANT_ADMIN**: screen `cards -> AssetCardsPage`, call `GET /api/v1/modules/assets/cards/:id/lock`, function `Letflow.Modules.Assets.Documents.Checks.held?`
    Result: whether the card has a posted document (held)
-3. **TENANT_ADMIN**: screen `cards -> AssetCardsPage`, call `POST /api/v1/modules/assets/cards/:id/retire`, function `Letflow.Modules.Assets.CardLocks.check_register/2`
+3. **TENANT_ADMIN**: screen `cards -> AssetCardsPage`, call `POST /api/v1/modules/assets/cards/:id/retire`, function `Letflow.Modules.Assets.CardLocks.check_register`
    Result: the card is retired (inactive); it can no longer be used on documents; a card whose register balance sums above zero is refused 422 asset_in_register until it is written off or reversed
 4. **TENANT_ADMIN**: screen `cards -> AssetCardsPage`, call `GET /api/v1/modules/assets/cards/:id/print`
    Result: the official form ДА-2 (pdf or docx, ru or kk)
