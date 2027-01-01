@@ -245,6 +245,8 @@ export const LEGAL_REQUISITES = [
   { key: 'legal_address', maxLength: 1000 },
   { key: 'legal_address_kk', maxLength: 1000 },
   { key: 'legal_address_ru', maxLength: 1000 },
+  { key: 'contract_place_kk', maxLength: 200 },
+  { key: 'contract_place_ru', maxLength: 200 },
   { key: 'bank_name', maxLength: 200 },
   { key: 'bank_bik', maxLength: 11 },
   { key: 'bank_account', maxLength: 64 },

@@ -707,6 +707,7 @@ function HrContractForm({
               <Field
                 label={t('hr.hiring.contract.conclusionPlace')}
                 error={errors.conclusionPlace}
+                hint={t('hr.hiring.contract.conclusionPlaceHint')}
                 width="m"
               >
                 <input
