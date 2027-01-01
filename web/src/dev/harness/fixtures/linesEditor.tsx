@@ -2,7 +2,7 @@
  *  screens with invented data: new draft (empty state), 1, 20 and 100 lines (the maximum), validation, read-only posted view of
  *  150 lines, no permission, line by line, and the scan, paste and import results reached by a script that fires the events on
  *  mount. The loading and error states belong to the component, so they render `LFLinesEditor` directly. */
-import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react'
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -315,13 +315,25 @@ const CARD_LINES: LineForm[] = Array.from({ length: 20 }, (_, i) => ({
 /** T-5470: the lines card of a stock draft alone, without the header form of the document above it.
  *  A shot of the browser takes the page from the top - it cannot scroll the window - so on a phone
  *  the lines of the draft would stay below the fold of the header form. Here the lines are the
- *  window, which is what a phone shows once the user has scrolled down to them. */
+ *  window, which is what a phone shows once the user has scrolled down to them.
+ *
+ *  The card stands in the lines panel of the document layout (the grid the product gives it): the
+ *  panel takes the width of the column, so the editor draws its narrow layout on a phone. Without
+ *  the grid the card would take the width of its own content - the two columns of the line form -
+ *  and the panel would be cut at the edge of the screen. The list and the header of the document
+ *  are empty here: the picture is the lines alone. */
 function LinesCards({ open = false }: { open?: boolean }): ReactElement {
   const [lines, setLines] = useState<LineForm[]>(CARD_LINES)
   const card = (
-    <StockIntlProvider>
-      <LinesEditor kind="receipt" lines={lines} errors={{}} onChange={setLines} />
-    </StockIntlProvider>
+    <div
+      className="lf-doc"
+      data-detail="open"
+      style={{ '--lf-pane-1': '0px', '--lf-pane-2': '0px' } as CSSProperties}
+    >
+      <StockIntlProvider>
+        <LinesEditor kind="receipt" lines={lines} errors={{}} onChange={setLines} />
+      </StockIntlProvider>
+    </div>
   )
   if (!open) return withAuth(card)
   return withAuth(
