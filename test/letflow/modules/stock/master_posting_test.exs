@@ -7,6 +7,7 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
   Criteria 1..9 of the requirement. Committed tenants, Sandbox `:auto`, `async: false`.
   REQ-904 / GH #4818 (L7 part 2d) adds MI-RET-1..6, MI-TRF-1, MI-TYP-1..4, MI-FROM-1..2, MI-AUTH-1, MI-MAN-1:
   a retired master on a stock-adding side is 409 `master_inactive`; every other refusal stays 422.
+  MI-BIND-1..7 pin what a wrong id in the posting answers: 409 `record_version_conflict` (REQ-903's binding).
   Tests MP-REG-1, MP-TYP-1..7, MP-RET-1..6, MP-RET-5b, MP-FROM-1..2, MP-TRF-1..2,
   MP-CD-1..4, MP-REV-1..2, MP-DED-1, MP-ISO-1.
   """
@@ -600,6 +601,70 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
       soft_delete!(ctx.schema, ctx.ma.item)
       {:ok, _} = Locations.retire_node(ctx.schema, ctx.ma.location, opts())
       assert_untyped(ctx, doc["id"])
+    end
+  end
+
+  describe "MI-BIND REQ-904 criterion 2 as amended: a changed master id is 409 before the master checks" do
+    # The binding of REQ-903 compares the posting's legs with the issued content first, so a wrong id in the
+    # posting variable never reaches the master checks. The variable is forged in the projection (`tamper!/3`):
+    # a completion body can no longer set it (422 `output_refused`, T-2430).
+    defp assert_binding_conflict(ctx, body, change) do
+      doc = P.issue!(ctx, body)
+      task = P.pending_task(ctx, doc["id"], "post")
+      P.tamper!(ctx, task, change.(get_instance!(ctx, task)))
+
+      conn = complete_route(task, ctx.tok_a, %{})
+      assert conn.status == 409, "expected 409, got #{conn.status}: #{conn.resp_body}"
+      assert %{"error" => "record_version_conflict"} = Jason.decode!(conn.resp_body)
+      assert_refused(ctx, doc["id"])
+      [entry | _] = Enum.reverse(Fx.audit_rows(ctx.schema, "entity_write.refused"))
+      assert entry.after_state["detail"] == "handler_refused"
+    end
+
+    test "MI-BIND-1 an unknown uuid as sku", ctx do
+      assert_binding_conflict(ctx, one_line_body(ctx), fn instance ->
+        posting_with(instance, "sku", Ecto.UUID.generate())
+      end)
+    end
+
+    test "MI-BIND-2 an unknown uuid as unit", ctx do
+      assert_binding_conflict(ctx, one_line_body(ctx), fn instance ->
+        posting_with(instance, "unit", Ecto.UUID.generate())
+      end)
+    end
+
+    test "MI-BIND-3 an unknown uuid as lot", ctx do
+      assert_binding_conflict(ctx, lot_line_body(ctx), fn instance ->
+        posting_with(instance, "lot", Ecto.UUID.generate())
+      end)
+    end
+
+    test "MI-BIND-4 an unknown uuid as to.location", ctx do
+      assert_binding_conflict(ctx, one_line_body(ctx), fn instance ->
+        posting_with_nested(instance, "to", "location", Ecto.UUID.generate())
+      end)
+    end
+
+    test "MI-BIND-5 a non-uuid sku", ctx do
+      assert_binding_conflict(ctx, one_line_body(ctx), fn instance ->
+        posting_with(instance, "sku", "not-a-uuid")
+      end)
+    end
+
+    test "MI-BIND-6 the id of a live location_node given as sku", ctx do
+      assert_binding_conflict(ctx, one_line_body(ctx), fn instance ->
+        posting_with(instance, "sku", ctx.ma.location)
+      end)
+    end
+
+    test "MI-BIND-7 a lot of another item", ctx do
+      n = System.unique_integer([:positive])
+      item2 = Cat.item!(ctx.schema, "MI-I2-#{n}", ctx.ma.uom)
+      lot2 = Cat.lot!(ctx.schema, item2.record_id, "MI-L2-#{n}")
+
+      assert_binding_conflict(ctx, lot_line_body(ctx), fn instance ->
+        posting_with(instance, "lot", lot2.record_id)
+      end)
     end
   end
 

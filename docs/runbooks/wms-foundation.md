@@ -535,7 +535,9 @@ names the GH issue or the code that holds it; paths are cited without line numbe
    retired (item, unit, a given lot, the to location, the org unit, a given responsible) on a side that adds stock is
    refused with 409 `master_inactive` (no details: no slot name, no id); every other refusal (a non-uuid or unknown id,
    a record of another type, a soft-deleted record, a unit that is not the item's base unit, a lot of another item)
-   stays 422 `validation_failed`. The org unit to location link (`not_linked`) is checked at issue only, not at posting:
+   stays 422 `validation_failed`. Those are the answers of the master checks: on `post_document` a posting variable
+   changed to such an id after the issue is refused first, with 409 `record_version_conflict` (item 18, REQ-903).
+   The org unit to location link (`not_linked`) is checked at issue only, not at posting:
    `Letflow.Modules.Locations.linked?/3` finds the link record by field values and the read facade reads by id only.
 2. **Pilot gate, quoted from decision 0073:** "The stock module is NOT enabled for a customer tenant until L6
    AND L7 are done, and serial-tracked goods stay out of the pilot until OQ-23 is resolved." No seed, pack or

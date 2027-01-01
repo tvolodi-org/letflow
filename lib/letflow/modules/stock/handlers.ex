@@ -87,7 +87,9 @@ defmodule Letflow.Modules.Stock.Handlers do
     or another tenant, a soft-deleted record, a unit that is not the item's base unit and a lot of
     another item return `{:error, :invalid_arguments}`, which the engine maps to 422
     `validation_failed` with audit detail `handler_invalid_arguments`; nothing of the completion
-    commits and the post task stays pending.
+    commits and the post task stays pending. These are the answers of the master checks. A posting changed
+    after the issue is refused before them: by the version binding (`post_document`, 409
+    `record_version_conflict`) or by the instance-start binding (422), both above.
   - **First failure wins**, in the order the checks run: item, unit (and its base unit), lot (and its
     item), to location, org unit, responsible, then the from side (liveness only).
   - **`not_linked` (org unit to location link) is checked at issue only**
