@@ -169,11 +169,14 @@ established shape: `binary_id` primary key, `null: false` on required columns,
 ## 5. Multi-tenancy — schema-per-tenant (decided)
 
 `docs/migration/decisions/0003-ecto-schema-strategy.md` (REQ-012) decided Decision B:
-schema-per-tenant via Ecto `:prefix`/dynamic-repo support, with `tenant_id` retained as
-an intra-schema column (not the sole isolation mechanism, and not a tenant-column-only
-shared-schema model). Read that decision record in full before writing anything
-tenant-scoped — it also covers Decision A (Ecto-idiomatic redesign, not a 1:1 SQL port)
-and Decision C (event-store insert-only, composite PK, idempotency sidecar table). S1's
+schema-per-tenant via Ecto `:prefix`/dynamic-repo support, with the tenant schema as the
+isolation boundary (not a tenant-column-only shared-schema model). Decision
+`docs/migration/decisions/0006-identity-tables-schema-per-tenant.md` D2 later dropped
+the `tenant_id` column from every table whose boundary is that schema, so a new
+tenant-schema table carries no `tenant_id` column. Read both decision records in full
+before writing anything tenant-scoped — 0003 also covers Decision A (Ecto-idiomatic
+redesign, not a 1:1 SQL port) and Decision C (event-store insert-only, composite PK,
+idempotency sidecar table). S1's
 own `users`/`tenant`/tenant-binding tables (`docs/migration/stage-1-identity.md`) follow
 Decision B like every other business table.
 

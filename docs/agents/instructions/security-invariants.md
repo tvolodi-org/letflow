@@ -19,13 +19,16 @@ incidents GH #335/#338). Identity and multi-tenancy (S1) is the next stage after
 this file is written now, ahead of S1 requirements being expanded, rather than bolted on
 after the first incident.
 
-**Status of INV-1's mechanism (updated 2026-08-17, ISS-0026/GH#84): decided, not
+**Status of INV-1's mechanism (updated 2026-08-17, ISS-0026/GH#84; the `tenant_id`
+sentence corrected 2027-01-01, decision 0006 D2): decided, not
 provisional.** `docs/migration/decisions/0003-ecto-schema-strategy.md` (REQ-012) is
 `decided` — Dimension B chose schema-per-tenant (Ecto `:prefix`/dynamic-repo
-query-prefixing) with `tenant_id` retained inside each schema as an intra-schema
-invariant, not a `tenant_id`-predicate-on-shared-tables or database-per-tenant
-approach. S1 (identity/tenancy) is done and S2 migrations exist (REQ-022's
-`Letflow.TenantProvisioning`, REQ-023's event-store tables, REQ-027's
+query-prefixing), not a `tenant_id`-predicate-on-shared-tables or
+database-per-tenant approach; the tenant schema is the isolation boundary, and
+decision 0006 D2 (`docs/migration/decisions/0006-identity-tables-schema-per-tenant.md`)
+dropped the `tenant_id` column from every table whose boundary is that schema. S1
+(identity/tenancy) is done and S2 migrations exist (REQ-022's `Letflow.TenantProvisioning`,
+REQ-023's event-store tables, REQ-027's
 `process_definitions`) — INV-1's preconditions are met and it is checkable today. This
 paragraph previously described 0003 as pending and left the mechanism unnamed; both
 were stale by the time REQ-023 landed (three consecutive SECURITY-REVIEWER passes —
@@ -52,8 +55,11 @@ mechanism is schema-per-tenant (Ecto `:prefix`); a query that reaches business d
 without going through `:prefix`-scoping is a cross-tenant leak.
 
 **Reference.** `docs/migration/decisions/0003-ecto-schema-strategy.md` Dimension B
-(schema-per-tenant via Ecto `:prefix`, `tenant_id` retained intra-schema) and its
-2026-08-17 addendum (who populates `tenant_id` at write time). `Letflow.TenantProvisioning`
+(schema-per-tenant via Ecto `:prefix`; the tenant schema is the isolation boundary) and
+its 2026-08-17 addendum (who populates `tenant_id` at write time, where the column still
+exists), with `docs/migration/decisions/0006-identity-tables-schema-per-tenant.md` D2
+(`tenant_id` dropped from every table whose isolation boundary is the schema).
+`Letflow.TenantProvisioning`
 (REQ-022) is the concrete provisioning/schema-name mechanism. MVP-1's schema (REQ-102)
 remains explicitly single-tenant and out of scope for this invariant per its own
 moduledoc.
