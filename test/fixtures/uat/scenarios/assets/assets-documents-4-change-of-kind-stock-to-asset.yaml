@@ -136,7 +136,7 @@ expected_outcomes:
       business_impact: Assets could be created from a retired catalogue item.
       suggested_action: route_to_elixir_dev
   - id: EO-005
-    description: A posted change of kind is corrected by ONE pair reversal: both postings are reversed in one transaction, the stock balance is back at its start value and the created card is retired.
+    description: A posted change of kind is corrected by ONE pair reversal, which reverses both postings in one transaction, so the stock balance is back at its start value and the created card is retired.
     verification:
       method: api_response
       detail: Step 10 answers 200 and the reversal task starts; after the task K3 reads state reversed with a reversed mark. S2 shows 10 pieces (as S0), A2 equals A0, and C2 lists the card CHAIR-01 once, retired (active false).
