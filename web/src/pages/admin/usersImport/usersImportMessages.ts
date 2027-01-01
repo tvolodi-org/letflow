@@ -21,7 +21,7 @@ const UI: Record<string, Triple> = {
   'usersImport.card.file': ['Your file', 'Ваш файл', 'Сіздің файлыңыз'],
   'usersImport.drop.title': ['Drop an .xlsx file here', 'Перетащите файл .xlsx сюда', '.xlsx файлын осында сүйреңіз'],
   'usersImport.drop.invalid': ['Choose an .xlsx file.', 'Выберите файл .xlsx.', '.xlsx файлын таңдаңыз.'],
-  'usersImport.template.button': ['Download template', 'Скачать шаблон', 'Үлгіні жүктеу'],
+  'usersImport.template.button': ['Download template', 'Скачать шаблон', 'Үлгіні жүктеп алу'],
   'usersImport.template.failed': [
     'The template could not be downloaded. Try again.',
     'Не удалось скачать шаблон. Повторите попытку.',
