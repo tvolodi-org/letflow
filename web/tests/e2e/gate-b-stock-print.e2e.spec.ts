@@ -75,17 +75,17 @@ async function createDocument(kind: string) {
   await choose(form.getByLabel('Kind'), kind)
   if (['Receipt', 'Issue', 'Write off'].includes(kind)) {
     await choose(form.getByLabel(/^Department/), 'Warehouse')
-    await choose(form.getByLabel(/^Location/), 'Central')
+    await choose(form.getByLabel(/^Storage place/), 'Central')
     await choose(form.getByLabel(/^Responsible/), 'Saule')
     if (kind === 'Write off') await choose(form.getByLabel('Reason', { exact: true }), 'Damaged')
   } else {
     const from = form.getByTestId('side-from')
     const to = form.getByTestId('side-to')
     await choose(from.getByLabel(/^Department/), kind === 'Return' ? 'Sales' : 'Warehouse')
-    await choose(from.getByLabel(/^Location/), kind === 'Return' ? 'Showroom' : 'Rack 01')
+    await choose(from.getByLabel(/^Storage place/), kind === 'Return' ? 'Showroom' : 'Rack 01')
     await choose(from.getByLabel(/^Responsible/), kind === 'Return' ? 'Dana' : 'Saule')
     await choose(to.getByLabel(/^Department/), 'Warehouse')
-    await choose(to.getByLabel(/^Location/), kind === 'Return' ? 'Central' : kind === 'Transfer' ? 'Rack 02' : 'Rack 01')
+    await choose(to.getByLabel(/^Storage place/), kind === 'Return' ? 'Central' : kind === 'Transfer' ? 'Rack 02' : 'Rack 01')
     await choose(to.getByLabel(/^Responsible/), 'Yerlan')
   }
   await form.getByLabel(/^Note/).fill(`print ${kind} ${ENV.runTag}`)

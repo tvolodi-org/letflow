@@ -46,7 +46,7 @@ const form = () => within(screen.getByTestId('document-form'))
 // Waits for the form to render before the first sync access (slow shards).
 const formReady = async () => within(await screen.findByTestId('document-form'))
 /** REQ-965: the pickers of the sides are the shared picker: the option is chosen from its list. */
-const PICKER: Record<string, string> = { Department: 'org-unit', Location: 'location', Responsible: 'responsible' }
+const PICKER: Record<string, string> = { Department: 'org-unit', 'Storage place': 'location', Responsible: 'responsible' }
 const pick = (side: 'from' | 'to', label: string, value: string) =>
   pickOption(`stock-picker-${PICKER[label]}-${side}`, value, group(side))
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
@@ -60,7 +60,7 @@ async function ready() {
 async function fillSides(from: [string, string, string], to: [string, string, string]) {
   for (const [side, v] of [['from', from], ['to', to]] as const) {
     await pick(side, 'Department', v[0])
-    await pick(side, 'Location', v[1])
+    await pick(side, 'Storage place', v[1])
     await pick(side, 'Responsible', v[2])
   }
 }
@@ -118,7 +118,7 @@ describe('T1 create per kind', () => {
     expect(group('from')).toHaveAccessibleName('From')
     expect(group('to')).toHaveAccessibleName('To')
     for (const side of ['from', 'to'] as const) {
-      for (const l of ['Department', 'Location', 'Responsible']) expect(within(group(side)).getByLabelText(l)).toBeInTheDocument()
+      for (const l of ['Department', 'Storage place', 'Responsible']) expect(within(group(side)).getByLabelText(l)).toBeInTheDocument()
     }
     for (const l of [/^Counterparty/, /^Supplier document/, /^Received on/, /^Reason/]) expect(form().queryByLabelText(l)).not.toBeInTheDocument()
     const row = await addFirstLine()
@@ -136,13 +136,13 @@ describe('T1 create per kind', () => {
     renderStock(`${NEW}?kind=hand_over`, withPost)
     await ready()
     await pick('from', 'Department', 'u2')
-    await pick('from', 'Location', 'l2')
+    await pick('from', 'Storage place', 'l2')
     expect(within(group('to')).getByLabelText('Department')).toHaveValue('Branch store')
-    expect(within(group('to')).getByLabelText('Location')).toHaveValue('Shelf B')
+    expect(within(group('to')).getByLabelText('Storage place')).toHaveValue('Shelf B')
     expect(within(group('to')).getByLabelText('Responsible')).toHaveValue('')
-    await pick('to', 'Location', 'l1')
-    await pick('from', 'Location', 'l2')
-    expect(within(group('to')).getByLabelText('Location')).toHaveValue('Shelf A')
+    await pick('to', 'Storage place', 'l1')
+    await pick('from', 'Storage place', 'l2')
+    expect(within(group('to')).getByLabelText('Storage place')).toHaveValue('Shelf A')
     await pick('from', 'Responsible', 'e1')
     await pick('to', 'Responsible', 'e2')
     await fillLine()

@@ -42,7 +42,7 @@ describe('S1 columns per document kind', () => {
     ['transfer', COMMON],
     ['hand_over', COMMON],
     ['return', COMMON],
-    ['opening', [...COMMON, 'Location', 'Responsible', 'Real receipt date', 'Unit price', 'Line value']],
+    ['opening', [...COMMON, 'Storage place', 'Responsible', 'Real receipt date', 'Unit price', 'Line value']],
   ]
   it.each(cases)('%s: the grid has the columns of its kind and an action cell', async (kind, expected) => {
     renderStock(`${LIST}/new?kind=${kind}`, withPost)

@@ -49,7 +49,7 @@ describe('REQ-965 the pickers of the stock family', () => {
     expect(unit).toHaveTextContent('Main store')
     // The code comes first in the display of the department (rule 17: the org unit codes are typed and searched by).
     expect((unit.textContent ?? '').indexOf('MS')).toBeLessThan((unit.textContent ?? '').indexOf('Main store'))
-    fireEvent.focus(picker('Location'))
+    fireEvent.focus(picker('Storage place'))
     const place = await screen.findByTestId('stock-picker-location-option-l1')
     expect(place).toHaveTextContent('Shelf A')
     expect(place).toHaveTextContent('RACK-01')
@@ -59,8 +59,8 @@ describe('REQ-965 the pickers of the stock family', () => {
 
   it('SP-1 the field searches by itself: the name and the code, whichever is shown first', async () => {
     renderStock(NEW, withPost)
-    await waitFor(() => expect(picker('Location')).toBeInTheDocument())
-    const place = picker('Location')
+    await waitFor(() => expect(picker('Storage place')).toBeInTheDocument())
+    const place = picker('Storage place')
     fireEvent.focus(place)
     await screen.findByTestId('stock-picker-location-option-l1')
     // The code of the place finds it.

@@ -40,7 +40,7 @@ describe('S2 lines', () => {
     sheet({ linePages: [[line(1)], [line(2, { catalog_lot_id: 't1', kind: 'surplus', book_quantity: null })]] })
     renderCounts(`${LIST}/c1`)
     const table = await screen.findByTestId('count-sheet')
-    for (const h of ['Location', 'Item', 'Lot', 'Responsible', 'Unit', 'Book', 'Counted']) {
+    for (const h of ['Storage place', 'Item', 'Lot', 'Responsible', 'Unit', 'Book', 'Counted']) {
       expect(within(table).getByRole('columnheader', { name: h })).toBeInTheDocument()
     }
     await waitFor(() => expect(within(table).getByText('Bolt M8')).toBeInTheDocument())

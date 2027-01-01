@@ -52,7 +52,7 @@ async function pick(label: string, optionText: string) {
 async function openDialog(format: 'pdf' | 'docx' = 'docx') {
   renderStock(BAL)
   await screen.findByTestId('official-form-menu')
-  await pick('Location', 'Shelf A')
+  await pick('Storage place', 'Shelf A')
   await waitFor(() => expect(screen.queryByTestId('ledger-seq') ?? screen.queryByTestId('as-of-read')).not.toBeNull())
   await userEvent.click(screen.getByTestId('official-form-menu'))
   await waitFor(() => expect(screen.getByTestId(`form-z7-${format}`)).not.toHaveAttribute('aria-disabled'))

@@ -46,7 +46,7 @@ describe('K8 view of a change of kind', () => {
     expect(await within(header).findByText('WH - Warehouse')).toBeInTheDocument()
     expect(within(header).getByText('Stock became assets')).toBeInTheDocument()
     // no sides, no per-document location or people
-    expect(within(header).queryByText('Location')).not.toBeInTheDocument()
+    expect(within(header).queryByText(/^(Location|Place)$/)).not.toBeInTheDocument()
     expect(screen.queryByTestId('view-side-from')).not.toBeInTheDocument()
     const lines = await screen.findByTestId('document-lines')
     for (const label of ['Stock: item', 'Stock: lot', 'Stock: quantity', 'Asset: kind', 'Asset: inventory number', 'Asset: holder', 'Asset card']) {

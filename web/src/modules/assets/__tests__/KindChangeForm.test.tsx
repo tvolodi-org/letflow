@@ -75,7 +75,7 @@ describe('K5 create', () => {
     renderAssets(NEW, withPost)
     await fillHeader()
     expect(form().getByLabelText(/^Reason details/)).toBeInTheDocument()
-    expect(form().queryByLabelText(/^Location/)).not.toBeInTheDocument()
+    expect(form().queryByLabelText(/^(Location|Place)/)).not.toBeInTheDocument()
     fireEvent.change(form().getByLabelText(/^Reason details/), { target: { value: 'stock became assets' } })
     await fillLine()
     save()

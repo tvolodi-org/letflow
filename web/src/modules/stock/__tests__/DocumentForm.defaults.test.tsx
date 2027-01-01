@@ -38,7 +38,7 @@ async function ready(display = 'Main store') {
 }
 const settled = async () => {
   await screen.findByTestId('document-form')
-  await waitFor(() => expect(input('Location')).toHaveValue('Shelf A'))
+  await waitFor(() => expect(input('Storage place')).toHaveValue('Shelf A'))
   await waitFor(() => expect(input('Responsible')).toHaveValue('Aigul B.'))
 }
 
@@ -117,11 +117,11 @@ describe('T-3577 remembered values and messages', () => {
     fakeMasters(clientMock, TWO)
     renderStock(`${NEW}?kind=${kind}`, asUser)
     const scope = () => (kind === 'receipt' ? form() : side('from'))
-    await waitFor(() => expect(input('Location', scope()).value).toBe('Shelf B'))
+    await waitFor(() => expect(input('Storage place', scope()).value).toBe('Shelf B'))
     await waitFor(() => expect(input('Responsible', scope()).value).toBe('Marat K.'))
-    if (kind === 'hand_over') expect(input('Location', side('to')).value).toBe('Shelf B')
+    if (kind === 'hand_over') expect(input('Storage place', side('to')).value).toBe('Shelf B')
     fireEvent.click(screen.getByTestId(kind === 'receipt' ? 'stock-picker-location-clear' : 'stock-picker-location-from-clear'))
-    expect(input('Location', scope()).value).toBe('')
+    expect(input('Storage place', scope()).value).toBe('')
     expect(scope().getByText('Choose the location.')).toBeInTheDocument()
   })
 

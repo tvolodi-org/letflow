@@ -229,7 +229,7 @@ describe('O10 each missing field is named', () => {
     await fill(form, ['location_ids'])
     await userEvent.click(screen.getByTestId('count-save'))
     expect(await within(screen.getByTestId('locations')).findByText('Choose at least one location root.')).toBeInTheDocument()
-    expect(within(form).getByText(/Check: Location roots\./)).toBeInTheDocument()
+    expect(within(form).getByText(/Check: Storage place roots\./)).toBeInTheDocument()
     expect(writes(clientMock)).toEqual([])
   })
 

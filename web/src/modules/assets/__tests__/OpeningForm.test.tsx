@@ -91,7 +91,7 @@ describe('O-L1/O-L2 the sixth kind', () => {
     expect(form().getByLabelText(/^External system/)).toBeInTheDocument()
     expect(form().getByLabelText(/^External id/)).toBeInTheDocument()
     expect(form().queryByLabelText('Time, date')).not.toBeInTheDocument()
-    expect(form().queryByLabelText(/^Location/)).not.toBeInTheDocument()
+    expect(form().queryByLabelText(/^(Location|Place)/)).not.toBeInTheDocument()
     expect(screen.getByTestId('opening-time-info')).toHaveTextContent('no backdating')
     expect(screen.getByTestId('opening-card-hint')).toBeInTheDocument()
   })
@@ -111,7 +111,7 @@ describe('O-F1 create and O-C1 card info', () => {
       fireEvent.blur(input)
       expect((input as HTMLInputElement).value).toContain('FA-0001')
     })
-    fireEvent.change(within(row).getByLabelText('Location'), { target: { value: 'l1' } })
+    fireEvent.change(within(row).getByLabelText('Place'), { target: { value: 'l1' } })
     fireEvent.change(within(row).getByLabelText('Material responsible'), { target: { value: 'e1' } })
     // O-C1: the card's values appear as text, not as an input
     expect(row).toHaveTextContent('1,500,000')
