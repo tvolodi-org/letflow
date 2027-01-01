@@ -12,6 +12,7 @@ import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
+import { GLOSSARY } from '@/i18n/glossary'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { noUuidOnScreen } from '@/test-utils/noUuidInDom'
 import { procurementRouteObjects } from '../procurementRoutes'
@@ -172,5 +173,27 @@ describe('the pickers of the purchase request form', () => {
     })
     renderForm()
     expect(await screen.findByTestId('list-truncated')).toBeInTheDocument()
+  })
+
+  it('names the department with the one word of the glossary in the notice of a cut list', async () => {
+    // the notice of a cut list names the department: the one word of the glossary, never a retired one (T-5127)
+    for (const loc of ['ru', 'kk'] as const) {
+      useUiLocaleStore.getState().setLocaleTransient(loc)
+      let page = 0
+      client.post.mockImplementation(async (path: string, body: unknown) => {
+        if (path === ENTITIES) {
+          const type = (body as { entity_type?: string }).entity_type
+          const items = type === 'org_unit' ? UNITS : MEASURES
+          // the loader asks for the next page and the server always has one: the list is cut at the cap
+          return { items, next_cursor: `more${(page += 1)}` }
+        }
+        throw new Error(`unexpected call ${path}`)
+      })
+      renderForm()
+      const notice = (await screen.findByTestId('list-truncated')).textContent ?? ''
+      expect(notice.toLowerCase()).toContain(GLOSSARY['org.unit'][loc])
+      expect(notice).not.toMatch(/Отдел|бөлім(?!ше)/)
+      cleanup()
+    }
   })
 })
