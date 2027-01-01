@@ -2,10 +2,11 @@
  *  screens with invented data: new draft (empty state), 1, 20 and 100 lines (the maximum), validation, read-only posted view of
  *  150 lines, no permission, line by line, and the scan, paste and import results reached by a script that fires the events on
  *  mount. The loading and error states belong to the component, so they render `LFLinesEditor` directly. */
-import { lazy, Suspense, useEffect, useState, type CSSProperties, type ReactElement } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { DocLayout } from '@/components/ui/doc/DocLayout'
 import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
 import { BrandingProvider } from '@/theming/BrandingProvider'
 import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
@@ -321,19 +322,23 @@ const CARD_LINES: LineForm[] = Array.from({ length: 20 }, (_, i) => ({
  *  panel takes the width of the column, so the editor draws its narrow layout on a phone. Without
  *  the grid the card would take the width of its own content - the two columns of the line form -
  *  and the panel would be cut at the edge of the screen. The list and the header of the document
- *  are empty here: the picture is the lines alone. */
+ *  are empty here: the picture is the lines alone.
+ *
+ *  The grid is the document layout of the platform (`DocLayout`, the component that owns the
+ *  `lf-doc` class - a screen must not write the shell class itself, the guard of
+ *  `web/tests/guards/forbidlist.ts` says so). The card stands in the lines pane: the third row of
+ *  the grid, over the whole width of the column (the list and the header of the document are empty
+ *  in this showcase). */
 function LinesCards({ open = false }: { open?: boolean }): ReactElement {
   const [lines, setLines] = useState<LineForm[]>(CARD_LINES)
   const card = (
-    <div
-      className="lf-doc"
-      data-detail="open"
-      style={{ '--lf-pane-1': '0px', '--lf-pane-2': '0px' } as CSSProperties}
-    >
-      <StockIntlProvider>
-        <LinesEditor kind="receipt" lines={lines} errors={{}} onChange={setLines} />
-      </StockIntlProvider>
-    </div>
+    <DocLayout detailOpen>
+      <div style={{ gridColumn: '1 / -1', gridRow: '3 / 4' }}>
+        <StockIntlProvider>
+          <LinesEditor kind="receipt" lines={lines} errors={{}} onChange={setLines} />
+        </StockIntlProvider>
+      </div>
+    </DocLayout>
   )
   if (!open) return withAuth(card)
   return withAuth(
