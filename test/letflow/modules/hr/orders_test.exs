@@ -580,6 +580,25 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert body_of(approve(a, o, id2))["number"] == "HR-2026-02-К"
   end
 
+  # T-5589: the register, the card's document list and the order's own read carry the number of an
+  # approved order (the web screens show it and the cancel dialog searches by it).
+  test "B3-7: an approved order carries its number in every read, a draft carries none", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = create!(a, o, [c1])["record_id"]
+    draft_id = create!(a, o, [c1])["record_id"]
+    assert approve(a, o, id).status == 200
+
+    for path <- ["/orders", "/employees/#{c1}/documents"] do
+      items = body_of(hr_call(a, :get, path, o))["items"]
+      by_id = Map.new(items, &{&1["record_id"], &1})
+      assert by_id[id]["number"] == "HR-2026-01-К"
+      refute Map.has_key?(by_id[draft_id], "number")
+    end
+
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["number"] == "HR-2026-01-К"
+    refute Map.has_key?(body_of(hr_call(a, :get, "/orders/#{draft_id}", o)), "number")
+  end
+
   test "B3-2: two separate history facts, executed then approved, by the actor", ctx do
     %{a: a, o: o, c1: c1} = ctx
     id = create!(a, o, [c1])["record_id"]
@@ -739,6 +758,21 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
     {:ok, %{items: items}} = Letflow.Modules.Hr.Orders.list(a.schema_name, %{"state" => "draft"})
     assert items == []
+  end
+
+  # T-5590: the default date of the cancelling draft is today in the TENANT zone (Asia/Almaty, UTC+5),
+  # by the clock the year rule reads: in the last UTC hours of a year the draft is of the NEW year.
+  test "B4-9: the default date of a cancelling draft is today in the tenant zone", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+
+    Application.put_env(:letflow, :number_sequences_clock, fn -> ~U[2030-12-31 20:00:00Z] end)
+
+    # not through `cancel/4`: that helper names an order_date, and this is about the default
+    body = %{"reason" => "Entered in error", "basis" => "Memo 5"}
+    d = body_of(hr_call(a, :post, "/orders/#{id}/cancel", o, body))
+    assert d["order_date"] == "2031-01-01"
+    assert approve(a, o, d["record_id"]).status == 200
   end
 
   test "B4-6: a cancelling draft is edited without employees; create refuses the kind", ctx do
