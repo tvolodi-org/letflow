@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { buildBody, emptyForm, formFromDocument, placeError, validateForm } from '../documents/documentForm'
 import type { AssetDocument } from '../documents/assetDocuments.api'
 import {
-  buildKindChangeLines, emptyKindChangeLine, kindChangeLinesFromDocument, kindChangeRefusalField, validateKindChangeLine,
-  validateKindChangeLines, type KindChangeLine,
+  buildKindChangeLines, emptyKindChangeLine, fixedQuantityReadOnly, isFixedLine, isFixedQuantity, kindChangeLinesFromDocument,
+  kindChangeRefusalField, validateKindChangeLine, validateKindChangeLines, withTargetKind, type KindChangeLine,
 } from '../documents/kindChangeForm'
 
 const full = (over: Partial<KindChangeLine> = {}): KindChangeLine => ({
@@ -79,7 +79,7 @@ describe('K3 body', () => {
     expect(f.from.orgUnitId).toBe('u1')
     const body = buildBody(f, false)
     expect(body['reason_text']).toBe('r')
-    expect(body['lines']).toEqual(buildKindChangeLines(lines))
+    expect(body['lines']).toEqual(buildKindChangeLines(lines, 'u1'))
     expect(JSON.stringify(body)).not.toContain('asset_card_id')
     expect(validateForm(f).errors).toEqual({})
   })
@@ -114,5 +114,53 @@ describe('K4 where a refusal is shown', () => {
   it('the header unit refusal (no line) lands on the department; the other kinds are unchanged', () => {
     expect(placeError(err({ reason: 'org_unit_not_active' }), 'kind_change').key).toBe('side.from.orgUnitId')
     expect(placeError(err({ reason: 'quantity_invalid', line_no: 1 }), 'commission').key).toBe('lines.0.quantity')
+  })
+  it('REQ-761: the tracking of the item marks the item, the missing stock marks the quantity, the pair stands over the document', () => {
+    expect(placeError(err({ reason: 'tracking_policy_not_supported', line_no: 2 }), 'kind_change').key).toBe('lines.1.itemId')
+    expect(placeError(err({ reason: 'insufficient_stock', line_no: 2 }), 'kind_change').key).toBe('lines.1.quantity')
+    expect(placeError(err({ reason: 'posting_is_paired' }), 'kind_change')).toEqual({ key: null, messageId: 'assets.doc.error.posting_is_paired' })
+  })
+})
+
+describe('REQ-761 the fixed asset holds one thing', () => {
+  it('a line that becomes a fixed asset turns to 1 at once; back to a low value it keeps 1', () => {
+    const line = full({ targetKind: 'low_value', quantity: '5' })
+    const fixed = withTargetKind(line, 'fixed')
+    expect(fixed.quantity).toBe('1')
+    expect(fixed.targetKind).toBe('fixed')
+    expect(withTargetKind(fixed, 'low_value')).toMatchObject({ targetKind: 'low_value', quantity: '1' })
+    expect(withTargetKind(line, 'low_value')).toMatchObject({ targetKind: 'low_value', quantity: '5' })
+  })
+  it('the quantity field is read-only only while it holds 1; an old draft with another quantity opens with its value', () => {
+    expect(isFixedQuantity('1')).toBe(true)
+    expect(isFixedQuantity('1.000')).toBe(true)
+    expect(isFixedQuantity('2')).toBe(false)
+    expect(fixedQuantityReadOnly(full({ targetKind: 'fixed', quantity: '1' }))).toBe(true)
+    expect(fixedQuantityReadOnly(full({ targetKind: 'fixed', quantity: '3' }))).toBe(false)
+    expect(fixedQuantityReadOnly(full({ targetKind: 'low_value', quantity: '3' }))).toBe(false)
+    expect(isFixedLine(full({ targetKind: 'fixed' }))).toBe(true)
+  })
+})
+
+describe('REQ-761 the department of the asset follows the header', () => {
+  it('the body sends the department of the document when the line does not name one', () => {
+    const [a, b] = buildKindChangeLines([full({ assetOrgUnitId: '' }), full({ assetOrgUnitId: 'u2' })], 'u1')
+    expect(a['asset_org_unit_id']).toBe('u1')
+    expect(b['asset_org_unit_id']).toBe('u2')
+    // without a header the line keeps its own choice (or none)
+    expect(buildKindChangeLines([full({ assetOrgUnitId: '' })])[0]).not.toHaveProperty('asset_org_unit_id')
+  })
+  it('a loaded draft shows the empty choice when the line has the department of the document', () => {
+    const lines = kindChangeLinesFromDocument([
+      { line_no: 1, asset_id: '', quantity: '1.000000000', catalog_item_id: 'i1', catalog_uom_id: 'm1', catalog_lot_id: null, stock_location_id: 'l1', stock_responsible_id: 'e1', target_kind: 'fixed', asset_org_unit_id: 'u1', asset_location_id: 'l2', material_responsible_id: 'e2', actual_user_id: null, inventory_number: 'FA-9', asset_name: 'Van' },
+      { line_no: 2, asset_id: '', quantity: '5.000000000', catalog_item_id: 'i1', catalog_uom_id: 'm1', catalog_lot_id: null, stock_location_id: 'l1', stock_responsible_id: 'e1', target_kind: 'low_value', asset_org_unit_id: 'u2', asset_location_id: 'l2', material_responsible_id: 'e2', actual_user_id: null, inventory_number: 'LV-1', asset_name: 'Chair' },
+    ], 'u1')
+    expect(lines[0]!.assetOrgUnitId).toBe('')
+    expect(lines[1]!.assetOrgUnitId).toBe('u2')
+  })
+  it('a saved body follows a header changed before the save', () => {
+    const f = { ...emptyForm('kind_change', '2026-11-04T10:00'), kcLines: [full({ assetOrgUnitId: '' })] }
+    f.from.orgUnitId = 'u9'
+    expect((buildBody(f)['lines'] as Record<string, string>[])[0]!['asset_org_unit_id']).toBe('u9')
   })
 })
