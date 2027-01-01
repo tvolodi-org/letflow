@@ -3,6 +3,10 @@
 Status: PROPOSED by the designer of GH #2677 (task T-0856, REQ-509), 2026-10-28. Not yet ratified:
 the record binds only after the owner or REVIEWER signs it (see Sign-off). REQ-603 (GH #3389) is
 not claimed before that. (Number 0074: 0073 is reserved by T-0834; highest on origin/main is 0072.)
+Amended 2027-01-01 (T-5663, finding F-509-1 and the lock note of
+`docs/status/after-merge-review-t5649.md`): P4, P5, P12 and the facts below now count
+`procurement_attachments` among the users of stored bytes and name the lock on the bytes row. Still
+PROPOSED.
 
 Amends: [0056](0056-versioned-documents.md) D7 (the purge direction becomes BINDING for REQ-603),
 D9 (three reserved event names become BINDING with payloads). Consumes:
@@ -36,6 +40,11 @@ Facts read on main (2026-10-28), which the rules below depend on:
   `20260830030001_create_repository_artifacts.exs`). So the foreign keys already forbid deleting bytes
   that an attachment or an artifact version references. That answers the question 0056 D7 marked
   NOT VERIFIED.
+- Added 2027-01-01 (read on main): a fourth table references the bytes.
+  `procurement_attachments.content_hash` has `REFERENCES ... repository_artifacts (content_hash) ON
+  DELETE RESTRICT`, written as raw SQL
+  (`priv/repo/migrations/20261104400001_create_procurement_attachments.exs`). The table is append-only
+  (a trigger refuses UPDATE and DELETE) and its `version_no` has no foreign key to the version.
 - `document_versions.artefact_hash` is a plain `text` column with NO foreign key
   (`20261022100001_create_document_tables.exs`). The database therefore does NOT protect bytes that
   another document version references; the purge function must count those references (S5).
@@ -183,13 +192,30 @@ like the other lock paths of 0061; 55P03, 40P01 and 57014 map to a typed `:purge
    `:purge_not_eligible`. This is the guard of P8 and does not rest on the caller.
 8. Set the guard setting: `SELECT set_config('letflow.purge_request_id', <request id text>, true)`
    (transaction-local) and nothing else sets it (P6a).
-9. Count references to the version's `artefact_hash` (P5), `DELETE` the `document_versions` row, delete the
-   `repository_artifacts` row only when the count is zero, write `document.purged`, set `consumed_at` (one
-   UPDATE of the request row). The audit append is the LAST step.
+9. Lock the bytes row: `SELECT ... FOR UPDATE` on the `repository_artifacts` row whose `content_hash` is the
+   decoded `artefact_hash` (skipped when `artefact_hash` is NULL). Only then count references (P5), `DELETE`
+   the `document_versions` row, delete the `repository_artifacts` row only when the count is zero, write
+   `document.purged`, set `consumed_at` (one UPDATE of the request row). The audit append is the LAST step.
 
 Lock order: entity-type rows (0061 class 5), then the `documents` row, then the `purge_requests` row, then the
-tenant audit chain row (0061 class 6; 0063 S5 placement). The `purge_requests` row sits between the
-`documents` row and the audit row; no other path takes a `purge_requests` row before a `documents` row.
+`repository_artifacts` row of the hash, then the tenant audit chain row (0061 class 6; 0063 S5 placement). The
+`purge_requests` row sits between the `documents` row and the audit row; no other path takes a
+`purge_requests` row before a `documents` row.
+
+The bytes-row lock (P5) is what serialises the reference count with a transaction that writes the same hash.
+The rule for the other side, which part B builds: a transaction that makes a new reference to stored bytes
+takes `SELECT ... FOR KEY SHARE` on the `repository_artifacts` row after `Letflow.Repository.upsert_content/6`
+and keeps it to COMMIT. If the select returns no row (a purge deleted the bytes in between), it upserts and
+locks again; it never commits a reference without the row. This is required for `artefact_hash`
+(`Letflow.Documents.attach_artefact/2`), which has no foreign key. The four referencing tables of P5 take the
+same lock through their foreign key, but only at the reference insert, so a purge in between makes that insert
+fail; the same rule closes that gap, and part B applies it in the shared upsert path so no writer is missed.
+The lock must also come before the audit chain row in every writer. One path on main does the opposite:
+`Letflow.Modules.Procurement.Attachments`, adding a file to an issued request, writes the
+`document.draft_created` audit entry (through `Documents.new_version_from_current/2`) BEFORE it stores the
+bytes. Against a purge of the same hash that is a deadlock, so part B moves the byte store and its lock ahead
+of that call.
+
 Request creation takes the `documents` row first (step 2 form) and approval takes only the `purge_requests`
 row then the audit row, so neither can invert the order.
 
@@ -219,20 +245,31 @@ After ANY refusal: the version row, its bytes, the request row and the audit cha
 ### P5. Shared bytes (threat T16)
 
 Bytes in `repository_artifacts` are deleted only when no reference remains. References are counted, inside the
-purge transaction after the guard setting is set and BEFORE the delete of the version row, as:
+purge transaction after the guard setting is set and the bytes row is locked (P4 step 9) and BEFORE the delete
+of the version row, as:
 
 1. the number of OTHER `document_versions` rows (all statuses, any document in the tenant schema) whose
    `artefact_hash` equals the target's `artefact_hash`;
-2. the number of `instance_attachments`, `entity_record_attachments` and `artifact_versions` rows whose
-   `content_hash` equals it.
+2. the number of `instance_attachments`, `entity_record_attachments`, `artifact_versions` and
+   `procurement_attachments` rows whose `content_hash` equals it (`content_hash` is `bytea`, `artefact_hash` is
+   hex text: compare the decoded value). For `procurement_attachments` every row counts, also a replaced one and
+   one of the purged version's own document and `version_no`.
+
+The lock is taken before counting because the count alone does not see an uncommitted writer: without it a
+transaction could attach the same `artefact_hash` after the count and lose its bytes, and two purges of two
+versions that share a hash would each count the other's row and both keep the bytes. A statement run after the
+lock is granted sees what the earlier holder committed.
 
 The version row is deleted in every case; the `repository_artifacts` row is deleted only when both counts are
-zero. The attachment and artifact-version foreign keys are `ON DELETE RESTRICT`, so they are the SECOND line
+zero. Purge deletes no `procurement_attachments` row (the table is append-only), so after a purge the rows of
+the purged `version_no` remain, with their files, and name a version that is gone (Q9). The attachment and
+artifact-version foreign keys are `ON DELETE RESTRICT`, so they are the SECOND line
 for kind 2 (the database refuses the byte delete); there is NO foreign key for kind 1, so the count is the only
 guard there. A target with `artefact_hash` NULL (never rendered) skips the byte step. `artefact_deleted` and
 `artefact_reference_count` go in `document.purged`. A reference table added later is added to the count in the
 same PR that adds it (REQ-603 states this in a code comment next to the count and the test P-S4 below guards
-the list by scanning migrations for `references(:repository_artifacts`).
+the list by scanning migrations for both ways a foreign key is written: the Ecto call
+`references(:repository_artifacts` and raw SQL `REFERENCES <schema>.repository_artifacts`).
 
 ### P6. Trigger exception
 
@@ -378,7 +415,9 @@ One ID per refusal of P3 to P8, plus the structural ones. REQ-603 criteria map o
 | P-S1 | bytes referenced by another document version survive; version row gone | no error, `artefact_deleted` false | P5 |
 | P-S2 | bytes referenced by an attachment survive | same | P5, count and FK |
 | P-S3 | bytes referenced by nothing are deleted | `artefact_deleted` true | P5 |
-| P-S4 | scan migrations for tables with `references(:repository_artifacts` and compare to the counted list | test failure | P5 |
+| P-S4 | scan migrations for every table with a foreign key to `repository_artifacts`, in both forms (case-insensitive: `references(:repository_artifacts` and raw SQL `REFERENCES ...repository_artifacts`), and compare the set of tables to the counted list (`instance_attachments`, `entity_record_attachments`, `artifact_versions`, `procurement_attachments`) | test failure | P5; the scan must find `procurement_attachments`, which the Ecto form alone misses |
+| P-S5 | bytes referenced by a `procurement_attachments` row survive, also a row of the purged version itself | no error, `artefact_deleted` false, no raw 23503 | P5 |
+| P-L2 | forced overlap: a writer of the same `artefact_hash` against an in-flight purge, in both orders | no committed reference lacks its bytes; no deadlock | P4 step 9, P5 |
 | P-G1 | DELETE of a version and of an artifact row without the setting | trigger refusal (existing messages) | P6 |
 | P-G2 | setting equal to the id of an approved, unexpired, unconsumed request targeting exactly that row/hash | delete allowed | P6 |
 | P-G3 | setting set to any other value, a malformed value, or a request for another row/hash, or an expired/consumed request | trigger refusal | P6 |
@@ -391,7 +430,7 @@ One ID per refusal of P3 to P8, plus the structural ones. REQ-603 criteria map o
 | P-V2 | request step refuses a not-eligible, held or structurally referenced version and a duplicate open request | `:purge_not_eligible`, `:purge_on_hold`, `:purge_target_referenced` (incl. registered version), `:purge_request_exists` | P2 |
 | P-V3 | unknown or malformed `reason_code` | validation error (422 at the route) | P9 |
 
-Race-only rows: P-L1 covers the hold race with the barrier technique (not a pure race). Two concurrent purges of
+Race-only rows: P-L1 covers the hold race and P-L2 the shared-bytes race with the barrier technique (not a pure race). Two concurrent purges of
 one request are serialized by the `purge_requests` row lock; the second sees `consumed_at` and gets
 `:purge_request_consumed`; it is covered sequentially by P-A4 and its lock order by P-L1.
 
@@ -407,6 +446,7 @@ one request are serialized by the `purge_requests` row lock; the second sees `co
 | Q6 | Make `retention_action = 'archive'` unsettable (it is inert after P10) | P10 |
 | Q7 | Whether discarded drafts are ever purged (this record: no) | 0063 S6, "Not decided here" |
 | Q8 | Single-administrator tenants cannot purge (two holders needed): accept, or add a second role | P3 consequence |
+| Q9 | Files attached to a purged version (`procurement_attachments` rows and their bytes) stay: accept, or purge them too (that needs its own trigger exception) | P5 (this record: they stay) |
 
 ## Consequences
 
@@ -415,7 +455,9 @@ one request are serialized by the `purge_requests` row lock; the second sees `co
   (the audit event name list wherever pinned), a replaced `repository_artifacts_immutable()` and a new
   `document_versions` DELETE guard function: all in REQ-603, not here.
 - 0056 D7 becomes BINDING as amended by P1 to P6; D9 gains the three payloads of P2.
-- A new path that takes two row classes: forced-overlap test P-L1 before REQ-603 merges (0063 Consequences, 0061 rule 5).
+- Part B also changes the writers of stored bytes (the shared upsert path takes the lock of P4; the
+  procurement attachment path stores bytes before its first audit entry).
+- A new path that takes two row classes: forced-overlap tests P-L1 and P-L2 before REQ-603 merges (0063 Consequences, 0061 rule 5).
 - 0061 is not amended; the `purge_requests` row is placed between the `documents` row and the audit row (P4).
 - Documents are never fully removed: the `documents` row stays (P1).
 
@@ -423,5 +465,6 @@ one request are serialized by the `purge_requests` row lock; the second sees `co
 
 - Designer: T-0856 designer, 2026-10-28 (this document).
 - CODE-DESIGN-VALIDATOR: PASS (design_gate attempt 2, T-0856; three attempt-1 blockers fixed, citations re-checked against main).
+- Amendment 2027-01-01 (T-5663): P4, P5 and P12; not covered by the CODE-DESIGN-VALIDATOR verdict above.
 - REVIEWER: pending.
 - Ratification: pending the owner or REVIEWER. Until then GH #3389 (REQ-603) is not claimed.

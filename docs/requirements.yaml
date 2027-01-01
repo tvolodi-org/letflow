@@ -36442,7 +36442,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: 31c5aae15; built; only missing: ratification of decision 0074 by the owner or REVIEWER (AC1), its Sign-off and status still read pending/PROPOSED. REVIEWER and CODE-DESIGN-VALIDATOR verdicts for AC13 are in the PR #3451 Gates block. REQ-603 part A was merged despite this.
-    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: ratification of 0074 (AC1) and its P5 shared-bytes list (F-509-1).
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: ratification of 0074 (AC1); its P5 shared-bytes list (F-509-1) was amended 2027-01-01 (T-5663).
     stage: S7
     gh: 2677
     # Source: GH #2677 (filed by letflow-2). Blocked on GH #2675; NOT validated by REQ-VALIDATOR (failed twice 2026-10-16; a design stub that must be split). Id allocated by letflow-2.
@@ -43601,6 +43601,8 @@ requirements:
       localized_text and decimal in slice 1). Any other key or type is invalid_extension_spec. An enum needs a
       non-empty enum_values list of strings; required: true needs a default (D3, "Required"). The default is
       only stored here; it is applied at write time by slice I3.
+      A spec above TypeExtensions.max_spec_bytes/0 (8192 bytes of term size, enum values included) or holding a
+      string with a zero byte or invalid UTF-8 is invalid_extension_spec (F-609-1, F-609-2, T-5662).
 
       THE CAP (deferred from REQ-576). At most 50 rows per (tenant, entity_type), counting active AND retired rows
       (retired rows are never deleted, so counting only active rows would let create-retire cycles grow the table
@@ -59741,8 +59743,8 @@ requirements:
   - id: REQ-929
     title: "MES M4b: batch consume and produce routes for a work order in progress, calling the stock handlers batch_consume and batch_produce; the produced lot is born in quarantine (BP-MES-14, extends BP-MES-04 and BP-MES-06)"
     owner: ELIXIR-DEV
-    status: pending
-    # synced 2026-12-29: merged: 1fa483e69; not built: AC7 batch-movements admits MesWorkOrderRead only, not MesRecipeRead (PR #5978 remainder, #5905 open; today no MES role holds MesRecipeRead without it). Rest found; AC9 freeze answers alias location_frozen.
+    status: done
+    # synced 2027-01-01: done: merged: 1fa483e69; AC7 (MesRecipeRead or MesWorkOrderRead on batch-movements, with StockRead) built by T-5624; AC9 freeze answers alias location_frozen.
     stage: S7
     gh: 5905
     # Source: task T-4939; plan sections 3 (row M4), 5 (S1), 6; docs/design/mes/10-batch-slice-P2.md; lib/letflow/modules/catalog_items/lots.ex (create_lot/3: only quarantine or absent quality_status at birth, MES-L1); REQ-920 (composed posting guard, held lots cannot be consumed once lot_hold_enabled is on); decision 0082 and 0087, read on origin/main.
