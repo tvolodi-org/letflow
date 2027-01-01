@@ -37,11 +37,13 @@
  *  opener) and the markup of the platform dialog (the classes of `components.css`).
  */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useIntl } from 'react-intl'
 import { ChevronDown, FileText, X } from 'lucide-react'
 import { Banner } from './Banner'
 import { Button } from './Button'
 import { Field } from './Field'
+import { usePhoneLayout } from './layout/usePhoneLayout'
 import { PortalMenu } from './PortalMenu'
 import { Select } from './Select'
 import { usePrintPreviewMessage } from './printPreviewMessages'
@@ -115,6 +117,11 @@ export interface PrintActionProps {
   initialOpen?: boolean
 }
 
+/** The node where it stands, or in the body of the document. */
+function inBody(node: React.ReactElement, body: boolean): React.ReactNode {
+  return body ? createPortal(node, document.body) : node
+}
+
 export function PrintAction(props: PrintActionProps): React.ReactElement {
   const {
     label,
@@ -146,6 +153,7 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   // Why the converter gave no PDF of this document and language (T-5472); null when it did not fail.
   const [pdfFailed, setPdfFailed] = useState<PdfFailure | null>(null)
   const uiLocale = useUiLocale()
+  const phone = usePhoneLayout()
   const [saving, setSaving] = useState(false)
   // The number of the read of the preview: the retry of a refused preview asks for another one.
   const [attempt, setAttempt] = useState(0)
@@ -268,6 +276,9 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    // On a phone the action is an item of the header's "⋯" menu (T-5637): Enter and Space on the menu of the
+    // documents and in the dialog are theirs, not the item's (the item would press the trigger instead).
+    if (phone && e.target !== trigger.current && (e.key === 'Enter' || e.key === ' ')) e.stopPropagation()
     // The dialog is a modal of its own: while it is open the keys belong to it (the arrows of the
     // language select and of the actions), not to the menu behind it.
     if (selected !== null) return
@@ -430,7 +441,8 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
           ))}
         </PortalMenu>
       )}
-      {selected && (
+      {/* The "⋯" menu of a phone header keeps the action mounted but hidden: there the dialog stands in the body. */}
+      {selected && inBody(
         <div className="lf-scrim" data-testid={`${testId}-scrim`}>
           <div
             ref={dialog}
@@ -566,7 +578,8 @@ export function PrintAction(props: PrintActionProps): React.ReactElement {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        phone,
       )}
     </div>
   )

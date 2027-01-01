@@ -370,7 +370,7 @@ function ProblemReportsBody() {
 
   return (
     <div className="lf-form">
-      <PageHeader eyebrow={t(intl, 'eyebrow')} title={t(intl, 'title')} lede={t(intl, 'lede')} />
+      <PageHeader eyebrow={t(intl, 'eyebrow')} title={t(intl, 'title')} lede={t(intl, 'lede')} primary={null} />
       <ListDetail
         screen="platform.problem-reports"
         listLabel={t(intl, 'list.pane')}

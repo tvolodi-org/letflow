@@ -18,6 +18,8 @@ import { P, useAccess } from '@/auth/access'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 import { Select } from '@/components/ui/Select'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ListDetail } from '@/components/ui/listDetail'
@@ -45,6 +47,7 @@ export default function TaskInboxPage() {
   const m = TASK_MESSAGES[locale]
   const refMsg = REFERENCE_MESSAGES[locale]
   const access = useAccess()
+  const phone = usePhoneLayout()
   const canAssign = access.can(P.TasksAssign)
 
   // SR-13 (T-4481): the state of the list is in the URL; the server narrows and orders (T-4480).
@@ -141,6 +144,34 @@ export default function TaskInboxPage() {
           ? m.emptyTitleCancelled
           : m.emptyTitle
 
+  const searchField = (
+    <Field label={m.searchPlaceholder} hideLabel leadingIcon={<Search className="lf-icon" aria-hidden="true" />}>
+      <input
+        type="search"
+        data-testid="task-search-input"
+        aria-label={m.searchPlaceholder}
+        placeholder={m.searchPlaceholder}
+        value={search}
+        onChange={(e) => setParam('search', e.target.value)}
+      />
+    </Field>
+  )
+  const statusFilter = (
+    <Select
+      data-testid="task-status-filter"
+      label={m.statusFilter}
+      hideLabel
+      value={status}
+      onChange={(value) => setParam('status', value, true)}
+      options={[
+        { value: '', label: m.statusAll },
+        { value: 'PENDING', label: m.statusPending },
+        { value: 'COMPLETED', label: m.statusCompleted },
+        { value: 'CANCELLED', label: m.statusCancelled },
+      ]}
+    />
+  )
+
   const tools = (
     <>
       <div className="lf-btn-row" role="group" aria-label={m.title}>
@@ -156,38 +187,24 @@ export default function TaskInboxPage() {
           </Button>
         ))}
       </div>
-      <div className="lf-btn-row">
-        <Field label={m.searchPlaceholder} hideLabel leadingIcon={<Search className="lf-icon" aria-hidden="true" />}>
-          <input
-            type="search"
-            data-testid="task-search-input"
-            aria-label={m.searchPlaceholder}
-            placeholder={m.searchPlaceholder}
-            value={search}
-            onChange={(e) => setParam('search', e.target.value)}
-          />
-        </Field>
-        <Select
-          data-testid="task-status-filter"
-          label={m.statusFilter}
-          hideLabel
-          value={status}
-          onChange={(value) => setParam('status', value, true)}
-          options={[
-            { value: '', label: m.statusAll },
-            { value: 'PENDING', label: m.statusPending },
-            { value: 'COMPLETED', label: m.statusCompleted },
-            { value: 'CANCELLED', label: m.statusCancelled },
-          ]}
-        />
-      </div>
+      {/* On a phone the search stays and the status stands behind "Filters" (platform rule 29c). */}
+      {phone ? (
+        <FilterBar search={searchField} activeCount={status ? 1 : 0} onClear={() => setParam('status', '', true)}>
+          {statusFilter}
+        </FilterBar>
+      ) : (
+        <div className="lf-btn-row">
+          {searchField}
+          {statusFilter}
+        </div>
+      )}
     </>
   )
 
   const state = (isLoading ? 'loading' : isError ? classifyError(error) : 'success') as RendererState
   return (
     <>
-      <PageHeader eyebrow={m.eyebrow} title={m.title} lede={m.lede} />
+      <PageHeader eyebrow={m.eyebrow} title={m.title} lede={m.lede} primary={null} />
       <ListDetail
         screen="tasks.inbox"
         listLabel={m.listPane}

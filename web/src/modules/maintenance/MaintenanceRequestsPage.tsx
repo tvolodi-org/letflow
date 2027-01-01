@@ -249,7 +249,7 @@ function MaintenanceRequestsScreen({ newRequest }: { newRequest: boolean }) {
         eyebrow={t('maintenance.common.eyebrow')}
         title={t('maintenance.requests.title')}
         lede={t('maintenance.requests.lede')}
-        actions={
+        primary={
           canCreate ? (
             <Button
               variant="primary"
@@ -260,7 +260,7 @@ function MaintenanceRequestsScreen({ newRequest }: { newRequest: boolean }) {
             >
               {t('maintenance.requests.create')}
             </Button>
-          ) : undefined
+          ) : null
         }
       />
       <QueryStateBoundary

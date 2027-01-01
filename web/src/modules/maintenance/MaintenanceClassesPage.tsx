@@ -204,7 +204,7 @@ function MaintenanceClassesScreen({ newClass }: { newClass: boolean }) {
         eyebrow={t('maintenance.common.eyebrow')}
         title={t('maintenance.classes.title')}
         lede={t('maintenance.classes.lede')}
-        actions={
+        primary={
           canManage ? (
             <Button
               variant="primary"
@@ -215,7 +215,7 @@ function MaintenanceClassesScreen({ newClass }: { newClass: boolean }) {
             >
               {t('maintenance.classes.form.new')}
             </Button>
-          ) : undefined
+          ) : null
         }
       />
       <QueryStateBoundary
