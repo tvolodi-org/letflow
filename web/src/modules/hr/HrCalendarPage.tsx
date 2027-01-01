@@ -29,7 +29,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { useQueryKeyTenantId } from '@/api/useTenantScopedQueryKeys'
-import { formatDateTime, formatDate } from '@/i18n/format'
+import { formatDateTime, formatDate, localDayIso } from '@/i18n/format'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { CalendarGrid, shiftMonth } from '@/components/ui/CalendarGrid'
@@ -89,10 +89,11 @@ function HrCalendarInner() {
   const [pickedDayId, setPickedDayId] = useState<string | null>(null)
   const openDayId = routeDayId ?? pickedDayId
 
-  const today = new Date()
-  const [year, setYear] = useState(today.getUTCFullYear())
-  const [yearInput, setYearInput] = useState(String(today.getUTCFullYear()))
-  const [month, setMonth] = useState(today.getUTCMonth() + 1)
+  /** Until the first answer names the day of the tenant, the day of the browser stands in (never the UTC day). */
+  const [today] = useState(localDayIso)
+  const [year, setYear] = useState(Number(today.slice(0, 4)))
+  const [yearInput, setYearInput] = useState(today.slice(0, 4))
+  const [month, setMonth] = useState(monthOf(today.slice(0, 7)))
   const [confirming, setConfirming] = useState(false)
   /** The form of the panel: a new day, a swap, the correction of the open day, or none. */
   const [formMode, setFormMode] = useState<'new' | 'swap' | 'edit' | null>(null)
@@ -108,7 +109,7 @@ function HrCalendarInner() {
 
   /** The day of the tenant: the server's date in the tenant's own zone (the payload of the calendar
    *  carries it — the pattern of the maintenance calendar, `MaintenanceCalendarPage.tsx`). The browser's
-   *  clock only opens the first request; the answer of the server moves the screen to its own year and
+   *  local day only opens the first request; the answer of the server moves the screen to its own year and
    *  month, and the grid marks its day as "today" (never the browser's). */
   const serverToday = calendar.data?.today ?? null
   /** The date of the server is applied once: it opens the screen on the year and the month of the company. */
@@ -524,7 +525,7 @@ function HrCalendarInner() {
                 <>
                   <DetailHeader
                     title={day.name}
-                    path={day.date}
+                    path={formatDate(day.date, undefined, intl.locale) || day.date}
                     actions={
                       day.source === 'company' ? (
                         <>
