@@ -15,7 +15,9 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
   alias Letflow.Audit.Entry
   alias Letflow.AssetsDocsFixture, as: D
   alias Letflow.Entities.Record.Latest
+  alias Letflow.LedgerFixture, as: Fx
   alias Letflow.Modules.Assets.CardLocks
+  alias Letflow.Modules.Catalog
   alias Letflow.Modules.Org
   alias Letflow.ModuleConnCase, as: M
   alias Letflow.Repo
@@ -37,6 +39,12 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
   defp reason(conn, status), do: conn |> D.status!(status) |> Map.fetch!("reason")
 
   defp lock(ctx, id, tok \\ nil), do: D.request(:get, "/cards/#{id}/lock", tok || ctx.tok_a)
+
+  defp retire(ctx, id, tok \\ nil) do
+    D.request(:post, "/cards/#{id}/retire", tok || ctx.tok_a, %{
+      "idempotency_key" => Ecto.UUID.generate()
+    })
+  end
 
   defp audits(schema, id) do
     Repo.all(
@@ -271,5 +279,80 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
             reason(D.request(:patch, "/cards/#{ctx.ma.fixed}", ctx.tok_a, body), 422) ==
               "inventory_number_locked"
           )
+  end
+
+  # -- the register lock (REQ-752 criterion 5) ------------------------------------------------------
+
+  test "L13 a card in the register is refused with asset_in_register, nothing is written", ctx do
+    posted!(ctx)
+    id = ctx.ma.fixed
+    before = fv(ctx.schema, id)
+    n = length(audits(ctx.schema, id))
+
+    assert reason(retire(ctx, id), 422) == "asset_in_register"
+    assert fv(ctx.schema, id) == before
+    assert length(audits(ctx.schema, id)) == n
+  end
+
+  test "L14 after the reversal the balance is zero and the retire is accepted", ctx do
+    doc = posted!(ctx)
+    id = ctx.ma.fixed
+
+    assert reason(retire(ctx, id), 422) == "asset_in_register"
+
+    assert D.request(:post, "/documents/#{doc["id"]}/reverse", ctx.tok_a, %{
+             "reason_code" => "wrong_document"
+           }).status == 200
+
+    D.run_task!(ctx, doc["id"], "reverse")
+
+    assert retire(ctx, id).status == 200
+    refute fv(ctx.schema, id)["active"]
+  end
+
+  test "L15 after a write off the balance is zero and the retire is accepted", ctx do
+    posted!(ctx)
+    id = ctx.ma.fixed
+
+    assert reason(retire(ctx, id), 422) == "asset_in_register"
+
+    off = D.issue!(ctx, D.writeoff_body(ctx.ma))
+    assert D.run_task!(ctx, off["id"])["state"] == "posted"
+
+    assert retire(ctx, id).status == 200
+    refute fv(ctx.schema, id)["active"]
+  end
+
+  test "L16 a card that was never posted retires", ctx do
+    id = ctx.ma.fixed
+
+    assert retire(ctx, id).status == 200
+    refute fv(ctx.schema, id)["active"]
+  end
+
+  test "L17 cross-tenant: tenant B gets the 404 of A's card, an unknown id and a bad id", ctx do
+    posted!(ctx)
+    id = ctx.ma.fixed
+    before = fv(ctx.schema, id)
+
+    # tenant B may retire its own card: the module and the route work for B
+    assert retire(ctx, ctx.mb.fixed, ctx.tok_b).status == 200
+
+    a = retire(ctx, id, ctx.tok_b)
+    u = retire(ctx, Ecto.UUID.generate(), ctx.tok_b)
+    bad = retire(ctx, "nope", ctx.tok_b)
+    assert a.status == 404 and u.status == 404 and bad.status == 404
+    assert strip(a.resp_body) == strip(u.resp_body)
+    assert strip(a.resp_body) == strip(bad.resp_body)
+
+    assert fv(ctx.schema, id) == before
+  end
+
+  test "L18 a caller who may not read the register gets the 404 of the read routes", ctx do
+    id = ctx.ma.fixed
+    Fx.put_registry!(Map.delete(Catalog.ledger_registry(), "assets"))
+
+    assert retire(ctx, id).status == 404
+    assert fv(ctx.schema, id)["active"]
   end
 end
