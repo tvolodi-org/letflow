@@ -16,6 +16,7 @@ import DocumentNewPage from '@/modules/stock/documents/DocumentNewPage'
 import DocumentPage from '@/modules/stock/documents/DocumentPage'
 import { LinesEditor } from '@/modules/stock/documents/LinesEditor'
 import { StockIntlProvider } from '@/modules/stock/StockIntlProvider'
+import { holdHarnessReady } from '../fixtureFetch'
 import type { LineForm } from '@/modules/stock/documents/documentsModel'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -161,6 +162,28 @@ function Script({ step, children }: { step: () => boolean; children: ReactElemen
   return children
 }
 const button = (labels: string[]) => Array.from(document.querySelectorAll('button')).find((b) => labels.includes(b.textContent?.trim() ?? ''))
+/** REQ-775 AC6: a screen of the picture set drives itself (it scrolls to the window of the rows), so it holds
+ *  the ready signal of the harness until the scroll has settled: the picture is taken of the visible window
+ *  after the scroll, not of the page from its origin. */
+function Scrolled({ step, children }: { step: () => boolean; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    const started = Date.now()
+    const id = window.setInterval(() => {
+      if (Date.now() - started > 6000 || step()) {
+        window.clearInterval(id)
+        // a moment, so the page has drawn the rows of that end before the picture is taken
+        window.setTimeout(release, 500)
+      }
+    }, 60)
+    return () => {
+      window.clearInterval(id)
+      release()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return children
+}
 const setValue = (el: HTMLInputElement, v: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(el, v)
   el.dispatchEvent(new Event('input', { bubbles: true }))
@@ -229,37 +252,57 @@ const scrollLines = (at: number) => {
   el.scrollTop = el.scrollHeight * at
   return true
 }
-/** Scrolls the page so the card of the lines stands at `at` (0..1): 0 is the top of the card, 1 the
- *  end of the list below it. Used on a phone, where the whole list is drawn and the page scrolls. */
-const scrollPageTo = (card: HTMLElement | null, at: number) => {
-  const scroller = document.scrollingElement
-  if (!scroller || !card) return false
-  if (at === 0) scroller.scrollTop = card.getBoundingClientRect().top + scroller.scrollTop
-  else scroller.scrollTop = scroller.scrollHeight
-  return true
-}
-/** REQ-775 AC6: the panel that holds the rows of the document at `at` (0..1) of its height - 0 is
- *  the top of the virtual window, 1 the bottom of the last line. The panel is the grid of the lines
- *  when the card is wide enough for it (`lines-scroll`) and the table of the saved lines in the line
- *  by line mode (`lines-saved`), which is what the narrow card of the document screen shows. On a
- *  phone the whole list is drawn and the page scrolls, so the page is what moves there. The scroll is
- *  held for a second, so the picture is taken after the virtual window has drawn the rows of that end. */
+/** REQ-775 AC6: the window of the rows of the document at `at` (0 = the top of the virtual window, 1 = the
+ *  bottom of the last line). The rows live in a panel that scrolls inside itself (the virtual window of the
+ *  rows: the grid of the lines when the card is wide enough for it, `lines-scroll`, and the table of the
+ *  saved lines in the line by line mode, `lines-saved`, which is what the narrow card of the document screen
+ *  shows). The panel stands under the header card, so the page is scrolled too: the window of the rows has to
+ *  stand in the visible window of the browser, not below the fold. On a phone the whole list is drawn and the
+ *  page scrolls: there the page goes to the top of the list or to its end.
+ *  The scroll is repeated until the wanted row stands where it should be (the page settles after the virtual
+ *  window has drawn the rows of that end), so the picture is taken of the settled window. */
+const LAST_LINE = '1000' // the document of the picture set has 1000 lines
+const WINDOW_TOP = 64 // the height of the sticky bar of the shell
+const WINDOW_BOTTOM = 16 // the margin below the last row
 const scrollWindow = (at: number) => {
   let ticks = 0
   return () => {
-    const el = document.querySelector<HTMLElement>('[data-testid="lines-scroll"], [data-testid="lines-saved"]')
-    const row = el?.querySelector('[data-testid="line-editor-row"], [data-testid="line-row"], [data-testid="line-saved-row"]')
-    if (!el || !row) return false
-    const card = document.querySelector<HTMLElement>('.lf-doc__lines')
-    if (el.scrollHeight > el.clientHeight + 4) {
-      // the panel scrolls inside itself (the virtual window of the rows)
-      el.scrollTop = el.scrollHeight * at
-    } else {
-      // a phone draws the whole list: the page scrolls to the top of the card or to the end of the list
-      scrollPageTo(card, at)
+    const panel = document.querySelector<HTMLElement>('[data-testid="lines-saved"], [data-testid="lines-scroll"]')
+    if (!panel) return false
+    const rows = panel.querySelectorAll<HTMLElement>('[data-testid="line-saved-row"], [data-testid="line-row"], [data-testid="line-editor-row"]')
+    if (rows.length === 0) return false
+    if (panel.scrollHeight > panel.clientHeight + 4) {
+      // the panel holds the virtual window of the rows: its top or its end
+      panel.scrollTop = at === 0 ? 0 : panel.scrollHeight
+    }
+    // the row that has to stand in the window: the first one at the top of the window, the last one at its end
+    const row = at === 0 ? rows[0]! : rows[rows.length - 1]!
+    const box = row.getBoundingClientRect()
+    if (box.height === 0) return false // a DOM without a layout (the unit test of the screens)
+    const number = row.querySelector('td.is-idx')?.textContent?.trim()
+    // the rows of that end have to be drawn first: the panel draws them again after it has been scrolled,
+    // and the line number says which end is in view (the document of the picture set has 1000 lines)
+    if (number !== (at === 0 ? '1' : LAST_LINE)) return false
+    // bring the row into the visible window of the browser: the frame of the harness holds the page, so the
+    // row is scrolled into it by hand (the product does the same for a refused line: scrollIntoViewDeep in
+    // LFLinesEditor.tsx scrolls the row and every scroller around it)
+    row.scrollIntoView?.({ block: at === 0 ? 'start' : 'end' })
+    const wanted = at === 0 ? WINDOW_TOP : window.innerHeight - WINDOW_BOTTOM - box.height
+    if (Math.abs(box.top - wanted) > 2) {
+      // the scrollers between the row and the page, when they scroll themselves
+      for (let node = row.parentElement; node; node = node.parentElement) {
+        if (node === panel) continue // the panel is scrolled by hand: it holds the virtual window
+        const overflow = window.getComputedStyle(node).overflowY
+        if (overflow !== 'auto' && overflow !== 'scroll' && overflow !== 'overlay') continue
+        if (node.scrollHeight <= node.clientHeight) continue
+        const r = row.getBoundingClientRect()
+        const b = node.getBoundingClientRect()
+        node.scrollTop += at === 0 ? r.top - b.top + WINDOW_TOP : r.bottom - b.bottom - WINDOW_BOTTOM
+      }
+      return false // the page settles: the next tick measures it again
     }
     ticks += 1
-    return ticks > 12
+    return ticks > 6
   }
 }
 /** REQ-775 AC6: the editor of the document (the draft in edit mode) with the rows at `at`. */
@@ -550,13 +593,13 @@ export const linesEditorScreens: HarnessScreen[] = [
   // REQ-775 AC6: the picture set of a 1000-line transfer - the editor and the view, each at the top
   // and at the bottom of the virtual window (the rows in view of a document of 1000 lines).
   screen('lines-transfer-grid-top', '/lines-transfer-1000', () => (mode('grid'), withAuth(
-    <Script step={editorWindow(0)}><Page /></Script>))),
+    <Scrolled step={editorWindow(0)}><Page /></Scrolled>))),
   screen('lines-transfer-grid-bottom', '/lines-transfer-1000', () => (mode('grid'), withAuth(
-    <Script step={editorWindow(1)}><Page /></Script>))),
+    <Scrolled step={editorWindow(1)}><Page /></Scrolled>))),
   screen('lines-transfer-view-top', '/lines-transfer-1000', () => (mode('grid'), withAuth(
-    <Script step={scrollWindow(0)}><Page /></Script>))),
+    <Scrolled step={scrollWindow(0)}><Page /></Scrolled>))),
   screen('lines-transfer-view-bottom', '/lines-transfer-1000', () => (mode('grid'), withAuth(
-    <Script step={scrollWindow(1)}><Page /></Script>))),
+    <Scrolled step={scrollWindow(1)}><Page /></Scrolled>))),
   screen('lines-form-editing', '/lines-20', () => (mode('form'), withAuth(
     <Script step={editThen(() => {
       const add = button(ADD)
