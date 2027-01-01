@@ -166,4 +166,29 @@ describe('T-1753 InstanceDetailPage texts follow the UI language', () => {
     expect(screen.getByText('Текущие шаги')).toBeInTheDocument()
     expect(screen.getByText('Шаг')).toBeInTheDocument()
   })
+
+  it('T-5459: the page takes no width of its own, so it never scrolls sideways on a phone', async () => {
+    // The root div of the page is the item of the grid of the content column (`.lf-content`):
+    // without `min-width: 0` it takes the width of its widest child — the table of the event
+    // history of 640 px — and the page itself scrolls sideways on a phone (the measure of
+    // 1 Jan 2027: the document of the page was 704 px in a window of 390 px).
+    act(() => useUiLocaleStore.getState().setLocale('ru'))
+
+    const page = renderWithAccess(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/instances/i-replay']}>
+          <Routes>
+            <Route path="/instances/:id" element={<InstanceDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+      'platformAdmin',
+    )
+
+    await screen.findByRole('heading', { name: instanceDetailMessages.ru.title })
+    const root = page.container.querySelector('div[style*="1.5rem"]')
+    expect(root).not.toBeNull()
+    // jsdom writes the number zero as '0', the browser as '0px'.
+    expect(['0', '0px']).toContain((root as HTMLElement).style.minWidth)
+  })
 })

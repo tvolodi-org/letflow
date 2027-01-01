@@ -255,4 +255,18 @@ describe('T-5459 — the table of the event history scrolls in its own frame (po
     expect(table?.parentElement?.style.overflowX).toBe('auto')
     expect(table?.style.minWidth).toBe('640px')
   })
+
+  it('the section of the panel takes no width of its own, so the page never scrolls sideways', () => {
+    // The section is an item of the grid of the content column (`.lf-content`): without
+    // `min-width: 0` it takes the width of its widest child — the table of 640 px — and the page
+    // itself scrolls sideways on a phone (the measure of 1 Jan 2027: the document of the harness
+    // screen was 656 px in a window of 390 px).
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    const { container } = renderPanel(<EventHistoryPanel instanceId="inst-1" />)
+
+    const section = container.querySelector('section')
+    expect(section).not.toBeNull()
+    // jsdom writes the number zero as '0', the browser as '0px'.
+    expect(['0', '0px']).toContain(section?.style.minWidth)
+  })
 })
