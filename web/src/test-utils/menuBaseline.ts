@@ -37,7 +37,7 @@ export const MENU_BASELINE: Record<string, BaselineItem[]> = {
     { to: '/admin/locations', label: 'Locations', permission: 'LocationsWrite' },
     { to: '/admin/locations/links', label: 'Location links', permission: 'LocationsWrite' },
   ],
-  codes: [{ to: '/admin/codes', label: 'Codes', permission: 'CodesWrite' }],
+  codes: [{ to: '/admin/codes', label: 'Codes', permission: 'CodesRead' }],
   catalog_items: [
     { to: '/admin/catalog/items', label: 'Items', permission: 'StockRead' },
     { to: '/admin/catalog/lots', label: 'Lots', permission: 'CatalogLotsWrite' },

@@ -24,6 +24,7 @@ import { Field } from '@/components/ui/Field'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { FormActions, FormSection } from '@/components/ui/FormSection'
 import { ListDetail } from '@/components/ui/listDetail'
+import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusGlyph, type StatusTone } from '@/components/ui/StatusPill'
 import { useToast } from '@/hooks/useToast'
@@ -48,7 +49,7 @@ import {
   targetCode,
   textOf,
 } from './codesModel'
-import { CODES_WRITE } from './codesPermissions'
+import { CODES_READ, CODES_WRITE } from './codesPermissions'
 import { useCodesWrite } from './useCodesWrite'
 import { useLabelsPrint } from './useLabelsPrint'
 import { formatDate } from '@/i18n/format'
@@ -109,6 +110,10 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
   const toast = useToast()
   const { can } = useAccess()
   const canWrite = can(CODES_WRITE)
+  const canPrint = can(CODES_READ)
+  // The width of the window decides the shape of the bar (platform rule 29c): on a phone the search of the
+  // list stays visible and every other filter stands behind one button.
+  const phone = usePhoneLayout()
 
   const [status, setStatus] = useState('')
   const [valueInput, setValueInput] = useState('')
@@ -348,11 +353,41 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
     hideStackLabel: true,
   }
 
+  /** What belongs to the ticked codes: select all shown, print the labels, clear the choice. On a phone these
+   *  stand under the bar (they are not filters), on a desktop they stand in the end of the bar. */
+  const tickActions = canPrint ? (
+    <>
+      <Checkbox
+        label={t('codes.labels.selectAll')}
+        checked={allTicked}
+        disabled={printable.length === 0}
+        onChange={tickAll}
+        data-testid="label-tick-all"
+      />
+      <Button
+        variant="secondary"
+        size="md"
+        icon={<Printer className="lf-icon" aria-hidden="true" />}
+        disabled={ticked.length === 0 || labels.isPending}
+        loading={labels.isPending}
+        onClick={() => void printLabels(ticked)}
+        data-testid="label-print"
+      >
+        {t('codes.labels.print', { count: ticked.length })}
+      </Button>
+      {ticked.length > 0 && (
+        <Button variant="ghost" size="md" onClick={() => tickAll(false)} data-testid="label-clear">
+          {t('codes.labels.clear')}
+        </Button>
+      )}
+    </>
+  ) : null
+
   // The list pane is narrow, so a row is one cell: value, status pill, kind and target under it. With a record open
   // the row actions live in the panel and the list keeps the value and the pill only.
   const columns: DataTableColumn<EntityRecord>[] = selected
     ? [
-        tickCol,
+        ...(canPrint ? [tickCol] : []),
         {
           key: 'value',
           label: t('codes.common.value'),
@@ -367,7 +402,7 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
         },
       ]
     : [
-        tickCol,
+        ...(canPrint ? [tickCol] : []),
         {
           key: 'value',
           label: t('codes.common.value'),
@@ -387,7 +422,7 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
           sortable: true,
           sortValue: (c) => textOf(c, 'value'),
         },
-        { key: 'actions', label: t('codes.common.actions'), render: rowAction },
+        ...(canWrite ? [{ key: 'actions', label: t('codes.common.actions'), render: rowAction }] : []),
       ]
 
   const filtered = status !== '' || valueFilter !== ''
@@ -449,7 +484,7 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
           status={pill(st)}
           actions={
             <>
-              {isPrintable(selected) && (
+              {canPrint && isPrintable(selected) && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -594,23 +629,27 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
           listMin={320}
           tools={
             <>
-        <FilterBar>
-          <Field
-            label={t('codes.list.searchValue')}
-            width="l"
-            mono
-            leadingIcon={<Search className="lf-icon" aria-hidden="true" />}
-          >
-            <input
-              name="search"
-              value={valueInput}
-              placeholder={t('codes.list.exactPh')}
-              onChange={(e) => setValueInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') setValueFilter(valueInput)
-              }}
-            />
-          </Field>
+        <FilterBar
+          className="lf-toolbar--search-inline"
+          search={
+            <Field
+              label={t('codes.list.searchValue')}
+              width="l"
+              mono
+              leadingIcon={<Search className="lf-icon" aria-hidden="true" />}
+            >
+              <input
+                name="search"
+                value={valueInput}
+                placeholder={t('codes.list.exactPh')}
+                onChange={(e) => setValueInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') setValueFilter(valueInput)
+                }}
+              />
+            </Field>
+          }
+        >
           <Select
             name="status"
             label={t('codes.list.filterStatus')}
@@ -624,29 +663,7 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
             {t('codes.list.search')}
           </Button>
           <div className="lf-toolbar__end">
-            <Checkbox
-              label={t('codes.labels.selectAll')}
-              checked={allTicked}
-              disabled={printable.length === 0}
-              onChange={tickAll}
-              data-testid="label-tick-all"
-            />
-            <Button
-              variant="secondary"
-              size="md"
-              icon={<Printer className="lf-icon" aria-hidden="true" />}
-              disabled={ticked.length === 0 || labels.isPending}
-              loading={labels.isPending}
-              onClick={() => void printLabels(ticked)}
-              data-testid="label-print"
-            >
-              {t('codes.labels.print', { count: ticked.length })}
-            </Button>
-            {ticked.length > 0 && (
-              <Button variant="ghost" size="md" onClick={() => tickAll(false)} data-testid="label-clear">
-                {t('codes.labels.clear')}
-              </Button>
-            )}
+            {!phone && tickActions}
             <Checkbox
               label={t('codes.list.showRetired')}
               checked={showRetired}
@@ -658,16 +675,23 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
             />
           </div>
         </FilterBar>
+        {phone && tickActions && (
+          // On a phone the actions of the ticked codes stand under the bar, not behind the "Filters"
+          // button: the storekeeper ticks the codes and prints their labels without opening a sheet.
+          <div className="lf-btn-row" data-testid="codes-label-actions">
+            {tickActions}
+          </div>
+        )}
         {rowBanner}
         {labelBanner}
-        {limitHint && <Banner tone="info">{t('codes.labels.limit', { max: MAX_BATCH })}</Banner>}
-        {someNotPrintable && <p className="caption">{t('codes.labels.notPrintable')}</p>}
+        {canPrint && limitHint && <Banner tone="info">{t('codes.labels.limit', { max: MAX_BATCH })}</Banner>}
+        {canPrint && someNotPrintable && <p className="caption">{t('codes.labels.notPrintable')}</p>}
             </>
           }
           list={table}
           listFooter={tableFooter}
           detail={detail}
-          empty={<EmptyState title={t('codes.detail.pickTitle')} text={t('codes.detail.pickHint')} data-testid="codes-pick-hint" />}
+          empty={<EmptyState title={t('codes.detail.pickTitle')} text={t(canWrite ? 'codes.detail.pickHint' : 'codes.detail.pickHintRead')} data-testid="codes-pick-hint" />}
           detailOpen={selected !== null}
           onClose={() => setSelectedId(null)}
           escapeCloses={!dialogOpen}

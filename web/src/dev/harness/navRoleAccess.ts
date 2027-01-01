@@ -1,10 +1,12 @@
 /** Access sets of the four role screens of the sidebar walk (T-1522). The role-named fixtures in auth/access/fixtures.ts
  *  predate the modules, so the module atoms a tenant administrator holds are added here; the test
- *  navVisibility.test.ts (N9) pins every set here to the golden files under priv/permission_matrix/. */
+ *  navVisibility.test.ts (N9) pins every set here to the golden files under priv/permission_matrix/.
+ *  REQ-780: the codes atoms come from the module's own fixture (modules/codes/accessFixtures.json), which names the
+ *  roles the matrix grants them to; a list that names an atom twice is not a set (N9 compares atom for atom). */
 import { ACCESS_FIXTURES } from '@/auth/access/fixtures'
 
 export const MODULE_ATOMS_TENANT_ADMIN = [
-  'ApprovalRoutesManage', 'ApprovalRulesManage', 'AssetsApprove', 'AssetsCardWrite', 'AssetsCountOrder', 'AssetsCountRecord', 'AssetsPost', 'AssetsRead', 'AssetsReconcile', 'AssetsReverse', 'AssetsWithdraw', 'CatalogConversionRead', 'CatalogItemsWrite', 'CatalogLotQuality', 'CatalogLotsWrite', 'CodesRead', 'CodesWrite', 'CurrenciesManage',
+  'ApprovalRoutesManage', 'ApprovalRulesManage', 'AssetsApprove', 'AssetsCardWrite', 'AssetsCountOrder', 'AssetsCountRecord', 'AssetsPost', 'AssetsRead', 'AssetsReconcile', 'AssetsReverse', 'AssetsWithdraw', 'CatalogConversionRead', 'CatalogItemsWrite', 'CatalogLotQuality', 'CatalogLotsWrite', 'CurrenciesManage',
   'DataExport', 'DocumentHold', 'DocumentsRetentionManage', 'EntitiesExtensionsManage', 'EntitiesRecordsImportAnyType', 'EntitiesViewsManage', 'ExamGradingRead', 'ExamGradingWrite',
   'IntegrationMappingsManage', 'LabelsManage', 'LedgerSettingsManage', 'LocationsWrite', 'MaintenanceMeterReadingEnter', 'MaintenanceOrderManage', 'MaintenancePlanManage', 'MaintenanceRead', 'MaintenanceRequestCreate', 'MesBatchPost', 'MesBatchReportRead', 'MesCertificateRead', 'MesDeviationManage', 'MesDeviationRead', 'MesQcManage', 'MesQcRead', 'MesRecipeManage', 'MesRecipeRead', 'MesTraceRead', 'MesWorkOrderManage', 'MesWorkOrderRead', 'NotificationTemplatesManage', 'NumberSequencesManage',
   'OfficialFormTemplatesManage', 'OrgEmployeesWrite', 'OrgStructureWrite', 'PhotosAdd', 'PhotosDelete', 'ProcurementLineRecord', 'ProcurementRequestDecide', 'ProcurementRequestRead',
