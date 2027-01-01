@@ -4,7 +4,7 @@
  *  are shown read-only from the picked card. Import from Excel (the route writes the lines of the saved draft, found by
  *  the header's external pair) and the template download are the stock opening's pattern. The assets module does not
  *  import modules/stock, so the import helpers are a small copy (`openingImport.ts`). */
-import { useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useIntl } from 'react-intl'
 import { Link } from 'react-router-dom'
 import { useAccess } from '@/auth/access/useAccess'
@@ -13,7 +13,7 @@ import { formatMoney } from '@/lib/formatDecimal'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { saveBlob } from '@/lib/saveBlob'
 import { DocCard } from '@/components/ui/doc/DocLayout'
-import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { LFLinesEditor, countOfLines } from '@/components/ui/lines/LFLinesEditor'
 import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { normalizeDecimal } from '@/components/ui/lines/pasteRows'
 import { formatLines } from '@/components/ui/lines/linesMessages'
@@ -74,12 +74,14 @@ export function OpeningLinesEditor(props: {
   /** A save was attempted: show the errors of every line. */
   showErrors?: boolean
   importer?: OpeningImporter
+  /** T-5435: the number of lines the editor shows, for the badge of the tab of the document. */
+  onLineCount?: (n: number) => void
 }) {
   const intl = useIntl()
   const locale = useUiLocale()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const [mode, setMode] = useLinesMode(OPENING_LINES_SCREEN_ID)
-  const { lines } = props
+  const { lines, onLineCount } = props
   const { can } = useAccess()
   const { options, status } = usePickerState('assets_card')
   const locations = usePickerOptions('location_node')
@@ -221,8 +223,19 @@ export function OpeningLinesEditor(props: {
 
   const isBlank = (l: Line) => l.assetId === '' && l.locationId === '' && l.responsibleId === '' && l.userId === '' && (l.quantity === '' || l.quantity === '1')
 
+  /* T-5435: the badge of the card shows the number of the lines the editor shows (a document that was not
+   *  touched has no line yet), so the badge and the count of the toolbar are one number. */
+  const [lineCount, setLineCount] = useState(() => (props.showErrors ? lines.length : countOfLines(lines, isBlank)))
+  const reportLineCount = useCallback(
+    (n: number) => {
+      setLineCount(n)
+      onLineCount?.(n)
+    },
+    [onLineCount],
+  )
+
   return (
-    <DocCard area="lines" title={t('assets.doc.lines')} count={lines.length} data-testid="lines-card">
+    <DocCard area="lines" title={t('assets.doc.lines')} count={lineCount} data-testid="lines-card">
       {anyPickerTruncated(options, locations, employees) && <TruncatedNotice messageId="assets.pickers.truncated" count={MAX_ROWS} />}
       {status === 'ready' && options.length === 0 && (
         <div className="lf-empty" role="status" data-testid="no-cards">
@@ -251,6 +264,7 @@ export function OpeningLinesEditor(props: {
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
+        onLineCount={reportLineCount}
         searchText={(l) => `${assetLabel(catalog.byId(l.assetId) ?? { id: '', code: '', title: '' })} ${l.quantity}`}
         scan={(code, ls) => scanOpeningLines(code, ls, catalog.resolve)}
         onImport={imp ? (ctl) => { ctlRef.current = ctl; fileRef.current?.click() } : undefined}

@@ -3,13 +3,13 @@
  *  The editor owns grid, line by line, keyboard, paste, search, virtual rows and the maximum; this file describes the
  *  columns and hands over the catalog, the per-line check, the scan and the totals. The form state keeps >= 1 line
  *  (a PUT replaces the whole list); a sole empty line is shown as the empty state. No import: there is no import route. */
-import { useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { Link } from 'react-router-dom'
 import { useAccess } from '@/auth/access/useAccess'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { DocCard } from '@/components/ui/doc/DocLayout'
-import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { LFLinesEditor, countOfLines } from '@/components/ui/lines/LFLinesEditor'
 import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { normalizeDecimal } from '@/components/ui/lines/pasteRows'
 import { formatLines } from '@/components/ui/lines/linesMessages'
@@ -51,6 +51,9 @@ export function scanLines(code: string, lines: LineForm[], resolve: (c: string) 
   return { status: 'new', lines: [...lines, { assetId: asset.id, quantity: '1' }], index: lines.length, qty: '1' }
 }
 
+/** A line of the asset document with nothing entered in it (the editor shows the empty state for it). */
+const isBlankLine = (l: LineForm) => l.assetId === '' && (l.quantity === '' || l.quantity === '1')
+
 export function AssetLinesEditor(props: {
   lines: LineForm[]
   errors: Record<string, string>
@@ -61,12 +64,14 @@ export function AssetLinesEditor(props: {
   footer?: ReactNode
   /** Cards from the pre-fill read: added to the catalog so the Asset cell shows them before the picker list loads. */
   extraCards?: EntityRecord[]
+  /** T-5435: the number of lines the editor shows, for the badge of the tab of the document. */
+  onLineCount?: (n: number) => void
 }) {
   const intl = useIntl()
   const locale = useUiLocale()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const [mode, setMode] = useLinesMode(ASSET_LINES_SCREEN_ID)
-  const { lines } = props
+  const { lines, onLineCount } = props
   const { can } = useAccess()
   const { options, status } = usePickerState('assets_card')
   const extraOptions: PickerOption[] = useMemo(
@@ -158,8 +163,19 @@ export function AssetLinesEditor(props: {
   const live = (l: LineForm): LeError[] =>
     Object.entries(validateLine(l, cardOf)).map(([field, id]) => ({ col: FIELD_COL[field], message: t(id) }))
 
+  /* T-5435: the badge of the card shows the number of the lines the editor shows (a document that was not
+   *  touched has no line yet), so the badge and the count of the toolbar are one number. */
+  const [lineCount, setLineCount] = useState(() => (props.showErrors ? lines.length : countOfLines(lines, isBlankLine)))
+  const reportLineCount = useCallback(
+    (n: number) => {
+      setLineCount(n)
+      onLineCount?.(n)
+    },
+    [onLineCount],
+  )
+
   return (
-    <DocCard area="lines" title={t('assets.doc.lines')} count={lines.length} data-testid="lines-card">
+    <DocCard area="lines" title={t('assets.doc.lines')} count={lineCount} data-testid="lines-card">
       {status === 'ready' && options.length === 0 && (
         <div className="lf-empty" role="status" data-testid="no-cards">
           <p className="lf-empty__title">{t('assets.doc.noCards.title')}</p>
@@ -179,7 +195,7 @@ export function AssetLinesEditor(props: {
         columns={columns}
         blank={emptyLine}
         duplicate={(l) => ({ ...l })}
-        isBlank={(l) => l.assetId === '' && (l.quantity === '' || l.quantity === '1')}
+        isBlank={isBlankLine}
         max={MAX_LINES}
         mode={mode}
         onModeChange={setMode}
@@ -187,6 +203,7 @@ export function AssetLinesEditor(props: {
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
+        onLineCount={reportLineCount}
         searchText={(l) => `${assetLabel(catalog.byId(l.assetId) ?? { id: '', code: '', title: '' })} ${l.quantity}`}
         scan={(code, ls) => scanLines(code, ls, catalog.resolve)}
         totals={() => ({ col: 'asset', node: `${t('assets.doc.lines.total')}: ${lines.length}` })}

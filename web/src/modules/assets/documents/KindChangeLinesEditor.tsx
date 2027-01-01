@@ -4,11 +4,11 @@
  *  number, name, department, location, holder, user). Picking an item sets its base unit and clears the lot. There is no
  *  price column: the value of the card is an open owner question. The assets module does not import modules/stock, so
  *  the few cells are small copies of the stock ones. */
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { DocCard } from '@/components/ui/doc/DocLayout'
-import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { LFLinesEditor, countOfLines } from '@/components/ui/lines/LFLinesEditor'
 import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { normalizeDecimal } from '@/components/ui/lines/pasteRows'
 import { formatLines } from '@/components/ui/lines/linesMessages'
@@ -49,12 +49,14 @@ export function KindChangeLinesEditor(props: {
   onChange: (lines: Line[]) => void
   /** A save was attempted: show the errors of every line. */
   showErrors?: boolean
+  /** T-5435: the number of lines the editor shows, for the badge of the tab of the document. */
+  onLineCount?: (n: number) => void
 }) {
   const intl = useIntl()
   const locale = useUiLocale()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const [mode, setMode] = useLinesMode(KIND_CHANGE_LINES_SCREEN_ID)
-  const { lines } = props
+  const { lines, onLineCount } = props
   const items = usePickerOptions('catalog_item')
   const locations = usePickerOptions('location_node')
   const employees = usePickerOptions('org_employee')
@@ -180,8 +182,19 @@ export function KindChangeLinesEditor(props: {
   const live = (l: Line): LeError[] => Object.entries(validateKindChangeLine(l)).map(([field, id]) => ({ col: KC_FIELD_COL[field], message: t(id) }))
   const isBlank = (l: Line) => JSON.stringify({ ...l, quantity: l.quantity === '1' ? '' : l.quantity }) === JSON.stringify({ ...emptyKindChangeLine(), quantity: '' })
 
+  /* T-5435: the badge of the card shows the number of the lines the editor shows (a document that was not
+   *  touched has no line yet), so the badge and the count of the toolbar are one number. */
+  const [lineCount, setLineCount] = useState(() => (props.showErrors ? lines.length : countOfLines(lines, isBlank)))
+  const reportLineCount = useCallback(
+    (n: number) => {
+      setLineCount(n)
+      onLineCount?.(n)
+    },
+    [onLineCount],
+  )
+
   return (
-    <DocCard area="lines" title={t('assets.doc.lines')} count={lines.length} data-testid="lines-card">
+    <DocCard area="lines" title={t('assets.doc.lines')} count={lineCount} data-testid="lines-card">
       {anyPickerTruncated(items, locations, employees, orgUnits) && <TruncatedNotice messageId="assets.pickers.truncated" count={MAX_ROWS} />}
       <LFLinesEditor<Line>
         screenId={KIND_CHANGE_LINES_SCREEN_ID}
@@ -199,6 +212,7 @@ export function KindChangeLinesEditor(props: {
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
+        onLineCount={reportLineCount}
         searchText={(l) => `${catalog.byId(l.itemId)?.title ?? ''} ${l.inventoryNumber} ${l.assetName} ${l.quantity}`}
         totals={() => ({ col: 'item', node: `${t('assets.doc.lines.total')}: ${lines.length}` })}
       />

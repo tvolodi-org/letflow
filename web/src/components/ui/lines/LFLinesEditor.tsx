@@ -64,8 +64,15 @@ function scrollIntoViewDeep(el: HTMLElement): void {
   window.scrollTo?.({ top: Math.max(0, top), behavior: 'auto' })
 }
 
+/** T-5435: the number of the lines of a document that was not touched: its array holds the one empty row of
+ *  the editor, and the editor stands the empty state there, so the number is 0. The caller uses it for the
+ *  number it shows before the editor has reported its own. */
+export function countOfLines<L>(lines: readonly L[], isBlank: (line: L) => boolean): number {
+  return lines.length === 1 && isBlank(lines[0]!) ? 0 : lines.length
+}
+
 export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
-  const { lines, onChange, columns, blank, duplicate, isBlank, max, mode, onModeChange, readOnly = false, state = 'ready', screenId } = props
+  const { lines, onChange, columns, blank, duplicate, isBlank, max, mode, onModeChange, readOnly = false, state = 'ready', screenId, onLineCount } = props
   const t = useLinesT()
   const rootRef = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
@@ -900,6 +907,12 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
    *  touched has no line yet (the empty state stands there): its count is 0, not the empty row of the array. */
   const lineCount = emptyDoc ? 0 : lines.length
   const countText = search.trim() !== '' ? t('countView', { a: view.length, n: lineCount }) : t('count', { n: lineCount, max })
+  /* T-5435: the editor owns the rule of the empty document (a document that was not touched has no line
+   *  yet), so it reports the number it shows: the badge of the card and the count of the toolbar of the
+   *  caller show one number, never two. */
+  useEffect(() => {
+    onLineCount?.(lineCount)
+  }, [lineCount, onLineCount])
   const gridDisabledWhy = narrow ? t('gridOff') : undefined
 
   return (

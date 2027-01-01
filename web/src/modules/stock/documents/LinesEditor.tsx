@@ -3,13 +3,13 @@
  *  opening balance, plus location, responsible and the real receipt date for an opening balance) and hands the editor its
  *  catalog, validation, scan, totals and the remembered mode. The editor owns grid, line by line, keyboard, paste, search.
  *  The form state keeps >= 1 line (a PUT replaces the whole list); a sole empty line is shown as the empty state. */
-import { useMemo, useRef, type ChangeEvent, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { formatMoney } from '@/lib/formatDecimal'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { DocCard } from '@/components/ui/doc/DocLayout'
 import { Banner } from '@/components/ui/Banner'
-import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { LFLinesEditor, countOfLines } from '@/components/ui/lines/LFLinesEditor'
 import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { normalizeDecimal } from '@/components/ui/lines/pasteRows'
 import { formatLines } from '@/components/ui/lines/linesMessages'
@@ -82,6 +82,9 @@ export function scanLines(code: string, lines: LineForm[], resolve: (c: string) 
   return { status: 'new', lines: [...lines, { ...emptyLine(), itemId: item.id, uomId: item.unitId ?? '', quantity: '1', ...(place ? place(item) : {}) }], index: lines.length, qty: '1' }
 }
 
+/** A line of the stock document with nothing entered in it (the editor shows the empty state for it). */
+const isBlankLine = (l: LineForm) => Object.values(l).every((v) => v === '' || v === undefined)
+
 export function LinesEditor(props: {
   kind: DocKind | 'quick_count'
   lines: LineForm[]
@@ -100,12 +103,14 @@ export function LinesEditor(props: {
   footer?: ReactNode
   /** Import from Excel (opening documents): the route writes the lines of the saved draft, so the screen reloads them. */
   importer?: { documentId: string; disabledReason?: string; onImported: (fresh: StockDocument) => void }
+  /** T-5435: the number of lines the editor shows, for the badge of the tab of the document. */
+  onLineCount?: (n: number) => void
 }) {
   const intl = useIntl()
   const locale = useUiLocale()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const [mode, setMode] = useLinesMode(LINES_SCREEN_ID)
-  const { kind, lines } = props
+  const { kind, lines, onLineCount } = props
   const opening = kind === 'opening'
   const itemOpts = usePickerOptions('catalog_item')
   const uoms = usePickerOptions('catalog_uom')
@@ -269,8 +274,20 @@ export function LinesEditor(props: {
 
   const total = withValue ? sumDecimals(lines.map((l) => l.lineValue)) : null
 
+  /* T-5435: the badge of the card shows the number of the lines the editor shows (a document that was not
+   *  touched has no line yet), so the badge and the count of the toolbar are one number. The editor owns
+   *  the rule and reports its number; the number below is what the badge shows before that report. */
+  const [lineCount, setLineCount] = useState(() => (props.showErrors ? lines.length : countOfLines(lines, isBlankLine)))
+  const reportLineCount = useCallback(
+    (n: number) => {
+      setLineCount(n)
+      onLineCount?.(n)
+    },
+    [onLineCount],
+  )
+
   return (
-    <DocCard area="lines" title={t('stock.doc.lines')} count={lines.length} data-testid="lines-card">
+    <DocCard area="lines" title={t('stock.doc.lines')} count={lineCount} data-testid="lines-card">
       {anyPickerTruncated(itemOpts, uoms, locations, employees) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
       {[...(props.negativeBalanceLines ?? [])].map((index) => (
         <div key={index} data-testid="negative-balance-warning" data-line={index + 1}>
@@ -287,7 +304,7 @@ export function LinesEditor(props: {
         columns={columns}
         blank={emptyLine}
         duplicate={(l) => ({ ...l, externalRefSystem: '', externalRefId: '' })}
-        isBlank={(l) => Object.values(l).every((v) => v === '' || v === undefined)}
+        isBlank={isBlankLine}
         max={MAX_LINES}
         mode={mode}
         onModeChange={setMode}
@@ -298,6 +315,7 @@ export function LinesEditor(props: {
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
+        onLineCount={reportLineCount}
         searchText={(l) => `${itemLabel(catalog.byId(l.itemId) ?? { id: '', code: '', title: '' })} ${l.quantity}`}
         scan={(code, ls) => scanLines(code, ls, catalog.resolve, (it) => itemPlace(it, '', opening, locations))}
         onImport={imp ? (ctl) => { ctlRef.current = ctl; fileRef.current?.click() } : undefined}

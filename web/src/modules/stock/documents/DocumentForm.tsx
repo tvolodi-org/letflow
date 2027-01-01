@@ -89,6 +89,9 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
   const focusToken = useRef(0)
   const [banner, setBanner] = useState<string | null>(null)
   const [attempted, setAttempted] = useState(false)
+  /* T-5435: the badge of the tab shows the number of the lines the editor shows (a document that was not
+   *  touched has no line yet), so the badge and the count of the toolbar of the editor are one number. */
+  const [lineCount, setLineCount] = useState<number | undefined>(undefined)
   const { tabsLayout, setTab } = useDocTabs()
   const focusInvalid = useFocusFirstInvalid()
   const orgList = usePickerState('org_unit')
@@ -341,7 +344,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
             void Promise.all([qc.invalidateQueries({ queryKey: stockQueryKeys.document(tenantId, d.id) }), qc.invalidateQueries({ queryKey: stockQueryKeys.documentsAll(tenantId) })]).then(() => onDone(d))
           }} />}
       </DocBar>
-      <DocumentTabs lineCount={form.lines.length} problems={problemsByPane(errors)} />
+      <DocumentTabs lineCount={lineCount ?? form.lines.length} problems={problemsByPane(errors)} />
       <DocCard area="header" title={t('stock.doc.header')} data-testid="document-form">
         <DocFields editing>
           {onKindChange && (
@@ -550,7 +553,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
           )}
         </DocFields>
       </DocCard>
-      <LinesEditor kind={form.kind} lines={form.lines} errors={errors} onChange={(lines) => patch({ lines })} showErrors={attempted} importer={importer} negativeBalanceLines={negativeBalanceLines} focusRequest={focusRequest ?? undefined} />
+      <LinesEditor kind={form.kind} lines={form.lines} errors={errors} onChange={(lines) => patch({ lines })} showErrors={attempted} importer={importer} negativeBalanceLines={negativeBalanceLines} focusRequest={focusRequest ?? undefined} onLineCount={setLineCount} />
     </>
   )
 }
