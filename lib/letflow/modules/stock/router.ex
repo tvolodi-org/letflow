@@ -119,7 +119,7 @@ defmodule Letflow.Modules.Stock.Router do
   | `POST /stock-workbook/imports/:id/cancel` (REQ-886; cancels or starts the reversal of a workbook load, `Documents.workbook_cancel/7`; body `{reason: text}`) | `StockReverse` | 200 `{action: "cancelled", lines: N}` (before approval) or `{action: "reverse_pending", lines: N}` (after posting), 404 for unknown/non-workbook/cross-tenant id, 409 `reversal_pending`, 422 `import_already_cancelled`, `reason_required`, `reason_too_long` |
   | `GET /minimums` (T-4225, BP-STOCK-56, D-269; the minimum per item and place with `on_hand`, `shortfall`, `below`; `?below=true` keeps the pairs under their minimum; `Minimums.list/2`; tenant-wide only) | `StockRead` | 200 `rows, cutoff_seq, count`, 404 for a scoped reader, 422 `invalid_filter` |
   | `PUT /minimums` (T-4225; body `{sku, location, minimum}`, upsert of the pair, `Minimums.put/3`) and `DELETE /minimums/:id` | `StockPost` | 200 the row / 204, 404 for a scoped caller, an unknown id or an item or place of another company, 422 `field_invalid`, `minimum_invalid`, `master_inactive`, `too_many_minimums` |
-  | `GET /conclusions` and `GET /conclusions/:id` (T-4600, BP-STOCK-57; `ConclusionReads`; tenant-wide only; query `kind`, `state` (default hides cancelled, `all` shows them), `validity`, `item`, `search`, `sort`, `dir`, `page`, `limit`; validity is computed on the UTC date, `ending` = the end date within 30 days) | `StockRead` | 200 `rows, total, page, limit` / the conclusion with `validity`, `items`, `history`, `history_truncated`; 404 for a scoped reader, an unknown or other-company id; 422 `invalid_filter` |
+  | `GET /conclusions` and `GET /conclusions/:id` (T-4600, BP-STOCK-57; `ConclusionReads`; tenant-wide only; query `kind`, `state` (default hides cancelled, `all` shows them), `validity`, `item`, `search`, `sort`, `dir`, `page`, `limit`; validity is computed on the day of the tenant, `ending` = the end date within 30 days) | `StockRead` | 200 `rows, total, page, limit` / the conclusion with `validity`, `items`, `history`, `history_truncated`; 404 for a scoped reader, an unknown or other-company id; 422 `invalid_filter` |
   | `POST /conclusions`, `PUT /conclusions/:id`, `POST /conclusions/:id/register`, `DELETE /conclusions/:id` (T-4599, BP-STOCK-57; the import and export conclusion register, `Conclusions`; tenant-wide only; a draft is replaced and deleted, a registered conclusion changes only `issued_by` and `note`) | `StockPost` | 201 on create, 200 the conclusion, 204 on delete; 404 for a scoped caller, an unknown id and an unknown, inactive or other-company item; 409 `conclusion_duplicate`, `conclusion_registered`, `conclusion_cancelled`, `definition_not_active`; 422 `field_invalid`, `field_not_allowed`, `validity_order`, `item_duplicate`, `no_items` (each with `field`) |
   | `POST /conclusions/:id/cancel` (T-4599; body `{reason}`, at most 500 bytes) | `StockReverse` | 200 the conclusion (state `cancelled`); 409 `conclusion_not_registered`, `conclusion_cancelled`; 422 `reason_required`, `reason_too_long` |
   | `GET /conclusions/:id/attachments`, `POST /conclusions/:id/attachments` (multipart, the part is named `file`), `PUT /conclusions/:id/attachments/:attachment_id`, `DELETE /conclusions/:id/attachments/:attachment_id`, `GET /conclusions/:id/attachments/:attachment_id/content` (T-4908, BP-STOCK-59, X4 slice X1; the files kept with a conclusion -- the scan of the paper the authority gave; `ConclusionAttachments` over the core attachment service; tenant-wide only) | `StockRead` (the list and the bytes), `StockPost` (add, replace, delete) | 200 the list, 201 the file, 200 the file, 204, 200 the bytes; 404 for a scoped caller, an unknown conclusion and a file of another conclusion; 409 `conclusion_registered`, `conclusion_cancelled`, `photo_locked`; 422 `file_required`, `field_not_allowed`, `document_too_large`, `document_type_not_allowed`, `document_malformed`, `file_name_invalid`, `owner_cap_reached`; 429 `upload_rate_exceeded`; 503 `scan_unavailable` |
@@ -192,6 +192,8 @@ defmodule Letflow.Modules.Stock.Router do
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.PrintHeaders
   alias Letflow.Idempotency
+  alias Letflow.Identity
+  alias Letflow.Identity.TenantTimezone
   alias Letflow.Ledger
   alias Letflow.Modules.RouterKit
   alias Letflow.Modules.Stock.Access
@@ -226,6 +228,7 @@ defmodule Letflow.Modules.Stock.Router do
   alias Letflow.Modules.Stock.Views
   alias Letflow.Modules.Stock.VoiceService
   alias Letflow.Modules.Stock.XlsxExport
+  alias Letflow.TenantProvisioning
 
   @ledger "stock"
   @uuid ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/
@@ -516,7 +519,8 @@ defmodule Letflow.Modules.Stock.Router do
     with_read(conn, fn conn, authorized ->
       with :ok <- full_reader(authorized),
            %{} = query <- list_params(conn),
-           {:ok, answer} <- ConclusionReads.list(authorized.prefix, query, Date.utc_today()) do
+           {:ok, answer} <-
+             ConclusionReads.list(authorized.prefix, query, tenant_today(authorized.prefix)) do
         Response.ok(conn, answer)
       else
         {:error, :not_found} -> Response.not_found(conn)
@@ -530,7 +534,11 @@ defmodule Letflow.Modules.Stock.Router do
       with :ok <- full_reader(authorized),
            {:ok, _} <- no_params(conn),
            {:ok, view} <-
-             ConclusionReads.get(authorized.prefix, conn.params["id"], Date.utc_today()) do
+             ConclusionReads.get(
+               authorized.prefix,
+               conn.params["id"],
+               tenant_today(authorized.prefix)
+             ) do
         Response.ok(conn, view)
       else
         {:error, :not_found} -> Response.not_found(conn)
@@ -2030,6 +2038,18 @@ defmodule Letflow.Modules.Stock.Router do
       {:error, :xlsx_write_failed} ->
         Logger.error("stock xlsx write failed")
         Response.internal_error(conn)
+    end
+  end
+
+  # The calendar day of the tenant, on which the validity of a conclusion is judged (T-5634); a
+  # tenant that cannot be read falls back to the UTC day.
+  defp tenant_today(prefix) do
+    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
+         {:ok, tenant} <- Identity.get_tenant(tenant_id),
+         {:ok, date} <- TenantTimezone.today(TenantTimezone.of(tenant)) do
+      date
+    else
+      _ -> Date.utc_today()
     end
   end
 

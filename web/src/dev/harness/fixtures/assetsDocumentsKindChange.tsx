@@ -1,11 +1,13 @@
 /** Harness fixtures of the change of kind document screens (T-1336 / C16). Invented data only. Own file (one registry
  *  line). Masters of the stock side (item, unit, lot) are answered here; the rest comes from the asset documents routes. */
+import { useEffect, type ReactElement } from 'react'
 import type { EntityRecord } from '@/types/api'
 import DocumentNewPage from '@/modules/assets/documents/DocumentNewPage'
 import DocumentPage from '@/modules/assets/documents/DocumentPage'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { holdHarnessReady } from '../fixtureFetch'
 import { OpenCellPicker } from './assetsDocumentsOpening'
-import { ClickButton, EDIT_LABELS, SAVE_LABELS, routes as baseRoutes, withAuth } from './assetsDocuments'
+import { ClickButton, EDIT_LABELS, OpenReverse, SAVE_LABELS, routes as baseRoutes, withAuth } from './assetsDocuments'
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
   record_id: id, entity_type: type, field_values: { active: true, ...fields }, deleted: false, entity_def_version: '1', last_event_global_seq: 1,
@@ -34,6 +36,13 @@ const DOCS: Record<string, Record<string, unknown>> = {
   'kc-posted': {
     id: 'kc-posted', state: 'posted', number: 'AKC-2026-000004', issued_at: '2026-11-03T09:30:00Z', posted_at: '2026-11-03T10:00:00Z',
     posted_by: '5c1f0d2e-7a3b-4c4d-8e9f-0a1b2c3d4e5f', ...head,
+    lines: [{ ...KC_LINES[0], asset_card_id: 'a3' }, { ...KC_LINES[1], asset_card_id: 'a1' }],
+  },
+  // REQ-761: a reversed change of kind (the pair reversal of REQ-760 part 3B: both entries are reversed).
+  'kc-reversed': {
+    id: 'kc-reversed', state: 'reversed', number: 'AKC-2026-000004', issued_at: '2026-11-03T09:30:00Z', posted_at: '2026-11-03T10:00:00Z',
+    posted_by: '5c1f0d2e-7a3b-4c4d-8e9f-0a1b2c3d4e5f', reversed_at: '2026-11-04T08:00:00Z',
+    reversed_by: '5c1f0d2e-7a3b-4c4d-8e9f-0a1b2c3d4e5f', ...head,
     lines: [{ ...KC_LINES[0], asset_card_id: 'a3' }, { ...KC_LINES[1], asset_card_id: 'a1' }],
   },
   'kc-empty': { id: 'kc-empty', state: 'draft', number: null, ...head, lines: [] },
@@ -68,6 +77,95 @@ const view = (name: string, id: string, extra?: (el: React.ReactElement) => Reac
   name, routes, initialPath: `/${id}`, routePattern: '/:id', render: () => withAuth((extra ?? ((e) => e))(<DocumentPage />)),
 })
 
+/** REQ-761: the save of the draft is refused with the missing stock of the place (the first line). */
+const routesRefused: FixtureRoute[] = [
+  {
+    match: (path, method) => path.startsWith('/api/v1/modules/assets/documents/') && method === 'PUT',
+    reply: () => ({ status: 422, body: { reason: 'insufficient_stock', line_no: 1 } }),
+  },
+  ...routes,
+]
+
+/** Harness only: the button whose label is one of these (the shots run in en, ru and kk). */
+const button = (labels: string[]): HTMLElement | undefined =>
+  Array.from(document.querySelectorAll('button')).find((b) => labels.includes(b.textContent?.trim() ?? ''))
+
+/** Harness only: the lines editor in the line-by-line mode with the line of the screen open (the editor is the table
+ *  on a wide screen: the open line is the only place where the refusal of the server is read in words). */
+function OpenLine({ line, children }: { line: number; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let stage = 0
+    const id = window.setInterval(() => {
+      if (stage === 0) {
+        const mode = document.querySelector<HTMLElement>('[data-testid="mode-form"]')
+        // a phone has no mode switch: the editor is line by line there
+        if (mode) {
+          mode.click()
+          stage = 1
+        } else stage = 1
+        return
+      }
+      const row = document.querySelectorAll<HTMLElement>('[data-testid="line-saved-row"]')[line - 1]
+      if (row) {
+        row.click()
+        window.clearInterval(id)
+        release()
+      }
+    }, 150)
+    return () => {
+      window.clearInterval(id)
+      release()
+    }
+  }, [line])
+  return children
+}
+
+/** Harness only: the edit form of the draft, the save refused, and the refused line open (REQ-761). */
+function RefusedLine({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let stage = 0
+    const id = window.setInterval(() => {
+      if (stage === 0) {
+        const edit = button(EDIT_LABELS)
+        if (edit) {
+          edit.click()
+          stage = 1
+        }
+        return
+      }
+      if (stage === 1) {
+        const save = button(SAVE_LABELS)
+        if (save) {
+          save.click()
+          stage = 2
+        }
+        return
+      }
+      if (stage === 2) {
+        // the refusal of the server is in the lines of the table: wait for the line it names
+        if (!document.querySelector('.lf-le__row.is-error')) return
+        const mode = document.querySelector<HTMLElement>('[data-testid="mode-form"]')
+        if (mode) mode.click()
+        stage = 3
+        return
+      }
+      const row = document.querySelectorAll<HTMLElement>('[data-testid="line-saved-row"]')[0]
+      if (row) {
+        row.click()
+        window.clearInterval(id)
+        release()
+      }
+    }, 150)
+    return () => {
+      window.clearInterval(id)
+      release()
+    }
+  }, [])
+  return children
+}
+
 /** REQ-970: the open list of a record cell (a shot cannot click): Edit first, then the cell is focused. */
 const cellPicker = (name: string, field: string, term?: string) =>
   view(name, 'kc-draft', (e) => (
@@ -82,8 +180,29 @@ export const assetsKindChangeScreens: HarnessScreen[] = [
   creating('asset-document-kc-new'),
   creating('asset-document-kc-errors', (e) => <ClickButton labels={SAVE_LABELS}>{e}</ClickButton>),
   view('asset-document-kc-draft', 'kc-draft'),
-  view('asset-document-kc-edit', 'kc-draft', (e) => <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>),
+  // T-5604: the screen of the kind-change document in edit is named after the document it shows, so
+  // the capture of it carries the words of the surface (the state table names the capture of a row by
+  // the words of the file name: a capture named `asset-document-kc-edit` would not be picked for the
+  // rows of the kind-change lines editor).
+  view('asset-document-kind-change-edit', 'kc-draft', (e) => <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>),
+  // REQ-761: the form with the fixed line open (its quantity is 1 and read-only).
+  view('asset-document-kind-change-line', 'kc-draft', (e) => (
+    <ClickButton labels={EDIT_LABELS}>
+      <OpenLine line={2}>{e}</OpenLine>
+    </ClickButton>
+  )),
+  // REQ-761: the save refused with the missing stock of the place; the refusal is at the line.
+  {
+    name: 'asset-document-kc-insufficient',
+    routes: routesRefused,
+    initialPath: '/kc-draft',
+    routePattern: '/:id',
+    render: () => withAuth(<RefusedLine><DocumentPage /></RefusedLine>),
+  },
   view('asset-document-kc-issued', 'kc-issued'),
   view('asset-document-kc-posted', 'kc-posted'),
+  // REQ-761: the reverse of a change of kind is open (the pair reversal landed), and its dialog says what it does.
+  view('asset-document-kc-reverse-dialog', 'kc-posted', (e) => <OpenReverse>{e}</OpenReverse>),
+  view('asset-document-kc-reversed', 'kc-reversed'),
   view('asset-document-kc-empty-lines', 'kc-empty'),
 ]

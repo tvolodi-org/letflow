@@ -181,6 +181,8 @@ export function DocumentActions({ doc, onEdit }: { doc: AssetDocument; onEdit?: 
         onCancel={close}
         testId="reason-dialog"
       >
+        {/* REQ-761: a change of kind moves two registers, so its reversal says what happens to both. */}
+        {doc.kind === 'kind_change' && <p data-testid="reverse-kind-change-note">{t('assets.doc.reverse.kindChangeNote')}</p>}
         <Select
           label={t('assets.doc.reason.code')}
           value={code}
