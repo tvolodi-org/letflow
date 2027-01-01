@@ -7,6 +7,7 @@ import { RequirePermission } from '@/auth/access'
 import PurchaseRequestsPage from '@/modules/procurement/PurchaseRequestsPage'
 import type { UserSession } from '@/types/api'
 import { holdHarnessReady } from '../fixtureFetch'
+import { OpenPicker } from '../fixtureFocus'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
 const ROW = (n: number, status: string) => ({
@@ -213,6 +214,14 @@ export const procurementScreens: HarnessScreen[] = [
   { name: 'procurement-request-loading', initialPath: '/d-5', routePattern: '/:id', routes: loadingRoutes, render: () => page() },
   { name: 'procurement-request', initialPath: '/d-5', routePattern: '/:id', routes, render: () => page() },
   { name: 'procurement-request-form', initialPath: '/new', routePattern: '/new', routes: formRoutes, render: () => formPage(<PurchaseRequestsPage newRequest />) },
+  {
+    // REQ-970 slice E: the form of a request with the list of the departments open (a shot cannot click).
+    name: 'procurement-request-form-picker',
+    initialPath: '/new',
+    routePattern: '/new',
+    routes: formRoutes,
+    render: () => formPage(<OpenPicker picker="pr-department_id"><PurchaseRequestsPage newRequest /></OpenPicker>),
+  },
   formScreen('procurement-request-form-refused', refusedRoutes, REFUSED_FORM),
   formScreen('procurement-request-form-raised', raisedRoutes, RAISED_FORM),
   formScreen('procurement-request-form-submitted', submittedRoutes, SUBMITTED_FORM),

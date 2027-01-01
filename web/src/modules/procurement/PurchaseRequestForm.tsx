@@ -8,7 +8,12 @@
  *
  *  The form is the detail pane of the list of the requests (the rule 2a of the design system: one record is
  *  written in the pane of the list, never on a page of its own). The address `admin/procurement/requests/new`
- *  opens it in that pane; the list stays on the screen while it is open. */
+ *  opens it in that pane; the list stays on the screen while it is open.
+ *
+ *  REQ-970 slice E: the department and the unit of measure are the shared search-and-choose picker
+ *  (web/src/components/ui/RefPicker.tsx): the name and the code of the record apart, the search of the name and
+ *  of the code in the field itself, never an id. The priority and the kind of a line keep the plain list: they
+ *  hold a FIXED WORD, which has no name and no code to show. */
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -19,22 +24,27 @@ import { DateField } from '@/components/ui/DateField'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
+import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { useToast } from '@/hooks/useToast'
-import { loadPickerOptions } from '@/lib/entities/pickerOptions'
+import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
+import { anyPickerTruncated, loadPickerOptions } from '@/lib/entities/pickerOptions'
 import type { ReferenceType } from '@/lib/references/referenceLabel'
 import { classifyError } from '@/utils/classifyError'
 import { ProcurementIntlProvider } from './procurementMessages'
+import { refOptions, DEPARTMENT_DISPLAY, UNIT_DISPLAY } from './procurementPickers'
 import { procurementApi, procurementQueryKeys, type PurchaseRequestAnswer, type PurchaseRequestBody, type PurchaseRequestFormLine } from './procurement.api'
 
 const PRIORITIES = ['low', 'normal', 'high', 'urgent']
 const KINDS = ['material', 'work', 'service']
 /** The codes the server answers a wrong field with, and the word of each (Letflow.Modules.Procurement.PurchaseRequest.build/3). */
 const CODE_WORD: Record<string, string> = { required: 'required', invalid: 'invalid', unknown: 'unavailable', retired: 'unavailable', mismatch: 'mismatch' }
-/** One field of the form: the key is the name the server uses, the label the message id of the field. */
-type Spec = { key: string; label: string; type: 'text' | 'area' | 'date' | 'select'; options?: string; width?: 's' | 'm' | 'l'; extra?: boolean; mono?: boolean }
+/** One field of the form: the key is the name the server uses, the label the message id of the field.
+ *  `picker` is a field that holds a RECORD: it is the shared search-and-choose picker (REQ-970). */
+type Spec = { key: string; label: string; type: 'text' | 'area' | 'date' | 'select' | 'picker'; options?: string; width?: 's' | 'm' | 'l'; extra?: boolean; mono?: boolean }
 const HEADER: Spec[] = [
-  { key: 'department_id', label: 'department', type: 'select', options: 'departments', width: 'm' },
+  { key: 'department_id', label: 'department', type: 'picker', options: 'departments', width: 'm' },
   { key: 'priority', label: 'priority', type: 'select', options: 'priorities', width: 's' },
   { key: 'justification', label: 'justification', type: 'area', width: 'l' },
   { key: 'required_date', label: 'requiredDate', type: 'date', width: 's' },
@@ -43,7 +53,7 @@ const LINE: Spec[] = [
   { key: 'kind', label: 'kind', type: 'select', options: 'kinds', width: 's' },
   { key: 'description', label: 'description', type: 'text', width: 'l' },
   { key: 'quantity', label: 'quantity', type: 'text', width: 's', mono: true },
-  { key: 'unit_id', label: 'unit', type: 'select', options: 'units', width: 's' },
+  { key: 'unit_id', label: 'unit', type: 'picker', options: 'units', width: 's' },
   { key: 'estimated_unit_cost', label: 'unitCost', type: 'text', width: 's', mono: true },
   { key: 'scope', label: 'scope', type: 'area', width: 'l', extra: true },
   { key: 'deliverables', label: 'deliverables', type: 'area', width: 'l', extra: true },
@@ -105,13 +115,17 @@ function RequestForm({ onCancel, onDirtyChange }: { onCancel?: () => void; onDir
   const [submitKey] = useState(newKey)
   const departments = useOptions('org_unit', tenantId)
   const units = useOptions('catalog_uom', tenantId)
+  /** The list of a kind was cut at the cap of the loader: the screen says so (the truncated notice). */
+  const cut = anyPickerTruncated(departments.data, units.data)
   const raise = useMutation({ mutationFn: (b: PurchaseRequestBody) => procurementApi.create(b) })
   const send = useMutation({ mutationFn: (a: { id: string; version_no: number }) => procurementApi.submit(a.id, { version_no: a.version_no, content_hash: null, idempotency_key: submitKey }) })
+  /** The options of the fixed-word lists (the priority, the kind of a line): a word has no name and no code. */
   const optionsOf = (name: string) =>
-    name === 'departments' ? (departments.data ?? [])
-    : name === 'units' ? (units.data ?? [])
-    : name === 'kinds' ? KINDS.map((k) => ({ value: k, label: t(`procurement.form.kind.${k}`) }))
+    name === 'kinds' ? KINDS.map((k) => ({ value: k, label: t(`procurement.form.kind.${k}`) }))
     : PRIORITIES.map((p) => ({ value: p, label: t(`procurement.form.priority.${p}`) }))
+  /** The options of the two record pickers: the name and the code apart (REQ-970). */
+  const departmentOptions = refOptions(departments.data ?? [])
+  const unitOptions = refOptions(units.data ?? [])
   /** A raised draft is locked here: this screen raises a draft and submits it; a draft is changed on its own page
    *  (BP-PROCUREMENT-19, the draft-edit route). */
   const locked = draft != null
@@ -130,11 +144,33 @@ function RequestForm({ onCancel, onDirtyChange }: { onCancel?: () => void; onDir
   /** A refusal the server names without a field of its own (the whole block of the lines). */
   const blockProblem = problems.find((p) => p.field === 'lines' || /^lines\[\d+\]$/.test(p.field))
   const blockError = blockProblem ? `${t('procurement.lines')}: ${wordOf(blockProblem.code)}` : undefined
-  const field = (spec: Spec, value: string, onChange: (v: string) => void, error?: string) => {
+  const field = (spec: Spec, value: string, onChange: (v: string) => void, error?: string, testId?: string) => {
     const label = t(`procurement.form.${spec.label}`)
+    if (spec.type === 'picker') {
+      // The department and the unit of measure are records: the shared search-and-choose picker, the name and
+      // the code of the record apart, the search of the name and of the code in the field itself. The server
+      // refuses a request without a department and a line without a unit, so the field is required: it has
+      // no cross, and another value replaces the old one.
+      const isDepartment = spec.options === 'departments'
+      return (
+        <RefPicker
+          key={spec.key}
+          name={spec.key}
+          data-testid={testId}
+          label={label}
+          width={spec.width}
+          value={value === '' ? null : value}
+          options={isDepartment ? departmentOptions : unitOptions}
+          display={isDepartment ? DEPARTMENT_DISPLAY : UNIT_DISPLAY}
+          required
+          error={error}
+          disabled={locked}
+          onChange={(v) => onChange(v ?? '')}
+        />
+      )
+    }
     if (spec.type === 'select') {
-      const picker = spec.options === 'departments' || spec.options === 'units'
-      return <Select key={spec.key} name={spec.key} label={label} width={spec.width} value={value} options={optionsOf(spec.options ?? '')} placeholder={picker ? t('procurement.form.pick') : undefined} onChange={onChange} error={error} disabled={locked} />
+      return <Select key={spec.key} name={spec.key} label={label} width={spec.width} value={value} options={optionsOf(spec.options ?? '')} onChange={onChange} error={error} disabled={locked} />
     }
     if (spec.type === 'date') {
       return <DateField key={spec.key} label={label} value={value} onChange={onChange} error={error} disabled={locked} />
@@ -216,8 +252,9 @@ function RequestForm({ onCancel, onDirtyChange }: { onCancel?: () => void; onDir
               the design system gives a section (the same section the lines of the request are in). */}
           <section className="lf-form__section">
             <p className="lf-hint">{t('procurement.form.lede')}</p>
+            {cut ? <TruncatedNotice messageId="procurement.pickers.truncated" count={MAX_ROWS} /> : null}
             <div className="lf-form__row">
-              {HEADER.map((s) => field(s, head[s.key] ?? '', (v) => setHead((h) => ({ ...h, [s.key]: v })), errorFor(s.key)))}
+              {HEADER.map((s) => field(s, head[s.key] ?? '', (v) => setHead((h) => ({ ...h, [s.key]: v })), errorFor(s.key), `pr-${s.key}`))}
             </div>
           </section>
           {/* The lines are a titled section of the form (the design system's own markup: the title inside a
@@ -230,7 +267,7 @@ function RequestForm({ onCancel, onDirtyChange }: { onCancel?: () => void; onDir
                 <legend>{t('procurement.form.lineNo', { n: n + 1 })}</legend>
                 <div className="lf-form__row">
                   {LINE.filter((s) => !s.extra || line.kind !== 'material').map((s) =>
-                    field(s, line[s.key as keyof Line] ?? '', (v) => setLine(n, { [s.key]: v }), errorFor(`lines[${n + 1}].${s.key}`)),
+                    field(s, line[s.key as keyof Line] ?? '', (v) => setLine(n, { [s.key]: v }), errorFor(`lines[${n + 1}].${s.key}`), `pr-line-${n}-${s.key}`),
                   )}
                 </div>
                 {totals?.lines[n] ? <p className="lf-hint mono" data-testid={`pr-line-total-${n}`}>{t('procurement.form.lineTotal', { total: totals.lines[n] })}</p> : null}
@@ -274,5 +311,11 @@ function RequestForm({ onCancel, onDirtyChange }: { onCancel?: () => void; onDir
 }
 /** The options of a picker: the active records of the type. A failed read leaves the list empty. */
 function useOptions(type: ReferenceType, tenantId: string) {
-  return useQuery({ queryKey: procurementQueryKeys.options(tenantId, type), queryFn: () => loadPickerOptions(type, []), retry: false })
+  return useQuery({
+    queryKey: procurementQueryKeys.options(tenantId, type),
+    queryFn: () => loadPickerOptions(type, []),
+    // the list carries a `truncated` flag on the array itself; structural sharing would copy it away
+    structuralSharing: false,
+    retry: false,
+  })
 }
