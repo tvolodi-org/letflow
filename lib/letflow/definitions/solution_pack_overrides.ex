@@ -38,7 +38,10 @@ defmodule Letflow.Definitions.SolutionPackOverrides do
   tables (active install version, artefact base existence) select a version string and `1`, never
   patch or base content, and run with an explicit `prefix: "public"`.
 
-  Decision 0006 D2 wins over 0069 D6: no `tenant_id` column (open question 4).
+  The override row carries no `tenant_id` column: the tenant is the schema (0006 D2), and
+  0069 D6 says the same since it was amended on 2027-01-01, so the conflict the two records
+  had is settled. The `tenant_id` the functions take is the caller's, from the auth context,
+  and is used only for the two reads of the global pack tables.
   """
 
   import Ecto.Query, only: [from: 2]

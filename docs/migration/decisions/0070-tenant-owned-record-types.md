@@ -45,7 +45,7 @@ Facts read in the code that the decisions rely on:
 
 ### D1. Tenant isolation and new data-access paths
 
-**Decision.** Every new table lives in the tenant schema (`:prefix`, with `tenant_id` kept inside each row, INV-1); no platform, worker or admin path is exempt. No new route takes a tenant identifier: the tenant comes from the auth context only. Where a route did take one, INV-10 would require a cross-tenant negative test. A cross-tenant or unknown type answers exactly as an absent one (INV-5), reusing the `:hidden` value of `RecordAccess`.
+**Decision.** Every new table lives in the tenant schema (`:prefix`); the row carries **no `tenant_id` column**, because the tenant schema is the isolation boundary (0006 D2, INV-1). The tables of slices A and B are built that way (`priv/repo/migrations/20261105100001_create_entity_type_write_access_tables.exs`, `priv/repo/migrations/20261105200001_create_entity_scope_declarations.exs`); the sentence above was corrected to that on 2027-01-01 (finding F-566-1 of `docs/status/after-merge-review-t5649.md`). No platform, worker or admin path is exempt. No new route takes a tenant identifier: the tenant comes from the auth context only. Where a route did take one, INV-10 would require a cross-tenant negative test. A cross-tenant or unknown type answers exactly as an absent one (INV-5), reusing the `:hidden` value of `RecordAccess`.
 
 Expected new data-access paths and the INV-6 proof each slice must carry:
 
@@ -55,7 +55,7 @@ Expected new data-access paths and the INV-6 proof each slice must carry:
 
 **Reasons.** Tenant isolation is the first invariant; naming the paths now lets the security review check them against a list instead of discovering them.
 
-**Source.** `security-invariants.md` (INV-1, INV-5, INV-6, INV-10); `record_access.ex`; `type_access.ex`.
+**Source.** `security-invariants.md` (INV-1, INV-5, INV-6, INV-10); 0006 D2; `record_access.ex`; `type_access.ex`.
 
 ### D2. Per-type write permission
 

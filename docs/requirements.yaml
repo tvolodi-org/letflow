@@ -39549,7 +39549,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: 150745923; built; only missing: SECURITY-REVIEWER verdict on decision 0069 (AC9); PR #3234 Gates says N/A and the Sign-off reads pending. REVIEWER PASS is recorded (caveat: D8 slice plan has no separate reasons/sources lines).
-    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: F-562-1, F-562-3 and the Sign-off (AC9); F-562-2 closed by T-5666 (the applied version is recorded and a downgrade below it is refused).
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: F-562-1 and the Sign-off (AC9); F-562-2 closed by T-5666 (the applied version is recorded and a downgrade below it is refused); F-562-3 corrected 2027-01-01 (T-5664): D6 and AC6 no longer claim a tenant_id column.
     stage: S7
     gh: 3197
     # Source: docs/migration/core-roadmap-20261014.md section "Wave 3: breadth of configuration", row "Solution versioning and per-tenant overrides" (decision record needed: yes, amends 0039 D7); docs/migration/decisions/0039-platform-module-solution-layering.md D7 ("Tenant configuration is additive only": the 3-way pack-update machinery "remains the fallback, not the normal path"); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D1 (the unit of upgrade is the module version; per-artefact versions stay); code read: lib/letflow/definitions/solution_pack.ex (@default_pack_version "1.0.0", pack_version/1, export/4, install/3, apply_pack_update/6), lib/letflow/definitions.ex (compute_pack_update_plan/5), lib/letflow/definitions/solution_pack_install.ex (table solution_pack_installs: pack_id, installed_version, status), lib/letflow/definitions/solution_pack_artefact_base.ex (table solution_pack_artefact_bases), lib/letflow/definitions/pack_update_resolution.ex (table pack_update_resolutions), lib/letflow/routers/solution_packs.ex (POST /:pack_id/update-review, POST /:pack_id/update-apply). Written by the business analyst (T-0465) 2026-10-25. Not yet validated.
@@ -39604,8 +39604,9 @@ requirements:
       D5 Authority and audit: which permission and role manage overrides (a new permission or an existing one;
       the present routes use DefinitionsRead and DefinitionsCreate), how every override change is audited,
       and how INV-2 field authorisation applies to overridden content.
-      D6 Tenant isolation: where override rows live (the tenant schema under the Ecto :prefix, tenant_id in
-      each row, INV-1), that every route takes the tenant from the auth context and never from the request,
+      D6 Tenant isolation: where override rows live (the tenant schema under the Ecto :prefix, with no
+      tenant_id column: the tenant schema is the isolation boundary, decision 0006 D2; INV-1), that every
+      route takes the tenant from the auth context and never from the request,
       and that the first code slice carries a cross-tenant negative test (INV-10) and a SECURITY-REVIEWER
       verdict.
       D7 Existing tenants: how installs made before the change are treated (rows in solution_pack_installs,
@@ -39633,7 +39634,7 @@ requirements:
       - "3. The record states in one paragraph what solution versioning means beyond the pack version and the module semver of 0055 D1, and states for each of D2 to D4 what it adds to the existing machinery and what it leaves unchanged."
       - "4. Sections D1 to D8 above each exist as a numbered section; each states its decision, reasons and the sources opened with file paths. A point that no source settles is written as \"not settled by the source\" and listed in an open-points section with the options and a recommendation, not decided silently."
       - "5. Boundary section: the record states that it owns versioning and overrides at pack and process-definition level, names the field- and validation-level x_ layer on module entity types as excluded and owned by REQ-550 and its record, names the list, form and print-template overrides of module entity types as excluded and split between REQ-550 (by its record, D1) and the separate roadmap item \"per-tenant form, list and print-template overrides\", and cites REQ-550's record by its number; the two records state no contradictory rule about which side owns an override of a module entity type's field, validation, list, form or print template."
-      - "6. D6 states that every route of the code slices takes the tenant from the auth context, that override storage is in the tenant schema under :prefix with tenant_id in each row (INV-1), and that the first code slice requires a cross-tenant negative test (INV-10: a user of tenant B cannot read, create or change tenant A's override and gets the same not-found as for an absent id, INV-5)."
+      - "6. D6 states that every route of the code slices takes the tenant from the auth context, that override storage is in the tenant schema under :prefix with no tenant_id column (the tenant schema is the isolation boundary, decision 0006 D2; INV-1), and that the first code slice requires a cross-tenant negative test (INV-10: a user of tenant B cannot read, create or change tenant A's override and gets the same not-found as for an absent id, INV-5)."
       - "7. D7 states what happens to an install made before the change, with no data deleted and the existing update-review and update-apply routes answering as before until the tenant opts in."
       - "8. D8 lists the code slices expected, each sized to one change with its depends_on (at least this requirement and the record's accepted state), names SECURITY-REVIEWER as a mandatory gate for each slice that adds a route or table, and states that none of them is filed or built by this slice. The record contains no implementation code."
       - "9. The record's Sign-off section (as in decision 0055) carries a REVIEWER verdict and a SECURITY-REVIEWER verdict, because the record sets tenant-data authorisation and storage rules."
@@ -40048,7 +40049,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: 943d1d95d; built; only missing: SECURITY-REVIEWER verdict on decision 0070 (AC9); PR #3235 Gates says N/A and the Sign-off reads pending. REVIEWER PASS_WITH_FINDINGS is recorded (caveat: D6 slice list has no separate reasons/sources lines).
-    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: F-566-1 and the Sign-off (AC9).
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: the Sign-off (AC9); F-566-1 corrected 2027-01-01 (T-5664): D1 and AC2 no longer claim a tenant_id column.
     stage: S7
     gh: 3205
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "tenant-owned entity types"); docs/migration/decisions/0053-tenant-scripted-rules.md "Requirement candidates" (a); decisions 0050 (D3 reference contract, D6, D8) and 0051 (D1, D5, D6, D7, D11, D12); code read: lib/letflow/entities/type_access.ex (moduledoc: restriction rows govern access to a type and carry no read/write distinction; authorized?/3), lib/letflow/entities/definition_access.ex (create/3, activate/3), lib/letflow/entities/step_writes.ex (check_type_access/2), lib/letflow/entities/scope_declaration.ex (moduledoc: a declaration is owned by a module, "never read from a tenant definition"; a type no manifest names is :undeclared and returns no data to a scoped caller), lib/letflow/entities/managed_types.ex. Written by the business analyst (T-0493) 2026-10-25. Not yet validated.
@@ -40087,7 +40088,8 @@ requirements:
       settles a point it says "not settled by the source" and puts it to the owner as an open point with
       options and a recommendation, it does not pick silently):
       D1 Tenant isolation: a tenant-owned type, its records, its write grants and its scope declaration
-      live in the tenant schema under the Ecto :prefix with tenant_id in each row (INV-1); no platform,
+      live in the tenant schema under the Ecto :prefix with no tenant_id column (the tenant schema is
+      the isolation boundary, decision 0006 D2; INV-1); no platform,
       worker or admin path reads them without the prefix; each new route that takes a tenant identifier
       has a cross-tenant negative test (INV-10) and answers a cross-tenant or unknown type with the same
       response as an absent one (INV-5). The record lists the new data-access paths it expects and the
@@ -40129,7 +40131,7 @@ requirements:
       beyond this entry.
     acceptance_criteria:
       - "1. One new record exists under docs/migration/decisions/ with the next free four-digit number on main at the time of the change; its header names this requirement, says it builds on decisions 0050, 0051 and 0053 (candidate (a)), and lists the five gaps of 0053 candidate (a) with the section of the record that settles each."
-      - "2. Section D1 states that tenant-owned types, their records, write grants and scope declaration live in the tenant schema under the Ecto :prefix with tenant_id in each row (INV-1), requires a cross-tenant negative test for every new route that takes a tenant identifier (INV-10), and states that a cross-tenant or unknown type gets the same response as an absent one (INV-5)."
+      - "2. Section D1 states that tenant-owned types, their records, write grants and scope declaration live in the tenant schema under the Ecto :prefix with no tenant_id column (the tenant schema is the isolation boundary, decision 0006 D2; INV-1), requires a cross-tenant negative test for every new route that takes a tenant identifier (INV-10), and states that a cross-tenant or unknown type gets the same response as an absent one (INV-5)."
       - "3. Section D2 chooses one write-permission model, names the role and permission that grant it, states the default for every existing tenant-owned type and how existing rows and users are handled (no user who can write today loses or gains write access unless the record says so and why), states how it composes with TypeAccess, FieldGrants and the managed_by write lock, and names every write path it covers (generic record routes, record import, process-step and handler entity writes)."
       - "4. Section D3 states how a tenant-owned type obtains a 0051 scope declaration, who may set it, and what a type without one does for a scoped caller; it states that a tenant cannot declare or widen the scope of a module-managed type, and it cites decision 0051 D5, D6, D7 and D11 and the module path lib/letflow/entities/scope_declaration.ex that the author opened."
       - "5. Section D4 states how a tenant type references a module record by its record_id, that the referencing write uses the module's lookup and active? checks so that a retired, dangling or other-tenant target is refused, and which part of decision 0050 D3.6 (declarative-only, no foreign key) is kept or amended."
@@ -42245,7 +42247,7 @@ requirements:
       NEW STORAGE. A tenant-schema table tenant_logos (one migration, registered in
       @tenant_scoped_migration_manifest of lib/letflow/tenant_provisioning.ex, with the mandatory `if prefix()`
       guard like the script_policy migration). It has NO tenant_id column: decision 0006 D2 drops tenant_id from
-      every table whose isolation boundary is the schema, and the tenant is the :prefix. One row per tenant is
+      the schema-isolated tables it shipped, and the tenant is the :prefix. One row per tenant is
       enforced the way script_policy does it: id smallint primary key plus a CHECK constraint named
       tenant_logos_singleton with check "id = 1", created with the schema prefix. Other columns: content_type,
       byte_size, content_hash (sha256 hex), data (the image bytes), updated_at, updated_by. Every read and write
@@ -42362,7 +42364,7 @@ requirements:
       and the update machinery diffs it against the base row (solution_pack_artefact_bases, GLOBAL, no :prefix).
       There is no stored override layer, no permission for one and no route to manage one.
       What this slice builds, and nothing else. (1) STORAGE. A new table solution_pack_overrides in the TENANT
-      schema (Ecto :prefix, INV-1; no tenant_id column, the tenant comes from the :prefix only (decision 0006 D2: tenant_id is dropped where the schema is the isolation boundary; decision 0069 D6 says tenant_id is kept in each row, see open question 4),
+      schema (Ecto :prefix, INV-1; no tenant_id column, the tenant comes from the :prefix only (decision 0006 D2: tenant_id is dropped where the schema is the isolation boundary; decision 0069 D6, amended 2027-01-01, now says the same),
       added to the ordered migration list in lib/letflow/tenant_provisioning.ex so new tenants
       get it. One row per override VERSION, append-only: columns override_id (stable across versions of one
       override), override_version (monotone per override_id), pack_id, artefact_type (process_definition or
@@ -42424,7 +42426,7 @@ requirements:
       - "1. Q3 of decision 0069 (assumed answer (a), not confirmed by the owner): a threshold override is allowed only where the module declares a setting in its settings_schema, not for any threshold property on the closed list. If the owner chooses (b), criterion 3 loosens and the declared-setting check is dropped."
       - "2. Q4 of decision 0069 (assumed answer, not confirmed by the owner): the permissions of update-review (:DefinitionsRead) and update-apply (:DefinitionsCreate) stay as they are. Requiring SolutionOverridesManage when an apply resolves an override conflict belongs to S4, not here."
       - "3. Q5 of decision 0069: the final closed property path list for process_definition and the variable_schema list are the S2 design's and are reviewed by SECURITY-REVIEWER; the source names no overridable variable_schema property, so if the design finds none that is safe, variable_schema rows are refused entirely and the owner is told."
-      - "4. Conflict between decision 0069 D6 (tenant_id kept in each override row) and decision 0006 D2 (no tenant_id where the Postgres schema is the isolation boundary): this entry follows 0006 D2 and has no tenant_id column. REVIEWER confirms, or 0069 D6 is amended and criterion 1 gains the column."
+      - "4. Conflict between decision 0069 D6 and decision 0006 D2 (no tenant_id where the Postgres schema is the isolation boundary): this entry follows 0006 D2 and has no tenant_id column. Settled 2027-01-01 (T-5664): 0069 D6 is amended to 0006 D2, so the record and the built table now say the same (the row carries no tenant_id column) and criterion 1 gains no column; no REVIEWER verdict is claimed here."
   - id: REQ-595
     title: "Tenant signatory name and title settings, snapshotted on the issued certificate and printed in the PDF signatory block (BilimBaga retirement criterion 4, T4c gap 4)"
     owner: ELIXIR-DEV
