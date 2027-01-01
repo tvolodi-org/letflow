@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 60 process(es): 57 implemented, 2 partial, 1 planned. Executed by: 60 direct, 0 definition.
+The area `stock` has 60 process(es): 57 implemented, 3 partial. Executed by: 60 direct, 0 definition.
 
 ## The processes of the area
 
@@ -59,7 +59,7 @@ The area `stock` has 60 process(es): 57 implemented, 2 partial, 1 planned. Execu
 | BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-47 | Voice fill of a stock document form (mobile voice panel) | Built (merged): in the open new-document form of kind receipt, issue or transfer the storekeeper says one phrase; the panel shows 'I hear... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-48 | Add a line by voice ('добавь позицию ...') | Built: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part), the runner scenario of the row walks it (test/uat/proc... | STOREKEEPER | implemented | direct | yes | no | see report |
-| BP-STOCK-49 | Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice | Partly built, the rest is queued: the registry of implemented commands holds 'fill', 'line', 'save' and 'post' (apps/mobile/lib/features/... | STOREKEEPER | planned | direct | no | no | see report |
+| BP-STOCK-49 | Save and post a document by voice (the spoken 'Подтверждаю' confirms the posting) | Partly built, and the map row says so: what the code does today is the SAVE by voice and the POST by voice with a spoken confirmation; th... | STOREKEEPER, TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-STOCK-50 | Voice help page and training mode | Built (#5333): a help button on the stock home screen opens a sheet with the steps, the registered commands and per-kind example phrases... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-51 | Voice pause setting and input mode | Built (#5316, #5322, #5334): the phrase ends after a pause of 0.5 to 4 s in 0.5 s steps, default 1.5 s, remembered; a value off the grid... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-52 | Microphone permission fix texts per platform | Built (#5335, #5308): when the microphone is blocked the status line shows the fix steps of the platform: desktop Chrome/Edge, iPhone Saf... | STOREKEEPER | implemented | direct | no | no | see report |
@@ -1802,32 +1802,37 @@ Built: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
-## BP-STOCK-49 -- Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice
+## BP-STOCK-49 -- Save and post a document by voice (the spoken 'Подтверждаю' confirms the posting)
 
-Partly built, the rest is queued: the registry of implemented commands holds 'fill', 'line', 'save' and 'post' (apps/mobile/lib/features/stock/voice/voice_commands.dart) and the help sheet lists exactly these (apps/mobile/lib/features/stock/voice/voice_help.dart). What IS built: save by voice 'сохрани' (T-3627: the answer of the route carries command save and the screen's save callback runs, nothing else is applied); post by voice 'проведи документ' (T-3580..T-3583): the closed grammar of `Letflow.Modules.Stock.VoiceCommand` (lib/letflow/modules/stock/voice_command.ex) recognises the phrase before the model, the answer carries command post, the mobile app opens the confirmation (apps/mobile/lib/features/stock/voice/post_voice_controller.dart, apps/mobile/lib/features/stock/voice/post_voice_page.dart) and the web opens its own dialog (web/src/modules/stock/voice/VoicePanel.tsx, web/src/modules/stock/voice/PostVoiceDialog.tsx); the server posts with a one-time token (lib/letflow/modules/stock/voice_post.ex, lib/letflow/modules/stock/voice_post_guard.ex). The confirmation is spoken: 'Подтверждаю' confirms it, any other word (or 'отмена') cancels it and nothing is posted. What is NOT built: a spoken discard of a saved or posted document — 'отмена' cancels only the pending posting of the confirmation, a saved document is discarded with the normal buttons; posting still starts the My Tasks posting task (see BP-STOCK-01).
+Partly built, and the map row says so: what the code does today is the SAVE by voice and the POST by voice with a spoken confirmation; the SPOKEN DISCARD of a saved or a posted document is NOT built (the owner decision D-235 asks for it and its design is not on the trunk). The save: the storekeeper says 'сохрани' (T-3627) and the DRAFT is saved through the same path as the Save button (nothing else is applied). The post: the storekeeper (or the tenant administrator) says 'проведи документ' and the confirmation opens (the phone: apps/mobile/lib/features/stock/voice/post_voice_controller.dart, apps/mobile/lib/features/stock/voice/post_voice_page.dart; the web: web/src/modules/stock/voice/VoicePanel.tsx, web/src/modules/stock/voice/PostVoiceDialog.tsx); the summary of the dialogue is built FROM THE STORED DOCUMENT (the kind, every line with the item, the code, the quantity and the unit, the place) by the server (lib/letflow/modules/stock/voice_post.ex), which keeps a one-time token of 60 seconds (only its SHA-256 is stored) and posts the document only after the spoken 'Подтверждаю' (the word of the language of the phrase) or the big Confirm button. The GRAMMAR is a closed list (lib/letflow/modules/stock/voice_command.ex): the whole transcript must equal one phrase of it, no substring and no model; the phrase is recognised BEFORE the model is asked. Any other word, the silence in the window and the Cancel button post NOTHING; the word 'отмена' cancels the PENDING POSTING of the confirmation and nothing else (the case VC-5 of the server pins that there is no command to delete, cancel, reverse or approve). A saved or a posted document is never discarded, cancelled, reversed or approved by voice. The posting needs StockApprove (the tenant administrator; the storekeeper holds StockPost and is refused 403 post_not_permitted), and the company switch of the tenant must be ON (the single row stock_voice_setting; no row is OFF, so a tenant that never turned it on refuses every post by voice with 422 voice_post_off). The runner scenario of the row (test/uat/processes/BP-STOCK-49-post-by-voice.json) walks the half that needs no provider: the grammar of the typed route and the refusals of the intent; the spoken half (the summary, the token, the spoken confirmation and the posted outcome) stays with the manual walk of the UAT scenario test/fixtures/uat/scenarios/qoimeks-voice-form/qoimeks-voice-form-4-post-by-phrase-with-confirmation.yaml and with the server cases. The register entry of the row is REQ-955.
 
 **Actors and their permissions.**
 
 - `STOREKEEPER` -- StockPost
+- `TENANT_ADMIN` -- StockApprove
 
 **Steps.**
 
-1. **STOREKEEPER**: screen `mobile: stock document form -> document_form_screen.dart (VoicePanel)`
-   Result: the registry lists the post command and the help sheet names it: 'проведи документ', the confirmation word 'Подтверждаю' and the cancel word 'отмена'
+1. **STOREKEEPER**: screen `mobile: stock document form -> document_form_screen.dart (VoicePanel)`, `web: stock document form -> DocumentForm.tsx (VoicePanel)`, call `POST /api/v1/modules/stock/voice/draft-text`, `POST /api/v1/modules/stock/voice/documents/:id/post-intent`, `POST /api/v1/modules/stock/voice/documents/:id/post-confirm`
+   Result: the registry lists the post command and the help sheet names it: the words of the grammar 'сохрани' (save), 'проведи документ' (post), the confirmation word 'Подтверждаю' and the cancel word 'отмена'; the save phrase saves the draft through the path of the Save button and the document is posted only after the spoken confirmation
 
 **Refusals.**
 
-- posting must be confirmed by the spoken word; the posting task of My Tasks stays with the administrator
-- any word other than the confirmation word cancels the posting: the document is not posted (lib/letflow/modules/stock/voice_post.ex: the confirmation word, anything else cancels)
+- 422 voice_post_off -- the company switch of the tenant is OFF (the single row stock_voice_setting)
+- 403 post_not_permitted -- the caller holds no StockApprove (the storekeeper holds StockPost only)
+- 422 not_a_post_command -- the transcript of the command is not the post phrase of the closed list
+- 422 field_invalid -- the audio of the command is missing
+- 404 -- an unknown or a foreign document id (the fetch comes before the gate, INV-5)
+- any word other than the confirmation word cancels the posting: the document is not posted (lib/letflow/modules/stock/voice_post.ex::VoicePost::confirm/4)
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-STOCK-49-post-by-voice.json` (runner id `BP-STOCK-49`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: T-3627 (save) and T-3580..T-3583 (post with the spoken confirmation) are merged; the spoken discard of a saved or posted document is not built; design D-231/D-232/D-234/D-235)
-- UAT: planned -- no runner scenario yet.
+- implementation: `partial` (requirement: REQ-955 (the register entry of this row: the closed grammar of the spoken words, the save, the post with the spoken confirmation, the cancel of the pending posting and the refusals); built: T-3627 the save, T-3580..T-3584 the post with the spoken confirmation (the server, the phone and the web), T-4084 the typed post route; the runner scenario of the row is test/uat/processes/BP-STOCK-49-post-by-voice.json; not built: the spoken discard of a saved or a posted document (the owner decision D-235))
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-50 -- Voice help page and training mode
@@ -2179,5 +2184,5 @@ This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
 
 ## Gaps of the area
 
-- 10 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
+- 9 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
 - 3 process(es) are not implemented: BP-STOCK-49, BP-STOCK-54, BP-STOCK-60

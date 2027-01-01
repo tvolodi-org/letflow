@@ -1,0 +1,161 @@
+{
+  "id": "BP-STOCK-49",
+  "bp_entry": "BP-STOCK-49",
+  "title": "The grammar of the voice commands of the document form: the save, the post and the cancel, and the refusals of the post intent",
+  "description": "The runner has no voice, so the walk covers the half of the row that needs no provider: the GRAMMAR of the closed list and the refusals of the post intent. The grammar: the typed route of the draft (POST /api/v1/modules/stock/voice/draft-text) answers the exact phrase of the closed list before the model is asked, so no provider is needed on a tenant whose model is off: the text 'сохрани' answers command save, the text 'проведи документ' answers command post and the text 'отмена' answers NO command key at all (the private function run/3 of lib/letflow/modules/stock/voice_service.ex answers a command only for :post and :save; the cancel word goes to the model path). The walk asserts the absence of the command key and says nothing about the answer of the model, so it needs no provider. The refusals of the intent that the runner CAN reach, in the order of the checks of lib/letflow/modules/stock/voice_post.ex::VoicePost::intent/4 (the id, the fetch, the gate, the hearing, the command, the draft, the issue, the summary and the token): 404 for an unknown document id (the fetch comes before the gate; a foreign id of another tenant answers alike, INV-5) and 422 voice_post_off for the own draft of the walk (the single row stock_voice_setting is OFF on a tenant that never turned it on, and no route turns it on: put_enabled/2 of voice_post.ex has no HTTP route and only the server tests call it). The refusals BEHIND the gate are NOT walkable and stay with the server cases: 403 post_not_permitted for the storekeeper, who holds no StockApprove (VP-IN-4), 422 field_invalid when the audio is missing (VP-IN-3) and 422 not_a_post_command (VP-IN-2). The part that needs a spoken audio -- the summary of the stored document, the one-time token, the spoken confirmation and the posted outcome -- is NOT walked by the runner (the transcription needs the speech provider of the tenant and a real phrase) and stays with the manual walk on a phone of the UAT scenario test/fixtures/uat/scenarios/qoimeks-voice-form/qoimeks-voice-form-4-post-by-phrase-with-confirmation.yaml and with the cases VP-CF-1..VP-CF-13 of the server. The id of the document is READ AT RUN TIME and is not written into this file: the walk creates its own draft (POST /api/v1/modules/stock/documents with the kind receipt and ONE line -- the item, the place, the responsible and the unit of the run, the unit read at run time from GET /api/v1/modules/stock/balances, the way the step b0 of test/uat/processes/BP-15-draft-find-correct-discard.json reads it; a document with NO line is refused at the creation with the reason lines_count of lib/letflow/modules/stock/documents/shape.ex; the storekeeper holds StockPost) and takes the id from the answer ($.id). The CLEANUP of the walk is the discard of THAT draft: DELETE /api/v1/modules/stock/documents/${doc_id} answers 204, so the walk leaves no document, no task and no balance behind; the grammar route writes nothing (the closed list is recognised before the model) and the refusals write nothing.",
+  "tenant": "${tenant}",
+  "inputs": ["item", "place", "org_unit", "responsible"],
+  "dry_run": {
+    "tenant": "sss-rehearsal2",
+    "actors": {
+      "admin": "sss-rehearsal2-admin",
+      "storekeeper": "sss-rehearsal2-storekeeper"
+    },
+    "inputs": {
+      "item": "208ee14a-b5c7-4ec2-b905-b0391001fd98",
+      "place": "925d46bf-af76-4940-867d-9f4521536767",
+      "org_unit": "c79c1b3d-0be8-4f0e-bf81-58744c9fa660",
+      "responsible": "58d53f0f-90ea-4532-8079-8f4e5263e8b8"
+    }
+  },
+  "steps": [
+    {
+      "id": "g0",
+      "says": "The unit of the line is read at run time from the balances of the tenant: the walk never writes an id of the tenant into this file.",
+      "positional_ok": "the query of this step reads the balances of the item, the place, the org unit and the responsible of the inputs of the chain; the unit of the first row is the unit of the line below",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "expect": {"status": 200},
+      "save": {
+        "uom": {
+          "pick": "$.rows[0].unit_ref",
+          "if_unset": true
+        }
+      }
+    },
+    {
+      "id": "g1",
+      "says": "The walk creates its OWN draft (one line) and takes its id from the answer; the id of the document is never written into this file.",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "org_unit_id": "${org_unit}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id}",
+          "kind": "receipt",
+          "location_id": "${place}",
+          "responsible_id": "${responsible}",
+          "lines": [
+            {
+              "catalog_item_id": "${item}",
+              "catalog_uom_id": "${uom}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "state": "draft"
+        }
+      },
+      "save": {
+        "doc_id": "$.id"
+      }
+    },
+    {
+      "id": "g2",
+      "says": "The save phrase of the closed list: the answer carries command save and no model is asked.",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/voice/draft-text",
+        "body": {"text": "сохрани", "lang": "ru"}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.command": "save"
+        }
+      }
+    },
+    {
+      "id": "g3",
+      "says": "The post phrase of the closed list: the answer carries command post and no model is asked.",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/voice/draft-text",
+        "body": {"text": "проведи документ", "lang": "ru"}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.command": "post"
+        }
+      }
+    },
+    {
+      "id": "g4",
+      "says": "The cancel word of the closed list is NOT a command of the form: the answer carries no command key at all. The walk says nothing about the answer of the model, so it needs no provider.",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/voice/draft-text",
+        "body": {"text": "отмена", "lang": "ru"}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.command": {"exists": false}
+        }
+      }
+    },
+    {
+      "id": "g5",
+      "says": "The intent of the own draft of the walk: the company switch of the tenant is OFF (the single row stock_voice_setting; no row is OFF and no route turns it on), so the answer is 422 voice_post_off before the hearing and before the right to post.",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/voice/documents/${doc_id}/post-intent",
+        "body": {"lang": "ru"}
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "voice_post_off"
+      }
+    },
+    {
+      "id": "g6",
+      "says": "The intent of an unknown document: the fetch comes before the gate, so the answer is 404 (a foreign id of another tenant answers alike).",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/voice/documents/${uuid1}/post-intent",
+        "body": {"lang": "ru"}
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "says": "The draft of the walk is discarded, so the run leaves no document, no task and no balance behind.",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/stock/documents/${doc_id}"
+      },
+      "requires": ["doc_id"],
+      "expect": {"status": 204}
+    }
+  ]
+}
