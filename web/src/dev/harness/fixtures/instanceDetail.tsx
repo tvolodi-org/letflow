@@ -1,5 +1,6 @@
 /** Harness fixtures of T-1753: the Instance detail page (ru/kk completeness sweep), through the real page and hooks
- *  with fixture answers. Screens: instance-detail (history tab), instance-detail-graph, instance-detail-timeline.
+ *  with fixture answers. Screens: instance-detail (history tab), instance-detail-graph, instance-detail-timeline,
+ *  instance-detail-history (T-5459, point 6: the tab of the history, with the events of the history).
  *  The tab is entered by clicking its button (matched by the catalogue label of the harness language). Invented data. */
 import { useEffect, useRef, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -22,6 +23,13 @@ const GRAPH = {
 }
 
 const EMPTY = { items: [], next_cursor: null, count: 0 }
+
+/** T-5459, point 6: two events of the history, so the table of the history stands on the page of the
+ *  process at 390 px — the picture that proves the page itself never scrolls sideways. */
+const HISTORY_EVENTS = [
+  { event_id: 'ev-1', sequence_number: 1, event_type: 'INSTANCE_STARTED', actor_id: null, created_at: '2026-11-09T09:00:00Z', payload: {} },
+  { event_id: 'ev-2', sequence_number: 2, event_type: 'NODE_ENTERED', actor_id: null, created_at: '2026-11-09T09:30:00Z', payload: { node_id: 'submit' } },
+]
 
 const routes: FixtureRoute[] = [
   {
@@ -61,7 +69,11 @@ const routes: FixtureRoute[] = [
     }),
   },
   {
-    match: (p, m) => /^\/api\/v1\/instances\/[^/]+\/(history|timeline)$/.test(p) && m === 'GET',
+    match: (p, m) => /^\/api\/v1\/instances\/[^/]+\/history$/.test(p) && m === 'GET',
+    reply: () => ({ status: 200, body: HISTORY_EVENTS }),
+  },
+  {
+    match: (p, m) => /^\/api\/v1\/instances\/[^/]+\/timeline$/.test(p) && m === 'GET',
     reply: () => ({ status: 200, body: EMPTY }),
   },
   {
@@ -79,7 +91,7 @@ const ACCESS = {
   info: { roles: [], platform_tenant: false, user_id: 'u-harness', permissions: ['InstancesRead', 'InstancesCancel', 'DefinitionsRead'] },
 }
 
-type Tab = 'tabGraph' | 'tabTimeline' | null
+type Tab = 'tabGraph' | 'tabTimeline' | 'tabHistory' | null
 
 function TabEntry({ tab, lang, children }: { tab: Tab; lang: HarnessLang; children: ReactElement }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -95,7 +107,11 @@ function TabEntry({ tab, lang, children }: { tab: Tab; lang: HarnessLang; childr
     }, 100)
     return () => window.clearInterval(id)
   }, [tab, lang])
-  return <div ref={ref}>{children}</div>
+  // T-5459, point 6: this div is the item of the grid of the content column (`.lf-content`) — in the
+  // product the page itself is that item, here the wrapper of the tab is. Without `min-width: 0` it
+  // takes the width of its widest child (the table of the history of 640 px) and the page scrolls
+  // sideways on a phone.
+  return <div ref={ref} style={{ minWidth: 0 }}>{children}</div>
 }
 
 function screen(name: string, tab: Tab): HarnessScreen {
@@ -120,4 +136,5 @@ export const instanceDetailScreens: HarnessScreen[] = [
   screen('instance-detail', null),
   screen('instance-detail-graph', 'tabGraph'),
   screen('instance-detail-timeline', 'tabTimeline'),
+  screen('instance-detail-history', 'tabHistory'),
 ]

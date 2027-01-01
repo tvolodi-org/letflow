@@ -98,7 +98,12 @@ export function EventHistoryPanel({ instanceId }: EventHistoryPanelProps) {
     (appliedFilters.event_type ? 1 : 0) + (appliedFilters.from ? 1 : 0) + (appliedFilters.to ? 1 : 0)
 
   return (
-    <section>
+    // T-5459, point 6: the section is an item of the grid of the content column (`.lf-content`).
+    // Without `min-width: 0` it takes the width of its widest child — the table of 640 px — and the
+    // page itself scrolls sideways on a phone (the measure of 1 Jan 2027: the document of the
+    // harness screen was 656 px in a window of 390 px). With it the frame of the table keeps the
+    // width of the panel and the table scrolls inside the frame.
+    <section style={{ minWidth: 0 }}>
       <FilterBar activeCount={activeFilterCount} onClear={onClear} testId="event-history-filter-bar">
         <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', alignItems: 'end' }}>
           <Select
