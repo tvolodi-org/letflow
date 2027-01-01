@@ -103,7 +103,10 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
     enabled: canRead,
     retry: false,
   })
-  const rows: MaintenanceOrder[] = list.data?.pages.flatMap((p) => p.rows) ?? []
+  const rows: MaintenanceOrder[] = useMemo(
+    () => list.data?.pages.flatMap((p) => p.rows) ?? [],
+    [list.data],
+  )
 
   // The name of a person the list of the screen does not hold: one found by a search of the picker, or one
   // that is retired (the list of the screen holds the first 200 active accounts). Such a person is read by
