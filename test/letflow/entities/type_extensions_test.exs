@@ -191,6 +191,71 @@ defmodule Letflow.Entities.TypeExtensionsTest do
     end
   end
 
+  describe "Z zero byte (F-609-1)" do
+    test "Z1 a zero byte or invalid UTF-8 in a spec string is refused with no row", ctx do
+      before = audits(ctx)
+
+      bad = [
+        %{"type" => "string", "default" => <<0>>},
+        %{"type" => "string", "default" => "a" <> <<0>> <> "b"},
+        %{"type" => "string", "default" => <<0xFF>>},
+        %{"type" => "enum", "enum_values" => ["a", <<0>>]},
+        %{"type" => "enum", "enum_values" => [<<0xFF>>]}
+      ]
+
+      for spec <- bad do
+        assert {:error, :invalid_extension_spec} = create(ctx, "x_zero", spec), inspect(spec)
+      end
+
+      assert rows(ctx) == []
+      assert audits(ctx) == before
+    end
+
+    test "Z2 a type name with a zero byte or invalid UTF-8 is not found", ctx do
+      for type <- [<<0>>, @type_name <> <<0>>, <<0xFF>>, String.duplicate("a", 100_000)] do
+        assert {:error, :not_found} = create(ctx, "x_ok", %{"type" => "string"}, type)
+
+        assert {:error, :not_found} =
+                 TypeExtensions.list_extensions(type, ctx.actor.user_id, ctx.schema)
+      end
+
+      assert rows(ctx) == []
+    end
+  end
+
+  describe "B spec size (F-609-2)" do
+    test "B1 a spec over the byte cap is refused with no row and no audit entry", ctx do
+      before = audits(ctx)
+      cap = TypeExtensions.max_spec_bytes()
+      values = for i <- 1..100_000, do: "v#{i}"
+      huge_integer = Integer.pow(10, 40_000)
+
+      bad = [
+        %{"type" => "enum", "enum_values" => values},
+        %{"type" => "enum", "enum_values" => [String.duplicate("a", cap)]},
+        %{"type" => "string", "default" => String.duplicate("a", cap)},
+        %{"type" => "integer", "max" => huge_integer}
+      ]
+
+      for spec <- bad do
+        assert {:error, :invalid_extension_spec} = create(ctx, "x_big", spec)
+      end
+
+      assert rows(ctx) == []
+      assert audits(ctx) == before
+    end
+
+    test "B2 the cap is on the term size: exactly at it passes, one byte over is refused" do
+      cap = TypeExtensions.max_spec_bytes()
+      spec = fn length -> %{"type" => "string", "default" => String.duplicate("a", length)} end
+      fits = cap - :erlang.external_size(spec.(0))
+
+      assert :erlang.external_size(spec.(fits)) == cap
+      assert {:ok, _} = TypeExtensions.validate_spec(spec.(fits))
+      assert {:error, :invalid_extension_spec} = TypeExtensions.validate_spec(spec.(fits + 1))
+    end
+  end
+
   describe "C cap" do
     test "C1/C2 50 succeed, the 51st is refused, retired rows count, other scopes are free",
          ctx do
