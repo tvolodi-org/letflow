@@ -244,6 +244,43 @@ function valueTextsOf(line: string): { key: string | null; texts: string[] } {
   return { key: m[1] ?? m[2] ?? m[3] ?? null, texts: literalsOf(m[4]) }
 }
 
+/** Why a value of a catalogue says a place the wrong way: the language, the value and the area of
+ *  the screen decide it; an empty string means the value names the place the way the area does. */
+function placeWordWhy(lang: string, word: string, assets: boolean): string {
+  if (lang === 'en') {
+    if (/\blocations?\b/i.test(word)) return "the English 'location'"
+    if (!assets && /(?<!storage )\bplaces?\b/i.test(word) && !/\bdecimal places?\b/i.test(word)) {
+      return "the English 'place' alone"
+    }
+    return ''
+  }
+  if (lang === 'ru') {
+    // The letters of the Russian are not `\w` in JavaScript, so a word boundary is named
+    // with the letters of every script: the old `\b` never stood before a Russian word.
+    if (!assets && /(?<![\p{L}])мест\p{L}*(?![\p{L}])/iu.test(word) && !/хранения/iu.test(word)) {
+      return "the Russian 'место' alone"
+    }
+    // a word repeated by a replacement run twice ('Разделы места хранения хранения')
+    if (/(?<![\p{L}])(\p{L}{3,})\s+\1(?![\p{L}])/iu.test(word)) {
+      return `the Russian '${word.match(/(?<![\p{L}])(\p{L}{3,})\s+\1(?![\p{L}])/iu)?.[1]}' twice`
+    }
+    return ''
+  }
+  if (lang === 'kk') {
+    // The word of the storage place drops its vowel: «сақтау орны», not «сақтау орыны». The
+    // rule stands before the rule of the bare «орын», which the storage place itself is.
+    if (/(?<![\p{L}])орынын?(?![\p{L}])/iu.test(word)) {
+      return "the Kazakh 'орыны' (the word of the storage place is 'орны')"
+    }
+    // the verb "to carry out" (орындау, орындалды) is another word; "Орнына" is "instead"
+    if (!assets && /(?<![\p{L}])орын(?!дау|даң|дал|дарып)\p{L}*(?![\p{L}])/iu.test(word) && !/сақтау/iu.test(word)) {
+      return "the Kazakh 'орын' alone"
+    }
+    return ''
+  }
+  return ''
+}
+
 /** The word of a place in a value of a catalogue: the word of the area, the language and the value. */
 function findPlaceWords(files: string[], assets: boolean): Finding[] {
   const found: Finding[] = []
@@ -261,28 +298,7 @@ function findPlaceWords(files: string[], assets: boolean): Finding[] {
         if (!value || isIdentifier(value)) continue
         // a placeholder ({item}, {location}) is the name of a parameter, not a word a person reads
         const word = value.replace(/\{[^}]*\}/g, ' ')
-        let why = ''
-        if (lang === 'en') {
-          if (/\blocations?\b/i.test(word)) why = "the English 'location'"
-          else if (!assets && /(?<!storage )\bplaces?\b/i.test(word) && !/\bdecimal places?\b/i.test(word)) {
-            why = "the English 'place' alone"
-          }
-        } else if (lang === 'ru') {
-          // The letters of the Russian are not `\w` in JavaScript, so a word boundary is named
-          // with the letters of every script: the old `\b` never stood before a Russian word.
-          if (!assets && /(?<![\p{L}])мест\p{L}*(?![\p{L}])/iu.test(word) && !/хранения/iu.test(word)) {
-            why = "the Russian 'место' alone"
-          }
-          // a word repeated by a replacement run twice ('Разделы места хранения хранения')
-          else if (/(?<![\p{L}])(\p{L}{3,})\s+\1(?![\p{L}])/iu.test(word)) {
-            why = `the Russian '${word.match(/(?<![\p{L}])(\p{L}{3,})\s+\1(?![\p{L}])/iu)?.[1]}' twice`
-          }
-        } else if (lang === 'kk') {
-          // the verb "to carry out" (орындау, орындалды) is another word; "Орнына" is "instead"
-          if (!assets && /(?<![\p{L}])орын(?!дау|даң|дал|дарып)\p{L}*(?![\p{L}])/iu.test(word) && !/сақтау/iu.test(word)) {
-            why = "the Kazakh 'орын' alone"
-          }
-        }
+        const why = placeWordWhy(lang, word, assets)
         if (why) found.push({ word: why, file: rel, line: i + 1, text: text.trim() })
       }
     })
@@ -435,7 +451,7 @@ describe('T-5435: one name for a place and an error that says what is allowed', 
     const findings = findPlaceWords(storage, false)
     expect(
       findings.map((f) => `${f.word} in ${f.file}:${f.line} — ${f.text}`),
-      'the stock, the codes, the catalogue, the tasks and the module of the places say storage place / место хранения / сақтау орыны in every sentence',
+      'the stock, the codes, the catalogue, the tasks and the module of the places say storage place / место хранения / сақтау орны in every sentence',
     ).toEqual([])
   })
 

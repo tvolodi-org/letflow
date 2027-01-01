@@ -245,7 +245,7 @@ const kk: Record<string, string> = {
   'locations.common.segment': 'Сегмент',
   'locations.common.address': 'Мекенжай',
   'locations.common.locationType': 'Сақтау орнының түрі',
-  'locations.common.parent': 'Аталық сақтау орыны',
+  'locations.common.parent': 'Аталық сақтау орны',
   'locations.common.active': 'Қолданыста',
   'locations.common.retired': 'Шығарылған',
   'locations.common.actions': 'Әрекеттер',

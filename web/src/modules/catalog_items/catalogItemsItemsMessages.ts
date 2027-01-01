@@ -290,7 +290,7 @@ const kk: Record<string, string> = {
   'catalog_items.items.form.error.uomNotFound': 'Мұндай өлшем бірлігі жоқ.',
   'catalog_items.items.form.error.uomInactive': 'Бұл өлшем бірлігі шығарылған.',
   'catalog_items.items.form.error.locationNotFound': 'Мұндай сақтау орны жоқ.',
-  'catalog_items.items.form.error.locationInactive': 'Бұл сақтау орыны шығарылған.',
+  'catalog_items.items.form.error.locationInactive': 'Бұл сақтау орны шығарылған.',
   'catalog_items.items.form.error.fieldInvalid': 'Өрістің мәні жарамсыз.',
   'catalog_items.items.form.error.notFound': 'Позицияны жасау мүмкін болмады: қажет жазба жоқ. Тізім жаңартылды.',
   'catalog_items.items.importLink': '«Деректерді импорттау» бетін ашу',
