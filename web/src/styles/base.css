@@ -665,7 +665,9 @@ samp {
 .lf-meters .lf-form__row > * { min-width: 0; }
 
 /* BP-MAINTENANCE-30 (M-10): the read-only month grid; it scrolls inside its wrapper at 390 px. */
-.lf-calendar-page { contain: inline-size; max-width: 100%; }
+/* T-5637: 16 px between the text, the filters, the month row and the table. */
+.lf-calendar-page { contain: inline-size; max-width: 100%; display: flex; flex-direction: column; gap: var(--space-4); }
+.lf-calendar-page > * { margin-block: 0; }
 .lf-calendar-scroll { overflow-x: auto; }
 .lf-calendar { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .lf-calendar__body { list-style: none; margin: 0; padding: 0; }
@@ -687,9 +689,9 @@ samp {
 .lf-calendar__item--overdue { color: var(--danger); font-weight: 600; }
 /* The view switch (month | week) of the same screen: it stands at the right end of the bar of the calendar. */
 .lf-calendar-views { display: flex; gap: var(--space-2); margin-left: auto; }
-.lf-calendar-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.lf-calendar-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .lf-calendar-month { font: var(--type-heading-3); margin: 0; }
-.lf-calendar-legend { margin-top: var(--space-3); color: var(--ink-muted); font: var(--type-body-s); }
+.lf-calendar-legend { color: var(--ink-muted); font: var(--type-body-s); }
 
 /* SR-13 (T-4481): the column view of the task list (created at, status, issuer, assignee, process, instance)
    has eight columns and has to fit the list pane of the screen at 1440 px, so its cells take a tighter

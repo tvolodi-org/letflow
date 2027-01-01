@@ -827,7 +827,19 @@ export const hrOrdersScreens: HarnessScreen[] = [
         </ClickTestIds>,
       ),
   },
+  // T-5637: the preview of an empty form on a phone, where the action is an item of the "⋯" menu.
   {
+    name: 'hr-orders-print-empty-phone',
+    // The panel of the selected order reads the card of its employee, so the fixture answers that
+    // read: the screen then shows the employee of the order and not its error state.
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-print-empty', 'hr-orders-print-empty-bonus']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },  {
     name: 'hr-orders-print-empty',
     // The panel of the selected order reads the card of its employee, so the fixture answers that
     // read: the screen then shows the employee of the order and not its error state.

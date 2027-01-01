@@ -21,6 +21,8 @@ import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 import { ProcessBindingStrip } from '@/components/processBindings/ProcessBindingStrip'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { RefPicker } from '@/components/ui/RefPicker'
@@ -90,6 +92,7 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
   const canRead = can(MAINTENANCE_READ)
   const canManage = can(MAINTENANCE_ORDER_MANAGE)
   const assignees = useAssignees()
+  const phone = usePhoneLayout()
 
   const list = useInfiniteQuery({
     queryKey: maintenanceQueryKeys.orders(tenantId, status, card, type),
@@ -211,6 +214,14 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
     const next = new URLSearchParams(search)
     if (value === '') next.delete(key)
     else next.set(key, value)
+    setSearch(next, { replace: true })
+  }
+
+  // On a phone the filters stand behind one button (platform rule 29c): it says how many are set.
+  const filterCount = [status, type, card].filter((v) => v !== '').length
+  const clearFilters = () => {
+    const next = new URLSearchParams(search)
+    for (const key of ['status', 'card', 'type']) next.delete(key)
     setSearch(next, { replace: true })
   }
 
@@ -339,7 +350,7 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
         eyebrow={t('maintenance.common.eyebrow')}
         title={t('maintenance.orders.title')}
         lede={t('maintenance.orders.lede')}
-        actions={newOrderButton}
+        primary={newOrderButton ?? null}
       />
       <ProcessBindingStrip keyPrefix="maintenance_" />
       <QueryStateBoundary state={list.isError ? classifyError(list.error) : 'success'} onRetry={() => void list.refetch()}>
@@ -364,7 +375,7 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
             ) : undefined
           }
           tools={
-            <div className="lf-toolbar">
+            <FilterBar {...(phone ? { activeCount: filterCount, onClear: clearFilters } : {})}>
               <Select
                 name="status"
                 label={t('maintenance.orders.filter')}
@@ -393,7 +404,7 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
                 display="codeName"
                 onChange={(v) => setFilter('card', v ?? '')}
               />
-            </div>
+            </FilterBar>
           }
           detail={detail ?? <></>}
           empty={
