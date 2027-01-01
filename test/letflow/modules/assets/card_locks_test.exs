@@ -15,6 +15,8 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
   alias Letflow.Audit.Entry
   alias Letflow.AssetsDocsFixture, as: D
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Ledger
+  alias Letflow.Ledger.Authorized
   alias Letflow.LedgerFixture, as: Fx
   alias Letflow.Modules.Assets.CardLocks
   alias Letflow.Modules.Catalog
@@ -44,6 +46,24 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
     D.request(:post, "/cards/#{id}/retire", tok || ctx.tok_a, %{
       "idempotency_key" => Ecto.UUID.generate()
     })
+  end
+
+  # The authorized value of a ledger read, in the shape `Letflow.Ledger.authorize/3` mints it.
+  # `attrs` overrides a field of it (the scope of a scoped reader, the slots of a value that
+  # cannot address the asset slot).
+  defp authorized(ctx, attrs \\ %{}) do
+    defaults = %{
+      prefix: ctx.schema,
+      tenant_id: ctx.a.tenant_id,
+      ledger_id: "assets",
+      registration_name: "assets",
+      purpose: :read,
+      slot_names: ["asset", "org_unit", "location", "material_responsible", "actual_user"],
+      scope: :all,
+      scope_col: :k2
+    }
+
+    struct(Authorized, Map.merge(defaults, Map.new(attrs)))
   end
 
   defp audits(schema, id) do
@@ -353,6 +373,60 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
     Fx.put_registry!(Map.delete(Catalog.ledger_registry(), "assets"))
 
     assert retire(ctx, id).status == 404
+    assert fv(ctx.schema, id)["active"]
+  end
+
+  test "L19 a scoped read cannot prove the balance: the card counts as in the register", ctx do
+    posted!(ctx)
+    id = ctx.ma.fixed
+    scoped = authorized(ctx, scope: {:nodes, [ctx.ma.unit]})
+
+    # a scoped reader sees a filtered page of the register (REQ-693), so an empty page of it
+    # proves nothing: the lock fails closed
+    assert CardLocks.check_register(scoped, id) == {:error, :asset_in_register}
+    assert reason(retire(ctx, id), 422) == "asset_in_register"
+    assert fv(ctx.schema, id)["active"]
+  end
+
+  test "L20 a read that cannot be proved fails closed: the card counts as in the register", ctx do
+    posted!(ctx)
+    id = ctx.ma.fixed
+    # an authorized value that cannot address the asset slot: the read itself is refused
+    unreadable = authorized(ctx, slot_names: [])
+
+    assert {:error, _reason} =
+             Ledger.balances(unreadable, {:posting_seq, :latest}, %{"asset" => id}, %{
+               limit: 200,
+               cursor: nil
+             })
+
+    assert CardLocks.check_register(unreadable, id) == {:error, :asset_in_register}
+    assert fv(ctx.schema, id)["active"]
+  end
+
+  test "L21 the sum is over every balance row: a hand over leaves two rows and the retire is refused",
+       ctx do
+    posted!(ctx)
+    id = ctx.ma.fixed
+    to = D.place!(ctx.schema)
+
+    hand = D.issue!(ctx, D.handover_body(ctx.ma, to))
+    assert D.run_task!(ctx, hand["id"])["state"] == "posted"
+
+    # the card sits in two places now: the old key carries 0 and the new key 1. The read of the
+    # route leaves the zero row out (it asks for the non-zero rows), the read of the lock does
+    # not: it sums every row of the card.
+    {:ok, report} =
+      Ledger.balances(authorized(ctx), {:posting_seq, :latest}, %{"asset" => id}, %{
+        limit: 200,
+        cursor: nil
+      })
+
+    assert length(report.rows) == 2
+    assert report.rows |> Enum.map(& &1.quantity) |> Enum.sort() == ["0.000000000", "1.000000000"]
+    assert D.balances(ctx, id) |> Enum.map(& &1["quantity"]) == ["1.000000000"]
+
+    assert reason(retire(ctx, id), 422) == "asset_in_register"
     assert fv(ctx.schema, id)["active"]
   end
 end

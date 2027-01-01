@@ -125,7 +125,7 @@ const en: Record<string, string> = {
   'assets.error.inventory_number_locked': 'The inventory number cannot be changed after the first posted document.',
   'assets.error.kind_locked': 'The kind cannot be changed after the first posted document; use a change of kind document.',
   'assets.error.asset_in_register':
-    'The asset is still in the register. Write it off first (the disposal document), then retire the card.',
+    'The asset is still in the register. First post a "Write off" document, or reverse the document that put it there, then retire the card.',
   'assets.card.lockedHint': 'Inventory number and kind are fixed after the first posting.',
   'assets.error.idempotency_key_reuse': 'This request was already sent with different data. Send it again.',
   'assets.error.request_refused': 'The request was refused.',
@@ -236,7 +236,7 @@ const ru: Record<string, string> = {
   'assets.error.inventory_number_locked': 'Инвентарный номер нельзя изменить после первого проведённого документа.',
   'assets.error.kind_locked': 'Вид нельзя изменить после первого проведённого документа; используйте документ смены вида.',
   'assets.error.asset_in_register':
-    'Актив всё ещё в реестре. Сначала спишите его (документ о выбытии), затем выведите карточку.',
+    'Актив ещё числится в учёте. Сначала проведите документ «Списание» или сторнируйте документ, которым он поставлен на учёт, затем выведите карточку.',
   'assets.card.lockedHint': 'Инвентарный номер и вид закреплены после первого проведения.',
   'assets.error.idempotency_key_reuse': 'Этот запрос уже отправлялся с другими данными. Отправьте его снова.',
   'assets.error.request_refused': 'Запрос отклонён.',
@@ -347,7 +347,7 @@ const kk: Record<string, string> = {
   'assets.error.inventory_number_locked': 'Инвентарлық нөмірді алғашқы өткізілген құжаттан кейін өзгертуге болмайды.',
   'assets.error.kind_locked': 'Түрді алғашқы өткізілген құжаттан кейін өзгертуге болмайды; түрді ауыстыру құжатын пайдаланыңыз.',
   'assets.error.asset_in_register':
-    'Актив әлі тізілімде. Алдымен оны есептен шығарыңыз (істен шығару құжаты), тек содан кейін карточканы шығарыңыз.',
+    'Актив әлі есепте тұр. Алдымен «Есептен шығару» құжатын өткізіңіз немесе оны есепке қойған құжатты сторнелеңіз, содан кейін карточканы шығарыңыз.',
   'assets.card.lockedHint': 'Инвентарлық нөмір мен түр алғашқы өткізуден кейін бекітіледі.',
   'assets.error.idempotency_key_reuse': 'Бұл сұраным басқа деректермен бұрын жіберілген. Қайта жіберіңіз.',
   'assets.error.request_refused': 'Сұраным қабылданбады.',
