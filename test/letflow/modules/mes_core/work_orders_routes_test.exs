@@ -157,7 +157,7 @@ defmodule Letflow.Modules.MesCore.WorkOrdersRoutesTest do
     {_r, v} = approved_version!(a)
     o1 = post!(a, "/work-orders", order_body(a, v), 201)
     o2 = post!(a, "/work-orders", order_body(a, v), 201)
-    year = Integer.to_string(DateTime.utc_now().year)
+    year = Integer.to_string(Letflow.Identity.TenantTimezone.fallback_year(DateTime.utc_now()))
     assert o1["number"] == "WO-#{year}-000001" and o1["status"] == "draft"
     assert o2["number"] == "WO-#{year}-000002"
 

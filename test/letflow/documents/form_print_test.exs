@@ -15,7 +15,9 @@ defmodule Letflow.Documents.FormPrintTest do
 
     for form <- FormPrint.forms() -- Letflow.Documents.ShippedTemplate.forms() do
       {:ok, layout} = FormPrint.layout(form)
-      model = FormPrint.resolve(layout, data(), "ru", FormPrint.catalog())
+      # a company's own template also gets the tables of the `template_only` blocks (T-5536)
+      every_block = %{layout | "blocks" => FormPrint.all_blocks(layout)}
+      model = FormPrint.resolve(every_block, data(), "ru", FormPrint.catalog())
       values = FormPrint.template_data(layout, data(), "ru", FormPrint.catalog())
       assert values.tables == for({:table, t} <- model, do: t)
 

@@ -35,6 +35,9 @@ type Scenario = { steps: { id: string; ui?: Verb[] }[] }
 const WALK_YEAR = new Date().getUTCFullYear()
 const TODAY = `${WALK_YEAR + 1}-01-01`
 
+/** The one variable of the walks that the screen steps carry, as the driver substitutes it. */
+const withYear = (text: string) => text.replace('${previous_month_year}', String(WALK_YEAR))
+
 function Routes() {
   return useRoutes(REGISTERED_MODULE_ROUTE_OBJECTS)
 }
@@ -81,11 +84,11 @@ describe('the walks of the working calendar on a run of January', () => {
       } else if (verb.fill !== undefined) {
         for (const [label, value] of Object.entries(verb.fill)) {
           fireEvent.change(await screen.findByLabelText(label), {
-            target: { value: value.replace('${previous_month_year}', String(WALK_YEAR)) },
+            target: { value: withYear(value) },
           })
         }
       } else if (verb.expect_visible !== undefined) {
-        expect((await screen.findAllByText(verb.expect_visible)).length).toBeGreaterThan(0)
+        expect((await screen.findAllByText(withYear(verb.expect_visible))).length).toBeGreaterThan(0)
       }
     }
   })

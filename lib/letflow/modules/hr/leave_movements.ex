@@ -35,6 +35,7 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   alias Letflow.Entities.Records
   alias Letflow.Identity
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.TenantDay
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
   alias Letflow.TenantProvisioning
@@ -94,7 +95,7 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
          {:ok, days} <- days(Map.get(attrs, "days")) do
       fv = %{
         "employee_card_id" => card,
-        "date" => Date.to_iso8601(Date.utc_today()),
+        "date" => Date.to_iso8601(TenantDay.today(prefix)),
         "kind" => "correction",
         "days" => days,
         "source" => "correction",
@@ -178,7 +179,7 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
         with {:ok, value} <- days(days_string(-days)) do
           fv = %{
             "employee_card_id" => emp,
-            "date" => order["order_date"] || Date.to_iso8601(Date.utc_today()),
+            "date" => order["order_date"] || Date.to_iso8601(TenantDay.today(prefix)),
             "kind" => "compensation",
             "days" => value,
             "source" => "order",
@@ -276,7 +277,7 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   # `balance` is the stored sum of the movements, `recalculated_balance` adds the earned days.
   # `as_of` is an ISO date (default today); `accrual=months` adds the derived line per month.
   defp recalculated(prefix, card, params) do
-    with {:ok, as_of} <- as_of(params),
+    with {:ok, as_of} <- as_of(params, prefix),
          {:ok, lines?} <- accrual_lines?(params) do
       rows = rows(prefix, card)
       computed = compute(prefix, card, as_of, sum(rows))
@@ -363,7 +364,7 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   end
 
   # The year bound keeps the number of accrual lines bounded.
-  defp as_of(%{"as_of" => v}) do
+  defp as_of(%{"as_of" => v}, _prefix) do
     with true <- is_binary(v) and byte_size(v) == 10,
          {:ok, %Date{year: year} = date} when year in 1900..2100 <- Date.from_iso8601(v) do
       {:ok, date}
@@ -372,7 +373,7 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
     end
   end
 
-  defp as_of(_params), do: {:ok, Date.utc_today()}
+  defp as_of(_params, prefix), do: {:ok, TenantDay.today(prefix)}
 
   defp accrual_lines?(%{"accrual" => "months"}), do: {:ok, true}
   defp accrual_lines?(%{"accrual" => _}), do: {:error, {:field_invalid, "accrual"}}

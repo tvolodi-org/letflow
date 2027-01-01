@@ -263,44 +263,52 @@ defmodule Letflow.Api.TenantGrants do
     end)
   end
 
+  # One transaction (T-5450): the rows are locked, changed and audited together, so a failed audit
+  # write leaves no unaudited grant and two writers of one row cannot overwrite each other. All rows
+  # are locked before the first write (the audit chain lock is taken by the first entry).
   defp do_put(prefix, role, permissions, actor) do
-    role_stores(role)
-    |> Enum.reduce_while({:ok, permissions}, fn {module_id, key, kind, perms}, {:ok, saved} ->
-      names = Enum.map(perms, &Atom.to_string/1)
-      mine = Enum.filter(saved, &(&1 in names))
+    Repo.transaction(fn ->
+      stores = role_stores(role)
 
-      case write_store(prefix, module_id, key, kind, role, mine, actor) do
-        {:ok, _} -> {:cont, {:ok, saved}}
-        {:error, reason} -> {:halt, {:error, reason}}
-      end
+      rows =
+        Map.new(stores, fn {module_id, _key, _kind, _perms} ->
+          {module_id, fetch_row(prefix, module_id, "FOR UPDATE")}
+        end)
+
+      Enum.each(stores, fn {module_id, key, kind, perms} ->
+        names = Enum.map(perms, &Atom.to_string/1)
+        mine = Enum.filter(permissions, &(&1 in names))
+
+        case write_store(prefix, rows[module_id], key, kind, role, mine, actor) do
+          {:ok, _} -> :ok
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+      permissions
     end)
-    |> case do
-      {:ok, saved} -> {:ok, saved}
-      {:error, reason} -> {:error, reason}
-    end
+  rescue
+    error ->
+      Logger.error("tenant_grants_put_failed kind=#{inspect(error.__struct__)}")
+      {:error, :grants_write_failed}
   end
 
   # Writes one store: the whole list of the role in it (the list store replaces the whole list, the
   # map store replaces the role's entry). An empty entry of a module that is not installed is
   # nothing to clear -- the store is left alone.
-  defp write_store(prefix, module_id, key, kind, role, permissions, actor) do
-    case fetch_row(prefix, module_id) do
-      nil ->
-        if permissions == [] do
-          {:ok, :nothing}
-        else
-          {:error, :not_installed}
-        end
+  defp write_store(_prefix, nil, _key, _kind, _role, [], _actor), do: {:ok, :nothing}
 
-      row ->
-        settings = next_settings(row.settings || %{}, key, kind, role, permissions)
+  defp write_store(_prefix, nil, _key, _kind, _role, _permissions, _actor),
+    do: {:error, :not_installed}
 
-        case row
-             |> TenantModule.settings_changeset(%{settings: settings})
-             |> Repo.update(prefix: prefix) do
-          {:ok, _} -> audit(prefix, row, role, permissions, actor)
-          {:error, why} -> {:error, why}
-        end
+  defp write_store(prefix, row, key, kind, role, permissions, actor) do
+    settings = next_settings(row.settings || %{}, key, kind, role, permissions)
+
+    case row
+         |> TenantModule.settings_changeset(%{settings: settings})
+         |> Repo.update(prefix: prefix) do
+      {:ok, _} -> audit(prefix, row, role, permissions, actor)
+      {:error, why} -> {:error, why}
     end
   end
 
@@ -479,4 +487,14 @@ defmodule Letflow.Api.TenantGrants do
 
   defp fetch_row(prefix, module_id),
     do: Repo.get_by(TenantModule, [module_id: module_id, status: :active], prefix: prefix)
+
+  defp fetch_row(prefix, module_id, "FOR UPDATE") do
+    Repo.one(
+      from(t in TenantModule,
+        where: t.module_id == ^module_id and t.status == :active,
+        lock: "FOR UPDATE"
+      ),
+      prefix: prefix
+    )
+  end
 end

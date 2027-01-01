@@ -73,7 +73,8 @@ defmodule Letflow.Modules.MesCore.Certificate do
             "batch_no" => &1.batch_no,
             "work_order_number" => &1.number,
             "quantity" => &1.quantity,
-            "unit" => &1.unit
+            "unit" => &1.unit,
+            "recorded_at" => &1.recorded_at
           }
         ),
       "qc_samples" => samples,
@@ -97,6 +98,7 @@ defmodule Letflow.Modules.MesCore.Certificate do
               order_id: fv["work_order_id"],
               batch_no: fv["batch_no"],
               quantity: fv["quantity"],
+              recorded_at: fv["recorded_at"],
               number: o["number"],
               unit: o["uom_id"]
             }

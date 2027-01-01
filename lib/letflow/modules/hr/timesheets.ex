@@ -42,6 +42,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
   alias Letflow.Instances
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Settings
+  alias Letflow.Modules.Hr.TenantDay
   alias Letflow.Repo
   alias Letflow.TenantProvisioning
   alias Letflow.TimeCodes
@@ -200,7 +201,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
   def close(prefix, year, month, %{actor_id: actor} = opts) when is_binary(prefix) do
     with {:ok, row} <- month_row(prefix, year, month),
          :ok <- ensure_open(row),
-         :ok <- ended(year, month, Map.get(opts, :today, Date.utc_today())) do
+         :ok <- ended(year, month, Map.get_lazy(opts, :today, fn -> TenantDay.today(prefix) end)) do
       sheet = derive(prefix, year, month)
 
       with :ok <- check_closable(sheet) do

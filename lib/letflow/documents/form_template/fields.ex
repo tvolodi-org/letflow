@@ -124,7 +124,9 @@ defmodule Letflow.Documents.FormTemplate.Fields do
     messages = FormPrint.catalog()
     cap = &caption_of(&1, messages)
 
-    Enum.reduce(layout["blocks"], %{}, fn b, acc -> block_captions(b, acc, cap) end)
+    layout
+    |> FormPrint.all_blocks()
+    |> Enum.reduce(%{}, fn b, acc -> block_captions(b, acc, cap) end)
     |> Map.merge(table_captions(layout, keys, cap))
   end
 
@@ -144,7 +146,7 @@ defmodule Letflow.Documents.FormTemplate.Fields do
   defp block_captions(_, acc, _), do: acc
 
   defp table_captions(layout, keys, cap) do
-    tables = Enum.filter(layout["blocks"], &(&1["type"] == "table"))
+    tables = Enum.filter(FormPrint.all_blocks(layout), &(&1["type"] == "table"))
 
     keys.tables
     |> Enum.zip(tables)
