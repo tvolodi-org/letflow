@@ -365,11 +365,19 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
     assert strip(a.resp_body) == strip(u.resp_body)
     assert strip(a.resp_body) == strip(bad.resp_body)
 
+    # an id over the bound of the ledger's slot value is the same 404: the card is looked up
+    # before the register is read, so the answer of an unknown id does not depend on its length
+    long = retire(ctx, String.duplicate("a", 300), ctx.tok_b)
+    assert long.status == 404
+    assert strip(long.resp_body) == strip(a.resp_body)
+
     assert fv(ctx.schema, id) == before
   end
 
-  test "L18 a caller who may not read the register gets the 404 of the read routes", ctx do
+  test "L18 without the assets ledger the retire is the 404 of the read routes", ctx do
     id = ctx.ma.fixed
+    # the stand-in for a caller who may not read the register: no built-in role holds
+    # AssetsCardWrite without AssetsRead, so the ledger registration is taken away instead
     Fx.put_registry!(Map.delete(Catalog.ledger_registry(), "assets"))
 
     assert retire(ctx, id).status == 404
@@ -379,7 +387,17 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
   test "L19 a scoped read cannot prove the balance: the card counts as in the register", ctx do
     posted!(ctx)
     id = ctx.ma.fixed
-    scoped = authorized(ctx, scope: {:nodes, [ctx.ma.unit]})
+    # a unit that holds nothing of this card: the scoped page of the register is empty
+    other = D.unit!(ctx.schema)
+    scoped = authorized(ctx, scope: {:nodes, [other]})
+
+    assert {:ok, page} =
+             Ledger.balances(scoped, {:posting_seq, :latest}, %{"asset" => id}, %{
+               limit: 200,
+               cursor: nil
+             })
+
+    assert page.rows == []
 
     # a scoped reader sees a filtered page of the register (REQ-693), so an empty page of it
     # proves nothing: the lock fails closed
@@ -406,16 +424,30 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
 
   test "L21 the sum is over every balance row: a hand over leaves two rows and the retire is refused",
        ctx do
-    posted!(ctx)
-    id = ctx.ma.fixed
+    # a low value card carries a quantity above one, so a commission of two and a hand over of
+    # one leave the card in two places with one each: the sum of the rows (two) differs from
+    # every single row (one) whatever their order is
+    id = ctx.ma.low
+    doc =
+      D.commission!(
+        ctx,
+        D.body(ctx.ma, %{"lines" => [%{"asset_id" => id, "quantity" => "2"}]})
+      )
+
     to = D.place!(ctx.schema)
 
-    hand = D.issue!(ctx, D.handover_body(ctx.ma, to))
+    hand =
+      D.issue!(
+        ctx,
+        D.handover_body(ctx.ma, to, %{
+          "lines" => [%{"asset_id" => id, "quantity" => "1"}]
+        })
+      )
+
     assert D.run_task!(ctx, hand["id"])["state"] == "posted"
 
-    # the card sits in two places now: the old key carries 0 and the new key 1. The read of the
-    # route leaves the zero row out (it asks for the non-zero rows), the read of the lock does
-    # not: it sums every row of the card.
+    # the read of the lock sees both rows and sums them; the order of the rows is the order of
+    # the database, so the sum is what the test pins, not the order
     {:ok, report} =
       Ledger.balances(authorized(ctx), {:posting_seq, :latest}, %{"asset" => id}, %{
         limit: 200,
@@ -423,9 +455,33 @@ defmodule Letflow.Modules.Assets.CardLocksTest do
       })
 
     assert length(report.rows) == 2
-    assert report.rows |> Enum.map(& &1.quantity) |> Enum.sort() == ["0.000000000", "1.000000000"]
-    assert D.balances(ctx, id) |> Enum.map(& &1["quantity"]) == ["1.000000000"]
+    assert report.rows |> Enum.map(& &1.quantity) |> Enum.sort() == ["1.000000000", "1.000000000"]
+    assert D.balances(ctx, id) |> Enum.map(& &1["quantity"]) |> Enum.sort() ==
+             ["1.000000000", "1.000000000"]
 
+    assert CardLocks.register_balance(authorized(ctx), id) == {:ok, Decimal.new("2.000000000")}
+    assert reason(retire(ctx, id), 422) == "asset_in_register"
+    assert fv(ctx.schema, id)["active"]
+    assert doc["id"]
+  end
+
+  test "L22 the sum follows the pages of the read: a card with more rows than one page", ctx do
+    posted!(ctx)
+    # a card that was never posted: the rows written below are the only ones it has
+    id = ctx.ma.fixed2
+
+    # 201 balance rows of the card: the first 200 carry nothing, the last one carries one. A
+    # read that stops at the first page sums nothing and would let the card retire.
+    Fx.exec!(~s[ALTER TABLE "#{ctx.schema}".ledger_balance DISABLE TRIGGER USER])
+
+    Fx.exec!(
+      ~s[INSERT INTO "#{ctx.schema}".ledger_balance (ledger_id, k1, k2, k3, k4, k5, k6, k7, k8, on_hand, unit_ref, max_on_hand, last_posting_seq) ] <>
+        ~s[SELECT 'assets', $1, 'u' || lpad(i::text, 4, '0'), '', '', '', '', '', '', ] <>
+        ~s[CASE WHEN i = 201 THEN 1 ELSE 0 END, 'pcs', NULL, 1 FROM generate_series(1, 201) i],
+      [id]
+    )
+
+    assert CardLocks.register_balance(authorized(ctx), id) == {:ok, Decimal.new("1.000000000")}
     assert reason(retire(ctx, id), 422) == "asset_in_register"
     assert fv(ctx.schema, id)["active"]
   end

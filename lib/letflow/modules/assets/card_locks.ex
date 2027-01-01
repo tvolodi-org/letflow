@@ -93,8 +93,16 @@ defmodule Letflow.Modules.Assets.CardLocks do
     end
   end
 
-  # The balance of the card in the register, summed over every page of the read.
-  defp register_balance(authorized, card_id) do
+  @doc """
+  The balance of the card in the register: the sum of the quantity of EVERY balance row of the
+  card, over every page of the read.
+
+  `{:ok, sum}` when the balance could be read, `:error` when it could not: a read that is not
+  tenant-wide, a read that fails and a quantity that is not a number all fail closed, so the card
+  counts as in the register (`check_register/2`).
+  """
+  @spec register_balance(term(), term()) :: {:ok, Decimal.t()} | :error
+  def register_balance(authorized, card_id) when is_binary(card_id) do
     if tenant_wide?(authorized) do
       sum_balances(authorized, card_id, nil, Decimal.new(0))
     else
@@ -131,9 +139,13 @@ defmodule Letflow.Modules.Assets.CardLocks do
     end)
   end
 
-  # The rows of `Letflow.Ledger.balances/4` carry atom keys.
+  # The rows of `Letflow.Ledger.balances/4` carry atom keys. The column is `numeric(30,9)`, so the
+  # value comes back as text; a value that is not a number at all fails closed.
   defp quantity_of(row) do
     case Map.get(row, :quantity) do
+      %Decimal{} = value ->
+        {:ok, value}
+
       text when is_binary(text) ->
         case Decimal.parse(text) do
           {value, _rest} -> {:ok, value}

@@ -1379,7 +1379,18 @@ defmodule Letflow.Modules.Assets.Router do
   # asset is written off or reversed. The read is a snapshot taken before the write: a posting
   # that commits between the read and the write is not caught (the same residual race the kind
   # lock has).
+  #
+  # The card is looked up BEFORE the register is read: the ledger read refuses a slot value over
+  # its own bound, and the answer of an unknown id must not depend on the length of the id (an
+  # unknown id is the 404 of the read routes, whatever it is).
   defp retire(conn, prefix, card_id, opts) do
+    case ReadApi.lookup(prefix, card_id, ["assets_card"]) do
+      {:ok, _card} -> retire_in_register(conn, prefix, card_id, opts)
+      {:error, reason} -> render(conn, {:error, reason}, 200)
+    end
+  end
+
+  defp retire_in_register(conn, prefix, card_id, opts) do
     case Ledger.authorize(conn, @ledger, :read) do
       {:ok, authorized} ->
         case CardLocks.check_register(authorized, card_id) do
