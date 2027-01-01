@@ -12,7 +12,7 @@ defmodule Letflow.Modules.Assets.Router do
   |---|---|---|---|
   | `POST /cards` | `AssetsCardWrite` | `create_card/3` | 201 |
   | `PATCH /cards/:id` | `AssetsCardWrite` | `update_card/4` | 200 |
-  | `POST /cards/:id/retire` | `AssetsCardWrite` | `retire_card/3` | 200 |
+  | `POST /cards/:id/retire` | `AssetsCardWrite` | `retire_card/3` | 200 (422 `asset_in_register` when the card is still in the register) |
   | `GET /cards/:id/lock` | `AssetsRead` | `CardLocks.posted?/2` | 200 `{"posted": bool, "held": bool}` |
   | `GET /cards/:id/print[?form=da2&format=pdf\|docx&lang=ru\|kk]` (T-1924) | `AssetsRead` | `CardPrintSource.read/3`, `FormDa2.data/3`, `FormPrint.build_marked/5 (`tenant:`)` | 200 `application/pdf` or `.docx`; 404 as an unknown card; 422 `pdf_own_template`, `invalid_form`, `invalid_format`, `invalid_lang`, `print_unsupported_character`; the two headers of REQ-943 (`x-letflow-template-layout`, `x-letflow-own-template`; print: `FormPrint.build_marked/5 (tenant:)`): a docx print of a company copy that no longer passes the check answers 200 with the standard layout and the headers say `standard-fallback`/`outdated` (no 422); a docx print of a copy that cannot be checked (the scanner is unavailable) is a 500 with no bytes, and the PDF of that copy still prints |
   | `GET /cards/:id/photos` (T-2041, P2) | `AssetsRead` | `CardPhotos.list/1` | 200 photo list, capabilities and limits |
@@ -25,6 +25,11 @@ defmodule Letflow.Modules.Assets.Router do
 
   Card locks (T-1490): a changed `inventory_number` or `kind` of a card with a posted document is 422
   `inventory_number_locked` / `kind_locked`; `GET /cards/:id/lock` tells the screen which case it is.
+
+  The register lock (REQ-752 criterion 5): a card whose balance rows on ledger `assets` sum above
+  zero is still in the register, and `POST /cards/:id/retire` is 422 `asset_in_register` until the
+  asset is written off or reversed (the sum is zero). The balance is read through the caller's own
+  ledger read authorization; a caller who may not read the register gets the 404 of the read routes.
 
   GH #3890 / #3891 (C10): the document routes of the commission. A thin layer over
   `Letflow.Modules.Assets.Documents` and `Documents.Posting`; the guard is `Access.check/2`.
@@ -96,7 +101,7 @@ defmodule Letflow.Modules.Assets.Router do
 
   Responses: `card_not_found` is the same 404 as an unknown path id; `field_not_allowed` /
   `field_invalid` / `record_payload_invalid` and the other refusal atoms (`org_unit_not_active`,
-  `valid_until_not_allowed`, `currency_mismatch`, `card_inactive`) are 422 with a fixed `reason`
+  `valid_until_not_allowed`, `currency_mismatch`, `card_inactive`, `asset_in_register`) are 422 with a fixed `reason`
   (field names only, never a stored value); a reused idempotency key with another body is 409
   `idempotency_key_reuse`; `audit_failed` is 500. The rendering is a copy of the Locations router's.
 
@@ -204,7 +209,7 @@ defmodule Letflow.Modules.Assets.Router do
   authz_post "/cards/:id/retire", :AssetsCardWrite do
     with_request(conn, fn prefix, body, opts, conn ->
       case Map.keys(body) do
-        [] -> render(conn, Cards.retire_card(prefix, conn.params["id"], opts), 200)
+        [] -> retire(conn, prefix, conn.params["id"], opts)
         [extra | _] -> render(conn, {:error, {:field_not_allowed, extra}}, 200)
       end
     end)
@@ -1364,6 +1369,39 @@ defmodule Letflow.Modules.Assets.Router do
 
   defp access({:ok, _} = ok), do: ok
   defp access(:error), do: :denied
+
+  # -- card handlers ------------------------------------------------------------------------------
+
+  # REQ-752 criterion 5: the register lock of the retire. The balance of the card is read through
+  # the caller's own ledger read authorization (purpose :read, ledger `assets`); a caller who may
+  # not read the register gets the 404 of the read routes, and a card that is still in the register
+  # (the balance rows of the card sum above zero) is refused 422 `asset_in_register` until the
+  # asset is written off or reversed. The read is a snapshot taken before the write: a posting
+  # that commits between the read and the write is not caught (the same residual race the kind
+  # lock has).
+  #
+  # The card is looked up BEFORE the register is read: the ledger read refuses a slot value over
+  # its own bound, and the answer of an unknown id must not depend on the length of the id (an
+  # unknown id is the 404 of the read routes, whatever it is).
+  defp retire(conn, prefix, card_id, opts) do
+    case ReadApi.lookup(prefix, card_id, ["assets_card"]) do
+      {:ok, _card} -> retire_in_register(conn, prefix, card_id, opts)
+      {:error, reason} -> render(conn, {:error, reason}, 200)
+    end
+  end
+
+  defp retire_in_register(conn, prefix, card_id, opts) do
+    case Ledger.authorize(conn, @ledger, :read) do
+      {:ok, authorized} ->
+        case CardLocks.check_register(authorized, card_id) do
+          :ok -> render(conn, Cards.retire_card(prefix, card_id, opts), 200)
+          {:error, reason} -> render(conn, {:error, reason}, 200)
+        end
+
+      :error ->
+        Response.not_found(conn)
+    end
+  end
 
   # -- rendering ----------------------------------------------------------------------------------
 
