@@ -349,7 +349,9 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         await t.pumpAndSettle();
-        for (final width in const [390, 1440]) {
+        // The three widths of the matrix of a changed screen: the phone, the
+        // wide frame of the same layout and the wide frame of the list.
+        for (final width in const [390, 1440, 2133]) {
           t.view.physicalSize = Size(width.toDouble(), 1500);
           await t.pumpAndSettle();
           await _shot(
