@@ -294,6 +294,18 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
     assert count(a, "hr_leave_movement") == 1
   end
 
+  test "B-1b the date of a correction and the default as_of are the day of the tenant, not of the server",
+       %{a: a, o: o, emp: emp} do
+    day = Date.to_iso8601(Letflow.OtherDayZone.set!(a.tenant_id))
+    refute day == Date.to_iso8601(Date.utc_today())
+
+    created = correct(a, o, emp, %{"days" => "1.5", "reason" => "the opening balance"})
+    assert created.status == 201, created.resp_body
+    assert body_of(created)["date"] == day
+
+    assert body_of(balance(a, o, emp))["as_of"] == day
+  end
+
   test "B-2 R7: a correction needs a reason and a days value that is neither zero nor too exact",
        %{a: a, o: o, emp: emp} do
     for {body, code} <- [

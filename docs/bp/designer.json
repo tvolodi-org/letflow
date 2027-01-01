@@ -1913,6 +1913,16 @@
         "result": "a handle is issued"
       },
       {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "POST /api/v1/public-read-handles/revoke",
+        "code_refs": [
+          "lib/letflow/routers/public_read_handles.ex::POST /api/v1/public-read-handles/revoke"
+        ],
+        "result": "the link stops working"
+      },
+      {
         "actor": "anyone with the handle",
         "forms": [],
         "functions": [],
