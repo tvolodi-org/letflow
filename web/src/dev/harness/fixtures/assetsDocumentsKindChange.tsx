@@ -82,7 +82,11 @@ export const assetsKindChangeScreens: HarnessScreen[] = [
   creating('asset-document-kc-new'),
   creating('asset-document-kc-errors', (e) => <ClickButton labels={SAVE_LABELS}>{e}</ClickButton>),
   view('asset-document-kc-draft', 'kc-draft'),
-  view('asset-document-kc-edit', 'kc-draft', (e) => <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>),
+  // T-5604: the screen of the kind-change document in edit is named after the document it shows, so
+  // the capture of it carries the words of the surface (the state table names the capture of a row by
+  // the words of the file name: a capture named `asset-document-kc-edit` would not be picked for the
+  // rows of the kind-change lines editor).
+  view('asset-document-kind-change-edit', 'kc-draft', (e) => <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>),
   view('asset-document-kc-issued', 'kc-issued'),
   view('asset-document-kc-posted', 'kc-posted'),
   view('asset-document-kc-empty-lines', 'kc-empty'),

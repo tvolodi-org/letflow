@@ -10,6 +10,7 @@ import { useAccess } from '@/auth/access/useAccess'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { DocCard } from '@/components/ui/doc/DocLayout'
 import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { countSavedLines } from '@/components/ui/lines/savedLines'
 import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { normalizeDecimal } from '@/components/ui/lines/pasteRows'
 import { formatLines } from '@/components/ui/lines/linesMessages'
@@ -29,6 +30,14 @@ export const ASSET_LINES_SCREEN_ID = 'lf-asset-lines'
 
 /** Field key of a line error -> the key of its column. */
 const FIELD_COL: Record<string, string> = { assetId: 'asset', quantity: 'quantity' }
+
+/** T-5604: a line nobody has filled is not a saved line. A line without an asset and with the default
+ *  quantity is the blank line of an empty document. */
+export const isAssetLineBlank = (l: LineForm): boolean => l.assetId === '' && (l.quantity === '' || l.quantity === '1')
+
+/** T-5604: the number of the saved lines (the badge of the card and of the tab counts them, so it says
+ *  the same as the counter of the editor). */
+export const assetSavedLineCount = (lines: LineForm[]): number => countSavedLines(lines, isAssetLineBlank)
 
 /** Adds one to a decimal quantity text (whole numbers only matter here; a decimal keeps its scale). */
 export function incrementQuantity(q: string): string {
@@ -93,6 +102,8 @@ export function AssetLinesEditor(props: {
     const byKey: Record<string, Partial<LeColumn<LineForm>>> = {
       asset: {
         grow: true,
+        // T-5604: the card is the name of the line: its column of the saved lines keeps 160 px.
+        name: true,
         empty: (l) => l.assetId === '',
         cell: (ctx: LeCellCtx<LineForm>) => (
           <ItemPicker
@@ -159,7 +170,7 @@ export function AssetLinesEditor(props: {
     Object.entries(validateLine(l, cardOf)).map(([field, id]) => ({ col: FIELD_COL[field], message: t(id) }))
 
   return (
-    <DocCard area="lines" title={t('assets.doc.lines')} count={lines.length} data-testid="lines-card">
+    <DocCard area="lines" title={t('assets.doc.lines')} count={assetSavedLineCount(lines)} data-testid="lines-card">
       {status === 'ready' && options.length === 0 && (
         <div className="lf-empty" role="status" data-testid="no-cards">
           <p className="lf-empty__title">{t('assets.doc.noCards.title')}</p>
@@ -179,7 +190,7 @@ export function AssetLinesEditor(props: {
         columns={columns}
         blank={emptyLine}
         duplicate={(l) => ({ ...l })}
-        isBlank={(l) => l.assetId === '' && (l.quantity === '' || l.quantity === '1')}
+        isBlank={isAssetLineBlank}
         max={MAX_LINES}
         mode={mode}
         onModeChange={setMode}
