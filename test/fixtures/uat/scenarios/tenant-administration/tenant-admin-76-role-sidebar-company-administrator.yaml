@@ -126,7 +126,7 @@ expected_outcomes:
     description: A platform-only address typed by hand is refused.
     verification:
       method: gui_screen
-      detail: The typed screen shows the text "You do not have access to this area. Contact your tenant administrator." with a link to My Tasks, and no list of companies.
+      detail: The typed screen shows the text "You do not have access to this area. Contact your company administrator." with a link to My Tasks, and no list of companies.
       evidence: typed_screen.
     on_fail:
       severity: BLOCKER

@@ -13,7 +13,7 @@
 # the second administrator's success is scenario 59; the screen's behaviour is scenarios 56 and 57.
 # Sources: docs/requirements.yaml REQ-614; web/src/router.tsx (route admin/print-templates under RequirePermission), web/src/components/layout/AppShell.tsx
 # (entry "Print Templates", group "Company administration"), web/src/auth/access/RequirePermission.tsx and web/src/components/ui/PermissionDenied.tsx
-# (text "You do not have access to this area. Contact your tenant administrator."); docs/roles.md; test/fixtures/uat/actors.yaml.
+# (text "You do not have access to this area. Contact your company administrator."); docs/roles.md; test/fixtures/uat/actors.yaml.
 # Platform operator on an own-tenant route: step 6 is a no-data-leak check, not a refusal.
 # Sensitive actions: see-sensitive-data: the refusals of steps 3 and 5 and the no-leak check of step 6; approve is scenarios 56 and 59; pay or release and
 # change-users do not occur in this flow.
@@ -27,7 +27,7 @@ tags: [tenant-admin, documents, print-override, gui, access, refusal, tenant-iso
 description: >
   A print-layout draft for "purchase_order" exists in SwiftRoute. The SwiftRoute administrator sees the entry "Print Templates" in the menu group
   "Company administration" and the draft in the table. A SwiftRoute worker and the SwiftRoute auditor do not see the entry; when each opens the
-  address of the screen directly, the page shows only "You do not have access to this area. Contact your tenant administrator." with no table, no
+  address of the screen directly, the page shows only "You do not have access to this area. Contact your company administrator." with no table, no
   editor and no layout. The administrator of Bilimbaga opens the same screen and sees only Bilimbaga's own overrides (none), not the SwiftRoute draft.
 
 actors:
@@ -104,7 +104,7 @@ expected_outcomes:
       method: gui_screen
       detail: >
         Steps 2 and 4 show a menu with no entry named "Print Templates". Steps 3 and 5 show the sentence "You do not have access to this area. Contact your
-        tenant administrator." and no page title "Print templates", no table, no filters, no editor and no preview.
+        company administrator." and no page title "Print templates", no table, no filters, no editor and no preview.
       evidence: The menus of steps 2 and 4 and the pages of steps 3 and 5.
     on_fail:
       severity: BLOCKER

@@ -208,7 +208,7 @@ describe('REQ-827 criterion 2: tenant currency switch disabled and 422 error tex
     fireEvent.click(screen.getByTestId('make-tenant-currency-USD'))
     await waitFor(() =>
       expect(screen.getByTestId('switch-error')).toHaveTextContent(
-        'This is the tenant currency and cannot be switched off.',
+        'This is the company currency and cannot be switched off.',
       ),
     )
   })

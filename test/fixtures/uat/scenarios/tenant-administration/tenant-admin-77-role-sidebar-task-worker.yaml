@@ -117,7 +117,7 @@ expected_outcomes:
     description: Each hidden address typed by hand shows the refusal text and no data.
     verification:
       method: gui_screen
-      detail: The screens of steps 3 to 7 each show "You do not have access to this area. Contact your tenant administrator." with a link to My Tasks, and no user list, no audit rows, no import form, no webhook list, no company list.
+      detail: The screens of steps 3 to 7 each show "You do not have access to this area. Contact your company administrator." with a link to My Tasks, and no user list, no audit rows, no import form, no webhook list, no company list.
       evidence: users_screen, audit_screen, import_screen, webhooks_screen and tenants_screen.
     on_fail:
       severity: BLOCKER
