@@ -51,10 +51,21 @@
     {
       "id": "U1",
       "actor": "hr_officer",
-      "says": "Open the form of a swap.",
+      "says": "Open the form of a swap. The screen opens on the CURRENT year, so the officer first asks for the year of the days of the file (in January the year of the month before is not the current one) and waits for its list: the buttons that write a day exist only in a year the company has opened.",
       "ui": [
         {
           "open": "menu:Рабочий календарь"
+        },
+        {
+          "fill": {
+            "Год": "${previous_month_year}"
+          }
+        },
+        {
+          "click": "Показать год"
+        },
+        {
+          "expect_visible": "Дни ${previous_month_year} года"
         },
         {
           "click": "Перенести выходной (обмен)"
