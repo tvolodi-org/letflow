@@ -21,7 +21,7 @@ defmodule Letflow.Documents.FormTemplate.SampleTest do
       assert Sample.data(form) == {:ok, data}
       {:ok, layout} = FormPrint.layout(form)
 
-      for b <- layout["blocks"] do
+      for b <- FormPrint.all_blocks(layout) do
         keys =
           case b["type"] do
             "field" ->
@@ -44,7 +44,8 @@ defmodule Letflow.Documents.FormTemplate.SampleTest do
 
           for {row, n} <- Enum.with_index(data[b["rows"]], 1) do
             columns =
-              layout["blocks"]
+              layout
+              |> FormPrint.all_blocks()
               |> Enum.filter(&(&1["type"] == "table" and &1["rows"] == b["rows"]))
               |> Enum.flat_map(& &1["columns"])
               |> Enum.map(& &1["key"])
