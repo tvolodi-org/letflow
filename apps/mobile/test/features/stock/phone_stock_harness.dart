@@ -193,7 +193,8 @@ Future<void> askPlace(WidgetTester t) async {
   await t.pumpAndSettle();
 }
 
-/// A typed code that matches no line opens the way to the surplus dialog.
+/// A typed code that matches no line opens the surplus form by itself
+/// (REQ-745 AC4): the form is not behind a button.
 Future<void> openSurplus(WidgetTester t) async {
   // First the place, then a code that no line holds.
   for (final code in ['LOC', 'ZZ-1']) {
@@ -203,9 +204,6 @@ Future<void> openSurplus(WidgetTester t) async {
     await t.tap(find.byKey(const Key('stock-send')));
     await t.pumpAndSettle();
   }
-  await t.ensureVisible(find.byKey(const Key('stock-surplus-open')));
-  await t.tap(find.byKey(const Key('stock-surplus-open')));
-  await t.pumpAndSettle();
 }
 
 Future<void> pumpTask(

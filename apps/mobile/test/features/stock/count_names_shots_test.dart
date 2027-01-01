@@ -277,6 +277,90 @@ void main() {
         );
       }
 
+      // REQ-745 AC4: a refusal that leads to a step opens that step by
+      // itself. The `scan_ambiguous` refusal opens the line list, where the
+      // quantity of a line is typed: the picture shows the message of the
+      // refusal and the lines.
+      testWidgets('count screen with the ambiguous refusal $lang $theme', (
+        t,
+      ) async {
+        setUserUiLocale(lang);
+        addTearDown(() => setUserUiLocale(null));
+        t.view.physicalSize = const Size(390, 1500);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        source = FakeScanSource();
+        final g = FakePutCapableHttpGateway((c) {
+          if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
+          if (c.path.endsWith('/codes/resolve')) {
+            return {
+              'status': 'assigned',
+              'value': 'L',
+              'target_type': 'location_node',
+              'target_id': _loc,
+            };
+          }
+          if (c.path.endsWith('/scan')) {
+            throw ValidationError(
+              fieldErrors: const [],
+              reason: 'scan_ambiguous',
+            );
+          }
+          if (c.path.endsWith('/lines')) {
+            return {
+              'rows': [_line()],
+              'next_cursor': null,
+            };
+          }
+          if (c.path.endsWith('/entries')) {
+            return {
+              'rows': [
+                {
+                  'entry_no': 1,
+                  'line_no': 1,
+                  'method': 'scan',
+                  'quantity_before': '5.000',
+                  'quantity_after': '2.500',
+                },
+              ],
+              'next_cursor': null,
+            };
+          }
+          return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+        });
+        await t.pumpWidget(
+          _app(g, const CountDetailScreen(countId: 'c1'), dark),
+        );
+        await t.pumpAndSettle();
+        // The place first, then a code that fits more than one line.
+        await t.enterText(find.byKey(const Key('stock-typed')), 'L');
+        await t.tap(find.byKey(const Key('stock-send')));
+        await t.pumpAndSettle();
+        // The entry log is open when the scan is refused.
+        await t.tap(find.byKey(const Key('stock-tab-entries')));
+        await t.pumpAndSettle();
+        await t.enterText(find.byKey(const Key('stock-typed')), 'I');
+        await t.tap(find.byKey(const Key('stock-send')));
+        await t.pumpAndSettle();
+        // The line list is open: the quantity of a line is typed there.
+        await t.scrollUntilVisible(
+          find.byKey(const Key('stock-line-1')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await t.pumpAndSettle();
+        // The three widths of the matrix of a changed screen: the phone, the
+        // wide frame of the same layout and the wide frame of the list.
+        for (final width in const [390, 1440, 2133]) {
+          t.view.physicalSize = Size(width.toDouble(), 1500);
+          await t.pumpAndSettle();
+          await _shot(
+            t,
+            shotFileName('count-ambiguous-line-list', lang, theme, width),
+          );
+        }
+      });
+
       testWidgets('surplus sheet with the pickers $lang $theme', (t) async {
         setUserUiLocale(lang);
         addTearDown(() => setUserUiLocale(null));
@@ -329,9 +413,8 @@ void main() {
         await t.enterText(find.byKey(const Key('stock-typed')), 'I');
         await t.tap(find.byKey(const Key('stock-send')));
         await t.pumpAndSettle();
-        await t.ensureVisible(find.byKey(const Key('stock-surplus-open')));
-        await t.tap(find.byKey(const Key('stock-surplus-open')));
-        await t.pumpAndSettle();
+        // REQ-745 AC4: the surplus form opens by itself, not behind a button.
+        expect(find.byKey(const Key('stock-surplus-sheet')), findsOneWidget);
         // Both widths of the matrix of a changed screen, named by the shared
         // convention of the app.
         for (final width in const [390, 1440]) {

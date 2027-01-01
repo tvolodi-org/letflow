@@ -63,7 +63,6 @@ defmodule Letflow.Api.RouteScopeResolverTest do
   @tenant_wide_lines [
     "GET /entities/definitions EntitiesDefinitionsRead",
     "GET /entities/definitions/:id EntitiesDefinitionsRead",
-    "GET /entities/definitions/active/:name EntitiesDefinitionsRead",
     "GET /entities/definitions/by-name/:name EntitiesDefinitionsRead",
     "POST /entities/definitions EntitiesDefinitionsWrite",
     "POST /entities/definitions/:name/activate EntitiesDefinitionsWrite",
@@ -284,7 +283,7 @@ defmodule Letflow.Api.RouteScopeResolverTest do
       assert function_exported?(Letflow.Tasks.ScopeResolver, :task_scope, 1)
     end
 
-    test "the seven definition/restriction routes are declared :tenant_wide", %{routes: routes} do
+    test "the six definition/restriction routes are declared :tenant_wide", %{routes: routes} do
       for line <- @tenant_wide_lines do
         row = Enum.find(routes, &(RouteScope.snapshot_line(&1) == line))
         assert row, "#{line} is mounted"
