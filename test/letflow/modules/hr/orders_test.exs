@@ -17,6 +17,8 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -51,11 +53,6 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   @hand_written_kinds ["bonus", "weekend_work", "overtime", "business_trip", "transfer"]
 
   setup do
-    # The orders of this file are dated 2026 and a year series takes only a date of its current
-    # year, so the clock of the number sequences is pinned (T-5589: red from 1 January 2027).
-    Application.put_env(:letflow, :number_sequences_clock, fn -> ~U[2026-06-15 12:00:00Z] end)
-    on_exit(fn -> Application.delete_env(:letflow, :number_sequences_clock) end)
-
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4425-a")
     b = TenantFixture.provisioned_tenant!(slug_prefix: "t4425-b")
 
@@ -660,7 +657,14 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   # --- T-4427 (B4): cancel by a cancelling order ---------------------------------------------------
 
   defp cancel(t, user, id, body \\ %{"reason" => "Entered in error", "basis" => "Memo 5"}),
-    do: hr_call(t, :post, "/orders/#{id}/cancel", user, body)
+    do:
+      hr_call(
+        t,
+        :post,
+        "/orders/#{id}/cancel",
+        user,
+        Map.put_new(body, "order_date", "2026-06-15")
+      )
 
   defp approved!(t, o, ids) do
     id = create!(t, o, ids)["record_id"]
@@ -765,6 +769,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     id = approved!(a, o, [c1])
 
     assert hr_call_as(a, :post, "/orders/#{id}/cancel", other, @other_roles, %{
+             "order_date" => "2026-06-15",
              "reason" => "Entered in error",
              "basis" => "Memo 5"
            }).status == 403

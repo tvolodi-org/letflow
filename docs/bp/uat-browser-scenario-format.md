@@ -133,10 +133,9 @@ attaches a file of the repository and never the data of a person. A kind the dri
 type than the kind and a step that carries bytes are all refused by the validator before the run starts.
 
 Note on the variables of the run (T-4414): besides `inputs` and the saved values, every run has `run_id` (a throw-away
-value), `previous_month_year` and `previous_month` (the month before the day of the run, for example `2026` and `11`): an
+value), `previous_month_year` and `previous_month` (the month before the day of the run, for example `2026` and `11`), `run_year`
+(the year of the day of the run): an
 API step of a screen that opens the month before today names that month in its path without a calendar date in the file.
-Every run also has `run_year` (T-5590): the year of the day of the run in the default tenant zone (`Asia/Almaty`), for
-the date of a record that must lie in the CURRENT year, such as an order of a series that counts per year.
 
 Note on `skip_if` (T-4994): a step may run ONLY when the state of the run says so:
 `{"skip_if": {"var": "company_status", "not_equals": "active"}}` -- the step is SKIPPED when the variable does NOT hold
@@ -468,13 +467,14 @@ The files of part 2 (BP-HR-22, BP-HR-24, BP-HR-31, BP-HR-32, BP-HR-33 and BP-HR-
 converted by T-4996 (22 Dec 2026) the same way. Three rules came with them:
 
 - THE DATE OF THE RUN. A file no longer takes a date as an input of the operator, so it writes the
-  date of the run itself from a variable of the run and fixes the day and the month (`01-01`). The
-  month of `previous_month` is NOT a safe part of a date: it is not padded (`2` for February), and
-  `Date.from_iso8601("2026-2-01")` is refused, so a file writes the month itself. The К and П series
-  count PER YEAR, so the date of an order of such a series has to be in the year of the approval: its
-  `order_date` takes `run_year` (T-5590), never `previous_month_year`, which names the year before in
-  January. The Л/С series has no period, so the date of a hiring order is free and stays
-  `previous_month_year`.
+  date of the run itself: a year variable of the run and a day and a month fixed by the file (`01-01`).
+  The month of `previous_month` is NOT a safe part of a date: it is not padded (`2` for February), and
+  `Date.from_iso8601("2026-2-01")` is refused, so a file writes the month itself. The К series counts
+  PER YEAR, so the date of an order of that series has to be in the year of the approval: the file
+  writes `${run_year}-01-01` (`run_year` is the year of the day of the run, so it is right in January
+  too, T-5570). `previous_month_year` (the year of the month before the day of the run) stays for a date
+  that is not the date of a numbered document. The Л/С series has no period, so the date of a hiring
+  order is free.
 - THE RECORD A FILE HIRES FOR ITSELF. Two rows of the product are written by the approval of a
   hiring order and by nothing else: the row of the assignment register and the end date of the
   probation of the card. A file that needs one of them builds its own hire through the product's own

@@ -497,13 +497,12 @@ export function previousMonthVars(now: Date): { previous_month_year: string; pre
 }
 
 /**
- * The year of the day of `now` in the default tenant zone, as the variable `run_year` of a run. An order of a
- * series that counts per year (К, П) is approved only in the year of its order date (the server answers
- * `order_date_outside_period`), so its date takes this year and never `previous_month_year`, which names the
- * year before in January (T-5590).
+ * The year of the day of `now`, as the variable `run_year` of a run: the date of a document of a year
+ * series (`${run_year}-01-01`) has to be in the year of its approval, also in January, when
+ * `previous_month_year` names the year before (T-5570).
  */
 export function runYearVars(now: Date): { run_year: string } {
-  return { run_year: new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Almaty', year: 'numeric' }).format(now) }
+  return { run_year: String(now.getFullYear()) }
 }
 
 /** `${name}` templating; a name with no value is an error, never an empty string.

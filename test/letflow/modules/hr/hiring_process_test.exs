@@ -8,6 +8,8 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -215,7 +217,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     ok!(
       hr_call(t, :post, "/orders", o, %{
         "kind" => "hiring",
-        "order_date" => Date.to_iso8601(Date.utc_today()),
+        "order_date" => Date.to_iso8601(Letflow.HrYearClock.today()),
         "basis" => "Labour contract",
         "employees" => [cand],
         "body" => %{"contract_id" => contract}
@@ -315,6 +317,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     assert Enum.sort(ids.(hr_call(a, :get, "/hirings", o))) == Enum.sort([mine, theirs])
 
     ok!(hr_call(a, :post, "/hirings/#{mine}/cancel", o, %{"reason" => "not needed"}), 200)
+
     assert ids.(hr_call(a, :get, "/hirings?mine=true", o)) == []
   end
 
@@ -406,6 +409,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     cancel =
       ok!(
         hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "order_date" => "2026-06-15",
           "reason" => "Mistake",
           "basis" => "Note"
         }),
@@ -670,6 +674,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     cancelling =
       ok!(
         hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "order_date" => "2026-06-15",
           "reason" => "Mistake",
           "basis" => "Note"
         }),
@@ -701,6 +706,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     cancelling =
       ok!(
         hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "order_date" => "2026-06-15",
           "reason" => "Mistake",
           "basis" => "Note"
         }),
