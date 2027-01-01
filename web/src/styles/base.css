@@ -1148,3 +1148,9 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
 @media (max-width: 640px) {
   .lf-low-head { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-3); }
 }
+
+/* T-5637 (the chief designer): on the card of a table on a phone a badge is never wider than its cell;
+   a long one wraps to two lines. The desktop table is unchanged. */
+@media (max-width: 640px) {
+  .lf-table--stack td .lf-pill { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+}

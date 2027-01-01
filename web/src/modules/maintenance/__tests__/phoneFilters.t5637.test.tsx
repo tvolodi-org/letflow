@@ -2,6 +2,8 @@
 /** T-5637 (platform rule 29, group 2 "people and work") — the maintenance lists on a phone.
  *  Pages under test: modules/maintenance/MaintenanceClassesPage, MaintenanceOrdersPage, MaintenanceRequestsPage. */
 import type { ReactElement } from 'react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -98,5 +100,15 @@ describe('T-5637 the work orders on a phone: three filters stand behind one butt
     expect(filtersButton()).toHaveTextContent('Filters (1)')
     fireEvent.click(screen.getByTestId('filter-bar-sheet-clear'))
     await waitFor(() => expect(filtersButton()).toHaveTextContent(/^Filters$/))
+  })
+})
+
+/** jsdom does no layout: the rule is read from the stylesheet (styles/base.css). */
+describe('T-5637 a badge in a card on a phone', () => {
+  it('wraps inside its cell instead of running past the card, only under the phone width', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/base.css'), 'utf8')
+    const phone = /@media \(max-width: 640px\) \{\s*\.lf-table--stack td \.lf-pill \{([^}]*)\}/.exec(css)
+    expect(phone?.[1]).toContain('max-width: 100%')
+    expect(phone?.[1]).toContain('white-space: normal')
   })
 })
