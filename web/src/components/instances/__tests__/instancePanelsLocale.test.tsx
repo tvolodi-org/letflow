@@ -281,6 +281,8 @@ describe('T-5459 — the panels of the page of a running process in ru and kk', 
 /** The files of the panels: none of them may carry a user-facing literal again. */
 const PANEL_SOURCES = [
   'components/instances/EventHistoryPanel.tsx',
+  'components/instances/EventJsonExpandable.tsx',
+  'components/instances/RebindEventDetails.tsx',
   'components/instances/TimelineFeed.tsx',
   'components/instances/TimelineFeedItem.tsx',
   'components/instances/HistoryScrubber.tsx',

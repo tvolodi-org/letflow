@@ -45,7 +45,7 @@ function ApplyRange({ children }: { children: ReactElement }): ReactElement {
     // T-5459: the button is found by its test id, not by its English word: the word of the button is
     // the word of the language of the screen (the shot of a ru or a kk screen has no "Apply" to find).
     const apply = window.setTimeout(() => {
-      document.querySelector('[data-testid="event-history-apply"]')?.click()
+      (document.querySelector('[data-testid="event-history-apply"]') as HTMLButtonElement | null)?.click()
     }, 600)
     const done = window.setTimeout(release, 1100)
     return () => {

@@ -47,6 +47,9 @@ const UI: Record<string, Triple> = {
   ],
   'instances.history.range': ['Range: {from} – {to}', 'Период: {from} – {to}', 'Ауалуы: {from} – {to}'],
   'instances.history.actor.system': ['system', 'система', 'жүйе'],
+  'instances.history.payload': ['Payload', 'Данные', 'Деректер'],
+  'instances.history.rebind.by': ['By', 'Исполнитель', 'Орындаушы'],
+  'instances.history.rebind.reason': ['Reason', 'Причина', 'Себебі'],
 
   // --- the event words (the code of the event stands beside the word, in small mono) ---
   'instances.event.INSTANCE_STARTED': ['Process started', 'Процесс запущен', 'Процесс іске қосылды'],
