@@ -34,7 +34,8 @@ defmodule Letflow.Routers.PublicRead do
 
   ## Rate limiting (design §11, decision 0028 point 6)
 
-  `Letflow.Plugs.PublicReadRateLimit` is the FIRST plug in this router's own
+  `Letflow.Plugs.ClientIp` (the visitor's address behind the trusted proxy) and then
+  `Letflow.Plugs.PublicReadRateLimit` are the first plugs in this router's own
   chain, ahead of `plug(:match)`, so a `429` is input-independent -- it
   fires identically whether `:handle` would have resolved or not, and no
   resolution work ever begins for a rate-limited request.
@@ -52,6 +53,7 @@ defmodule Letflow.Routers.PublicRead do
   alias Letflow.Api.Response
   alias Letflow.PublicRead
 
+  plug(Letflow.Plugs.ClientIp)
   plug(Letflow.Plugs.PublicReadRateLimit)
   plug(:match)
   plug(:dispatch)

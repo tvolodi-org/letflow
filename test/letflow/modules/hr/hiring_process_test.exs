@@ -399,7 +399,10 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
 
     assert hr_call(b, :post, path, ob).status == 404
     view = ok!(hr_call(a, :post, path, o), 200)
-    assert view["probation_passed_date"] == Date.to_iso8601(Date.utc_today())
+
+    assert view["probation_passed_date"] ==
+             Date.to_iso8601(Letflow.Modules.Hr.TenantDay.today(a.schema_name))
+
     assert view["probation_passed_by"] == o
     refused!(hr_call(a, :post, path, o), "already_passed")
 
