@@ -35,12 +35,24 @@ describe('timelineUtils', () => {
   it('renders secondary context from node and task ids', () => {
     const entry = makeEntry()
 
-    expect(getTimelineSecondaryContext(entry)).toBe('Node task_review • Task 759b66fe-e6c6-47d4-af61-97d5e5ccfe6a')
+    // The words come from the catalogue of the panels (T-5459): a node of the graph is a step of the
+    // process, so the row says "Step" and not "Node".
+    expect(getTimelineSecondaryContext(entry, 'en')).toBe(
+      'Step task_review • Task 759b66fe-e6c6-47d4-af61-97d5e5ccfe6a',
+    )
+    expect(getTimelineSecondaryContext(entry, 'ru')).toBe(
+      'Шаг task_review • Задача 759b66fe-e6c6-47d4-af61-97d5e5ccfe6a',
+    )
+    expect(getTimelineSecondaryContext(entry, 'kk')).toBe(
+      'Қадам task_review • Тапсырма 759b66fe-e6c6-47d4-af61-97d5e5ccfe6a',
+    )
   })
 
   it('renders node-only secondary context', () => {
     const entry = makeEntry({ task_id: null })
-    expect(getTimelineSecondaryContext(entry)).toBe('Node task_review')
+    expect(getTimelineSecondaryContext(entry, 'en')).toBe('Step task_review')
+    expect(getTimelineSecondaryContext(entry, 'ru')).toBe('Шаг task_review')
+    expect(getTimelineSecondaryContext(entry, 'kk')).toBe('Қадам task_review')
   })
 
   it('renders empty secondary context when node and task are missing', () => {
