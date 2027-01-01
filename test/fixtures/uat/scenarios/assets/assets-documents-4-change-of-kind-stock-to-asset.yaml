@@ -1,15 +1,15 @@
-# T-1531 (BA#4, assets): a change of kind takes a quantity out of the stock register and creates a tracked asset card in the asset register in one posting; a fixed asset of quantity 2, a taken inventory number and a plain reversal are refused.
-# Sources: docs/assets/change-of-kind.md (sections 1, 2 and 5), lib/letflow/modules/assets/documents/kind_change_checks.ex (moduledoc: order of checks, reasons quantity_invalid, inventory_number_taken, org_unit_not_active, item_not_active),
-# lib/letflow/modules/assets/documents/posting.ex (reverse/6: a change of kind answers posting_inconsistent, the pair reversal is not built), lib/letflow/modules/assets/documents/kinds.ex (kind_change, prefix AKC, line keys).
+# T-1531 (BA#4, assets): a change of kind takes a quantity out of the stock register and creates a tracked asset card in the asset register in one posting; a fixed asset of quantity 2 and a taken inventory number are refused, and a posted change of kind is corrected by one pair reversal.
+# Sources: docs/assets/change-of-kind.md (sections 1, 2, 5 and 6), lib/letflow/modules/assets/documents/kind_change_checks.ex (moduledoc: order of checks, reasons quantity_invalid, inventory_number_taken, org_unit_not_active, item_not_active),
+# lib/letflow/modules/assets/documents/posting.ex (reverse/6: a posted change of kind is reversed as one pair, REQ-760 part 3B: both postings are reversed in one transaction and the created cards are retired), lib/letflow/modules/assets/documents/kinds.ex (kind_change, prefix AKC, line keys).
 #
 # SCREEN GAP (stated, not invented): the change-of-kind screen exists in the web application, but the fixed reasons are read from the routes; every step is via: api.
 # ROSTER GAP: the roster has no assets-scope actor. The SwiftRoute administrator is the only actor with the asset and stock rights.
 # NOT UAT-observable: the stock balance check ("not enough in stock"): the checks module says the stock balance is not checked at issue, so the refusal reason for an over-draw is not stated by a source I could read; it is left to the stock scenarios.
-# NOT covered (stated): the reversal of a change of kind (the pair reversal is not built; step 10 shows the refusal only).
+# NOT covered (stated): a reversal after the created card has moved (the ledger refuses it on the asset leg), and a reversal of one of the two postings alone (posting_is_paired).
 ---
 id: assets-documents-4-change-of-kind-stock-to-asset
 scope: assets
-title: A change of kind moves a quantity from the stock register to a new tracked asset card; a fixed asset of quantity 2, a taken inventory number and a plain reversal are refused
+title: A change of kind moves a quantity from the stock register to a new tracked asset card; a fixed asset of quantity 2 and a taken inventory number are refused, and a posted change of kind is corrected by one pair reversal
 version: "1.0"
 tags: [assets, kind-change, stock, document, balances, refusal]
 
@@ -17,7 +17,7 @@ description: >
   SwiftRoute holds 10 office chairs in the stock register at the location "Store" of "Head office", with the storekeeping responsible Employee A. The administrator saves a change of kind that takes 1 chair out of
   stock and creates a low-value asset with the inventory number CHAIR-01, name "Office chair", at "Head office", location "Office 1", responsible Employee A. After issue and the task "post" the stock balance of the chairs is
   9, the asset balance shows a new card CHAIR-01 with quantity 1, and the card exists. Refusals at issue: a fixed asset with quantity 2, a second document that uses the taken number CHAIR-01, and a line on an item that
-  is no longer active. A plain reversal of the posted change of kind is refused and nothing changes.
+  is no longer active. A posted change of kind is corrected by ONE pair reversal: the reverse starts the reversal task, and after that task both postings are reversed in one transaction, the stock balance is back at 10 and the created card is retired.
 
 actors:
   admin: actor-swiftroute-alice
@@ -29,9 +29,9 @@ preconditions:
   - description: No asset card with inventory number CHAIR-01 or CHAIR-02 exists.
     check: system_seeded
     detail: A retired card still holds its number, so a number once used is not reusable.
-  - description: The asset process definitions for the change of kind are active for SwiftRoute.
+  - description: The asset process definitions for the change of kind and for its reversal are active for SwiftRoute.
     check: system_seeded
-    detail: Activated at the first issue; if issue answers 409 "definition_not_active", report BLOCKED for steps 2 to 5, 10 and 11.
+    detail: Activated at the first issue; if issue answers 409 "definition_not_active", report BLOCKED for steps 2 to 5, 10 and 11. The reversal starts its own definition (assets_kind_change_reversal); if the reverse answers 409 "definition_not_active", report BLOCKED for step 10.
 
 steps:
   - step: 1
@@ -86,8 +86,7 @@ steps:
   - step: 10
     actor: admin
     action: >
-      The administrator reverses the posted change of kind K2 with the reason "wrong_document". The answer is noted as E4.
-    expect_refusal: true
+      The administrator reverses the posted change of kind K2 with the reason "wrong_document" (the answer is 200 and the reversal task starts) and completes its task "reverse" in My Tasks. The answers are noted as E4 (after the reverse) and K3 (the document read after the task).
     via: api
   - step: 11
     actor: admin
@@ -137,11 +136,11 @@ expected_outcomes:
       business_impact: Assets could be created from a retired catalogue item.
       suggested_action: route_to_elixir_dev
   - id: EO-005
-    description: A plain reversal of a change of kind is refused and no register changes.
+    description: A posted change of kind is corrected by ONE pair reversal: both postings are reversed in one transaction, the stock balance is back at its start value and the created card is retired.
     verification:
       method: api_response
-      detail: Step 10 answers 409 with the reason "posting_inconsistent". S2 equals S1, A2 equals A1, and C2 lists the card CHAIR-01 once.
-      evidence: E4, S2, A2 and C2.
+      detail: Step 10 answers 200 and the reversal task starts; after the task K3 reads state reversed with a reversed mark. S2 shows 10 pieces (as S0), A2 equals A0, and C2 lists the card CHAIR-01 once, retired (active false).
+      evidence: E4, K3, S2, A2 and C2.
     on_fail:
       severity: MAJOR
       business_impact: A half reversal would leave the stock register without the item and the asset register still holding it.
