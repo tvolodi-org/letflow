@@ -370,3 +370,22 @@ describe('H9-3 the working calendar of a year', () => {
     })
   })
 })
+
+// T-5634: before the server has named the day of the tenant, the screen takes the browser's own day,
+// never the UTC one.
+describe('the year the screen opens on (T-5634)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('asks for the year of the local day at a year change, not the UTC year', async () => {
+    vi.stubEnv('TZ', 'Pacific/Kiritimati')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T20:00:00Z'))
+    clientMock.get.mockImplementation(() => new Promise(() => {}))
+    renderPage()
+    await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(BASE, { year: '2027' }))
+    expect(clientMock.get).not.toHaveBeenCalledWith(BASE, { year: '2026' })
+  })
+})

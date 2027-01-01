@@ -9,7 +9,7 @@
  *  live in the URL as well (`type`, `class_id`), so a filtered calendar can be shared as a link; the filters stay in
  *  the address when the view or the week changes. "Plan" and "class" are ONE filter: the class of the plan that made
  *  the order (`plan_id`) and the class of the due row (`class_id`) are the same class. */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -26,7 +26,7 @@ import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, type ClassPage, type DueView, type MaintenanceOrder } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_READ } from './maintenancePermissions'
-import { formatPeriod } from '@/i18n/format'
+import { formatPeriod, localDayIso } from '@/i18n/format'
 
 const WEEKDAY_IDS = [0, 1, 2, 3, 4, 5, 6].map((n) => `maintenance.calendar.wd${n}`)
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -63,7 +63,12 @@ function MaintenanceCalendarScreen() {
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''
   const [search, setSearch] = useSearchParams()
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
+  // The month the reader moved to wins; else the month of the tenant day (the server's `today`); the browser's
+  // own day stands in until the server has answered.
+  const [pickedMonth, setMonth] = useState<string | null>(null)
+  const [tenantMonth, setTenantMonth] = useState<string | null>(null)
+  const [localMonth] = useState(() => localDayIso().slice(0, 7))
+  const month = pickedMonth ?? tenantMonth ?? localMonth
 
   // The URL carries the view and the week: `view=week&date=YYYY-MM-DD`. The month view has no parameter of its own.
   const weekView = search.get('view') === 'week'
@@ -105,6 +110,12 @@ function MaintenanceCalendarScreen() {
     enabled: can(MAINTENANCE_READ),
     retry: false,
   })
+
+  // The first day the server names fixes the month the screen opens on.
+  const serverToday = data.data?.due.today ?? null
+  useEffect(() => {
+    if (serverToday) setTenantMonth((known) => known ?? serverToday.slice(0, 7))
+  }, [serverToday])
 
   // The pick of the class filter: the active classes of the tenant (the list of the module, M-6). A list that does
   // not come leaves the calendar working with no class filter (the screen does not fail on it). Its own cache

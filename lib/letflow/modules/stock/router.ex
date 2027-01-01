@@ -192,6 +192,8 @@ defmodule Letflow.Modules.Stock.Router do
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.PrintHeaders
   alias Letflow.Idempotency
+  alias Letflow.Identity
+  alias Letflow.Identity.TenantTimezone
   alias Letflow.Ledger
   alias Letflow.Modules.RouterKit
   alias Letflow.Modules.Stock.Access
@@ -226,6 +228,7 @@ defmodule Letflow.Modules.Stock.Router do
   alias Letflow.Modules.Stock.Views
   alias Letflow.Modules.Stock.VoiceService
   alias Letflow.Modules.Stock.XlsxExport
+  alias Letflow.TenantProvisioning
 
   @ledger "stock"
   @uuid ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/
@@ -516,7 +519,8 @@ defmodule Letflow.Modules.Stock.Router do
     with_read(conn, fn conn, authorized ->
       with :ok <- full_reader(authorized),
            %{} = query <- list_params(conn),
-           {:ok, answer} <- ConclusionReads.list(authorized.prefix, query, Date.utc_today()) do
+           {:ok, answer} <-
+             ConclusionReads.list(authorized.prefix, query, tenant_today(authorized.prefix)) do
         Response.ok(conn, answer)
       else
         {:error, :not_found} -> Response.not_found(conn)
@@ -530,7 +534,11 @@ defmodule Letflow.Modules.Stock.Router do
       with :ok <- full_reader(authorized),
            {:ok, _} <- no_params(conn),
            {:ok, view} <-
-             ConclusionReads.get(authorized.prefix, conn.params["id"], Date.utc_today()) do
+             ConclusionReads.get(
+               authorized.prefix,
+               conn.params["id"],
+               tenant_today(authorized.prefix)
+             ) do
         Response.ok(conn, view)
       else
         {:error, :not_found} -> Response.not_found(conn)
@@ -2030,6 +2038,18 @@ defmodule Letflow.Modules.Stock.Router do
       {:error, :xlsx_write_failed} ->
         Logger.error("stock xlsx write failed")
         Response.internal_error(conn)
+    end
+  end
+
+  # The calendar day of the tenant, on which the validity of a conclusion is judged (T-5634); a
+  # tenant that cannot be read falls back to the UTC day.
+  defp tenant_today(prefix) do
+    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
+         {:ok, tenant} <- Identity.get_tenant(tenant_id),
+         {:ok, date} <- TenantTimezone.today(TenantTimezone.of(tenant)) do
+      date
+    else
+      _ -> Date.utc_today()
     end
   end
 
