@@ -53,11 +53,6 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   @hand_written_kinds ["bonus", "weekend_work", "overtime", "business_trip", "transfer"]
 
   setup do
-    # The orders of this file are dated 2026 and a year series takes only a date of its current
-    # year, so the clock of the number sequences is pinned (T-5589: red from 1 January 2027).
-    Application.put_env(:letflow, :number_sequences_clock, fn -> ~U[2026-06-15 12:00:00Z] end)
-    on_exit(fn -> Application.delete_env(:letflow, :number_sequences_clock) end)
-
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4425-a")
     b = TenantFixture.provisioned_tenant!(slug_prefix: "t4425-b")
 
