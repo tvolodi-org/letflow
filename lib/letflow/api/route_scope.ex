@@ -11,8 +11,9 @@ defmodule Letflow.Api.RouteScope do
       (`module.function/1`, REQ-518 defines the resolvers). Passes through `Authorize`.
     * `:filter` -- a list endpoint whose handler applies the scope (REQ-518). Passes through.
     * `:self_service` -- tenant-level, non-sensitive reads, and writes of the caller's own per-user
-      settings (T-1389), that do not depend on the caller's
-      scope rows; the coarse permission of the policy key still applies (defined and
+      settings (T-1389), that the scope rows do not refuse at the route (one route's handler
+      narrows WHICH names it answers by them: `GET /entities/definitions/active/:name`,
+      SEC-526-R01); the coarse permission of the policy key still applies (defined and
       assigned by REQ-518 AC 21; the ruled list is `@self_service_routes`, below). Passes
       through after the coarse allow. DEFINITION: the response is either the caller's own
       principal data or tenant-level metadata with no per-resource data (no entity record, task,
@@ -158,17 +159,26 @@ defmodule Letflow.Api.RouteScope do
   # change what `self_service_routes/0` returns. Rules the walk applies to the list (a pending
   # ruling must not stand on a route that is not `:tenant_wide`, the REQ-519 AC 9 blocker) are
   # still the walk's job; this module refuses only what the walk cannot state as a shape.
-  # The guard checks the path shape only: a route must sit under /me, /help, /definitions, /labels or /currencies
+  # The guard checks the path shape only: a route must sit under one of `@prefixes`
   # (path-segment match); it does not rule on whether a route is safe as :self_service.
   defmodule SelfServiceEntry do
     @moduledoc false
 
     @fields [:class, :key, :route, :ruling]
     @methods ~w(GET POST PUT PATCH DELETE)
-    @prefixes ["/me", "/help", "/definitions", "/labels", "/currencies", "/dictionaries"]
+    @prefixes [
+      "/me",
+      "/help",
+      "/definitions",
+      "/labels",
+      "/currencies",
+      "/dictionaries",
+      "/entities/definitions"
+    ]
 
     @typedoc """
-    One ruled `/me`, `/help`, `/definitions`, `/labels` or `/currencies` route: `route` is `"METHOD FULL_PATH"`. The guard
+    One ruled route under `/me`, `/help`, `/definitions`, `/labels`, `/currencies`,
+    `/dictionaries` or `/entities/definitions`: `route` is `"METHOD FULL_PATH"`. The guard
     checks the path shape only.
     """
     @type t :: %{
@@ -217,8 +227,7 @@ defmodule Letflow.Api.RouteScope do
               {:error, "unknown method in route #{inspect(route)}"}
 
             not Enum.any?(@prefixes, &(path == &1 or String.starts_with?(path, &1 <> "/"))) ->
-              {:error,
-               "route #{inspect(route)} is not under /me, /help, /definitions, /labels, /currencies or /dictionaries"}
+              {:error, "route #{inspect(route)} is not under #{Enum.join(@prefixes, ", ")}"}
 
             true ->
               :ok
@@ -382,6 +391,13 @@ defmodule Letflow.Api.RouteScope do
       key: :MyAccessRead,
       class: :self_service,
       ruling: "SEC-4745-dictionary-value"
+    },
+    # IMPL-526-A: the handler shapes by the caller's `EntitiesQuery` scope set before the fetch.
+    %{
+      route: "GET /entities/definitions/active/:name",
+      key: :EntitiesDefinitionsRead,
+      class: :self_service,
+      ruling: "SEC-526-R01"
     }
   ]
 

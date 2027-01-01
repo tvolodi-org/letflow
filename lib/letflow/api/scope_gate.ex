@@ -1,7 +1,8 @@
 defmodule Letflow.Api.ScopeGate do
   @moduledoc """
-  The ONLY conn-level entry through which a handler of a `:filter` or `{:resolver, _}` route
-  applies the caller's scope (REQ-518 PR 2c-i-b / GH #2535; design
+  The ONLY conn-level entry through which a handler applies the caller's scope (a handler of a
+  `:filter` or `{:resolver, _}` route, and the one shaped `:self_service` handler, `GET
+  /entities/definitions/active/:name`, SEC-526-R01) (REQ-518 PR 2c-i-b / GH #2535; design
   `lib/letflow/design/req518-compiler-scope-filter.md` 3.5, decision 0051 D6).
 
     * `scope_set/2` -- the caller's expanded allowed node set for the route's permission, as
