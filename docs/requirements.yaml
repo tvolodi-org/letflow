@@ -59678,8 +59678,8 @@ requirements:
   - id: REQ-929
     title: "MES M4b: batch consume and produce routes for a work order in progress, calling the stock handlers batch_consume and batch_produce; the produced lot is born in quarantine (BP-MES-14, extends BP-MES-04 and BP-MES-06)"
     owner: ELIXIR-DEV
-    status: pending
-    # synced 2026-12-29: merged: 1fa483e69; not built: AC7 batch-movements admits MesWorkOrderRead only, not MesRecipeRead (PR #5978 remainder, #5905 open; today no MES role holds MesRecipeRead without it). Rest found; AC9 freeze answers alias location_frozen.
+    status: done
+    # synced 2027-01-01: done: merged: 1fa483e69; AC7 (MesRecipeRead or MesWorkOrderRead on batch-movements, with StockRead) built by T-5624; AC9 freeze answers alias location_frozen.
     stage: S7
     gh: 5905
     # Source: task T-4939; plan sections 3 (row M4), 5 (S1), 6; docs/design/mes/10-batch-slice-P2.md; lib/letflow/modules/catalog_items/lots.ex (create_lot/3: only quarantine or absent quality_status at birth, MES-L1); REQ-920 (composed posting guard, held lots cannot be consumed once lot_hold_enabled is on); decision 0082 and 0087, read on origin/main.

@@ -70,6 +70,16 @@ defmodule Letflow.Api.AuthorizedRouter do
   by `Letflow.Api.RouteScope.class_of/1` (key table, then the fail-closed `:tenant_wide`
   default); see that module.
 
+  ## `or_key:` — a read route that admits either of two permissions (REQ-929 AC7)
+
+  `authz_get path, key, or_key: other_key do ... end` admits a caller that holds the permission
+  of `key` OR of `other_key`. `authz_get` only: no write route has an alternative. Both keys are
+  compile-time literal atoms; the option is not combined with `scope:`. `key` stays the route's
+  declared policy key (`__authz_routes__/0`, the manifest's `route_policies`, the deny log);
+  the alternatives are listed by `__authz_route_alternatives__/0` (`{method, path, other_key}`).
+  The plug tries `other_key` only when `key` is refused, and the scope class is then enforced
+  for the key that admitted the caller.
+
   ## No plain verb macros (ISS-0993 G0)
 
   `use Letflow.Api.AuthorizedRouter` re-imports `Plug.Router` WITHOUT the plain
@@ -96,6 +106,7 @@ defmodule Letflow.Api.AuthorizedRouter do
 
       Module.register_attribute(__MODULE__, :authz_routes, accumulate: true)
       Module.register_attribute(__MODULE__, :authz_route_scopes, accumulate: true)
+      Module.register_attribute(__MODULE__, :authz_route_alternatives, accumulate: true)
       @before_compile Letflow.Api.AuthorizedRouter
 
       import Letflow.Api.AuthorizedRouter,
@@ -132,11 +143,22 @@ defmodule Letflow.Api.AuthorizedRouter do
               {String.t(), String.t(), Letflow.Api.RouteScope.class()}
             ]
       def __authz_route_scopes__, do: @authz_route_scopes
+
+      @doc false
+      @spec __authz_route_alternatives__() :: [
+              {String.t(), String.t(), Letflow.Api.Authorization.endpoint_policy_key()}
+            ]
+      def __authz_route_alternatives__, do: @authz_route_alternatives
     end
   end
 
   defmacro authz_get(path, policy_key, do: block) do
     build_route("GET", :get, path, policy_key, nil, block)
+  end
+
+  defmacro authz_get(path, policy_key, [or_key: other_key], do: block)
+           when is_atom(other_key) and other_key not in [nil, true, false] do
+    build_either_route(path, policy_key, other_key, block)
   end
 
   defmacro authz_get(path, policy_key, opts, do: block) do
@@ -235,6 +257,19 @@ defmodule Letflow.Api.AuthorizedRouter do
       Plug.Router.match unquote(path),
         via: unquote(verb),
         private: %{policy_key: unquote(policy_key), scope_class: unquote(escaped_class)} do
+        unquote(block)
+      end
+    end
+  end
+
+  defp build_either_route(path, policy_key, other_key, block) do
+    quote do
+      @authz_routes {"GET", unquote(path), unquote(policy_key)}
+      @authz_route_alternatives {"GET", unquote(path), unquote(other_key)}
+
+      Plug.Router.match unquote(path),
+        via: :get,
+        private: %{policy_key: unquote(policy_key), or_policy_key: unquote(other_key)} do
         unquote(block)
       end
     end
