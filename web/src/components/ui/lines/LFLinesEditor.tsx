@@ -841,7 +841,9 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
                 })}
               </div>
               <div className="lf-form__actions">
-                <Button variant="primary" type="submit" disabled={form.idx < 0 && atMax}>
+                {/* T-5470 (design rule 28): the line editor keeps no filled button - the save of the
+                    document above stays the filled one, so the two never stand filled side by side. */}
+                <Button variant="secondary" type="submit" disabled={form.idx < 0 && atMax}>
                   {t('saveNext')}
                 </Button>
                 <Button variant="secondary" onClick={() => saveForm(false)} disabled={form.idx < 0 && atMax}>
@@ -866,7 +868,7 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
               </div>
             </form>
           ) : (
-            <Button variant="primary" icon={<Plus className="lf-icon" aria-hidden="true" />} onClick={() => openForm(-1)} disabled={atMax}>
+            <Button variant="secondary" icon={<Plus className="lf-icon" aria-hidden="true" />} onClick={() => openForm(-1)} disabled={atMax}>
               {t('add')}
             </Button>
           )}
