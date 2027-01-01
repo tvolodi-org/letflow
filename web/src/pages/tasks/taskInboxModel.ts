@@ -12,8 +12,9 @@ export type FilterType = 'me' | 'group' | 'all'
 export type TaskClass = 'mine' | 'available' | 'other'
 export type ActionKind = 'post' | 'approve' | 'reverse' | 'other'
 
-/** The columns of the task list the tasks API can order by (T-4480). */
-export type SortKey = 'created_at' | 'status' | 'issuer' | 'assignee' | 'process_code' | 'instance_id'
+/** The columns of the task list the tasks API can order by (T-4480). The instance id is not one of them
+ *  any more: the list shows no id (T-5435), so there is no column to order by. */
+export type SortKey = 'created_at' | 'status' | 'issuer' | 'assignee' | 'process_code'
 export type SortDir = 'asc' | 'desc'
 
 export const SORT_KEYS: readonly SortKey[] = [
@@ -22,7 +23,6 @@ export const SORT_KEYS: readonly SortKey[] = [
   'issuer',
   'assignee',
   'process_code',
-  'instance_id',
 ]
 
 /** The task statuses the API accepts as a filter (T-4480). */
@@ -55,17 +55,6 @@ export function sortParams(state: SortState): { sort?: SortKey; dir?: SortDir } 
 /** Reads the status filter out of the URL. An unknown value means "every status". */
 export function parseStatusFilter(raw: string | null): StatusFilterValue | '' {
   return STATUS_FILTER_VALUES.includes(raw as StatusFilterValue) ? (raw as StatusFilterValue) : ''
-}
-
-/**
- * The instance column of the task list shows the SHORT id of the instance: the platform never shows a raw
- * uuid in a list (T-1378 — "a reference field never shows an id"; four tests of this screen hold it). The
- * full id stays in the `data-instance-id` attribute of the cell. The eight characters are the cut the
- * product uses for an id in a list (the instance board and the DLQ read the same way).
- */
-export function shortInstanceId(instanceId: string | undefined): string {
-  if (!instanceId) return ''
-  return instanceId.slice(0, 8) || instanceId
 }
 
 type Addressed = Pick<Task, 'status' | 'assignee_ref' | 'assignee_type' | 'is_starter'>

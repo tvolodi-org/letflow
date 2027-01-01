@@ -70,12 +70,14 @@ export function AssetLinesEditor(props: {
   footer?: ReactNode
   /** Cards from the pre-fill read: added to the catalog so the Asset cell shows them before the picker list loads. */
   extraCards?: EntityRecord[]
+  /** T-5435: the number of lines the editor shows, for the badge of the tab of the document. */
+  onLineCount?: (n: number) => void
 }) {
   const intl = useIntl()
   const locale = useUiLocale()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const [mode, setMode] = useLinesMode(ASSET_LINES_SCREEN_ID)
-  const { lines } = props
+  const { lines, onLineCount } = props
   const { can } = useAccess()
   const { options, status } = usePickerState('assets_card')
   const extraOptions: PickerOption[] = useMemo(
@@ -169,6 +171,10 @@ export function AssetLinesEditor(props: {
   const live = (l: LineForm): LeError[] =>
     Object.entries(validateLine(l, cardOf)).map(([field, id]) => ({ col: FIELD_COL[field], message: t(id) }))
 
+  /* T-5435: the badge of the card shows the number of the lines the editor shows (a document that was not
+   *  touched has no line yet), so the badge and the count of the toolbar are one number. T-5604: the number
+   *  is the number of the saved lines (a blank line nobody has filled is not one), the same number the
+   *  editor reports to the caller. */
   return (
     <DocCard area="lines" title={t('assets.doc.lines')} count={assetSavedLineCount(lines)} data-testid="lines-card">
       {status === 'ready' && options.length === 0 && (
@@ -198,6 +204,7 @@ export function AssetLinesEditor(props: {
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
+        onLineCount={onLineCount}
         searchText={(l) => `${assetLabel(catalog.byId(l.assetId) ?? { id: '', code: '', title: '' })} ${l.quantity}`}
         scan={(code, ls) => scanLines(code, ls, catalog.resolve)}
         totals={() => ({ col: 'asset', node: `${t('assets.doc.lines.total')}: ${lines.length}` })}

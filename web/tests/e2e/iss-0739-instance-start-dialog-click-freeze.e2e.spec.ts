@@ -225,7 +225,7 @@ test.describe('ISS-0739 — InstanceBoardPage start-instance-button click render
     await typeIntoDefinitionNameInput(page, `ISS-0739-unresolved-${Date.now()}`)
 
     await trustedClickBounded(page.getByTestId('submit-start-instance'), 'submit-start-instance (validation early-return)')
-    await expect(page.getByText('Select a valid active definition name.')).toBeVisible({ timeout: BOUND_MS })
+    await expect(page.getByText('Select a valid active process name.')).toBeVisible({ timeout: BOUND_MS })
     // Dialog must still be open — an early return, not a submit.
     await expect(page.getByTestId('start-instance-dialog')).toBeVisible()
   })

@@ -91,7 +91,7 @@ describe('O-L1/O-L2 the sixth kind', () => {
     expect(form().getByLabelText(/^External system/)).toBeInTheDocument()
     expect(form().getByLabelText(/^External id/)).toBeInTheDocument()
     expect(form().queryByLabelText('Time, date')).not.toBeInTheDocument()
-    expect(form().queryByLabelText(/^Location/)).not.toBeInTheDocument()
+    expect(form().queryByLabelText(/^(Location|Place)/)).not.toBeInTheDocument()
     expect(screen.getByTestId('opening-time-info')).toHaveTextContent('no backdating')
     expect(screen.getByTestId('opening-card-hint')).toBeInTheDocument()
   })
@@ -110,8 +110,13 @@ describe('O-F1 create and O-C1 card info', () => {
       fireEvent.blur(input)
       expect((input as HTMLInputElement).value).toContain('FA-0001')
     })
+    // The place and the responsible person are pickers (REQ-970, the trunk of 1 Jan 2027): the row is
+    // filled by choosing a row of the list, not by typing into a field.
     await choose('asset-opening-location-ln-0-location', 'l1')
     await choose('asset-opening-responsible-ln-0-responsible', 'e1')
+    // T-5435: the place of an asset is a "place", not a "location" (the owner, 1 Jan 2027): the label of
+    // the cell of the place says so, in the screen of the assets.
+    expect(within(row).getByLabelText('Place')).toBeInTheDocument()
     // O-C1: the card's values appear as text, not as an input
     expect(row).toHaveTextContent('1,500,000')
     expect(row).toHaveTextContent('300,000')
@@ -203,7 +208,7 @@ describe('O-CH check, O-I1 issue, O-V views', () => {
     expect(items).toHaveLength(5)
     expect(items[0]).toHaveTextContent('Document: The department is not active.')
     expect(items[1]).toHaveTextContent('Line 1: The asset is already in the register')
-    expect(items[2]).toHaveTextContent('Line 1: The location is not active or not linked')
+    expect(items[2]).toHaveTextContent('Line 1: The place is not active or not linked')
     expect(items[3]).toHaveTextContent('Line 2: The material responsible is not an active employee.')
     expect(items[4]).toHaveTextContent('Line 2: The actual user is not an active employee.')
     expect(postsTo(clientMock, 'd1/check')).toHaveLength(1)

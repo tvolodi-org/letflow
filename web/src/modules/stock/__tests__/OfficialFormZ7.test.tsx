@@ -52,7 +52,7 @@ async function pick(label: string, optionText: string) {
 async function openDialog(format: 'pdf' | 'docx' = 'docx') {
   renderStock(BAL)
   await screen.findByTestId('official-form-menu')
-  await pick('Location', 'Shelf A')
+  await pick('Storage place', 'Shelf A')
   await waitFor(() => expect(screen.queryByTestId('ledger-seq') ?? screen.queryByTestId('as-of-read')).not.toBeNull())
   await userEvent.click(screen.getByTestId('official-form-menu'))
   await waitFor(() => expect(screen.getByTestId(`form-z7-${format}`)).not.toHaveAttribute('aria-disabled'))
@@ -169,7 +169,7 @@ describe('W7-5 refusals', () => {
     vi.setSystemTime(new Date('2026-11-14T10:00:00Z'))
     const dialog = await openDialog('pdf')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Print' }))
-    expect(await screen.findByText('No stock that you may see at this location from 2026-11-01 to 2026-11-14.')).toBeInTheDocument()
+    expect(await screen.findByText('No stock that you may see at this storage place from 2026-11-01 to 2026-11-14.')).toBeInTheDocument()
   })
 
   it('422 sheet_too_long shows its reason', async () => {

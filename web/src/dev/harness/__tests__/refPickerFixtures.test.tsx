@@ -70,7 +70,7 @@ describe('the harness screens of the picker', () => {
     expect(under).toHaveAttribute('data-kind', 'prerequisite')
     expect(under).toHaveTextContent('No place is registered')
     expect(under).toHaveTextContent('A document needs a place')
-    expect(screen.getByText('Create a place')).toBeInTheDocument()
+    expect(screen.getByText('Create a storage place')).toBeInTheDocument()
   })
 
   it('the second screen of the states shows the value that matches no record, the disabled picker and the open list', async () => {

@@ -208,7 +208,7 @@ describe('REQ-827 criterion 2: tenant currency switch disabled and 422 error tex
     fireEvent.click(screen.getByTestId('make-tenant-currency-USD'))
     await waitFor(() =>
       expect(screen.getByTestId('switch-error')).toHaveTextContent(
-        'This is the tenant currency and cannot be switched off.',
+        'This is the company currency and cannot be switched off.',
       ),
     )
   })
@@ -235,7 +235,7 @@ describe('REQ-827 criterion 2: tenant currency switch disabled and 422 error tex
     fireEvent.click(screen.getByTestId('make-tenant-currency-USD'))
     await waitFor(() =>
       expect(screen.getByTestId('switch-error')).toHaveTextContent(
-        'Это валюта организации, её нельзя отключить.',
+        'Это валюта компании, её нельзя отключить.',
       ),
     )
     useUiLocaleStore.getState().setLocale('en')
@@ -262,7 +262,7 @@ describe('REQ-827 criterion 2: tenant currency switch disabled and 422 error tex
     fireEvent.click(screen.getByTestId('make-tenant-currency-USD'))
     await waitFor(() =>
       expect(screen.getByTestId('switch-error')).toHaveTextContent(
-        'Бұл ұйым валютасы, оны өшіруге болмайды.',
+        'Бұл компания валютасы, оны өшіруге болмайды.',
       ),
     )
     useUiLocaleStore.getState().setLocale('en')
@@ -273,7 +273,7 @@ describe('REQ-827 gui states: lede, empty text, toast', () => {
   it('renders eyebrow and lede from the catalog', async () => {
     render()
     await waitFor(() => expect(screen.getByTestId('currencies-table')).toBeInTheDocument())
-    expect(screen.getByText(/Switch the currencies your organisation works with/)).toBeInTheDocument()
+    expect(screen.getByText(/Switch the currencies your company works with/)).toBeInTheDocument()
     expect(screen.getByText('Administration')).toBeInTheDocument()
   })
 

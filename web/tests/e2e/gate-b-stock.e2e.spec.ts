@@ -119,7 +119,7 @@ test('G1 S1 count order', async () => {
   // the chair must have a user account (chair_without_user): the seed links the storekeeper Saule Zhumabek to the sign-in user;
   // the first option of the list is an employee without an account, so never take it blindly
   await choose(form.getByLabel('Chair of the commission'), process.env.E2E_COUNT_CHAIR ?? 'Saule Zhumabek')
-  await form.locator('fieldset', { hasText: 'Location roots' }).getByRole('checkbox').first().check()
+  await form.locator('fieldset', { hasText: 'Storage place roots' }).getByRole('checkbox').first().check()
   await form.getByLabel(/^Note/).fill(`count ${ENV.runTag}`)
   await form.getByTestId('count-save').click()
   await expect(page.getByTestId('count-facts')).toBeVisible({ timeout: 30_000 })
@@ -135,7 +135,7 @@ test('G2 S2 receipt issue claim complete', async () => {
   await expect(form).toBeVisible()
   await choose(form.getByLabel('Kind'), 'Receipt')
   await choose(form.getByLabel(/^Department/), 'Warehouse')
-  await choose(form.getByLabel(/^Location/), 'Central')
+  await choose(form.getByLabel(/^Storage place/), 'Central')
   await choose(form.getByLabel(/^Responsible/))
   await form.getByLabel(/^Note/).fill(`receipt ${ENV.runTag}`)
   await addStockLine(page, async (row) => {
@@ -209,7 +209,7 @@ test('G3 S3 opening approve and G3b separation of duties', async ({ browser }) =
     await row.getByLabel('Item').fill('Laptop')
     await page.getByRole('option', { name: /Laptop/ }).first().click()
     await row.getByLabel('Quantity').fill('2')
-    await choose(row.getByLabel(/^Location/), 'Showroom')
+    await choose(row.getByLabel(/^Storage place/), 'Showroom')
     await choose(row.getByLabel(/^Responsible/))
     const received = row.getByLabel(/Real receipt date/)
     await received.first().fill(new Date(Date.now() - 86_400_000).toISOString().slice(0, 10))

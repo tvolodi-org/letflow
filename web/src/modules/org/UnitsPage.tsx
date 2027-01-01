@@ -24,6 +24,7 @@ import {
   OrgSelectField,
   OrgTextField,
   fieldMarked,
+  useOrgErrorText,
   useOrgRequired,
   useOrgRows,
 } from './OrgListShell'
@@ -34,7 +35,6 @@ import {
   UNIT,
   branchIds,
   countNodes,
-  errorMessageId,
   filterNodes,
   isActive,
   moveTargets,
@@ -75,6 +75,7 @@ function UnitsInner() {
   const companies = useOrgRows(LEGAL_ENTITY, true)
   const sites = useOrgRows(SITE, true)
   const write = useOrgWrite<Cmd>(run)
+  const moveErrorText = useOrgErrorText(write.error)
   const [panel, setPanel] = useState<Panel>(null)
   const [moving, setMoving] = useState<EntityRecord | null>(null)
   const [moveTo, setMoveTo] = useState('')
@@ -273,7 +274,7 @@ function UnitsInner() {
         onConfirm={() => void confirmMove()}
         onCancel={() => setMoving(null)}
         isLoading={write.isPending}
-        error={moving !== null && write.error ? t(errorMessageId(write.error), { fields: (reasonOf(write.error).fields ?? []).join(', ') }) : null}
+        error={moving !== null && write.error ? t(moveErrorText, { fields: (reasonOf(write.error).fields ?? []).join(', ') }) : null}
         testId="org-move"
       >
         {moving !== null && (

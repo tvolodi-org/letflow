@@ -84,6 +84,9 @@ export function DocumentForm({ kind = 'commission', doc, onDone, onCancel, title
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [banner, setBanner] = useState<string | null>(null)
   const [attempted, setAttempted] = useState(false)
+  /* T-5435: the badge of the tab shows the number of the lines the editor shows (a document that was not
+   *  touched has no line yet), so the badge and the count of the toolbar of the editor are one number. */
+  const [lineCount, setLineCount] = useState<number | undefined>(undefined)
   const { tabsLayout, setTab } = useDocTabs()
   const focusInvalid = useFocusFirstInvalid()
   const unitList = usePickerState('org_unit')
@@ -214,7 +217,7 @@ export function DocumentForm({ kind = 'commission', doc, onDone, onCancel, title
         {banner && <Banner tone="danger">{banner}</Banner>}
         {anyPickerTruncated(orgUnits, locations, employees, cards) && <TruncatedNotice messageId="assets.pickers.truncated" count={MAX_ROWS} />}
       </DocBar>
-      <DocumentTabs lineCount={savedLineCount(form)} problems={problemsByPane(errors)} />
+      <DocumentTabs lineCount={lineCount ?? savedLineCount(form)} problems={problemsByPane(errors)} />
       <DocCard area="header" title={t('assets.doc.header')} data-testid="document-form">
         <DocFields editing>
           {onKindChange ? (
@@ -315,11 +318,11 @@ export function DocumentForm({ kind = 'commission', doc, onDone, onCancel, title
         </DocFields>
       </DocCard>
       {kc ? (
-        <KindChangeLinesEditor lines={form.kcLines} errors={errors} onChange={(kcLines) => patch({ kcLines })} showErrors={attempted} />
+        <KindChangeLinesEditor lines={form.kcLines} errors={errors} onChange={(kcLines) => patch({ kcLines })} showErrors={attempted} onLineCount={setLineCount} />
       ) : op ? (
-        <OpeningLinesEditor lines={form.opLines} errors={errors} onChange={(opLines) => patch({ opLines })} showErrors={attempted} importer={importer} />
+        <OpeningLinesEditor lines={form.opLines} errors={errors} onChange={(opLines) => patch({ opLines })} showErrors={attempted} importer={importer} onLineCount={setLineCount} />
       ) : (
-        <AssetLinesEditor lines={form.lines} errors={errors} onChange={(lines) => patch({ lines })} showErrors={attempted} extraCards={prefillCards} />
+        <AssetLinesEditor lines={form.lines} errors={errors} onChange={(lines) => patch({ lines })} showErrors={attempted} extraCards={prefillCards} onLineCount={setLineCount} />
       )}
     </>
   )

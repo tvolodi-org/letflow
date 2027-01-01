@@ -38,7 +38,7 @@
       "says": "BEFORE the grant: the administrator opens the address of the HR register directly. The not-allowed page, no register of orders and no HR data -- a user whose role carries no HR permission has neither the menu entry nor the data.",
       "ui": [
         { "open": "/admin/hr/orders" },
-        { "expect_text": "You do not have access to this area. Contact your tenant administrator." },
+        { "expect_text": "You do not have access to this area. Contact your company administrator." },
         { "expect_not_text": "New order" }
       ],
       "wait_s": 60

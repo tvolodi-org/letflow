@@ -11,6 +11,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import type { AccessState } from '@/auth/access/types'
 import LocationTreePage from '@/modules/locations/LocationTreePage'
 import LegalEntitiesPage from '@/modules/org/LegalEntitiesPage'
+import PositionsPage from '@/modules/org/PositionsPage'
 import type { UserSession } from '@/types/api'
 import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -29,8 +30,16 @@ const ACCESS: AccessState = {
   info: { roles: [], platform_tenant: false, permissions: ['OrgStructureWrite', 'LocationsWrite'] },
 }
 
-/** One step of a driver: a click on an element, or a text typed into a field. */
-type Step = { click?: string; type?: [string, string] }
+/** The access of the screens of the positions: the atom of the position and employee writes
+ *  (web/src/modules/org/orgPermissions.ts::ORG_EMPLOYEES_WRITE). */
+const POSITION_ACCESS: AccessState = {
+  status: 'ready',
+  info: { roles: [], platform_tenant: false, permissions: ['OrgStructureWrite', 'OrgEmployeesWrite'] },
+}
+
+/** One step of a driver: a click on an element, a text typed into a field, a field emptied, or a row
+ *  of a tree opened. */
+type Step = { click?: string; type?: [string, string]; clear?: string; node?: string }
 
 /** Drives the screen after the mount: the steps one after another, each when its element is on screen.
  *  The ready signal is held until the last step is done, so the capture shows the state the user meets
@@ -67,6 +76,24 @@ function Driver({ steps }: { steps: readonly Step[] }) {
           return
         }
       }
+      if (step.clear) {
+        const input = document.querySelector<HTMLInputElement>(`input[name="${step.clear}"]`)
+        if (input) {
+          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
+          setter?.call(input, '')
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          at += 1
+          return
+        }
+      }
+      if (step.node) {
+        const row = document.querySelector<HTMLElement>(`.lf-tree__row[data-node-id="${step.node}"]`)
+        if (row) {
+          row.click()
+          at += 1
+          return
+        }
+      }
       if (tries > 300) {
         window.clearInterval(timer)
         window.setTimeout(release, 200)
@@ -93,6 +120,12 @@ const LEGAL_STEPS: readonly Step[] = [
   { type: ['bin', '111111111111'] },
   { click: 'org-save' },
 ]
+
+/** The form of a position whose name was emptied, then the press on Save: the write is refused and
+ *  the error of the name field says what is allowed ("Name: enter 1 to 200 characters.", the limit
+ *  the field itself carries, T-5435). The code of a saved position is fixed, so the name is the only
+ *  wrong field of the form. */
+const POSITION_STEPS: readonly Step[] = [{ node: 'p-acc' }, { clear: 'name' }, { click: 'org-save' }]
 
 /** The answer of the server that refuses the name of the legal company (the RFC 9457 body with the
  *  extension "field": the client reads it in web/src/modules/org/orgModel.ts::reasonOf). */
@@ -129,6 +162,20 @@ export const formRequiredScreens: HarnessScreen[] = [
           <>
             <LegalEntitiesPage />
             <Driver steps={LEGAL_STEPS} />
+          </>
+        </AccessStateProvider>
+      </AuthContext.Provider>
+    ),
+  },
+  {
+    name: 'org-positions-name-limit',
+    routes: orgQueryRoutes,
+    render: () => (
+      <AuthContext.Provider value={AUTH}>
+        <AccessStateProvider state={POSITION_ACCESS}>
+          <>
+            <PositionsPage />
+            <Driver steps={POSITION_STEPS} />
           </>
         </AccessStateProvider>
       </AuthContext.Provider>

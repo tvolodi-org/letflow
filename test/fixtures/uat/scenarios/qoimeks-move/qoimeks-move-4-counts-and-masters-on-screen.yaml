@@ -1,11 +1,11 @@
 # T-2266 code-reading pass (PM 2026-11-19), group qoimeks-move; every expectation below was read against origin/main 98848962e.
 # 1. Scope: scope qoimeks-qa2; tenant and realm qoimeks-qa2 exist (actors.yaml, T-2219); the group directory name is not the scope; run title UAT qoimeks-move.
-# 2. Actors: actor-qoimeks-qa2-admin (TENANT_ADMIN) reads the Locations screen, because web/src/modules/locations/locationsRoutes.tsx guards every route with LocationsWrite and docs/roles.md says the storekeeper must not write locations; actor-qoimeks-qa2-storekeeper (STOREKEEPER, StockRead) reads the Items screen (catalogItemsRoutes.tsx guard is the stock read permission) and the Balances screen. Both are in actors.yaml for qoimeks-qa2; live logins are verified by acceptance from the credential source (no credential in any file); a missing credential blocks the outcome, never a PASS.
+# 2. Actors: actor-qoimeks-qa2-admin (TENANT_ADMIN) reads the Storage places screen, because web/src/modules/locations/locationsRoutes.tsx guards every route with LocationsWrite and docs/roles.md says the storekeeper must not write locations; actor-qoimeks-qa2-storekeeper (STOREKEEPER, StockRead) reads the Items screen (catalogItemsRoutes.tsx guard is the stock read permission) and the Balances screen. Both are in actors.yaml for qoimeks-qa2; live logins are verified by acceptance from the credential source (no credential in any file); a missing credential blocks the outcome, never a PASS.
 # 3. Host and screens: https://qoimeks-qa2.letflow.qa.bizdala.com/?realm=qoimeks-qa2 answered HTTP 200 on 2026-11-19 (T-2190). Read at main: LocationTreePage.tsx (a count "<n> locations" next to the tree, and the notice "Showing the first {count} records only; the list is longer..." when truncated), ItemsPage.tsx (range text "{from}-{to} of {total}"; retired items hidden until "Show retired"), BalancesPage.tsx (no total, "Load more"), stockMessages.ts, catalogItemsItemsMessages.ts, locationsMessages.ts.
 # 4. Data: P (places), I (items), B (rows with a non-zero quantity) and Neg (negative rows) are read at the start of the run, never hard-coded. Seed baseline per the owner task for orientation only: 150 places incl. A-01 A-02 A-03 B-01 B-02 C-01 RAMP LA3, 678 items incl. 12 demo items, 603 balances of which 3 negative. scripts/pilot/qoimeks_gen.py: place names "Склад", "Зона <letter>", "Справа <letter> <n>" (the older runbook figures are not used); item names "<type>-<number>", every 100th with one Cyrillic look-alike letter at the end, unit pcs; item codes zero-padded to four digits (0001, 0100).
 # 5. Executable: browser steps at 1440 px and 390 px with real controls only: Items search "Search by code or title", the tree count, "Load more". The three compare tools are offline command-line scripts and are not run here.
 # 6. Dry run: uat.sh preflight not run in this writing step (needs the acceptance credential source and a live host); static check run, see the task result. Acceptance runs preflight with title "UAT qoimeks-move".
-# EXPECTATION CORRECTIONS (this scenario, 6): (a) the Locations screen is run by the administrator (storekeeper cannot open it: LocationsWrite guard), the old text ran it as the storekeeper; (b) the Items screen DOES show a total ("<from>-<to> of <total>") and hides retired items by default, so I is that total with "Show retired" off and the run notes retired items separately; (c) the Balances screen shows no total, so B is counted by loading every page ("Load more"), no "total if the screen shows one" branch; (d) the Locations count is the count beside the tree, and a "first N records only" notice makes the count a lower bound (reported); (e) the negative rows are counted from the screen, not fixed at 3; (f) the old reading "B equals the unique rows" is now "B rows on the screen, each one item/place/org unit/responsible/lot/unit", compared with the workbook in qoimeks-move-1, not here.
+# EXPECTATION CORRECTIONS (this scenario, 6): (a) the Storage places screen is run by the administrator (storekeeper cannot open it: LocationsWrite guard), the old text ran it as the storekeeper; (b) the Items screen DOES show a total ("<from>-<to> of <total>") and hides retired items by default, so I is that total with "Show retired" off and the run notes retired items separately; (c) the Balances screen shows no total, so B is counted by loading every page ("Load more"), no "total if the screen shows one" branch; (d) the Storage places count is the count beside the tree, and a "first N records only" notice makes the count a lower bound (reported); (e) the negative rows are counted from the screen, not fixed at 3; (f) the old reading "B equals the unique rows" is now "B rows on the screen, each one item/place/org unit/responsible/lot/unit", compared with the workbook in qoimeks-move-1, not here.
 # NOT UAT-OBSERVABLE (origin T-2167): the three compare tools qoimeks_compare.sh (record counts), qoimeks_balances_compare.py (quantity hash) and qoimeks_masters_compare.py (hash per table of places, units and items; REQ-881) are offline command-line scripts run by the operator on files; the Qoimeks extract they compare with is outside the QA tenant and outside the browser, and no screen shows a hash. The observable stand-in is what the screens show: the numbers of places, items and balances and a few names read by code, the same facts the tools compare. Matching hashes cannot be shown here. Also not walked: the write freeze, ANALYZE after the load, rollback, the working-hours rule, the 30-day copy (operator and infrastructure rules, no screen, REQ-880). Automated checks: test/scripts/qoimeks_masters_compare_test.exs and test/scripts/qoimeks_balances_compare_test.exs.
 # The unauthorized-access refusal step of the group is in scenario qoimeks-move-1 (step 8); this scenario writes nothing.
 # Requirements covered: REQ-880 (the move rules check list: "counts and hashes per table", "current balances equal"), REQ-881 (master data compare of places, units, items by code and name; the observable part).
@@ -34,7 +34,7 @@ description: >-
   After the move rehearsal the tenant must hold the same tables as the Qoimeks extract: P places, I items and B
   non-zero balances, all read at the start of the run from the screens. The offline compare tools check this by counts
   and hashes and cannot be run from a browser (see the header). This scenario walks what can be seen: the administrator
-  reads the Locations screen (the warehouse "Склад", its zones, a rack place, the count of places), the storekeeper reads
+  reads the Storage places screen (the warehouse "Склад", its zones, a rack place, the count of places), the storekeeper reads
   the Items screen (the total, items 0001 and 0100 with their names and unit) and the Balances screen (every page loaded,
   the rows with a negative quantity). The same reading is repeated at 390 px in Russian. The scenario makes no write.
 actors:
@@ -63,7 +63,7 @@ steps:
 - step: 1
   actor: admin
   action: >-
-    The administrator signs in at 1440 px in English and opens the Locations screen. The administrator reads the top of
+    The administrator signs in at 1440 px in English and opens the Storage places screen. The administrator reads the top of
     the tree (the warehouse and its zones), the count shown beside the tree (P), whether the notice about showing only
     the first records is present, and expands one zone to read a rack place.
   via: ui
@@ -89,7 +89,7 @@ steps:
 - step: 5
   actor: admin
   action: >-
-    In the same window width and language the administrator opens the Locations screen and reads the first rows of the
+    In the same window width and language the administrator opens the Storage places screen and reads the first rows of the
     tree.
   via: ui
 - step: 6
@@ -100,7 +100,7 @@ steps:
 expected_outcomes:
 - id: EO-001
   description: >-
-    The Locations screen shows the warehouse, the zones and the rack places with their Russian names whole, and the count
+    The Storage places screen shows the warehouse, the zones and the rack places with their Russian names whole, and the count
     P (REQ-881).
   verification:
     method: gui_screen

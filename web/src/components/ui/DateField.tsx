@@ -4,7 +4,7 @@
  *  language (`DD-MM-YYYY` in ru/kk/uz, `YYYY-MM-DD` in en). A text that is not a valid value yet stays in the field and
  *  reports `''`. Errors name the field. Calendar popup: Monday-first month grid, Today / Clear / Close, Escape closes.
  *  Ru and kk texts are machine drafts (as in the design repo). */
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
@@ -22,21 +22,21 @@ const TXT: Record<Lang, Record<string, string>> = {
     format: 'enter a date as YYYY-MM-DD', exists: 'the date does not exist', timeFormat: 'enter a time as HH:mm',
     timeRange: 'hours are 00 to 23, minutes are 00 to 59', required: 'required', date: 'date', time: 'time',
     both: 'the date and the time are both needed',
-    tz: 'Time in the tenant time zone (Asia/Almaty)', choosePrefix: '',
+    tz: 'Time zone of the company: Asia/Almaty', choosePrefix: '',
   },
   ru: {
     choose: 'Выбрать дату', today: 'Сегодня', clear: 'Очистить', close: 'Закрыть', prevMonth: 'Предыдущий месяц', nextMonth: 'Следующий месяц',
     format: 'введите дату в формате ДД-ММ-ГГГГ', exists: 'такой даты не существует', timeFormat: 'введите время в формате ЧЧ:мм',
     timeRange: 'часы 00–23, минуты 00–59', required: 'обязательно', date: 'дата', time: 'время',
     both: 'нужны и дата, и время',
-    tz: 'Время в часовом поясе тенанта (Asia/Almaty)', choosePrefix: '',
+    tz: 'Часовой пояс компании: Asia/Almaty', choosePrefix: '',
   },
   kk: {
     choose: 'Күнді таңдау', today: 'Бүгін', clear: 'Тазалау', close: 'Жабу', prevMonth: 'Алдыңғы ай', nextMonth: 'Келесі ай',
     format: 'күнді КК-АА-ЖЖЖЖ пішімінде енгізіңіз', exists: 'мұндай күн жоқ', timeFormat: 'уақытты СС:мм пішімінде енгізіңіз',
     timeRange: 'сағат 00–23, минут 00–59', required: 'міндетті', date: 'күні', time: 'уақыты',
     both: 'күн де, уақыт та қажет',
-    tz: 'Тенант уақыт белдеуіндегі уақыт (Asia/Almaty)', choosePrefix: '',
+    tz: 'Компанияның уақыт белдеуі: Asia/Almaty', choosePrefix: '',
   },
 }
 
@@ -54,6 +54,31 @@ const WEEKDAYS: Record<Lang, string[]> = {
 function useLang(): Lang {
   const l = useUiLocale()
   return l === 'ru' || l === 'kk' ? l : 'en'
+}
+
+/** The sentence about the time zone is shown once per form (T-5435): the first date-time field of the form
+ *  carries it, the other fields of the same form do not repeat it. The scope is the form of the field; a
+ *  field of a dialog shares the scope of that dialog (not the page behind it), and a field outside a form
+ *  and outside a dialog shares the scope of the page, so the sentence is still shown only once.
+ *
+ *  The state is recomputed when the fields of the scope change: when the field that carries the sentence
+ *  is removed, the next one carries it. */
+function useTzHintOnce(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [first, setFirst] = useState(true)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const scope = el.closest('form, [data-lf-form], [role="tabpanel"], [role="dialog"]') ?? document.body
+    const recompute = () => {
+      const hints = Array.from(scope.querySelectorAll<HTMLElement>('[data-lf-tz-hint]'))
+      setFirst(hints.findIndex((h) => h === el) <= 0)
+    }
+    recompute()
+    const observer = new MutationObserver(recompute)
+    observer.observe(scope, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [ref])
+  return first
 }
 
 const todayIso = () => {
@@ -433,6 +458,9 @@ export function DateTimeField(props: DateTimeFieldProps): React.ReactElement {
   const t = TXT[lang]
   const auto = useId()
   const baseId = props.id ?? auto
+  // The sentence about the time zone is shown once per form (T-5435).
+  const tzHintRef = useRef<HTMLDivElement | null>(null)
+  const showTzHint = useTzHintOnce(tzHintRef)
   const [parts, setParts] = useState(splitDateTime(props.value))
   const [dateProblem, setDateProblem] = useState<string | null>(null)
   const [timeProblem, setTimeProblem] = useState<string | null>(null)
@@ -511,7 +539,7 @@ export function DateTimeField(props: DateTimeFieldProps): React.ReactElement {
           />
         </div>
       </div>
-      <div className="lf-hint">{t.tz}</div>
+      <div className="lf-hint" data-lf-tz-hint ref={tzHintRef} hidden={!showTzHint}>{t.tz}</div>
       {shown && (
         <div id={errId} className="lf-error" aria-live="polite">
           {shown}

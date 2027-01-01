@@ -13,7 +13,7 @@ import { useUiLocale } from '@/i18n/uiLocaleStore'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 
 const MESSAGES: Record<UiLocale, { trigger: string; failed: string; retry: string }> = {
-  en: { trigger: 'Switch tenant', failed: 'Could not switch tenant.', retry: 'Retry' },
+  en: { trigger: 'Switch company', failed: 'Could not switch company.', retry: 'Retry' },
   ru: { trigger: 'Сменить организацию', failed: 'Не удалось сменить организацию.', retry: 'Повторить' },
   kk: { trigger: 'Ұйымды ауыстыру', failed: 'Ұйымды ауыстыру мүмкін болмады.', retry: 'Қайталау' },
 }

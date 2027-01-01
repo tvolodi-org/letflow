@@ -49,7 +49,7 @@ The ru and kk words below are a machine draft. Routes without a word keep the en
 | group `work` | Work | Работа | Жұмыс |
 | group `tenantAdmin` | Company administration | Администрирование | Әкімшілік |
 | group `platform` | Platform | Платформа | Платформа |
-| `/instances` | Instances | Экземпляры | Орындалып жатқан процестер |
+| `/instances` | Running processes | Запущенные процессы | Іске қосылған процестер |
 | `/tasks` | My Tasks | Мои задачи | Менің тапсырмаларым |
 | `/definitions` | Definitions | Определения | Анықтамалар |
 | `/promotions` | Promotion Reviews | Проверка переноса | Көшірмені тексеру |
@@ -75,8 +75,8 @@ The ru and kk words below are a machine draft. Routes without a word keep the en
 | `/admin/org/sites` | Sites | Площадки | Алаңдар |
 | `/admin/org/units` | Departments | Подразделения | Бөлімшелер |
 | `/admin/org/positions` | Positions | Должности | Лауазымдар |
-| `/admin/locations` | Locations | Места хранения | Орындар |
-| `/admin/locations/links` | Location links | Связи мест | Орын байланыстары |
+| `/admin/locations` | Storage places | Места хранения | Сақтау орындары |
+| `/admin/locations/links` | Storage place links | Связи мест хранения | Сақтау орындарының байланыстары |
 | `/admin/stock/balances` | Balances | Остатки | Қалдықтар |
 | `/admin/stock/movements` | Movements | Движения | Қозғалыстар |
 | `/admin/stock/counts` | Counts | Инвентаризации | Түгендеулер |

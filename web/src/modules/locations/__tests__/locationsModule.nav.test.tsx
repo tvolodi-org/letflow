@@ -62,8 +62,8 @@ async function renderShell(access: AccessState, installed: { module_id: string; 
 
 const LOC = [{ module_id: 'locations', version: '1.0.0' }]
 const LINKS: [string, string][] = [
-  ['Locations', '/admin/locations'],
-  ['Location links', '/admin/locations/links'],
+  ['Storage places', '/admin/locations'],
+  ['Storage place links', '/admin/locations/links'],
 ]
 
 describe('M1 definition', () => {

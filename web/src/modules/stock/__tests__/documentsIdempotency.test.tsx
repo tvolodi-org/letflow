@@ -52,7 +52,7 @@ const form = () => within(screen.getByTestId('document-form'))
 
 /** REQ-965: a picker of a record is chosen from its list (the shared picker of REQ-964); the other fields are typed. */
 const HEADER_PICKER: Record<string, string> = {
-  Department: 'stock-picker-org-unit', Location: 'stock-picker-location', Responsible: 'stock-picker-responsible',
+  Department: 'stock-picker-org-unit', 'Storage place': 'stock-picker-location', Responsible: 'stock-picker-responsible',
 }
 const pick = (label: string | RegExp, value: string, scope?: HTMLElement) => {
   const key = typeof label === 'string' ? label : label.source.replace(/[\^$]/g, '')
@@ -70,7 +70,7 @@ async function fillAndSave() {
   fireEvent.change(form().getByLabelText('Event time, date'), { target: { value: '2026-11-04' } })
   fireEvent.change(form().getByLabelText('Event time, time'), { target: { value: '10:00' } })
   await pick('Department', 'u1')
-  await pick('Location', 'l1')
+  await pick('Storage place', 'l1')
   await pick('Responsible', 'e1')
   const row = await addFirstLine()
   await pickItem(row, 'i1')

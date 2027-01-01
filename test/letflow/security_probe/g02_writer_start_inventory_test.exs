@@ -150,6 +150,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     {"Letflow.Definitions.SolutionPack", :install, 4} => :pack_write,
     {"Letflow.Definitions.SolutionPack", :install_entity_definitions, 5} => :pack_write,
     {"Letflow.Definitions.SolutionPack", :install_process_drafts, 5} => :pack_write,
+    {"Letflow.Definitions.SolutionPackInstall", :advance_version, 2} => :pack_write,
     {"Letflow.Definitions.SolutionPackOverrideActivation", :activate, 7} => :switch_on,
     {"Letflow.Definitions.SolutionPackOverrideActivation", :activate, 8} => :switch_on,
     {"Letflow.Definitions.SolutionPackOverrides", :apply_update_outcomes, 4} => :override_write,

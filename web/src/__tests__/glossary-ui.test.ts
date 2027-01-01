@@ -57,8 +57,12 @@ function parseGlossaryPage(markdown: string): Map<string, Record<string, string>
 
 /** kk values that are the ru value on purpose: a loanword written the same in Kazakh.
  *  Key = the term of the glossary, value = the reason. Every entry must hold a reason, and the
- *  term must be one of the table. Empty today: every row of the table has its own Kazakh word. */
-const KK_SAME_AS_RU_OK: Record<string, string> = {}
+ *  term must be one of the table. */
+const KK_SAME_AS_RU_OK: Record<string, string> = {
+  // T-5435: the word of the company is decided by the owner and the native speaker (29 Dec 2026);
+  // Kazakh writes it as Russian does.
+  'common.company': 'the loanword: Kazakh writes the company as Russian does',
+}
 
 /** The rows whose kk value is the ru value and that are not allowlisted. */
 function russianCopies(rows: Map<string, Record<string, string>>): string[] {
