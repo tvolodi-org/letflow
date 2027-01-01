@@ -104,15 +104,14 @@ describe('O-F1 create and O-C1 card info', () => {
     await choose('asset-doc-from-orgUnitId', 'u1')
     fireEvent.click(await screen.findByRole('button', { name: 'Add line' }))
     const row = (await screen.findAllByTestId('line-editor-row'))[0]!
-    await within(row).findAllByRole('option', { name: 'R1 - Room 1' })
     await waitFor(() => {
       const input = within(row).getByLabelText('Asset card')
       fireEvent.change(input, { target: { value: 'FA-0001' } })
       fireEvent.blur(input)
       expect((input as HTMLInputElement).value).toContain('FA-0001')
     })
-    fireEvent.change(within(row).getByLabelText('Location'), { target: { value: 'l1' } })
-    fireEvent.change(within(row).getByLabelText('Material responsible'), { target: { value: 'e1' } })
+    await choose('asset-opening-location-ln-0-location', 'l1')
+    await choose('asset-opening-responsible-ln-0-responsible', 'e1')
     // O-C1: the card's values appear as text, not as an input
     expect(row).toHaveTextContent('1,500,000')
     expect(row).toHaveTextContent('300,000')
@@ -312,7 +311,7 @@ describe('O-IMP import from Excel', () => {
     await openEdit(OPENING())
     await waitFor(() => expect(importBtn()).toBeEnabled())
     fireEvent.change(screen.getAllByLabelText('Quantity')[0]!, { target: { value: '1' } })
-    fireEvent.change(screen.getAllByLabelText('Material responsible')[0]!, { target: { value: 'e2' } })
+    await choose('asset-opening-responsible-ln-0-responsible', 'e2')
     await waitFor(() => expect(importBtn()).toBeDisabled())
     expect(importBtn()).toHaveAttribute('title', expect.stringContaining('Save your changes first'))
     cleanup()

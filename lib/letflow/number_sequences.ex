@@ -298,6 +298,21 @@ defmodule Letflow.NumberSequences do
   def current_period(%Definition{tenant_id: tenant_id} = definition),
     do: period_for(definition, now(), TenantTimezone.of_tenant_id(tenant_id))
 
+  @doc """
+  Today's date on a wall clock of the definition's tenant, by the same clock as `current_period/1`,
+  so a date taken from here is inside the current period. An unusable zone falls back to the
+  default zone.
+  """
+  @spec current_date(Definition.t()) :: Date.t()
+  def current_date(%Definition{tenant_id: tenant_id}) do
+    at = now()
+
+    case TenantTimezone.date_at(at, TenantTimezone.of_tenant_id(tenant_id)) do
+      {:ok, date} -> date
+      {:error, _} -> DateTime.to_date(DateTime.add(at, 5 * 3600, :second))
+    end
+  end
+
   # Test-only injectable clock (`:number_sequences_clock`, zero-arity fun returning a DateTime).
   defp now do
     case Application.get_env(:letflow, :number_sequences_clock) do

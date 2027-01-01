@@ -1,7 +1,8 @@
 /** Harness fixtures of the asset card screen (T-1333 / C13). Invented data only. The query route answers by entity
  *  type and honours the `active` and equality filters the screen sends; `empty` answers no rows. */
 import { inShell } from './listDetailSlice5'
-import type { ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
+import { holdHarnessReady } from '../fixtureFetch'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import type { AccessState } from '@/auth/access/types'
@@ -150,11 +151,40 @@ function withAuth(page: ReactElement, access: AccessState = WRITER_ONLY): ReactE
   )
 }
 
+/** Harness only (T-5560): a shot cannot click, so this presses the Retire button of the card panel once the
+ *  panel has drawn, and holds the ready signal until the dialog of the confirmation stands on the screen. */
+function OpenRetireDialog({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let tries = 0
+    const id = window.setInterval(() => {
+      tries += 1
+      const button = document.querySelector<HTMLElement>('[data-testid="card-retire"]')
+      if (button) {
+        window.clearInterval(id)
+        button.click()
+        window.setTimeout(release, 400)
+        return
+      }
+      if (tries > 250) {
+        window.clearInterval(id)
+        window.setTimeout(release, 100)
+      }
+    }, 20)
+    return () => {
+      window.clearInterval(id)
+      release()
+    }
+  }, [])
+  return children
+}
+
 export const assetsScreens: HarnessScreen[] = [
   { name: 'asset-cards', routes, render: () => withAuth(<AssetCardsPage />) },
   { name: 'asset-cards-filter-open', routes, render: () => withAuth(<OpenPicker testId="asset-filter-org-unit"><AssetCardsPage /></OpenPicker>) },
   { name: 'asset-cards-more', routes: moreRoutes, render: () => withAuth(<AssetCardsPage />) },
   { name: 'asset-cards-detail', routes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-1" />) },
+  { name: 'asset-cards-retire', routes, render: () => withAuth(<OpenRetireDialog><AssetCardsPage initialSelectedId="c-1" /></OpenRetireDialog>) },
   { name: 'asset-cards-dep-single', routes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-9" />) },
   { name: 'asset-cards-dep-legacy', routes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-5" />) },
   { name: 'asset-cards-dep-none', routes, render: () => withAuth(<AssetCardsPage initialSelectedId="c-2" />) },
