@@ -52238,6 +52238,7 @@ requirements:
     owner: FRONTEND-DEV
     status: pending
     # synced 2026-12-29: merged: 6912c4c69; not built: AC1 fixed-line quantity not read-only, header org unit not sent as asset_org_unit_id; AC3 no assets messages for tracking_policy_not_supported, insufficient_stock, posting_is_paired; AC2 Reverse still hidden for kind_change (REVERSE_KINDS_CLOSED).
+    # 2027-01-01 (the change of the change of kind, GH #3900): the three gaps of the sync note of 29 Dec are closed - the quantity of a fixed line is 1 and read-only, the line sends the department of the document as asset_org_unit_id, the three refusals have their own texts in en, ru and kk, and the Reverse of a change of kind is open (the pair reversal of REQ-760 part 3B). Left: the REVIEWER verdict of AC4 and the closure of the issue.
     stage: S7
     gh: 3900
     # Source: docs/assets/change-of-kind.md sections 2, 3, 6 (REQ-691); entries REQ-759 and REQ-760 (this task), REQ-756 (asset document screens, pending on origin/team/T-1325, GH #3886: place web/src/modules/assets/documents/, paths admin/assets/documents, the refusal messages), REQ-722 and REQ-723 (stock document screens precedent); the rules of project skill letflow-design-system (screenshot matrix 1440 and 390, light and dark, en, ru and kk). Written by the business analyst (T-1326) 2026-11-05.
