@@ -239,6 +239,15 @@ describe('the form of a new request is the pane of the list of the requests', ()
     await waitFor(() => expect(screen.queryByTestId('request-card-readonly')).not.toBeInTheDocument())
   })
 
+  it('the equipment preset by the address is shown as the number and the name of the card, never its id', async () => {
+    renderMaintenance('/admin/maintenance/requests/new?card=c-1', WITH_ALL)
+    const field = await screen.findByTestId('request-card-readonly')
+    const input = field.querySelector('input') as HTMLInputElement
+    // the read-only field shows the equipment the way the picker shows it
+    await waitFor(() => expect(input.value).toBe('FA-1 – Press machine'))
+    expect(input.value).not.toContain('c-1')
+  })
+
   it('the parameter of the form does not outlive it: the next new request is a clean one', async () => {
     renderMaintenance('/admin/maintenance/requests/new?card=c-1', WITH_ALL)
     await screen.findByTestId('request-card-readonly')

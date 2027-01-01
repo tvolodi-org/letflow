@@ -392,6 +392,8 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
           value={assignee}
           onChange={setAssignee}
           error={assigneeError ?? undefined}
+          // The dialog refuses an order without a person: the field is a required one.
+          required
         />
       </Dialog>
     </>

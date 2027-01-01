@@ -4,8 +4,12 @@
  *
  *  REQ-970: the picker is the shared search-and-choose field. The list of the people is not loaded by the
  *  screen, so the picker asks the server as the user types (the route the screen already reads) and says that
- *  the list it shows is partial. The person is shown with the display name first and the user name small. The
- *  person is optional: the field carries a cross, and a clear answer empties it.
+ *  the list it shows is partial. The person is shown with the display name first and the user name small.
+ *
+ *  The person is REQUIRED in the assign dialog (the dialog refuses an order without a person) and OPTIONAL in
+ *  the form of a new order (the server takes an order without an assignee). The screen says which it is: a
+ *  required field carries the mark of a required field and no cross (another value replaces the old one), an
+ *  optional one carries the cross and a clear answer empties it.
  *
  *  The word of the empty field (the design of 1 Jan 2027): a field that chooses a PERSON says what it
  *  searches. The person here is an account of the tenant, so the second word of the search is the login. */
@@ -34,6 +38,8 @@ export function MaintenanceAssigneeSelect(props: {
   value: string
   onChange: (userId: string) => void
   error?: string
+  /** The screen needs a person: the field carries the mark of a required field and no cross. */
+  required?: boolean
 }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
@@ -48,6 +54,7 @@ export function MaintenanceAssigneeSelect(props: {
       value={props.value === '' ? null : props.value}
       loadOptions={loader}
       error={props.error}
+      required={props.required}
       onChange={(v) => props.onChange(v ?? '')}
     />
   )

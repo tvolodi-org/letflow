@@ -172,6 +172,15 @@ export const maintenanceScreens: HarnessScreen[] = [
     render: () => withAuth(<OpenPicker picker="request-equipment"><MaintenanceRequestsPage newRequest /></OpenPicker>),
   },
   {
+    // REQ-970: the request form that opens with an equipment (the action of the card): the equipment is the
+    // VALUE of a read-only field, shown the way the picker shows it (`CODE - Title`).
+    name: 'maintenance-request-preset',
+    initialPath: '/new?card=c-1',
+    routePattern: '/new',
+    routes: routes(),
+    render: () => withAuth(<MaintenanceRequestsPage newRequest />),
+  },
+  {
     name: 'maintenance-request-form',
     initialPath: '/new',
     routePattern: '/new',

@@ -8,7 +8,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { API, READ_ONLY, renderMaintenance } from './maintenanceTestKit'
 import type { AccessState } from '@/auth/access/types'
 import type { ClassException, PlanWork, WorkType } from '../maintenance.api'
-import { choose } from './maintenancePickerDriver'
+import { choose, openPicker, shownRows } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -152,6 +152,17 @@ describe('maintenance card class section', () => {
     vi.clearAllMocks()
   })
   afterEach(() => cleanup())
+
+  it('the class picker shows the empty choice of the screen and the name of the class with its code small', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
+    await screen.findByTestId('card-class-select')
+    await openPicker('card-class-select')
+    // the empty choice of the screen stands first: the card is not linked to a class
+    await waitFor(() =>
+      expect(shownRows('card-class-select')).toEqual(['Not linked', 'Presses–PRESS', 'Trucks–TRUCK']),
+    )
+  })
 
   it('links the card: the body carries exactly the keys of the route', async () => {
     serve(UNLINKED, { link: NOT_LINKED })

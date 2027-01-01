@@ -23,6 +23,10 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ob
 
 const client = clientMock as unknown as ClientMock
 
+/** The reads of the list of the orders (the path of the route and its query). */
+const orderReads = (): string[] =>
+  clientMock.get.mock.calls.map(([p]) => String(p)).filter((p) => p.startsWith(`${API}/orders`))
+
 function order(over: Partial<MaintenanceOrder> = {}): MaintenanceOrder {
   return {
     id: 'o-1',
@@ -265,6 +269,23 @@ describe('AC2 the list and the page', () => {
     )
   })
 
+  it('the equipment filter of the list names the chosen card and sends it to the server', async () => {
+    renderMaintenance('/admin/maintenance/orders', WITH_ALL)
+    await screen.findByText('WO-2026-000001')
+    await openPicker('orders-filter-equipment')
+    // the empty choice stands first, then the equipment as the picker shows it: the number first
+    await waitFor(() =>
+      expect(shownRows('orders-filter-equipment')).toEqual(['All', 'FA-1–Press machine', 'FA-2–Lathe']),
+    )
+    await choose('orders-filter-equipment', 'c-1')
+    expect(pickerInput('orders-filter-equipment').value).toBe('FA-1 – Press machine')
+    await waitFor(() => expect(orderReads().some((p) => p.includes('asset_card_id=c-1'))).toBe(true))
+    // the empty choice takes the filter away: the list is asked for without it
+    await choose('orders-filter-equipment', '')
+    expect(pickerInput('orders-filter-equipment').value).toBe('All')
+    await waitFor(() => expect(orderReads()[orderReads().length - 1]).toBe(`${API}/orders`))
+  })
+
   it('the page shows work done, done by and closed by when the server sends them', async () => {
     server({
       orders: [
@@ -324,6 +345,24 @@ describe('AC2 the list and the page', () => {
     await choose('maintenance-assignee', 'u-3')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }))
     await waitFor(() => expect(bodiesOf(client, `${API}/orders/o-1/assign`)).toEqual([{ user_id: 'u-3' }]))
+  })
+
+  it('the person of the assign dialog is required: the field has no cross and carries the mark', async () => {
+    renderMaintenance('/admin/maintenance/orders/o-1', WITH_MANAGE)
+    fireEvent.click(await screen.findByTestId('order-assign'))
+    const dialog = await screen.findByTestId('assign-dialog')
+    await choose('maintenance-assignee', 'u-3')
+    // a required field has no cross: another value replaces the old one
+    expect(within(dialog).queryByTestId('maintenance-assignee-clear')).toBeNull()
+    // the mark of a required field stands on the label and in the tree of the screen reader
+    expect(within(dialog).getByTestId('maintenance-assignee-input')).toHaveAttribute('aria-required', 'true')
+  })
+
+  it('the person of the form of a new order is optional: the field carries a cross', async () => {
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    await choose('maintenance-assignee', 'u-3')
+    expect(screen.getByTestId('maintenance-assignee-clear')).toBeInTheDocument()
+    expect(screen.getByTestId('maintenance-assignee-input')).not.toHaveAttribute('aria-required')
   })
 
   it('Assign without a person sends nothing', async () => {

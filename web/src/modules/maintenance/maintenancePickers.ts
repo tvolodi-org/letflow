@@ -42,11 +42,12 @@ export function cardOption(card: EntityRecord): RefPickerOption {
 }
 
 /** The text of an equipment, for a screen that shows it outside a picker (the read-only field of a form
- *  that opens with an equipment). */
+ *  that opens with an equipment): the display of the picker, `CODE – Title`. The same kind is shown the same
+ *  way everywhere, so a person reads it the same in the field and in the list. */
 export function cardText(card: EntityRecord): string {
   const number = String(card.field_values['inventory_number'] ?? '')
   const name = String(card.field_values['name'] ?? '')
-  return name === '' ? number : `${number} · ${name}`
+  return name === '' ? number : `${number} – ${name}`
 }
 
 /** The class of the equipment: the name first and the code small. */

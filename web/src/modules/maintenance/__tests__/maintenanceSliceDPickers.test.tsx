@@ -31,11 +31,20 @@ const CLASSES = [
   { id: 'k-2', code: 'EQ-VAN', name: 'Vans', active: true, plan_status: 'active', plan_resumed_on: null, work_types: [], created_at: '2026-11-01T09:00:00Z' },
 ]
 
-function server() {
+interface ServerOptions {
+  /** The server answers a page that is not the last one: the list the picker shows is partial. */
+  partial?: boolean
+  /** The tenant has no equipment at all: the list of the picker holds nothing to choose. */
+  noCards?: boolean
+}
+
+function server(options: ServerOptions = {}) {
+  // The cursor of a page that is not the last one: the picker says that its list is partial.
+  const cursor = options.partial === true ? 'more' : null
   client.get.mockImplementation(async (path: string) => {
     if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
-    if (path === '/api/v1/identity/users') return { items: USERS, next_cursor: null }
-    if (path.startsWith(`${API}/classes`)) return { rows: CLASSES, next_cursor: null }
+    if (path === '/api/v1/identity/users') return { items: USERS, next_cursor: cursor }
+    if (path.startsWith(`${API}/classes`)) return { rows: CLASSES, next_cursor: cursor }
     return { rows: [], next_cursor: null }
   })
   client.post.mockImplementation(async (path: string, body: unknown) => {
@@ -43,15 +52,22 @@ function server() {
       // the server matches the field the query names (the number of the card and its name are two searches)
       const b = body as { entity_type: string; filters?: { field: string; op: string; value?: unknown }[] }
       if (b.entity_type !== 'assets_card') return { items: [], next_cursor: null }
+      if (options.noCards === true) return { items: [], next_cursor: null }
       const contains = (b.filters ?? []).find((f) => f.op === 'contains')
-      if (contains === undefined) return { items: CARDS, next_cursor: null }
+      if (contains === undefined) return { items: CARDS, next_cursor: cursor }
       const term = String(contains.value ?? '').toLowerCase()
       const items = CARDS.filter((c) => String(c.field_values[contains.field] ?? '').toLowerCase().includes(term))
-      return { items, next_cursor: null }
+      return { items, next_cursor: cursor }
     }
     return { rows: [], next_cursor: null }
   })
 }
+
+/** The reads of the calendar: the orders of the period and the due dates of the plans. */
+const plannedReads = (): string[] =>
+  clientMock.get.mock.calls.map(([p]) => String(p)).filter((p) => p.startsWith(`${API}/orders?`))
+const dueReads = (): string[] =>
+  clientMock.get.mock.calls.map(([p]) => String(p)).filter((p) => p.startsWith(`${API}/plans/due`))
 
 beforeEach(() => {
   for (const m of Object.values(clientMock)) m.mockReset()
@@ -101,13 +117,55 @@ describe('the pickers of the maintenance screens (REQ-970 slice D)', () => {
     expect(noUuidOnScreen(view.container)).toBe(true)
   })
 
-  it('the class of the calendar is the shared picker: the empty choice is in the list', async () => {
+  it('the class of the calendar is the shared picker: the empty choice takes the filter away', async () => {
     renderMaintenance('/admin/maintenance/calendar', WITH_ALL)
     await openPicker('calendar-filter-class')
     await waitFor(() => expect(shownRows('calendar-filter-class')).toEqual(['All classes', 'Press equipment–EQ-PUMP', 'Vans–EQ-VAN']))
-    // the empty choice empties the filter
+    // a class is chosen FIRST: the filter stands in the request of the calendar and the field names it
+    await choose('calendar-filter-class', 'k-2')
+    expect(pickerInput('calendar-filter-class').value).toBe('Vans – EQ-VAN')
+    await waitFor(() => expect(plannedReads()[plannedReads().length - 1]).toContain('plan_id=k-2'))
+    await waitFor(() => expect(dueReads()[dueReads().length - 1]).toContain('class_id=k-2'))
+    // the empty choice empties the filter: the class leaves the request of the calendar and the field
+    // reads the word of the empty choice
     await choose('calendar-filter-class', '')
     expect(pickerInput('calendar-filter-class').value).toBe('All classes')
+    await waitFor(() => expect(plannedReads()[plannedReads().length - 1]).not.toContain('plan_id='))
+    await waitFor(() => expect(dueReads()[dueReads().length - 1]).not.toContain('class_id='))
+  })
+
+  it('a list the server cut short is partial: the screen says so (the equipment)', async () => {
+    server({ partial: true })
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    await openPicker('order-equipment')
+    // the notice stands in the list of the picker, and the rows are still there
+    expect(await screen.findByTestId('order-equipment-partial')).toBeInTheDocument()
+    expect(shownRows('order-equipment')).toEqual(['FA-1–Press machine', 'FA-2–Lathe'])
+  })
+
+  it('a list the server cut short is partial: the screen says so (the classes)', async () => {
+    server({ partial: true })
+    renderMaintenance('/admin/maintenance/calendar', WITH_ALL)
+    await openPicker('calendar-filter-class')
+    expect(await screen.findByTestId('calendar-filter-class-partial')).toBeInTheDocument()
+    expect(shownRows('calendar-filter-class')).toEqual(['All classes', 'Press equipment–EQ-PUMP', 'Vans–EQ-VAN'])
+  })
+
+  it('a list the server cut short is partial: the screen says so (the people)', async () => {
+    server({ partial: true })
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    await openPicker('maintenance-assignee')
+    expect(await screen.findByTestId('maintenance-assignee-partial')).toBeInTheDocument()
+    expect(shownRows('maintenance-assignee')).toEqual(['Ann Planner–ann', 'Cy Tech–cy'])
+  })
+
+  it('a list that holds nothing to choose says so (the empty list, not the empty search)', async () => {
+    server({ noCards: true })
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    await openPicker('order-equipment')
+    // the line of the empty list stands under the field; it is not the line of a search that matched nothing
+    expect(await screen.findByTestId('order-equipment-empty')).toHaveTextContent('There is nothing to choose yet.')
+    expect(screen.queryByTestId('order-equipment-no-match')).toBeNull()
   })
 
   it('the person of the order form shows the display name first and the user name small', async () => {
