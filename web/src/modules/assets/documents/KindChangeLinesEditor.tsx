@@ -61,12 +61,14 @@ export function KindChangeLinesEditor(props: {
   onChange: (lines: Line[]) => void
   /** A save was attempted: show the errors of every line. */
   showErrors?: boolean
+  /** T-5435: the number of lines the editor shows, for the badge of the tab of the document. */
+  onLineCount?: (n: number) => void
 }) {
   const intl = useIntl()
   const locale = useUiLocale()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const [mode, setMode] = useLinesMode(KIND_CHANGE_LINES_SCREEN_ID)
-  const { lines } = props
+  const { lines, onLineCount } = props
   const items = usePickerOptions('catalog_item')
   const locationState = usePickerState('location_node')
   const employeeState = usePickerState('org_employee')
@@ -242,6 +244,9 @@ export function KindChangeLinesEditor(props: {
 
   const live = (l: Line): LeError[] => Object.entries(validateKindChangeLine(l)).map(([field, id]) => ({ col: KC_FIELD_COL[field], message: t(id) }))
 
+  /* T-5435: the badge of the card shows the number of the lines the editor shows (a document that was not
+   *  touched has no line yet), so the badge and the count of the toolbar are one number. */
+
   return (
     <DocCard area="lines" title={t('assets.doc.lines')} count={kindChangeSavedLineCount(lines)} data-testid="lines-card">
       {anyPickerTruncated(items, locations, employees, orgUnits) && <TruncatedNotice messageId="assets.pickers.truncated" count={MAX_ROWS} />}
@@ -261,6 +266,7 @@ export function KindChangeLinesEditor(props: {
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_KIND_CHANGE_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
+        onLineCount={onLineCount}
         searchText={(l) => `${catalog.byId(l.itemId)?.title ?? ''} ${l.inventoryNumber} ${l.assetName} ${l.quantity}`}
         totals={() => ({ col: 'item', node: `${t('assets.doc.lines.total')}: ${lines.length}` })}
       />

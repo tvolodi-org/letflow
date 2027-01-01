@@ -111,7 +111,7 @@ test('E1 a card, a commission started from it, issued', async ({}, testInfo) => 
   await expect(form).toBeVisible()
   await choose(form.getByLabel(/^Department/).first(), 'Warehouse team')
   // A commission of a non-intangible card needs a location linked to the department (location_rule/3, `not_linked`).
-  await choose(form.getByLabel(/^Location/).first(), 'Central warehouse')
+  await choose(form.getByLabel(/^Place/).first(), 'Central warehouse')
   await choose(form.getByLabel(/^Material responsible/).first(), 'Saule Zhumabek')
   await fillDateTime(form, 'Time', localDateTime(-1))
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -131,8 +131,10 @@ test('E1b the commission task row shows its number and named people', async () =
     await expect(row.first()).toBeVisible({ timeout: 5_000 })
   }).toPass({ timeout: 60_000, intervals: [1_000, 2_000, 4_000] })
   await expect(row.first().getByTestId('task-instance-id')).toContainText(`${number} - `)
-  await expect(row.first().getByTestId('task-doc-date')).toBeVisible()
-  await expect(row.first().getByTestId('task-issuer')).toContainText(/^Issued by: \S/)
+  await expect(row.first().getByTestId('task-created-at')).toBeVisible()
+  await expect(row.first().getByTestId('task-issuer')).toContainText(/^\S/)
+  // T-5435: the issuer is named without a label; the old "Issued by: ..." may not come back
+  await expect(row.first()).not.toContainText('Issued by')
   await expect(row.first()).not.toContainText('Another user')
   // Serial spec: E2 prints from the document screen, so leave the page where E1 left it.
   await reopen()

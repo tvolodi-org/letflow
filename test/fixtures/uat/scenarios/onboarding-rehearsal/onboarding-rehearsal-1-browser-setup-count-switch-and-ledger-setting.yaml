@@ -71,12 +71,12 @@ steps:
 - step: 3
   actor: admin
   action: >-
-    The administrator opens Locations, presses "Create" and creates one location (code, name, Kind, Segment without a dash, Location type, a free-text address). The administrator records the location code.
+    The administrator opens Storage places, presses "Create" and creates one location (code, name, Kind, Segment without a dash, Storage place type, a free-text address). The administrator records the location code.
   via: ui
 - step: 4
   actor: admin
   action: >-
-    The administrator opens Location links, chooses the mode "By department", chooses the department of step 2, chooses the location of step 3 in "Location to link" and presses the link button. Without this link a later issue of a document is refused with the message that a chosen record is not linked to the org unit.
+    The administrator opens Storage place links, chooses the mode "By department", chooses the department of step 2, chooses the location of step 3 in "Storage place to link" and presses the link button. Without this link a later issue of a document is refused with the message that a chosen record is not linked to the org unit.
   via: ui
 - step: 5
   actor: admin

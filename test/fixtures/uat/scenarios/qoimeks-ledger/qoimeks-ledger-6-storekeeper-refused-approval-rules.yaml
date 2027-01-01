@@ -19,7 +19,7 @@ tags:
 description: >-
   The storekeeper signs in at 1440 px in English and looks through the side navigation, the admin section included, for the
   approval rules page. It is not offered. When the storekeeper types the address of the page (the tenant approval rules page),
-  the page is refused with the message "You do not have access to this area. Contact your tenant administrator." and shows no rule.
+  the page is refused with the message "You do not have access to this area. Contact your company administrator." and shows no rule.
   The storekeeper's session then asks the server for the list of approval rules (the read behind the page, no change is made):
   the answer is a refusal and carries no rule. The four-eyes switch of the stock approval steps stays as the administrator set it.
 actors:
@@ -78,7 +78,7 @@ expected_outcomes:
   verification:
     method: gui_screen
     detail: >-
-      Step 2 shows no approval rules entry in the side navigation. Step 3 shows the message "You do not have access to this area. Contact your tenant administrator." and no list of rules.
+      Step 2 shows no approval rules entry in the side navigation. Step 3 shows the message "You do not have access to this area. Contact your company administrator." and no list of rules.
     evidence: >-
       Screenshots of steps 2 and 3.
   on_fail:

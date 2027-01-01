@@ -25,7 +25,7 @@ const UI: Record<string, Triple> = {
   'ledgerSettings.pill.refused': ['Refused', 'Запрещено', 'Тыйым салынған'],
   'ledgerSettings.empty': ['No register can be switched', 'Нет учётов для переключения', 'Ауыстыруға болатын есеп жоқ'],
   'ledgerSettings.emptyText': [
-    'Registers appear here when an installed module lets the tenant decide about negative balances (for example stock).',
+    'Registers appear here when an installed module lets the company decide about negative balances (for example stock).',
     'Учёты появятся здесь, когда установленный модуль позволит организации решать вопрос об отрицательных остатках (например, запасы).',
     'Орнатылған модуль ұйымға теріс қалдық туралы шешім қабылдауға мүмкіндік бергенде (мысалы, қорлар), есептер осында пайда болады.',
   ],

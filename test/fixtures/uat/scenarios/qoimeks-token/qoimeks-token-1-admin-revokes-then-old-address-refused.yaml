@@ -149,7 +149,7 @@ expected_outcomes:
     description: The old-app address accepts the value while the shared access exists.
     verification:
       method: http_status
-      detail: R1 (GET /api/catalog) is 200 and its body is an object with a list skus and a list locations of this tenant (synthetic catalog; the number of skus equals the number of active items and the number of locations the number of active places, read on the Items and Locations screens at the start of the run); each sku has id (integer), code, name and unit (text, never null); each location has id (integer), code and name.
+      detail: R1 (GET /api/catalog) is 200 and its body is an object with a list skus and a list locations of this tenant (synthetic catalog; the number of skus equals the number of active items and the number of locations the number of active places, read on the Items and Storage places screens at the start of the run); each sku has id (integer), code, name and unit (text, never null); each location has id (integer), code and name.
       evidence: Status of R1 and the number of items.
     on_fail:
       severity: MAJOR

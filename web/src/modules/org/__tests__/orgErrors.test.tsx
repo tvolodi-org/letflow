@@ -45,18 +45,56 @@ describe('E1 reasons', () => {
     it(`shows the message of ${reason} and keeps the form open`, async () => {
       const status = reason === 'idempotency_key_reuse' ? 409 : 422
       await saveLegalWith(problem(status, { reason, field: 'bin', fields: ['code', 'bin'] }))
-      const expected = orgMessages.en[`org.error.${reason}`].replace('{fields}', 'code, bin')
+      // T-5435: a refusal of one field does not repeat its reason at the top. The banner says where to look
+      // and the reason stands under the field that carries it.
+      const fieldRefusal = reason === 'field_invalid' || reason === 'field_not_allowed'
       const alert = await screen.findByRole('alert')
-      expect(alert).toHaveTextContent(expected)
+      if (fieldRefusal) {
+        expect(alert).toHaveTextContent(orgMessages.en['org.error.checkMarkedFields'])
+        expect(alert).not.toHaveTextContent(orgMessages.en[`org.error.${reason}`])
+      } else {
+        const expected = orgMessages.en[`org.error.${reason}`].replace('{fields}', 'code, bin')
+        expect(alert).toHaveTextContent(expected)
+      }
       expect(screen.getByTestId('org-save')).toBeInTheDocument()
-      const marked = reason === 'field_invalid' || reason === 'field_not_allowed'
+      const marked = fieldRefusal
       expect(screen.getByLabelText(/^BIN/).hasAttribute('aria-invalid')).toBe(marked)
+      if (fieldRefusal) {
+        // the field names itself and the reason: "BIN: this value is not accepted."
+        expect(screen.getByLabelText(/^BIN/)).toHaveAccessibleDescription(
+          `BIN: ${orgMessages.en['org.error.field_invalid']}`,
+        )
+      }
     })
   }
 
   it('falls back for an unknown reason', async () => {
     await saveLegalWith(problem(422, { reason: 'brand_new' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.error.unknown'])
+  })
+
+  it('a refusal of a key the form does not carry does not point at the marked fields', async () => {
+    // T-5435: the banner of the marked fields is shown only when an input of the form is really
+    // marked; a refused key that no input carries marks nothing.
+    await saveLegalWith(problem(422, { reason: 'field_not_allowed', field: 'external_ref_system' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).not.toHaveTextContent(orgMessages.en['org.error.checkMarkedFields'])
+    expect(alert).toHaveTextContent(orgMessages.en['org.error.unknown'])
+  })
+
+  it('a refused field of the move dialog says where to look, not the bare reason', async () => {
+    // T-5435: the reason of a refused field stands under the field that carries it; the dialog at the
+    // top says where to look, like the alert of the form does.
+    fakeServer(clientMock, DATA, (_m, path) => {
+      if (path.endsWith('/move')) throw problem(422, { reason: 'field_invalid', field: 'parent_id', fields: ['parent_id'] })
+    })
+    renderOrg('/admin/org/units')
+    fireEvent.click(await screen.findByText('Unit U1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+    fireEvent.click(screen.getByTestId('org-move-confirm'))
+    const error = await screen.findByTestId('org-move-error')
+    expect(error).toHaveTextContent(orgMessages.en['org.error.checkMarkedFields'])
+    expect(error).not.toHaveTextContent(orgMessages.en['org.error.field_invalid'])
   })
 
   it('shows the unit refusals on retire and move', async () => {
@@ -106,8 +144,11 @@ describe('REQ-961 required fields', () => {
     await saveLegalWith(problem(422, { reason: 'field_invalid', field: 'bin', fields: ['code', 'bin'] }))
     await screen.findByRole('alert')
     // the error under the field names the field and the reason of that field
-    expect(screen.getByLabelText(/^BIN/)).toHaveAccessibleDescription(/^BIN: /)
-    // the banner of the write keeps the generic word: it speaks about the write, not about one field
-    expect(screen.getByRole('alert')).toHaveTextContent(orgMessages.en['org.error.field_invalid'])
+    expect(screen.getByLabelText(/^BIN/)).toHaveAccessibleDescription(
+      `BIN: ${orgMessages.en['org.error.field_invalid']}`,
+    )
+    // the banner of the write does not repeat the reason of one field: it says where to look (T-5435)
+    expect(screen.getByRole('alert')).toHaveTextContent(orgMessages.en['org.error.checkMarkedFields'])
+    expect(screen.getByRole('alert')).not.toHaveTextContent(orgMessages.en['org.error.field_invalid'])
   })
 })

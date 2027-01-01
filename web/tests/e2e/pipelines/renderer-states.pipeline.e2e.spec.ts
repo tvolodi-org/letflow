@@ -114,7 +114,7 @@ const OPERATOR_PASSWORD = resolveCredential('UAT_QA_OPERATOR_PASSWORD', 'operato
 const ADMIN_USERNAME = 'admin-user'
 const ADMIN_PASSWORD = resolveCredential('UAT_QA_ADMIN_PASSWORD', 'admin-pass')
 
-const PERMISSION_DENIED_TEXT = 'You do not have access to this area. Contact your tenant administrator.'
+const PERMISSION_DENIED_TEXT = 'You do not have access to this area. Contact your company administrator.'
 
 /**
  * A real, UA-trusted click — hover, then `mouse.down()`/`mouse.up()`, raced

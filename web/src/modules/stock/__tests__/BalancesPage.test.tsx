@@ -31,7 +31,7 @@ afterEach(() => cleanup())
  *  (REQ-968): the label of the screen names the test id of the picker. The lot keeps the plain list. */
 const PICKER_OF_LABEL: Record<string, string> = {
   Item: 'item',
-  Location: 'location',
+  'Storage place': 'location',
   Department: 'org-unit',
   Responsible: 'responsible',
 }
@@ -58,7 +58,7 @@ describe('B1 query keys', () => {
   it('each filter sends only its own key with the record id; lot is filtered on the chosen item', async () => {
     renderStock(BAL)
     await screen.findByText('Bolt M8')
-    await pick('Location', 'Shelf A')
+    await pick('Storage place', 'Shelf A')
     await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({ location: 'l1' }))
     await pick('Department', 'Main store')
     await waitFor(() => expect(routeCalls(clientMock, 'balances').at(-1)).toEqual({ location: 'l1', org_unit: 'u1' }))
@@ -255,7 +255,7 @@ describe('REQ-968 the filters of the balances screen are the shared picker', () 
     renderStock(BAL)
     await screen.findByText('IT-9 - Bolt M8')
     // the place is the name first, the code small after it
-    await pick('Location', 'Shelf A')
+    await pick('Storage place', 'Shelf A')
     const place = (await screen.findByTestId('balance-filter-location-input')) as HTMLInputElement
     expect(place.value).toBe('Shelf A – LOC-1')
     // the item is the code first, the title after it
@@ -263,7 +263,7 @@ describe('REQ-968 the filters of the balances screen are the shared picker', () 
     const item = (await screen.findByTestId('balance-filter-item-input')) as HTMLInputElement
     expect(item.value).toBe('IT-9 – Bolt M8')
     const chips = await screen.findAllByTestId('filter-bar-chip')
-    expect(chips.map((c) => c.textContent)).toEqual(['Item: IT-9 – Bolt M8', 'Location: Shelf A – LOC-1'])
+    expect(chips.map((c) => c.textContent)).toEqual(['Item: IT-9 – Bolt M8', 'Storage place: Shelf A – LOC-1'])
   })
 })
 

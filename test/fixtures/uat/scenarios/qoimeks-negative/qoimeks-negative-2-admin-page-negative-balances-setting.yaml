@@ -148,7 +148,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 8 shows no "Negative balances" entry in the side navigation. Step 9 shows the message "You do not have access to this area. Contact your tenant administrator." with a link
+        Step 8 shows no "Negative balances" entry in the side navigation. Step 9 shows the message "You do not have access to this area. Contact your company administrator." with a link
         "My Tasks"; no list of registers is shown. Step 10 answers 403 and no register row or value is in the body (the refusal body carries no setting data).
       evidence: Screenshots of steps 8 and 9; status and body of step 10.
     on_fail:

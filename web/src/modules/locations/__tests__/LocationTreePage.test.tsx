@@ -111,7 +111,7 @@ describe('T2 T3 create', () => {
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Child' } })
     fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'bin' } })
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'B-1' } })
-    fireEvent.change(screen.getByLabelText('Location type'), { target: { value: 'ship' } })
+    fireEvent.change(screen.getByLabelText('Storage place type'), { target: { value: 'ship' } })
     fireEvent.click(screen.getByTestId('loc-save'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
     const body = writeCalls(clientMock)[1].body

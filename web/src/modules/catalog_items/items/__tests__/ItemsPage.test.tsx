@@ -126,14 +126,14 @@ describe('A2 selection and back', () => {
 describe('G3 usual place on the card', () => {
   it('shows the usual place as code and name, never the id; an item without one shows a dash', async () => {
     renderLots(`${ITEMS}?item=${I1}`)
-    const label = await screen.findByText('Usual place')
+    const label = await screen.findByText('Usual storage place')
     const dd = label.closest('div')?.querySelector('dd') as HTMLElement
     await waitFor(() => expect(dd).toHaveTextContent('A-01'))
     expect(dd).toHaveTextContent('Aisle one')
     noUuid(dd)
     cleanup()
     renderLots(`${ITEMS}?item=${I2}`)
-    const dd2 = (await screen.findByText('Usual place')).closest('div')?.querySelector('dd') as HTMLElement
+    const dd2 = (await screen.findByText('Usual storage place')).closest('div')?.querySelector('dd') as HTMLElement
     expect(dd2).toHaveTextContent('—')
   })
 

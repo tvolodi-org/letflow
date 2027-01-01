@@ -7,21 +7,22 @@ export interface DashboardMessages {
   noTasks: string
   allTasks: string
   recentDefinitions: string
-  activeInstances: string
   openInstances: string
   noDefinitions: string
+  /** The number of the tile when the list of the running processes is longer than the page it answers. */
+  runningProcessesAtLeast: string
 }
 
 export const dashboardMessages: Record<UiLocale, DashboardMessages> = {
   en: {
-    tenantUnknown: 'Tenant name could not be loaded. Contact your administrator.',
+    tenantUnknown: 'Company name could not be loaded. Contact your administrator.',
     myTasks: 'My tasks',
     noTasks: 'No tasks for you now.',
     allTasks: 'All my tasks',
     recentDefinitions: 'Recent Definitions',
-    activeInstances: 'Active Instances',
     openInstances: 'Open the list',
     noDefinitions: 'No definitions yet.',
+    runningProcessesAtLeast: 'At least {n} running processes',
   },
   ru: {
     tenantUnknown: 'Не удалось загрузить название организации. Обратитесь к администратору.',
@@ -29,9 +30,9 @@ export const dashboardMessages: Record<UiLocale, DashboardMessages> = {
     noTasks: 'Сейчас для вас нет задач.',
     allTasks: 'Все мои задачи',
     recentDefinitions: 'Последние определения',
-    activeInstances: 'Активные экземпляры',
     openInstances: 'Открыть список',
     noDefinitions: 'Определений пока нет.',
+    runningProcessesAtLeast: 'Не менее {n} запущенных процессов',
   },
   kk: {
     tenantUnknown: 'Ұйым атауын жүктеу мүмкін болмады. Әкімшіге хабарласыңыз.',
@@ -39,8 +40,8 @@ export const dashboardMessages: Record<UiLocale, DashboardMessages> = {
     noTasks: 'Қазір сізге тапсырма жоқ.',
     allTasks: 'Менің барлық тапсырмаларым',
     recentDefinitions: 'Соңғы анықтамалар',
-    activeInstances: 'Белсенді даналар',
     openInstances: 'Тізімді ашу',
     noDefinitions: 'Анықтамалар әзірге жоқ.',
+    runningProcessesAtLeast: 'Кемінде {n} іске қосылған процесс',
   },
 }

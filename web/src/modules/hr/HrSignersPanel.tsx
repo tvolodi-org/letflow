@@ -64,9 +64,9 @@ import { HrIntlProvider } from './hrMessages'
 
 /** The refusal the server names in the `reason` member of the problem (`signer_period_overlap`,
  *  `field_invalid`, ...; `Letflow.Modules.RouterKit.unprocessable/3` sends the same `detail` for every one).
- *  The 404 of the two calls is not the same word: the add refuses a company that is not a company of this
- *  tenant, the change refuses an id that is not a period of this tenant. The overlap has its own words for a
- *  change: there the start of the period is locked, so the way out is the end date or the main mark. */
+ *  The 404 of the two calls is not the same word: the add refuses a company that does not belong to your
+ *  company, the change refuses a period that is not a period of your company. The overlap has its own words
+ *  for a change: there the start of the period is locked, so the way out is the end date or the main mark. */
 function refusalId(err: unknown, notFound: string, overlap = 'hr.signers.refusal.overlap'): string {
   const { status, reason } = hrRefusal(err)
   if (status === 403) return 'hr.signers.refusal.forbidden'

@@ -86,7 +86,7 @@ describe('AppShell side nav', { timeout: 30_000 }, () => {
     expect(screen.getAllByTestId('sidenav-toggle')).toHaveLength(1)
     const follows = (el: Element) => !!(toggle.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(follows(screen.getByTestId('nav-search-input'))).toBe(true)
-    expect(follows(screen.getAllByRole('link', { name: 'Instances' })[0]!)).toBe(true)
+    expect(follows(screen.getAllByRole('link', { name: 'Running processes' })[0]!)).toBe(true)
     expect(toggle.closest('nav')).toBeNull()
     expect(toggle.closest('.lf-sidenav__foot')).toBeNull()
   })
@@ -189,11 +189,11 @@ describe('AppShell side nav', { timeout: 30_000 }, () => {
 
   it('N3 every nav link keeps its accessible name, gets a title and an aria-hidden icon', async () => {
     await renderShell()
-    const link = await screen.findByRole('link', { name: 'Instances' })
-    expect(link).toHaveAttribute('title', 'Instances')
+    const link = await screen.findByRole('link', { name: 'Running processes' })
+    expect(link).toHaveAttribute('title', 'Running processes')
     const icon = link.querySelector('svg')
     expect(icon).toHaveAttribute('aria-hidden', 'true')
-    expect(link.querySelector('span')?.textContent).toBe('Instances')
+    expect(link.querySelector('span')?.textContent).toBe('Running processes')
   })
 
   it('N4 the collapsed state is restored from the stored layout', async () => {

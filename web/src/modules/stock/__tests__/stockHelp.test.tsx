@@ -108,7 +108,7 @@ describe('H5 H6 route', () => {
 describe('H7 counts accuracy', () => {
   it('says stock is not blocked during a count, and names the buttons as the screen does', () => {
     expect(stockMessages.en['stock.help.counts.ref1.body']).toContain('By default, stock movements during counting are not blocked')
-    const freezeOption = { en: '"freeze locations"', ru: '«заморозить места»', kk: '«орындарды мұздату»' } as const
+    const freezeOption = { en: '"freeze storage places"', ru: '«заморозить места хранения»', kk: '«сақтау орындарын мұздату»' } as const
     for (const l of STOCK_UI_LOCALES) {
       expect(stockMessages[l]['stock.help.counts.ref1.body'], l).toContain(freezeOption[l])
       expect(stockMessages[l]['counts.posting.noFreeze'], l).toContain(freezeOption[l])

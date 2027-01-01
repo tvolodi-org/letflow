@@ -131,7 +131,7 @@ describe('ISS-0728 — candidate Exams nav entry (module-driven after REQ-412)',
     // REQ-945: a closed branch draws no link, so every branch is open before the reads below: an entry of a group
     // that this role must not see would otherwise hide in a closed branch and the reads would pass either way.
     openBranches()
-    expect(screen.queryByText('Instances')).not.toBeInTheDocument()
+    expect(screen.queryByText('Running processes')).not.toBeInTheDocument()
     expect(screen.queryByText('My Tasks')).not.toBeInTheDocument()
     expect(screen.queryByText('Business processes')).not.toBeInTheDocument()
     expect(screen.queryByText('DLQ')).not.toBeInTheDocument()
@@ -148,6 +148,12 @@ describe('ISS-0728 — candidate Exams nav entry (module-driven after REQ-412)',
     await renderAppShellAs('platformAdmin')
     await waitFor(() => expect(screen.getByText('Question Bank')).toBeInTheDocument())
     expect(screen.getByText('Exams')).toBeInTheDocument()
+    // T-5435: the entry of the running processes is named by the word of the glossary, so the menu and
+    // the page of the processes say one word. The candidate above must NOT see it, this one must: the
+    // word of the entry is what the read of the menu is about.
+    const running = screen.getAllByRole('link', { name: 'Running processes' })
+    expect(running.length).toBeGreaterThan(0)
+    expect(running[0]!).toHaveAttribute('href', '/instances')
   })
 
   it('designer does NOT see "Exams"', async () => {

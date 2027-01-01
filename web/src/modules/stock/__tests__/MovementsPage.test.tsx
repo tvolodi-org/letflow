@@ -374,7 +374,7 @@ describe('J3 wide: operations and legs table side by side', () => {
     renderStock(MOV)
     const [row] = await rowsOf()
     await waitFor(() => expect(row.querySelector('.c-loc')).toHaveTextContent('Shelf A'))
-    expect(screen.getByRole('columnheader', { name: /Location/ })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /Storage place/ })).toBeInTheDocument()
   })
 })
 

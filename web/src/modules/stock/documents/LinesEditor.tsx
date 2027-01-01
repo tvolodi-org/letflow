@@ -91,6 +91,7 @@ export function scanLines(code: string, lines: LineForm[], resolve: (c: string) 
   return { status: 'new', lines: [...lines, { ...emptyLine(), itemId: item.id, uomId: item.unitId ?? '', quantity: '1', ...(place ? place(item) : {}) }], index: lines.length, qty: '1' }
 }
 
+
 export function LinesEditor(props: {
   kind: DocKind | 'quick_count'
   lines: LineForm[]
@@ -109,12 +110,14 @@ export function LinesEditor(props: {
   footer?: ReactNode
   /** Import from Excel (opening documents): the route writes the lines of the saved draft, so the screen reloads them. */
   importer?: { documentId: string; disabledReason?: string; onImported: (fresh: StockDocument) => void }
+  /** T-5435: the number of lines the editor shows, for the badge of the tab of the document. */
+  onLineCount?: (n: number) => void
 }) {
   const intl = useIntl()
   const locale = useUiLocale()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const [mode, setMode] = useLinesMode(LINES_SCREEN_ID)
-  const { kind, lines } = props
+  const { kind, lines, onLineCount } = props
   const opening = kind === 'opening'
   const itemOpts = usePickerOptions('catalog_item')
   const uoms = usePickerOptions('catalog_uom')
@@ -280,6 +283,10 @@ export function LinesEditor(props: {
 
   const total = withValue ? sumDecimals(lines.map((l) => l.lineValue)) : null
 
+  /* T-5435: the badge of the card shows the number of the lines the editor shows (a document that was not
+   *  touched has no line yet), so the badge and the count of the toolbar are one number. T-5604: the number
+   *  is the number of the saved lines (a blank line nobody has filled is not one), the same number the
+   *  editor reports to the caller. */
   return (
     <DocCard area="lines" title={t('stock.doc.lines')} count={stockSavedLineCount(lines)} data-testid="lines-card">
       {anyPickerTruncated(itemOpts, uoms, locations, employees) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
@@ -309,6 +316,7 @@ export function LinesEditor(props: {
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
+        onLineCount={onLineCount}
         searchText={(l) => `${itemLabel(catalog.byId(l.itemId) ?? { id: '', code: '', title: '' })} ${l.quantity}`}
         scan={(code, ls) => scanLines(code, ls, catalog.resolve, (it) => itemPlace(it, '', opening, locations))}
         onImport={imp ? (ctl) => { ctlRef.current = ctl; fileRef.current?.click() } : undefined}

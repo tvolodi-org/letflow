@@ -138,7 +138,7 @@ describe('NotifyStepEditor — the notification step', () => {
 
     const forbidden = { status: 403, message: 'forbidden' } as unknown as ApiError
     const r2 = render(<Harness initial={mailStep()} catalogue={{ entries: [], loading: false, error: forbidden, onRetry: () => {} }} />)
-    expect(screen.getByTestId('notify-step-error').textContent).toContain('not available in this tenant')
+    expect(screen.getByTestId('notify-step-error').textContent).toContain('not available in this company')
     r2.unmount()
 
     const failed = { status: 500, message: 'boom' } as unknown as ApiError

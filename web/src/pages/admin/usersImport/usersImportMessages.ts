@@ -8,7 +8,7 @@ type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI: Record<string, Triple> = {
   'usersImport.title': ['Import users', 'Импорт пользователей', 'Пайдаланушыларды импорттау'],
-  'usersImport.eyebrow': ['Company administration · Users', 'Администрирование · Пользователи', 'Тенант әкімшілігі · Пайдаланушылар'],
+  'usersImport.eyebrow': ['Company administration · Users', 'Администрирование · Пользователи', 'Компания әкімшілігі · Пайдаланушылар'],
   'usersImport.lede': [
     'Create several users from an Excel file. The file is checked first; nothing is written until the check is clean.',
     'Создайте несколько пользователей из файла Excel. Сначала файл проверяется; ничего не записывается, пока проверка не пройдёт без ошибок.',
@@ -21,7 +21,7 @@ const UI: Record<string, Triple> = {
   'usersImport.card.file': ['Your file', 'Ваш файл', 'Сіздің файлыңыз'],
   'usersImport.drop.title': ['Drop an .xlsx file here', 'Перетащите файл .xlsx сюда', '.xlsx файлын осында сүйреңіз'],
   'usersImport.drop.invalid': ['Choose an .xlsx file.', 'Выберите файл .xlsx.', '.xlsx файлын таңдаңыз.'],
-  'usersImport.template.button': ['Download template', 'Скачать шаблон', 'Үлгіні жүктеу'],
+  'usersImport.template.button': ['Download template', 'Скачать шаблон', 'Үлгіні жүктеп алу'],
   'usersImport.template.failed': [
     'The template could not be downloaded. Try again.',
     'Не удалось скачать шаблон. Повторите попытку.',

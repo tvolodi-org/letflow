@@ -30,7 +30,7 @@ afterEach(() => cleanup())
 
 const form = () => within(screen.getByTestId('document-form'))
 const PICKER: Record<string, string> = {
-  Department: 'stock-picker-org-unit', Location: 'stock-picker-location',
+  Department: 'stock-picker-org-unit', 'Storage place': 'stock-picker-location',
   Responsible: 'stock-picker-responsible', Counterparty: 'stock-picker-counterparty',
 }
 /** REQ-965: a picker of a record is chosen from its list (the shared picker); the other fields are typed. */
@@ -48,7 +48,7 @@ async function fillHeader() {
   fireEvent.change(form().getByLabelText('Event time, date'), { target: { value: '2026-11-04' } })
   fireEvent.change(form().getByLabelText('Event time, time'), { target: { value: '10:00' } })
   await pick('Department', 'u1')
-  await pick('Location', 'l1')
+  await pick('Storage place', 'l1')
   await pick('Responsible', 'e1')
 }
 async function fillLine(item: string, qty: string, row?: HTMLElement) {

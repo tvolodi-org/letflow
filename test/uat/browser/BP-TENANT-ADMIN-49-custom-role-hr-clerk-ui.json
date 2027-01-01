@@ -607,7 +607,7 @@
           "open": "/admin/hr/orders"
         },
         {
-          "expect_text": "You do not have access to this area. Contact your tenant administrator."
+          "expect_text": "You do not have access to this area. Contact your company administrator."
         },
         {
           "expect_not_text": "New order"

@@ -39,6 +39,11 @@ type Cmd =
   | { op: 'update'; id: string; body: PositionUpdate }
   | { op: 'retire'; id: string }
 
+/** The length of the name of a position, in characters (the server's rule:
+ *  lib/letflow/modules/org/people.ex::@position_name_max). The input carries it and the error of the
+ *  field names it, so the error says what is allowed (T-5435) and the limit is declared once. */
+const POSITION_NAME_MAX = 200
+
 function run(cmd: Cmd, key: string) {
   if (cmd.op === 'create') return orgApi.createPosition(cmd.body, key)
   if (cmd.op === 'update') return orgApi.updatePosition(cmd.id, cmd.body, key)
@@ -273,7 +278,7 @@ function PositionForm(props: {
   const rule = useOrgRequired(
     [
       { name: 'code', label: t('org.common.code'), required: true },
-      { name: 'name', label: t('org.common.name'), required: true },
+      { name: 'name', label: t('org.common.name'), required: true, maxLength: POSITION_NAME_MAX },
       { name: 'org_unit_id', label: t('org.positions.unit'), required: true },
     ],
     { code: form.code, name: form.name, org_unit_id: form.org_unit_id },
@@ -354,6 +359,7 @@ function PositionForm(props: {
             value={form.name}
             readOnly={props.readOnly}
             width="m"
+            maxLength={POSITION_NAME_MAX}
             rule={rule}
             invalid={fieldMarked(props.writeError, 'name')}
             onChange={(v) => setForm({ ...form, name: v })}
@@ -367,7 +373,7 @@ function PositionForm(props: {
             value={form.name_kk}
             readOnly={props.readOnly}
             width="m"
-            maxLength={200}
+            maxLength={POSITION_NAME_MAX}
             invalid={fieldMarked(props.writeError, 'name_kk')}
             onChange={(v) => setForm({ ...form, name_kk: v })}
           />
@@ -378,7 +384,7 @@ function PositionForm(props: {
             value={form.name_ru}
             readOnly={props.readOnly}
             width="m"
-            maxLength={200}
+            maxLength={POSITION_NAME_MAX}
             invalid={fieldMarked(props.writeError, 'name_ru')}
             onChange={(v) => setForm({ ...form, name_ru: v })}
           />
