@@ -387,7 +387,7 @@ A tenant administrator or a storekeeper picks up to 1000 received codes on the C
 
 ## BP-MASTER-11 -- Security: permission matrix of the master data routes
 
-Who may do what in org, locations, catalog items, catalog lots and codes, and who is refused. The administrator holds every write permission; the STOREKEEPER holds only CodesRead (scan lookup and label print, through the API and the mobile scan screen) and gets 403 on every write; roles without these permissions get 403 as well.
+Who may do what in org, locations, catalog items, catalog lots and codes, and who is refused. The administrator holds every write permission; the STOREKEEPER holds only CodesRead (scan lookup and label print, through the API, the mobile scan screen and the web Codes screen) and gets 403 on every write; roles without these permissions get 403 as well.
 
 **Actors and their permissions.**
 
